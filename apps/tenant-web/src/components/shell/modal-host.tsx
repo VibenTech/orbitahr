@@ -1,0 +1,286 @@
+"use client";
+
+import * as React from "react";
+import { useModalStore } from "@/lib/orbita/modal-store";
+import { FormBuilder } from "@/components/shared/form-field";
+import { Button } from "@/components/ui/button";
+import {
+  OrbitaSheet,
+  OrbitaSheetContent,
+  OrbitaSheetHeader,
+  OrbitaSheetBody,
+  OrbitaSheetFooter,
+} from "@/components/ui/orbita-sheet";
+import { ConfirmDialogRenderer } from "@/components/shared/confirm-dialog";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
+import type { FieldDef } from "@/components/shared/form-field";
+
+const TONE_BG: Record<string, string> = {
+  primary: "bg-primary/10 text-primary ring-primary/15",
+  success: "bg-success/10 text-success ring-success/20",
+  warning: "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning ring-warning/25",
+  destructive: "bg-destructive/10 text-destructive ring-destructive/20",
+  info: "bg-info/10 text-info ring-info/20",
+  emerald: "bg-accent text-accent-foreground ring-accent/30",
+};
+
+export function ModalHost() {
+  const { open, action, closeAction, confirmOpen, confirm, closeConfirm } = useModalStore();
+  const [values, setValues] = React.useState<Record<string, any>>({});
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const [loading, setLoading] = React.useState(false);
+  const [currentStep, setCurrentStep] = React.useState(0);
+
+  // Determine all fields (from steps or flat fields)
+  const allFields: FieldDef[] = React.useMemo(() => {
+    if (!action) return [];
+    if (action.steps) return action.steps.flatMap((s) => s.fields);
+    return action.fields ?? [];
+  }, [action]);
+
+  // Reset form when action changes
+  React.useEffect(() => {
+    if (allFields.length > 0) {
+      const defaults: Record<string, any> = {};
+      allFields.forEach((f) => {
+        if (f.default !== undefined) defaults[f.name] = f.default;
+        else if (f.type === "toggle") defaults[f.name] = false;
+        else if (f.type === "checkbox") defaults[f.name] = false;
+        else if (f.type === "tags") defaults[f.name] = [];
+        else defaults[f.name] = "";
+      });
+      setValues(defaults);
+    }
+    setErrors({});
+    setLoading(false);
+    setCurrentStep(0);
+  }, [action]);
+
+  const handleChange = (name: string, v: any) => {
+    setValues((s) => ({ ...s, [name]: v }));
+    setErrors((e) => ({ ...e, [name]: "" }));
+  };
+
+  // Validate only the fields in the current step (for multi-step) or all fields
+  const validateStep = (stepIndex?: number): boolean => {
+    const fieldsToValidate = stepIndex !== undefined && action?.steps
+      ? action.steps[stepIndex].fields
+      : allFields;
+    const errs: Record<string, string> = {};
+    fieldsToValidate.forEach((f) => {
+      if (f.required) {
+        const v = values[f.name];
+        const empty =
+          v === undefined ||
+          v === "" ||
+          v === null ||
+          (Array.isArray(v) && v.length === 0);
+        if (empty) errs[f.name] = `${f.label} is required`;
+      }
+      if (f.type === "email" && values[f.name]) {
+        const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values[f.name]);
+        if (!ok) errs[f.name] = "Enter a valid email";
+      }
+    });
+    setErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
+  const isMultiStep = !!action?.steps && action.steps.length > 0;
+  const totalSteps = action?.steps?.length ?? 0;
+
+  const handleNext = () => {
+    if (!validateStep(currentStep)) return;
+    if (currentStep < totalSteps - 1) {
+      setCurrentStep((s) => s + 1);
+    }
+  };
+
+  const handlePrev = () => {
+    if (currentStep > 0) {
+      setCurrentStep((s) => s - 1);
+    }
+  };
+
+  const handleSubmit = async () => {
+    // For multi-step, validate ALL steps
+    if (isMultiStep) {
+      let allValid = true;
+      for (let i = 0; i < totalSteps; i++) {
+        if (!validateStep(i)) {
+          allValid = false;
+          setCurrentStep(i); // Jump to the first invalid step
+          return;
+        }
+      }
+      if (!allValid) return;
+    } else {
+      if (!validateStep()) return;
+    }
+
+    setLoading(true);
+    try {
+      if (action?.crudEntity) {
+        const { performCrudAction } = await import("@/services/crud-dispatcher");
+        await performCrudAction(action.crudEntity, action.crudMode ?? "create", action.editId, values, action.fieldMap);
+        toast.success(action.crudMode === "update" ? "Updated successfully" : "Created successfully");
+        closeAction();
+        return;
+      }
+      if (!action?.onSubmit) {
+        toast.success("Done");
+        closeAction();
+        return;
+      }
+      const result = await new Promise<string>((resolve, reject) => {
+        setTimeout(async () => {
+          try {
+            resolve(await action.onSubmit!(values));
+          } catch (e: any) {
+            reject(e);
+          }
+        }, 600);
+      });
+      toast.success(result);
+      closeAction();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Something went wrong");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!action) {
+    return (
+      <ConfirmDialogRenderer
+        open={confirmOpen}
+        options={confirm}
+        onOpenChange={(v) => !v && closeConfirm()}
+      />
+    );
+  }
+
+  const icon = action.icon;
+  const iconTone = action.iconTone ?? "primary";
+
+  // Render form content (single or multi-step)
+  let formContent: React.ReactNode;
+  if (isMultiStep && action.steps) {
+    const step = action.steps[currentStep];
+    formContent = (
+      <div>
+        {/* Step progress indicator */}
+        <div className="mb-6 flex items-center gap-2">
+          {action.steps.map((s, i) => (
+            <React.Fragment key={i}>
+              <button
+                onClick={() => i < currentStep && setCurrentStep(i)}
+                disabled={i > currentStep}
+                className={cn(
+                  "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold transition-all",
+                  i < currentStep && "bg-primary text-primary-foreground cursor-pointer hover:bg-primary/90",
+                  i === currentStep && "bg-primary text-primary-foreground ring-4 ring-primary/15",
+                  i > currentStep && "bg-muted text-muted-foreground",
+                )}
+              >
+                {i < currentStep ? <Check className="h-4 w-4" /> : i + 1}
+              </button>
+              {i < action.steps.length - 1 && (
+                <div className={cn("h-0.5 flex-1 rounded-full transition-colors", i < currentStep ? "bg-primary" : "bg-border")} />
+              )}
+            </React.Fragment>
+          ))}
+        </div>
+        {/* Step title */}
+        <div className="mb-4">
+          <h3 className="text-[15px] font-semibold text-foreground">{step.title}</h3>
+          {step.description && <p className="text-[13px] text-muted-foreground">{step.description}</p>}
+        </div>
+        {/* Step fields */}
+        <FormBuilder
+          fields={step.fields}
+          values={values}
+          onChange={handleChange}
+          errors={errors}
+        />
+      </div>
+    );
+  } else if (allFields.length > 0) {
+    formContent = (
+      <FormBuilder
+        fields={allFields}
+        values={values}
+        onChange={handleChange}
+        errors={errors}
+      />
+    );
+  } else {
+    formContent = <p className="text-sm text-muted-foreground py-4">This action has no configuration.</p>;
+  }
+
+  // Footer with step navigation
+  const footer = isMultiStep ? (
+    <>
+      <Button variant="outline" onClick={closeAction} disabled={loading}>
+        Cancel
+      </Button>
+      <div className="flex-1" />
+      {currentStep > 0 && (
+        <Button variant="outline" onClick={handlePrev} disabled={loading} className="gap-1.5">
+          <ChevronLeft className="h-4 w-4" /> Back
+        </Button>
+      )}
+      {currentStep < totalSteps - 1 ? (
+        <Button onClick={handleNext} className="gap-1.5">
+          Next <ChevronRight className="h-4 w-4" />
+        </Button>
+      ) : (
+        <Button onClick={handleSubmit} disabled={loading} className="gap-1.5">
+          {loading && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current" />}
+          {action.submitLabel ?? "Submit"}
+        </Button>
+      )}
+    </>
+  ) : (
+    <>
+      <Button variant="outline" onClick={closeAction} disabled={loading}>
+        Cancel
+      </Button>
+      <Button onClick={handleSubmit} disabled={loading} className="gap-1.5">
+        {loading && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current" />}
+        {action.submitLabel ?? "Submit"}
+      </Button>
+    </>
+  );
+
+  const headerIcon = icon ? (
+    <div className={cn("flex h-10 w-10 items-center justify-center rounded-xl ring-1", TONE_BG[iconTone])}>
+      {React.createElement(icon, { className: "h-5 w-5" })}
+    </div>
+  ) : null;
+
+  const sheetSize = action.size === "xl" ? "xl" : action.size === "lg" ? "lg" : "lg";
+
+  return (
+    <>
+      <OrbitaSheet open={open} onOpenChange={(v) => !v && closeAction()}>
+        <OrbitaSheetContent size={sheetSize} side="right">
+          <OrbitaSheetHeader
+            title={action.title}
+            description={isMultiStep ? `${action.description} · Step ${currentStep + 1} of ${totalSteps}` : action.description}
+            icon={headerIcon}
+          />
+          <OrbitaSheetBody>{formContent}</OrbitaSheetBody>
+          <OrbitaSheetFooter>{footer}</OrbitaSheetFooter>
+        </OrbitaSheetContent>
+      </OrbitaSheet>
+      <ConfirmDialogRenderer
+        open={confirmOpen}
+        options={confirm}
+        onOpenChange={(v) => !v && closeConfirm()}
+      />
+    </>
+  );
+}

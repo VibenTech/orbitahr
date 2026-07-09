@@ -1,18 +1,9 @@
-import {
-  AttendanceStatus,
-  LeaveStatus,
-  PayrollStatus,
-  ProjectStatus,
-  TaskStatus,
-  TaskPriority,
-  JobTypeEnum,
-  JobStatus,
-  ApplicationStatus,
-  InterviewType,
-  InterviewStatus,
-  InterviewRecommendation,
-} from '@prisma/tenant-client';
+import type { PrismaClient } from '@prisma/tenant-client';
+import type { ApiResponse, PaginatedResponse, TenantContext } from '@orbitahr/shared-types';
 
+export type { ApiResponse, PaginatedResponse };
+
+/** Canonical role the UI understands. Actual roles are DB rows (Role model). */
 export type UserRole = 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE' | 'GUEST';
 export const UserRole = {
   ADMIN: 'ADMIN',
@@ -21,33 +12,13 @@ export const UserRole = {
   EMPLOYEE: 'EMPLOYEE',
   GUEST: 'GUEST',
 } as const;
-import type { PrismaClient } from '@prisma/tenant-client';
-import type { ApiResponse, PaginatedResponse, TenantContext } from '@orbitahr/shared-types';
-export type { ApiResponse, PaginatedResponse };
 
-// Re-export Prisma enums
-export {
-  AttendanceStatus,
-  LeaveStatus,
-  PayrollStatus,
-  ProjectStatus,
-  TaskStatus,
-  TaskPriority,
-  JobTypeEnum,
-  JobStatus,
-  ApplicationStatus,
-  InterviewType,
-  InterviewStatus,
-  InterviewRecommendation,
-};
-
-// JWT payload — companyId removed; tenant is determined by DB connection
+// JWT payload — companyId removed; tenant is determined by DB connection.
+// Permissions are NOT trusted from the token; middleware reloads them per request.
 export interface JWTPayload {
   userId: string;
   email: string;
-  role?: UserRole;
   roleId: string;
-  departmentId?: string | null;
   permissions: string[];
   tenantSlug: string;
 }
@@ -64,44 +35,35 @@ export interface AuthenticatedRequest extends Request {
   tenant?: TenantContext;
 }
 
-
 // Auth types
 export interface LoginRequest {
   email: string;
   password: string;
 }
 
-export interface RegisterRequest {
+export interface AuthUser {
+  id: string;
   email: string;
-  password: string;
+  name: string | null;
   firstName: string;
   lastName: string;
+  /** Canonical role for the UI (ADMIN | HR | MANAGER | EMPLOYEE | GUEST). */
   role: UserRole;
-  departmentId?: string;
-  positionId?: string;
-}
-
-export interface SignupRequest {
-  email: string;
-  password: string;
-  firstName: string;
-  lastName: string;
+  /** Actual role name from the Role table (e.g. "Super Admin"). */
+  roleName: string;
+  roleId: string;
+  isSuperAdmin: boolean;
+  /** `${module}:${action}` strings (scope resolved server-side per request). */
+  permissions: string[];
+  avatarUrl?: string | null;
+  employeeId?: string | null;
+  departmentId?: string | null;
+  positionId?: string | null;
+  status: string;
 }
 
 export interface AuthResponse {
-  user: {
-    id: string;
-    email: string;
-    firstName: string;
-    lastName: string;
-    role: UserRole;
-    departmentId?: string | null;
-    positionId?: string | null;
-    avatar?: string | null;
-    avatarUrl?: string | null;
-    isOnboarded?: boolean;
-    permissions: string[];
-  };
+  user: AuthUser;
   token: string;
 }
 
@@ -110,14 +72,14 @@ export interface CreateUserRequest {
   password: string;
   firstName: string;
   lastName: string;
-  role: UserRole;
+  /** Role name (Role.name) or canonical alias (ADMIN/HR/MANAGER/EMPLOYEE). */
+  role: string;
   departmentId?: string;
   managerId?: string;
   positionId?: string;
+  jobTitle?: string;
   salary?: number;
   phone?: string;
-  address?: string;
-  dateOfBirth?: string;
 }
 
 // Pagination and filter query helpers
@@ -128,156 +90,4 @@ export interface PaginationQuery {
 
 export interface FilterQuery {
   search?: string;
-}
-
-// Job DTOs
-export interface CreateJobDto {
-  title: string;
-  description: string;
-  department: string;
-  location?: string;
-  type: JobTypeEnum;
-  salaryMin?: number;
-  salaryMax?: number;
-  salaryRange?: string;
-  status?: JobStatus;
-  postedDate?: Date;
-  deadline?: Date;
-  requirements?: string;
-  benefits?: string;
-  experienceLevel?: string;
-  isRemote?: boolean;
-  isActive?: boolean;
-}
-
-export interface UpdateJobDto {
-  title?: string;
-  description?: string;
-  department?: string;
-  location?: string;
-  type?: JobTypeEnum;
-  salaryMin?: number;
-  salaryMax?: number;
-  salaryRange?: string;
-  status?: JobStatus;
-  postedDate?: Date;
-  deadline?: Date;
-  requirements?: string;
-  benefits?: string;
-  experienceLevel?: string;
-  isRemote?: boolean;
-  isActive?: boolean;
-}
-
-// Job Application DTOs
-export interface CreateJobApplicationDto {
-  jobId: string;
-  candidateName: string;
-  candidateEmail: string;
-  candidatePhone?: string;
-  resume?: string;
-  resumeUrl?: string;
-  coverLetter?: string;
-  experience?: string;
-  status?: ApplicationStatus;
-}
-
-export interface UpdateJobApplicationDto {
-  candidateName?: string;
-  candidateEmail?: string;
-  candidatePhone?: string;
-  resume?: string;
-  resumeUrl?: string;
-  coverLetter?: string;
-  experience?: string;
-  status?: ApplicationStatus;
-  rating?: number;
-  notes?: string;
-  reviewedBy?: string;
-  shortlistedBy?: string;
-  rejectedBy?: string;
-  rejectionReason?: string;
-  reviewedAt?: Date;
-  shortlistedAt?: Date;
-  rejectedAt?: Date;
-}
-
-// Offer DTOs
-export interface CreateOfferDto {
-  salary: number;
-  joiningDate: string; // ISO date string
-  position: string;
-  department: string;
-  managerId?: string;
-  expiryDate: string; // ISO date string
-  notes?: string;
-}
-
-export interface UpdateOfferStatusDto {
-  status: 'APPROVED' | 'REJECTED' | 'ACCEPTED' | 'DECLINED';
-  notes?: string;
-}
-
-// Hire Candidate DTO
-export interface HireCandidateDto {
-  /** ISO date the new employee starts */
-  joiningDate: string;
-  /** Which department the employee joins */
-  departmentId?: string;
-  /** Position/title */
-  positionId?: string;
-  /** Direct manager's user ID */
-  managerId?: string;
-  /** Gross salary */
-  salary?: number;
-  /** User creation mode */
-  accountMode: 'INVITE' | 'DIRECT';
-  /** Only used when accountMode = DIRECT */
-  password?: string;
-  /** Whether to auto-start onboarding process */
-  initiateOnboarding?: boolean;
-  /** Asset IDs to assign on hire */
-  assetIds?: string[];
-  /** Send a company-wide announcement */
-  sendAnnouncement?: boolean;
-  /** Send a welcome email */
-  sendWelcomeEmail?: boolean;
-}
-
-// Interview DTOs
-export interface CreateInterviewDto {
-  jobId: string;
-  applicationId: string;
-  scheduledDate: Date;
-  scheduledTime: string;
-  type?: InterviewType;
-  status?: InterviewStatus;
-  interviewer: string;
-  interviewerId?: string;
-  location?: string;
-  meetingLink?: string;
-  notes?: string;
-  duration?: number;
-  round?: number;
-  recommendation?: InterviewRecommendation;
-  scorecard?: any;
-}
-
-export interface UpdateInterviewDto {
-  scheduledDate?: Date;
-  scheduledTime?: string;
-  type?: InterviewType;
-  status?: InterviewStatus;
-  interviewer?: string;
-  interviewerId?: string;
-  location?: string;
-  meetingLink?: string;
-  notes?: string;
-  feedback?: string;
-  rating?: number;
-  duration?: number;
-  conductedAt?: Date;
-  round?: number;
-  recommendation?: InterviewRecommendation;
-  scorecard?: any;
 }

@@ -4,6 +4,8 @@
 
 export type PlanType = 'FREE' | 'STARTER' | 'GROWTH' | 'ENTERPRISE';
 
+export * from './rbacSeed';
+
 /** Canonical tenant-scoped role (UPPERCASE). Matches `UserRole` in `prisma-tenant` and tenant-api JWT payloads. */
 export type UserRole = 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE' | 'GUEST';
 
@@ -49,12 +51,16 @@ export interface TenantContext {
   trialEndsAt: Date | null;
 }
 
-// JWT payload for authenticated tenant users
+// Authenticated tenant user attached to req.user (loaded fresh from the tenant
+// DB by tenant-api's authenticateToken middleware — not decoded blindly from JWT)
 export interface JwtPayload {
   userId: string;
   email: string;
   role: UserRole;
+  /** Role.name of the primary assigned role (e.g. "Super Admin"). */
+  roleName?: string;
   roleId: string;
+  employeeId?: string | null;
   departmentId?: string | null;
   permissions: string[];
   tenantSlug: string;

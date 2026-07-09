@@ -1,498 +1,241 @@
+// Dev/demo seed for a tenant database on the new schema.
+// Idempotent — safe to run repeatedly against the same DB.
+//
+// Usage:  cd services/tenant-api && bun run db:seed
+// Target: DATABASE_URL (falls back to TENANT_DEV_DATABASE_URL for local dev)
+
 import { PrismaClient } from '@prisma/tenant-client';
+import { buildSystemRoles, SUPER_ADMIN_ROLE_NAME, type SeedRole } from '@orbitahr/shared-types';
 import bcrypt from 'bcryptjs';
-import { AttendanceRulesService } from '../services/attendanceRulesService';
-import { seedCurrencies } from './currencies';
+
+if (!process.env.DATABASE_URL && process.env.TENANT_DEV_DATABASE_URL) {
+  process.env.DATABASE_URL = process.env.TENANT_DEV_DATABASE_URL;
+}
 
 const prisma = new PrismaClient();
 
-async function main() {
-  console.log('🌱 Starting database seeding...');
+const TENANT_SLUG = process.env.TENANT_SLUG ?? 'dev';
+const TENANT_NAME = process.env.TENANT_NAME ?? 'OrbitaHR Dev';
+const DEMO_PASSWORD = 'password';
 
-  // Seed the company's available currencies (USD enabled + default)
-  await seedCurrencies(prisma);
-  console.log('✅ Currencies seeded');
+const CURRENCIES = [
+  { code: 'USD', name: 'US Dollar', symbol: '$', isBase: true },
+  { code: 'EUR', name: 'Euro', symbol: '€', isBase: false },
+  { code: 'GBP', name: 'British Pound', symbol: '£', isBase: false },
+  { code: 'PKR', name: 'Pakistani Rupee', symbol: '₨', isBase: false },
+];
 
-  // Create default attendance rules for the company
-  const attendanceRulesService = new AttendanceRulesService();
-  const defaultRules = attendanceRulesService.getDefaultRules();
-  await prisma.attendanceRules.upsert({
-    where: { id: 'att-rules-default' },
-    update: {},
-    create: {
-      ...defaultRules
-    } as any
+async function upsertRole(organizationId: string, roleDef: SeedRole): Promise<string> {
+  let role = await prisma.role.findFirst({
+    where: { organizationId, name: roleDef.name },
+    select: { id: true },
   });
-  console.log('✅ Attendance rules created for company');
-
-  // Create positions
-  const positions = await Promise.all([
-    prisma.position.upsert({
-      where: { id: 'pos-admin' },
-      update: {},
-      create: {
-        id: 'pos-admin',
-        title: 'System Administrator',
-        description: 'System Administrator and IT Management',
+  if (!role) {
+    role = await prisma.role.create({
+      data: {
+        organizationId,
+        name: roleDef.name,
+        description: roleDef.description,
+        color: roleDef.color,
+        isSystem: roleDef.isSystem,
       },
-    }),
-    prisma.position.upsert({
-      where: { id: 'pos-manager' },
-      update: {},
-      create: {
-        id: 'pos-manager',
-        title: 'Sales Manager',
-        description: 'Sales Team Management',
-      },
-    }),
-    prisma.position.upsert({
-      where: { id: 'pos-hr' },
-      update: {},
-      create: {
-        id: 'pos-hr',
-        title: 'HR Specialist',
-        description: 'Human Resources Specialist',
-      },
-    }),
-    prisma.position.upsert({
-      where: { id: 'pos-employee' },
-      update: {},
-      create: {
-        id: 'pos-employee',
-        title: 'Software Developer',
-        description: 'Software Development and Engineering',
-      },
-    }),
-  ]);
-  console.log('✅ Positions created');
-
-  // Create departments
-  const departments = await Promise.all([
-    prisma.department.upsert({
-      where: { id: 'dept-it' },
-      update: {},
-      create: {
-        id: 'dept-it',
-        name: 'Information Technology',
-        description: 'IT and Software Development',
-      },
-    }),
-    prisma.department.upsert({
-      where: { id: 'dept-hr' },
-      update: {},
-      create: {
-        id: 'dept-hr',
-        name: 'Human Resources',
-        description: 'Human Resources and People Operations',
-      },
-    }),
-    prisma.department.upsert({
-      where: { id: 'dept-sales' },
-      update: {},
-      create: {
-        id: 'dept-sales',
-        name: 'Sales',
-        description: 'Sales and Business Development',
-      },
-    }),
-    prisma.department.upsert({
-      where: { id: 'dept-marketing' },
-      update: {},
-      create: {
-        id: 'dept-marketing',
-        name: 'Marketing',
-        description: 'Marketing and Communications',
-      },
-    }),
-  ]);
-
-  console.log('✅ Departments created:', departments.length);
-
-  const systemRoles = await prisma.role.findMany({
-    where: { name: { in: ['ADMIN', 'HR', 'MANAGER', 'EMPLOYEE'] } },
-    select: { id: true, name: true },
-  });
-  const roleIdByName = Object.fromEntries(systemRoles.map((r) => [r.name, r.id])) as Record<
-    string,
-    string
-  >;
-
-  const adminRoleId = roleIdByName['ADMIN'];
-  if (adminRoleId) {
-    const allPermissions = await prisma.permission.findMany({ select: { id: true } });
-    await prisma.rolePermission.createMany({
-      data: allPermissions.map((p) => ({ roleId: adminRoleId, permissionId: p.id })),
-      skipDuplicates: true,
+      select: { id: true },
     });
-    console.log('✅ ADMIN role granted all permissions');
   }
-
-  // Hash password
-  const hashedPassword = await bcrypt.hash('password', 12);
-
-  // Create users
-  const users = await Promise.all([
-    // Admin user
-    prisma.user.upsert({
-      where: { email: 'admin@orbitahr.app' },
-      update: { roleId: roleIdByName['ADMIN'] },
-      create: {
-        email: 'admin@orbitahr.app',
-        password: hashedPassword,
-        firstName: 'John',
-        lastName: 'Admin',
-        roleId: roleIdByName['ADMIN'],
-        departmentId: departments[0].id, // IT
-        positionId: positions[0].id, // System Administrator
-        basicSalary: 120000,
-        phone: '+1-555-0001',
-        address: '123 Admin St, Tech City, TC 12345',
-      },
-    }),
-    // Manager user
-    prisma.user.upsert({
-      where: { email: 'manager@orbitahr.app' },
-      update: { roleId: roleIdByName['MANAGER'] },
-      create: {
-        email: 'manager@orbitahr.app',
-        password: hashedPassword,
-        firstName: 'Sarah',
-        lastName: 'Manager',
-        roleId: roleIdByName['MANAGER'],
-        departmentId: departments[2].id, // Sales
-        positionId: positions[1].id, // Sales Manager
-        basicSalary: 95000,
-        phone: '+1-555-0002',
-        address: '456 Manager Ave, Tech City, TC 12345',
-      },
-    }),
-    // HR user
-    prisma.user.upsert({
-      where: { email: 'hr@orbitahr.app' },
-      update: { roleId: roleIdByName['HR'] },
-      create: {
-        email: 'hr@orbitahr.app',
-        password: hashedPassword,
-        firstName: 'Emily',
-        lastName: 'HR',
-        roleId: roleIdByName['HR'],
-        departmentId: departments[1].id, // HR
-        positionId: positions[2].id, // HR Specialist
-        basicSalary: 75000,
-        phone: '+1-555-0003',
-        address: '789 HR Blvd, Tech City, TC 12345',
-      },
-    }),
-    // Employee user
-    prisma.user.upsert({
-      where: { email: 'employee@orbitahr.app' },
-      update: { roleId: roleIdByName['EMPLOYEE'] },
-      create: {
-        email: 'employee@orbitahr.app',
-        password: hashedPassword,
-        firstName: 'Mike',
-        lastName: 'Employee',
-        roleId: roleIdByName['EMPLOYEE'],
-        departmentId: departments[0].id, // IT
-        positionId: positions[3].id, // Software Developer
-        basicSalary: 80000,
-        phone: '+1-555-0004',
-        address: '321 Employee Rd, Tech City, TC 12345',
-      },
-    }),
-  ]);
-
-  console.log('✅ Users created:', users.length);
-
-  // Get current year for leave balances and payroll
-  const currentYear = new Date().getFullYear();
-
-  // Update employee to have manager
-  await prisma.user.update({
-    where: { email: 'employee@orbitahr.app' },
-    data: { managerId: users[0].id }, // Admin as manager
-  });
-
-  // Sample projects / tasks (fixed ids — safe to re-run seed)
-  const projects = await Promise.all([
-    prisma.project.upsert({
-      where: { id: 'proj-website-redesign' },
-      update: {},
-      create: {
-        id: 'proj-website-redesign',
-        name: 'Website Redesign',
-        description: 'Complete redesign of company website',
-        departmentId: departments[0].id,
-        createdById: users[0].id,
-        budget: 50000,
-        startDate: new Date('2024-01-01'),
-        endDate: new Date('2024-06-30'),
-      },
-    }),
-    prisma.project.upsert({
-      where: { id: 'proj-sales-campaign' },
-      update: {},
-      create: {
-        id: 'proj-sales-campaign',
-        name: 'Sales Campaign Q1',
-        description: 'Q1 sales campaign and lead generation',
-        departmentId: departments[2].id,
-        createdById: users[1].id,
-        budget: 25000,
-        startDate: new Date('2024-01-01'),
-        endDate: new Date('2024-03-31'),
-      },
-    }),
-  ]);
-
-  console.log('✅ Projects created:', projects.length);
-
-  const tasks = await Promise.all([
-    prisma.task.upsert({
-      where: { id: 'task-homepage-design' },
-      update: {},
-      create: {
-        id: 'task-homepage-design',
-        title: 'Design new homepage',
-        description: 'Create wireframes and mockups for new homepage',
-        projectId: projects[0].id,
-        createdById: users[0].id,
-        dueDate: new Date('2024-02-15'),
-      },
-    }),
-    prisma.task.upsert({
-      where: { id: 'task-responsive-design' },
-      update: {},
-      create: {
-        id: 'task-responsive-design',
-        title: 'Implement responsive design',
-        description: 'Make the website responsive for mobile devices',
-        projectId: projects[0].id,
-        createdById: users[0].id,
-        dueDate: new Date('2024-03-01'),
-      },
-    }),
-  ]);
-
-  console.log('✅ Tasks created:', tasks.length);
-
-  await Promise.all([
-    prisma.taskUser.upsert({
-      where: { taskId_userId: { taskId: tasks[0].id, userId: users[3].id } },
-      update: {},
-      create: { taskId: tasks[0].id, userId: users[3].id },
-    }),
-    prisma.taskUser.upsert({
-      where: { taskId_userId: { taskId: tasks[1].id, userId: users[3].id } },
-      update: {},
-      create: { taskId: tasks[1].id, userId: users[3].id },
-    }),
-  ]);
-
-  console.log('✅ Task assignments created');
-
-  const today = new Date();
-  const todayDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-
-  const attendanceSeed = (
-    userId: string,
-    checkInHour: number,
-    checkInMin: number,
-    checkOut?: { hour: number; min: number },
-  ) =>
-    prisma.attendance.upsert({
-      where: { userId_date: { userId, date: todayDate } },
-      update: {},
-      create: {
-        userId,
-        date: todayDate,
-        checkIn: new Date(
-          today.getFullYear(),
-          today.getMonth(),
-          today.getDate(),
-          checkInHour,
-          checkInMin,
-        ),
-        ...(checkOut
-          ? {
-              checkOut: new Date(
-                today.getFullYear(),
-                today.getMonth(),
-                today.getDate(),
-                checkOut.hour,
-                checkOut.min,
-              ),
-            }
-          : {}),
-        status: 'PRESENT',
-      },
+  for (const p of roleDef.permissions) {
+    await prisma.permission.upsert({
+      where: { roleId_module_action: { roleId: role.id, module: p.module, action: p.action } },
+      update: { scope: p.scope },
+      create: { roleId: role.id, module: p.module, action: p.action, scope: p.scope },
     });
+  }
+  return role.id;
+}
 
-  await Promise.all([
-    attendanceSeed(users[0].id, 9, 0, { hour: 17, min: 0 }),
-    attendanceSeed(users[1].id, 8, 30, { hour: 17, min: 30 }),
-    attendanceSeed(users[2].id, 9, 15),
-    attendanceSeed(users[3].id, 9, 5, { hour: 18, min: 0 }),
-  ]);
+interface DemoUserSpec {
+  email: string;
+  name: string;
+  firstName: string;
+  lastName: string;
+  roleName: string;
+  jobTitle: string;
+  departmentName: string;
+  /** email of the manager's user (must be seeded earlier in the list) */
+  managerEmail?: string;
+}
 
-  console.log('✅ Attendance records created');
+const DEMO_USERS: DemoUserSpec[] = [
+  {
+    email: 'admin@orbitahr.app',
+    name: 'Alex Admin',
+    firstName: 'Alex',
+    lastName: 'Admin',
+    roleName: SUPER_ADMIN_ROLE_NAME,
+    jobTitle: 'System Administrator',
+    departmentName: 'Operations',
+  },
+  {
+    email: 'hr@orbitahr.app',
+    name: 'Hannah Reyes',
+    firstName: 'Hannah',
+    lastName: 'Reyes',
+    roleName: 'HR Manager',
+    jobTitle: 'HR Specialist',
+    departmentName: 'HR',
+  },
+  {
+    email: 'manager@orbitahr.app',
+    name: 'Marcus Lee',
+    firstName: 'Marcus',
+    lastName: 'Lee',
+    roleName: 'People Manager',
+    jobTitle: 'Engineering Manager',
+    departmentName: 'Engineering',
+  },
+  {
+    email: 'employee@orbitahr.app',
+    name: 'Emma Jones',
+    firstName: 'Emma',
+    lastName: 'Jones',
+    roleName: 'Employee',
+    jobTitle: 'Software Engineer',
+    departmentName: 'Engineering',
+    managerEmail: 'manager@orbitahr.app',
+  },
+];
 
-  const currentMonth = new Date().getMonth() + 1;
+async function main() {
+  console.log('🌱 Seeding tenant database (new schema)...');
 
-  const payrollSeed = (
-    userId: string,
-    baseSalary: number,
-    allowances: number,
-    deductions: number,
-    netSalary: number,
-  ) =>
-    prisma.payroll.upsert({
-      where: {
-        userId_month_year: { userId, month: currentMonth, year: currentYear },
-      },
-      update: {},
-      create: {
-        userId,
-        month: currentMonth,
-        year: currentYear,
-        baseSalary,
-        allowances,
-        deductions,
-        netSalary,
-        status: 'PROCESSED',
-        payDate: new Date(),
-      },
+  // ── Organization (exactly one row per tenant DB) ────────────────────────
+  let organization = await prisma.organization.findFirst();
+  if (!organization) {
+    organization = await prisma.organization.create({
+      data: { name: TENANT_NAME, slug: TENANT_SLUG },
     });
+  }
+  console.log(`✅ Organization: ${organization.name} (${organization.slug})`);
 
-  await Promise.all([
-    payrollSeed(users[0].id, 10000, 2000, 1500, 10500),
-    payrollSeed(users[1].id, 7916.67, 1500, 1200, 8216.67),
-    payrollSeed(users[2].id, 6250, 1000, 900, 6350),
-    payrollSeed(users[3].id, 6666.67, 1200, 1000, 6866.67),
-  ]);
+  // ── Roles + permissions ─────────────────────────────────────────────────
+  const roleIdsByName = new Map<string, string>();
+  for (const roleDef of buildSystemRoles()) {
+    roleIdsByName.set(roleDef.name, await upsertRole(organization.id, roleDef));
+  }
+  console.log(`✅ Roles: ${[...roleIdsByName.keys()].join(', ')}`);
 
-  console.log('✅ Payroll records created');
-
-  // Create leave types
-  const leaveTypes = await Promise.all([
-    prisma.leaveType.upsert({
-      where: { id: 'leave-annual' },
-      update: {},
-      create: {
-        id: 'leave-annual',
-        name: 'Annual Leave',
-        description: 'Annual vacation leave',
-        maxDaysPerYear: 21,
-        isPaid: true,
-        requiresApproval: true,
-      },
-    }),
-    prisma.leaveType.upsert({
-      where: { id: 'leave-sick' },
-      update: {},
-      create: {
-        id: 'leave-sick',
-        name: 'Sick Leave',
-        description: 'Medical and health-related leave',
-        maxDaysPerYear: 10,
-        isPaid: true,
-        requiresApproval: true,
-      },
-    }),
-    prisma.leaveType.upsert({
-      where: { id: 'leave-casual' },
-      update: {},
-      create: {
-        id: 'leave-casual',
-        name: 'Casual Leave',
-        description: 'Personal and casual leave',
-        maxDaysPerYear: 7,
-        isPaid: true,
-        requiresApproval: true,
-      },
-    }),
-    prisma.leaveType.upsert({
-      where: { id: 'leave-emergency' },
-      update: {},
-      create: {
-        id: 'leave-emergency',
-        name: 'Emergency Leave',
-        description: 'Emergency and urgent personal matters',
-        maxDaysPerYear: 5,
-        isPaid: true,
-        requiresApproval: true,
-      },
-    }),
-    prisma.leaveType.upsert({
-      where: { id: 'leave-maternity' },
-      update: {},
-      create: {
-        id: 'leave-maternity',
-        name: 'Maternity Leave',
-        description: 'Maternity leave for new mothers',
-        maxDaysPerYear: 90,
-        isPaid: true,
-        requiresApproval: true,
-      },
-    }),
-    prisma.leaveType.upsert({
-      where: { id: 'leave-paternity' },
-      update: {},
-      create: {
-        id: 'leave-paternity',
-        name: 'Paternity Leave',
-        description: 'Paternity leave for new fathers',
-        maxDaysPerYear: 14,
-        isPaid: true,
-        requiresApproval: true,
-      },
-    }),
-    prisma.leaveType.upsert({
-      where: { id: 'leave-compensatory' },
-      update: {},
-      create: {
-        id: 'leave-compensatory',
-        name: 'Compensatory Leave',
-        description: 'Compensatory leave for overtime work',
-        maxDaysPerYear: 10,
-        isPaid: true,
-        requiresApproval: true,
-      },
-    }),
-  ]);
-  console.log('✅ Leave types created');
-
-  // Create employee leave balances for all users
-  const employeeLeaveBalances = [];
-
-  for (const user of users) {
-    for (const leaveType of leaveTypes) {
-      employeeLeaveBalances.push({
-        userId: user.id,
-        leaveTypeId: leaveType.id,
-        year: currentYear,
-        totalDays: leaveType.maxDaysPerYear,
-        usedDays: 0,
-        remainingDays: leaveType.maxDaysPerYear,
-        isActive: true
+  // ── Departments ─────────────────────────────────────────────────────────
+  const departmentIdsByName = new Map<string, string>();
+  for (const name of ['Engineering', 'HR', 'Finance', 'Operations']) {
+    let dept = await prisma.department.findFirst({
+      where: { organizationId: organization.id, name },
+      select: { id: true },
+    });
+    if (!dept) {
+      dept = await prisma.department.create({
+        data: { organizationId: organization.id, name },
+        select: { id: true },
       });
     }
+    departmentIdsByName.set(name, dept.id);
+  }
+  console.log('✅ Departments seeded');
+
+  // ── Office ──────────────────────────────────────────────────────────────
+  const officeCount = await prisma.office.count();
+  if (officeCount === 0) {
+    await prisma.office.create({
+      data: {
+        organizationId: organization.id,
+        name: 'Headquarters',
+        city: 'Karachi',
+        country: 'Pakistan',
+        timezone: 'Asia/Karachi',
+      },
+    });
   }
 
-  // Create all employee leave balances
-  await prisma.employeeLeaveBalance.createMany({
-    data: employeeLeaveBalances,
-    skipDuplicates: true
-  });
+  // ── Currencies ──────────────────────────────────────────────────────────
+  for (const c of CURRENCIES) {
+    await prisma.currency.upsert({
+      where: { organizationId_code: { organizationId: organization.id, code: c.code } },
+      update: { name: c.name, symbol: c.symbol, isBase: c.isBase },
+      create: { organizationId: organization.id, ...c },
+    });
+  }
+  console.log('✅ Currencies seeded');
 
-  console.log('✅ Employee leave balances created for all users');
+  // ── Users + employees + role assignments ────────────────────────────────
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
+  const employeeIdsByEmail = new Map<string, string>();
 
-  console.log('🎉 Database seeding completed successfully!');
-  if (process.env['NODE_ENV'] !== 'production') {
-    console.log('\n📋 Demo Accounts:');
-    console.log('Admin: admin@orbitahr.app / password');
-    console.log('Manager: manager@orbitahr.app / password');
-    console.log('HR: hr@orbitahr.app / password');
-    console.log('Employee: employee@orbitahr.app / password');
+  for (const spec of DEMO_USERS) {
+    const roleId = roleIdsByName.get(spec.roleName);
+    if (!roleId) throw new Error(`Role not seeded: ${spec.roleName}`);
+
+    const user = await prisma.user.upsert({
+      where: { email: spec.email },
+      update: { name: spec.name, status: 'active', passwordHash },
+      create: {
+        organizationId: organization.id,
+        email: spec.email,
+        passwordHash,
+        name: spec.name,
+        status: 'active',
+      },
+    });
+
+    await prisma.userRoleAssignment.upsert({
+      where: { userId_roleId: { userId: user.id, roleId } },
+      update: {},
+      create: { userId: user.id, roleId },
+    });
+
+    const managerEmployeeId = spec.managerEmail
+      ? employeeIdsByEmail.get(spec.managerEmail)
+      : undefined;
+
+    const employee = await prisma.employee.upsert({
+      where: { userId: user.id },
+      update: {
+        firstName: spec.firstName,
+        lastName: spec.lastName,
+        jobTitle: spec.jobTitle,
+        departmentId: departmentIdsByName.get(spec.departmentName),
+        departmentName: spec.departmentName,
+        managerId: managerEmployeeId ?? null,
+      },
+      create: {
+        organizationId: organization.id,
+        userId: user.id,
+        firstName: spec.firstName,
+        lastName: spec.lastName,
+        email: spec.email,
+        jobTitle: spec.jobTitle,
+        departmentId: departmentIdsByName.get(spec.departmentName),
+        departmentName: spec.departmentName,
+        managerId: managerEmployeeId,
+        status: 'active',
+        startDate: new Date('2025-01-06'),
+      },
+    });
+    employeeIdsByEmail.set(spec.email, employee.id);
+  }
+  console.log('✅ Users + employees seeded');
+
+  // ── Sample holidays ─────────────────────────────────────────────────────
+  const holidayCount = await prisma.holiday.count();
+  if (holidayCount === 0) {
+    await prisma.holiday.createMany({
+      data: [
+        { organizationId: organization.id, name: 'New Year', date: new Date('2026-01-01'), type: 'public' },
+        { organizationId: organization.id, name: 'Independence Day', date: new Date('2026-08-14'), type: 'public' },
+      ],
+    });
+  }
+
+  console.log('\n🎉 Seeding complete. Demo logins (password for all: "password"):');
+  for (const spec of DEMO_USERS) {
+    console.log(`   ${spec.roleName.padEnd(14)} ${spec.email}`);
   }
 }
 

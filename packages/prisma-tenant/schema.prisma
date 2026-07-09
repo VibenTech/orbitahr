@@ -20,2565 +20,1303 @@ datasource db {
 
 
 
-enum ApprovalStatus {
-  PENDING
-  APPROVED
-  REJECTED
-}
 
-enum AttendanceStatus {
-  PRESENT
-  ABSENT
-  LATE
-  HALF_DAY
-  SICK_LEAVE
-  VACATION
-}
+// OrbitaHR — Prisma Schema
+// Full RBAC HRMS with soft delete on every model + comprehensive ActivityLog
+// Learn more: https://pris.ly/d/prisma-schema
 
-enum LeaveStatus {
-  PENDING
-  MANAGER_APPROVED
-  HR_APPROVED
-  APPROVED
-  REJECTED
-  CANCELLED
-}
+/* ================================================================== */
+/* Shared soft-delete + audit interface (mixin pattern)               */
+/* ================================================================== */
 
-enum AttendanceSource {
-  MANUAL
-  BIOMETRIC
-  SYSTEM
-  IMPORT
-}
+// Every model includes: createdAt, updatedAt, deletedAt (soft delete)
+// ActivityLog captures ALL mutations: create, update, delete, archive, etc.
 
-enum DeviceStatus {
-  ONLINE
-  OFFLINE
-  SYNCING
-}
+/* ================================================================== */
+/* Core: Organization, User, Employee                                  */
+/* ================================================================== */
 
-enum CommandStatus {
-  PENDING
-  SENT
-  ACKNOWLEDGED
-  FAILED
-}
-
-enum BiometricPunchState {
-  CHECK_IN
-  CHECK_OUT
-  BREAK_OUT
-  BREAK_IN
-  OVERTIME_IN
-  OVERTIME_OUT
-  OTHER
-}
-
-enum BiometricVerifyMode {
-  PIN
-  FINGERPRINT
-  PASSWORD
-  BADGE
-  FACE
-  OTHER
-}
-
-enum PayrollStatus {
-  PENDING
-  PROCESSED
-  PAID
-}
-
-enum ProjectStatus {
-  PLANNING
-  ACTIVE
-  ON_HOLD
-  COMPLETED
-  CANCELLED
-  ARCHIVED
-}
-
-enum ExpenseStatus {
-  DRAFT
-  SUBMITTED
-  APPROVED
-  REJECTED
-  PAID
-}
-
-enum TaskStatus {
-  TODO
-  IN_PROGRESS
-  REVIEW
-  COMPLETED
-  CANCELLED
-}
-
-enum TaskPriority {
-  LOW
-  MEDIUM
-  HIGH
-  URGENT
-}
-
-enum JobType {
-  ONSITE
-  REMOTE
-  HYBRID
-}
-
-/// HR / payroll classification (separate from office JobType: onsite/remote).
-enum EmploymentType {
-  FULL_TIME
-  PART_TIME
-  CONTRACTOR
-  INTERN
-}
-
-enum SuccessionReadiness {
-  READY_NOW
-  READY_WITHIN_1_YEAR
-  READY_WITHIN_2_YEARS
-  DEVELOPING
-}
-
-enum DisciplinaryType {
-  VERBAL_WARNING
-  WRITTEN_WARNING
-  FINAL_WARNING
-  SUSPENSION
-  PIP
-  TERMINATION
-}
-
-enum DisciplinaryStatus {
-  ACTIVE
-  RESOLVED
-  APPEALED
-  WITHDRAWN
-}
-
-enum JobTypeEnum {
-  FULL_TIME
-  PART_TIME
-  CONTRACT
-  INTERNSHIP
-  FREELANCE
-}
-
-enum JobStatus {
-  DRAFT
-  PUBLISHED
-  CLOSED
-  CANCELLED
-}
-
-enum ApplicationStatus {
-  APPLIED
-  REVIEWED
-  SHORTLISTED
-  INTERVIEW_SCHEDULED
-  INTERVIEWED
-  OFFERED
-  ACCEPTED
-  REJECTED
-  WITHDRAWN
-  HIRED
-}
-
-enum OfferStatus {
-  PENDING
-  APPROVED
-  REJECTED
-  ACCEPTED
-  DECLINED
-}
-
-enum InterviewType {
-  PHONE
-  VIDEO
-  IN_PERSON
-  TECHNICAL
-  HR
-  FINAL
-}
-
-enum InterviewStatus {
-  SCHEDULED
-  IN_PROGRESS
-  COMPLETED
-  CANCELLED
-  RESCHEDULED
-  NO_SHOW
-}
-
-enum InterviewRecommendation {
-  STRONG_HIRE
-  HIRE
-  NEUTRAL
-  NO_HIRE
-  STRONG_NO_HIRE
-}
-
-enum QuestionType {
-  MULTIPLE_CHOICE
-  TRUE_FALSE
-  QUESTION_ANSWER
-  CODE_EDITOR
-}
-
-enum TestStatus {
-  DRAFT
-  PUBLISHED
-  ARCHIVED
-}
-
-enum TestAttemptStatus {
-  NOT_STARTED
-  IN_PROGRESS
-  COMPLETED
-  TIMED_OUT
-}
-
-enum TestInvitationStatus {
-  PENDING
-  ACCEPTED
-  DECLINED
-  EXPIRED
-}
-
-enum AssetStatus {
-  AVAILABLE
-  ASSIGNED
-  MAINTENANCE
-  RETIRED
-  LOST
-}
-
-enum AssetCondition {
-  EXCELLENT
-  GOOD
-  FAIR
-  POOR
-  DAMAGED
-}
-
-enum PerformanceCycleStatus {
-  DRAFT
-  ACTIVE
-  CLOSED
-}
-
-enum PerformanceGoalStatus {
-  NOT_STARTED
-  IN_PROGRESS
-  COMPLETED
-  CANCELLED
-}
-
-enum ReviewAssignmentStatus {
-  PENDING
-  SUBMITTED
-}
-
-enum ReviewerRelationship {
-  SELF
-  MANAGER
-  PEER
-  DIRECT_REPORT
-}
-
-enum OffboardingReason {
-  RESIGNATION
-  TERMINATION
-  RETIREMENT
-  END_OF_CONTRACT
-  OTHER
-}
-
-enum OffboardingStatus {
-  IN_PROGRESS
-  COMPLETED
-  CANCELLED
-}
-
-enum OffboardingTaskCategory {
-  IT
-  HR
-  FINANCE
-  MANAGER
-  LEGAL
-}
-
-enum BenefitType {
-  HEALTH
-  DENTAL
-  VISION
-  PENSION
-  LIFE_INSURANCE
-  HSA
-  FSA
-  RETIREMENT_401K
-  COBRA
-  OTHER
-}
-
-enum BadgeType {
-  INNOVATION
-  TEAMWORK
-  LEADERSHIP
-  EXCELLENCE
-  MENTORSHIP
-  CUSTOMER_FOCUS
-  PROBLEM_SOLVER
-  RISING_STAR
-  ABOVE_AND_BEYOND
-  CULTURE_CHAMPION
-}
-
-enum OnboardingStatus {
-  PENDING
-  IN_PROGRESS
-  COMPLETED
-  CANCELLED
-}
-
-enum OnboardingTaskCategory {
-  IT
-  HR
-  FINANCE
-  MANAGER
-  LEGAL
-  GENERAL
-}
-
-enum EnrollmentStatus {
-  ACTIVE
-  WAIVED
-  PENDING
-  CANCELLED
-}
-
-// ─── Models ─────────────────────────────────────────────
-
-model Role {
-  id          String               @id @default(uuid())
-  name        String               @unique
-  label       String
-  isSystem    Boolean              @default(false)
-  isSuperAdmin Boolean             @default(false)
-  version     Int                  @default(1)
-  createdAt   DateTime             @default(now())
-  updatedAt   DateTime             @updatedAt
-  permissions RolePermission[]
-  positions   Position[]
-  users       User[]
-
-  @@map("roles")
-}
-
-model Permission {
-  id        String               @id @default(uuid())
-  key       String               @unique
-  label     String
-  group     String
-  isDeprecated Boolean           @default(false)
-  roles     RolePermission[]
-  positions PositionPermission[]
-  permissionGroups PermissionGroupPermission[]
-  userPermissions UserPermission[]
-
-  @@map("permissions")
-}
-
-model RolePermission {
-  roleId       String
-  permissionId String
-  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
-
-  @@id([roleId, permissionId])
-  @@map("role_permissions")
-}
-
-model Department {
-  id          String     @id @default(uuid())
+model Organization {
+  id          String   @id @default(cuid())
   name        String
-  description String?
-  managerId   String?
-  isActive    Boolean    @default(true)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-  manager     User?      @relation("DepartmentManager", fields: [managerId], references: [id], onDelete: SetNull)
-  positions   Position[]
-  projects    Project[]
+  slug        String   @unique
+  plan        String   @default("business") // free | business | enterprise
+  logoUrl     String?
+  timezone    String   @default("UTC")
+  locale      String   @default("en-US")
+  fiscalYearStart String @default("01-01")
+  workingDays String   @default("mon,tue,wed,thu,fri") // comma-separated
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
   users       User[]
-  chatGroups  Group[]
-  budgets           DepartmentBudget[]
-  headcountRequests HeadcountRequest[]
-
-  @@map("departments")
-}
-
-model Position {
-  id           String               @id @default(uuid())
-  title        String
-  description  String?
-  departmentId String?
-  roleId       String?
-  isActive     Boolean              @default(true)
-  isCritical   Boolean              @default(false) @map("is_critical")
-  version      Int                  @default(1)
-  createdAt    DateTime             @default(now())
-  updatedAt    DateTime             @updatedAt
-  department   Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  role         Role?                @relation(fields: [roleId], references: [id], onDelete: SetNull)
-  users        User[]
-  permissions  PositionPermission[]
-  permissionGroups PositionPermissionGroup[]
-  successionCandidates SuccessionCandidate[]
-  skillRequirements PositionSkillRequirement[]
-
-  @@map("positions")
-}
-
-model PositionPermission {
-  positionId   String
-  permissionId String
-  position     Position   @relation(fields: [positionId], references: [id], onDelete: Cascade)
-  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
-
-  @@id([positionId, permissionId])
-  @@map("position_permissions")
-}
-
-model PermissionGroup {
-  id          String                    @id @default(uuid())
-  name        String                    @unique
-  description String?
-  createdAt   DateTime                  @default(now())
-  updatedAt   DateTime                  @updatedAt
-  permissions PermissionGroupPermission[]
-  positions   PositionPermissionGroup[]
-
-  @@map("permission_groups")
-}
-
-model PermissionGroupPermission {
-  groupId      String
-  permissionId String
-  group        PermissionGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  permission   Permission      @relation(fields: [permissionId], references: [id], onDelete: Cascade)
-
-  @@id([groupId, permissionId])
-  @@map("permission_group_permissions")
-}
-
-model PositionPermissionGroup {
-  positionId String
-  groupId    String
-  position   Position        @relation(fields: [positionId], references: [id], onDelete: Cascade)
-  group      PermissionGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
-
-  @@id([positionId, groupId])
-  @@map("position_permission_groups")
+  employees   Employee[]
+  departments Department[]
+  roles       Role[]
+  positions   Position[]
+  offices     Office[]
+  holidays    Holiday[]
+  settings    Setting[]
+  activityLogs ActivityLog[]
+  auditLogs   AuditLog[]
+  attendances  Attendance[]
+  leaveRequests LeaveRequest[]
+  leaveBalances LeaveBalance[]
+  overtimes    Overtime[]
+  schedules    Schedule[]
+  biometricDevices BiometricDevice[]
+  payrollRuns  PayrollRun[]
+  expenses     Expense[]
+  leaveEncashments LeaveEncashment[]
+  benefitPlans BenefitPlan[]
+  performanceReviews PerformanceReview[]
+  successionPlans SuccessionPlan[]
+  workforceScenarios WorkforceScenario[]
+  teamPulseSurveys TeamPulseSurvey[]
+  recognitions Recognition[]
+  disciplinaryCases DisciplinaryCase[]
+  wellnessPrograms WellnessProgram[]
+  jobs         Job[]
+  interviews   Interview[]
+  onboardingTasks OnboardingTask[]
+  offboardingChecklists OffboardingChecklist[]
+  assets       Asset[]
+  documents    Document[]
+  projects     Project[]
+  channels     Channel[]
+  announcements Announcement[]
+  compliancePolicies CompliancePolicy[]
+  notifications Notification[]
+  currencies         Currency[]
+  salaryRevisions    SalaryRevision[]
+  biometricRawAttendances BiometricRawAttendance[]
 }
 
 model User {
-  id                      String                 @id @default(uuid())
-  email                   String                 @unique
-  password                String
-  firstName               String
-  lastName                String
-  roleId                  String?
-  avatar                  String?
-  phone                   String?
-  address                 String?
-  city                    String?
-  country                 String?
-  dateOfBirth             DateTime?
-  hireDate                DateTime               @default(now())
-  probationEndDate        DateTime?
-  contractEndDate         DateTime?
-  isActive                Boolean                @default(true)
-  isOnboarded             Boolean                @default(true)
-  avatarUrl               String?
-  departmentId            String?
-  managerId               String?
-  positionId              String?
-  employmentType          EmploymentType         @default(FULL_TIME)
-  jobType                 JobType?               @default(ONSITE)
-  workingHours            Int?                   @default(40)
-  currency                String                 @default("USD")
-  currencyId              String?
-  basicSalary             Decimal?               @db.Decimal(10, 2)
-  salary                  Decimal?               @db.Decimal(10, 2)
+  id             String   @id @default(cuid())
+  organizationId String
+  email          String   @unique
+  passwordHash   String?
+  name           String?
+  avatarUrl      String?
+  status         String   @default("active") // active | suspended | invited
+  lastLoginAt    DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  // ─── Employment details (from current schema) ───
+  positionId     String?  // assigned position
+  jobType        String   @default("full-time") // full-time | part-time | contract | intern
+  workingHours   Int      @default(40) // hours per week
+  managerId      String?  // self-reference for reporting line
+
+  // ─── Compensation (from current schema) ───
+  basicSalary    Int?     // monthly base in cents
+  currencyId     String?  // FK to Currency
+  bankAccountNumber String?
+  bankName       String?
+  bankBranchCode String?
+
+  // ─── Personal (from current schema) ───
+  dateOfBirth    DateTime? // stricter than birthday string
+  // Structured emergency contact (split from single string)
   emergencyContactName     String?
   emergencyContactPhone    String?
-  emergencyContactRelation String?
-  bankAccountNumber        String?
-  bankName                 String?
-  bankBranchCode           String?
-  createdAt               DateTime               @default(now())
-  updatedAt               DateTime               @updatedAt
-  approvedAttendances     Attendance[]           @relation("AttendanceApprover")
-  attendance              Attendance[]
-  managedDepartments      Department[]           @relation("DepartmentManager")
-  groupMemberships        GroupMember[]
-  adminApprovedLeaves     LeaveRequest[]         @relation("AdminLeaveApprover")
-  hrApprovedLeaves        LeaveRequest[]         @relation("HRLeaveApprover")
-  managerApprovedLeaves   LeaveRequest[]         @relation("ManagerLeaveApprover")
-  rejectedLeaves          LeaveRequest[]         @relation("LeaveRejector")
-  leaveRequests           LeaveRequest[]
-  receivedMessages        Message[]              @relation("MessageReceiver")
-  sentMessages            Message[]              @relation("MessageSender")
-  payrolls                Payroll[]
-  assignedProjects        ProjectUser[]
-  createdProjects         Project[]              @relation("ProjectCreator")
-  salaryAllowances        SalaryAllowance[]
-  taskComments            TaskComment[]
-  assignedTasks           TaskUser[]
-  createdTasks            Task[]                 @relation("TaskCreator")
-  testAttempts            TestAttempt[]
-  sentTestInvitations     TestInvitation[]       @relation("TestInviter")
-  testInvitations         TestInvitation[]
-  createdTests            Test[]                 @relation("TestCreator")
-  employeeLeaveBalances   EmployeeLeaveBalance[]
-  createdJobs             Job[]                  @relation("JobCreator")
-  reviewedApplications    JobApplication[]       @relation("ApplicationReviewer")
-  shortlistedApplications JobApplication[]       @relation("ApplicationShortlister")
-  rejectedApplications    JobApplication[]       @relation("ApplicationRejector")
-  conductedInterviews     Interview[]            @relation("Interviewer")
-  inAppNotifications      InAppNotification[]
-  refreshTokens           RefreshToken[]
-  passwordResetTokens     PasswordResetToken[]
-  inviteToken             InviteToken?
-  assignedAssets          Asset[]                @relation("AssetAssignee")
-  managedAssets           Asset[]                @relation("AssetManager")
-  assetHistory            AssetHistory[]         @relation("AssetHistoryAssignee")
-  managedAssetHistory     AssetHistory[]         @relation("AssetHistoryManager")
-  reviewSubjects          PerformanceReviewAssignment[] @relation("ReviewSubject")
-  reviewReviews           PerformanceReviewAssignment[] @relation("ReviewReviewer")
-  performanceGoals        PerformanceGoal[]
-  employeeDocuments       EmployeeDocument[]     @relation("EmployeeDocuments")
-  uploadedDocuments       EmployeeDocument[]     @relation("DocumentUploader")
-  messageReadReceipts     MessageRead[]
-  createdAnnouncements    Announcement[]         @relation("AnnouncementCreator")
-  timeEntries             TimeEntry[]
-  expenseClaims           ExpenseClaim[]         @relation("ExpenseClaimUser")
-  reviewedExpenses        ExpenseClaim[]         @relation("ExpenseReviewer")
-  leaveEncashments        LeaveEncashment[]      @relation("EncashmentUser")
-  reviewedEncashments     LeaveEncashment[]      @relation("EncashmentReviewer")
-  overtimeRequests        OvertimeRequest[]      @relation("OvertimeRequestUser")
-  reviewedOvertimeRequests OvertimeRequest[]     @relation("OvertimeRequestReviewer")
-  createdPulseSurveys     PulseSurvey[]          @relation("PulseSurveyCreator")
-  pulseSurveyResponses    PulseSurveyResponse[]
-  workShifts              WorkShift[]
-  successionCandidates  SuccessionCandidate[]  @relation("SuccessionCandidateUser")
-  salaryRevisions       SalaryRevision[]       @relation("SalaryRevisions")
-  salaryRevisionsBy     SalaryRevision[]       @relation("SalaryRevisedBy")
-  disciplinaryActions   DisciplinaryAction[]   @relation("DisciplinaryActions")
-  disciplinaryIssuedBy  DisciplinaryAction[]   @relation("DisciplinaryIssuedBy")
-  offboardingProcess    OffboardingProcess?    @relation("OffboardingEmployee")
-  initiatedOffboardings OffboardingProcess[]   @relation("OffboardingInitiator")
-  assignedOffboardingTasks OffboardingTask[]   @relation("OffboardingTaskAssignee")
-  onboardingProcess     OnboardingProcess?     @relation("OnboardingEmployee")
-  initiatedOnboardings  OnboardingProcess[]    @relation("OnboardingInitiator")
-  assignedOnboardingTasks OnboardingTask[]     @relation("OnboardingTaskAssignee")
-  recognitionsGiven     Recognition[]          @relation("RecognitionFrom")
-  recognitionsReceived  Recognition[]          @relation("RecognitionTo")
-  conductedExitInterviews ExitInterview[]      @relation("ExitInterviewConductor")
-  benefitEnrollments    BenefitEnrollment[]
-  hiredApplications     JobApplication[]     @relation("ApplicationHiredUser")
-  pushSubscriptions     PushSubscription[]
-  leaveDelegationsAsManager  LeaveApprovalDelegation[] @relation("LeaveDelegationManager")
-  leaveDelegationsAsDelegate LeaveApprovalDelegation[] @relation("LeaveDelegationDelegate")
-  userPermissions            UserPermission[]
-  wellnessGoals              WellnessGoal[]
-  challengeEnrollments       ChallengeParticipant[]
-  wellnessSurveyResponses    WellnessSurveyResponse[]
-  talentProfile              TalentProfile?
-  developmentPlans           DevelopmentPlan[]
-  internalMobilityLogs       InternalMobility[]
-  employeeSkills             EmployeeSkill[]
-  hiredHeadcountRequests     HeadcountRequest[]
-  travelTrips                TravelTrip[]           @relation("UserTravelTrips")
-  corporateCards             CorporateCard[]        @relation("UserCorporateCards")
-  legalEntityId              String?                @map("legal_entity_id")
-  legalEntity                LegalEntity?           @relation(fields: [legalEntityId], references: [id], onDelete: SetNull)
-  workVisas                  WorkVisa[]
-  gdprRequests               GdprRequest[]
-  taxForms                   InternationalTaxForm[]
-  // Biometric integration — PIN/employee code on the ZKTeco device
-  biometricId                String?
-  biometricRawRecords        BiometricRawAttendance[]
-  department              Department?            @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  manager                 User?                  @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
-  subordinates            User[]                 @relation("UserManager")
-  position                Position?              @relation(fields: [positionId], references: [id], onDelete: SetNull)
-  roleRef                 Role?                  @relation(fields: [roleId], references: [id], onDelete: SetNull)
-  currencyRef             Currency?              @relation(fields: [currencyId], references: [id], onDelete: SetNull)
+  emergencyContactRelation String? // spouse | parent | sibling | friend | other
 
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  employee       Employee?
+  roleAssignments UserRoleAssignment[]
+  positionAssignments UserPositionAssignment[]
+  position       Position?  @relation(fields: [positionId], references: [id])
+  currency       Currency?  @relation(fields: [currencyId], references: [id])
+  manager        User?      @relation("UserManager", fields: [managerId], references: [id])
+  subordinates   User[]     @relation("UserManager")
+  salaryRevisions SalaryRevision[]
+  activityLogs   ActivityLog[]
+  auditLogs      AuditLog[]
+  notifications  Notification[]
+  sessions       Session[]
+
+  @@index([organizationId])
+  @@index([positionId])
+  @@index([managerId])
+}
+
+/* ─── Currency (from current schema) ─── */
+model Currency {
+  id             String   @id @default(cuid())
+  organizationId String
+  code           String   // USD, EUR, GBP, etc.
+  name           String
+  symbol         String   @default("$")
+  exchangeRate   Float    @default(1.0) // relative to base currency
+  isBase         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  users          User[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+}
+
+/* ─── Salary revision history (from current schema) ─── */
+model SalaryRevision {
+  id             String   @id @default(cuid())
+  userId         String
+  organizationId String
+  basicSalary    Int      // in cents
+  currencyId     String?
+  effectiveDate  DateTime
+  reason         String?  // annual-review | promotion | adjustment | market-correction
+  changePercent  Float?   // % change from previous
+  approvedBy     String?
+  approvedByName String?
+  status         String   @default("approved") // pending | approved | rejected
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  user           User     @relation(fields: [userId], references: [id])
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([userId])
+  @@index([organizationId])
+  @@index([effectiveDate])
+}
+
+model Employee {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String?  @unique
+  employeeNumber String?
+  firstName      String
+  lastName       String
+  email          String
+  phone          String?
+  departmentId   String?
+  departmentName String   // denormalized for quick display
+  jobTitle       String
+  employmentType String   @default("full-time") // full-time | part-time | contractor | intern
+  status         String   @default("active") // active | on-leave | notice | offboarding | terminated
+  location       String?
+  managerId      String?  // self-reference to Employee
+  startDate      DateTime
+  endDate        DateTime? // for terminated/offboarded
+  birthday       String?
+  salary         Int?     // annual base in cents
+  currency       String   @default("USD")
+  avatarUrl      String?
+  bio            String?
+  linkedinUrl    String?
+  githubUrl      String?
+  websiteUrl     String?
+  address        String?
+  emergencyContact String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  user           User?        @relation(fields: [userId], references: [id])
+  department     Department?  @relation("DepartmentEmployees", fields: [departmentId], references: [id])
+  headOf         Department[] @relation("DepartmentHead")
+  manager        Employee?    @relation("ManagerSubordinate", fields: [managerId], references: [id])
+  subordinates   Employee[]   @relation("ManagerSubordinate")
+
+  leaveRequests       LeaveRequest[]
+  expenses            Expense[]
+  assets              Asset[]
+  overtimeRecords     Overtime[]
+  leaveEncashments    LeaveEncashment[]
+  performanceReviews  PerformanceReview[]
+  onboardingTasks     OnboardingTask[]
+  offboardingChecklist OffboardingChecklist[]
+  disciplinaryCases   DisciplinaryCase[]
+  recognitionsGiven   Recognition[] @relation("RecognitionGiver")
+  recognitionsReceived Recognition[] @relation("RecognitionRecipient")
+  benefitEnrollments  BenefitEnrollment[]
+  wellnessParticipations WellnessParticipation[]
+  interviews          Interview[]  // as interviewer
+  documents           Document[]   @relation("EmployeeDocuments")
+  attendances         Attendance[]
+  scheduleAssignments ScheduleAssignment[]
+  payrollItems        PayrollItem[]
+  teamPulseResponses  TeamPulseResponse[]
+  successionPlans     SuccessionPlan[]  @relation("SuccessionHolder")
+  successionAsSuccessor SuccessionPlan[] @relation("SuccessionSuccessor")
+
+  @@index([organizationId])
   @@index([departmentId])
   @@index([managerId])
-  @@index([positionId])
-  @@index([roleId])
-  @@index([legalEntityId])
-  @@index([currencyId])
-  @@index([biometricId])
-  @@map("users")
-}
-
-/// Per-tenant list of currencies the company can use. Seeded on tenant creation.
-model Currency {
-  id        String   @id @default(uuid())
-  code      String   @unique // ISO 4217, e.g. "USD"
-  name      String // "US Dollar"
-  symbol    String // "$"
-  isEnabled Boolean  @default(false) // selected/available for this company
-  isDefault Boolean  @default(false) // company primary currency
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  users     User[]
-
-  @@map("currencies")
-}
-
-model RefreshToken {
-  id        String   @id @default(uuid())
-  userId    String
-  tokenHash String   @unique
-  expiresAt DateTime
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@map("refresh_tokens")
-}
-
-model PasswordResetToken {
-  id        String    @id @default(uuid())
-  userId    String
-  tokenHash String    @unique
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@map("password_reset_tokens")
-}
-
-model InviteToken {
-  id         String    @id @default(uuid())
-  userId     String    @unique
-  tokenHash  String    @unique
-  expiresAt  DateTime
-  acceptedAt DateTime?
-  createdAt  DateTime  @default(now())
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("invite_tokens")
-}
-
-model AuditLog {
-  id        String   @id @default(uuid())
-  userId    String?
-  action    String
-  entity    String
-  entityId  String?
-  oldValues Json?
-  newValues Json?
-  ipAddress String?
-  createdAt DateTime @default(now())
-
-  @@index([userId])
-  @@index([entity, entityId])
-  @@index([createdAt])
-  @@map("audit_logs")
-}
-
-model PushSubscription {
-  id        String   @id @default(uuid())
-  userId    String   @map("user_id")
-  endpoint  String   @unique @db.Text
-  p256dh    String   @db.Text
-  auth      String
-  createdAt DateTime @default(now()) @map("created_at")
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@map("push_subscriptions")
-}
-
-model InAppNotification {
-  id        String   @id @default(uuid())
-  userId    String
-  title     String
-  message   String   @db.Text
-  type      String   @default("info")
-  category  String   @default("general")
-  actionUrl String?
-  isRead    Boolean  @default(false)
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, createdAt])
-  @@index([userId, isRead])
-  @@map("in_app_notifications")
-}
-
-model Announcement {
-  id          String    @id @default(uuid())
-  title       String
-  content     String
-  isPinned    Boolean   @default(false)
-  targetRole  String?
-  expiresAt   DateTime?
-  createdById String
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  createdBy   User      @relation("AnnouncementCreator", fields: [createdById], references: [id], onDelete: Cascade)
-
-  @@index([isPinned, createdAt])
-  @@index([createdAt])
-  @@map("announcements")
-}
-
-model ExpenseClaim {
-  id           String        @id @default(uuid())
-  userId       String
-  title        String
-  description  String?
-  totalAmount  Decimal       @default(0) @db.Decimal(10, 2)
-  currency     String        @default("USD")
-  status       ExpenseStatus @default(DRAFT)
-  submittedAt  DateTime?
-  reviewedById String?
-  reviewedAt   DateTime?
-  reviewNotes  String?
-  paidAt       DateTime?
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  user         User          @relation("ExpenseClaimUser", fields: [userId], references: [id], onDelete: Cascade)
-  reviewer     User?         @relation("ExpenseReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
-  items        ExpenseItem[]
-  travelTripId String?
-  travelTrip   TravelTrip?   @relation(fields: [travelTripId], references: [id], onDelete: SetNull)
-
-  @@index([userId])
   @@index([status])
-  @@index([travelTripId])
-  @@map("expense_claims")
 }
 
-model ExpenseItem {
-  id          String       @id @default(uuid())
-  claimId     String
-  description String
-  amount      Decimal      @db.Decimal(10, 2)
-  category    String
-  receiptUrl  String?
-  receiptKey  String?
-  date        DateTime
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  claim       ExpenseClaim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+model Department {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  description    String?
+  headEmployeeId String?
+  parentId       String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
 
-  @@index([claimId])
-  @@map("expense_items")
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  head           Employee?    @relation("DepartmentHead", fields: [headEmployeeId], references: [id])
+  parent         Department?  @relation("DepartmentHierarchy", fields: [parentId], references: [id])
+  children       Department[] @relation("DepartmentHierarchy")
+  employees      Employee[]   @relation("DepartmentEmployees")
+  jobs           Job[]
+
+  @@index([organizationId])
 }
 
-model SalaryAllowance {
-  id        String   @id @default(uuid())
+model Office {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  address        String?
+  city           String?
+  country        String?
+  timezone       String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  assets         Asset[]
+  biometricDevices BiometricDevice[]
+
+  @@index([organizationId])
+}
+
+/* ================================================================== */
+/* RBAC: Roles, Positions, Permissions                                 */
+/* ================================================================== */
+
+model Role {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  description    String?
+  color          String   @default("from-blue-500 to-indigo-600")
+  isSystem       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  userAssignments UserRoleAssignment[]
+  permissions    Permission[]
+
+  @@index([organizationId])
+}
+
+model Position {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  description    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  userAssignments UserPositionAssignment[]
+  permissions    PositionPermission[]
+  users          User[]       // back-relation: users assigned to this position
+
+  @@index([organizationId])
+}
+
+model UserRoleAssignment {
+  id        String   @id @default(cuid())
   userId    String
-  name      String
-  amount    Decimal  @db.Decimal(10, 2)
-  isActive  Boolean  @default(true)
+  roleId    String
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  user      User     @relation(fields: [userId], references: [id])
+  role      Role     @relation(fields: [roleId], references: [id])
+
+  @@unique([userId, roleId])
+}
+
+model UserPositionAssignment {
+  id        String   @id @default(cuid())
+  userId    String
+  positionId String
+  createdAt DateTime @default(now())
+
+  user      User      @relation(fields: [userId], references: [id])
+  position  Position  @relation(fields: [positionId], references: [id])
+
+  @@unique([userId, positionId])
+}
+
+model Permission {
+  id          String   @id @default(cuid())
+  roleId      String
+  module      String   // e.g. "asset", "employee", "payroll"
+  action      String   // view | create | edit | delete | approve | export
+  scope       String   @default("all") // own | team | all
+  fieldMode   String   @default("all") // all | include | exclude
+  fieldList   String   @default("[]") // JSON array of field ids
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  role        Role     @relation(fields: [roleId], references: [id])
+
+  @@index([roleId])
+  @@unique([roleId, module, action])
+}
+
+model PositionPermission {
+  id          String   @id @default(cuid())
+  positionId  String
+  module      String
+  action      String
+  scope       String   @default("all")
+  fieldMode   String   @default("all")
+  fieldList   String   @default("[]")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  position    Position @relation(fields: [positionId], references: [id])
+
+  @@index([positionId])
+  @@unique([positionId, module, action])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  ipAddress String?
+  userAgent String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
 
   @@index([userId])
-  @@map("salary_allowances")
 }
+
+/* ================================================================== */
+/* Time: Attendance, Leave, Overtime, Schedules, Biometric             */
+/* ================================================================== */
 
 model Attendance {
-  id                String         @id @default(uuid())
-  userId            String
-  date              DateTime
-  checkIn           DateTime?
-  checkOut          DateTime?
-  status            AttendanceStatus @default(PRESENT)
-  notes             String?
-  isLate            Boolean        @default(false)
-  isEarly           Boolean        @default(false)
-  isHalfDay         Boolean        @default(false)
-  isOvertime        Boolean        @default(false)
-  isWeekend         Boolean        @default(false)
-  isHoliday         Boolean        @default(false)
-  isRemote          Boolean        @default(false)
-  requiresApproval  Boolean        @default(false)
-  approvalStatus    ApprovalStatus @default(PENDING)
-  approvedBy        String?
-  approvedAt        DateTime?
-  approvalNotes     String?
-  totalHours        Float?
-  regularHours      Float?
-  overtimeHours     Float?
-  breakDuration     Int?
-  lateMinutes       Int?
-  earlyMinutes      Int?
-  checkInLocation   String?
-  checkOutLocation  String?
-  checkInLatitude   Float?
-  checkInLongitude  Float?
-  checkOutLatitude  Float?
-  checkOutLongitude Float?
-  rulesApplied      Json?
-  validationNotes   String?
-  source            AttendanceSource @default(MANUAL)
-  createdAt         DateTime       @default(now())
-  updatedAt         DateTime       @updatedAt
-  approver          User?          @relation("AttendanceApprover", fields: [approvedBy], references: [id], onDelete: SetNull)
-  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  overtimeRequest   OvertimeRequest?
+  id             String   @id @default(cuid())
+  organizationId String
+  employeeId     String
+  date           DateTime
+  // ─── Times (from current schema, more granular) ───
+  checkIn        DateTime?
+  checkOut       DateTime?
+  checkInTime    DateTime?  // legacy alias for checkIn
+  checkOutTime   DateTime?  // legacy alias for checkOut
+  breakDuration  Int      @default(0)  // minutes
+  breakMinutes   Int      @default(0)  // legacy alias
+  totalHours     Float    @default(0)  // hours
+  workMinutes    Int      @default(0)  // legacy alias
+  regularHours   Float    @default(0)  // hours excluding overtime
+  overtimeHours  Float    @default(0)  // hours
+  overtimeMinutes Int     @default(0)  // legacy alias
+
+  // ─── Status & source ───
+  status         String   @default("absent") // present | late | absent | half-day | on-leave
+  source         String   @default("web") // web | biometric | mobile | manual
+  biometricDeviceId String?
+
+  // ─── Geolocation (from current schema) ───
+  checkInLat     Float?
+  checkInLng     Float?
+  checkOutLat    Float?
+  checkOutLng    Float?
+
+  // ─── Approval workflow (from current schema) ───
+  approvalStatus String   @default("pending") // pending | approved | rejected
+  approverId     String?
+  approverName   String?
+  approvalNotes  String?
+  approvedAt     DateTime?
+
+  // ─── Flags (from current schema) ───
+  isLate         Boolean  @default(false)
+  isEarly        Boolean  @default(false)
+  isHalfDay      Boolean  @default(false)
+  isOvertime     Boolean  @default(false)
+  isWeekend      Boolean  @default(false)
+  isHoliday      Boolean  @default(false)
+  isRemote       Boolean  @default(false)
+
+  // ─── Late/early minutes (from current schema) ───
+  lateMinutes    Int      @default(0)
+  earlyMinutes   Int      @default(0)
+
+  // ─── Rules applied (from current schema) ───
+  rulesApplied   String   @default("{}") // JSON: which attendance rules were evaluated
+
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  employee       Employee @relation(fields: [employeeId], references: [id])
+  organization   Organization @relation(fields: [organizationId], references: [id])
   biometricRawRecords BiometricRawAttendance[]
 
-  @@unique([userId, date])
-  @@index([userId])
-  @@index([userId, status])
-  @@index([status, date])
+  @@index([employeeId])
   @@index([date])
-  @@index([checkIn])
-  @@index([checkOut])
-  @@index([source])
-  @@map("attendance")
+  @@index([status])
+  @@index([approvalStatus])
+  @@unique([employeeId, date])
 }
 
-model AttendanceRules {
-  id                        String   @id @default(uuid())
-  standardCheckInTime       String
-  standardCheckOutTime      String
-  lateThreshold             String
-  halfDayThreshold          String
-  workingHoursPerDay        Float
-  breakDurationMinutes      Int
-  gracePeriodMinutes        Int
-  weekendWorking            Boolean  @default(false)
-  holidayWorking            Boolean  @default(false)
-  flexibleTimings           Boolean  @default(false)
-  remoteWorkAllowed         Boolean  @default(false)
-  maxLateArrivalsPerMonth   Int      @default(3)
-  autoMarkAbsentAfterHours  Float    @default(2.0)
-  overtimeThreshold         Float    @default(8.0)
-  overtimeMultiplier        Float    @default(1.5)
-  workingDays               Json
-  workingHoursStart         String
-  workingHoursEnd           String
-  requireLocationCheckIn    Boolean  @default(false)
-  allowedCheckInRadius      Float?
-  officeLatitude            Float?
-  officeLongitude           Float?
-  lateThresholdMinutes      Int      @default(15)
-  halfDayThresholdMinutes   Int      @default(240)
-  autoCheckOutEnabled       Boolean  @default(false)
-  autoCheckOutTime          String?
-  sendLateNotifications     Boolean  @default(true)
-  sendOvertimeNotifications Boolean  @default(true)
-  notificationEmail         String?
-  requireManagerLeaveApproval Boolean @default(true)
-  requireHrLeaveApproval      Boolean @default(true)
-  requireAdminLeaveApproval   Boolean @default(false)
-  createdAt                 DateTime @default(now())
-  updatedAt                 DateTime @updatedAt
+/* ─── Biometric raw attendance trail (from current schema) ─── */
+/* Links device → raw punch → attendance row */
+model BiometricRawAttendance {
+  id             String   @id @default(cuid())
+  organizationId String
+  attendanceId   String?
+  employeeId     String?
+  biometricDeviceId String?
+  punchType      String   // check-in | check-out
+  punchTime      DateTime
+  punchMethod    String   @default("fingerprint") // fingerprint | face | rfid | pin
+  rawLogId       String?  // device's internal log id
+  punchState     String   @default("pending") // pending | matched | unmatched | ignored
+  syncedAt       DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
 
-  @@map("attendance_rules")
-}
+  attendance     Attendance? @relation(fields: [attendanceId], references: [id])
+  organization   Organization @relation(fields: [organizationId], references: [id])
 
-model LeaveType {
-  id               String                 @id @default(uuid())
-  name             String
-  description      String?
-  maxDaysPerYear   Int
-  isPaid           Boolean                @default(true)
-  requiresApproval Boolean                @default(true)
-  isActive         Boolean                @default(true)
-  createdAt        DateTime               @default(now())
-  updatedAt        DateTime               @updatedAt
-  leaveRequests     LeaveRequest[]
-  employeeBalances  EmployeeLeaveBalance[]
-  leaveEncashments  LeaveEncashment[]
-
-  @@map("leave_types")
+  @@index([attendanceId])
+  @@index([employeeId])
+  @@index([biometricDeviceId])
+  @@index([punchTime])
 }
 
 model LeaveRequest {
-  id                String      @id @default(uuid())
-  userId            String
-  startDate         DateTime
-  endDate           DateTime
-  leaveTypeId       String
-  reason            String
-  status            LeaveStatus @default(PENDING)
-  daysRequested     Decimal     @db.Decimal(5, 2)
-  isHalfDay         Boolean     @default(false)
-  halfDayType       String?
-  // Sub-day leave: unit DAY uses dayPortion (0.25/0.5/0.75/1); unit HOUR uses hours.
-  unit              String      @default("DAY")
-  dayPortion        Decimal?    @db.Decimal(3, 2)
-  hours             Decimal?    @db.Decimal(5, 2)
-  attachmentUrl     String?
-  attachmentName    String?
-  cancelledAt       DateTime?
-  managerApprovedBy String?
-  managerApprovedAt DateTime?
-  managerComments   String?
-  hrApprovedBy      String?
-  hrApprovedAt      DateTime?
-  hrComments        String?
-  adminApprovedBy   String?
-  adminApprovedAt   DateTime?
-  adminComments     String?
-  rejectedBy        String?
-  rejectedAt        DateTime?
-  rejectionReason   String?
-  createdAt         DateTime    @default(now())
-  updatedAt         DateTime    @updatedAt
-  adminApprover     User?       @relation("AdminLeaveApprover", fields: [adminApprovedBy], references: [id], onDelete: SetNull)
-  hrApprover        User?       @relation("HRLeaveApprover", fields: [hrApprovedBy], references: [id], onDelete: SetNull)
-  managerApprover   User?       @relation("ManagerLeaveApprover", fields: [managerApprovedBy], references: [id], onDelete: SetNull)
-  rejector          User?       @relation("LeaveRejector", fields: [rejectedBy], references: [id], onDelete: SetNull)
-  user              User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  leaveType         LeaveType   @relation(fields: [leaveTypeId], references: [id])
+  id             String   @id @default(cuid())
+  organizationId String
+  employeeId     String
+  type           String   // annual | sick | unpaid | maternity | paternity | bereavement
+  startDate      DateTime
+  endDate        DateTime
+  days           Float
+  halfDay        Boolean  @default(false)
+  reason         String?
+  status         String   @default("pending") // pending | approved | rejected | cancelled
+  approverId     String?
+  approverName   String?
+  appliedDate    DateTime @default(now())
+  approvedAt     DateTime?
+  approvedComment String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
 
-  @@index([userId])
+  employee       Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId])
   @@index([status])
-  @@index([userId, status])
-  @@map("leave_requests")
+  @@index([organizationId])
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
 
-model EmployeeLeaveBalance {
-  id            String    @id @default(uuid())
-  userId        String
-  leaveTypeId   String
-  year          Int
-  totalDays     Decimal   @db.Decimal(6, 2)
-  usedDays      Decimal   @default(0) @db.Decimal(6, 2)
-  remainingDays Decimal   @db.Decimal(6, 2)
-  isActive      Boolean   @default(true)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  leaveType     LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
+model LeaveBalance {
+  id             String   @id @default(cuid())
+  organizationId String
+  employeeId     String
+  leaveType      String
+  year           Int
+  allocated      Float    @default(0)
+  used           Float    @default(0)
+  carryOver      Float    @default(0)
+  remaining      Float    @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  @@unique([userId, leaveTypeId, year])
-  @@index([year])
-  @@index([userId, year])
-  @@map("employee_leave_balances")
+  @@unique([employeeId, leaveType, year])
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
 
-/// A manager delegates leave-approval authority to another user, optionally for a date window (out-of-office).
-model LeaveApprovalDelegation {
-  id         String    @id @default(uuid())
-  managerId  String
-  delegateId String
-  startDate  DateTime?
-  endDate    DateTime?
-  isActive   Boolean   @default(true)
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
-  manager    User      @relation("LeaveDelegationManager", fields: [managerId], references: [id], onDelete: Cascade)
-  delegate   User      @relation("LeaveDelegationDelegate", fields: [delegateId], references: [id], onDelete: Cascade)
+model Overtime {
+  id             String   @id @default(cuid())
+  organizationId String
+  employeeId     String
+  date           DateTime
+  hours          Float
+  rateType       String   @default("1.5x") // 1.5x | 2x | 2.5x
+  amount         Int      @default(0) // in cents
+  reason         String?
+  status         String   @default("pending") // pending | approved | rejected
+  approverId     String?
+  approverName   String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
 
-  @@index([managerId])
-  @@index([delegateId])
-  @@map("leave_approval_delegations")
+  employee       Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId])
+  @@index([status])
+  organization   Organization @relation(fields: [organizationId], references: [id])
+}
+
+model Schedule {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  startTime      String   // "09:00"
+  endTime        String   // "17:00"
+  color          String   @default("blue")
+  recurrence     String   @default("weekdays") // weekdays | daily | custom
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  assignments    ScheduleAssignment[]
+  organization   Organization @relation(fields: [organizationId], references: [id])
+}
+
+model ScheduleAssignment {
+  id             String   @id @default(cuid())
+  scheduleId     String
+  employeeId     String
+  startDate      DateTime
+  endDate        DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  schedule       Schedule @relation(fields: [scheduleId], references: [id])
+  employee       Employee @relation(fields: [employeeId], references: [id])
+}
+
+model BiometricDevice {
+  id             String   @id @default(cuid())
+  organizationId String
+  officeId       String?
+  name           String
+  model          String?
+  type           String   @default("fingerprint") // fingerprint | face | rfid | pin
+  status         String   @default("online") // online | offline | maintenance
+  ipAddress      String?
+  lastSyncAt     DateTime?
+  enrolledCount  Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  office         Office?      @relation(fields: [officeId], references: [id])
+
+  @@index([organizationId])
+}
+
+model Holiday {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  date           DateTime
+  region         String?
+  type           String   @default("public") // public | company | regional
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+}
+
+/* ================================================================== */
+/* Compensation: Payroll, Expenses, Leave Encashment, Benefits         */
+/* ================================================================== */
+
+model PayrollRun {
+  id             String   @id @default(cuid())
+  organizationId String
+  period         String   // "April 2025"
+  type           String   @default("monthly") // monthly | off-cycle
+  status         String   @default("draft") // draft | processing | approved | paid
+  runDate        DateTime
+  employeeCount  Int      @default(0)
+  grossTotal     Int      @default(0) // in cents
+  netTotal       Int      @default(0)
+  deductionsTotal Int     @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  items          PayrollItem[]
+
+  @@index([organizationId])
+  organization   Organization @relation(fields: [organizationId], references: [id])
+}
+
+model PayrollItem {
+  id             String   @id @default(cuid())
+  payrollRunId   String
+  employeeId     String
+  baseSalary     Int      @default(0) // in cents
+  allowances     Int      @default(0)
+  bonus          Int      @default(0)
+  deductions     Int      @default(0)
+  netPay         Int      @default(0)
+  taxAmount      Int      @default(0)
+  bankAccount    String?  // masked
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  payrollRun     PayrollRun @relation(fields: [payrollRunId], references: [id])
+  employee       Employee   @relation(fields: [employeeId], references: [id])
+
+  @@index([payrollRunId])
+  @@index([employeeId])
+}
+
+model Expense {
+  id             String   @id @default(cuid())
+  organizationId String
+  employeeId     String
+  category       String   // travel | meals | equipment | training | software | other
+  amount         Int      // in cents
+  currency       String   @default("USD")
+  date           DateTime
+  merchant       String?
+  description    String?
+  hasReceipt     Boolean  @default(false)
+  receiptUrl     String?
+  status         String   @default("pending") // pending | approved | rejected | reimbursed
+  approverId     String?
+  approverName   String?
+  project        String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  employee       Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId])
+  @@index([status])
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
 
 model LeaveEncashment {
-  id              String          @id @default(uuid())
-  userId          String
-  leaveTypeId     String
-  year            Int
-  daysRequested   Int
-  amountPerDay    Decimal         @db.Decimal(10, 2)
-  totalAmount     Decimal        @db.Decimal(10, 2)
-  status          ApprovalStatus  @default(PENDING)
-  notes           String?
-  reviewedById    String?
-  reviewedAt      DateTime?
-  reviewNotes     String?
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
-  user            User           @relation("EncashmentUser", fields: [userId], references: [id], onDelete: Cascade)
-  leaveType       LeaveType      @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
-  reviewer        User?          @relation("EncashmentReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
-
-  @@index([userId])
-  @@index([status])
-  @@map("leave_encashments")
-}
-
-/// Employee-submitted overtime (forgot clock-out, off-site work, etc.) — separate from auto-detected attendance OT.
-model OvertimeRequest {
-  id            String         @id @default(uuid())
-  userId        String
-  workDate      DateTime
-  overtimeHours Float
-  reason        String
-  checkInTime   DateTime?
-  checkOutTime  DateTime?
-  status        ApprovalStatus @default(PENDING)
-  attendanceId  String?        @unique
-  reviewedById  String?
-  reviewedAt    DateTime?
-  reviewNotes   String?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  user          User           @relation("OvertimeRequestUser", fields: [userId], references: [id], onDelete: Cascade)
-  reviewer      User?          @relation("OvertimeRequestReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
-  attendance    Attendance?    @relation(fields: [attendanceId], references: [id], onDelete: SetNull)
-
-  @@unique([userId, workDate])
-  @@index([userId])
-  @@index([status])
-  @@map("overtime_requests")
-}
-
-model Payroll {
-  id          String        @id @default(uuid())
-  userId      String
-  month       Int
-  year        Int
-  baseSalary  Decimal       @db.Decimal(10, 2)
-  allowances  Decimal       @default(0) @db.Decimal(10, 2)
-  deductions  Decimal       @default(0) @db.Decimal(10, 2)
-  netSalary   Decimal       @db.Decimal(10, 2)
-  status      PayrollStatus @default(PENDING)
-  currency    String        @default("USD")
-  payDate     DateTime?
-  processedAt DateTime?
-  payslipUrl  String?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, month, year])
-  @@index([userId])
-  @@index([userId, status])
-  @@index([status])
-  @@index([year, month, status])
-  @@map("payroll")
-}
-
-model SalaryRevision {
-  id             String   @id @default(uuid())
-  userId         String   @map("user_id")
-  previousSalary Decimal  @db.Decimal(10, 2) @map("previous_salary")
-  newSalary      Decimal  @db.Decimal(10, 2) @map("new_salary")
-  effectiveDate  DateTime @map("effective_date")
-  reason         String?
-  revisedById    String?  @map("revised_by_id")
-  createdAt      DateTime @default(now()) @map("created_at")
-  user           User     @relation("SalaryRevisions", fields: [userId], references: [id], onDelete: Cascade)
-  revisedBy      User?    @relation("SalaryRevisedBy", fields: [revisedById], references: [id], onDelete: SetNull)
-
-  @@index([userId])
-  @@index([revisedById])
-  @@index([effectiveDate])
-  @@map("salary_revisions")
-}
-
-model ContractTemplate {
-  id        String   @id @default(uuid())
-  name      String
-  type      String
-  body      String   @db.Text
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-
-  @@map("contract_templates")
-}
-
-model PayrollSettings {
-  id                   String   @id @default(uuid())
-  payrollCycle         String   @default("monthly")
-  payrollDay           Int      @default(1)
-  payrollDayOfWeek     Int?
-  specificPayrollDay   Int?
-  autoGeneratePayrolls Boolean  @default(false)
-  notificationEnabled  Boolean  @default(true)
-  notificationRoles    String[] @default(["HR", "ADMIN"])
-  emailTemplate        String?
-  defaultAllowances    Decimal  @default(0) @db.Decimal(10, 2)
-  defaultDeductions    Decimal  @default(0) @db.Decimal(10, 2)
-  taxRate              Decimal  @default(0) @db.Decimal(5, 2)
-  socialSecurityRate   Decimal  @default(0) @db.Decimal(5, 2)
-  medicareRate         Decimal  @default(0) @db.Decimal(5, 2)
-  currency             String   @default("USD")
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
-
-  @@map("payroll_settings")
-}
-
-/// Single-row settings for the public career-site API (integrations).
-model JobBoardSettings {
-  id                        String    @id @default("default")
-  applicationSecretHash     String?   @map("application_secret_hash")
-  applicationSecretIssuedAt DateTime? @map("application_secret_issued_at")
-  /// First characters of last issued secret (for UI identification only — not cryptographic).
-  applySecretPrefix       String?   @map("apply_secret_prefix")
-  /// Browser origins allowed to call `/api/public/jobs/*` (CORS). Managed in Jobs → Career API.
-  /// Empty = cross-origin browser requests denied (requests without `Origin`, e.g. curl, still work).
-  allowedCorsOrigins      String[]  @default([]) @map("allowed_cors_origins")
-  createdAt               DateTime  @default(now()) @map("created_at")
-  updatedAt                 DateTime  @updatedAt @map("updated_at")
-
-  @@map("job_board_settings")
-}
-
-model Job {
-  id              String           @id @default(uuid())
-  title           String
-  description     String
-  department      String
-  location        String?
-  type            JobTypeEnum
-  salaryMin       Decimal?         @db.Decimal(10, 2)
-  salaryMax       Decimal?         @db.Decimal(10, 2)
-  salaryRange     String?
-  status          JobStatus        @default(DRAFT)
-  postedDate      DateTime?
-  deadline        DateTime?
-  requirements    String?
-  benefits        String?
-  experienceLevel String?
-  isRemote        Boolean          @default(false)
-  isActive        Boolean          @default(true)
-  createdById     String
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  createdBy       User             @relation("JobCreator", fields: [createdById], references: [id], onDelete: Cascade)
-  applications    JobApplication[]
-  interviews      Interview[]
-
-  @@index([status])
-  @@index([isActive, status])
-  @@map("jobs")
-}
-
-model JobApplication {
-  id              String            @id @default(uuid())
-  jobId           String
-  candidateName   String
-  candidateEmail  String
-  candidatePhone  String?
-  resume          String?
-  resumeUrl       String?
-  coverLetter     String?
-  experience      String?
-  status          ApplicationStatus @default(APPLIED)
-  rating          Float?
-  notes           String?
-  appliedDate     DateTime          @default(now())
-  reviewedAt      DateTime?
-  reviewedBy      String?
-  shortlistedAt   DateTime?
-  shortlistedBy   String?
-  rejectedAt      DateTime?
-  rejectedBy      String?
-  rejectionReason String?
-  /// ID of the User record created when the candidate was hired
-  hiredUserId     String?           @unique @map("hired_user_id")
-  /// Timestamp when the Hire wizard was completed
-  hiredAt         DateTime?         @map("hired_at")
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
-  job             Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  reviewer        User?             @relation("ApplicationReviewer", fields: [reviewedBy], references: [id])
-  shortlister     User?             @relation("ApplicationShortlister", fields: [shortlistedBy], references: [id])
-  rejector        User?             @relation("ApplicationRejector", fields: [rejectedBy], references: [id])
-  hiredUser       User?             @relation("ApplicationHiredUser", fields: [hiredUserId], references: [id], onDelete: SetNull)
-  interviews      Interview[]
-  offer           Offer?
-
-  @@index([jobId])
-  @@map("job_applications")
-}
-
-model Offer {
-  id            String         @id @default(uuid())
-  applicationId String         @unique @map("application_id")
-  jobId         String         @map("job_id")
-  /// Offered gross salary
-  salary        Decimal        @db.Decimal(12, 2)
-  joiningDate   DateTime       @map("joining_date")
-  position      String
-  department    String
-  managerId     String?        @map("manager_id")
-  expiryDate    DateTime       @map("expiry_date")
-  status        OfferStatus    @default(PENDING)
-  notes         String?        @db.Text
-  createdById   String         @map("created_by_id")
-  createdAt     DateTime       @default(now()) @map("created_at")
-  updatedAt     DateTime       @updatedAt @map("updated_at")
-  application   JobApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
-
-  @@index([applicationId])
-  @@index([jobId])
-  @@map("offers")
-}
-
-model Interview {
-  id              String          @id @default(uuid())
-  jobId           String
-  applicationId   String
-  scheduledDate   DateTime
-  scheduledTime   String
-  type            InterviewType   @default(VIDEO)
-  status          InterviewStatus @default(SCHEDULED)
-  /// Which hiring round this interview belongs to (1-based). Auto-incremented per application.
-  round           Int             @default(1)
-  interviewer     String
-  interviewerId   String?
-  location        String?
-  meetingLink     String?
-  notes           String?
-  feedback        String?
-  rating          Float?
-  /// Interviewer's hire recommendation, captured alongside the scorecard.
-  recommendation  InterviewRecommendation?
-  /// Structured per-skill scorecard: [{ skill: string, rating: number (1-5) }]
-  scorecard       Json            @default("[]")
-  duration        Int?
-  conductedAt     DateTime?
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
-  job             Job             @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  application     JobApplication  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
-  interviewerUser User?           @relation("Interviewer", fields: [interviewerId], references: [id])
-
-  @@index([applicationId, round])
-  @@map("interviews")
-}
-
-model Space {
-  id          String    @id @default(uuid())
-  name        String
-  description String?
-  color       String    @default("indigo")
-  icon        String?
-  isActive    Boolean   @default(true)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  projects    Project[]
-
-  @@map("spaces")
-}
-
-model Project {
-  id            String        @id @default(uuid())
-  name          String
-  description   String?
-  status        ProjectStatus @default(PLANNING)
-  startDate     DateTime?
-  endDate       DateTime?
-  budget        Decimal?      @db.Decimal(12, 2)
-  spaceId       String?
-  departmentId  String?
-  createdById   String
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  // Custom Kanban columns stored as JSON: [{id, label, color, position}]
-  kanbanColumns   Json        @default("[]")
-  // Custom task priorities stored as JSON: [{id, label, color, position}]
-  taskPriorities  Json        @default("[]")
-  users         ProjectUser[]
-  createdBy     User          @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Cascade)
-  space         Space?        @relation(fields: [spaceId], references: [id], onDelete: SetNull)
-  department    Department?   @relation(fields: [departmentId], references: [id])
-  tasks         Task[]
-  chatGroups    Group[]
-  invites       ProjectInvite[]
-
-  @@map("projects")
-}
-
-model ProjectUser {
-  id        String   @id @default(uuid())
-  projectId String
-  userId    String
-  role      String
-  joinedAt  DateTime @default(now())
-  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([projectId, userId])
-  @@map("project_users")
-}
-
-model ProjectInvite {
-  id          String   @id @default(uuid())
-  email       String
-  projectId   String
-  projectRole String   @default("VIEWER")
-  token       String   @unique
-  invitedById String
-  expiresAt   DateTime
-  createdAt   DateTime @default(now())
-  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-
-  @@map("project_invites")
-}
-
-model Task {
-  id          String        @id @default(uuid())
-  title       String
-  description String?
-  // Free-text status — matches a kanbanColumn.id on the parent project
-  status      String        @default("TODO")
-  // Free-text priority — matches a taskPriority.id on the parent project
-  priority    String        @default("MEDIUM")
-  tags        String[]      @default([])
-  subtasks    Json          @default("[]")
-  storyPoints Int?          @map("story_points")
-  dueDate     DateTime?
-  version     Int           @default(1)
-  lockedForBilling Boolean   @default(false) @map("locked_for_billing")
-  requiresManagerApproval Boolean @default(false) @map("requires_manager_approval")
-  projectId   String
-  createdById String
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-  comments    TaskComment[]
-  users       TaskUser[]
-  timeEntries TimeEntry[]
-  createdBy   User          @relation("TaskCreator", fields: [createdById], references: [id], onDelete: Cascade)
-  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
-
-  @@index([projectId, status])
-  @@index([createdById])
-  @@map("tasks")
-}
-
-model TimeEntry {
-  id          String   @id @default(uuid())
-  taskId      String
-  userId      String
-  date        DateTime @db.Date
-  hours       Float
-  description String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([taskId, userId, date])
-  @@index([userId, date])
-  @@map("time_entries")
-}
-
-model TaskUser {
-  id         String   @id @default(uuid())
-  taskId     String
-  userId     String
-  assignedAt DateTime @default(now())
-  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([taskId, userId])
-  @@map("task_users")
-}
-
-model TaskComment {
-  id        String   @id @default(uuid())
-  content   String
-  taskId    String
-  userId    String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("task_comments")
-}
-
-model Message {
-  id         String        @id @default(uuid())
-  content    String
-  senderId   String
-  receiverId String?
-  groupId    String?
-  isRead     Boolean       @default(false)
-  createdAt  DateTime      @default(now())
-  readReceipts MessageRead[]
-  group      Group?        @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  receiver   User?         @relation("MessageReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
-  sender     User          @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
-
-  @@map("messages")
-}
-
-model MessageRead {
-  id        String   @id @default(uuid())
-  messageId String
-  userId    String
-  readAt    DateTime @default(now())
-  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([messageId, userId])
-  @@index([userId])
-  @@map("message_reads")
-}
-
-model Group {
-  id           String       @id @default(uuid())
-  name         String
-  description  String?
-  /// CUSTOM | DEPARTMENT | PROJECT
-  channelType  String       @default("CUSTOM")
-  departmentId String?
-  projectId    String?
-  onlyAdminsCanPost Boolean @default(false) @map("only_admins_can_post")
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
-  members      GroupMember[]
-  messages     Message[]
-  department   Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  project      Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
-
-  @@index([departmentId])
-  @@index([projectId])
-  @@map("groups")
-}
-
-model GroupMember {
-  id       String   @id @default(uuid())
-  groupId  String
-  userId   String
-  role     String   @default("member")
-  joinedAt DateTime @default(now())
-  group    Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([groupId, userId])
-  @@map("group_members")
-}
-
-model PublicHoliday {
-  id          String   @id @default(uuid())
-  name        String
-  startDate   DateTime
-  endDate     DateTime
-  description String?
-  isRecurring Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  @@map("public_holidays")
-}
-
-model Test {
-  id              String           @id @default(uuid())
-  title           String
-  description     String?
-  status          TestStatus       @default(DRAFT)
-  totalTime       Int?
-  perQuestionTime Int?
-  passingScore    Int?
-  instructions    String?
-  createdById     String
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  questions       Question[]
-  attempts        TestAttempt[]
-  invitations     TestInvitation[]
-  createdBy       User             @relation("TestCreator", fields: [createdById], references: [id], onDelete: Cascade)
-
-  @@map("tests")
-}
-
-model Question {
-  id            String           @id @default(uuid())
-  testId        String
-  question      String
-  type          QuestionType
-  options       Json?
-  correctAnswer String?
-  points        Int              @default(1)
-  order         Int
-  timeLimit     Int?
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
-  answers       QuestionAnswer[]
-  test          Test             @relation(fields: [testId], references: [id], onDelete: Cascade)
-
-  @@map("questions")
-}
-
-model TestAttempt {
-  id             String            @id @default(uuid())
-  testId         String
-  userId         String
-  status         TestAttemptStatus @default(NOT_STARTED)
-  startedAt      DateTime?
-  completedAt    DateTime?
-  timeSpent      Int?
-  score          Int?
-  totalQuestions Int               @default(0)
-  correctAnswers Int               @default(0)
-  autoSubmitted  Boolean           @default(false)
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
-  answers        QuestionAnswer[]
-  test           Test              @relation(fields: [testId], references: [id], onDelete: Cascade)
-  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([testId, userId])
-  @@map("test_attempts")
-}
-
-model QuestionAnswer {
-  id            String      @id @default(uuid())
-  questionId    String
-  testAttemptId String
-  answer        String?
-  isCorrect     Boolean?
-  pointsEarned  Int?
-  timeSpent     Int?
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
-  question      Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  testAttempt   TestAttempt @relation(fields: [testAttemptId], references: [id], onDelete: Cascade)
-
-  @@unique([questionId, testAttemptId])
-  @@map("question_answers")
-}
-
-model TestInvitation {
-  id         String               @id @default(uuid())
-  testId     String
-  userId     String
-  invitedBy  String
-  status     TestInvitationStatus @default(PENDING)
-  invitedAt  DateTime             @default(now())
-  expiresAt  DateTime?
-  acceptedAt DateTime?
-  declinedAt DateTime?
-  message    String?
-  inviter    User                 @relation("TestInviter", fields: [invitedBy], references: [id], onDelete: Cascade)
-  test       Test                 @relation(fields: [testId], references: [id], onDelete: Cascade)
-  user       User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([testId, userId])
-  @@map("test_invitations")
-}
-
-model Asset {
-  id            String         @id @default(uuid())
-  assetTag      String         @unique
-  name          String
-  description   String?
-  category      String
-  serialNumber  String?
-  purchaseDate  DateTime?
-  purchasePrice Decimal?       @db.Decimal(12, 2)
-  currentValue  Decimal?       @db.Decimal(12, 2)
-  condition     AssetCondition @default(GOOD)
-  status        AssetStatus    @default(AVAILABLE)
-  location      String?
-  notes         String?
-  assignedToId  String?
-  assignedAt    DateTime?
-  assignedById  String?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  assignedTo    User?          @relation("AssetAssignee", fields: [assignedToId], references: [id])
-  assignedBy    User?          @relation("AssetManager", fields: [assignedById], references: [id])
-  history       AssetHistory[]
-
-  @@index([status])
-  @@index([category])
-  @@index([assignedToId])
-  @@map("assets")
-}
-
-model AssetHistory {
-  id             String         @id @default(uuid())
-  assetId        String
-  action         String
-  assignedToId   String?
-  assignedById   String?
-  previousStatus AssetStatus?
-  newStatus      AssetStatus?
-  notes          String?
-  createdAt      DateTime       @default(now())
-  asset          Asset          @relation(fields: [assetId], references: [id], onDelete: Cascade)
-  assignedTo     User?          @relation("AssetHistoryAssignee", fields: [assignedToId], references: [id])
-  assignedBy     User?          @relation("AssetHistoryManager", fields: [assignedById], references: [id])
-
-  @@index([assetId])
-  @@map("asset_history")
-}
-
-model PerformanceRatingScale {
-  id        String             @id @default(uuid())
-  name      String
-  levels    Json
-  createdAt DateTime           @default(now())
-  updatedAt DateTime           @updatedAt
-  cycles    PerformanceCycle[]
-
-  @@map("performance_rating_scales")
-}
-
-model PerformanceCycle {
-  id              String                        @id @default(uuid())
-  name            String
-  description     String?
-  startsAt        DateTime
-  endsAt          DateTime
-  status          PerformanceCycleStatus        @default(DRAFT)
-  ratingScaleId   String?
-  allowPeerReview Boolean                       @default(true)
-  createdAt       DateTime                      @default(now())
-  updatedAt       DateTime                      @updatedAt
-  ratingScale     PerformanceRatingScale?       @relation(fields: [ratingScaleId], references: [id])
-  goals           PerformanceGoal[]
-  assignments     PerformanceReviewAssignment[]
-
-  @@map("performance_cycles")
-}
-
-model PerformanceGoal {
-  id          String                @id @default(uuid())
-  cycleId     String?
-  userId      String
-  title       String
-  description String?
-  target      String?
-  status      PerformanceGoalStatus @default(NOT_STARTED)
-  dueDate     DateTime?
-  createdAt   DateTime              @default(now())
-  updatedAt   DateTime              @updatedAt
-  cycle       PerformanceCycle?     @relation(fields: [cycleId], references: [id], onDelete: SetNull)
-  user        User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([cycleId, userId])
-  @@map("performance_goals")
-}
-
-model PerformanceReviewAssignment {
-  id             String                     @id @default(uuid())
-  cycleId        String
-  subjectUserId  String
-  reviewerUserId String
-  relationship   ReviewerRelationship
-  status         ReviewAssignmentStatus     @default(PENDING)
-  createdAt      DateTime                   @default(now())
-  updatedAt      DateTime                   @updatedAt
-  cycle          PerformanceCycle           @relation(fields: [cycleId], references: [id], onDelete: Cascade)
-  subject        User                       @relation("ReviewSubject", fields: [subjectUserId], references: [id], onDelete: Cascade)
-  reviewer       User                       @relation("ReviewReviewer", fields: [reviewerUserId], references: [id], onDelete: Cascade)
-  response       PerformanceReviewResponse?
-
-  @@unique([cycleId, subjectUserId, reviewerUserId])
-  @@index([subjectUserId])
-  @@index([reviewerUserId])
-  @@map("performance_review_assignments")
-}
-
-model PerformanceReviewResponse {
-  id              String                      @id @default(uuid())
-  assignmentId    String                      @unique
-  criterionScores Json?
-  overallRating   Int?
-  strengths       String?                     @db.Text
-  improvements    String?                     @db.Text
-  submittedAt     DateTime?
-  createdAt       DateTime                    @default(now())
-  updatedAt       DateTime                    @updatedAt
-  assignment      PerformanceReviewAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
-
-  @@map("performance_review_responses")
-}
-
-model EmployeeDocument {
-  id           String   @id @default(uuid())
-  userId       String
-  category     String
-  title        String
-  fileUrl      String
-  objectKey    String?
-  mimeType     String?
-  sizeBytes    Int?
-  uploadedById String
-  createdAt    DateTime @default(now())
-  user         User     @relation("EmployeeDocuments", fields: [userId], references: [id], onDelete: Cascade)
-  uploadedBy   User     @relation("DocumentUploader", fields: [uploadedById], references: [id])
-
-  @@index([userId])
-  @@map("employee_documents")
-}
-
-/// Organization-wide pulse survey (eNPS-style 0–10 scores).
-model PulseSurvey {
-  id          String                @id @default(uuid())
-  title       String
-  /// Optional custom wording; default NPS question is used in the UI when null.
-  prompt      String?
-  isActive    Boolean               @default(true)
-  closesAt    DateTime?
-  createdById String?
-  createdAt   DateTime              @default(now())
-  updatedAt   DateTime              @updatedAt
-  creator     User?                 @relation("PulseSurveyCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  responses   PulseSurveyResponse[]
-
-  @@index([isActive])
-  @@map("pulse_surveys")
-}
-
-model PulseSurveyResponse {
-  id        String      @id @default(uuid())
-  surveyId  String
-  userId    String
-  /// Net Promoter Score scale: 0 (not at all likely) … 10 (extremely likely)
-  score     Int
-  comment   String?     @db.Text
-  createdAt DateTime    @default(now())
-  survey    PulseSurvey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
-  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([surveyId, userId])
-  @@index([surveyId])
-  @@map("pulse_survey_responses")
-}
-
-/// Named successor pipeline for a position (succession planning).
-model SuccessionCandidate {
-  id          String              @id @default(uuid())
-  positionId  String
-  userId      String
-  readiness   SuccessionReadiness @default(DEVELOPING)
-  notes       String?             @db.Text
-  createdAt   DateTime            @default(now())
-  updatedAt   DateTime            @updatedAt
-  position    Position            @relation(fields: [positionId], references: [id], onDelete: Cascade)
-  user        User                @relation("SuccessionCandidateUser", fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([positionId, userId])
-  @@index([positionId])
-  @@map("succession_candidates")
-}
-
-/// Scheduled shift for an employee (complements AttendanceRules for non-standard hours).
-model WorkShift {
-  id         String   @id @default(uuid())
-  userId     String
-  workDate   DateTime @db.Date
-  label      String?
-  startTime  String
-  endTime    String
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, workDate])
-  @@index([workDate])
-  @@map("work_shifts")
-}
-
-model DisciplinaryAction {
-  id          String             @id @default(uuid())
-  userId      String             @map("user_id")
-  type        DisciplinaryType
-  description String             @db.Text
-  actionDate  DateTime           @map("action_date")
-  status      DisciplinaryStatus @default(ACTIVE)
-  issuedById  String             @map("issued_by_id")
-  resolvedAt  DateTime?          @map("resolved_at")
-  notes       String?            @db.Text
-  createdAt   DateTime           @default(now()) @map("created_at")
-  updatedAt   DateTime           @updatedAt @map("updated_at")
-  user        User               @relation("DisciplinaryActions", fields: [userId], references: [id], onDelete: Cascade)
-  issuedBy    User               @relation("DisciplinaryIssuedBy", fields: [issuedById], references: [id])
-
-  @@index([userId])
-  @@index([issuedById])
-  @@map("disciplinary_actions")
-}
-
-model OffboardingProcess {
-  id              String             @id @default(uuid())
-  userId          String             @unique @map("user_id")
-  initiatedById   String             @map("initiated_by_id")
-  reason          OffboardingReason
-  lastWorkingDate DateTime           @map("last_working_date")
-  status          OffboardingStatus  @default(IN_PROGRESS)
-  notes           String?            @db.Text
-  createdAt       DateTime           @default(now()) @map("created_at")
-  updatedAt       DateTime           @updatedAt @map("updated_at")
-  employee        User               @relation("OffboardingEmployee", fields: [userId], references: [id], onDelete: Cascade)
-  initiatedBy     User               @relation("OffboardingInitiator", fields: [initiatedById], references: [id])
-  tasks           OffboardingTask[]
-  exitInterview   ExitInterview?
-
-  @@map("offboarding_processes")
-}
-
-model OffboardingTask {
-  id           String                  @id @default(uuid())
-  processId    String                  @map("process_id")
-  title        String
-  category     OffboardingTaskCategory
-  assignedToId String?                 @map("assigned_to_id")
-  completedAt  DateTime?               @map("completed_at")
-  dueDate      DateTime?               @map("due_date")
-  notes        String?                 @db.Text
-  createdAt    DateTime                @default(now()) @map("created_at")
-  process      OffboardingProcess      @relation(fields: [processId], references: [id], onDelete: Cascade)
-  assignedTo   User?                   @relation("OffboardingTaskAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
-
-  @@index([processId])
-  @@map("offboarding_tasks")
-}
-
-model ExitInterview {
-  id            String             @id @default(uuid())
-  processId     String             @unique @map("process_id")
-  responses     Json               @default("{}")
-  conductedById String?            @map("conducted_by_id")
-  conductedAt   DateTime?          @map("conducted_at")
-  rating        Int?
-  createdAt     DateTime           @default(now()) @map("created_at")
-  process       OffboardingProcess @relation(fields: [processId], references: [id], onDelete: Cascade)
-  conductedBy   User?              @relation("ExitInterviewConductor", fields: [conductedById], references: [id], onDelete: SetNull)
-
-  @@map("exit_interviews")
+  id             String   @id @default(cuid())
+  organizationId String
+  employeeId     String
+  leaveType      String
+  days           Float
+  ratePerDay     Int      // in cents
+  amount         Int      // in cents
+  status         String   @default("pending") // pending | approved | rejected
+  approverId     String?
+  approverName   String?
+  requestedDate  DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  employee       Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId])
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
 
 model BenefitPlan {
-  id                   String              @id @default(uuid())
-  name                 String
-  description          String?             @db.Text
-  type                 BenefitType
-  carrier              String?
-  deductible           Decimal?            @db.Decimal(10, 2)
-  copay                Decimal?            @db.Decimal(10, 2)
-  coinsurance          Float?
-  outOfPocketMax       Decimal?            @db.Decimal(10, 2)
-  employerContribution Decimal?            @db.Decimal(10, 2)
-  employeeCost         Decimal?            @db.Decimal(10, 2)
-  coverageDetails      Json?
-  isActive             Boolean             @default(true) @map("is_active")
-  createdAt            DateTime            @default(now()) @map("created_at")
-  updatedAt            DateTime            @updatedAt @map("updated_at")
-  enrollments          BenefitEnrollment[]
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  type           String   // health | dental | vision | life | retirement
+  provider       String?
+  tier           String   @default("standard") // basic | standard | premium
+  premium        Int      @default(0) // monthly in cents
+  coverage       Int      @default(0) // in cents
+  description    String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
 
-  @@map("benefit_plans")
+  enrollments    BenefitEnrollment[]
+
+  @@index([organizationId])
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
 
 model BenefitEnrollment {
-  id                 String           @id @default(uuid())
-  userId             String           @map("user_id")
-  planId             String           @map("plan_id")
-  coverageLevel      String?          @map("coverage_level")
-  contributionAmount Decimal?         @db.Decimal(10, 2) @map("contribution_amount")
-  startDate          DateTime?        @map("start_date")
-  endDate            DateTime?        @map("end_date")
-  metadata           Json?
-  enrolledAt         DateTime         @default(now()) @map("enrolled_at")
-  status             EnrollmentStatus @default(PENDING)
-  updatedAt          DateTime         @updatedAt @map("updated_at")
-  user               User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  plan               BenefitPlan      @relation(fields: [planId], references: [id], onDelete: Cascade)
+  id             String   @id @default(cuid())
+  benefitPlanId  String
+  employeeId     String
+  dependents     Int      @default(0)
+  effectiveDate  DateTime
+  endDate        DateTime?
+  status         String   @default("active") // active | cancelled | pending
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  @@unique([userId, planId])
-  @@index([userId])
-  @@map("benefit_enrollments")
+  benefitPlan    BenefitPlan @relation(fields: [benefitPlanId], references: [id])
+  employee       Employee    @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId])
 }
 
-model OpenEnrollmentPeriod {
-  id        String   @id @default(uuid())
-  name      String
-  startDate DateTime @map("start_date")
-  endDate   DateTime @map("end_date")
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+/* ================================================================== */
+/* Talent: Performance, Succession, Workforce, TeamPulse, Recognition  */
+/* ================================================================== */
 
-  @@map("open_enrollment_periods")
+model PerformanceReview {
+  id             String   @id @default(cuid())
+  organizationId String
+  employeeId     String
+  reviewerId     String?
+  reviewerName   String?
+  cycle          String   // "Q1 2025"
+  type           String   // self | manager | 360
+  status         String   @default("not-started") // not-started | in-progress | submitted | completed
+  score          Float?   // 0-5
+  dueDate        DateTime
+  submittedAt    DateTime?
+  comments       String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  employee       Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId])
+  @@index([status])
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
 
-model CobraRecord {
-  id            String    @id @default(uuid())
-  userId        String    @map("user_id")
-  status        String    @default("PENDING") // PENDING, ELECTED, WAIVED, EXPIRED
-  premium       Decimal   @db.Decimal(10, 2)
-  coverageStart DateTime? @map("coverage_start")
-  coverageEnd   DateTime? @map("coverage_end")
-  noticeSentAt  DateTime? @map("notice_sent_at")
-  electedAt     DateTime? @map("elected_at")
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
+model SuccessionPlan {
+  id             String   @id @default(cuid())
+  organizationId String
+  role           String   // key role title
+  holderEmployeeId String?
+  successorEmployeeId String?
+  readiness      String   @default("ready-now") // ready-now | 1-2y | 3-5y | no-successor
+  riskLevel      String   @default("low") // low | medium | high
+  department     String?
+  lastReviewedAt DateTime?
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
 
-  @@map("cobra_records")
-}
+  holder         Employee?  @relation("SuccessionHolder", fields: [holderEmployeeId], references: [id])
+  successor      Employee?  @relation("SuccessionSuccessor", fields: [successorEmployeeId], references: [id])
 
-model AcaReport {
-  id          String    @id @default(uuid())
-  year        Int       @unique
-  status      String    @default("DRAFT") // DRAFT, GENERATED, FILED
-  submittedAt DateTime? @map("submitted_at")
-  formData    Json      @map("form_data")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
-
-  @@map("aca_reports")
-}
-
-model CarrierIntegration {
-  id           String           @id @default(uuid())
-  carrierName  String           @map("carrier_name")
-  planType     BenefitType      @map("plan_type")
-  apiKey       String?          @map("api_key")
-  syncInterval String           @default("DAILY") @map("sync_interval")
-  lastSyncAt   DateTime?        @map("last_sync_at")
-  status       String           @default("ACTIVE")
-  syncLogs     CarrierSyncLog[]
-  createdAt    DateTime         @default(now()) @map("created_at")
-  updatedAt    DateTime         @updatedAt @map("updated_at")
-
-  @@map("carrier_integrations")
-}
-
-model CarrierSyncLog {
-  id            String             @id @default(uuid())
-  integrationId String             @map("integration_id")
-  status        String             // SUCCESS, FAILED
-  recordsSynced Int                @default(0) @map("records_synced")
-  errorMessage  String?            @db.Text @map("error_message")
-  createdAt     DateTime           @default(now()) @map("created_at")
-  integration   CarrierIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
-
-  @@map("carrier_sync_logs")
-}
-
-model Recognition {
-  id         String    @id @default(uuid())
-  fromUserId String    @map("from_user_id")
-  toUserId   String    @map("to_user_id")
-  badge      BadgeType
-  message    String    @db.Text
-  isPublic   Boolean   @default(true) @map("is_public")
-  createdAt  DateTime  @default(now()) @map("created_at")
-  fromUser   User      @relation("RecognitionFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
-  toUser     User      @relation("RecognitionTo", fields: [toUserId], references: [id], onDelete: Cascade)
-
-  @@index([toUserId])
-  @@index([fromUserId])
-  @@index([createdAt])
-  @@map("recognitions")
-}
-
-model OnboardingProcess {
-  id            String           @id @default(uuid())
-  userId        String           @unique @map("user_id")
-  initiatedById String           @map("initiated_by_id")
-  startDate     DateTime         @map("start_date")
-  targetDate    DateTime?        @map("target_date")
-  status        OnboardingStatus @default(PENDING)
-  notes         String?          @db.Text
-  createdAt     DateTime         @default(now()) @map("created_at")
-  updatedAt     DateTime         @updatedAt @map("updated_at")
-  employee      User             @relation("OnboardingEmployee", fields: [userId], references: [id], onDelete: Cascade)
-  initiatedBy   User             @relation("OnboardingInitiator", fields: [initiatedById], references: [id])
-  tasks         OnboardingTask[]
-
-  @@map("onboarding_processes")
-}
-
-model OnboardingTask {
-  id           String                 @id @default(uuid())
-  processId    String                 @map("process_id")
-  title        String
-  category     OnboardingTaskCategory
-  assignedToId String?                @map("assigned_to_id")
-  completedAt  DateTime?              @map("completed_at")
-  dueDate      DateTime?              @map("due_date")
-  notes        String?                @db.Text
-  createdAt    DateTime               @default(now()) @map("created_at")
-  process      OnboardingProcess      @relation(fields: [processId], references: [id], onDelete: Cascade)
-  assignedTo   User?                  @relation("OnboardingTaskAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
-
-  @@index([processId])
-  @@map("onboarding_tasks")
-}
-
-model UserPermission {
-  userId       String
-  permissionId String
-  expiresAt    DateTime?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
-  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
-
-  @@id([userId, permissionId])
-  @@map("user_permissions")
-}
-
-model WellnessProgram {
-  id          String              @id @default(uuid())
-  title       String
-  description String?             @db.Text
-  category    String              // e.g., PHYSICAL, MENTAL, NUTRITIONAL
-  startDate   DateTime?           @map("start_date")
-  endDate     DateTime?           @map("end_date")
-  isActive    Boolean             @default(true) @map("is_active")
-  resources   Json?               // Store mental health guidelines, counseling lines, meditation guides
-  challenges  WellnessChallenge[]
-  createdAt   DateTime            @default(now()) @map("created_at")
-  updatedAt   DateTime            @updatedAt @map("updated_at")
-
-  @@map("wellness_programs")
-}
-
-model WellnessChallenge {
-  id           String                 @id @default(uuid())
-  programId    String                 @map("program_id")
-  title        String
-  description  String?                @db.Text
-  type         String                 // e.g., STEPS, HYDRATION, SLEEP, MEDITATION
-  targetValue  Float                  @map("target_value")
-  unit         String                 // e.g., steps, ml, hours, minutes
-  startDate    DateTime               @map("start_date")
-  endDate      DateTime               @map("end_date")
-  isActive     Boolean                @default(true) @map("is_active")
-  rewardPoints Int                    @default(100) @map("reward_points")
-  program      WellnessProgram        @relation(fields: [programId], references: [id], onDelete: Cascade)
-  participants ChallengeParticipant[]
-  createdAt    DateTime               @default(now()) @map("created_at")
-  updatedAt    DateTime               @updatedAt @map("updated_at")
-
-  @@map("wellness_challenges")
-}
-
-model ChallengeParticipant {
-  id          String            @id @default(uuid())
-  challengeId String            @map("challenge_id")
-  userId      String            @map("user_id")
-  progress    Float             @default(0.0)
-  status      String            @default("JOINED") // JOINED, COMPLETED, ABANDONED
-  joinedAt    DateTime          @default(now()) @map("joined_at")
-  updatedAt   DateTime          @updatedAt @map("updated_at")
-  challenge   WellnessChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
-  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([challengeId, userId])
-  @@index([userId])
-  @@map("challenge_participants")
-}
-
-model WellnessGoal {
-  id           String   @id @default(uuid())
-  userId       String   @map("user_id")
-  title        String
-  type         String   // e.g., STEPS, WATER, SLEEP, WEIGHT
-  targetValue  Float    @map("target_value")
-  currentValue Float    @default(0.0) @map("current_value")
-  unit         String   // e.g., steps, ml, hours, kg
-  startDate    DateTime @map("start_date")
-  endDate      DateTime @map("end_date")
-  status       String   @default("IN_PROGRESS") // IN_PROGRESS, ACHIEVED, FAILED
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@map("wellness_goals")
-}
-
-model WellnessSurvey {
-  id          String                   @id @default(uuid())
-  title       String
-  description String?                  @db.Text
-  isAnonymous Boolean                  @default(true) @map("is_anonymous")
-  isActive    Boolean                  @default(true) @map("is_active")
-  closesAt    DateTime?                @map("closes_at")
-  questions   Json                     // Array of questions [{id, type, question, options}]
-  responses   WellnessSurveyResponse[]
-  createdAt   DateTime                 @default(now()) @map("created_at")
-  updatedAt   DateTime                 @updatedAt @map("updated_at")
-
-  @@map("wellness_surveys")
-}
-
-model WellnessSurveyResponse {
-  id          String         @id @default(uuid())
-  surveyId    String         @map("survey_id")
-  userId      String         @map("user_id")
-  answers     Json           // Map of question IDs to answers
-  submittedAt DateTime       @default(now()) @map("submitted_at")
-  survey      WellnessSurvey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
-  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([surveyId, userId])
-  @@index([userId])
-  @@map("wellness_survey_responses")
-}
-
-model TalentProfile {
-  id            String   @id @default(uuid())
-  userId        String   @unique @map("user_id")
-  performance   String   @default("MEDIUM") // LOW, MEDIUM, HIGH
-  potential     String   @default("MEDIUM") // LOW, MEDIUM, HIGH
-  riskOfLeaving String   @default("LOW")    // LOW, MEDIUM, HIGH
-  impactOfLoss  String   @default("LOW")    // LOW, MEDIUM, HIGH
-  notes         String?  @db.Text
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("talent_profiles")
-}
-
-model DevelopmentPlan {
-  id         String            @id @default(uuid())
-  userId     String            @map("user_id")
-  targetRole String            @map("target_role")
-  status     String            @default("NOT_STARTED") // NOT_STARTED, IN_PROGRESS, COMPLETED
-  notes      String?           @db.Text
-  createdAt  DateTime          @default(now()) @map("created_at")
-  updatedAt  DateTime          @updatedAt @map("updated_at")
-  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  steps      DevelopmentStep[]
-
-  @@map("development_plans")
-}
-
-model DevelopmentStep {
-  id          String          @id @default(uuid())
-  planId      String          @map("plan_id")
-  title       String
-  description String?         @db.Text
-  status      String          @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED
-  targetDate  DateTime?       @map("target_date")
-  completedAt DateTime?       @map("completed_at")
-  createdAt   DateTime        @default(now()) @map("created_at")
-  updatedAt   DateTime        @updatedAt @map("updated_at")
-  plan        DevelopmentPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
-
-  @@map("development_steps")
-}
-
-model InternalMobility {
-  id            String   @id @default(uuid())
-  userId        String   @map("user_id")
-  type          String   // e.g., PROMOTION, TRANSFER, NEW_HIRE, DEMOTION
-  fromPosition  String?  @map("from_position")
-  toPosition    String   @map("to_position")
-  fromDept      String?  @map("from_dept")
-  toDept        String   @map("to_dept")
-  effectiveDate DateTime @map("effective_date")
-  notes         String?  @db.Text
-  createdAt     DateTime @default(now()) @map("created_at")
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("internal_mobility_history")
+  @@index([holderEmployeeId])
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
 
 model WorkforceScenario {
-  id          String   @id @default(uuid())
-  name        String
-  description String?  @db.Text
-  status      String   @default("DRAFT") // DRAFT, APPROVED, APPLIED
-  budget      Decimal? @db.Decimal(12, 2)
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
-  departments ScenarioDepartment[]
-  positions   ScenarioPosition[]
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  type           String   @default("base") // conservative | base | aggressive
+  targetHeadcount Int?
+  budget         Int?     // in cents
+  timeframe      String?  // 6m | 1y | 2y
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
 
-  @@map("workforce_scenarios")
+  @@index([organizationId])
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
 
-model ScenarioDepartment {
-  id          String   @id @default(uuid())
-  scenarioId  String   @map("scenario_id")
-  name        String
-  description String?  @db.Text
-  managerId   String?  @map("manager_id") // points to a real User id
-  parentId    String?  @map("parent_id")  // nested sandbox departments
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
-  scenario    WorkforceScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
-  positions   ScenarioPosition[]
-  parent      ScenarioDepartment? @relation("ScenarioDeptParent", fields: [parentId], references: [id], onDelete: SetNull)
-  children    ScenarioDepartment[] @relation("ScenarioDeptParent")
+model TeamPulseSurvey {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  audience       String   @default("all")
+  deadline       DateTime
+  isAnonymous    Boolean  @default(true)
+  status         String   @default("draft") // draft | active | closed
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
 
-  @@map("scenario_departments")
+  responses      TeamPulseResponse[]
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
 
-model ScenarioPosition {
-  id           String   @id @default(uuid())
-  scenarioId   String   @map("scenario_id")
-  departmentId String?  @map("department_id") // points to ScenarioDepartment
-  title        String
-  description  String?  @db.Text
-  roleId       String?  @map("role_id") // points to a real Role id
-  basicSalary  Decimal? @db.Decimal(10, 2) @map("basic_salary")
-  count        Int      @default(1)
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-  scenario     WorkforceScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
-  department   ScenarioDepartment? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+model TeamPulseResponse {
+  id             String   @id @default(cuid())
+  surveyId       String
+  employeeId     String?
+  score          Int      // 1-10
+  sentiment      String?  // positive | neutral | negative
+  comments       String?
+  createdAt      DateTime @default(now())
 
-  @@map("scenario_positions")
+  survey         TeamPulseSurvey @relation(fields: [surveyId], references: [id])
+  employee       Employee?       @relation(fields: [employeeId], references: [id])
+
+  @@index([surveyId])
 }
 
-model DepartmentBudget {
-  id           String   @id @default(uuid())
-  departmentId String   @map("department_id")
-  fiscalYear   String   @map("fiscal_year") // e.g. "2026"
-  quarter      String?  // e.g. "Q1", "Q2" or null for full year
-  amount       Decimal  @db.Decimal(12, 2)
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-  department   Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+model Recognition {
+  id             String   @id @default(cuid())
+  organizationId String
+  giverEmployeeId    String
+  recipientEmployeeId String
+  badge          String   // emoji or badge id
+  message        String?
+  points         Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
 
-  @@map("department_budgets")
+  giver          Employee @relation("RecognitionGiver", fields: [giverEmployeeId], references: [id])
+  recipient      Employee @relation("RecognitionRecipient", fields: [recipientEmployeeId], references: [id])
+
+  @@index([recipientEmployeeId])
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
 
-model HeadcountRequest {
-  id             String   @id @default(uuid())
-  departmentId   String   @map("department_id")
+model DisciplinaryCase {
+  id             String   @id @default(cuid())
+  organizationId String
+  caseId         String   @unique // human-readable: DISC-2025-001
+  employeeId     String
+  type           String   // attendance | performance | conduct | safety | policy
+  severity       String   @default("low") // low | medium | high | critical
+  status         String   @default("open") // open | investigating | action-taken | resolved
+  reportedDate   DateTime
+  investigatorId String?
+  investigatorName String?
+  description    String?
+  resolution     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  employee       Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId])
+  @@index([status])
+  organization   Organization @relation(fields: [organizationId], references: [id])
+}
+
+model WellnessProgram {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  type           String   // physical | mental | financial | social
+  description    String?
+  startDate      DateTime
+  durationWeeks  Int      @default(4)
+  status         String   @default("active") // active | ended | paused
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  participations WellnessParticipation[]
+  organization   Organization @relation(fields: [organizationId], references: [id])
+}
+
+model WellnessParticipation {
+  id             String   @id @default(cuid())
+  wellnessProgramId String
+  employeeId     String
+  score          Float?   @default(0)
+  streak         Int      @default(0)
+  joinedAt       DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  wellnessProgram WellnessProgram @relation(fields: [wellnessProgramId], references: [id])
+  employee        Employee         @relation(fields: [employeeId], references: [id])
+
+  @@unique([wellnessProgramId, employeeId])
+}
+
+/* ================================================================== */
+/* Hiring: Jobs, Interviews, Onboarding, Offboarding                   */
+/* ================================================================== */
+
+model Job {
+  id             String   @id @default(cuid())
+  organizationId String
+  departmentId   String?
   title          String
-  salary         Decimal  @db.Decimal(10, 2)
-  currency       String   @default("USD")
-  targetHireDate DateTime @map("target_hire_date")
-  status         String   @default("DRAFT") // DRAFT, APPROVED, RECRUITING, HIRED, CANCELLED
-  hiredUserId    String?  @map("hired_user_id")
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
-  department     Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
-  hiredUser      User?    @relation(fields: [hiredUserId], references: [id], onDelete: SetNull)
+  description    String?
+  location       String?
+  employmentType String   @default("full-time")
+  level          String   @default("mid") // entry | mid | senior | lead | manager
+  openings       Int      @default(1)
+  salaryMin      Int?     // in cents
+  salaryMax      Int?     // in cents
+  skills         String   @default("[]") // JSON array
+  status         String   @default("open") // open | on-hold | filled | closed
+  hiringManagerId String?
+  hiringManagerName String?
+  applicantsCount Int     @default(0)
+  postedDate     DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
 
-  @@map("headcount_requests")
+  department     Department? @relation(fields: [departmentId], references: [id])
+  interviews     Interview[]
+
+  @@index([organizationId])
+  @@index([status])
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
 
-model Skill {
-  id                String   @id @default(uuid())
-  name              String   @unique
-  category          String   // Technical, Soft Skills, Leadership
-  description       String?  @db.Text
-  createdAt         DateTime @default(now()) @map("created_at")
-  updatedAt         DateTime @updatedAt @map("updated_at")
-  employeeSkills    EmployeeSkill[]
-  positionSkills    PositionSkillRequirement[]
+model Interview {
+  id             String   @id @default(cuid())
+  organizationId String
+  jobId          String?
+  candidateName  String
+  candidateEmail String?
+  role           String
+  type           String   // screening | technical | system-design | cultural | panel
+  scheduledDate  DateTime
+  durationMinutes Int     @default(60)
+  status         String   @default("scheduled") // scheduled | completed | cancelled | no-show
+  rating         Int?     // 1-5
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
 
-  @@map("skills")
+  job            Job?       @relation(fields: [jobId], references: [id])
+  interviewers   Employee[] @relation()
+
+  @@index([organizationId])
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
 
-model EmployeeSkill {
-  id        String   @id @default(uuid())
-  userId    String   @map("user_id")
-  skillId   String   @map("skill_id")
-  level     Int      @default(1) // 1-5
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  skill     Skill    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+model OnboardingTask {
+  id             String   @id @default(cuid())
+  organizationId String
+  employeeId     String
+  taskName       String
+  assignee       String   // it | hr | manager | newhire
+  dueOffsetDays  Int      @default(1) // days after start date
+  priority       String   @default("medium")
+  isCompleted    Boolean  @default(false)
+  completedAt    DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
 
-  @@unique([userId, skillId])
-  @@map("employee_skills")
+  employee       Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId])
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
 
-model PositionSkillRequirement {
-  id         String   @id @default(uuid())
-  positionId String   @map("position_id")
-  skillId    String   @map("skill_id")
-  minLevel   Int      @default(1) // 1-5
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @updatedAt @map("updated_at")
-  position   Position @relation(fields: [positionId], references: [id], onDelete: Cascade)
-  skill      Skill    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+model OffboardingChecklist {
+  id             String   @id @default(cuid())
+  organizationId String
+  employeeId     String
+  itemName       String   // asset-return | knowledge-transfer | final-pay | exit-interview
+  isCompleted    Boolean  @default(false)
+  completedAt    DateTime?
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
 
-  @@unique([positionId, skillId])
-  @@map("position_skill_requirements")
+  employee       Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId])
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
 
-model TravelTrip {
-  id          String         @id @default(uuid())
-  userId      String         @map("user_id")
-  name        String
-  purpose     String?
-  startDate   DateTime       @map("start_date")
-  endDate     DateTime       @map("end_date")
-  status      String         @default("ACTIVE") // ACTIVE, COMPLETED, CANCELLED
-  createdAt   DateTime       @default(now()) @map("created_at")
-  updatedAt   DateTime       @updatedAt @map("updated_at")
-  user        User           @relation("UserTravelTrips", fields: [userId], references: [id], onDelete: Cascade)
-  claims      ExpenseClaim[]
+/* ================================================================== */
+/* Resources: Assets, Documents, Projects, Communication              */
+/* ================================================================== */
 
-  @@index([userId])
-  @@map("travel_trips")
+model Asset {
+  id             String   @id @default(cuid())
+  organizationId String
+  tag            String   @unique // AST-001
+  name           String
+  category       String   // it | furniture | vehicle | equipment | other
+  serial         String?
+  assignedToEmployeeId String?
+  status         String   @default("available") // assigned | available | in-repair | retired
+  officeId       String?
+  location       String?
+  value          Int      @default(0) // current value in cents
+  purchaseCost   Int      @default(0) // original cost in cents
+  purchaseDate   DateTime?
+  vendor         String?
+  condition      String?  // new | excellent | good | fair | poor
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  assignedTo     Employee? @relation(fields: [assignedToEmployeeId], references: [id])
+  office         Office?   @relation(fields: [officeId], references: [id])
+
+  @@index([organizationId])
+  @@index([assignedToEmployeeId])
+  @@index([status])
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
 
-model CorporateCard {
-  id              String            @id @default(uuid())
-  userId          String            @map("user_id")
-  cardType        String            @map("card_type") // Visa, Mastercard, Amex
-  cardNumberLast4 String            @map("card_number_last_4")
-  cardholderName  String            @map("cardholder_name")
-  status          String            @default("ACTIVE") // ACTIVE, SUSPENDED, INACTIVE
-  createdAt       DateTime          @default(now()) @map("created_at")
-  updatedAt       DateTime          @updatedAt @map("updated_at")
-  user            User              @relation("UserCorporateCards", fields: [userId], references: [id], onDelete: Cascade)
-  transactions    CardTransaction[]
+model Document {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  folder         String   @default("General")
+  ownerUserId    String?
+  ownerEmployeeId String?
+  visibility     String   @default("private") // private | team | company
+  fileType       String   // pdf | docx | png | etc
+  fileSize       Int      @default(0) // bytes
+  fileUrl        String?
+  tags           String   @default("[]") // JSON array
+  requireSignature Boolean @default(false)
+  uploadedDate   DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
 
-  @@index([userId])
-  @@map("corporate_cards")
+  employee       Employee? @relation("EmployeeDocuments", fields: [ownerEmployeeId], references: [id])
+
+  @@index([organizationId])
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
 
-model CardTransaction {
-  id          String        @id @default(uuid())
-  cardId      String        @map("card_id")
-  merchant    String
-  amount      Decimal       @db.Decimal(10, 2)
-  date        DateTime
-  description String?
-  isExpensed  Boolean       @default(false) @map("is_expensed")
-  createdAt   DateTime      @default(now()) @map("created_at")
-  updatedAt   DateTime      @updatedAt @map("updated_at")
-  card        CorporateCard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+model Project {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  client         String?
+  ownerEmployeeId String?
+  status         String   @default("on-track") // on-track | at-risk | delayed | done
+  progress       Int      @default(0) // 0-100
+  priority       String   @default("medium")
+  startDate      DateTime
+  dueDate        DateTime?
+  budget         Int?     // in cents
+  description    String?
+  members        String   @default("[]") // JSON array of employee IDs
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
 
-  @@index([cardId])
-  @@map("card_transactions")
+  @@index([organizationId])
+  @@index([status])
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
 
-model ExpensePolicy {
-  id            String   @id @default(uuid())
-  category      String   @unique
-  maxAmount     Decimal  @map("max_amount") @db.Decimal(10, 2)
-  requireReceipt Boolean  @default(true) @map("require_receipt")
-  isActive      Boolean  @default(true) @map("is_active")
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+model Channel {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  type           String   @default("public") // public | private | announce
+  description    String?
+  memberCount    Int      @default(0)
+  messageCount   Int      @default(0)
+  lastMessage    String?
+  lastMessageAt  DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
 
-  @@map("expense_policies")
+  @@index([organizationId])
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
 
-model ExpenseSyncSettings {
-  id          String    @id @default(uuid())
-  provider    String    @unique // QUICKBOOKS, XERO
-  status      String    @default("DISCONNECTED") // CONNECTED, DISCONNECTED
-  lastSyncAt  DateTime? @map("last_sync_at")
-  createdAt   DateTime  @map("created_at") @default(now())
-  updatedAt   DateTime  @map("updated_at") @updatedAt
+model Announcement {
+  id             String   @id @default(cuid())
+  organizationId String
+  title          String
+  category       String   @default("news") // news | policy | event | benefit | alert
+  audience       String   @default("all")
+  body           String
+  pinToTop       Boolean  @default(false)
+  status         String   @default("published") // published | scheduled | draft | archived
+  authorId       String?
+  authorName     String?
+  publishDate    DateTime @default(now())
+  viewsCount     Int      @default(0)
+  reactionsCount Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
 
-  @@map("expense_sync_settings")
+  @@index([organizationId])
+  @@index([status])
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
 
-model LegalEntity {
-  id                 String   @id @default(uuid())
-  name               String
-  country            String
-  currency           String   @default("USD")
-  taxId              String   @map("tax_id")
-  registrationNumber String   @map("registration_number")
-  address            String?
-  createdAt          DateTime @default(now()) @map("created_at")
-  updatedAt          DateTime @updatedAt @map("updated_at")
-  users              User[]
+/* ================================================================== */
+/* Compliance & Audit                                                  */
+/* ================================================================== */
 
-  @@map("legal_entities")
+model CompliancePolicy {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  category       String   // hr | security | finance | legal
+  version        String   @default("1.0")
+  effectiveDate  DateTime
+  status         String   @default("active") // active | draft | archived
+  acknowledgedPercent Float @default(0)
+  ownerId        String?
+  ownerName      String?
+  body           String?
+  requireAck     Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  @@index([organizationId])
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
 
-model WorkVisa {
-  id             String    @id @default(uuid())
-  userId         String    @map("user_id")
-  visaType       String    @map("visa_type") // H-1B, Tier 2, Blue Card, etc.
-  visaNumber     String    @map("visa_number")
-  issueDate      DateTime  @map("issue_date")
-  expiryDate     DateTime  @map("expiry_date")
-  status         String    @default("ACTIVE") // ACTIVE, EXPIRED, PENDING_RENEWAL
-  documentUrl    String?   @map("document_url")
-  issuingCountry String    @map("issuing_country")
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @updatedAt @map("updated_at")
-  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+model AuditLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  actorId        String?
+  actorName      String   @default("System")
+  action         String   // Create | Update | Delete | Login | Export | Archive | Restore
+  resource       String   // model name
+  resourceId     String?
+  ipAddress      String?
+  userAgent      String?
+  severity       String   @default("Info") // Info | Warning | Critical
+  summary        String
+  metadata       String   @default("{}") // JSON
+  timestamp      DateTime @default(now())
 
-  @@index([userId])
-  @@map("work_visas")
-}
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  actor          User?        @relation(fields: [actorId], references: [id])
 
-model GdprRequest {
-  id          String    @id @default(uuid())
-  userId      String?   @map("user_id") // Nullable in case employee is fully deleted
-  userEmail   String    @map("user_email")
-  requestType String    @map("request_type") // DELETE, EXPORT, ACCESS
-  status      String    @default("PENDING") // PENDING, COMPLETED, REJECTED
-  notes       String?
-  createdAt   DateTime  @default(now()) @map("created_at")
-  completedAt DateTime? @map("completed_at")
-  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
-
-  @@index([userId])
-  @@map("gdpr_requests")
-}
-
-model ComplianceRule {
-  id          String   @id @default(uuid())
-  country     String
-  title       String
-  description String?
-  isCompleted Boolean  @default(false) @map("is_completed")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
-
-  @@map("compliance_rules")
-}
-
-model InternationalTaxForm {
-  id        String   @id @default(uuid())
-  userId    String   @map("user_id")
-  formName  String   @map("form_name") // W-8BEN, W-9, P60, local declarations
-  taxYear   Int      @map("tax_year")
-  status    String   @default("SUBMITTED") // SUBMITTED, PENDING, APPROVED
-  fileUrl   String?  @map("file_url")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@map("international_tax_forms")
-}
-
-// ─── Biometric / ZKTeco Integration ─────────────────────────────────────────
-
-model BiometricDevice {
-  id           String        @id @default(uuid())
-  name         String
-  serialNumber String        @unique
-  model        String        @default("ZKTeco SenseFace 2A")
-  location     String?
-  commKeyHash  String        // bcrypt hash of communication key
-  ipAddress    String?
-  firmware     String?
-  pushVersion  String?
-  timezone     Int           @default(8)
-  lastSeen     DateTime?
-  status       DeviceStatus  @default(OFFLINE)
-  isActive     Boolean       @default(true)
-  commands      DeviceCommand[]
-  rawAttendance BiometricRawAttendance[]
-  enrolledUsers BiometricEnrolledUser[]
-  logs          BiometricDeviceLog[]
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-
-  @@map("biometric_devices")
-}
-
-model BiometricEnrolledUser {
-  id         String   @id @default(uuid())
-  deviceId   String
-  device     BiometricDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
-  pin        String
-  name       String?
-  privilege  Int      @default(0)
-  cardNumber String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-
-  @@unique([deviceId, pin])
-  @@index([deviceId])
-  @@map("biometric_enrolled_users")
-}
-
-model DeviceCommand {
-  id        String          @id @default(uuid())
-  deviceId  String
-  device    BiometricDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
-  command   String
-  params    Json?
-  status    CommandStatus   @default(PENDING)
-  sentAt    DateTime?
-  ackAt     DateTime?
-  retries   Int             @default(0)
-  result    String?
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
-
-  @@index([deviceId, status])
-  @@map("device_commands")
-}
-
-model BiometricRawAttendance {
-  id           String              @id @default(uuid())
-  deviceId     String
-  device       BiometricDevice     @relation(fields: [deviceId], references: [id], onDelete: Cascade)
-  employeeCode String
-  userId       String?
-  user         User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
-  timestamp    DateTime
-  punchState   BiometricPunchState
-  verifyMode   BiometricVerifyMode
-  workCode     String?
-  rawPayload   String
-  processed    Boolean             @default(false)
-  attendanceId String?
-  attendance   Attendance?         @relation(fields: [attendanceId], references: [id], onDelete: SetNull)
-  createdAt    DateTime            @default(now())
-
-  @@unique([deviceId, employeeCode, timestamp])
-  @@index([deviceId])
-  @@index([userId])
-  @@index([processed])
+  @@index([organizationId])
+  @@index([actorId])
+  @@index([resource, resourceId])
   @@index([timestamp])
-  @@map("biometric_raw_attendance")
 }
 
-model BiometricDeviceLog {
-  id           String           @id @default(uuid())
-  deviceId     String?
-  device       BiometricDevice? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
-  serialNumber String?
-  event        String
-  method       String
-  path         String
-  queryParams  Json?
-  rawBody      String?          @db.Text
-  ipAddress    String?
-  responseCode Int?
-  durationMs   Int?
-  createdAt    DateTime         @default(now())
+/* ================================================================== */
+/* ActivityLog — captures ALL mutations across the entire system       */
+/* (create, update, delete, archive, restore, status changes, etc.)    */
+/* ================================================================== */
 
-  @@index([deviceId, createdAt])
-  @@index([createdAt])
-  @@map("biometric_device_logs")
+model ActivityLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  actorId        String?
+  actorName      String   @default("System")
+  action         String   // create | update | delete | archive | restore | status-change | duplicate | bulk-delete | bulk-archive | login | logout | export | import | approve | reject
+  entityType     String   // model name (Employee, LeaveRequest, etc.)
+  entityId       String?
+  entityName     String?  // human-readable name of the affected record
+  changes        String   @default("{}") // JSON diff: { field: { old, new } }
+  ipAddress      String?
+  userAgent      String?
+  timestamp      DateTime @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  actor          User?        @relation(fields: [actorId], references: [id])
+
+  @@index([organizationId])
+  @@index([actorId])
+  @@index([entityType, entityId])
+  @@index([timestamp])
+  @@index([action])
 }
 
-model PermissionAuditLog {
-  id           String   @id @default(uuid())
-  actorUserId  String   @map("actor_user_id")
-  action       String
-  targetType   String   @map("target_type")
-  targetId     String   @map("target_id")
-  before       Json?
-  after        Json?
-  createdAt    DateTime @default(now()) @map("created_at")
+/* ================================================================== */
+/* Notifications & Settings                                            */
+/* ================================================================== */
 
-  @@index([actorUserId])
-  @@index([targetType, targetId])
-  @@index([createdAt])
-  @@map("permission_audit_logs")
+model Notification {
+  id             String   @id @default(cuid())
+  organizationId String?
+  userId         String?
+  title          String
+  body           String
+  category       String   @default("system") // system | mentions | approvals | alert
+  icon           String?
+  isRead         Boolean  @default(false)
+  actionUrl      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  user           User?    @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([isRead])
+  organization   Organization? @relation(fields: [organizationId], references: [id])
 }
 
+model Setting {
+  id             String   @id @default(cuid())
+  organizationId String
+  key            String
+  value          String
+  category       String   @default("general") // general | organization | appearance | notifications
+  isSensitive    Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, key])
+}
+
+// ─── Architecture additions: Dashboard Panel Config ───
+model DashboardPanelConfig {
+  id            String   @id @default(cuid())
+  roleId        String
+  panelId       String
+  panelTitle    String
+  panelCategory String
+  displayOrder  Int      @default(0)
+  isEnabled     Boolean  @default(true)
+  config        String   @default("{}")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  deletedAt     DateTime?
+
+  @@unique([roleId, panelId])
+  @@index([roleId])
+}
+
+// ─── Architecture additions: Field Permission (field-level RBAC) ───
+model FieldPermission {
+  id          String   @id @default(cuid())
+  roleId      String?
+  positionId  String?
+  userId      String?
+  module      String
+  action      String   @default("view")
+  scope       String   @default("all")
+  fieldMode   String   @default("all")
+  fieldList   String   @default("[]")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  @@index([roleId])
+  @@index([positionId])
+  @@index([userId])
+  @@index([module, action])
+}
 

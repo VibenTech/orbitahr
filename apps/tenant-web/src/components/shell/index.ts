@@ -1,0 +1,10 @@
+// App shell — the chrome that wraps the authenticated dashboard: sidebar, topbar,
+// command palette, AI assistant, notifications panel, modal host, and the shared
+// employee profile sheet. Rendered once by the (dashboard) layout.
+export { Sidebar } from "./sidebar";
+export { Topbar } from "./topbar";
+export { CommandPalette } from "./command-palette";
+export { AIAssistant } from "./ai-assistant";
+export { NotificationsPanel } from "./notifications-panel";
+export { ModalHost } from "./modal-host";
+export { EmployeeProfileSheet, openEmployeeProfile } from "./employee-profile-sheet";

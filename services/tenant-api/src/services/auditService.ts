@@ -2,56 +2,55 @@ import type { PrismaClient } from '@prisma/tenant-client';
 import type { Request } from 'express';
 
 export type AuditAction =
-  | 'LOGIN' | 'LOGOUT' | 'PASSWORD_RESET_REQUEST' | 'PASSWORD_RESET' | 'ADMIN_PASSWORD_RESET' | 'INVITE_SENT' | 'INVITE_ACCEPTED'
-  | 'CREATE' | 'UPDATE' | 'DELETE' | 'DEACTIVATE'
-  | 'LEAVE_APPROVE' | 'LEAVE_REJECT' | 'LEAVE_CANCEL'
-  | 'PAYROLL_CREATE' | 'PAYROLL_UPDATE' | 'PAYROLL_PROCESS'
-  | 'ASSET_ASSIGN' | 'ASSET_UNASSIGN'
-  | 'ROLE_CHANGE' | 'PERMISSION_UPDATE'
-  | 'BULK_UPDATE' | 'BULK_DELETE'
-  | 'APPLICATION_STATUS_CHANGE'
-  | 'OFFER_SENT' | 'OFFER_STATUS_CHANGE'
-  | 'CANDIDATE_HIRED';
-
-export type AuditEntity =
-  | 'User' | 'Employee' | 'Department' | 'Position'
-  | 'LeaveRequest' | 'LeaveType'
-  | 'Payroll' | 'SalaryAllowance'
-  | 'Asset' | 'Task' | 'Project'
-  | 'Role' | 'Permission'
-  | 'Auth'
-  | 'JobApplication' | 'Offer';
+  | 'Login' | 'Logout' | 'PasswordChange' | 'AdminPasswordReset'
+  | 'Create' | 'Update' | 'Delete' | 'Archive' | 'Restore' | 'Export';
 
 export interface AuditContext {
-  userId?: string;
+  actorId?: string;
+  actorName?: string;
   ipAddress?: string;
+  userAgent?: string;
 }
 
 function getIp(req: Request): string | undefined {
   const forwarded = req.headers['x-forwarded-for'];
   if (typeof forwarded === 'string') return (forwarded.split(',')[0] ?? '').trim();
-  return (req.socket as any)?.remoteAddress as string | undefined;
+  return (req.socket as { remoteAddress?: string })?.remoteAddress;
+}
+
+// Each tenant DB holds exactly one Organization row; cache its id per client.
+const orgIdCache = new WeakMap<PrismaClient, string>();
+
+export async function getOrganizationId(db: PrismaClient): Promise<string> {
+  const cached = orgIdCache.get(db);
+  if (cached) return cached;
+  const org = await db.organization.findFirst({ select: { id: true } });
+  if (!org) throw new Error('Tenant database has no Organization row — was it provisioned?');
+  orgIdCache.set(db, org.id);
+  return org.id;
 }
 
 async function log(
   db: PrismaClient,
   ctx: AuditContext,
   action: AuditAction,
-  entity: AuditEntity,
-  entityId?: string,
-  oldValues?: Record<string, unknown> | null,
-  newValues?: Record<string, unknown> | null,
+  resource: string,
+  resourceId?: string,
+  summary?: string,
 ): Promise<void> {
   try {
-    await (db as any).auditLog.create({
+    const organizationId = await getOrganizationId(db);
+    await db.auditLog.create({
       data: {
-        userId: ctx.userId ?? null,
+        organizationId,
+        actorId: ctx.actorId ?? null,
+        actorName: ctx.actorName ?? 'System',
         action,
-        entity,
-        entityId: entityId ?? null,
-        oldValues: oldValues ?? undefined,
-        newValues: newValues ?? undefined,
+        resource,
+        resourceId: resourceId ?? null,
         ipAddress: ctx.ipAddress ?? null,
+        userAgent: ctx.userAgent ?? null,
+        summary: summary ?? `${action} ${resource}`,
       },
     });
   } catch (err) {
@@ -64,8 +63,10 @@ export const auditService = {
   log,
   fromReq(req: Request): AuditContext {
     return {
-      userId: req.user?.userId,
+      actorId: req.user?.userId,
+      actorName: req.user?.email,
       ipAddress: getIp(req),
+      userAgent: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : undefined,
     };
   },
 };

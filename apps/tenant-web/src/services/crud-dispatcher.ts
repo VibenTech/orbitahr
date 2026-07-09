@@ -1,0 +1,258 @@
+/**
+ * CRUD Dispatcher — bridges the action registry/modal system to the service layer.
+ * Called by ModalHost when an action has `crudEntity` set.
+ * Performs the CRUD operation and invalidates the TanStack Query cache so all
+ * components using `useEmployees()` etc. refetch and show the new data instantly.
+ */
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  employeeService, leaveService, expenseService, assetService,
+  jobService, announcementService, payrollService, documentService,
+  projectService, interviewService, overtimeService, benefitService,
+  wellnessService, complianceService, performanceService, biometricService,
+  scheduleService, disciplinaryService, notificationService,
+  successionService, workforceService, recognitionService, leaveEncashmentService,
+  channelService,
+  userService, departmentService, positionService, roleService, legalEntityService, currencyService,
+  attendanceService, workShiftService, publicHolidayService,
+  leaveTypeService, employeeLeaveBalanceService,
+  salaryRevisionService, salaryAllowanceService,
+  expenseItemService, expensePolicyService,
+  assetHistoryService,
+  jobApplicationService, offerService,
+  performanceCycleService, performanceGoalService,
+  taskService, spaceService, timeEntryService,
+  wellnessChallengeService, wellnessGoalService,
+  complianceRuleService, gdprRequestService, activityLogService,
+  onboardingProcessService, onboardingTaskService, offboardingProcessService, offboardingTaskService, exitInterviewService, employeeDocumentService,
+  groupService, messageService, inAppNotificationService,
+  successionCandidateService,
+  pulseSurveyService, pulseSurveyResponseService,
+  settingService, sessionService, dashboardPanelConfigService, fieldPermissionService,
+  travelTripService, corporateCardService,
+  skillService, employeeSkillService,
+  headcountRequestService,
+} from "./crud";
+import type { BaseEntity } from "@/types";
+import type { CrudService } from "./crud";
+
+const ENTITY_SERVICES: Record<string, { service: CrudService<any>; queryKey: string }> = {
+  employees: { service: employeeService, queryKey: "employees" },
+  leave: { service: leaveService, queryKey: "leave" },
+  expenses: { service: expenseService, queryKey: "expenses" },
+  assets: { service: assetService, queryKey: "assets" },
+  jobs: { service: jobService, queryKey: "jobs" },
+  announcements: { service: announcementService, queryKey: "announcements" },
+  payroll: { service: payrollService, queryKey: "payroll" },
+  documents: { service: documentService, queryKey: "documents" },
+  projects: { service: projectService, queryKey: "projects" },
+  interviews: { service: interviewService, queryKey: "interviews" },
+  overtime: { service: overtimeService, queryKey: "overtime" },
+  benefits: { service: benefitService, queryKey: "benefits" },
+  wellness: { service: wellnessService, queryKey: "wellness" },
+  compliance: { service: complianceService, queryKey: "compliance" },
+  performance: { service: performanceService, queryKey: "performance" },
+  biometric: { service: biometricService, queryKey: "biometric" },
+  schedules: { service: scheduleService, queryKey: "schedules" },
+  disciplinary: { service: disciplinaryService, queryKey: "disciplinary" },
+  notifications: { service: notificationService, queryKey: "notifications" },
+  succession: { service: successionService, queryKey: "succession" },
+  workforce: { service: workforceService, queryKey: "workforce" },
+  recognition: { service: recognitionService, queryKey: "recognition" },
+  "leave-encashment": { service: leaveEncashmentService, queryKey: "leave-encashment" },
+  channels: { service: channelService, queryKey: "channels" },
+  // Production-aligned entities
+  users: { service: userService, queryKey: "users" },
+  departments: { service: departmentService, queryKey: "departments" },
+  positions: { service: positionService, queryKey: "positions" },
+  roles: { service: roleService, queryKey: "roles" },
+  legalEntities: { service: legalEntityService, queryKey: "legalEntities" },
+  currencies: { service: currencyService, queryKey: "currencies" },
+  attendance: { service: attendanceService, queryKey: "attendance" },
+  workShifts: { service: workShiftService, queryKey: "workShifts" },
+  publicHolidays: { service: publicHolidayService, queryKey: "publicHolidays" },
+  leaveTypes: { service: leaveTypeService, queryKey: "leaveTypes" },
+  employeeLeaveBalances: { service: employeeLeaveBalanceService, queryKey: "employeeLeaveBalances" },
+  salaryRevisions: { service: salaryRevisionService, queryKey: "salaryRevisions" },
+  salaryAllowances: { service: salaryAllowanceService, queryKey: "salaryAllowances" },
+  expenseItems: { service: expenseItemService, queryKey: "expenseItems" },
+  expensePolicies: { service: expensePolicyService, queryKey: "expensePolicies" },
+  assetHistories: { service: assetHistoryService, queryKey: "assetHistories" },
+  jobApplications: { service: jobApplicationService, queryKey: "jobApplications" },
+  offers: { service: offerService, queryKey: "offers" },
+  performanceCycles: { service: performanceCycleService, queryKey: "performanceCycles" },
+  performanceGoals: { service: performanceGoalService, queryKey: "performanceGoals" },
+  tasks: { service: taskService, queryKey: "tasks" },
+  spaces: { service: spaceService, queryKey: "spaces" },
+  timeEntries: { service: timeEntryService, queryKey: "timeEntries" },
+  wellnessChallenges: { service: wellnessChallengeService, queryKey: "wellnessChallenges" },
+  wellnessGoals: { service: wellnessGoalService, queryKey: "wellnessGoals" },
+  complianceRules: { service: complianceRuleService, queryKey: "complianceRules" },
+  gdprRequests: { service: gdprRequestService, queryKey: "gdprRequests" },
+  activityLogs: { service: activityLogService, queryKey: "activityLogs" },
+  onboardingProcesses: { service: onboardingProcessService, queryKey: "onboardingProcesses" },
+  onboardingTasks: { service: onboardingTaskService, queryKey: "onboardingTasks" },
+  offboardingProcesses: { service: offboardingProcessService, queryKey: "offboardingProcesses" },
+  offboardingTasks: { service: offboardingTaskService, queryKey: "offboardingTasks" },
+  exitInterviews: { service: exitInterviewService, queryKey: "exitInterviews" },
+  employeeDocuments: { service: employeeDocumentService, queryKey: "employeeDocuments" },
+  groups: { service: groupService, queryKey: "groups" },
+  messages: { service: messageService, queryKey: "messages" },
+  inAppNotifications: { service: inAppNotificationService, queryKey: "inAppNotifications" },
+  successionCandidates: { service: successionCandidateService, queryKey: "successionCandidates" },
+  pulseSurveys: { service: pulseSurveyService, queryKey: "pulseSurveys" },
+  pulseSurveyResponses: { service: pulseSurveyResponseService, queryKey: "pulseSurveyResponses" },
+  settings: { service: settingService, queryKey: "settings" },
+  sessions: { service: sessionService, queryKey: "sessions" },
+  dashboardPanelConfigs: { service: dashboardPanelConfigService, queryKey: "dashboardPanelConfigs" },
+  fieldPermissions: { service: fieldPermissionService, queryKey: "fieldPermissions" },
+  travelTrips: { service: travelTripService, queryKey: "travelTrips" },
+  corporateCards: { service: corporateCardService, queryKey: "corporateCards" },
+  skills: { service: skillService, queryKey: "skills" },
+  employeeSkills: { service: employeeSkillService, queryKey: "employeeSkills" },
+  headcountRequests: { service: headcountRequestService, queryKey: "headcountRequests" },
+};
+
+/** Get the query client lazily — avoids hooks rules issues */
+function getQueryClient() {
+  // The QueryClient is set in the provider. We can access it via the window-level
+  // query client that TanStack Query exposes, or via a singleton.
+  // Since we're in a client component context, we use a module-level reference.
+  return (window as any).__orbitaQueryClient;
+}
+
+/** Set the query client reference (called from QueryProvider) */
+export function setQueryClient(client: any) {
+  (window as any).__orbitaQueryClient = client;
+}
+
+/** Map form values to entity shape using optional fieldMap */
+function mapValues(values: Record<string, any>, fieldMap?: Record<string, string>): Record<string, any> {
+  if (!fieldMap) return values;
+  const mapped: Record<string, any> = {};
+  for (const [formKey, value] of Object.entries(values)) {
+    const entityKey = fieldMap[formKey] ?? formKey;
+    mapped[entityKey] = value;
+  }
+  return mapped;
+}
+
+/** Perform a CRUD action on an entity, then invalidate the query cache */
+export async function performCrudAction(
+  entity: string,
+  mode: "create" | "update",
+  editId: string | undefined,
+  values: Record<string, any>,
+  fieldMap?: Record<string, string>,
+): Promise<any> {
+  const config = ENTITY_SERVICES[entity];
+  if (!config) throw new Error(`Unknown entity: ${entity}`);
+
+  const mapped = mapValues(values, fieldMap);
+  let result: BaseEntity;
+
+  if (mode === "update" && editId) {
+    result = await config.service.update(editId, mapped);
+  } else {
+    result = await config.service.create(mapped);
+  }
+
+  // Invalidate the query cache so all components refetch
+  const qc = getQueryClient();
+  if (qc) {
+    qc.invalidateQueries({ queryKey: [config.queryKey] });
+  }
+
+  return result;
+}
+
+/** Delete an entity by ID (soft delete) + invalidate cache */
+export async function performDelete(entity: string, id: string): Promise<void> {
+  const config = ENTITY_SERVICES[entity];
+  if (!config) throw new Error(`Unknown entity: ${entity}`);
+  await config.service.remove(id);
+  const qc = getQueryClient();
+  if (qc) qc.invalidateQueries({ queryKey: [config.queryKey] });
+}
+
+/** Archive an entity + invalidate cache */
+export async function performArchive(entity: string, id: string): Promise<void> {
+  const config = ENTITY_SERVICES[entity];
+  if (!config) throw new Error(`Unknown entity: ${entity}`);
+  await config.service.archive(id);
+  const qc = getQueryClient();
+  if (qc) qc.invalidateQueries({ queryKey: [config.queryKey] });
+}
+
+/** Restore an entity + invalidate cache */
+export async function performRestore(entity: string, id: string): Promise<void> {
+  const config = ENTITY_SERVICES[entity];
+  if (!config) throw new Error(`Unknown entity: ${entity}`);
+  await config.service.restore(id);
+  const qc = getQueryClient();
+  if (qc) qc.invalidateQueries({ queryKey: [config.queryKey] });
+}
+
+/** Duplicate an entity + invalidate cache */
+export async function performDuplicate(entity: string, id: string): Promise<void> {
+  const config = ENTITY_SERVICES[entity];
+  if (!config) throw new Error(`Unknown entity: ${entity}`);
+  await config.service.duplicate(id);
+  const qc = getQueryClient();
+  if (qc) qc.invalidateQueries({ queryKey: [config.queryKey] });
+}
+
+/** Update status (approve/reject/etc.) + invalidate cache */
+export async function performStatusChange(entity: string, id: string, status: string): Promise<void> {
+  const config = ENTITY_SERVICES[entity];
+  if (!config) throw new Error(`Unknown entity: ${entity}`);
+  await config.service.update(id, { status } as any);
+  const qc = getQueryClient();
+  if (qc) qc.invalidateQueries({ queryKey: [config.queryKey] });
+}
+
+/** Bulk delete + invalidate cache */
+export async function performBulkDelete(entity: string, ids: string[]): Promise<void> {
+  const config = ENTITY_SERVICES[entity];
+  if (!config) throw new Error(`Unknown entity: ${entity}`);
+  await config.service.bulkAction(ids, "delete");
+  const qc = getQueryClient();
+  if (qc) qc.invalidateQueries({ queryKey: [config.queryKey] });
+}
+
+/** Get the entity name for a given action ID */
+export function getEntityForAction(actionId: string): string | undefined {
+  const map: Record<string, string> = {
+    "create-employee": "employees",
+    "create-leave": "leave",
+    "create-expense": "expenses",
+    "create-asset": "assets",
+    "assign-asset": "assets",
+    "create-job": "jobs",
+    "create-announcement": "announcements",
+    "create-payroll-run": "payroll",
+    "upload-document": "documents",
+    "create-encashment": "leave-encashment",
+    "create-interview": "interviews",
+    "create-overtime": "overtime",
+    "create-project": "projects",
+    "create-shift": "schedules",
+    "create-wellness": "wellness",
+    "create-policy": "compliance",
+    "create-review": "performance",
+    "create-biometric-device": "biometric",
+    "create-benefit-plan": "benefits",
+    "enroll-benefit": "benefits",
+    "create-succession-plan": "succession",
+    "create-workforce-scenario": "workforce",
+    "create-survey": "notifications", // surveys are stored as notifications
+    "create-incident": "disciplinary",
+    "create-offboarding": "employees",
+    "create-onboarding-task": "documents",
+    "create-report": "documents",
+    "create-channel": "channels",
+    "create-disciplinary-action": "disciplinary",
+    "create-kudos": "recognition",
+  };
+  return map[actionId];
+}

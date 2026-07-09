@@ -57,7 +57,7 @@ export function requireActiveTenant(
 }
 
 export async function activeUserSeatUsage(db: PrismaClient): Promise<number> {
-  return db.user.count({ where: { isActive: true } });
+  return db.user.count({ where: { status: 'active', deletedAt: null } });
 }
 
 export async function tenantIsAtSeatCapacity(db: PrismaClient, maxUsers: number): Promise<boolean> {

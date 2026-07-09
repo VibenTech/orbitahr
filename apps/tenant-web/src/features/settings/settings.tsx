@@ -1,0 +1,1487 @@
+"use client";
+
+import * as React from "react";
+import { DataTable, type Column } from "@/components/shared/data-table";
+import { ModuleScaffold } from "@/components/shared/module-scaffold";
+import { PageHeader } from "@/components/shared/page-header";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
+import {
+  Settings,
+  Building2,
+  Users,
+  ShieldCheck,
+  Plug,
+  Bell,
+  Palette,
+  CreditCard,
+  Database,
+  AlertTriangle,
+  Check,
+  LayoutDashboard,
+  Sun,
+  Moon,
+  Monitor,
+  Search,
+  Plus,
+  Upload,
+  Download,
+  Trash2,
+  Shield,
+  KeyRound,
+  Fingerprint,
+  Link2,
+  Unlink,
+  type LucideIcon,
+} from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { openConfirm } from "@/lib/orbita/modal-store";
+import { PanelConfigurator } from "@/features/settings/panel-configurator";
+import { RbacAdmin } from "@/features/settings/rbac-admin";
+
+/* ----------------------------------------------------------------------------
+ * Nav config
+ * -------------------------------------------------------------------------- */
+
+type SectionId =
+  | "general"
+  | "organization"
+  | "team"
+  | "rbac"
+  | "authentication"
+  | "integrations"
+  | "notifications"
+  | "appearance"
+  | "billing"
+  | "privacy"
+  | "dashboards"
+  | "danger";
+
+type NavItem = { id: SectionId; label: string; icon: LucideIcon };
+
+const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
+  {
+    title: "Workspace",
+    items: [
+      { id: "general", label: "General", icon: Settings },
+      { id: "organization", label: "Organization", icon: Building2 },
+      { id: "team", label: "Team & Roles", icon: Users },
+      { id: "rbac", label: "Roles & Permissions", icon: ShieldCheck },
+      { id: "dashboards", label: "Dashboard Panels", icon: LayoutDashboard },
+    ],
+  },
+  {
+    title: "Security",
+    items: [
+      { id: "authentication", label: "Authentication", icon: ShieldCheck },
+      { id: "privacy", label: "Data & Privacy", icon: Database },
+    ],
+  },
+  {
+    title: "Connected",
+    items: [
+      { id: "integrations", label: "Integrations", icon: Plug },
+      { id: "notifications", label: "Notifications", icon: Bell },
+      { id: "appearance", label: "Appearance", icon: Palette },
+    ],
+  },
+  {
+    title: "Billing",
+    items: [
+      { id: "billing", label: "Billing", icon: CreditCard },
+    ],
+  },
+  {
+    title: "Advanced",
+    items: [
+      { id: "danger", label: "Danger Zone", icon: AlertTriangle },
+    ],
+  },
+];
+
+const SECTION_META: Record<SectionId, { title: string; description: string }> = {
+  general: { title: "General", description: "Workspace name, branding, and locale defaults" },
+  organization: { title: "Organization", description: "Company profile, fiscal year, working days" },
+  team: { title: "Team & Roles", description: "Roles, permissions, and access matrix" },
+  authentication: { title: "Authentication", description: "SSO, MFA, and session policies" },
+  integrations: { title: "Integrations", description: "Connect OrbitaHR to your favorite tools" },
+  notifications: { title: "Notifications", description: "Default notification preferences for your workspace" },
+  appearance: { title: "Appearance", description: "Theme, accent color, density, and layout" },
+  billing: { title: "Billing", description: "Plan, usage, and invoice history" },
+  privacy: { title: "Data & Privacy", description: "Data residency, retention, and export controls" },
+  rbac: { title: "Roles & Permissions", description: "Full RBAC — roles, positions, and field-level permissions" },
+  dashboards: { title: "Dashboard Panels", description: "Configure which panels each role sees — no code needed" },
+  danger: { title: "Danger Zone", description: "Irreversible and destructive actions" },
+};
+
+/* ----------------------------------------------------------------------------
+ * Roles data
+ * -------------------------------------------------------------------------- */
+
+type Role = {
+  id: string;
+  name: string;
+  members: number;
+  description: string;
+  isSystem?: boolean;
+};
+
+const ROLES: Role[] = [
+  { id: "r1", name: "Owner", members: 1, description: "Full access including billing & destructive actions", isSystem: true },
+  { id: "r2", name: "Admin", members: 4, description: "Manage users, settings, and all modules", isSystem: true },
+  { id: "r3", name: "HR Manager", members: 6, description: "Manage people, payroll, and reports" },
+  { id: "r4", name: "Manager", members: 18, description: "Manage team, approve requests, view reports" },
+  { id: "r5", name: "Employee", members: 219, description: "Standard employee access", isSystem: true },
+];
+
+const PERMISSIONS = [
+  "View dashboard",
+  "Manage employees",
+  "Approve leave",
+  "Run payroll",
+  "Manage compensation",
+  "Manage settings",
+  "Manage billing",
+] as const;
+
+const ROLE_PERMS: Record<string, boolean[]> = {
+  Owner: [true, true, true, true, true, true, true],
+  Admin: [true, true, true, true, true, true, false],
+  "HR Manager": [true, true, true, true, true, false, false],
+  Manager: [true, false, true, false, false, false, false],
+  Employee: [true, false, false, false, false, false, false],
+};
+
+const roleColumns: Column<Role>[] = [
+  {
+    key: "name",
+    header: "Role",
+    sortValue: (r) => r.name,
+    cell: (r) => (
+      <div className="flex items-center gap-2">
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/15">
+          <Shield className="h-4 w-4" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-[13px] font-medium text-foreground">{r.name}</p>
+          <p className="text-[11px] text-muted-foreground">{r.description}</p>
+        </div>
+      </div>
+    ),
+  },
+  {
+    key: "members",
+    header: "Members",
+    align: "right",
+    sortValue: (r) => r.members,
+    cell: (r) => <span className="tabular-nums font-medium">{r.members}</span>,
+  },
+  {
+    key: "badge",
+    header: "Type",
+    cell: (r) => (r.isSystem ? <Badge variant="secondary" size="sm">System</Badge> : <Badge variant="info" size="sm">Custom</Badge>),
+  },
+  {
+    key: "actions",
+    header: "Actions",
+    align: "right",
+    hideable: false,
+    cell: (r) => (
+      <Button variant="outline" size="sm" className="gap-1.5" disabled={r.isSystem}>
+        Edit
+      </Button>
+    ),
+  },
+];
+
+/* ----------------------------------------------------------------------------
+ * Integrations data
+ * -------------------------------------------------------------------------- */
+
+type Integration = {
+  id: string;
+  name: string;
+  description: string;
+  icon: LucideIcon;
+  tone: string;
+  connected: boolean;
+  category: string;
+};
+
+const INTEGRATIONS: Integration[] = [
+  { id: "i1", name: "Slack", description: "Send notifications and approve requests from Slack", icon: Bell, tone: "bg-[#4A154B]/10 text-[#4A154B] dark:text-fuchsia-300", connected: true, category: "Communication" },
+  { id: "i2", name: "Google Workspace", description: "SSO, calendar sync, and Drive imports", icon: KeyRound, tone: "bg-info/10 text-info", connected: true, category: "Identity" },
+  { id: "i3", name: "Jira", description: "Sync projects and link issues to time off", icon: Shield, tone: "bg-primary/10 text-primary", connected: true, category: "Project" },
+  { id: "i4", name: "GitHub", description: "Connect repos for engineering performance insights", icon: Link2, tone: "bg-secondary text-foreground", connected: false, category: "Developer" },
+  { id: "i5", name: "Zoom", description: "Auto-create meeting links for interviews and 1:1s", icon: Monitor, tone: "bg-info/10 text-info", connected: true, category: "Video" },
+  { id: "i6", name: "BambooHR", description: "Migrate employee data from BambooHR", icon: Database, tone: "bg-success/10 text-success", connected: false, category: "HRIS" },
+  { id: "i7", name: "QuickBooks", description: "Sync payroll expenses with QuickBooks", icon: CreditCard, tone: "bg-success/10 text-success", connected: false, category: "Finance" },
+  { id: "i8", name: "Greenhouse", description: "Sync candidates and interview feedback", icon: Users, tone: "bg-success/10 text-success", connected: false, category: "ATS" },
+];
+
+/* ----------------------------------------------------------------------------
+ * Invoices data
+ * -------------------------------------------------------------------------- */
+
+type Invoice = {
+  id: string;
+  number: string;
+  date: string;
+  amount: number;
+  status: "Paid" | "Pending" | "Failed";
+};
+
+const INVOICES: Invoice[] = [
+  { id: "iv1", number: "INV-2025-0042", date: "Apr 01, 2025", amount: 4_960, status: "Paid" },
+  { id: "iv2", number: "INV-2025-0033", date: "Mar 01, 2025", amount: 4_820, status: "Paid" },
+  { id: "iv3", number: "INV-2025-0027", date: "Feb 01, 2025", amount: 4_680, status: "Paid" },
+  { id: "iv4", number: "INV-2025-0018", date: "Jan 01, 2025", amount: 4_540, status: "Paid" },
+  { id: "iv5", number: "INV-2024-0142", date: "Dec 01, 2024", amount: 4_400, status: "Paid" },
+  { id: "iv6", number: "INV-2024-0128", date: "Nov 01, 2024", amount: 4_260, status: "Paid" },
+];
+
+const INV_TONE: Record<Invoice["status"], "success" | "warning" | "destructive"> = {
+  Paid: "success",
+  Pending: "warning",
+  Failed: "destructive",
+};
+
+const invoiceColumns: Column<Invoice>[] = [
+  {
+    key: "number",
+    header: "Invoice",
+    sortValue: (r) => r.number,
+    cell: (r) => (
+      <span className="font-medium text-foreground tabular-nums">{r.number}</span>
+    ),
+  },
+  {
+    key: "date",
+    header: "Date",
+    sortValue: (r) => r.date,
+    cell: (r) => <span className="tabular-nums text-[13px]">{r.date}</span>,
+  },
+  {
+    key: "amount",
+    header: "Amount",
+    align: "right",
+    sortValue: (r) => r.amount,
+    cell: (r) => (
+      <span className="tabular-nums font-medium">
+        {r.amount.toLocaleString("en-US", { style: "currency", currency: "USD" })}
+      </span>
+    ),
+  },
+  {
+    key: "status",
+    header: "Status",
+    sortValue: (r) => r.status,
+    cell: (r) => <Badge variant={INV_TONE[r.status]} dot>{r.status}</Badge>,
+  },
+  {
+    key: "actions",
+    header: "Actions",
+    align: "right",
+    hideable: false,
+    cell: () => (
+      <Button variant="ghost" size="sm" className="gap-1.5">
+        <Download className="h-3.5 w-3.5" /> PDF
+      </Button>
+    ),
+  },
+];
+
+/* ----------------------------------------------------------------------------
+ * Module
+ * -------------------------------------------------------------------------- */
+
+export function SettingsModule() {
+  const [active, setActive] = React.useState<SectionId>("general");
+  const meta = SECTION_META[active];
+
+  return (
+    <ModuleScaffold>
+      <PageHeader
+        title="Settings"
+        description="Workspace and system configuration"
+        icon={<Settings className="h-5 w-5" />}
+        breadcrumbs={[{ label: "System" }, { label: "Settings" }]}
+      />
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[224px_1fr]">
+        {/* Left sidebar — settings nav */}
+        <aside className="lg:sticky lg:top-6 lg:self-start">
+          <nav className="space-y-5">
+            {NAV_GROUPS.map((group) => (
+              <div key={group.title}>
+                <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {group.title}
+                </p>
+                <ul className="space-y-0.5">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = active === item.id;
+                    return (
+                      <li key={item.id}>
+                        <button
+                          onClick={() => setActive(item.id)}
+                          className={cn(
+                            "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors",
+                            isActive
+                              ? "bg-primary/10 text-primary"
+                              : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
+                            item.id === "danger" && !isActive && "text-destructive/80 hover:bg-destructive/10 hover:text-destructive",
+                            item.id === "danger" && isActive && "bg-destructive/10 text-destructive",
+                          )}
+                        >
+                          <Icon className="h-4 w-4 shrink-0" />
+                          <span className="truncate">{item.label}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </nav>
+        </aside>
+
+        {/* Right content */}
+        <div className="min-w-0 space-y-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight text-foreground">{meta.title}</h2>
+              <p className="mt-0.5 text-[13px] text-muted-foreground">{meta.description}</p>
+            </div>
+          </div>
+
+          {active === "general" && <GeneralSection />}
+          {active === "organization" && <OrganizationSection />}
+          {active === "team" && <TeamSection />}
+          {active === "rbac" && <RbacSection />}
+          {active === "authentication" && <AuthenticationSection />}
+          {active === "integrations" && <IntegrationsSection />}
+          {active === "notifications" && <NotificationsSection />}
+          {active === "appearance" && <AppearanceSection />}
+          {active === "billing" && <BillingSection />}
+          {active === "privacy" && <PrivacySection />}
+          {active === "dashboards" && <DashboardPanelsSection />}
+          {active === "danger" && <DangerSection />}
+        </div>
+      </div>
+    </ModuleScaffold>
+  );
+}
+
+/* ----------------------------------------------------------------------------
+ * Section: General
+ * -------------------------------------------------------------------------- */
+
+function GeneralSection() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Workspace</CardTitle>
+        <CardDescription>Basic information about your workspace</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        {/* Logo + name */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-indigo-600 text-2xl font-semibold text-white shadow-md">
+            O
+          </div>
+          <div className="flex-1 space-y-2">
+            <Label>Workspace logo</Label>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" className="gap-1.5">
+                <Upload className="h-3.5 w-3.5" /> Upload
+              </Button>
+              <Button variant="ghost" size="sm" className="text-[13px] text-muted-foreground">
+                Remove
+              </Button>
+            </div>
+            <p className="text-[12px] text-muted-foreground">PNG or SVG, at least 64×64px</p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <Field label="Workspace name" description="Shown in the sidebar and on invites">
+            <Input defaultValue="OrbitaHR HQ" />
+          </Field>
+          <Field label="Workspace URL" description="Your team's unique OrbitaHR URL">
+            <div className="flex items-center rounded-md border border-input bg-transparent shadow-xs">
+              <span className="border-r border-input px-3 py-2 text-[13px] text-muted-foreground">orbitahr.com/</span>
+              <input
+                defaultValue="orbita-hq"
+                className="h-9 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground"
+              />
+            </div>
+          </Field>
+          <Field label="Timezone" description="Used for scheduling and notifications">
+            <Select defaultValue="pst">
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="pst">(GMT-08:00) Pacific Time — Los Angeles</SelectItem>
+                <SelectItem value="mst">(GMT-07:00) Mountain Time — Denver</SelectItem>
+                <SelectItem value="cst">(GMT-06:00) Central Time — Chicago</SelectItem>
+                <SelectItem value="est">(GMT-05:00) Eastern Time — New York</SelectItem>
+                <SelectItem value="gmt">(GMT+00:00) UTC — London</SelectItem>
+                <SelectItem value="cet">(GMT+01:00) Central European — Berlin</SelectItem>
+                <SelectItem value="jst">(GMT+09:00) Japan Standard — Tokyo</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Language" description="Default language for new users">
+            <Select defaultValue="en">
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="en">English (US)</SelectItem>
+                <SelectItem value="en-gb">English (UK)</SelectItem>
+                <SelectItem value="es">Español</SelectItem>
+                <SelectItem value="fr">Français</SelectItem>
+                <SelectItem value="de">Deutsch</SelectItem>
+                <SelectItem value="ja">日本語</SelectItem>
+                <SelectItem value="pt">Português</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Date format" description="How dates are displayed across the app">
+            <Select defaultValue="mdy">
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="mdy">MM/DD/YYYY (04/16/2025)</SelectItem>
+                <SelectItem value="dmy">DD/MM/YYYY (16/04/2025)</SelectItem>
+                <SelectItem value="ymd">YYYY-MM-DD (2025-04-16)</SelectItem>
+                <SelectItem value="long">April 16, 2025</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="First day of week" description="Used in calendar and time-off views">
+            <Select defaultValue="mon">
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="sun">Sunday</SelectItem>
+                <SelectItem value="mon">Monday</SelectItem>
+                <SelectItem value="sat">Saturday</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+        </div>
+      </CardContent>
+      <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30">
+        <Button variant="ghost" size="sm" onClick={() => toast("Changes discarded")}>Cancel</Button>
+        <Button size="sm" className="gap-1.5" onClick={() => toast.success("Settings saved")}>
+          <Check className="h-4 w-4" /> Save changes
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}
+
+/* ----------------------------------------------------------------------------
+ * Section: Organization
+ * -------------------------------------------------------------------------- */
+
+function OrganizationSection() {
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const [workingDays, setWorkingDays] = React.useState<Set<string>>(new Set(["Mon", "Tue", "Wed", "Thu", "Fri"]));
+  const toggle = (d: string) =>
+    setWorkingDays((prev) => {
+      const next = new Set(prev);
+      if (next.has(d)) next.delete(d);
+      else next.add(d);
+      return next;
+    });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Company Profile</CardTitle>
+        <CardDescription>Legal entity and operational details</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <Field label="Legal entity name" description="Used on contracts and tax documents">
+            <Input defaultValue="Orbita Labs, Inc." />
+          </Field>
+          <Field label="Employer ID (EIN)" description="Tax identification number">
+            <Input defaultValue="84-2913847" />
+          </Field>
+          <Field label="Industry" description="Sector your company operates in">
+            <Select defaultValue="software">
+              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="software">Software / SaaS</SelectItem>
+                <SelectItem value="finance">Financial Services</SelectItem>
+                <SelectItem value="healthcare">Healthcare</SelectItem>
+                <SelectItem value="retail">Retail / E-commerce</SelectItem>
+                <SelectItem value="manufacturing">Manufacturing</SelectItem>
+                <SelectItem value="other">Other</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Company size" description="Headcount range">
+            <Select defaultValue="200-500">
+              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="1-10">1–10</SelectItem>
+                <SelectItem value="11-50">11–50</SelectItem>
+                <SelectItem value="51-200">51–200</SelectItem>
+                <SelectItem value="200-500">201–500</SelectItem>
+                <SelectItem value="500+">500+</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Fiscal year start" description="First month of your fiscal year">
+            <Select defaultValue="jan">
+              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="jan">January</SelectItem>
+                <SelectItem value="apr">April</SelectItem>
+                <SelectItem value="jul">July</SelectItem>
+                <SelectItem value="oct">October</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Holiday calendar" description="Country/region for public holidays">
+            <Select defaultValue="us">
+              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="us">United States</SelectItem>
+                <SelectItem value="uk">United Kingdom</SelectItem>
+                <SelectItem value="ca">Canada</SelectItem>
+                <SelectItem value="au">Australia</SelectItem>
+                <SelectItem value="de">Germany</SelectItem>
+                <SelectItem value="jp">Japan</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+        </div>
+
+        <div>
+          <Label>Working days</Label>
+          <p className="mb-2 mt-1 text-[12px] text-muted-foreground">Days your organization is operational</p>
+          <div className="flex flex-wrap gap-2">
+            {days.map((d) => {
+              const on = workingDays.has(d);
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => toggle(d)}
+                  className={cn(
+                    "h-10 w-12 rounded-lg border text-[13px] font-medium transition-colors",
+                    on
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-card text-muted-foreground hover:border-primary/30 hover:text-foreground",
+                  )}
+                >
+                  {d}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <Field label="Standard hours / day" description="Default hours for full-time employees">
+            <Input type="number" defaultValue="8" />
+          </Field>
+          <Field label="Probation period (months)" description="Default probation for new hires">
+            <Input type="number" defaultValue="3" />
+          </Field>
+        </div>
+      </CardContent>
+      <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30">
+        <Button variant="ghost" size="sm" onClick={() => toast("Changes discarded")}>Cancel</Button>
+        <Button size="sm" className="gap-1.5" onClick={() => toast.success("Settings saved")}>
+          <Check className="h-4 w-4" /> Save changes
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}
+
+/* ----------------------------------------------------------------------------
+ * Section: Team & Roles
+ * -------------------------------------------------------------------------- */
+
+function TeamSection() {
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader className="flex-row items-center justify-between">
+          <div>
+            <CardTitle>Roles</CardTitle>
+            <CardDescription>Define what users can do in your workspace</CardDescription>
+          </div>
+          <Button size="sm" className="gap-1.5" onClick={() => toast.success("Role created — assign permissions next")}>
+            <Plus className="h-4 w-4" /> New role
+          </Button>
+        </CardHeader>
+        <CardContent>
+          <DataTable<Role>
+            columns={roleColumns}
+            data={ROLES}
+            getRowId={(r) => r.id}
+            searchKeys={["name"]}
+            searchPlaceholder="Search roles..."
+            pageSize={10}
+            exportable={false}
+          />
+        </CardContent>
+      </Card>
+
+      {/* Permissions matrix */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Permissions Matrix</CardTitle>
+          <CardDescription>Capability granted to each role</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto scrollbar-thin">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border bg-muted/40">
+                  <th className="sticky left-0 z-10 bg-muted/40 px-4 py-2.5 text-left text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Capability
+                  </th>
+                  {Object.keys(ROLE_PERMS).map((role) => (
+                    <th key={role} className="px-4 py-2.5 text-center text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      {role}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {PERMISSIONS.map((perm, i) => (
+                  <tr key={perm} className={cn("border-b border-border/60", i === PERMISSIONS.length - 1 && "border-b-0")}>
+                    <td className="sticky left-0 z-10 bg-card px-4 py-3 text-[13px] font-medium text-foreground">
+                      {perm}
+                    </td>
+                    {Object.keys(ROLE_PERMS).map((role) => {
+                      const allowed = ROLE_PERMS[role][i];
+                      return (
+                        <td key={role} className="px-4 py-3 text-center">
+                          {allowed ? (
+                            <Check className="mx-auto h-4 w-4 text-success" />
+                          ) : (
+                            <span className="mx-auto block h-1 w-3 rounded-full bg-muted-foreground/30" />
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------------------------
+ * Section: Authentication
+ * -------------------------------------------------------------------------- */
+
+function AuthenticationSection() {
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Single Sign-On (SSO)</CardTitle>
+          <CardDescription>Allow users to sign in with an identity provider</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <ToggleRow
+            icon={KeyRound}
+            tone="bg-info/10 text-info"
+            title="Google Workspace"
+            description="Users sign in with their Google account"
+            defaultOn
+          settingKey="google-workspace"
+          />
+          <ToggleRow
+            icon={Shield}
+            tone="bg-primary/10 text-primary"
+            title="Microsoft Entra ID"
+            description="SAML 2.0 federation with Azure AD"
+            defaultOn={false}
+          settingKey="microsoft-entra-id"
+          />
+          <ToggleRow
+            icon={Link2}
+            tone="bg-secondary text-foreground"
+            title="Okta"
+            description="SAML 2.0 federation with Okta"
+            defaultOn={false}
+          settingKey="okta"
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Multi-Factor Authentication</CardTitle>
+          <CardDescription>Require a second factor for sign-in</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <ToggleRow
+            icon={Fingerprint}
+            tone="bg-success/10 text-success"
+            title="Require MFA for all users"
+            description="Users must set up TOTP or WebAuthn on next sign-in"
+            defaultOn
+          settingKey="require-mfa-for-all-users"
+          />
+          <ToggleRow
+            icon={ShieldCheck}
+            tone="bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning"
+            title="Require MFA for admins"
+            description="Mandatory hardware key (WebAuthn) for admin accounts"
+            defaultOn
+          settingKey="require-mfa-for-admins"
+          />
+          <div className="grid grid-cols-1 gap-4 border-t border-border pt-4 sm:grid-cols-2">
+            <Field label="Session timeout" description="Sign out after this period of inactivity">
+              <Select defaultValue="60">
+                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="15">15 minutes</SelectItem>
+                  <SelectItem value="30">30 minutes</SelectItem>
+                  <SelectItem value="60">1 hour</SelectItem>
+                  <SelectItem value="240">4 hours</SelectItem>
+                  <SelectItem value="never">Never</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field label="Password rotation" description="Force password change every N days">
+              <Select defaultValue="90">
+                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="30">30 days</SelectItem>
+                  <SelectItem value="60">60 days</SelectItem>
+                  <SelectItem value="90">90 days</SelectItem>
+                  <SelectItem value="never">Never</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Session Security</CardTitle>
+          <CardDescription>Active sessions and device policy</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <ToggleRow
+            icon={Monitor}
+            tone="bg-info/10 text-info"
+            title="Restrict to corporate devices"
+            description="Only allow sign-in from managed devices"
+            defaultOn={false}
+          settingKey="restrict-to-corporate-devices"
+          />
+          <ToggleRow
+            icon={Shield}
+            tone="bg-primary/10 text-primary"
+            title="IP allowlist"
+            description="Restrict access to specific IP ranges"
+            defaultOn={false}
+          settingKey="ip-allowlist"
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30 p-4">
+          <Button variant="ghost" size="sm" onClick={() => toast("Changes discarded")}>Cancel</Button>
+          <Button size="sm" className="gap-1.5" onClick={() => toast.success("Settings saved")}>
+            <Check className="h-4 w-4" /> Save changes
+          </Button>
+        </CardFooter>
+      </Card>
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------------------------
+ * Section: Integrations
+ * -------------------------------------------------------------------------- */
+
+function IntegrationsSection() {
+  const [query, setQuery] = React.useState("");
+  const filtered = INTEGRATIONS.filter((i) => i.name.toLowerCase().includes(query.toLowerCase()));
+
+  return (
+    <Card>
+      <CardHeader className="flex-row items-center justify-between">
+        <div>
+          <CardTitle>Connected Apps</CardTitle>
+          <CardDescription>Sync data and automate workflows</CardDescription>
+        </div>
+        <div className="relative w-48">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Search..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="h-9 pl-9"
+          />
+        </div>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((it) => {
+            const Icon = it.icon;
+            return (
+              <div
+                key={it.id}
+                className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 transition-all hover:border-primary/30 hover:shadow-premium-lg"
+              >
+                <div className="flex items-start justify-between">
+                  <div className={cn("flex h-10 w-10 items-center justify-center rounded-xl ring-1", it.tone, "ring-border")}>
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  {it.connected ? (
+                    <Badge variant="success" size="sm" dot>Connected</Badge>
+                  ) : (
+                    <Badge variant="secondary" size="sm">Available</Badge>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-foreground">{it.name}</p>
+                  <p className="text-[11px] text-muted-foreground">{it.category}</p>
+                </div>
+                <p className="text-[12px] leading-snug text-muted-foreground">{it.description}</p>
+                <div className="mt-auto pt-2">
+                  {it.connected ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full gap-1.5"
+                      onClick={() =>
+                        openConfirm({
+                          title: `Disconnect ${it.name}?`,
+                          description: "You can reconnect anytime. Data already synced will be kept.",
+                          onConfirm: () => toast.success(`${it.name} disconnected`),
+                          tone: "destructive",
+                          confirmLabel: "Disconnect",
+                        })
+                      }
+                    >
+                      <Unlink className="h-3.5 w-3.5" /> Disconnect
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="gradient"
+                      size="sm"
+                      className="w-full gap-1.5"
+                      onClick={() =>
+                        toast.promise(
+                          new Promise((r) => setTimeout(r, 1100)),
+                          {
+                            loading: `Connecting to ${it.name}...`,
+                            success: `${it.name} connected ✓`,
+                            error: "Connection failed",
+                          },
+                        )
+                      }
+                    >
+                      <Link2 className="h-3.5 w-3.5" /> Connect
+                    </Button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ----------------------------------------------------------------------------
+ * Section: Notifications
+ * -------------------------------------------------------------------------- */
+
+function NotificationsSection() {
+  const groups = [
+    {
+      title: "Delivery channels",
+      items: [
+        { label: "In-app", description: "Show notifications in the bell dropdown", on: true },
+        { label: "Email digest", description: "Daily summary at 9:00 local time", on: true },
+        { label: "Mobile push", description: "Real-time push to the OrbitaHR mobile app", on: false },
+        { label: "Slack", description: "Forward critical alerts to a Slack channel", on: true },
+      ],
+    },
+    {
+      title: "Workspace-wide categories",
+      items: [
+        { label: "Approvals", description: "Leave, expense, and document approvals", on: true },
+        { label: "Payroll", description: "Pay runs, corrections, and tax updates", on: true },
+        { label: "Security alerts", description: "Failed logins and suspicious activity", on: true },
+        { label: "System", description: "Maintenance windows and product updates", on: false },
+      ],
+    },
+  ];
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Default Notification Preferences</CardTitle>
+        <CardDescription>Applied to new users — they can override these individually</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {groups.map((g) => (
+          <div key={g.title} className="space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{g.title}</p>
+            {g.items.map((item) => (
+              <ToggleRow
+                key={item.label}
+                icon={Bell}
+                tone="bg-primary/10 text-primary"
+                title={item.label}
+                description={item.description}
+                defaultOn={item.on}
+              />
+            ))}
+          </div>
+        ))}
+      </CardContent>
+      <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30">
+        <Button variant="ghost" size="sm" onClick={() => toast("Changes discarded")}>Cancel</Button>
+        <Button size="sm" className="gap-1.5" onClick={() => toast.success("Settings saved")}>
+          <Check className="h-4 w-4" /> Save changes
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}
+
+/* ----------------------------------------------------------------------------
+ * Section: Appearance
+ * -------------------------------------------------------------------------- */
+
+function AppearanceSection() {
+  const [theme, setTheme] = React.useState<"light" | "dark" | "system">("system");
+  const [accent, setAccent] = React.useState("blue");
+  const accents = [
+    { id: "blue", color: "oklch(0.55 0.18 255)" },
+    { id: "emerald", color: "oklch(0.62 0.15 150)" },
+    { id: "violet", color: "oklch(0.6 0.14 280)" },
+    { id: "amber", color: "oklch(0.74 0.16 75)" },
+    { id: "rose", color: "oklch(0.65 0.2 15)" },
+    { id: "teal", color: "oklch(0.6 0.13 200)" },
+  ];
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Appearance</CardTitle>
+        <CardDescription>Customize how OrbitaHR looks for your team</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {/* Theme */}
+        <div>
+          <Label>Theme</Label>
+          <p className="mb-2 mt-1 text-[12px] text-muted-foreground">Default color mode for your workspace</p>
+          <div className="grid grid-cols-3 gap-3 sm:max-w-md">
+            {([
+              { id: "light", label: "Light", icon: Sun },
+              { id: "dark", label: "Dark", icon: Moon },
+              { id: "system", label: "System", icon: Monitor },
+            ] as const).map((t) => {
+              const Icon = t.icon;
+              const isActive = theme === t.id;
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => setTheme(t.id)}
+                  className={cn(
+                    "flex flex-col items-center gap-2 rounded-xl border p-4 transition-all",
+                    isActive ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border hover:border-primary/30",
+                  )}
+                >
+                  <Icon className={cn("h-5 w-5", isActive ? "text-primary" : "text-muted-foreground")} />
+                  <span className={cn("text-[13px] font-medium", isActive ? "text-primary" : "text-foreground")}>{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Accent color */}
+        <div>
+          <Label>Accent color</Label>
+          <p className="mb-2 mt-1 text-[12px] text-muted-foreground">Primary color used throughout the interface</p>
+          <div className="flex flex-wrap gap-3">
+            {accents.map((a) => (
+              <button
+                key={a.id}
+                onClick={() => setAccent(a.id)}
+                aria-label={`Select ${a.id} accent`}
+                className={cn(
+                  "relative h-10 w-10 rounded-full transition-transform hover:scale-110",
+                  accent === a.id && "ring-2 ring-offset-2 ring-offset-card",
+                )}
+                style={{ background: a.color, boxShadow: accent === a.id ? `0 0 0 2px ${a.color}` : undefined }}
+              >
+                {accent === a.id && (
+                  <Check className="absolute inset-0 m-auto h-4 w-4 text-white" />
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Density + sidebar default */}
+        <div>
+          <Label>Density</Label>
+          <p className="mb-2 mt-1 text-[12px] text-muted-foreground">Spacing between rows and elements</p>
+          <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+            {([
+              { id: "comfortable", label: "Comfortable" },
+              { id: "compact", label: "Compact" },
+            ] as const).map((d, i) => (
+              <button
+                key={d.id}
+                className={cn(
+                  "rounded-xl border p-4 text-[13px] font-medium transition-all",
+                  i === 0 ? "border-primary bg-primary/5 ring-1 ring-primary text-primary" : "border-border text-foreground hover:border-primary/30",
+                )}
+              >
+                {d.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <ToggleRow
+          icon={Settings}
+          tone="bg-primary/10 text-primary"
+          title="Collapse sidebar by default"
+          description="Start with the sidebar collapsed for new sessions"
+          defaultOn={false}
+        settingKey="collapse-sidebar-by-default"
+          />
+        <ToggleRow
+          icon={Bell}
+          tone="bg-info/10 text-info"
+          title="Show AI assistant"
+          description="Display the AI assistant button in the top bar"
+          defaultOn
+        settingKey="show-ai-assistant"
+          />
+      </CardContent>
+      <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30">
+        <Button variant="ghost" size="sm" onClick={() => toast("Changes discarded")}>Cancel</Button>
+        <Button size="sm" className="gap-1.5" onClick={() => toast.success("Settings saved")}>
+          <Check className="h-4 w-4" /> Save changes
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}
+
+/* ----------------------------------------------------------------------------
+ * Section: Billing
+ * -------------------------------------------------------------------------- */
+
+function BillingSection() {
+  return (
+    <div className="space-y-6">
+      {/* Plan card */}
+      <Card className="overflow-hidden">
+        <div className="border-b border-border bg-gradient-to-br from-primary/5 via-card to-card p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-lg font-semibold text-foreground">Business</h3>
+                <Badge variant="emerald" size="sm">Current plan</Badge>
+              </div>
+              <p className="mt-1 text-[13px] text-muted-foreground">For growing teams that need more HR power</p>
+              <p className="mt-3">
+                <span className="text-3xl font-semibold tabular-nums text-foreground">$20</span>
+                <span className="text-[13px] text-muted-foreground"> /user / month, billed annually</span>
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 sm:items-end">
+              <Button variant="gradient" size="sm" className="gap-1.5">Upgrade to Enterprise</Button>
+              <Button variant="ghost" size="sm" className="text-[13px] text-muted-foreground">Compare plans</Button>
+            </div>
+          </div>
+        </div>
+        <CardContent className="space-y-4 p-6">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <Stat label="Seats used" value="248 / 300" />
+            <Stat label="Renewal" value="Apr 28, 2025" />
+            <Stat label="Payment method" value="Visa •• 4242" />
+            <Stat label="Next invoice" value="$4,960.00" />
+          </div>
+          <div className="space-y-3">
+            <UsageBar label="Active employees" used={248} total={300} />
+            <UsageBar label="Document storage" used={4.2} total={50} unit="GB" />
+            <UsageBar label="API calls (this month)" used={184_000} total={500_000} />
+            <UsageBar label="Audit log retention" used={18} total={36} unit="months" />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Invoices */}
+      <Card>
+        <CardHeader className="flex-row items-center justify-between">
+          <div>
+            <CardTitle>Invoices</CardTitle>
+            <CardDescription>Download past invoices for your records</CardDescription>
+          </div>
+          <Button variant="outline" size="sm" className="gap-1.5">
+            <Download className="h-4 w-4" /> Export all
+          </Button>
+        </CardHeader>
+        <CardContent>
+          <DataTable<Invoice>
+            columns={invoiceColumns}
+            data={INVOICES}
+            getRowId={(r) => r.id}
+            searchKeys={["number"]}
+            searchPlaceholder="Search invoices..."
+            pageSize={10}
+            exportable={false}
+          />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------------------------
+ * Section: Data & Privacy
+ * -------------------------------------------------------------------------- */
+
+function PrivacySection() {
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Data Residency</CardTitle>
+          <CardDescription>Where your employee data is stored</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Field label="Primary region" description="Data is stored in this region's data centers">
+            <Select defaultValue="us">
+              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="us">United States (us-east-1)</SelectItem>
+                <SelectItem value="eu">European Union (eu-central-1)</SelectItem>
+                <SelectItem value="uk">United Kingdom (eu-west-2)</SelectItem>
+                <SelectItem value="ap">Asia Pacific (ap-southeast-1)</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <ToggleRow
+            icon={Database}
+            tone="bg-primary/10 text-primary"
+            title="Cross-region replication"
+            description="Replicate data to a secondary region for disaster recovery"
+            defaultOn
+          settingKey="cross-region-replication"
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Retention</CardTitle>
+          <CardDescription>How long OrbitaHR retains different data types</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="Audit logs" description="After this period, logs are archived to cold storage">
+              <Select defaultValue="36">
+                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="12">12 months</SelectItem>
+                  <SelectItem value="24">24 months</SelectItem>
+                  <SelectItem value="36">36 months</SelectItem>
+                  <SelectItem value="84">7 years (financial-grade)</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field label="Offboarded employee data" description="How long to retain records after offboarding">
+              <Select defaultValue="84">
+                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="12">12 months</SelectItem>
+                  <SelectItem value="36">36 months</SelectItem>
+                  <SelectItem value="84">7 years</SelectItem>
+                  <SelectItem value="indefinite">Indefinitely</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+          <ToggleRow
+            icon={Download}
+            tone="bg-info/10 text-info"
+            title="Auto-export payroll data monthly"
+            description="Generate a monthly payroll export and ship it to your S3 bucket"
+            defaultOn
+          settingKey="auto-export-payroll-data-monthly"
+          />
+        </CardContent>
+        <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30">
+          <Button variant="ghost" size="sm" onClick={() => toast("Changes discarded")}>Cancel</Button>
+          <Button size="sm" className="gap-1.5" onClick={() => toast.success("Settings saved")}>
+            <Check className="h-4 w-4" /> Save changes
+          </Button>
+        </CardFooter>
+      </Card>
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------------------------
+ * Section: Danger Zone
+ * -------------------------------------------------------------------------- */
+
+function DangerSection() {
+  return (
+    <Card className="border-destructive/30">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-destructive">
+          <AlertTriangle className="h-5 w-5" />
+          Danger Zone
+        </CardTitle>
+        <CardDescription>These actions are irreversible. Proceed with caution.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <DangerRow
+          title="Export all workspace data"
+          description="Download a complete archive of all employee, payroll, and document data. May take up to 24 hours."
+          actionLabel="Request export"
+          icon={Download}
+        />
+        <DangerRow
+          title="Transfer workspace ownership"
+          description="Transfer ownership to another admin. You will be demoted to admin role."
+          actionLabel="Transfer ownership"
+          icon={Users}
+        />
+        <DangerRow
+          title="Delete workspace"
+          description="Permanently delete this workspace and all associated data. This cannot be undone."
+          actionLabel="Delete workspace"
+          icon={Trash2}
+          destructive
+        />
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ----------------------------------------------------------------------------
+ * Section: Dashboard Panels (dynamic, no-code panel configuration)
+ * -------------------------------------------------------------------------- */
+
+function DashboardPanelsSection() {
+  return <PanelConfigurator />;
+}
+
+/* ----------------------------------------------------------------------------
+ * Section: Roles & Permissions (full RBAC)
+ * -------------------------------------------------------------------------- */
+
+function RbacSection() {
+  return <RbacAdmin />;
+}
+
+/* ----------------------------------------------------------------------------
+ * Shared form primitives
+ * -------------------------------------------------------------------------- */
+
+function Field({
+  label,
+  description,
+  children,
+}: {
+  label: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label>{label}</Label>
+      {children}
+      {description && <p className="text-[12px] text-muted-foreground">{description}</p>}
+    </div>
+  );
+}
+
+function ToggleRow({
+  icon: Icon,
+  tone,
+  title,
+  description,
+  defaultOn,
+  settingKey,
+}: {
+  icon: LucideIcon;
+  tone: string;
+  title: string;
+  description: string;
+  defaultOn?: boolean;
+  settingKey: string;
+}) {
+  const storageKey = `orbitahr-setting-${settingKey}`;
+  const [on, setOn] = React.useState(() => {
+    if (typeof window === "undefined") return !!defaultOn;
+    const stored = localStorage.getItem(storageKey);
+    return stored !== null ? stored === "true" : !!defaultOn;
+  });
+
+  const handleToggle = (checked: boolean) => {
+    setOn(checked);
+    if (typeof window !== "undefined") {
+      localStorage.setItem(storageKey, String(checked));
+    }
+    toast.success(`${title} ${checked ? "enabled" : "disabled"}`);
+  };
+
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-card p-4">
+      <div className="flex items-start gap-3 min-w-0">
+        <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", tone)}>
+          <Icon className="h-4 w-4" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-[13px] font-medium text-foreground">{title}</p>
+          <p className="text-[12px] text-muted-foreground">{description}</p>
+        </div>
+      </div>
+      <Switch checked={on} onCheckedChange={handleToggle} aria-label={title} />
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-card p-3">
+      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mt-1 text-[13px] font-semibold text-foreground">{value}</p>
+    </div>
+  );
+}
+
+function UsageBar({
+  label,
+  used,
+  total,
+  unit,
+}: {
+  label: string;
+  used: number;
+  total: number;
+  unit?: string;
+}) {
+  const pct = Math.min(100, Math.round((used / total) * 100));
+  const tone = pct >= 90 ? "bg-destructive" : pct >= 75 ? "bg-warning" : "bg-primary";
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center justify-between text-[13px]">
+        <span className="text-muted-foreground">{label}</span>
+        <span className="tabular-nums font-medium text-foreground">
+          {used.toLocaleString("en-US")}{unit ? ` ${unit}` : ""} / {total.toLocaleString("en-US")}{unit ? ` ${unit}` : ""}
+        </span>
+      </div>
+      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+        <div className={cn("h-full rounded-full", tone)} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function DangerRow({
+  title,
+  description,
+  actionLabel,
+  icon: Icon,
+  destructive,
+}: {
+  title: string;
+  description: string;
+  actionLabel: string;
+  icon: LucideIcon;
+  destructive?: boolean;
+}) {
+  const handleClick = () => {
+    if (destructive) {
+      openConfirm({
+        title,
+        description,
+        onConfirm: () => toast.success(`${actionLabel} — request submitted. Our team will reach out to confirm.`),
+        tone: "destructive",
+        confirmLabel: actionLabel,
+      });
+    } else {
+      toast.promise(
+        new Promise((r) => setTimeout(r, 1200)),
+        {
+          loading: `${actionLabel}...`,
+          success: `${title} — request received. You'll get an email shortly.`,
+          error: "Request failed",
+        },
+      );
+    }
+  };
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-border p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-start gap-3 min-w-0">
+        <div
+          className={cn(
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1",
+            destructive ? "bg-destructive/10 text-destructive ring-destructive/20" : "bg-secondary text-foreground ring-border",
+          )}
+        >
+          <Icon className="h-4 w-4" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-[13px] font-medium text-foreground">{title}</p>
+          <p className="text-[12px] text-muted-foreground">{description}</p>
+        </div>
+      </div>
+      <Button
+        variant={destructive ? "destructive" : "outline"}
+        size="sm"
+        className="shrink-0 gap-1.5"
+        onClick={handleClick}
+      >
+        <Icon className="h-3.5 w-3.5" /> {actionLabel}
+      </Button>
+    </div>
+  );
+}

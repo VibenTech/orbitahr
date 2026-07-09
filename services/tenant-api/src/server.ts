@@ -1,7 +1,6 @@
 import path from 'node:path';
 import app from './app';
 import { config } from './config/server';
-import { cronJobManager } from './jobs/cron-setup';
 
 // In development: apply any pending Prisma migrations before Express starts.
 // In production:  CI/CD handles migrations via migrate.yml → infra/scripts/migrate.sh.
@@ -14,9 +13,16 @@ async function applyMigrationsIfDev() {
 
   console.log('🗄️  Applying pending tenant DB migrations (development)...');
 
+  // Local dev has no per-tenant secrets file; fall back to the shared dev DB URL.
+  const databaseUrl = process.env['DATABASE_URL'] ?? process.env['TENANT_DEV_DATABASE_URL'];
+  if (!databaseUrl) {
+    console.error('❌ Set DATABASE_URL or TENANT_DEV_DATABASE_URL to run dev migrations.');
+    process.exit(1);
+  }
+
   const result = Bun.spawnSync(
     ['bun', 'x', 'prisma', 'migrate', 'deploy', `--schema=${schemaPath}`],
-    { stdout: 'inherit', stderr: 'inherit' },
+    { stdout: 'inherit', stderr: 'inherit', env: { ...process.env, DATABASE_URL: databaseUrl } },
   );
 
   if (result.exitCode !== 0) {
@@ -51,7 +57,6 @@ const startServer = async () => {
 
       server.close(async () => {
         console.log('HTTP server closed');
-        cronJobManager.stopAllJobs();
         process.exit(0);
       });
     };

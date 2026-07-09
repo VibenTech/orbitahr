@@ -1,0 +1,168 @@
+/**
+ * Pre-configured TanStack Query hooks for every entity.
+ * Import these in module components: `const { items, create, update, remove } = useEmployees();`
+ */
+import { useCrud, type CrudHooks } from "./use-crud";
+import {
+  employeeService, leaveService, expenseService, assetService,
+  jobService, announcementService, payrollService, documentService,
+  projectService, interviewService, overtimeService, benefitService,
+  wellnessService, complianceService, performanceService, biometricService,
+  scheduleService, disciplinaryService, notificationService, auditLogService,
+  successionService, workforceService, recognitionService, leaveEncashmentService,
+  channelService,
+  userService, departmentService, positionService, roleService, legalEntityService, currencyService,
+  attendanceService, attendanceRulesService, workShiftService, scheduleAssignmentService, publicHolidayService,
+  biometricRawAttendanceService, biometricEnrolledUserService, deviceCommandService,
+  leaveTypeService, employeeLeaveBalanceService, leaveApprovalDelegationService,
+  salaryRevisionService, salaryAllowanceService,
+  expenseItemService, expensePolicyService,
+  assetHistoryService,
+  jobApplicationService, offerService,
+  performanceCycleService, performanceReviewResponseService, performanceGoalService,
+  taskService, spaceService, timeEntryService,
+  wellnessChallengeService, wellnessGoalService,
+  complianceRuleService, gdprRequestService, activityLogService,
+  onboardingProcessService, onboardingTaskService, offboardingProcessService, offboardingTaskService, exitInterviewService, employeeDocumentService,
+  groupService, groupMemberService, messageService, inAppNotificationService,
+  successionCandidateService, talentProfileService, developmentPlanService,
+  headcountRequestService,
+  pulseSurveyService, pulseSurveyResponseService,
+  settingService, sessionService, dashboardPanelConfigService, fieldPermissionService,
+  travelTripService, corporateCardService,
+  skillService, employeeSkillService,
+} from "@/services/crud";
+import type {
+  Employee, LeaveRequest, Expense, Asset, Job, Announcement,
+  PayrollRun, Document, Project, Interview, Overtime, BenefitPlan,
+  WellnessProgram, CompliancePolicy, PerformanceReview, BiometricDevice,
+  Schedule, DisciplinaryCase, Notification, AuditLog, SuccessionPlan,
+  WorkforceScenario, Recognition, LeaveEncashment, Channel,
+} from "@/types";
+
+export function useEmployees(filters?: Record<string, unknown>): CrudHooks<Employee> {
+  return useCrud("employees", employeeService, { filters });
+}
+export function useLeave(filters?: Record<string, unknown>): CrudHooks<LeaveRequest> {
+  return useCrud("leave", leaveService, { filters });
+}
+export function useExpenses(filters?: Record<string, unknown>): CrudHooks<Expense> {
+  return useCrud("expenses", expenseService, { filters });
+}
+export function useAssets(filters?: Record<string, unknown>): CrudHooks<Asset> {
+  return useCrud("assets", assetService, { filters });
+}
+export function useJobs(filters?: Record<string, unknown>): CrudHooks<Job> {
+  return useCrud("jobs", jobService, { filters });
+}
+export function useAnnouncements(filters?: Record<string, unknown>): CrudHooks<Announcement> {
+  return useCrud("announcements", announcementService, { filters });
+}
+export function usePayroll(filters?: Record<string, unknown>): CrudHooks<PayrollRun> {
+  return useCrud("payroll", payrollService, { filters });
+}
+export function useDocuments(filters?: Record<string, unknown>): CrudHooks<Document> {
+  return useCrud("documents", documentService, { filters });
+}
+export function useProjects(filters?: Record<string, unknown>): CrudHooks<Project> {
+  return useCrud("projects", projectService, { filters });
+}
+export function useInterviews(filters?: Record<string, unknown>): CrudHooks<Interview> {
+  return useCrud("interviews", interviewService, { filters });
+}
+export function useOvertime(filters?: Record<string, unknown>): CrudHooks<Overtime> {
+  return useCrud("overtime", overtimeService, { filters });
+}
+export function useBenefits(filters?: Record<string, unknown>): CrudHooks<BenefitPlan> {
+  return useCrud("benefits", benefitService, { filters });
+}
+export function useWellness(filters?: Record<string, unknown>): CrudHooks<WellnessProgram> {
+  return useCrud("wellness", wellnessService, { filters });
+}
+export function useCompliance(filters?: Record<string, unknown>): CrudHooks<CompliancePolicy> {
+  return useCrud("compliance", complianceService, { filters });
+}
+export function usePerformance(filters?: Record<string, unknown>): CrudHooks<PerformanceReview> {
+  return useCrud("performance", performanceService, { filters });
+}
+export function useBiometric(filters?: Record<string, unknown>): CrudHooks<BiometricDevice> {
+  return useCrud("biometric", biometricService, { filters });
+}
+export function useSchedules(filters?: Record<string, unknown>): CrudHooks<Schedule> {
+  return useCrud("schedules", scheduleService, { filters });
+}
+export function useDisciplinary(filters?: Record<string, unknown>): CrudHooks<DisciplinaryCase> {
+  return useCrud("disciplinary", disciplinaryService, { filters });
+}
+export function useNotifications(filters?: Record<string, unknown>): CrudHooks<Notification> {
+  return useCrud("notifications", notificationService, { filters });
+}
+export function useAuditLogs(filters?: Record<string, unknown>): CrudHooks<AuditLog> {
+  return useCrud("audit-logs", auditLogService, { filters });
+}
+export function useSuccession(filters?: Record<string, unknown>): CrudHooks<SuccessionPlan> {
+  return useCrud("succession", successionService, { filters });
+}
+export function useWorkforce(filters?: Record<string, unknown>): CrudHooks<WorkforceScenario> {
+  return useCrud("workforce", workforceService, { filters });
+}
+export function useRecognition(filters?: Record<string, unknown>): CrudHooks<Recognition> {
+  return useCrud("recognition", recognitionService, { filters });
+}
+export function useLeaveEncashment(filters?: Record<string, unknown>): CrudHooks<LeaveEncashment> {
+  return useCrud("leave-encashment", leaveEncashmentService, { filters });
+}
+export function useChannels(filters?: Record<string, unknown>): CrudHooks<Channel> {
+  return useCrud("channels", channelService, { filters });
+}
+
+
+// ─── Production-aligned hooks ───
+
+export function useUsers(filters?: Record<string, unknown>) { return useCrud("users", userService, { filters }); }
+export function useDepartments(filters?: Record<string, unknown>) { return useCrud("departments", departmentService, { filters }); }
+export function usePositions(filters?: Record<string, unknown>) { return useCrud("positions", positionService, { filters }); }
+export function useRoles(filters?: Record<string, unknown>) { return useCrud("roles", roleService, { filters }); }
+export function useLegalEntities(filters?: Record<string, unknown>) { return useCrud("legalEntities", legalEntityService, { filters }); }
+export function useCurrencies(filters?: Record<string, unknown>) { return useCrud("currencies", currencyService, { filters }); }
+export function useAttendance(filters?: Record<string, unknown>) { return useCrud("attendance", attendanceService, { filters }); }
+export function useWorkShifts(filters?: Record<string, unknown>) { return useCrud("workShifts", workShiftService, { filters }); }
+export function usePublicHolidays(filters?: Record<string, unknown>) { return useCrud("publicHolidays", publicHolidayService, { filters }); }
+export function useLeaveTypes(filters?: Record<string, unknown>) { return useCrud("leaveTypes", leaveTypeService, { filters }); }
+export function useEmployeeLeaveBalances(filters?: Record<string, unknown>) { return useCrud("employeeLeaveBalances", employeeLeaveBalanceService, { filters }); }
+export function useSalaryRevisions(filters?: Record<string, unknown>) { return useCrud("salaryRevisions", salaryRevisionService, { filters }); }
+export function useExpenseItems(filters?: Record<string, unknown>) { return useCrud("expenseItems", expenseItemService, { filters }); }
+export function useExpensePolicies(filters?: Record<string, unknown>) { return useCrud("expensePolicies", expensePolicyService, { filters }); }
+export function useAssetHistories(filters?: Record<string, unknown>) { return useCrud("assetHistories", assetHistoryService, { filters }); }
+export function useJobApplications(filters?: Record<string, unknown>) { return useCrud("jobApplications", jobApplicationService, { filters }); }
+export function useOffers(filters?: Record<string, unknown>) { return useCrud("offers", offerService, { filters }); }
+export function usePerformanceCycles(filters?: Record<string, unknown>) { return useCrud("performanceCycles", performanceCycleService, { filters }); }
+export function usePerformanceGoals(filters?: Record<string, unknown>) { return useCrud("performanceGoals", performanceGoalService, { filters }); }
+export function useTasks(filters?: Record<string, unknown>) { return useCrud("tasks", taskService, { filters }); }
+export function useSpaces(filters?: Record<string, unknown>) { return useCrud("spaces", spaceService, { filters }); }
+export function useTimeEntries(filters?: Record<string, unknown>) { return useCrud("timeEntries", timeEntryService, { filters }); }
+export function useWellnessChallenges(filters?: Record<string, unknown>) { return useCrud("wellnessChallenges", wellnessChallengeService, { filters }); }
+export function useComplianceRules(filters?: Record<string, unknown>) { return useCrud("complianceRules", complianceRuleService, { filters }); }
+export function useGdprRequests(filters?: Record<string, unknown>) { return useCrud("gdprRequests", gdprRequestService, { filters }); }
+export function useActivityLogs(filters?: Record<string, unknown>) { return useCrud("activityLogs", activityLogService, { filters }); }
+export function useOnboardingProcesses(filters?: Record<string, unknown>) { return useCrud("onboardingProcesses", onboardingProcessService, { filters }); }
+export function useOnboardingTasks(filters?: Record<string, unknown>) { return useCrud("onboardingTasks", onboardingTaskService, { filters }); }
+export function useOffboardingProcesses(filters?: Record<string, unknown>) { return useCrud("offboardingProcesses", offboardingProcessService, { filters }); }
+export function useOffboardingTasks(filters?: Record<string, unknown>) { return useCrud("offboardingTasks", offboardingTaskService, { filters }); }
+export function useExitInterviews(filters?: Record<string, unknown>) { return useCrud("exitInterviews", exitInterviewService, { filters }); }
+export function useEmployeeDocuments(filters?: Record<string, unknown>) { return useCrud("employeeDocuments", employeeDocumentService, { filters }); }
+export function useGroups(filters?: Record<string, unknown>) { return useCrud("groups", groupService, { filters }); }
+export function useMessages(filters?: Record<string, unknown>) { return useCrud("messages", messageService, { filters }); }
+export function useInAppNotifications(filters?: Record<string, unknown>) { return useCrud("inAppNotifications", inAppNotificationService, { filters }); }
+export function useSuccessionCandidates(filters?: Record<string, unknown>) { return useCrud("successionCandidates", successionCandidateService, { filters }); }
+export function usePulseSurveys(filters?: Record<string, unknown>) { return useCrud("pulseSurveys", pulseSurveyService, { filters }); }
+export function usePulseSurveyResponses(filters?: Record<string, unknown>) { return useCrud("pulseSurveyResponses", pulseSurveyResponseService, { filters }); }
+export function useSettings(filters?: Record<string, unknown>) { return useCrud("settings", settingService, { filters }); }
+export function useSessions(filters?: Record<string, unknown>) { return useCrud("sessions", sessionService, { filters }); }
+export function useDashboardPanelConfigs(filters?: Record<string, unknown>) { return useCrud("dashboardPanelConfigs", dashboardPanelConfigService, { filters }); }
+export function useFieldPermissions(filters?: Record<string, unknown>) { return useCrud("fieldPermissions", fieldPermissionService, { filters }); }
+export function useTravelTrips(filters?: Record<string, unknown>) { return useCrud("travelTrips", travelTripService, { filters }); }
+export function useCorporateCards(filters?: Record<string, unknown>) { return useCrud("corporateCards", corporateCardService, { filters }); }
+export function useSkills(filters?: Record<string, unknown>) { return useCrud("skills", skillService, { filters }); }
+export function useEmployeeSkills(filters?: Record<string, unknown>) { return useCrud("employeeSkills", employeeSkillService, { filters }); }
+export function useHeadcountRequests(filters?: Record<string, unknown>) { return useCrud("headcountRequests", headcountRequestService, { filters }); }

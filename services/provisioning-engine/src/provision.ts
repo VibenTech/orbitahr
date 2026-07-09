@@ -4,6 +4,7 @@ import path from 'path';
 import { Client as PgClient } from 'pg';
 import { PrismaClient } from '@prisma/master-client';
 import { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
+import { buildSystemRoles, SUPER_ADMIN_ROLE_NAME } from '@orbitahr/shared-types';
 import bcrypt from 'bcryptjs';
 
 const masterPrisma = new PrismaClient({
@@ -177,7 +178,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
       datasources: { db: { url: databaseUrl } },
     });
     try {
-      await seedTenant(tenantPrisma, adminEmail, adminPassword);
+      await seedTenant(tenantPrisma, { slug, name, plan, adminEmail, adminPassword });
     } finally {
       await tenantPrisma.$disconnect();
     }
@@ -270,92 +271,109 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
 
 // ─── Seed ────────────────────────────────────────────────
 
+interface SeedTenantInput {
+  slug: string;
+  name: string;
+  plan: ProvisionInput['plan'];
+  adminEmail: string;
+  adminPassword: string;
+}
+
 async function seedTenant(
   prisma: TenantPrismaClient,
-  adminEmail: string,
-  adminPassword: string,
+  input: SeedTenantInput,
 ): Promise<void> {
+  const { slug, name, plan, adminEmail, adminPassword } = input;
   const passwordHash = await bcrypt.hash(adminPassword, 12);
 
-  // Admin user
-  await prisma.user.create({
-    data: {
-      email: adminEmail,
-      password: passwordHash,
-      firstName: 'Admin',
-      lastName: 'User',
-      roleId: '20000000-0000-0000-0000-000000000001',
-      isActive: true,
-    },
+  // Organization — exactly one row per tenant DB
+  const planMap: Record<ProvisionInput['plan'], string> = {
+    FREE: 'free',
+    STARTER: 'business',
+    GROWTH: 'business',
+    ENTERPRISE: 'enterprise',
+  };
+  const organization = await prisma.organization.create({
+    data: { name, slug, plan: planMap[plan] ?? 'business' },
   });
+
+  // System roles + granular permissions (shared catalog)
+  const roleIdsByName = new Map<string, string>();
+  for (const roleDef of buildSystemRoles()) {
+    const role = await prisma.role.create({
+      data: {
+        organizationId: organization.id,
+        name: roleDef.name,
+        description: roleDef.description,
+        color: roleDef.color,
+        isSystem: roleDef.isSystem,
+      },
+    });
+    roleIdsByName.set(roleDef.name, role.id);
+    await prisma.permission.createMany({
+      data: roleDef.permissions.map((p) => ({
+        roleId: role.id,
+        module: p.module,
+        action: p.action,
+        scope: p.scope,
+      })),
+    });
+  }
 
   // Default departments
   const deptNames = ['Engineering', 'HR', 'Finance', 'Operations'];
-  for (const name of deptNames) {
-    await prisma.department.create({ data: { name, isActive: true } });
+  for (const deptName of deptNames) {
+    await prisma.department.create({
+      data: { organizationId: organization.id, name: deptName },
+    });
   }
 
-  // Default leave types
-  await prisma.leaveType.createMany({
-    data: [
-      { name: 'Annual Leave', maxDaysPerYear: 20, isPaid: true, requiresApproval: true, isActive: true },
-      { name: 'Sick Leave', maxDaysPerYear: 10, isPaid: true, requiresApproval: false, isActive: true },
-      { name: 'Unpaid Leave', maxDaysPerYear: 30, isPaid: false, requiresApproval: true, isActive: true },
-    ],
+  // Admin user + Super Admin role assignment
+  const superAdminRoleId = roleIdsByName.get(SUPER_ADMIN_ROLE_NAME);
+  if (!superAdminRoleId) throw new Error('Super Admin role was not seeded');
+
+  const adminUser = await prisma.user.create({
+    data: {
+      organizationId: organization.id,
+      email: adminEmail,
+      passwordHash,
+      name: 'Admin User',
+      status: 'active',
+    },
+  });
+  await prisma.userRoleAssignment.create({
+    data: { userId: adminUser.id, roleId: superAdminRoleId },
   });
 
-  // Default attendance rules
-  await prisma.attendanceRules.create({
+  // Employee record for the admin (HR modules key off Employee)
+  await prisma.employee.create({
     data: {
-      standardCheckInTime: '09:00',
-      standardCheckOutTime: '18:00',
-      lateThreshold: '09:15',
-      halfDayThreshold: '13:00',
-      workingHoursPerDay: 8,
-      breakDurationMinutes: 60,
-      gracePeriodMinutes: 15,
-      weekendWorking: false,
-      holidayWorking: false,
-      flexibleTimings: false,
-      remoteWorkAllowed: true,
-      maxLateArrivalsPerMonth: 3,
-      autoMarkAbsentAfterHours: 2,
-      overtimeThreshold: 8,
-      overtimeMultiplier: 1.5,
-      workingDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
-      workingHoursStart: '09:00',
-      workingHoursEnd: '18:00',
-      requireLocationCheckIn: false,
-      sendLateNotifications: true,
-      sendOvertimeNotifications: true,
+      organizationId: organization.id,
+      userId: adminUser.id,
+      firstName: 'Admin',
+      lastName: 'User',
+      email: adminEmail,
+      departmentName: 'Operations',
+      jobTitle: 'Administrator',
+      status: 'active',
+      startDate: new Date(),
     },
   });
 
-  // Default payroll settings
-  await prisma.payrollSettings.create({
-    data: {
-      payrollCycle: 'monthly',
-      payrollDay: 28,
-      autoGeneratePayrolls: false,
-      notificationEnabled: true,
-      notificationRoles: ['HR', 'ADMIN'],
-      currency: 'USD',
-    },
-  });
-
-  // Available currencies (USD enabled + default). Idempotent — safe even though
-  // the Prisma migration already seeds these on STEP 4 migrate deploy.
+  // Available currencies — USD is the base currency
   for (const currency of CURRENCY_SEED) {
-    const isDefault = currency.code === DEFAULT_CURRENCY_CODE;
+    const isBase = currency.code === DEFAULT_CURRENCY_CODE;
     await prisma.currency.upsert({
-      where: { code: currency.code },
+      where: {
+        organizationId_code: { organizationId: organization.id, code: currency.code },
+      },
       update: { name: currency.name, symbol: currency.symbol },
       create: {
+        organizationId: organization.id,
         code: currency.code,
         name: currency.name,
         symbol: currency.symbol,
-        isEnabled: isDefault,
-        isDefault,
+        isBase,
       },
     });
   }
