@@ -1,29 +1,21 @@
 import { Router } from 'express';
-import { body, param, query } from 'express-validator';
-import { currencyController } from '../controllers/currencyController';
-import { authenticateToken } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { CurrencyController } from '../controllers/currencyController';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 
 const router = Router();
+const controller = new CurrencyController();
 
+router.use(authenticateToken);
 
-router.get(
-  '/',
-  authenticateToken,
-  query('enabled').optional().isBoolean(),
-  validateRequest,
-  currencyController.getCurrencies,
-);
+// Read — open to any authenticated workspace member (populates dropdowns).
+router.get('/', controller.list);
+router.get('/:id', controller.getById);
 
-
-router.patch(
-  '/:id',
-  authenticateToken,
-  param('id').isUUID().withMessage('Valid currency id is required'),
-  body('isEnabled').optional().isBoolean().withMessage('isEnabled must be a boolean'),
-  body('isDefault').optional().isBoolean().withMessage('isDefault must be a boolean'),
-  validateRequest,
-  currencyController.updateCurrency,
-);
+// Write — currency master data is managed by HR/Admin (settings:edit).
+router.post('/', requirePermission('settings:edit'), controller.create);
+router.post('/bulk', requirePermission('settings:edit'), controller.bulk);
+router.patch('/:id', requirePermission('settings:edit'), controller.update);
+router.put('/:id', requirePermission('settings:edit'), controller.update);
+router.delete('/:id', requirePermission('settings:edit'), controller.remove);
 
 export default router;

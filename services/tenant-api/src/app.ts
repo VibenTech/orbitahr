@@ -28,6 +28,9 @@ import authRoutes from './routes/auth';
 import dashboardRoutes from './routes/dashboard';
 import tenantContextRoutes from './routes/tenant-context';
 import employeeRoutes from './routes/employees';
+import departmentRoutes from './routes/departments';
+import positionRoutes from './routes/positions';
+import currencyRoutes from './routes/currencies';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
 export const masterPrisma = new MasterPrismaClient({
@@ -118,6 +121,9 @@ app.use('/api/auth', authRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/tenant', tenantContextRoutes);
 app.use('/api/employees', employeeRoutes);
+app.use('/api/departments', departmentRoutes);
+app.use('/api/positions', positionRoutes);
+app.use('/api/currencies', currencyRoutes);
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
 app.use((req, res) => {

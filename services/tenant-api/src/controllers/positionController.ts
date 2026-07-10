@@ -1,93 +1,101 @@
 import type { Request, Response } from 'express';
-import { PositionService } from '../services/positionService';
+import { positionService } from '../services/positionService';
 import { getDb } from '../utils/getDb';
-import { errorResponse, successResponse } from '../utils/response';
+import { errorResponse } from '../utils/response';
+import { logApiError } from '../lib/logger';
+import { publicServerErrorMessage } from '../utils/publicError';
 
-const positionService = new PositionService();
+function firstString(v: unknown): string | undefined {
+  if (typeof v === 'string' && v.trim()) return v;
+  if (Array.isArray(v) && typeof v[0] === 'string') return v[0];
+  return undefined;
+}
 
 export class PositionController {
-  getPositions = async (req: Request, res: Response): Promise<void> => {
+  // GET /api/positions
+  async list(req: Request, res: Response): Promise<void> {
     try {
-      const { page = '1', limit = '10', search, isActive, departmentId } = req.query;
-      const result = await positionService.getPositions(
-        parseInt(page as string),
-        parseInt(limit as string),
-        { search: search as string, isActive: isActive !== undefined ? isActive === 'true' : undefined, departmentId: departmentId as string },
-        getDb(req),
-      );
-      res.json(successResponse(result.data, result.message, result.pagination));
+      const rows = await positionService.list({ search: firstString(req.query.search) }, getDb(req));
+      res.json({ success: true, data: rows });
     } catch (error) {
-      res.status(500).json(errorResponse('Failed to retrieve positions'));
+      logApiError(req, 'positions.list', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load positions')));
     }
-  };
+  }
 
-  getPositionById = async (req: Request, res: Response): Promise<void> => {
+  // GET /api/positions/:id
+  async getById(req: Request, res: Response): Promise<void> {
     try {
-      const result = await positionService.getPositionById(req.params['id'] as string, getDb(req));
-      res.status(result.success ? 200 : 404).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
-      );
+      const row = await positionService.getById(req.params.id as string, getDb(req));
+      if (!row) {
+        res.status(404).json(errorResponse('Position not found'));
+        return;
+      }
+      res.json({ success: true, data: row });
     } catch (error) {
-      res.status(500).json(errorResponse('Failed to retrieve position'));
+      logApiError(req, 'positions.get', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load position')));
     }
-  };
+  }
 
-  createPosition = async (req: Request, res: Response): Promise<void> => {
+  // POST /api/positions
+  async create(req: Request, res: Response): Promise<void> {
     try {
-      const { title, description, departmentId, roleId, permissionIds, permissionGroupIds } = req.body;
-      const actor = {
-        userId: req.user!.userId,
-        isSuperAdmin: req.user!.isSuperAdmin ?? false,
-        permissions: req.user!.permissions ?? [],
-      };
-      const result = await positionService.createPosition(
-        { title, description, departmentId, roleId, permissionIds, permissionGroupIds },
-        actor,
-        getDb(req),
-      );
-      res.status(result.success ? 201 : 400).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
-      );
+      const body = req.body ?? {};
+      const row = await positionService.create({ name: body.name ?? body.title, description: body.description }, getDb(req));
+      res.status(201).json({ success: true, message: 'Position created', data: row });
     } catch (error) {
-      res.status(500).json(errorResponse('Failed to create position'));
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create position'));
     }
-  };
+  }
 
-  updatePosition = async (req: Request, res: Response): Promise<void> => {
+  // PATCH/PUT /api/positions/:id
+  async update(req: Request, res: Response): Promise<void> {
     try {
-      const { title, description, departmentId, roleId, isActive, permissionIds, permissionGroupIds } = req.body;
-      const actor = {
-        userId: req.user!.userId,
-        isSuperAdmin: req.user!.isSuperAdmin ?? false,
-        permissions: req.user!.permissions ?? [],
-      };
-      const result = await positionService.updatePosition(
-        req.params['id'] as string,
-        { title, description, departmentId, roleId, isActive, permissionIds, permissionGroupIds },
-        actor,
-        getDb(req),
-      );
-      res.status(result.success ? 200 : 400).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
-      );
+      const body = req.body ?? {};
+      const patch = { ...body };
+      if (body.title !== undefined && body.name === undefined) patch.name = body.title;
+      const row = await positionService.update(req.params.id as string, patch, getDb(req));
+      res.json({ success: true, message: 'Position updated', data: row });
     } catch (error) {
-      console.error('[PositionController] Error in updatePosition:', error);
-      res.status(500).json(errorResponse(error instanceof Error ? error.message : 'Failed to update position'));
+      const message = error instanceof Error ? error.message : 'Failed to update position';
+      res.status(message === 'Position not found' ? 404 : 400).json(errorResponse(message));
     }
-  };
+  }
 
-  deletePosition = async (req: Request, res: Response): Promise<void> => {
+  // DELETE /api/positions/:id — soft delete
+  async remove(req: Request, res: Response): Promise<void> {
     try {
-      const actor = {
-        userId: req.user!.userId,
-        isSuperAdmin: req.user!.isSuperAdmin ?? false,
-      };
-      const result = await positionService.deletePosition(req.params['id'] as string, actor, getDb(req));
-      res.status(result.success ? 200 : 404).json(
-        result.success ? successResponse(null, result.message) : errorResponse(result.message),
-      );
+      const id = req.params.id as string;
+      await positionService.softDelete(id, getDb(req));
+      res.json({ success: true, message: 'Position deleted', data: { id } });
     } catch (error) {
-      res.status(500).json(errorResponse('Failed to delete position'));
+      const message = error instanceof Error ? error.message : 'Failed to delete position';
+      res.status(message === 'Position not found' ? 404 : 400).json(errorResponse(message));
     }
-  };
+  }
+
+  // POST /api/positions/bulk — { ids, action }
+  async bulk(req: Request, res: Response): Promise<void> {
+    try {
+      const ids = req.body?.ids;
+      const action = req.body?.action;
+      if (!Array.isArray(ids) || ids.length === 0 || ids.some((i: unknown) => typeof i !== 'string')) {
+        res.status(400).json(errorResponse('ids must be a non-empty array of strings'));
+        return;
+      }
+      if (!['delete', 'archive', 'restore'].includes(action)) {
+        res.status(400).json(errorResponse('action must be delete, archive or restore'));
+        return;
+      }
+      const count = await positionService.bulkAction(ids, action, getDb(req));
+      res.json({ success: true, message: `Bulk ${action} complete`, data: { count } });
+    } catch (error) {
+      logApiError(req, 'positions.bulk', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Bulk action failed')));
+    }
+  }
 }
+
+const positionController = new PositionController();
+export default positionController;

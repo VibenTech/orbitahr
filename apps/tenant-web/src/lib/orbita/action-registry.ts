@@ -99,22 +99,10 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         title: "Employment Details",
         description: "Role, department, and employment type",
         fields: [
-          { name: "department", label: "Department", type: "select", options: DEPTS, required: true },
+          { name: "departmentId", label: "Department", type: "select", optionsSource: "departments", required: true },
           { name: "role", label: "Job title", type: "text", placeholder: "Senior Engineer", required: true },
-          { name: "positionId", label: "Position", type: "select", options: [
-            { label: "VP Engineering", value: "p1" },
-            { label: "Senior Engineer", value: "p2" },
-            { label: "Product Designer", value: "p3" },
-            { label: "Account Executive", value: "p4" },
-            { label: "— None —", value: "__none__" },
-          ]},
-          { name: "manager", label: "Reports to", type: "select", options: [
-            { label: "Diego Torres", value: "e5" },
-            { label: "Priya Patel", value: "e4" },
-            { label: "Alex Morgan", value: "e1" },
-            { label: "Sarah Chen", value: "e2" },
-            { label: "— None —", value: "__none__" },
-          ]},
+          { name: "positionId", label: "Position", type: "select", optionsSource: "positions" },
+          { name: "managerId", label: "Reports to", type: "select", optionsSource: "managers" },
           { name: "employmentType", label: "Employment type", type: "select", options: [
             { label: "Full-time", value: "FULL_TIME" },
             { label: "Part-time", value: "PART_TIME" },
@@ -139,11 +127,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         fields: [
           { name: "salary", label: "Annual salary", type: "number", placeholder: "95000" },
           { name: "basicSalary", label: "Monthly base salary", type: "number", placeholder: "7916" },
-          { name: "currency", label: "Currency", type: "select", options: [
-            { label: "USD ($)", value: "USD" },
-            { label: "EUR (€)", value: "EUR" },
-            { label: "GBP (£)", value: "GBP" },
-          ], default: "USD" },
+          { name: "currency", label: "Currency", type: "select", optionsSource: "currencies", default: "USD" },
           { name: "bankName", label: "Bank name", type: "text", placeholder: "Chase" },
           { name: "bankAccountNumber", label: "Bank account number", type: "text", placeholder: "****4521" },
           { name: "bankBranchCode", label: "Bank branch code", type: "text", placeholder: "SF-001" },
@@ -171,7 +155,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         ],
       },
     ],
-    onSubmit: (v) => `${v.firstName} ${v.lastName} added to ${v.department}. Onboarding kicked off.`,
+    onSubmit: (v) => `${v.firstName} ${v.lastName} added. Onboarding kicked off.`,
   },
 
   "create-leave": {

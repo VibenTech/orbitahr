@@ -1,64 +1,116 @@
-import type { PrismaClient } from '@prisma/tenant-client';
-import type { ApiResponse } from '../types';
-import { seedCurrencies } from '../utils/currencies';
+import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 
-export interface UpdateCurrencyData {
-  isEnabled?: boolean;
-  isDefault?: boolean;
+/* ────────────────────────────────────────────────────────────────────
+   Currency service — tenant-global master data (not workspace-scoped).
+──────────────────────────────────────────────────────────────────── */
+
+export interface CurrencyRow {
+  id: string;
+  code: string;
+  name: string;
+  symbol: string;
+  exchangeRate: number;
+  isBase: boolean;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+}
+
+type CurrencyModel = Prisma.CurrencyGetPayload<Record<string, never>>;
+
+function toCurrencyRow(c: CurrencyModel): CurrencyRow {
+  return {
+    id: c.id,
+    code: c.code,
+    name: c.name,
+    symbol: c.symbol,
+    exchangeRate: Number(c.exchangeRate),
+    isBase: c.isBase,
+    createdAt: c.createdAt.toISOString(),
+    updatedAt: c.updatedAt.toISOString(),
+    deletedAt: c.deletedAt?.toISOString() ?? null,
+  };
+}
+
+export interface CreateCurrencyInput {
+  code: string;
+  name: string;
+  symbol?: string;
+  exchangeRate?: number;
 }
 
 export class CurrencyService {
-  /**
-   * List currencies for the tenant. If the table is empty (e.g. a tenant
-   * created before this feature whose migration seed somehow didn't run),
-   * lazily seed the canonical list so the UI is never empty.
-   */
-  async list(enabledOnly: boolean, db: PrismaClient): Promise<ApiResponse<unknown>> {
-    let count = await db.currency.count();
-    if (count === 0) {
-      await seedCurrencies(db);
-    }
-
+  async list(db: PrismaClient): Promise<CurrencyRow[]> {
     const currencies = await db.currency.findMany({
-      where: enabledOnly ? { isEnabled: true } : undefined,
-      orderBy: [{ isDefault: 'desc' }, { isEnabled: 'desc' }, { code: 'asc' }],
+      where: { deletedAt: null },
+      orderBy: [{ isBase: 'desc' }, { code: 'asc' }],
     });
-
-    return { success: true, message: 'Currencies retrieved successfully', data: currencies };
+    return currencies.map(toCurrencyRow);
   }
 
-  async update(id: string, data: UpdateCurrencyData, db: PrismaClient): Promise<ApiResponse<unknown>> {
-    const currency = await db.currency.findUnique({ where: { id } });
-    if (!currency) {
-      return { success: false, message: 'Currency not found' };
+  async getById(id: string, db: PrismaClient): Promise<CurrencyRow | null> {
+    const c = await db.currency.findFirst({ where: { id, deletedAt: null } });
+    return c ? toCurrencyRow(c) : null;
+  }
+
+  async create(input: CreateCurrencyInput, db: PrismaClient): Promise<CurrencyRow> {
+    if (!input.code?.trim()) throw new Error('Currency code is required');
+    if (!input.name?.trim()) throw new Error('Currency name is required');
+    const existing = await db.currency.findUnique({ where: { code: input.code.trim().toUpperCase() } });
+    if (existing) throw new Error('A currency with this code already exists');
+
+    const currency = await db.currency.create({
+      data: {
+        code: input.code.trim().toUpperCase(),
+        name: input.name.trim(),
+        symbol: input.symbol ?? '$',
+        exchangeRate: input.exchangeRate ?? 1,
+      },
+    });
+    return toCurrencyRow(currency);
+  }
+
+  async update(id: string, patch: Record<string, unknown>, db: PrismaClient): Promise<CurrencyRow> {
+    const existing = await db.currency.findFirst({ where: { id }, select: { id: true } });
+    if (!existing) throw new Error('Currency not found');
+
+    const data: Prisma.CurrencyUpdateInput = {};
+    if (typeof patch.name === 'string' && patch.name.trim()) data.name = patch.name.trim();
+    if (typeof patch.symbol === 'string' && patch.symbol.trim()) data.symbol = patch.symbol.trim();
+    if (patch.exchangeRate !== undefined) data.exchangeRate = Number(patch.exchangeRate);
+    if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null;
+    if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date();
+
+    // Setting a currency as the tenant base swaps the flag off every other row.
+    if (patch.isBase === true) {
+      const [, updated] = await db.$transaction([
+        db.currency.updateMany({ where: { isBase: true, id: { not: id } }, data: { isBase: false } }),
+        db.currency.update({ where: { id }, data: { ...data, isBase: true } }),
+      ]);
+      return toCurrencyRow(updated);
     }
 
-    // Setting a currency as the company default
-    if (data.isDefault === true) {
-      const updated = await db.$transaction(async (tx) => {
-        await tx.currency.updateMany({ where: { isDefault: true }, data: { isDefault: false } });
-        // The default currency is always enabled.
-        return tx.currency.update({
-          where: { id },
-          data: { isDefault: true, isEnabled: true },
-        });
-      });
-      return { success: true, message: 'Default currency updated', data: updated };
-    }
+    const currency = await db.currency.update({ where: { id }, data });
+    return toCurrencyRow(currency);
+  }
 
-    // Toggling enable/disable
-    if (typeof data.isEnabled === 'boolean') {
-      if (data.isEnabled === false && currency.isDefault) {
-        return { success: false, message: 'Cannot disable the default currency. Set another currency as default first.' };
-      }
-      const updated = await db.currency.update({
-        where: { id },
-        data: { isEnabled: data.isEnabled },
-      });
-      return { success: true, message: 'Currency updated', data: updated };
-    }
+  async softDelete(id: string, db: PrismaClient): Promise<void> {
+    const existing = await db.currency.findFirst({ where: { id, deletedAt: null }, select: { id: true, isBase: true } });
+    if (!existing) throw new Error('Currency not found');
+    if (existing.isBase) throw new Error('Cannot delete the base currency — set another currency as base first');
+    await db.currency.update({ where: { id }, data: { deletedAt: new Date() } });
+  }
 
-    return { success: true, message: 'No changes applied', data: currency };
+  async bulkAction(ids: string[], action: 'delete' | 'archive' | 'restore', db: PrismaClient): Promise<number> {
+    if (action === 'restore') {
+      const res = await db.currency.updateMany({ where: { id: { in: ids } }, data: { deletedAt: null } });
+      return res.count;
+    }
+    const res = await db.currency.updateMany({
+      where: { id: { in: ids }, deletedAt: null, isBase: false },
+      data: { deletedAt: new Date() },
+    });
+    return res.count;
   }
 }
 

@@ -36,6 +36,8 @@ export function useCrud<T extends BaseEntity>(
   options?: {
     filters?: Record<string, unknown>;
     onSuccess?: (action: string, item: T) => void;
+    /** Skip the list query until this becomes true (default: always enabled). */
+    enabled?: boolean;
   },
 ): CrudHooks<T> {
   const queryClient = useQueryClient();
@@ -43,6 +45,7 @@ export function useCrud<T extends BaseEntity>(
   const query = useQuery({
     queryKey: [queryKey, options?.filters],
     queryFn: () => service.list(options?.filters),
+    enabled: options?.enabled ?? true,
   });
 
   // Optimistic update helper

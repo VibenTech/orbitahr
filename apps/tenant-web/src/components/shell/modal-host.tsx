@@ -16,6 +16,10 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import type { FieldDef } from "@/components/shared/form-field";
+import { useCrud } from "@/hooks/use-crud";
+import { departmentService, positionService, employeeService, currencyService } from "@/services/crud";
+
+const NONE_OPTION = { label: "— None —", value: "__none__" };
 
 const TONE_BG: Record<string, string> = {
   primary: "bg-primary/10 text-primary ring-primary/15",
@@ -39,6 +43,34 @@ export function ModalHost() {
     if (action.steps) return action.steps.flatMap((s) => s.fields);
     return action.fields ?? [];
   }, [action]);
+
+  // Live option sources for "select" fields that opt in via optionsSource —
+  // replaces hardcoded mock lists (department/position/manager/currency) with
+  // real records from the tenant DB. Each source query only runs once the
+  // open modal actually has a field asking for it.
+  const wants = (source: FieldDef["optionsSource"]) => open && allFields.some((f) => f.optionsSource === source);
+  const { items: departments } = useCrud("departments", departmentService, { enabled: wants("departments") });
+  const { items: positions } = useCrud("positions", positionService, { enabled: wants("positions") });
+  const { items: currencies } = useCrud("currencies", currencyService, { enabled: wants("currencies") });
+  const { items: managerCandidates } = useCrud("employees", employeeService, { enabled: wants("managers") });
+
+  const liveOptions = React.useMemo(() => {
+    const managers = (managerCandidates as any[])
+      .filter((e) => e.id !== action?.editId)
+      .map((e) => ({ label: e.name, value: e.id }));
+    return {
+      departments: (departments as any[]).map((d) => ({ label: d.name, value: d.id })),
+      positions: [...(positions as any[]).map((p) => ({ label: p.name, value: p.id })), NONE_OPTION],
+      managers: [...managers, NONE_OPTION],
+      currencies: (currencies as any[]).map((c) => ({ label: `${c.code} — ${c.name}`, value: c.code })),
+    };
+  }, [departments, positions, currencies, managerCandidates, action?.editId]);
+
+  const withLiveOptions = React.useCallback(
+    (fields: FieldDef[]): FieldDef[] =>
+      fields.map((f) => (f.optionsSource ? { ...f, options: liveOptions[f.optionsSource] } : f)),
+    [liveOptions],
+  );
 
   // Reset form when action changes, prefilling from the entity record in edit mode
   React.useEffect(() => {
@@ -241,7 +273,7 @@ export function ModalHost() {
         </div>
         {/* Step fields */}
         <FormBuilder
-          fields={step.fields}
+          fields={withLiveOptions(step.fields)}
           values={values}
           onChange={handleChange}
           errors={errors}
@@ -251,7 +283,7 @@ export function ModalHost() {
   } else if (allFields.length > 0) {
     formContent = (
       <FormBuilder
-        fields={allFields}
+        fields={withLiveOptions(allFields)}
         values={values}
         onChange={handleChange}
         errors={errors}

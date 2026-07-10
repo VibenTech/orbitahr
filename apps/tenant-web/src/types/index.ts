@@ -100,19 +100,18 @@ export type User = BaseEntity & {
 
 export type Department = BaseEntity & {
   name: string;
-  description?: string;
-  managerId?: string;
-  isActive: boolean;
+  description?: string | null;
+  headEmployeeId?: string | null;
+  head?: string | null;
+  parentId?: string | null;
+  parent?: string | null;
+  employeeCount?: number;
 };
 
 export type Position = BaseEntity & {
-  title: string;
-  description?: string;
-  departmentId?: string;
-  roleId?: string;
-  isActive: boolean;
-  isCritical: boolean;
-  version: number;
+  name: string;
+  description?: string | null;
+  employeeCount?: number;
 };
 
 export type Role = BaseEntity & {
@@ -136,8 +135,8 @@ export type Currency = BaseEntity & {
   code: string;
   name: string;
   symbol: string;
-  isEnabled: boolean;
-  isDefault: boolean;
+  exchangeRate: number;
+  isBase: boolean;
 };
 
 // ─── Attendance ───
