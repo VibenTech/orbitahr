@@ -141,28 +141,40 @@ export function ModalHost() {
     setErrors((e) => ({ ...e, [name]: "" }));
   };
 
-  // Validate only the fields in the current step (for multi-step) or all fields
+  // Validate only the fields in the current step (for multi-step) or all fields.
+  // Runs before every step advance and before final submit, in both create and edit mode.
   const validateStep = (stepIndex?: number): boolean => {
     const fieldsToValidate = stepIndex !== undefined && action?.steps
       ? action.steps[stepIndex].fields
       : allFields;
     const errs: Record<string, string> = {};
     fieldsToValidate.forEach((f) => {
-      if (f.required) {
-        const v = values[f.name];
-        const empty =
-          v === undefined ||
-          v === "" ||
-          v === null ||
-          (Array.isArray(v) && v.length === 0);
-        if (empty) errs[f.name] = `${f.label} is required`;
+      const v = values[f.name];
+      const empty =
+        v === undefined ||
+        v === "" ||
+        v === null ||
+        (Array.isArray(v) && v.length === 0);
+      if (f.required && empty) {
+        errs[f.name] = `${f.label} is required`;
+        return;
       }
-      if (f.type === "email" && values[f.name]) {
-        const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values[f.name]);
+      if (f.type === "email" && v) {
+        const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
         if (!ok) errs[f.name] = "Enter a valid email";
       }
+      // Guards against sending an unparsable date to the backend (e.g. a stray non-ISO string).
+      if (f.type === "date" && !empty && Number.isNaN(new Date(v).getTime())) {
+        errs[f.name] = `${f.label} is not a valid date`;
+      }
     });
-    setErrors(errs);
+    // Merge: keep error state for steps not being (re-)validated right now, replace it for
+    // the fields we just checked — so navigating between steps doesn't silently drop errors.
+    setErrors((prev) => {
+      const next = { ...prev };
+      fieldsToValidate.forEach((f) => delete next[f.name]);
+      return { ...next, ...errs };
+    });
     return Object.keys(errs).length === 0;
   };
 

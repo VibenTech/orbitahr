@@ -343,12 +343,16 @@ export type Payroll = BaseEntity & {
 };
 
 export type SalaryRevision = BaseEntity & {
-  userId: string;
-  previousSalary: number;
-  newSalary: number;
+  employeeId: string;
+  employeeName: string;
+  /** Major currency units (e.g. dollars). */
+  salary: number;
+  currency: string | null;
   effectiveDate: string;
-  reason?: string;
-  revisedById?: string;
+  reason?: string | null;
+  changePercent?: number | null;
+  status: string;
+  notes?: string | null;
 };
 
 export type SalaryAllowance = BaseEntity & {

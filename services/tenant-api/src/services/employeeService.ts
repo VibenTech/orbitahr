@@ -14,7 +14,22 @@ const EMPLOYEE_INCLUDE = {
   currency: { select: { id: true, code: true, symbol: true } },
   manager: { select: { id: true, firstName: true, lastName: true } },
   user: { select: { id: true, email: true, status: true } },
+  // Current (open) compensation record — the payroll engine's source of
+  // truth for pay. Employee.salary is a legacy fallback only; nothing in
+  // the payroll flow writes to it once a real EmployeeCompensation exists.
+  compensations: {
+    where: { effectiveTo: null },
+    select: { baseSalary: true, payFrequency: true, currency: { select: { code: true } } },
+    take: 1,
+  },
 } satisfies Prisma.EmployeeInclude;
+
+const PAY_PERIODS_PER_YEAR: Record<string, number> = {
+  MONTHLY: 12,
+  SEMI_MONTHLY: 24,
+  BIWEEKLY: 26,
+  WEEKLY: 52,
+};
 
 type EmployeeWithRelations = Prisma.EmployeeGetPayload<{ include: typeof EMPLOYEE_INCLUDE }>;
 
@@ -102,7 +117,18 @@ export interface EmployeeRow {
   deletedAt: string | null;
 }
 
+function resolveAnnualSalary(e: EmployeeWithRelations): { salary: number | null; currency: string | null } {
+  const comp = e.compensations[0];
+  if (comp) {
+    const periods = PAY_PERIODS_PER_YEAR[comp.payFrequency] ?? 12;
+    return { salary: Math.round((comp.baseSalary * periods) / 100), currency: comp.currency?.code ?? null };
+  }
+  if (e.salary !== null) return { salary: Math.round(e.salary / 100), currency: null };
+  return { salary: null, currency: null };
+}
+
 export function toEmployeeRow(e: EmployeeWithRelations): EmployeeRow {
+  const resolvedSalary = resolveAnnualSalary(e);
   return {
     id: e.id,
     employeeNumber: e.employeeNumber,
@@ -128,8 +154,8 @@ export function toEmployeeRow(e: EmployeeWithRelations): EmployeeRow {
     hireDate: e.startDate.toISOString(),
     endDate: e.endDate?.toISOString() ?? null,
     birthday: e.dateOfBirth?.toISOString() ?? null,
-    salary: e.salary !== null ? Math.round(e.salary / 100) : null,
-    currency: e.currency?.code ?? 'USD',
+    salary: resolvedSalary.salary,
+    currency: resolvedSalary.currency ?? e.currency?.code ?? 'USD',
     currencyId: e.currencyId,
     bankAccountNumber: e.bankAccountNumber,
     bankName: e.bankName,
@@ -171,7 +197,7 @@ export interface CreateEmployeeInput {
   lastName: string;
   email: string;
   jobTitle: string;
-  phone?: string;
+  phone: string;
   departmentId?: string;
   /** department display name — resolved to departmentId when no id given */
   department?: string;
@@ -179,7 +205,7 @@ export interface CreateEmployeeInput {
   employmentType?: string;
   status?: string;
   workingHours?: number;
-  location?: string;
+  location: string;
   address?: string;
   bio?: string;
   managerId?: string;
@@ -187,7 +213,7 @@ export interface CreateEmployeeInput {
   dateOfBirth?: string;
   endDate?: string;
   /** annual salary in major currency units */
-  salary?: number;
+  salary: number;
   currencyId?: string;
   /** currency code (e.g. "USD") — resolved to currencyId when no id given */
   currency?: string;
@@ -359,6 +385,12 @@ export class EmployeeService {
     if (!input.firstName?.trim() || !input.lastName?.trim()) throw new Error('First and last name are required');
     if (!input.email?.trim()) throw new Error('Email is required');
     if (!input.jobTitle?.trim()) throw new Error('Job title is required');
+    if (!input.phone?.trim()) throw new Error('Phone is required');
+    if (!input.location?.trim()) throw new Error('Location is required');
+    if (!input.departmentId && !input.department) throw new Error('Department is required');
+    if (input.salary === undefined || input.salary === null || Number.isNaN(Number(input.salary))) {
+      throw new Error('Salary is required');
+    }
 
     const existing = await db.employee.findFirst({
       where: { workspaceId, email: { equals: input.email.trim(), mode: 'insensitive' }, deletedAt: null },
@@ -372,6 +404,7 @@ export class EmployeeService {
       this.resolveCurrency(input, db),
       this.resolveManager(workspaceId, input.managerId, db),
     ]);
+    if (!departmentId) throw new Error('Department not found');
 
     const employee = await db.employee.create({
       data: {
@@ -382,21 +415,21 @@ export class EmployeeService {
         firstName: input.firstName.trim(),
         lastName: input.lastName.trim(),
         email: input.email.trim(),
-        phone: input.phone,
+        phone: input.phone.trim(),
         departmentId,
         positionId,
         jobTitle: input.jobTitle.trim(),
         employmentType: normalizeEmploymentType(input.employmentType),
         status: normalizeStatus(input.status),
         workingHours: input.workingHours ?? 40,
-        location: input.location,
+        location: input.location.trim(),
         address: input.address,
         bio: input.bio,
         managerId,
         startDate: input.startDate ? new Date(input.startDate) : new Date(),
         endDate: input.endDate ? new Date(input.endDate) : undefined,
         dateOfBirth: input.dateOfBirth ? new Date(input.dateOfBirth) : undefined,
-        salary: input.salary !== undefined && input.salary !== null ? Math.round(Number(input.salary) * 100) : undefined,
+        salary: Math.round(Number(input.salary) * 100),
         currencyId,
         bankAccountNumber: input.bankAccountNumber,
         bankName: input.bankName,
@@ -426,6 +459,9 @@ export class EmployeeService {
     });
     if (!existing) throw new Error('Employee not found');
 
+    if ('phone' in patch && !String(patch.phone ?? '').trim()) throw new Error('Phone is required');
+    if ('location' in patch && !String(patch.location ?? '').trim()) throw new Error('Location is required');
+
     const data: Prisma.EmployeeUpdateInput = {};
     for (const field of UPDATABLE_FIELDS) {
       if (field in patch) (data as Record<string, unknown>)[field] = patch[field];
@@ -434,13 +470,14 @@ export class EmployeeService {
     if (typeof patch.role === 'string' && patch.role.trim()) data.jobTitle = patch.role.trim();
     if (patch.status !== undefined) data.status = normalizeStatus(patch.status);
     if (patch.employmentType !== undefined) data.employmentType = normalizeEmploymentType(patch.employmentType);
-    if (typeof patch.startDate === 'string') data.startDate = new Date(patch.startDate);
-    if (typeof patch.hireDate === 'string') data.startDate = new Date(patch.hireDate);
+    if (typeof patch.startDate === 'string') data.startDate = patch.startDate ? new Date(patch.startDate) : undefined;
+    if (typeof patch.hireDate === 'string') data.startDate = patch.hireDate ? new Date(patch.hireDate) : undefined;
     if (patch.endDate !== undefined) data.endDate = patch.endDate ? new Date(patch.endDate as string) : null;
-    if (typeof patch.dateOfBirth === 'string') data.dateOfBirth = new Date(patch.dateOfBirth);
-    else if (typeof patch.birthday === 'string') data.dateOfBirth = new Date(patch.birthday);
+    if (typeof patch.dateOfBirth === 'string') data.dateOfBirth = patch.dateOfBirth ? new Date(patch.dateOfBirth) : null;
+    else if (typeof patch.birthday === 'string') data.dateOfBirth = patch.birthday ? new Date(patch.birthday) : null;
     if (patch.salary !== undefined) {
-      data.salary = patch.salary === null ? null : Math.round(Number(patch.salary) * 100);
+      if (patch.salary === null || Number.isNaN(Number(patch.salary))) throw new Error('Salary is required');
+      data.salary = Math.round(Number(patch.salary) * 100);
     }
     if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null; // restore
     if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date(); // archive alias
@@ -451,7 +488,8 @@ export class EmployeeService {
         { departmentId: patch.departmentId as string | undefined, department: patch.department as string | undefined },
         db,
       );
-      data.department = departmentId ? { connect: { id: departmentId } } : { disconnect: true };
+      if (!departmentId) throw new Error('Department not found');
+      data.department = { connect: { id: departmentId } };
     }
     if (patch.positionId !== undefined) {
       const positionId = await this.resolvePosition(patch.positionId as string | undefined, db);

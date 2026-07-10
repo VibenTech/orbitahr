@@ -50,6 +50,7 @@ import salaryStructureRoutes from './routes/salary-structures';
 import employeeCompensationRoutes from './routes/employee-compensation';
 import taxSchemeRoutes from './routes/tax-schemes';
 import salaryRevisionRoutes from './routes/salaryRevision';
+import uploadRoutes from './routes/uploads';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
 export const masterPrisma = new MasterPrismaClient({
@@ -162,6 +163,7 @@ app.use('/api/salary-structures', salaryStructureRoutes);
 app.use('/api/employee-compensation', employeeCompensationRoutes);
 app.use('/api/tax-schemes', taxSchemeRoutes);
 app.use('/api/salary-revisions', salaryRevisionRoutes);
+app.use('/api/uploads', uploadRoutes);
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
 app.use((req, res) => {

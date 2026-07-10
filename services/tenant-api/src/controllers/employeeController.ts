@@ -127,7 +127,7 @@ export class EmployeeController {
           startDate: body.startDate ?? body.hireDate,
           dateOfBirth: body.dateOfBirth ?? body.birthday,
           endDate: body.endDate,
-          salary: body.salary !== undefined ? Number(body.salary) : undefined,
+          salary: Number(body.salary),
           currencyId: body.currencyId,
           currency: body.currency,
           bankAccountNumber: body.bankAccountNumber,

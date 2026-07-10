@@ -17,7 +17,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
-import { CalendarIcon, ChevronDown, Check } from "lucide-react";
+import { CalendarIcon, ChevronDown, Check, Camera, ImageIcon } from "lucide-react";
 import { format } from "date-fns";
 
 export type FieldDef = {
@@ -36,7 +36,9 @@ export type FieldDef = {
     | "daterange"
     | "toggle"
     | "checkbox"
-    | "tags";
+    | "tags"
+    | "avatar"
+    | "computed";
   placeholder?: string;
   options?: { label: string; value: string }[];
   /** For "select" fields: load `options` live from the backend instead of the static list above. */
@@ -50,6 +52,10 @@ export type FieldDef = {
   min?: number;
   max?: number;
   rows?: number;
+  /** For "computed" fields: name of the field this one derives its value from */
+  computeFrom?: string;
+  /** For "computed" fields: turns the dependency's value into this field's value */
+  compute?: (dependencyValue: any) => any;
 };
 
 export function FormField({
@@ -57,11 +63,14 @@ export function FormField({
   value,
   onChange,
   error,
+  allValues,
 }: {
   field: FieldDef;
   value: any;
   onChange: (v: any) => void;
   error?: string;
+  /** Full form values — only needed by fields that derive from another field (e.g. "computed") */
+  allValues?: Record<string, any>;
 }) {
   const colSpan = field.colSpan === 2 ? "sm:col-span-2" : "";
   const labelId = `field-${field.name}`;
@@ -78,15 +87,34 @@ export function FormField({
         )}
       </div>
 
-      {renderControl(field, value, onChange, labelId)}
+      {renderControl(field, value, onChange, labelId, allValues, !!error)}
 
-      {error && <p className="text-[11px] font-medium text-destructive">{error}</p>}
+      {error && (
+        <p className="text-[11px] font-medium text-destructive" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
 
-function renderControl(field: FieldDef, value: any, onChange: (v: any) => void, id: string) {
+const invalidRing = "border-destructive focus-visible:ring-destructive/40";
+
+function renderControl(
+  field: FieldDef,
+  value: any,
+  onChange: (v: any) => void,
+  id: string,
+  allValues?: Record<string, any>,
+  invalid?: boolean,
+) {
   switch (field.type) {
+    case "computed":
+      return (
+        <ComputedField field={field} allValues={allValues ?? {}} onChange={onChange} id={id} />
+      );
+    case "avatar":
+      return <AvatarUploadField value={value} onChange={onChange} id={id} />;
     case "textarea":
       return (
         <Textarea
@@ -95,13 +123,14 @@ function renderControl(field: FieldDef, value: any, onChange: (v: any) => void, 
           onChange={(e) => onChange(e.target.value)}
           placeholder={field.placeholder}
           rows={field.rows ?? 3}
-          className="resize-none"
+          className={cn("resize-none", invalid && invalidRing)}
+          aria-invalid={invalid}
         />
       );
     case "select":
       return (
         <Select value={value ?? ""} onValueChange={onChange}>
-          <SelectTrigger id={id} className="w-full">
+          <SelectTrigger id={id} className={cn("w-full", invalid && invalidRing)} aria-invalid={invalid}>
             <SelectValue placeholder={field.placeholder ?? "Select..."} />
           </SelectTrigger>
           <SelectContent>
@@ -120,9 +149,11 @@ function renderControl(field: FieldDef, value: any, onChange: (v: any) => void, 
             <Button
               variant="outline"
               id={id}
+              aria-invalid={invalid}
               className={cn(
                 "w-full justify-start text-left font-normal",
                 !value && "text-muted-foreground",
+                invalid && invalidRing,
               )}
             >
               <CalendarIcon className="h-4 w-4 text-muted-foreground" />
@@ -132,6 +163,9 @@ function renderControl(field: FieldDef, value: any, onChange: (v: any) => void, 
           <PopoverContent className="w-auto p-0" align="start">
             <Calendar
               mode="single"
+              captionLayout="dropdown"
+              startMonth={new Date(1950, 0)}
+              endMonth={new Date(new Date().getFullYear() + 10, 11)}
               selected={value ? new Date(value) : undefined}
               onSelect={(d) => onChange(d?.toISOString())}
               initialFocus
@@ -175,9 +209,134 @@ function renderControl(field: FieldDef, value: any, onChange: (v: any) => void, 
           placeholder={field.placeholder}
           min={field.min}
           max={field.max}
+          className={cn(invalid && invalidRing)}
+          aria-invalid={invalid}
         />
       );
   }
+}
+
+function ComputedField({
+  field,
+  allValues,
+  onChange,
+  id,
+}: {
+  field: FieldDef;
+  allValues: Record<string, any>;
+  onChange: (v: any) => void;
+  id: string;
+}) {
+  const dependencyValue = field.computeFrom ? allValues[field.computeFrom] : undefined;
+  const computed = field.compute ? field.compute(dependencyValue) : dependencyValue;
+
+  React.useEffect(() => {
+    onChange(computed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [computed]);
+
+  return (
+    <div
+      id={id}
+      className="flex h-9 items-center rounded-md border border-input bg-muted/40 px-3 text-sm text-muted-foreground"
+    >
+      {computed === undefined || computed === null || Number.isNaN(computed)
+        ? "—"
+        : typeof computed === "number"
+          ? computed.toLocaleString()
+          : computed}
+    </div>
+  );
+}
+
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+
+function AvatarUploadField({
+  value,
+  onChange,
+  id,
+}: {
+  value: string | undefined;
+  onChange: (v: string) => void;
+  id: string;
+}) {
+  const [uploading, setUploading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setError("Please choose an image file");
+      return;
+    }
+    if (file.size > MAX_AVATAR_BYTES) {
+      setError("Image must be under 5 MB");
+      return;
+    }
+    setError(null);
+    setUploading(true);
+    try {
+      const { uploadsApi } = await import("@/lib/api/uploads");
+      const res = await uploadsApi.upload(file, "avatars");
+      if (!res.success || !res.data?.url) {
+        throw new Error(res.message || "Upload failed");
+      }
+      onChange(res.data.url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="flex items-center gap-4">
+      <button
+        type="button"
+        id={id}
+        onClick={() => inputRef.current?.click()}
+        disabled={uploading}
+        className="group relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-input bg-muted disabled:opacity-70"
+      >
+        {value ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={value} alt="Avatar preview" className="h-full w-full object-cover" />
+        ) : (
+          <ImageIcon className="h-5 w-5 text-muted-foreground" />
+        )}
+        <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100">
+          {uploading ? (
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-current/30 border-t-current" />
+          ) : (
+            <Camera className="h-4 w-4" />
+          )}
+        </span>
+      </button>
+      <div className="flex flex-col gap-1">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => inputRef.current?.click()}
+          disabled={uploading}
+        >
+          {uploading ? "Uploading…" : value ? "Change photo" : "Upload photo"}
+        </Button>
+        <span className="text-[11px] text-muted-foreground">PNG or JPG, up to 5 MB</span>
+        {error && <span className="text-[11px] font-medium text-destructive">{error}</span>}
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleFile}
+      />
+    </div>
+  );
 }
 
 function TagInput({
@@ -253,6 +412,7 @@ export function FormBuilder({
           value={values[f.name] ?? f.default}
           onChange={(v) => onChange(f.name, v)}
           error={errors?.[f.name]}
+          allValues={values}
         />
       ))}
     </div>

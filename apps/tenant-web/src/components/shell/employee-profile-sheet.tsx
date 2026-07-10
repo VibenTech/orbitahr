@@ -6,7 +6,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/shared/empty-state";
 import {
   Mail,
   Phone,
@@ -18,7 +19,6 @@ import {
   DollarSign,
   Clock,
   FileText,
-  Award,
   TrendingUp,
   Activity,
   X,
@@ -29,13 +29,13 @@ import {
   Linkedin,
   Github,
   Globe,
-  CheckCircle2,
-  Circle,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { openActionById } from "@/lib/orbita/action-registry";
+import { openEditSheet } from "@/lib/orbita/action-registry";
+import { useEmployees, useSalaryRevisions } from "@/hooks/use-entities";
+import type { SalaryRevision } from "@/types";
 
 export type EmployeeProfile = {
   id: string;
@@ -46,8 +46,10 @@ export type EmployeeProfile = {
   status: string;
   location?: string | null;
   manager?: string | null;
+  managerId?: string | null;
   startDate: string;
   salary?: number | null;
+  currency?: string | null;
   birthday?: string | null;
   avatar?: string;
   avatarUrl?: string | null;
@@ -56,6 +58,9 @@ export type EmployeeProfile = {
   linkedinUrl?: string | null;
   githubUrl?: string | null;
   websiteUrl?: string | null;
+  employeeNumber?: string | null;
+  employmentType?: string | null;
+  workingHours?: number | null;
 };
 
 const STATUS_TONE: Record<string, "success" | "warning" | "destructive" | "info" | "secondary"> = {
@@ -97,12 +102,28 @@ export function openEmployeeProfile(p: EmployeeProfile) {
   useProfileStore.getState().openProfile(p);
 }
 
+function formatEmploymentType(t?: string | null): string {
+  if (!t) return "—";
+  return t.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 export function EmployeeProfileSheet() {
   const { open, profile, close } = useProfileStore();
+  // Direct reports — computed from the already-fetched employee list rather
+  // than a bespoke endpoint; also feeds the "Manager & Team" card.
+  const { items: allEmployees } = useEmployees();
+  const directReports = React.useMemo(
+    () => (profile ? allEmployees.filter((e) => e.managerId === profile.id) : []),
+    [allEmployees, profile],
+  );
+
   if (!profile) return null;
 
   const tenure = calcTenure(profile.startDate);
-  const annualSalary = profile.salary?.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  const annualSalary =
+    profile.salary != null
+      ? profile.salary.toLocaleString("en-US", { style: "currency", currency: profile.currency ?? "USD", maximumFractionDigits: 0 })
+      : null;
 
   return (
     <OrbitaSheet open={open} onOpenChange={(v) => !v && close()}>
@@ -142,7 +163,15 @@ export function EmployeeProfileSheet() {
               <Button size="sm" className="gap-1.5" onClick={() => { toast.success("Message sent"); }}>
                 <MessageSquare className="h-4 w-4" /> Message
               </Button>
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => { close(); openActionById("create-employee"); }}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => {
+                  close();
+                  openEditSheet("create-employee", profile.id, "employees", { title: `Edit ${profile.name}` });
+                }}
+              >
                 <Pencil className="h-4 w-4" /> Edit
               </Button>
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success("1:1 scheduled")}>
@@ -209,29 +238,24 @@ export function EmployeeProfileSheet() {
 
                 {/* Quick stats */}
                 <div className="mt-6 grid grid-cols-3 gap-3">
-                  <MiniStat icon={CheckCircle2} label="Attendance" value="96%" tone="text-success" />
-                  <MiniStat icon={Award} label="Kudos" value="24" tone="text-primary" />
-                  <MiniStat icon={TrendingUp} label="Review" value="4.6/5" tone="text-info" />
+                  <MiniStat icon={Briefcase} label="Employment" value={formatEmploymentType(profile.employmentType)} tone="text-info" />
+                  <MiniStat icon={Clock} label="Weekly hours" value={profile.workingHours != null ? `${profile.workingHours}h` : "—"} tone="text-primary" />
+                  <MiniStat icon={UserCircle} label="Direct reports" value={String(directReports.length)} tone="text-success" />
                 </div>
               </TabsContent>
 
               <TabsContent value="employment" className="mt-0 overflow-y-auto scrollbar-thin p-6">
                 <div className="space-y-4">
                   <Card>
-                    <CardHeader><CardTitle className="text-sm">Employment History</CardTitle></CardHeader>
+                    <CardHeader><CardTitle className="text-sm">Employment</CardTitle></CardHeader>
                     <CardContent className="space-y-3 pt-0">
-                      <TimelineItem date={formatDate(profile.startDate)} title={profile.role} org={profile.department} current />
-                      <TimelineItem date="Jan 2022" title="Promoted to " org={profile.role} />
-                      <TimelineItem date="Mar 2021" title="Joined OrbitaHR" org="as Software Engineer" />
+                      <TimelineItem date={formatDate(profile.startDate)} title={`Joined as ${profile.role}`} org={profile.department} current />
                     </CardContent>
                   </Card>
                   <Card>
                     <CardHeader><CardTitle className="text-sm">Compensation</CardTitle></CardHeader>
                     <CardContent className="space-y-2 pt-0">
-                      <CompRow label="Base salary" value={annualSalary ?? "—"} />
-                      <CompRow label="Bonus (2024)" value="$12,000" />
-                      <CompRow label="Equity" value="1,200 options" />
-                      <CompRow label="Last review" value="Jan 2025 · +8%" />
+                      <CompensationCard profile={profile} annualSalary={annualSalary} />
                     </CardContent>
                   </Card>
                   <Card>
@@ -248,77 +272,51 @@ export function EmployeeProfileSheet() {
                       ) : (
                         <p className="text-sm text-muted-foreground">No manager assigned</p>
                       )}
+                      {directReports.length > 0 && (
+                        <div className="border-t border-border pt-3">
+                          <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                            Direct reports · {directReports.length}
+                          </p>
+                          <div className="space-y-2">
+                            {directReports.map((r) => (
+                              <div key={r.id} className="flex items-center gap-3">
+                                <Avatar name={r.name} size="sm" />
+                                <div>
+                                  <p className="text-sm font-medium">{r.name}</p>
+                                  <p className="text-xs text-muted-foreground">{r.role}</p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 </div>
               </TabsContent>
 
               <TabsContent value="performance" className="mt-0 overflow-y-auto scrollbar-thin p-6">
-                <div className="space-y-4">
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="text-sm">Current Review Cycle</CardTitle>
-                      <CardDescription>Q1 2025 · Manager review</CardDescription>
-                    </CardHeader>
-                    <CardContent className="pt-0">
-                      <div className="mb-3 flex items-center justify-between">
-                        <span className="text-sm text-muted-foreground">Overall rating</span>
-                        <div className="flex items-center gap-1">
-                          {[1,2,3,4].map(i => <span key={i} className="text-amber-400">★</span>)}
-                          <span className="text-amber-400/40">★</span>
-                          <span className="ml-1 text-sm font-medium">4.6/5</span>
-                        </div>
-                      </div>
-                      <div className="h-2 rounded-full bg-muted">
-                        <div className="h-2 rounded-full gradient-emerald" style={{ width: "92%" }} />
-                      </div>
-                      <p className="mt-2 text-xs text-muted-foreground">92% complete · Due Apr 30</p>
-                    </CardContent>
-                  </Card>
-                  <Card>
-                    <CardHeader><CardTitle className="text-sm">OKRs (Q1 2025)</CardTitle></CardHeader>
-                    <CardContent className="space-y-3 pt-0">
-                      <OKRItem title="Ship onboarding v2" progress={85} />
-                      <OKRItem title="Reduce API latency by 30%" progress={60} />
-                      <OKRItem title="Mentor 2 junior engineers" progress={100} />
-                    </CardContent>
-                  </Card>
-                </div>
+                <EmptyState
+                  icon={TrendingUp}
+                  title="No performance data yet"
+                  description="Performance reviews and goals for this employee will appear here once the performance module is wired up."
+                />
               </TabsContent>
 
               <TabsContent value="documents" className="mt-0 overflow-y-auto scrollbar-thin p-6">
-                <div className="space-y-2">
-                  {["Employment Contract.pdf", "Offer Letter.pdf", "ID Verification.pdf", "Tax Form W-4.pdf", "Non-Disclosure Agreement.pdf"].map((doc, i) => (
-                    <button
-                      key={i}
-                      onClick={() => toast.success(`Opening ${doc}`)}
-                      className="flex w-full items-center gap-3 rounded-lg border border-border p-3 text-left transition-colors hover:bg-muted/40"
-                    >
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                        <FileText className="h-4 w-4" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="truncate text-sm font-medium text-foreground">{doc}</p>
-                        <p className="text-xs text-muted-foreground">Uploaded Mar {12 - i}, 2025</p>
-                      </div>
-                      <Badge variant={i < 4 ? "success" : "warning"} size="sm">{i < 4 ? "Verified" : "Pending"}</Badge>
-                    </button>
-                  ))}
-                </div>
+                <EmptyState
+                  icon={FileText}
+                  title="No documents yet"
+                  description="Contracts, offer letters, and other files uploaded for this employee will appear here."
+                />
               </TabsContent>
 
               <TabsContent value="activity" className="mt-0 overflow-y-auto scrollbar-thin p-6">
-                <div className="relative">
-                  <div className="absolute left-[15px] top-2 bottom-2 w-px bg-border" />
-                  <div className="space-y-4">
-                    <ActivityItem icon={CheckCircle2} tone="bg-success/10 text-success" text="Clocked in at 9:02 AM" time="Today · 9:02 AM" />
-                    <ActivityItem icon={Award} tone="bg-primary/10 text-primary" text="Received kudos from Priya Patel" time="Yesterday · 4:30 PM" />
-                    <ActivityItem icon={Calendar} tone="bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning" text="Leave request approved (Apr 18-19)" time="2 days ago" />
-                    <ActivityItem icon={FileText} tone="bg-info/10 text-info" text="Uploaded Tax Form W-4.pdf" time="5 days ago" />
-                    <ActivityItem icon={TrendingUp} tone="bg-success/10 text-success" text="Q1 performance review submitted" time="1 week ago" />
-                    <ActivityItem icon={Activity} tone="bg-secondary text-foreground" text="Profile updated" time="2 weeks ago" />
-                  </div>
-                </div>
+                <EmptyState
+                  icon={Activity}
+                  title="No activity yet"
+                  description="A timeline of changes and events for this employee will appear here."
+                />
               </TabsContent>
             </Tabs>
           </div>
@@ -394,33 +392,36 @@ function CompRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function OKRItem({ title, progress }: { title: string; progress: number }) {
-  return (
-    <div>
-      <div className="mb-1 flex items-center justify-between">
-        <span className="text-sm text-foreground">{title}</span>
-        <span className="text-xs font-medium tabular-nums text-muted-foreground">{progress}%</span>
-      </div>
-      <div className="h-1.5 rounded-full bg-muted">
-        <div
-          className={cn("h-1.5 rounded-full", progress >= 80 ? "bg-success" : progress >= 50 ? "bg-primary" : "bg-warning")}
-          style={{ width: `${progress}%` }}
-        />
-      </div>
-    </div>
-  );
-}
+/** Real base salary + real SalaryRevision history for this employee — no fabricated bonus/equity/review figures. */
+function CompensationCard({ profile, annualSalary }: { profile: EmployeeProfile; annualSalary: string | null }) {
+  const { items } = useSalaryRevisions({ employeeId: profile.id });
+  const revisions = items as SalaryRevision[];
 
-function ActivityItem({ icon: Icon, tone, text, time }: { icon: LucideIcon; tone: string; text: string; time: string }) {
   return (
-    <div className="relative flex gap-3">
-      <div className={cn("relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-4 ring-card", tone)}>
-        <Icon className="h-4 w-4" />
-      </div>
-      <div className="flex-1 pt-0.5">
-        <p className="text-[13px] text-foreground">{text}</p>
-        <p className="text-[11px] text-muted-foreground">{time}</p>
-      </div>
-    </div>
+    <>
+      <CompRow label="Base salary" value={annualSalary ?? "—"} />
+      {revisions.length === 0 ? (
+        <p className="pt-1 text-xs text-muted-foreground">No salary revisions on record.</p>
+      ) : (
+        <div className="space-y-2 border-t border-border pt-3">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Revision history</p>
+          {revisions.map((r) => (
+            <div key={r.id} className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">
+                {formatDate(r.effectiveDate)}{r.reason ? ` · ${r.reason}` : ""}
+              </span>
+              <span className="font-medium tabular-nums text-foreground">
+                {r.salary.toLocaleString("en-US", { style: "currency", currency: r.currency ?? "USD", maximumFractionDigits: 0 })}
+                {r.changePercent != null && (
+                  <span className={cn("ml-1.5 text-xs", r.changePercent >= 0 ? "text-success" : "text-destructive")}>
+                    {r.changePercent >= 0 ? "+" : ""}{r.changePercent}%
+                  </span>
+                )}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
