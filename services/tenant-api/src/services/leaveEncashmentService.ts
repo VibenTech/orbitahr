@@ -161,6 +161,28 @@ export class LeaveEncashmentService {
     return toRow(encashment);
   }
 
+  /** Generic PATCH entry point — the frontend's status-change and
+   *  archive/restore row actions send `{status}` or `{archivedAt}` /
+   *  `{archivedAt: null, deletedAt: null}` directly rather than hitting
+   *  dedicated routes. Delegates to transitionStatus for status changes. */
+  async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<LeaveEncashmentRow> {
+    if ('archivedAt' in patch && typeof patch.archivedAt === 'string') {
+      const existing = await db.leaveEncashment.findFirst({ where: { id, workspaceId }, select: { id: true } });
+      if (!existing) throw new Error('Encashment request not found');
+      const archived = await db.leaveEncashment.update({ where: { id }, data: { deletedAt: new Date() }, include: ENCASHMENT_INCLUDE });
+      return toRow(archived);
+    }
+    if ('deletedAt' in patch && patch.deletedAt === null) {
+      const existing = await db.leaveEncashment.findFirst({ where: { id, workspaceId }, select: { id: true } });
+      if (!existing) throw new Error('Encashment request not found');
+      const restored = await db.leaveEncashment.update({ where: { id }, data: { deletedAt: null }, include: ENCASHMENT_INCLUDE });
+      return toRow(restored);
+    }
+    const status = normalizeStatus(patch.status);
+    if (!status) throw new Error('A valid status (pending, approved, or rejected) is required');
+    return this.transitionStatus(id, status, workspaceId, db);
+  }
+
   async transitionStatus(id: string, next: ApprovalStatus, workspaceId: string, db: PrismaClient): Promise<LeaveEncashmentRow> {
     const existing = await db.leaveEncashment.findFirst({
       where: { id, workspaceId },

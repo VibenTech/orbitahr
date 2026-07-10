@@ -88,7 +88,7 @@ function toRow(r: RunWithItems): PayrollRunRow {
   return {
     id: r.id,
     period: r.period,
-    type: r.type,
+    type: r.type.toLowerCase(),
     status: r.status.toLowerCase(),
     runDate: r.runDate.toISOString(),
     employeeCount: r.employeeCount,
@@ -300,6 +300,18 @@ export class PayrollService {
       include: RUN_INCLUDE,
     });
     return toRow(updated);
+  }
+
+  /** Generic PATCH entry point — the module UI's row/bulk status-change
+   *  actions send `{status}` directly rather than hitting the dedicated
+   *  generate/approve/mark-paid/reopen routes. Delegates to
+   *  transitionStatus so both paths share one rule set. */
+  async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<PayrollRunRow> {
+    if (typeof patch.status !== 'string') throw new Error('A valid status is required');
+    const upper = patch.status.trim().toUpperCase();
+    const valid = (['DRAFT', 'PROCESSING', 'APPROVED', 'PAID'] as const).includes(upper as PayrollRunStatus);
+    if (!valid) throw new Error('A valid status (draft, processing, approved, or paid) is required');
+    return this.transitionStatus(id, upper as PayrollRunStatus, workspaceId, db);
   }
 
   async transitionStatus(id: string, next: PayrollRunStatus, workspaceId: string, db: PrismaClient): Promise<PayrollRunRow> {

@@ -31,6 +31,8 @@ import {
   settingService, sessionService, dashboardPanelConfigService, fieldPermissionService,
   travelTripService, corporateCardService,
   skillService, employeeSkillService,
+  benefitEnrollmentService, payrollComponentService, salaryStructureService,
+  employeeCompensationService, taxSchemeService,
 } from "@/services/crud";
 import type {
   Employee, LeaveRequest, Expense, Asset, Job, Announcement,
@@ -38,6 +40,7 @@ import type {
   WellnessProgram, CompliancePolicy, PerformanceReview, BiometricDevice,
   Schedule, DisciplinaryCase, Notification, AuditLog, SuccessionPlan,
   WorkforceScenario, Recognition, LeaveEncashment, Channel,
+  BenefitEnrollment, PayrollComponent, SalaryStructure, EmployeeCompensation, TaxScheme,
 } from "@/types";
 
 export function useEmployees(filters?: Record<string, unknown>): CrudHooks<Employee> {
@@ -131,6 +134,11 @@ export function usePublicHolidays(filters?: Record<string, unknown>) { return us
 export function useLeaveTypes(filters?: Record<string, unknown>) { return useCrud("leaveTypes", leaveTypeService, { filters }); }
 export function useEmployeeLeaveBalances(filters?: Record<string, unknown>) { return useCrud("employeeLeaveBalances", employeeLeaveBalanceService, { filters }); }
 export function useSalaryRevisions(filters?: Record<string, unknown>) { return useCrud("salaryRevisions", salaryRevisionService, { filters }); }
+export function useBenefitEnrollments(filters?: Record<string, unknown>): CrudHooks<BenefitEnrollment> { return useCrud("benefitEnrollments", benefitEnrollmentService, { filters }); }
+export function usePayrollComponents(filters?: Record<string, unknown>): CrudHooks<PayrollComponent> { return useCrud("payrollComponents", payrollComponentService, { filters }); }
+export function useSalaryStructures(filters?: Record<string, unknown>): CrudHooks<SalaryStructure> { return useCrud("salaryStructures", salaryStructureService, { filters }); }
+export function useEmployeeCompensation(filters?: Record<string, unknown>): CrudHooks<EmployeeCompensation> { return useCrud("employeeCompensation", employeeCompensationService, { filters }); }
+export function useTaxSchemes(filters?: Record<string, unknown>): CrudHooks<TaxScheme> { return useCrud("taxSchemes", taxSchemeService, { filters }); }
 export function useExpenseItems(filters?: Record<string, unknown>) { return useCrud("expenseItems", expenseItemService, { filters }); }
 export function useExpensePolicies(filters?: Record<string, unknown>) { return useCrud("expensePolicies", expensePolicyService, { filters }); }
 export function useAssetHistories(filters?: Record<string, unknown>) { return useCrud("assetHistories", assetHistoryService, { filters }); }

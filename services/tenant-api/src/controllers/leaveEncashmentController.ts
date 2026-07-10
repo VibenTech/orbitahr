@@ -83,6 +83,21 @@ export class LeaveEncashmentController {
     }
   }
 
+  // PATCH/PUT /api/leave-encashment/:id — generic status-change entry point
+  async update(req: Request, res: Response): Promise<void> {
+    try {
+      const id = req.params.id as string;
+      const db = getDb(req);
+      const row = await leaveEncashmentService.update(id, req.body ?? {}, req.user!.workspaceId!, db);
+      auditService
+        .log(db, auditService.fromReq(req), 'Update', 'LeaveEncashment', id, `Encashment set to ${row.status}`)
+        .catch(() => null);
+      res.json({ success: true, message: 'Encashment request updated', data: row });
+    } catch (error) {
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update encashment request'));
+    }
+  }
+
   // POST /api/leave-encashment/:id/approve | reject
   async transition(req: Request, res: Response, next: 'APPROVED' | 'REJECTED'): Promise<void> {
     try {

@@ -17,6 +17,12 @@ router.get('/:id', requirePermission('payroll:view'), controller.getById);
 router.post('/', requirePermission('payroll:create'), controller.create);
 router.delete('/:id', requirePermission('payroll:delete'), controller.remove);
 
+// Generic status-change entry point (mirrors approve/mark-paid/reopen below)
+// — the module UI's row/bulk actions call this rather than the dedicated
+// routes, so it carries the same approve-permission gate.
+router.patch('/:id', requirePermission('payroll:approve'), controller.update);
+router.put('/:id', requirePermission('payroll:approve'), controller.update);
+
 router.post('/:id/generate', requirePermission('payroll:edit'), controller.generate);
 router.post('/:id/approve', requirePermission('payroll:approve'), (req, res) => controller.transition(req, res, 'APPROVED'));
 router.post('/:id/mark-paid', requirePermission('payroll:approve'), (req, res) => controller.transition(req, res, 'PAID'));

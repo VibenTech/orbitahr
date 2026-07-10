@@ -61,6 +61,19 @@ export class PayrollController {
     }
   }
 
+  // PATCH/PUT /api/payroll/:id — generic status-change entry point
+  async update(req: Request, res: Response): Promise<void> {
+    try {
+      const id = req.params.id as string;
+      const db = getDb(req);
+      const row = await payrollService.update(id, req.body ?? {}, req.user!.workspaceId!, db);
+      auditService.log(db, auditService.fromReq(req), 'Update', 'PayrollRun', id, `Payroll run set to ${row.status}`).catch(() => null);
+      res.json({ success: true, message: 'Payroll run updated', data: row });
+    } catch (error) {
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update payroll run'));
+    }
+  }
+
   // POST /api/payroll/:id/generate — builds PayrollItem rows from EmployeeCompensation, DRAFT → PROCESSING
   async generate(req: Request, res: Response): Promise<void> {
     try {

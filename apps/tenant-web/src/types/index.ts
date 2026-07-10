@@ -1095,7 +1095,45 @@ export type CrudResult<T> = { success: boolean; data?: T; error?: string };
 // (production equivalents noted below). Enum-like names map to `string`.
 export type Employee = BaseEntity & { [key: string]: any }; // ~ User
 export type Expense = BaseEntity & { [key: string]: any }; // ~ ExpenseClaim
-export type PayrollRun = BaseEntity & { [key: string]: any }; // ~ Payroll
+export type PayrollItemComponent = {
+  id: string;
+  componentId: string;
+  componentCode: string;
+  componentName: string;
+  componentType: string;
+  /** Major currency units (e.g. dollars). */
+  amount: number;
+};
+
+export type PayrollItem = {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  departmentId: string | null;
+  /** Major currency units (e.g. dollars). */
+  grossPay: number;
+  /** Major currency units (e.g. dollars). */
+  deductionsTotal: number;
+  /** Major currency units (e.g. dollars). */
+  netPay: number;
+  components: PayrollItemComponent[];
+};
+
+export type PayrollRun = BaseEntity & {
+  period: string;
+  type: string;
+  /** Lowercase display status ("draft" | "processing" | "approved" | "paid"). */
+  status: string;
+  runDate: string;
+  employeeCount: number;
+  /** Major currency units (e.g. dollars). */
+  grossTotal: number;
+  /** Major currency units (e.g. dollars). */
+  netTotal: number;
+  /** Major currency units (e.g. dollars). */
+  deductionsTotal: number;
+  items: PayrollItem[];
+};
 export type CompliancePolicy = BaseEntity & { [key: string]: any }; // ~ ComplianceRule
 export type PerformanceReview = BaseEntity & { [key: string]: any }; // ~ PerformanceReviewAssignment
 export type DisciplinaryCase = BaseEntity & { [key: string]: any }; // ~ DisciplinaryAction
@@ -1116,6 +1154,11 @@ export type Overtime = BaseEntity & {
   status: "pending" | "approved" | "rejected";
 };
 export type BenefitPlan = BaseEntity & { [key: string]: any };
+export type BenefitEnrollment = BaseEntity & { [key: string]: any };
+export type PayrollComponent = BaseEntity & { [key: string]: any };
+export type SalaryStructure = BaseEntity & { [key: string]: any };
+export type EmployeeCompensation = BaseEntity & { [key: string]: any };
+export type TaxScheme = BaseEntity & { [key: string]: any };
 export type Channel = BaseEntity & { [key: string]: any };
 export type Schedule = BaseEntity & {
   name: string;

@@ -6,13 +6,12 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar, AvatarGroup } from "@/components/ui/avatar";
+import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import type { Column } from "@/components/shared/data-table";
-import { cn } from "@/lib/utils";
 import { openActionById, quickExport } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
@@ -35,7 +34,7 @@ import {
   FileText,
   Check,
   X,
-  Eye,
+  Banknote,
   Clock,
   CheckCircle2,
   XCircle,
@@ -44,20 +43,20 @@ import {
   Laptop,
   GraduationCap,
   HeartPulse,
-  FileCheck,
   Wallet,
-  ChevronRight,
   type LucideIcon,
 } from "lucide-react";
 import { useExpenses } from "@/hooks/use-entities";
-import type { Expense, ExpenseCategory } from "@/types";
+import { expensesApi, type ExpenseCategoryOption } from "@/lib/api/expenses";
+import { useAuthStore } from "@/lib/stores/auth-store";
+import type { Expense } from "@/types";
 
 /* ------------------------------------------------------------------ */
 /*  Display helpers                                                     */
 /* ------------------------------------------------------------------ */
 
-const money = (n: number, cur = "USD") =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n % 1 === 0 ? 0 : 2 }).format(n);
+const money = (n: number) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n % 1 === 0 ? 0 : 2 }).format(n);
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -69,7 +68,10 @@ const fmtDate = (iso: string) => {
   }
 };
 
-const categoryVariant: Record<ExpenseCategory, "default" | "info" | "warning" | "success" | "destructive" | "secondary"> = {
+// Category natural keys are the codes seeded in tenant-api/src/utils/seed.ts
+// (travel/meals/equipment/software/training/other) — any code outside this
+// set falls back to the "other" look.
+const CATEGORY_VARIANT: Record<string, "default" | "info" | "warning" | "success" | "destructive" | "secondary"> = {
   travel: "info",
   meals: "warning",
   equipment: "success",
@@ -77,8 +79,7 @@ const categoryVariant: Record<ExpenseCategory, "default" | "info" | "warning" | 
   software: "destructive",
   other: "secondary",
 };
-
-const categoryIcon: Record<ExpenseCategory, LucideIcon> = {
+const CATEGORY_ICON: Record<string, LucideIcon> = {
   travel: Plane,
   meals: Utensils,
   equipment: Laptop,
@@ -86,64 +87,48 @@ const categoryIcon: Record<ExpenseCategory, LucideIcon> = {
   software: HeartPulse,
   other: Receipt,
 };
+const categoryVariant = (code: string) => CATEGORY_VARIANT[code] ?? "secondary";
+const categoryIcon = (code: string) => CATEGORY_ICON[code] ?? Receipt;
 
-const statusVariant: Record<string, "warning" | "success" | "destructive" | "info"> = {
+const statusVariant: Record<string, "warning" | "info" | "destructive" | "success"> = {
   pending: "warning",
   approved: "info",
   rejected: "destructive",
   reimbursed: "success",
 };
 
-const MONTHLY_TREND = [
-  { m: "Nov", v: 12840 },
-  { m: "Dec", v: 14200 },
-  { m: "Jan", v: 15680 },
-  { m: "Feb", v: 13420 },
-  { m: "Mar", v: 17120 },
-  { m: "Apr", v: 18240 },
-];
-
-interface Policy {
-  id: string;
-  name: string;
-  icon: LucideIcon;
-  tone: "default" | "success" | "warning" | "info" | "destructive";
-  limit: string;
-  cycle: string;
-  description: string;
-  approvers: string[];
-}
-
-const POLICIES: Policy[] = [
-  { id: "p1", name: "Travel & Lodging", icon: Plane, tone: "default", limit: "$3,500 / trip", cycle: "Per trip", description: "Economy flights up to 6h, business for longer. Hotel up to $280/night in tier-1 cities.", approvers: ["Sarah Chen", "James Okafor"] },
-  { id: "p2", name: "Client Meals", icon: Utensils, tone: "info", limit: "$80 / person", cycle: "Per meal", description: "Client-facing meals reimbursed at $80/guest + $40/self. Itemized receipt required.", approvers: ["Alex Morgan"] },
-  { id: "p3", name: "Equipment", icon: Laptop, tone: "success", limit: "$1,500 / yr", cycle: "Annual", description: "Workstation peripherals and accessories. Pre-approval required above $500.", approvers: ["Alex Morgan", "Sarah Chen"] },
-  { id: "p4", name: "Training & Certs", icon: GraduationCap, tone: "warning", limit: "$2,500 / yr", cycle: "Annual", description: "Professional development courses and certifications tied to role growth.", approvers: ["Priya Patel"] },
-  { id: "p5", name: "Wellness", icon: HeartPulse, tone: "destructive", limit: "$600 / yr", cycle: "Annual", description: "Gym memberships, mental health apps and wellness program fees.", approvers: ["Sophie Laurent"] },
-  { id: "p6", name: "Home Office", icon: FileText, tone: "info", limit: "$1,000 / setup", cycle: "One-time", description: "Remote-first employees may claim ergonomic desk setup once on joining.", approvers: ["Alex Morgan"] },
-];
-
 /* ------------------------------------------------------------------ */
 /*  Module                                                              */
 /* ------------------------------------------------------------------ */
 
 export function ExpensesModule() {
+  const user = useAuthStore((s) => s.user);
+
   // ─── TanStack Query data ────────────────────────────────────
   const { items: expenses, isLoading } = useExpenses();
+  const [categories, setCategories] = React.useState<ExpenseCategoryOption[]>([]);
+
+  React.useEffect(() => {
+    expensesApi.listCategories().then((res) => {
+      if (res.success && res.data) setCategories(res.data);
+    });
+  }, []);
 
   // ─── KPI stats (computed from live data) ─────────────────────
   const pendingCount = expenses.filter((e) => e.status === "pending").length;
-  const approvedCount = expenses.filter((e) => e.status === "approved").length;
+  const approvedCount = expenses.filter((e) => e.status === "approved" || e.status === "reimbursed").length;
   const rejectedCount = expenses.filter((e) => e.status === "rejected").length;
-  const totalAmount = expenses.reduce((s, e) => s + e.amount, 0);
+  const totalAmount = expenses.reduce((s, e) => s + (e.amount ?? 0), 0);
 
   // ─── Derived: category distribution from live data ───────────
   const categoryDist = React.useMemo(() => {
-    const map = new Map<ExpenseCategory, number>();
-    for (const e of expenses) {
-      map.set(e.category, (map.get(e.category) ?? 0) + e.amount);
+    const map = new Map<string, { name: string; value: number; code: string }>();
+    for (const e of expenses as Expense[]) {
+      const code = e.categoryCode ?? "other";
+      const existing = map.get(code);
+      map.set(code, { name: e.category ?? capitalize(code), value: (existing?.value ?? 0) + (e.amount ?? 0), code });
     }
-    const fills: Record<ExpenseCategory, string> = {
+    const fills: Record<string, string> = {
       travel: "oklch(0.55 0.18 255)",
       meals: "oklch(0.6 0.14 240)",
       equipment: "oklch(0.62 0.15 150)",
@@ -151,11 +136,14 @@ export function ExpensesModule() {
       software: "oklch(0.6 0.14 280)",
       other: "oklch(0.7 0.15 200)",
     };
-    return Array.from(map.entries()).map(([name, value]) => ({ name, value, fill: fills[name] }));
+    return Array.from(map.values()).map((d) => ({ ...d, fill: fills[d.code] ?? fills.other }));
   }, [expenses]);
 
-  // ─── Derived: "My Expenses" subset ───────────────────────────
-  const myClaims = React.useMemo(() => expenses.slice(0, 6), [expenses]);
+  // ─── Derived: "My Expenses" — the signed-in employee's own claims ────
+  const myClaims = React.useMemo(
+    () => (expenses as Expense[]).filter((e) => e.employeeId === user?.employeeId),
+    [expenses, user?.employeeId],
+  );
 
   return (
     <ModuleScaffold>
@@ -166,9 +154,6 @@ export function ExpensesModule() {
         breadcrumbs={[{ label: "Compensation" }, { label: "Expenses" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success("Expense policies opened")}>
-              <FileText className="h-4 w-4" /> Policies
-            </Button>
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("expenses")}>
               <Download className="h-4 w-4" /> Export
             </Button>
@@ -186,43 +171,15 @@ export function ExpensesModule() {
           value={pendingCount}
           icon={Clock}
           tone="warning"
-          change={2}
-          changeLabel="vs last wk"
-          trend={[5, 6, 7, 6, 8, 8]}
           footer={
             <div className="flex items-center justify-between text-[13px]">
               <span className="text-muted-foreground">Awaiting approval</span>
-              <button className="font-medium text-primary hover:underline">Review →</button>
             </div>
           }
         />
-        <StatCard
-          label="Approved (mo)"
-          value={approvedCount}
-          icon={CheckCircle2}
-          tone="success"
-          change={12}
-          changeLabel="vs Mar"
-          trend={[28, 32, 36, 38, 42]}
-        />
-        <StatCard
-          label="Rejected"
-          value={rejectedCount}
-          icon={XCircle}
-          tone="destructive"
-          change={-1}
-          changeLabel="vs last mo"
-          trend={[5, 4, 4, 3, 3]}
-        />
-        <StatCard
-          label="Total this month"
-          value={money(totalAmount)}
-          icon={Wallet}
-          tone="primary"
-          change={6.5}
-          changeLabel="vs Mar"
-          trend={[12840, 14200, 15680, 13420, 17120, 18240]}
-        />
+        <StatCard label="Approved" value={approvedCount} icon={CheckCircle2} tone="success" />
+        <StatCard label="Rejected" value={rejectedCount} icon={XCircle} tone="destructive" />
+        <StatCard label="Total spend" value={money(totalAmount)} icon={Wallet} tone="primary" />
       </div>
 
       <Tabs defaultValue="claims" className="mt-6">
@@ -230,11 +187,11 @@ export function ExpensesModule() {
           <TabsTrigger value="claims">Claims</TabsTrigger>
           <TabsTrigger value="mine">My Expenses</TabsTrigger>
           <TabsTrigger value="reports">Reports</TabsTrigger>
-          <TabsTrigger value="policies">Policies</TabsTrigger>
+          <TabsTrigger value="policies">Categories</TabsTrigger>
         </TabsList>
 
         <TabsContent value="claims" className="space-y-4">
-          <ClaimsTable items={expenses} isLoading={isLoading} />
+          <ClaimsTable items={expenses as Expense[]} isLoading={isLoading} />
         </TabsContent>
 
         <TabsContent value="mine" className="space-y-4">
@@ -246,7 +203,7 @@ export function ExpensesModule() {
         </TabsContent>
 
         <TabsContent value="policies" className="space-y-4">
-          <Policies />
+          <Categories categories={categories} />
         </TabsContent>
       </Tabs>
     </ModuleScaffold>
@@ -276,51 +233,38 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
       width: "minmax(220px, 1fr)",
     },
     {
-      key: "title",
-      header: "Title",
-      sortValue: (r) => r.title ?? "",
+      key: "merchant",
+      header: "Merchant",
+      sortValue: (r) => r.merchant ?? "",
       cell: (r) => (
         <div className="flex flex-col gap-0.5">
-          <span className="truncate text-[13px] font-medium text-foreground">{r.title ?? "—"}</span>
-          <span className="truncate text-[11px] text-muted-foreground max-w-[200px]">{r.description}</span>
+          <span className="truncate text-[13px] font-medium text-foreground">{r.merchant ?? "—"}</span>
+          {r.description && <span className="truncate text-[11px] text-muted-foreground max-w-[200px]">{r.description}</span>}
         </div>
       ),
-      width: "minmax(200px, 1.2fr)",
+      width: "minmax(180px, 1.2fr)",
     },
     {
       key: "category",
       header: "Category",
       sortValue: (r) => r.category,
       cell: (r) => {
-        const Icon = categoryIcon[r.category];
+        const Icon = categoryIcon(r.categoryCode);
         return (
-          <Badge variant={categoryVariant[r.category]}>
-            <Icon className="h-3 w-3" /> {capitalize(r.category)}
+          <Badge variant={categoryVariant(r.categoryCode)}>
+            <Icon className="h-3 w-3" /> {r.category}
           </Badge>
         );
       },
-      width: "140px",
+      width: "150px",
     },
     {
-      key: "totalAmount",
-      header: "Total Amount",
+      key: "amount",
+      header: "Amount",
       align: "right",
-      sortValue: (r) => r.totalAmount ?? r.amount ?? 0,
-      cell: (r) => (
-        <span className="tabular-nums font-semibold text-foreground">
-          {money(r.totalAmount ?? r.amount ?? 0, r.currency ?? "USD")}
-        </span>
-      ),
-      width: "140px",
-    },
-    {
-      key: "currency",
-      header: "Currency",
-      sortValue: (r) => r.currency ?? "USD",
-      cell: (r) => (
-        <Badge variant="secondary" size="sm">{r.currency ?? "USD"}</Badge>
-      ),
-      width: "100px",
+      sortValue: (r) => r.amount,
+      cell: (r) => <span className="tabular-nums font-semibold text-foreground">{money(r.amount ?? 0)}</span>,
+      width: "120px",
     },
     {
       key: "date",
@@ -330,20 +274,11 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
       width: "130px",
     },
     {
-      key: "submittedAt",
-      header: "Submitted",
-      sortValue: (r) => r.submittedAt ?? r.date ?? "",
-      cell: (r) => <span className="tabular-nums text-[13px] text-muted-foreground">{fmtDate(r.submittedAt ?? r.date ?? "")}</span>,
-      width: "130px",
-    },
-    {
-      key: "merchant",
-      header: "Merchant",
-      sortValue: (r) => r.merchant,
-      cell: (r) => (
-        <span className="text-[13px] text-foreground">{r.merchant}</span>
-      ),
-      width: "minmax(140px, 1fr)",
+      key: "project",
+      header: "Project",
+      sortValue: (r) => r.project ?? "",
+      cell: (r) => <span className="text-[13px] text-muted-foreground">{r.project ?? "—"}</span>,
+      width: "minmax(120px, 1fr)",
     },
     {
       key: "hasReceipt",
@@ -353,7 +288,7 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
       cell: (r) =>
         r.hasReceipt ? (
           <span className="inline-flex items-center justify-center rounded-md bg-success/10 px-1.5 py-0.5 text-success">
-            <FileCheck className="h-3.5 w-3.5" />
+            <FileText className="h-3.5 w-3.5" />
           </span>
         ) : (
           <span className="inline-flex items-center justify-center rounded-md bg-muted px-1.5 py-0.5 text-muted-foreground">
@@ -368,35 +303,6 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
       sortValue: (r) => r.status,
       cell: (r) => <Badge variant={statusVariant[r.status] ?? "secondary"} dot>{capitalize(r.status)}</Badge>,
       width: "120px",
-    },
-    {
-      key: "reviewedById",
-      header: "Reviewed By",
-      sortValue: (r) => r.reviewedById ?? "",
-      cell: (r) =>
-        r.reviewedById ? (
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[12px] font-medium text-foreground">{r.reviewedById}</span>
-            {r.reviewedAt && (
-              <span className="text-[11px] tabular-nums text-muted-foreground">{fmtDate(r.reviewedAt)}</span>
-            )}
-          </div>
-        ) : (
-          <span className="text-[12px] text-muted-foreground">— pending —</span>
-        ),
-      width: "150px",
-    },
-    {
-      key: "approver",
-      header: "Approver",
-      sortValue: (r) => r.approver,
-      cell: (r) => (
-        <div className="flex items-center gap-2">
-          <Avatar name={r.approver} size="xs" />
-          <span className="text-[13px] text-foreground">{r.approver}</span>
-        </div>
-      ),
-      width: "150px",
     },
     {
       key: "actions",
@@ -424,7 +330,7 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
                 onClick={() =>
                   openConfirm({
                     title: "Reject this expense claim?",
-                    description: `${r.employeeName} will be notified. Amount: ${money(r.totalAmount ?? r.amount ?? 0, r.currency ?? "USD")}.`,
+                    description: `${r.employeeName} will be notified. Amount: ${money(r.amount ?? 0)}.`,
                     tone: "destructive",
                     confirmLabel: "Reject",
                     onConfirm: () => performStatusChange("expenses", r.id, "rejected"),
@@ -434,6 +340,17 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
                 <X className="h-4 w-4" />
               </Button>
             </>
+          )}
+          {r.status === "approved" && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Mark reimbursed"
+              className="text-primary hover:text-primary hover:bg-primary/10"
+              onClick={() => performStatusChange("expenses", r.id, "reimbursed").then(() => toast.success("Marked reimbursed"))}
+            >
+              <Banknote className="h-4 w-4" />
+            </Button>
           )}
           <EntityRowActions
             entity="expenses"
@@ -445,7 +362,7 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
           />
         </div>
       ),
-      width: "100px",
+      width: "110px",
     },
   ];
 
@@ -523,9 +440,9 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
 /* ------------------------------------------------------------------ */
 
 function MyExpenses({ items, isLoading }: { items: Expense[]; isLoading: boolean }) {
-  const total = items.reduce((s, c) => s + c.amount, 0);
-  const approved = items.filter((c) => c.status === "approved" || c.status === "reimbursed").reduce((s, c) => s + c.amount, 0);
-  const pending = items.filter((c) => c.status === "pending").reduce((s, c) => s + c.amount, 0);
+  const total = items.reduce((s, c) => s + (c.amount ?? 0), 0);
+  const approved = items.filter((c) => c.status === "approved" || c.status === "reimbursed").reduce((s, c) => s + (c.amount ?? 0), 0);
+  const pending = items.filter((c) => c.status === "pending").reduce((s, c) => s + (c.amount ?? 0), 0);
 
   if (isLoading) {
     return (
@@ -556,7 +473,7 @@ function MyExpenses({ items, isLoading }: { items: Expense[]; isLoading: boolean
               <Wallet className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-foreground">My claims · {items.length} this month</p>
+              <p className="text-sm font-semibold text-foreground">My claims · {items.length} total</p>
               <p className="text-[13px] text-muted-foreground">
                 Approved{" "}
                 <span className="tabular-nums font-medium text-success">{money(approved)}</span> · Pending{" "}
@@ -573,7 +490,7 @@ function MyExpenses({ items, isLoading }: { items: Expense[]; isLoading: boolean
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {items.map((c) => {
-          const Icon = categoryIcon[c.category];
+          const Icon = categoryIcon(c.categoryCode);
           return (
             <Card key={c.id} interactive>
               <CardHeader className="flex-row items-start justify-between">
@@ -582,30 +499,20 @@ function MyExpenses({ items, isLoading }: { items: Expense[]; isLoading: boolean
                     <Icon className="h-4 w-4" />
                   </div>
                   <div>
-                    <CardTitle className="text-[14px]">{c.merchant}</CardTitle>
+                    <CardTitle className="text-[14px]">{c.merchant ?? c.category}</CardTitle>
                     <CardDescription className="text-[12px]">{fmtDate(c.date)}</CardDescription>
                   </div>
                 </div>
                 <Badge variant={statusVariant[c.status] ?? "secondary"} dot size="sm">{capitalize(c.status)}</Badge>
               </CardHeader>
               <CardContent className="space-y-3 pt-0">
-                <p className="text-[13px] leading-snug text-muted-foreground">{c.description}</p>
+                {c.description && <p className="text-[13px] leading-snug text-muted-foreground">{c.description}</p>}
 
-                {/* Receipt placeholder */}
-                <div className="relative flex h-24 items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted/40">
+                <div className="relative flex h-20 items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted/40">
                   {c.hasReceipt ? (
-                    <>
-                      <div className="absolute inset-0 bg-[linear-gradient(135deg,var(--muted)_0%,var(--card)_100%)] opacity-60" />
-                      <div className="absolute inset-y-2 left-3 right-3 flex flex-col gap-1.5">
-                        <div className="h-1.5 w-2/3 rounded-full bg-foreground/15" />
-                        <div className="h-1.5 w-1/2 rounded-full bg-foreground/10" />
-                        <div className="mt-2 h-1.5 w-full rounded-full bg-foreground/10" />
-                        <div className="h-1.5 w-3/4 rounded-full bg-foreground/10" />
-                      </div>
-                      <span className="absolute bottom-1.5 right-2 inline-flex items-center gap-1 rounded-md bg-success/10 px-1.5 py-0.5 text-[10px] font-medium text-success">
-                        <FileCheck className="h-3 w-3" /> Receipt
-                      </span>
-                    </>
+                    <span className="inline-flex items-center gap-1 rounded-md bg-success/10 px-2 py-1 text-[11px] font-medium text-success">
+                      <FileText className="h-3.5 w-3.5" /> Receipt attached
+                    </span>
                   ) : (
                     <div className="flex flex-col items-center gap-1 text-muted-foreground">
                       <FileText className="h-5 w-5" />
@@ -615,16 +522,13 @@ function MyExpenses({ items, isLoading }: { items: Expense[]; isLoading: boolean
                 </div>
 
                 <div className="flex items-center justify-between">
-                  <Badge variant={categoryVariant[c.category]} size="sm">{capitalize(c.category)}</Badge>
-                  <span className="tabular-nums text-lg font-semibold text-foreground">{money(c.amount)}</span>
+                  <Badge variant={categoryVariant(c.categoryCode)} size="sm">{c.category}</Badge>
+                  <span className="tabular-nums text-lg font-semibold text-foreground">{money(c.amount ?? 0)}</span>
                 </div>
               </CardContent>
-              <CardFooter className="justify-between">
-                <span className="text-[12px] text-muted-foreground">
-                  Approver · <span className="text-foreground">{c.approver}</span>
-                </span>
-                <Button variant="ghost" size="sm" className="gap-1 text-[13px]" onClick={() => toast.success("Opening claim details...")}>
-                  View <ChevronRight className="h-3.5 w-3.5" />
+              <CardFooter className="justify-end">
+                <Button variant="ghost" size="sm" className="gap-1 text-[13px]" onClick={() => openActionById("create-expense")}>
+                  View details
                 </Button>
               </CardFooter>
             </Card>
@@ -649,7 +553,7 @@ function Reports({ categoryDist }: { categoryDist: { name: string; value: number
       cell: (r) => (
         <div className="flex items-center gap-2.5">
           <span className="h-2.5 w-2.5 rounded-full" style={{ background: r.fill }} />
-          <span className="font-medium text-foreground">{capitalize(r.name)}</span>
+          <span className="font-medium text-foreground">{r.name}</span>
         </div>
       ),
       width: "minmax(180px, 1fr)",
@@ -684,9 +588,13 @@ function Reports({ categoryDist }: { categoryDist: { name: string; value: number
 
   const totalSpend = categoryDist.reduce((s, d) => s + d.value, 0);
 
+  if (categoryDist.length === 0) {
+    return <EmptyState icon={Receipt} title="No spend data yet" description="Submit expense claims to see category breakdowns here." />;
+  }
+
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-      <Card className="lg:col-span-2">
+      <Card className="lg:col-span-3">
         <CardHeader className="flex-row items-start justify-between">
           <div>
             <CardTitle>Spend by Category</CardTitle>
@@ -730,45 +638,6 @@ function Reports({ categoryDist }: { categoryDist: { name: string; value: number
         </CardContent>
       </Card>
 
-      <Card className="lg:col-span-1">
-        <CardHeader>
-          <CardTitle>Six-Month Trend</CardTitle>
-          <CardDescription>Total monthly claim volume</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="h-[180px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={MONTHLY_TREND} margin={{ left: -16, right: 8, top: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="m" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                <Tooltip
-                  cursor={{ fill: "var(--muted)", opacity: 0.4 }}
-                  contentStyle={{
-                    background: "var(--popover)",
-                    border: "1px solid var(--border)",
-                    borderRadius: 12,
-                    fontSize: 13,
-                  }}
-                  formatter={(v: number) => [money(v), "Spend"]}
-                />
-                <Bar dataKey="v" radius={[6, 6, 0, 0]} fill="oklch(0.55 0.18 255)" maxBarSize={36} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-4">
-            <div>
-              <p className="text-[12px] text-muted-foreground">Avg / month</p>
-              <p className="tabular-nums text-lg font-semibold text-foreground">$14.2K</p>
-            </div>
-            <div>
-              <p className="text-[12px] text-muted-foreground">YoY change</p>
-              <p className="tabular-nums text-lg font-semibold text-success">+18%</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
       <div className="lg:col-span-3">
         <DataTable
           columns={breakdownColumns}
@@ -787,17 +656,20 @@ function Reports({ categoryDist }: { categoryDist: { name: string; value: number
 }
 
 /* ------------------------------------------------------------------ */
-/*  Policies                                                            */
+/*  Categories — real ExpenseCategory master data.                     */
+/*  Per-category limits/enforcement are not modeled in this schema —   */
+/*  this tab is informational, listing the categories claims can use.  */
 /* ------------------------------------------------------------------ */
 
-function Policies() {
-  const toneMap: Record<Policy["tone"], string> = {
-    default: "bg-primary/10 text-primary ring-primary/15",
-    success: "bg-success/10 text-success ring-success/20",
-    warning: "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning ring-warning/25",
-    info: "bg-info/10 text-info ring-info/20",
-    destructive: "bg-destructive/10 text-destructive ring-destructive/20",
-  };
+function Categories({ categories }: { categories: ExpenseCategoryOption[] }) {
+  if (categories.length === 0) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+      </div>
+    );
+  }
+
   return (
     <>
       <Card className="border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card">
@@ -807,53 +679,30 @@ function Policies() {
               <FileText className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-foreground">Expense policies & limits</p>
-              <p className="text-[13px] text-muted-foreground">Updated Mar 2026 · Owned by Finance & People Ops</p>
+              <p className="text-sm font-semibold text-foreground">Expense categories</p>
+              <p className="text-[13px] text-muted-foreground">Claims are filed against one of these categories</p>
             </div>
           </div>
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success("Full policy document opened")}>
-            <FileText className="h-4 w-4" /> Full policy doc
-          </Button>
         </CardContent>
       </Card>
 
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {POLICIES.map((p) => (
-          <Card key={p.id} interactive>
-            <CardHeader className="flex-row items-start justify-between">
-              <div className="flex items-center gap-3">
-                <div className={cn("flex h-10 w-10 items-center justify-center rounded-xl ring-1", toneMap[p.tone])}>
-                  <p.icon className="h-5 w-5" />
+        {categories.map((c) => {
+          const Icon = categoryIcon(c.code);
+          return (
+            <Card key={c.id}>
+              <CardHeader className="flex-row items-center gap-3">
+                <div className={`flex h-10 w-10 items-center justify-center rounded-xl ring-1 ${categoryVariant(c.code) === "secondary" ? "bg-secondary text-foreground ring-border" : "bg-primary/10 text-primary ring-primary/15"}`}>
+                  <Icon className="h-5 w-5" />
                 </div>
                 <div>
-                  <CardTitle className="text-[15px]">{p.name}</CardTitle>
-                  <CardDescription className="text-xs">{p.cycle}</CardDescription>
+                  <CardTitle className="text-[15px]">{c.name}</CardTitle>
+                  <CardDescription className="text-xs">{c.isActive ? "Active" : "Inactive"}</CardDescription>
                 </div>
-              </div>
-              <Badge variant="outline">{p.limit}</Badge>
-            </CardHeader>
-            <CardContent className="space-y-3 pt-0">
-              <p className="text-[13px] leading-snug text-muted-foreground">{p.description}</p>
-              <div className="rounded-lg border border-border bg-muted/30 p-3">
-                <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Approvers</p>
-                <div className="mt-2 flex items-center gap-2">
-                  <AvatarGroup names={p.approvers.map((a) => ({ name: a }))} max={3} size="xs" />
-                  <span className="text-[12px] text-muted-foreground">
-                    {p.approvers.join(", ")}
-                  </span>
-                </div>
-              </div>
-            </CardContent>
-            <CardFooter className="justify-between">
-              <Button variant="ghost" size="sm" className="gap-1 text-[13px]" onClick={() => toast.success("Policy editor opened")}>
-                Edit policy <ChevronRight className="h-3.5 w-3.5" />
-              </Button>
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success("Opening claims for this policy...")}>
-                <Eye className="h-4 w-4" /> Claims
-              </Button>
-            </CardFooter>
-          </Card>
-        ))}
+              </CardHeader>
+            </Card>
+          );
+        })}
       </div>
     </>
   );

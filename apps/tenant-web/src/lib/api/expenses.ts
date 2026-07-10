@@ -3,7 +3,7 @@
 // through the generic expenseService (services/crud.ts).
 import { apiRequest, type ApiResponse } from "@/lib/api/client";
 
-export interface ExpenseCategory {
+export interface ExpenseCategoryOption {
   id: string;
   code: string;
   name: string;
@@ -19,8 +19,8 @@ export interface ExpenseAnalytics {
 }
 
 export const expensesApi = {
-  listCategories(): Promise<ApiResponse<ExpenseCategory[]>> {
-    return apiRequest<ExpenseCategory[]>("/api/expenses/categories");
+  listCategories(): Promise<ApiResponse<ExpenseCategoryOption[]>> {
+    return apiRequest<ExpenseCategoryOption[]>("/api/expenses/categories");
   },
 
   analytics(): Promise<ApiResponse<ExpenseAnalytics>> {

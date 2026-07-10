@@ -38,6 +38,7 @@ import type {
   Setting, Session, DashboardPanelConfig, FieldPermission,
   TravelTrip, CorporateCard,
   Skill, EmployeeSkill,
+  BenefitEnrollment, PayrollComponent, SalaryStructure, EmployeeCompensation, TaxScheme,
 } from "@/types";
 
 export type CrudService<T extends BaseEntity> = {
@@ -239,6 +240,11 @@ export const travelTripService = createCrudService<TravelTrip>("travelTrips", "t
 export const corporateCardService = createCrudService<CorporateCard>("corporateCards", "cc");
 export const skillService = createCrudService<Skill>("skills", "sk");
 export const employeeSkillService = createCrudService<EmployeeSkill>("employeeSkills", "es");
+export const benefitEnrollmentService = createCrudService<BenefitEnrollment>("benefitEnrollments", "be");
+export const payrollComponentService = createCrudService<PayrollComponent>("payrollComponents", "pc");
+export const salaryStructureService = createCrudService<SalaryStructure>("salaryStructures", "ss");
+export const employeeCompensationService = createCrudService<EmployeeCompensation>("employeeCompensation", "ec");
+export const taxSchemeService = createCrudService<TaxScheme>("taxSchemes", "ts");
 
 /** Specialized status-update helper (for approve/reject/etc.). */
 export async function updateStatus<T extends BaseEntity>(
