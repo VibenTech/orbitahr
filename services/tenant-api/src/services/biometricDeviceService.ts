@@ -1,164 +1,193 @@
-import type { PrismaClient, BiometricDevice, DeviceStatus } from '@prisma/tenant-client';
-import bcrypt from 'bcryptjs';
+import type { Prisma, PrismaClient, PunchMethod, DeviceStatus } from '@prisma/tenant-client';
 
-export interface RegisterDeviceInput {
+/* ────────────────────────────────────────────────────────────────────
+   Biometric device service — enterprise (workspace-scoped) schema.
+   Device-management CRUD only. The old ZKTeco/iClock protocol layer
+   (raw log parsing, device commands, enrolled-user sync) depended on
+   models that don't exist in this schema (BiometricRawAttendance,
+   BiometricEnrolledUser, DeviceCommand, BiometricDeviceLog) and on
+   physical hardware to integrate against — that's a separate,
+   hardware-integration-shaped piece of work, not part of this port.
+──────────────────────────────────────────────────────────────────── */
+
+const DEVICE_INCLUDE = {
+  office: { select: { id: true, name: true } },
+} satisfies Prisma.BiometricDeviceInclude;
+
+type DeviceWithRelations = Prisma.BiometricDeviceGetPayload<{ include: typeof DEVICE_INCLUDE }>;
+
+export interface BiometricDeviceRow {
+  id: string;
   name: string;
-  serialNumber: string;
-  model?: string;
-  location?: string;
-  commKey?: string;
-  timezone?: number;
+  model: string | null;
+  type: PunchMethod;
+  status: DeviceStatus;
+  ipAddress: string | null;
+  officeId: string | null;
+  officeName: string | null;
+  lastSyncAt: string | null;
+  enrolledCount: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
 }
 
-export interface UpdateDeviceInput {
-  name?: string;
-  location?: string;
+function toRow(d: DeviceWithRelations): BiometricDeviceRow {
+  return {
+    id: d.id,
+    name: d.name,
+    model: d.model,
+    type: d.type,
+    status: d.status,
+    ipAddress: d.ipAddress,
+    officeId: d.officeId,
+    officeName: d.office?.name ?? null,
+    lastSyncAt: d.lastSyncAt?.toISOString() ?? null,
+    enrolledCount: d.enrolledCount,
+    createdAt: d.createdAt.toISOString(),
+    updatedAt: d.updatedAt.toISOString(),
+    deletedAt: d.deletedAt?.toISOString() ?? null,
+  };
+}
+
+const TYPE_VALUES: PunchMethod[] = ['FINGERPRINT', 'FACE', 'RFID', 'PIN', 'OTHER'];
+const STATUS_VALUES: DeviceStatus[] = ['ONLINE', 'OFFLINE', 'MAINTENANCE'];
+
+function normalizeType(input: unknown): PunchMethod {
+  if (typeof input !== 'string') return 'OTHER';
+  const upper = input.trim().toUpperCase();
+  return (TYPE_VALUES as string[]).includes(upper) ? (upper as PunchMethod) : 'OTHER';
+}
+
+function normalizeStatus(input: unknown): DeviceStatus | undefined {
+  if (typeof input !== 'string') return undefined;
+  const upper = input.trim().toUpperCase();
+  return (STATUS_VALUES as string[]).includes(upper) ? (upper as DeviceStatus) : undefined;
+}
+
+export interface CreateDeviceInput {
+  name: string;
   model?: string;
-  commKey?: string;
-  timezone?: number;
-  isActive?: boolean;
+  type?: string;
+  ipAddress?: string;
+  officeId?: string;
+}
+
+export interface SyncLogRow {
+  id: string;
+  deviceId: string | null;
+  deviceName: string;
+  employeeId: string | null;
+  employeeName: string;
+  punchType: string;
+  punchMethod: string | null;
+  punchState: string;
+  punchTime: string;
+  source: string;
 }
 
 export class BiometricDeviceService {
-
-  async listDevices(db: PrismaClient): Promise<BiometricDevice[]> {
-    return db.biometricDevice.findMany({
-      orderBy: { createdAt: 'desc' },
+  async list(workspaceId: string, db: PrismaClient): Promise<BiometricDeviceRow[]> {
+    const rows = await db.biometricDevice.findMany({
+      where: { workspaceId, deletedAt: null },
+      include: DEVICE_INCLUDE,
+      orderBy: { name: 'asc' },
     });
+    return rows.map(toRow);
   }
 
-  async getDevice(id: string, db: PrismaClient): Promise<BiometricDevice | null> {
-    return db.biometricDevice.findUnique({ where: { id } });
+  async getById(id: string, workspaceId: string, db: PrismaClient): Promise<BiometricDeviceRow | null> {
+    const d = await db.biometricDevice.findFirst({ where: { id, workspaceId, deletedAt: null }, include: DEVICE_INCLUDE });
+    return d ? toRow(d) : null;
   }
 
-  async getDeviceBySerial(serialNumber: string, db: PrismaClient): Promise<BiometricDevice | null> {
-    return db.biometricDevice.findUnique({ where: { serialNumber } });
-  }
-
-  async registerDevice(input: RegisterDeviceInput, db: PrismaClient): Promise<BiometricDevice> {
-    const existing = await db.biometricDevice.findUnique({
-      where: { serialNumber: input.serialNumber },
-    });
-    if (existing) {
-      throw new Error(`Device with serial number ${input.serialNumber} is already registered`);
+  async create(input: CreateDeviceInput, workspaceId: string, db: PrismaClient): Promise<BiometricDeviceRow> {
+    if (!input.name?.trim()) throw new Error('Device name is required');
+    let officeId: string | null = null;
+    if (input.officeId) {
+      const office = await db.office.findFirst({ where: { id: input.officeId, workspaceId, deletedAt: null }, select: { id: true } });
+      officeId = office?.id ?? null;
     }
-
-    const commKeyHash = input.commKey ? await bcrypt.hash(input.commKey, 10) : null;
-
-    return db.biometricDevice.create({
+    const device = await db.biometricDevice.create({
       data: {
-        name: input.name,
-        serialNumber: input.serialNumber,
-        model: input.model ?? 'ZKTeco SenseFace 2A',
-        location: input.location ?? null,
-        commKeyHash: commKeyHash ?? '',
-        timezone: input.timezone ?? 8,
+        workspaceId,
+        name: input.name.trim(),
+        model: input.model,
+        type: normalizeType(input.type),
+        ipAddress: input.ipAddress,
+        officeId,
         status: 'OFFLINE',
       },
+      include: DEVICE_INCLUDE,
     });
+    return toRow(device);
   }
 
-  async updateDevice(id: string, input: UpdateDeviceInput, db: PrismaClient): Promise<BiometricDevice> {
-    const device = await db.biometricDevice.findUnique({ where: { id } });
-    if (!device) throw new Error('Device not found');
+  async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<BiometricDeviceRow> {
+    const existing = await db.biometricDevice.findFirst({ where: { id, workspaceId }, select: { id: true } });
+    if (!existing) throw new Error('Device not found');
 
-    const data: Partial<BiometricDevice> & { commKeyHash?: string } = {
-      ...(input.name !== undefined && { name: input.name }),
-      ...(input.location !== undefined && { location: input.location }),
-      ...(input.model !== undefined && { model: input.model }),
-      ...(input.timezone !== undefined && { timezone: input.timezone }),
-      ...(input.isActive !== undefined && { isActive: input.isActive }),
-    };
-
-    if (input.commKey) {
-      data.commKeyHash = await bcrypt.hash(input.commKey, 10);
+    const data: Prisma.BiometricDeviceUpdateInput = {};
+    if (typeof patch.name === 'string' && patch.name.trim()) data.name = patch.name.trim();
+    if (patch.model !== undefined) data.model = patch.model as string | null;
+    if (patch.type !== undefined) data.type = normalizeType(patch.type);
+    if (patch.ipAddress !== undefined) data.ipAddress = patch.ipAddress as string | null;
+    const status = normalizeStatus(patch.status);
+    if (status) data.status = status;
+    if (patch.officeId !== undefined) {
+      if (patch.officeId) {
+        const office = await db.office.findFirst({ where: { id: patch.officeId as string, workspaceId, deletedAt: null }, select: { id: true } });
+        data.office = office ? { connect: { id: office.id } } : { disconnect: true };
+      } else {
+        data.office = { disconnect: true };
+      }
     }
+    if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null;
+    if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date();
 
-    return db.biometricDevice.update({ where: { id }, data });
+    const device = await db.biometricDevice.update({ where: { id }, data, include: DEVICE_INCLUDE });
+    return toRow(device);
   }
 
-  async deleteDevice(id: string, db: PrismaClient): Promise<void> {
-    const device = await db.biometricDevice.findUnique({ where: { id } });
-    if (!device) throw new Error('Device not found');
-    await db.biometricDevice.delete({ where: { id } });
+  async softDelete(id: string, workspaceId: string, db: PrismaClient): Promise<void> {
+    const existing = await db.biometricDevice.findFirst({ where: { id, workspaceId, deletedAt: null }, select: { id: true } });
+    if (!existing) throw new Error('Device not found');
+    await db.biometricDevice.update({ where: { id }, data: { deletedAt: new Date() } });
   }
 
-  /** Called by the heartbeat handler — marks device ONLINE and refreshes lastSeen/IP. */
-  async heartbeat(
-    id: string,
-    ipAddress: string,
-    db: PrismaClient,
-    extra?: { firmware?: string; pushVersion?: string },
-  ): Promise<void> {
-    await db.biometricDevice.update({
-      where: { id },
-      data: {
-        lastSeen: new Date(),
-        ipAddress,
-        status: 'ONLINE',
-        ...(extra?.firmware && { firmware: extra.firmware }),
-        ...(extra?.pushVersion && { pushVersion: extra.pushVersion }),
+  async bulkAction(ids: string[], action: 'delete' | 'archive' | 'restore', workspaceId: string, db: PrismaClient): Promise<number> {
+    if (action === 'restore') {
+      const res = await db.biometricDevice.updateMany({ where: { id: { in: ids }, workspaceId }, data: { deletedAt: null } });
+      return res.count;
+    }
+    const res = await db.biometricDevice.updateMany({ where: { id: { in: ids }, workspaceId, deletedAt: null }, data: { deletedAt: new Date() } });
+    return res.count;
+  }
+
+  /** Recent punch events — the closest real analog to a "device sync log". */
+  async recentSyncLogs(workspaceId: string, limit: number, db: PrismaClient): Promise<SyncLogRow[]> {
+    const rows = await db.punchEvent.findMany({
+      where: { workspaceId, source: 'BIOMETRIC' },
+      include: {
+        device: { select: { id: true, name: true } },
+        employee: { select: { id: true, firstName: true, lastName: true } },
       },
-    });
-  }
-
-  /**
-   * Mark devices as OFFLINE if they haven't sent a heartbeat in the given
-   * threshold (default 5 minutes). Called by a background cron job.
-   */
-  async markStaleDevicesOffline(thresholdMs: number = 5 * 60 * 1000, db: PrismaClient): Promise<void> {
-    const cutoff = new Date(Date.now() - thresholdMs);
-    await db.biometricDevice.updateMany({
-      where: {
-        status: 'ONLINE',
-        lastSeen: { lt: cutoff },
-      },
-      data: { status: 'OFFLINE' },
-    });
-  }
-
-  /** Paginated device request logs. */
-  async getDeviceLogs(
-    deviceId: string,
-    page: number,
-    limit: number,
-    db: PrismaClient,
-  ) {
-    const skip = (page - 1) * limit;
-    const [data, total] = await Promise.all([
-      db.biometricDeviceLog.findMany({
-        where: { deviceId },
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take: limit,
-      }),
-      db.biometricDeviceLog.count({ where: { deviceId } }),
-    ]);
-    return {
-      data,
-      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
-    };
-  }
-
-  /** Recent logs across all devices (for live console feed). */
-  async getRecentLogs(
-    limit: number,
-    db: PrismaClient,
-    deviceId?: string,
-  ) {
-    return db.biometricDeviceLog.findMany({
-      where: deviceId ? { deviceId } : {},
-      orderBy: { createdAt: 'desc' },
+      orderBy: { punchTime: 'desc' },
       take: limit,
-      include: { device: { select: { name: true, serialNumber: true } } },
     });
-  }
-
-  /** Online devices list — lastSeen within 5 min. */
-  async getOnlineDevices(db: PrismaClient): Promise<BiometricDevice[]> {
-    return db.biometricDevice.findMany({
-      where: { status: 'ONLINE', isActive: true },
-      orderBy: { lastSeen: 'desc' },
-    });
+    return rows.map((r) => ({
+      id: r.id,
+      deviceId: r.deviceId,
+      deviceName: r.device?.name ?? 'Unknown device',
+      employeeId: r.employeeId,
+      employeeName: r.employee ? `${r.employee.firstName} ${r.employee.lastName}`.trim() : 'Unmatched',
+      punchType: r.punchType,
+      punchMethod: r.punchMethod,
+      punchState: r.punchState,
+      punchTime: r.punchTime.toISOString(),
+      source: r.source,
+    }));
   }
 }
+
+export const biometricDeviceService = new BiometricDeviceService();

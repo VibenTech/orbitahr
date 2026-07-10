@@ -17,6 +17,7 @@ export interface SalaryRevisionRow {
   id: string;
   employeeId: string;
   employeeName: string;
+  /** Major currency units (e.g. dollars). */
   salary: number;
   currency: string | null;
   effectiveDate: string;
@@ -32,7 +33,7 @@ function toRow(r: RevisionWithRelations): SalaryRevisionRow {
     id: r.id,
     employeeId: r.employeeId,
     employeeName: `${r.employee.firstName} ${r.employee.lastName}`.trim(),
-    salary: r.salary,
+    salary: r.salary / 100,
     currency: r.currency?.code ?? null,
     effectiveDate: r.effectiveDate.toISOString(),
     reason: r.reason,
@@ -45,6 +46,7 @@ function toRow(r: RevisionWithRelations): SalaryRevisionRow {
 
 export interface CreateRevisionInput {
   employeeId: string;
+  /** Major currency units (e.g. dollars) — converted to cents for storage. */
   salary: number;
   currencyId?: string;
   effectiveDate?: string;
@@ -70,6 +72,8 @@ export class SalaryRevisionService {
     const employee = await db.employee.findFirst({ where: { id: input.employeeId, workspaceId }, select: { id: true } });
     if (!employee) throw new Error('Employee not found in this workspace');
 
+    const newSalaryCents = Math.round(input.salary * 100);
+
     // changePercent is computed against the employee's most recent revision, if any.
     const previous = await db.salaryRevision.findFirst({
       where: { employeeId: input.employeeId, workspaceId, deletedAt: null },
@@ -77,14 +81,14 @@ export class SalaryRevisionService {
       select: { salary: true },
     });
     const changePercent = previous && previous.salary > 0
-      ? Math.round(((input.salary - previous.salary) / previous.salary) * 10000) / 100
+      ? Math.round(((newSalaryCents - previous.salary) / previous.salary) * 10000) / 100
       : null;
 
     const revision = await db.salaryRevision.create({
       data: {
         workspaceId,
         employeeId: input.employeeId,
-        salary: Math.round(input.salary),
+        salary: newSalaryCents,
         currencyId: input.currencyId,
         effectiveDate: input.effectiveDate ? new Date(input.effectiveDate) : new Date(),
         reason: input.reason,

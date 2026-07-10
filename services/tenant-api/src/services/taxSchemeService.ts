@@ -8,6 +8,9 @@ import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 const SCHEME_INCLUDE = { brackets: { orderBy: { lowerBound: 'asc' as const } } } satisfies Prisma.TaxSchemeInclude;
 type SchemeWithBrackets = Prisma.TaxSchemeGetPayload<{ include: typeof SCHEME_INCLUDE }>;
 
+/** Bracket fields are cents internally (matches the payroll engine's math);
+ *  API request/response bodies use major currency units (e.g. dollars) — see
+ *  toRow()/create()/setBrackets() for the conversion boundary. */
 export interface TaxBracketRow {
   id: string;
   lowerBound: number;
@@ -41,10 +44,10 @@ function toRow(s: SchemeWithBrackets): TaxSchemeRow {
     effectiveTo: s.effectiveTo?.toISOString() ?? null,
     brackets: s.brackets.map((b) => ({
       id: b.id,
-      lowerBound: b.lowerBound,
-      upperBound: b.upperBound,
+      lowerBound: b.lowerBound / 100,
+      upperBound: b.upperBound != null ? b.upperBound / 100 : null,
       ratePercent: Number(b.ratePercent),
-      exemption: b.exemption,
+      exemption: b.exemption / 100,
     })),
     createdAt: s.createdAt.toISOString(),
     updatedAt: s.updatedAt.toISOString(),
@@ -52,6 +55,8 @@ function toRow(s: SchemeWithBrackets): TaxSchemeRow {
   };
 }
 
+/** Bounds/exemption are major currency units (e.g. dollars) — converted to
+ *  cents for storage. */
 export interface BracketInput {
   lowerBound: number;
   upperBound?: number | null;
@@ -91,10 +96,10 @@ export class TaxSchemeService {
         description: input.description,
         brackets: input.brackets?.length
           ? { create: input.brackets.map((b) => ({
-              lowerBound: Math.round(b.lowerBound),
-              upperBound: b.upperBound != null ? Math.round(b.upperBound) : null,
+              lowerBound: Math.round(b.lowerBound * 100),
+              upperBound: b.upperBound != null ? Math.round(b.upperBound * 100) : null,
               ratePercent: b.ratePercent,
-              exemption: b.exemption !== undefined ? Math.round(b.exemption) : 0,
+              exemption: b.exemption !== undefined ? Math.round(b.exemption * 100) : 0,
             })) }
           : undefined,
       },
@@ -138,10 +143,10 @@ export class TaxSchemeService {
       db.taxBracket.createMany({
         data: brackets.map((b) => ({
           schemeId,
-          lowerBound: Math.round(b.lowerBound),
-          upperBound: b.upperBound != null ? Math.round(b.upperBound) : null,
+          lowerBound: Math.round(b.lowerBound * 100),
+          upperBound: b.upperBound != null ? Math.round(b.upperBound * 100) : null,
           ratePercent: b.ratePercent,
-          exemption: b.exemption !== undefined ? Math.round(b.exemption) : 0,
+          exemption: b.exemption !== undefined ? Math.round(b.exemption * 100) : 0,
         })),
       }),
     ]);

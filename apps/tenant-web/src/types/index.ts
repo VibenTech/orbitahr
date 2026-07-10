@@ -42,7 +42,7 @@ export type DisciplinaryStatus = "ACTIVE" | "RESOLVED" | "APPEALED" | "WITHDRAWN
 export type OnboardingStatus = "PENDING" | "IN_PROGRESS" | "COMPLETED";
 export type OffboardingStatus = "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
 export type OffboardingReason = "RESIGNATION" | "TERMINATION" | "CONTRACT_END" | "RETIREMENT";
-export type DeviceStatus = "ONLINE" | "OFFLINE" | "SYNCING";
+export type DeviceStatus = "ONLINE" | "OFFLINE" | "MAINTENANCE";
 export type CommandStatus = "PENDING" | "SENT" | "ACKNOWLEDGED" | "FAILED";
 export type BadgeType = "ABOVE_AND_BEYOND" | "GREAT_IDEA" | "TEAM_PLAYER" | "GOAL_CRUSHER" | "HELPING_HAND";
 export type SuccessionReadiness = "READY_NOW" | "READY_WITHIN_1_YEAR" | "READY_WITHIN_2_YEARS" | "DEVELOPING";
@@ -202,17 +202,14 @@ export type PublicHoliday = BaseEntity & {
 
 export type BiometricDevice = BaseEntity & {
   name: string;
-  serialNumber: string;
-  model: string;
-  location?: string;
-  commKeyHash: string;
-  ipAddress?: string;
-  firmware?: string;
-  pushVersion?: string;
-  timezone: number;
-  lastSeen?: string;
+  model: string | null;
+  type: string;
   status: DeviceStatus;
-  isActive: boolean;
+  ipAddress: string | null;
+  officeId: string | null;
+  officeName: string | null;
+  lastSyncAt: string | null;
+  enrolledCount: number;
 };
 
 export type BiometricRawAttendance = BaseEntity & {

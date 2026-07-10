@@ -114,32 +114,6 @@ const SOURCE_LABEL: Record<AttendanceSource, string> = {
  * Static reference data (chart series, not Attendance records)
  * -------------------------------------------------------------------------- */
 
-const WEEKLY_ATTENDANCE = [
-  { d: "Mon", present: 118, late: 4, leave: 3 },
-  { d: "Tue", present: 116, late: 5, leave: 4 },
-  { d: "Wed", present: 120, late: 2, leave: 3 },
-  { d: "Thu", present: 117, late: 6, leave: 2 },
-  { d: "Fri", present: 112, late: 8, leave: 5 },
-  { d: "Sat", present: 28, late: 1, leave: 0 },
-  { d: "Sun", present: 12, late: 0, leave: 0 },
-];
-
-const BREAKDOWN = [
-  { name: "Present", value: 116, fill: "oklch(0.62 0.15 150)" },
-  { name: "Late", value: 5, fill: "oklch(0.74 0.16 75)" },
-  { name: "On leave", value: 4, fill: "oklch(0.6 0.14 240)" },
-  { name: "Absent", value: 0, fill: "oklch(0.58 0.21 27)" },
-];
-
-const REPORT_DEPT_DATA = [
-  { name: "Engineering", onTime: 60, late: 4, absent: 2 },
-  { name: "Sales", onTime: 22, late: 2, absent: 1 },
-  { name: "Design", onTime: 11, late: 1, absent: 0 },
-  { name: "Operations", onTime: 20, late: 1, absent: 1 },
-  { name: "People", onTime: 8, late: 0, absent: 0 },
-  { name: "Finance", onTime: 14, late: 1, absent: 0 },
-];
-
 const tooltipStyle = {
   background: "var(--popover)",
   border: "1px solid var(--border)",
@@ -169,11 +143,69 @@ export function AttendanceModule() {
   const displayName = (userId: string) => nameMap.get(userId)?.name ?? `Employee ${userId.slice(-4).toUpperCase()}`;
   const displayDept = (userId: string) => nameMap.get(userId)?.department ?? "—";
 
-  // ─── KPI stats (computed from live data) ────────────────────
-  const presentCount = attendance.filter((a) => a.status === "PRESENT").length;
-  const lateCount = attendance.filter((a) => a.status === "LATE" || a.isLate).length;
-  const onLeaveCount = attendance.filter((a) => a.status === "ON_LEAVE").length;
-  const absentCount = attendance.filter((a) => a.status === "ABSENT").length;
+  // ─── Today's rows (KPIs + radial + breakdown are all "today" scoped) ────
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayRows = React.useMemo(() => attendance.filter((a) => a.date.slice(0, 10) === todayKey), [attendance, todayKey]);
+
+  // ─── KPI stats (computed from live data, today only) ────────────────
+  const presentCount = todayRows.filter((a) => a.status === "PRESENT").length;
+  const lateCount = todayRows.filter((a) => a.status === "LATE" || a.isLate).length;
+  const onLeaveCount = todayRows.filter((a) => a.status === "ON_LEAVE").length;
+  const absentCount = todayRows.filter((a) => a.status === "ABSENT").length;
+  const onTimePct = todayRows.length > 0 ? Math.round(((presentCount + lateCount) / todayRows.length) * 1000) / 10 : 0;
+
+  const breakdown = [
+    { name: "Present", value: presentCount, fill: "oklch(0.62 0.15 150)" },
+    { name: "Late", value: lateCount, fill: "oklch(0.74 0.16 75)" },
+    { name: "On leave", value: onLeaveCount, fill: "oklch(0.6 0.14 240)" },
+    { name: "Absent", value: absentCount, fill: "oklch(0.58 0.21 27)" },
+  ];
+
+  // ─── Last 7 days present/late/on-leave/absent trend (from the fetched history) ──
+  const weeklyAttendance = React.useMemo(() => {
+    const days: { d: string; key: string; present: number; late: number; leave: number; absent: number }[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const dt = new Date();
+      dt.setDate(dt.getDate() - i);
+      days.push({ d: dt.toLocaleDateString("en-US", { weekday: "short" }), key: dt.toISOString().slice(0, 10), present: 0, late: 0, leave: 0, absent: 0 });
+    }
+    const byKey = new Map(days.map((d) => [d.key, d]));
+    for (const a of attendance) {
+      const bucket = byKey.get(a.date.slice(0, 10));
+      if (!bucket) continue;
+      if (a.status === "PRESENT") bucket.present += 1;
+      else if (a.status === "LATE") bucket.late += 1;
+      else if (a.status === "ON_LEAVE") bucket.leave += 1;
+      else if (a.status === "ABSENT") bucket.absent += 1;
+    }
+    return days;
+  }, [attendance]);
+
+  // Simple day-over-day deltas (today vs yesterday) for the KPI cards.
+  const dayOverDay = (key: "present" | "late" | "leave" | "absent"): number => {
+    const n = weeklyAttendance.length;
+    if (n < 2) return 0;
+    const today = weeklyAttendance[n - 1]![key];
+    const yesterday = weeklyAttendance[n - 2]![key];
+    return today - yesterday;
+  };
+
+  // ─── This week's attendance by department (on-time / late / absent) ─────
+  const reportDeptData = React.useMemo(() => {
+    const weekAgo = new Date();
+    weekAgo.setDate(weekAgo.getDate() - 6);
+    weekAgo.setHours(0, 0, 0, 0);
+    const byDept = new Map<string, { name: string; onTime: number; late: number; absent: number }>();
+    for (const a of attendance) {
+      if (new Date(a.date) < weekAgo) continue;
+      const row = byDept.get(a.department) ?? { name: a.department, onTime: 0, late: 0, absent: 0 };
+      if (a.status === "PRESENT") row.onTime += 1;
+      else if (a.status === "LATE") row.late += 1;
+      else if (a.status === "ABSENT") row.absent += 1;
+      byDept.set(a.department, row);
+    }
+    return Array.from(byDept.values()).sort((a, b) => (b.onTime + b.late + b.absent) - (a.onTime + a.late + a.absent));
+  }, [attendance]);
 
   return (
     <ModuleScaffold>
@@ -202,29 +234,29 @@ export function AttendanceModule() {
         <StatCard
           label="Present Today"
           value={isLoading ? "—" : presentCount}
-          change={1.2}
+          change={dayOverDay("present")}
           changeLabel="vs yesterday"
           icon={UserCheck}
           tone="success"
-          trend={[110, 114, 112, 116, 115, 118, 116]}
+          trend={weeklyAttendance.map((d) => d.present)}
         />
         <StatCard
           label="Late Arrivals"
           value={isLoading ? "—" : lateCount}
-          change={-8}
-          changeLabel="vs avg Tue"
+          change={dayOverDay("late")}
+          changeLabel="vs yesterday"
           icon={Timer}
           tone="warning"
-          trend={[7, 6, 8, 5, 6, 5, 5]}
+          trend={weeklyAttendance.map((d) => d.late)}
         />
         <StatCard
           label="On Leave"
           value={isLoading ? "—" : onLeaveCount}
-          change={0}
-          changeLabel="approved"
+          change={dayOverDay("leave")}
+          changeLabel="vs yesterday"
           icon={Plane}
           tone="info"
-          trend={[3, 4, 3, 4, 4, 3, 4]}
+          trend={weeklyAttendance.map((d) => d.leave)}
         />
         <StatCard
           label="Absent"
@@ -256,7 +288,7 @@ export function AttendanceModule() {
             <Card>
               <CardHeader>
                 <CardTitle>Attendance Rate</CardTitle>
-                <CardDescription>Live snapshot · {attendance.length} scheduled</CardDescription>
+                <CardDescription>Live snapshot · {todayRows.length} scheduled</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="relative mx-auto h-[180px] w-[180px]">
@@ -264,7 +296,7 @@ export function AttendanceModule() {
                     <RadialBarChart
                       innerRadius="64%"
                       outerRadius="100%"
-                      data={[{ value: 92.8, fill: "oklch(0.62 0.15 150)" }]}
+                      data={[{ value: onTimePct, fill: "oklch(0.62 0.15 150)" }]}
                       startAngle={90}
                       endAngle={-270}
                     >
@@ -273,12 +305,12 @@ export function AttendanceModule() {
                     </RadialBarChart>
                   </ResponsiveContainer>
                   <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-3xl font-semibold tabular-nums text-foreground">92.8%</span>
+                    <span className="text-3xl font-semibold tabular-nums text-foreground">{onTimePct}%</span>
                     <span className="text-[11px] text-muted-foreground">present & on time</span>
                   </div>
                 </div>
                 <div className="mt-5 grid grid-cols-2 gap-3">
-                  {BREAKDOWN.map((b) => (
+                  {breakdown.map((b) => (
                     <div key={b.name} className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2">
                       <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
                         <span className="h-2.5 w-2.5 rounded-full" style={{ background: b.fill }} />
@@ -307,7 +339,7 @@ export function AttendanceModule() {
               <CardContent>
                 <div className="h-[260px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={WEEKLY_ATTENDANCE} margin={{ left: -20, right: 8, top: 8 }}>
+                    <AreaChart data={weeklyAttendance} margin={{ left: -20, right: 8, top: 8 }}>
                       <defs>
                         <linearGradient id="presentGrad" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="0%" stopColor="oklch(0.62 0.15 150)" stopOpacity={0.3} />
@@ -424,7 +456,7 @@ export function AttendanceModule() {
               <CardContent>
                 <div className="h-[280px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={REPORT_DEPT_DATA} margin={{ left: -20, right: 8, top: 8 }}>
+                    <BarChart data={reportDeptData} margin={{ left: -20, right: 8, top: 8 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                       <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
                       <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />

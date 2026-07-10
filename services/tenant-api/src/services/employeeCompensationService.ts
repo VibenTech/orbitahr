@@ -48,7 +48,7 @@ function toRow(c: CompensationWithRelations): EmployeeCompensationRow {
     departmentId: c.employee.departmentId,
     structureId: c.structureId,
     structureName: c.structure?.name ?? null,
-    baseSalary: c.baseSalary,
+    baseSalary: c.baseSalary / 100,
     payFrequency: c.payFrequency,
     currencyId: c.currencyId,
     currency: c.currency?.code ?? null,
@@ -59,7 +59,7 @@ function toRow(c: CompensationWithRelations): EmployeeCompensationRow {
       id: o.id,
       componentId: o.componentId,
       componentName: o.component.name,
-      amount: o.amount,
+      amount: o.amount !== null ? o.amount / 100 : null,
       percentOfBase: o.percentOfBase !== null ? Number(o.percentOfBase) : null,
     })),
     createdAt: c.createdAt.toISOString(),
@@ -70,6 +70,7 @@ function toRow(c: CompensationWithRelations): EmployeeCompensationRow {
 export interface CreateCompensationInput {
   employeeId: string;
   structureId?: string;
+  /** Major currency units (e.g. dollars) — converted to cents for storage. */
   baseSalary: number;
   payFrequency?: string;
   currencyId?: string;
@@ -123,7 +124,7 @@ export class EmployeeCompensationService {
           workspaceId,
           employeeId: input.employeeId,
           structureId: input.structureId,
-          baseSalary: Math.round(input.baseSalary),
+          baseSalary: Math.round(input.baseSalary * 100),
           payFrequency: (input.payFrequency as Prisma.EmployeeCompensationCreateInput['payFrequency']) ?? 'MONTHLY',
           currencyId: input.currencyId,
           effectiveFrom,
@@ -144,7 +145,7 @@ export class EmployeeCompensationService {
     if (typeof patch.structureId === 'string' || patch.structureId === null) {
       data.structure = patch.structureId ? { connect: { id: patch.structureId as string } } : { disconnect: true };
     }
-    if (patch.baseSalary !== undefined) data.baseSalary = Math.round(Number(patch.baseSalary));
+    if (patch.baseSalary !== undefined) data.baseSalary = Math.round(Number(patch.baseSalary) * 100);
     if (typeof patch.payFrequency === 'string') data.payFrequency = patch.payFrequency as Prisma.EmployeeCompensationUpdateInput['payFrequency'];
     if (typeof patch.currencyId === 'string' || patch.currencyId === null) {
       data.currency = patch.currencyId ? { connect: { id: patch.currencyId as string } } : { disconnect: true };
@@ -171,7 +172,7 @@ export class EmployeeCompensationService {
         data: overrides.map((o) => ({
           compensationId,
           componentId: o.componentId,
-          amount: o.amount !== undefined ? Math.round(o.amount) : undefined,
+          amount: o.amount !== undefined ? Math.round(o.amount * 100) : undefined,
           percentOfBase: o.percentOfBase,
           note: o.note,
         })),

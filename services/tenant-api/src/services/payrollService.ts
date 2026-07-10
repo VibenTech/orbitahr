@@ -203,7 +203,11 @@ export class PayrollService {
 
       let resolvedAmount = 0;
       if (calcType === 'FIXED') {
-        resolvedAmount = amount ?? 0;
+        // The "basic" pay head represents the employee's contracted base pay
+        // itself — if no explicit amount is configured anywhere (override /
+        // structure component / component default), it mirrors baseSalary
+        // 1:1 rather than resolving to zero.
+        resolvedAmount = amount ?? (sc.component.code === 'basic' ? compensation.baseSalary : 0);
       } else if (calcType === 'PERCENT_OF_BASE') {
         resolvedAmount = Math.round(compensation.baseSalary * ((percent ?? 0) / 100));
       } else if (calcType === 'PROGRESSIVE') {

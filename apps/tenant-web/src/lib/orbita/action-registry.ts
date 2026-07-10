@@ -775,17 +775,16 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     submitLabel: "Add device",
     fields: [
       { name: "name", label: "Device name", type: "text", placeholder: "Front Door Scanner", required: true },
-      { name: "location", label: "Location", type: "text", placeholder: "HQ Lobby", required: true },
       { name: "model", label: "Model", type: "text", placeholder: "ZKTeco MB460" },
       { name: "type", label: "Device type", type: "select", options: [
-        { label: "Fingerprint", value: "fingerprint" },
-        { label: "Face recognition", value: "face" },
-        { label: "RFID card", value: "rfid" },
-        { label: "PIN pad", value: "pin" },
+        { label: "Fingerprint", value: "FINGERPRINT" },
+        { label: "Face recognition", value: "FACE" },
+        { label: "RFID card", value: "RFID" },
+        { label: "PIN pad", value: "PIN" },
       ], required: true },
       { name: "ipAddress", label: "IP address", type: "text", placeholder: "192.168.1.100" },
     ],
-    onSubmit: (v) => `Device "${v.name}" registered at ${v.location}. Ready to sync.`,
+    onSubmit: (v) => `Device "${v.name}" registered. Ready to sync.`,
   },
 
   "create-benefit-plan": {
