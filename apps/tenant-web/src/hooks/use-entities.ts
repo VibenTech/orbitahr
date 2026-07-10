@@ -12,7 +12,7 @@ import {
   successionService, workforceService, recognitionService, leaveEncashmentService,
   channelService,
   userService, departmentService, positionService, roleService, legalEntityService, currencyService,
-  attendanceService, attendanceRulesService, workShiftService, scheduleAssignmentService, publicHolidayService,
+  attendanceService, attendanceRulesService, scheduleAssignmentService, publicHolidayService,
   biometricRawAttendanceService, biometricEnrolledUserService, deviceCommandService,
   leaveTypeService, employeeLeaveBalanceService, leaveApprovalDelegationService,
   salaryRevisionService, salaryAllowanceService,
@@ -126,7 +126,7 @@ export function useRoles(filters?: Record<string, unknown>) { return useCrud("ro
 export function useLegalEntities(filters?: Record<string, unknown>) { return useCrud("legalEntities", legalEntityService, { filters }); }
 export function useCurrencies(filters?: Record<string, unknown>) { return useCrud("currencies", currencyService, { filters }); }
 export function useAttendance(filters?: Record<string, unknown>) { return useCrud("attendance", attendanceService, { filters }); }
-export function useWorkShifts(filters?: Record<string, unknown>) { return useCrud("workShifts", workShiftService, { filters }); }
+export function useScheduleAssignments(filters?: Record<string, unknown>) { return useCrud("scheduleAssignments", scheduleAssignmentService, { filters }); }
 export function usePublicHolidays(filters?: Record<string, unknown>) { return useCrud("publicHolidays", publicHolidayService, { filters }); }
 export function useLeaveTypes(filters?: Record<string, unknown>) { return useCrud("leaveTypes", leaveTypeService, { filters }); }
 export function useEmployeeLeaveBalances(filters?: Record<string, unknown>) { return useCrud("employeeLeaveBalances", employeeLeaveBalanceService, { filters }); }

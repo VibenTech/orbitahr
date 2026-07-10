@@ -96,6 +96,16 @@ function parseHHMM(hhmm: string): number {
   return (h ?? 0) * 60 + (m ?? 0);
 }
 
+/** Accepts a bare "HH:mm" (combined onto `date`) or a full ISO datetime string. */
+function resolveDateTime(date: Date, value: string): Date {
+  const hhmm = /^\d{1,2}:\d{2}$/.exec(value.trim());
+  if (hhmm) {
+    const minutes = parseHHMM(value.trim());
+    return new Date(date.getTime() + minutes * 60_000);
+  }
+  return new Date(value);
+}
+
 async function getActivePolicy(workspaceId: string, db: PrismaClient) {
   const specific = await db.attendancePolicy.findFirst({ where: { workspaceId, isActive: true, deletedAt: null } });
   if (specific) return specific;
@@ -213,8 +223,8 @@ export class AttendanceService {
     if (!employee) throw new Error('Employee not found');
 
     const date = startOfUtcDay(input.date ?? new Date());
-    const checkIn = input.checkIn ? new Date(input.checkIn) : undefined;
-    const checkOut = input.checkOut ? new Date(input.checkOut) : undefined;
+    const checkIn = input.checkIn ? resolveDateTime(date, input.checkIn) : undefined;
+    const checkOut = input.checkOut ? resolveDateTime(date, input.checkOut) : undefined;
     const totalHours = checkIn && checkOut ? Math.max(0, (checkOut.getTime() - checkIn.getTime()) / 3_600_000) : 0;
 
     const attendance = await db.attendance.upsert({
@@ -257,7 +267,7 @@ export class AttendanceService {
    * PENDING) updates `approvalStatus`; anything else updates `status`.
    */
   async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<AttendanceRow> {
-    const existing = await db.attendance.findFirst({ where: { id, workspaceId }, select: { id: true, checkIn: true } });
+    const existing = await db.attendance.findFirst({ where: { id, workspaceId }, select: { id: true, date: true, checkIn: true } });
     if (!existing) throw new Error('Attendance record not found');
 
     const data: Prisma.AttendanceUpdateInput = {};
@@ -282,11 +292,11 @@ export class AttendanceService {
     let checkIn: Date | undefined;
     let checkOut: Date | undefined;
     if (typeof patch.checkIn === 'string') {
-      checkIn = new Date(patch.checkIn);
+      checkIn = resolveDateTime(existing.date, patch.checkIn);
       data.checkIn = checkIn;
     }
     if (typeof patch.checkOut === 'string') {
-      checkOut = new Date(patch.checkOut);
+      checkOut = resolveDateTime(existing.date, patch.checkOut);
       data.checkOut = checkOut;
     }
     if (checkIn || checkOut) {

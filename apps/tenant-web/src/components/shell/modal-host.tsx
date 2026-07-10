@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import type { FieldDef } from "@/components/shared/form-field";
 import { useCrud } from "@/hooks/use-crud";
-import { departmentService, positionService, employeeService, currencyService } from "@/services/crud";
+import { departmentService, positionService, employeeService, currencyService, leaveTypeService, scheduleService } from "@/services/crud";
 
 const NONE_OPTION = { label: "— None —", value: "__none__" };
 
@@ -52,19 +52,24 @@ export function ModalHost() {
   const { items: departments } = useCrud("departments", departmentService, { enabled: wants("departments") });
   const { items: positions } = useCrud("positions", positionService, { enabled: wants("positions") });
   const { items: currencies } = useCrud("currencies", currencyService, { enabled: wants("currencies") });
-  const { items: managerCandidates } = useCrud("employees", employeeService, { enabled: wants("managers") });
+  const { items: employeeCandidates } = useCrud("employees", employeeService, { enabled: wants("managers") || wants("employees") });
+  const { items: leaveTypeCandidates } = useCrud("leaveTypes", leaveTypeService, { enabled: wants("leaveTypes") });
+  const { items: scheduleCandidates } = useCrud("schedules", scheduleService, { enabled: wants("schedules") });
 
   const liveOptions = React.useMemo(() => {
-    const managers = (managerCandidates as any[])
+    const employees = (employeeCandidates as any[])
       .filter((e) => e.id !== action?.editId)
       .map((e) => ({ label: e.name, value: e.id }));
     return {
       departments: (departments as any[]).map((d) => ({ label: d.name, value: d.id })),
       positions: [...(positions as any[]).map((p) => ({ label: p.name, value: p.id })), NONE_OPTION],
-      managers: [...managers, NONE_OPTION],
+      managers: [...employees, NONE_OPTION],
+      employees,
       currencies: (currencies as any[]).map((c) => ({ label: `${c.code} — ${c.name}`, value: c.code })),
+      leaveTypes: (leaveTypeCandidates as any[]).map((t) => ({ label: t.name, value: t.id })),
+      schedules: (scheduleCandidates as any[]).map((s) => ({ label: `${s.name} (${s.startTime}–${s.endTime})`, value: s.id })),
     };
-  }, [departments, positions, currencies, managerCandidates, action?.editId]);
+  }, [departments, positions, currencies, employeeCandidates, leaveTypeCandidates, scheduleCandidates, action?.editId]);
 
   const withLiveOptions = React.useCallback(
     (fields: FieldDef[]): FieldDef[] =>

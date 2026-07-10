@@ -5,6 +5,16 @@ import type { Prisma, PrismaClient } from '@prisma/tenant-client';
    Behavioural rules (accrual, carryover, eligibility) live on LeavePolicy.
 ──────────────────────────────────────────────────────────────────── */
 
+export interface LeaveTypePolicySummary {
+  name: string;
+  accrualBasis: string;
+  accrualRate: number | null;
+  carryOverLimit: number | null;
+  waitingPeriodMonths: number;
+  requiresApproval: boolean;
+  paidPercent: number;
+}
+
 export interface LeaveTypeRow {
   id: string;
   code: string;
@@ -14,15 +24,20 @@ export interface LeaveTypeRow {
   icon: string | null;
   isActive: boolean;
   sortOrder: number;
+  /** Active policy for this type (workspace-specific, else tenant default) — null if none configured. */
+  policy: LeaveTypePolicySummary | null;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
 }
 
-function toRow(t: {
-  id: string; code: string; name: string; isPaid: boolean; color: string; icon: string | null;
-  isActive: boolean; sortOrder: number; createdAt: Date; updatedAt: Date; deletedAt: Date | null;
-}): LeaveTypeRow {
+function toRow(
+  t: {
+    id: string; code: string; name: string; isPaid: boolean; color: string; icon: string | null;
+    isActive: boolean; sortOrder: number; createdAt: Date; updatedAt: Date; deletedAt: Date | null;
+  },
+  policy: LeaveTypePolicySummary | null = null,
+): LeaveTypeRow {
   return {
     id: t.id,
     code: t.code,
@@ -32,6 +47,7 @@ function toRow(t: {
     icon: t.icon,
     isActive: t.isActive,
     sortOrder: t.sortOrder,
+    policy,
     createdAt: t.createdAt.toISOString(),
     updatedAt: t.updatedAt.toISOString(),
     deletedAt: t.deletedAt?.toISOString() ?? null,
@@ -48,9 +64,36 @@ export interface CreateLeaveTypeInput {
 }
 
 export class LeaveTypeService {
-  async list(db: PrismaClient): Promise<LeaveTypeRow[]> {
+  async list(workspaceId: string, db: PrismaClient): Promise<LeaveTypeRow[]> {
     const rows = await db.leaveType.findMany({ where: { deletedAt: null }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] });
-    return rows.map(toRow);
+    if (rows.length === 0) return [];
+
+    const policies = await db.leavePolicy.findMany({
+      where: { leaveTypeId: { in: rows.map((r) => r.id) }, isActive: true, deletedAt: null, OR: [{ workspaceId }, { workspaceId: null }] },
+    });
+    const byType = new Map<string, typeof policies>();
+    for (const p of policies) {
+      const list = byType.get(p.leaveTypeId) ?? [];
+      list.push(p);
+      byType.set(p.leaveTypeId, list);
+    }
+
+    return rows.map((t) => {
+      const candidates = byType.get(t.id) ?? [];
+      const chosen = candidates.find((p) => p.workspaceId === workspaceId) ?? candidates.find((p) => p.workspaceId === null);
+      const policy: LeaveTypePolicySummary | null = chosen
+        ? {
+            name: chosen.name,
+            accrualBasis: chosen.accrualBasis,
+            accrualRate: chosen.accrualRate ? Number(chosen.accrualRate) : null,
+            carryOverLimit: chosen.carryOverLimit ? Number(chosen.carryOverLimit) : null,
+            waitingPeriodMonths: chosen.waitingPeriodMonths,
+            requiresApproval: chosen.requiresApproval,
+            paidPercent: Number(chosen.paidPercent),
+          }
+        : null;
+      return toRow(t, policy);
+    });
   }
 
   async getById(id: string, db: PrismaClient): Promise<LeaveTypeRow | null> {

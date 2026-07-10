@@ -166,7 +166,7 @@ export class LeaveService {
   }
 
   async create(input: CreateLeaveInput, actingEmployeeId: string, workspaceId: string, db: PrismaClient): Promise<LeaveRequestRow> {
-    const employeeId = input.employeeId ?? actingEmployeeId;
+    const employeeId = input.employeeId || actingEmployeeId;
     if (!employeeId) throw new Error('Employee is required');
     if (!input.leaveTypeId) throw new Error('Leave type is required');
     if (!input.startDate || !input.endDate) throw new Error('Start and end date are required');

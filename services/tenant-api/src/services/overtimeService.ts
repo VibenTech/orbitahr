@@ -123,7 +123,7 @@ export class OvertimeService {
   }
 
   async create(input: CreateOvertimeInput, actingEmployeeId: string, workspaceId: string, db: PrismaClient): Promise<OvertimeRow> {
-    const employeeId = input.employeeId ?? actingEmployeeId;
+    const employeeId = input.employeeId || actingEmployeeId;
     if (!employeeId) throw new Error('Employee is required');
     if (!input.date) throw new Error('Date is required');
     if (!input.hours || input.hours <= 0) throw new Error('Hours must be greater than zero');

@@ -56,7 +56,7 @@ import type { Attendance, AttendanceStatus, AttendanceSource } from "@/types";
  * Display helpers
  * -------------------------------------------------------------------------- */
 
-const fmtTime = (iso?: string) => {
+const fmtTime = (iso?: string | null) => {
   if (!iso) return "—";
   try {
     return new Date(iso).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
@@ -77,8 +77,7 @@ const STATUS_TONE: Record<AttendanceStatus, "success" | "warning" | "info" | "de
   PRESENT: "success",
   LATE: "warning",
   HALF_DAY: "info",
-  SICK_LEAVE: "info",
-  VACATION: "info",
+  ON_LEAVE: "info",
   ABSENT: "destructive",
 };
 
@@ -86,30 +85,29 @@ const STATUS_LABEL: Record<AttendanceStatus, string> = {
   PRESENT: "Present",
   LATE: "Late",
   HALF_DAY: "Half day",
-  SICK_LEAVE: "Sick leave",
-  VACATION: "On leave",
+  ON_LEAVE: "On leave",
   ABSENT: "Absent",
 };
 
 const SOURCE_TONE: Record<AttendanceSource, string> = {
-  MANUAL: "bg-primary/10 text-primary",
+  WEB: "bg-primary/10 text-primary",
   BIOMETRIC: "bg-success/10 text-success",
-  SYSTEM: "bg-info/10 text-info",
-  IMPORT: "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning",
+  MOBILE: "bg-info/10 text-info",
+  MANUAL: "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning",
 };
 
 const SOURCE_ICON: Record<AttendanceSource, LucideIcon> = {
-  MANUAL: Globe,
+  WEB: Globe,
   BIOMETRIC: Fingerprint,
-  SYSTEM: CheckCircle2,
-  IMPORT: Smartphone,
+  MOBILE: Smartphone,
+  MANUAL: CheckCircle2,
 };
 
 const SOURCE_LABEL: Record<AttendanceSource, string> = {
-  MANUAL: "Web",
+  WEB: "Web",
   BIOMETRIC: "Biometric",
-  SYSTEM: "System",
-  IMPORT: "Imported",
+  MOBILE: "Mobile",
+  MANUAL: "Manual",
 };
 
 /* ----------------------------------------------------------------------------
@@ -174,7 +172,7 @@ export function AttendanceModule() {
   // ─── KPI stats (computed from live data) ────────────────────
   const presentCount = attendance.filter((a) => a.status === "PRESENT").length;
   const lateCount = attendance.filter((a) => a.status === "LATE" || a.isLate).length;
-  const onLeaveCount = attendance.filter((a) => a.status === "SICK_LEAVE" || a.status === "VACATION").length;
+  const onLeaveCount = attendance.filter((a) => a.status === "ON_LEAVE").length;
   const absentCount = attendance.filter((a) => a.status === "ABSENT").length;
 
   return (
@@ -899,7 +897,7 @@ function ExceptionsTable({
       key: "reason",
       header: "Reason",
       width: "min-w-[280px]",
-      cell: (r) => <span className="text-[13px] text-foreground">{r.notes ?? r.validationNotes ?? "—"}</span>,
+      cell: (r) => <span className="text-[13px] text-foreground">{r.notes ?? "—"}</span>,
     },
     {
       key: "status",
@@ -956,7 +954,7 @@ function ExceptionsTable({
       columns={columns}
       data={exceptions}
       getRowId={(r) => r.id}
-      searchKeys={["userId", "notes", "validationNotes"]}
+      searchKeys={["userId", "notes"]}
       searchPlaceholder="Search exceptions..."
       defaultSort={{ key: "date", dir: "desc" }}
       pageSize={8}

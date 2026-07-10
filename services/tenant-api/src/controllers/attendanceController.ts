@@ -20,6 +20,26 @@ function firstString(v: unknown): string | undefined {
   return undefined;
 }
 
+/** Write guard: own/team/department-scope holders may only touch attendance within their scope. */
+async function assertWriteScope(
+  req: Request,
+  action: string,
+  targetEmployeeId: string | undefined,
+): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
+  const user = req.user!;
+  if (user.isSuperAdmin) return { ok: true };
+  const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'attendance', action, getDb(req));
+  if (!scope) return { ok: false, status: 403, message: 'Insufficient permissions' };
+  if (scope === 'all') return { ok: true };
+  if (!targetEmployeeId || targetEmployeeId === user.employeeId) return { ok: true };
+  if (scope === 'team' || scope === 'department') {
+    const target = await getDb(req).employee.findFirst({ where: { id: targetEmployeeId, workspaceId: user.workspaceId! }, select: { managerId: true, departmentId: true } });
+    if (scope === 'team' && target?.managerId === user.employeeId) return { ok: true };
+    if (scope === 'department' && target?.departmentId && target.departmentId === user.departmentId) return { ok: true };
+  }
+  return { ok: false, status: 403, message: 'Access denied: employee out of scope' };
+}
+
 export class AttendanceController {
   // GET /api/attendance
   async list(req: Request, res: Response): Promise<void> {
@@ -64,9 +84,15 @@ export class AttendanceController {
   async create(req: Request, res: Response): Promise<void> {
     try {
       const body = req.body ?? {};
+      const targetEmployeeId = (body.employeeId ?? body.userId) as string | undefined;
+      const guard = await assertWriteScope(req, 'create', targetEmployeeId);
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
       const row = await attendanceService.create(
         {
-          employeeId: body.employeeId ?? body.userId,
+          employeeId: targetEmployeeId ?? req.user!.employeeId ?? '',
           date: body.date,
           checkIn: body.checkIn,
           checkOut: body.checkOut,
@@ -91,7 +117,21 @@ export class AttendanceController {
   async update(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id as string;
-      const row = await attendanceService.update(id, req.body ?? {}, req.user!.workspaceId!, getDb(req));
+      const body = req.body ?? {};
+      const isApproval = ['APPROVED', 'REJECTED', 'PENDING'].includes(String(body.status ?? body.approvalStatus ?? '').toUpperCase());
+
+      const existing = await getDb(req).attendance.findFirst({ where: { id, workspaceId: req.user!.workspaceId! }, select: { employeeId: true } });
+      if (!existing) {
+        res.status(404).json(errorResponse('Attendance record not found'));
+        return;
+      }
+      const guard = await assertWriteScope(req, isApproval ? 'approve' : 'edit', existing.employeeId);
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
+
+      const row = await attendanceService.update(id, body, req.user!.workspaceId!, getDb(req));
       auditService
         .log(getDb(req), auditService.fromReq(req), 'Update', 'Attendance', id, `Updated attendance for ${row.employeeName}`)
         .catch(() => null);
@@ -106,6 +146,16 @@ export class AttendanceController {
   async remove(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id as string;
+      const existing = await getDb(req).attendance.findFirst({ where: { id, workspaceId: req.user!.workspaceId! }, select: { employeeId: true } });
+      if (!existing) {
+        res.status(404).json(errorResponse('Attendance record not found'));
+        return;
+      }
+      const guard = await assertWriteScope(req, 'delete', existing.employeeId);
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
       await attendanceService.softDelete(id, req.user!.workspaceId!, getDb(req));
       auditService.log(getDb(req), auditService.fromReq(req), 'Delete', 'Attendance', id, 'Deleted attendance record').catch(() => null);
       res.json({ success: true, message: 'Attendance record deleted', data: { id } });

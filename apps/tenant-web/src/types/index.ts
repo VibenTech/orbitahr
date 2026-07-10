@@ -16,10 +16,10 @@ export type BaseEntity = {
 
 export type EmploymentType = "FULL_TIME" | "PART_TIME" | "CONTRACTOR" | "INTERN";
 export type JobType = "ONSITE" | "REMOTE" | "HYBRID";
-export type AttendanceStatus = "PRESENT" | "ABSENT" | "LATE" | "HALF_DAY" | "SICK_LEAVE" | "VACATION";
-export type AttendanceSource = "MANUAL" | "BIOMETRIC" | "SYSTEM" | "IMPORT";
+export type AttendanceStatus = "PRESENT" | "LATE" | "ABSENT" | "HALF_DAY" | "ON_LEAVE";
+export type AttendanceSource = "WEB" | "BIOMETRIC" | "MOBILE" | "MANUAL";
 export type ApprovalStatus = "PENDING" | "APPROVED" | "REJECTED";
-export type LeaveStatus = "PENDING" | "MANAGER_APPROVED" | "HR_APPROVED" | "APPROVED" | "REJECTED" | "CANCELLED";
+export type LeaveStatus = "pending" | "approved" | "rejected" | "cancelled";
 export type ExpenseStatus = "DRAFT" | "SUBMITTED" | "APPROVED" | "REJECTED" | "PAID";
 export type AssetStatus = "ASSIGNED" | "AVAILABLE" | "IN_REPAIR" | "RETIRED";
 export type AssetCondition = "NEW" | "EXCELLENT" | "GOOD" | "FAIR" | "POOR";
@@ -142,12 +142,17 @@ export type Currency = BaseEntity & {
 // ─── Attendance ───
 
 export type Attendance = BaseEntity & {
+  /** Aliased to employeeId by the API row mapper. */
   userId: string;
+  employeeId: string;
+  employeeName: string;
+  department: string;
   date: string;
-  checkIn?: string;
-  checkOut?: string;
+  checkIn?: string | null;
+  checkOut?: string | null;
+  breakMinutes: number;
   status: AttendanceStatus;
-  notes?: string;
+  notes?: string | null;
   isLate: boolean;
   isEarly: boolean;
   isHalfDay: boolean;
@@ -155,25 +160,12 @@ export type Attendance = BaseEntity & {
   isWeekend: boolean;
   isHoliday: boolean;
   isRemote: boolean;
-  requiresApproval: boolean;
   approvalStatus: ApprovalStatus;
-  approvedBy?: string;
-  approvedAt?: string;
-  approvalNotes?: string;
   totalHours?: number;
   regularHours?: number;
   overtimeHours?: number;
-  breakDuration?: number;
   lateMinutes?: number;
   earlyMinutes?: number;
-  checkInLocation?: string;
-  checkOutLocation?: string;
-  checkInLatitude?: number;
-  checkInLongitude?: number;
-  checkOutLatitude?: number;
-  checkOutLongitude?: number;
-  rulesApplied?: any;
-  validationNotes?: string;
   source: AttendanceSource;
 };
 
@@ -187,22 +179,16 @@ export type AttendanceRules = BaseEntity & {
   rules?: any;
 };
 
-export type WorkShift = BaseEntity & {
-  userId: string;
-  workDate: string;
-  label?: string;
+export type ScheduleAssignment = BaseEntity & {
+  scheduleId: string;
+  scheduleName: string;
   startTime: string;
   endTime: string;
-};
-
-export type ScheduleAssignment = BaseEntity & {
-  workShiftId: string;
-  userId: string;
+  color: string;
+  employeeId: string;
+  employeeName: string;
   startDate: string;
-  endDate?: string;
-  isRecurring: boolean;
-  recurrencePattern?: string;
-  notes?: string;
+  endDate?: string | null;
 };
 
 export type PublicHoliday = BaseEntity & {
@@ -259,61 +245,55 @@ export type DeviceCommand = BaseEntity & {
 
 // ─── Leave ───
 
+export type LeaveTypePolicySummary = {
+  name: string;
+  accrualBasis: string;
+  accrualRate: number | null;
+  carryOverLimit: number | null;
+  waitingPeriodMonths: number;
+  requiresApproval: boolean;
+  paidPercent: number;
+};
+
 export type LeaveType = BaseEntity & {
   name: string;
   code: string;
   color: string;
+  icon?: string | null;
   isPaid: boolean;
-  isCarryForward: boolean;
-  carryForwardLimit?: number;
-  defaultAllocation?: number;
-  requiresApproval: boolean;
-  requiresAttachment: boolean;
+  isActive: boolean;
+  sortOrder: number;
+  policy: LeaveTypePolicySummary | null;
 };
 
 export type LeaveRequest = BaseEntity & {
-  userId: string;
+  employeeId: string;
+  employeeName: string;
+  leaveTypeId: string;
+  /** Leave type display name (denormalized). */
+  type: string;
+  color: string;
+  isPaid: boolean;
   startDate: string;
   endDate: string;
-  leaveTypeId: string;
-  reason: string;
+  days: number;
+  halfDay: boolean;
+  reason?: string | null;
   status: LeaveStatus;
-  daysRequested: number;
-  isHalfDay: boolean;
-  halfDayType?: string;
-  unit: string;
-  dayPortion?: number;
-  hours?: number;
-  attachmentUrl?: string;
-  attachmentName?: string;
-  cancelledAt?: string;
-  managerApprovedBy?: string;
-  managerApprovedAt?: string;
-  managerComments?: string;
-  hrApprovedBy?: string;
-  hrApprovedAt?: string;
-  hrComments?: string;
-  adminApprovedBy?: string;
-  adminApprovedAt?: string;
-  adminComments?: string;
-  rejectedBy?: string;
-  rejectedAt?: string;
-  rejectionReason?: string;
-  // Frontend compat fields (denormalized)
-  employeeName?: string;
-  type?: string;
-  days?: number;
-  approver?: string;
-  appliedDate?: string;
+  appliedDate: string;
 };
 
 export type EmployeeLeaveBalance = BaseEntity & {
-  userId: string;
+  employeeId: string;
+  employeeName: string;
+  department: string;
   leaveTypeId: string;
+  leaveTypeName: string;
+  color: string;
   year: number;
   allocated: number;
   used: number;
-  carryForward: number;
+  carryOver: number;
   remaining: number;
 };
 
@@ -1120,10 +1100,30 @@ export type PerformanceReview = BaseEntity & { [key: string]: any }; // ~ Perfor
 export type DisciplinaryCase = BaseEntity & { [key: string]: any }; // ~ DisciplinaryAction
 export type Notification = BaseEntity & { [key: string]: any }; // ~ InAppNotification
 export type Document = BaseEntity & { [key: string]: any }; // ~ EmployeeDocument
-export type Overtime = BaseEntity & { [key: string]: any };
+export type Overtime = BaseEntity & {
+  employeeId: string;
+  employeeName: string;
+  department: string;
+  date: string;
+  hours: number;
+  /** Multiplier formatted for display, e.g. "1.5x". */
+  rate: string;
+  rateMultiplier: number;
+  /** Dollars (major currency units). */
+  amount: number;
+  reason?: string | null;
+  status: "pending" | "approved" | "rejected";
+};
 export type BenefitPlan = BaseEntity & { [key: string]: any };
 export type Channel = BaseEntity & { [key: string]: any };
-export type Schedule = BaseEntity & { [key: string]: any };
+export type Schedule = BaseEntity & {
+  name: string;
+  startTime: string;
+  endTime: string;
+  color: string;
+  recurrence: string;
+  assignedCount: number;
+};
 export type SuccessionPlan = BaseEntity & { [key: string]: any };
 
 export type AssetCategory = string;

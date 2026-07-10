@@ -35,23 +35,10 @@ import { cn } from "@/lib/utils";
 import { openActionById, quickExport } from "@/lib/orbita/action-registry";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
-import { useWorkShifts, useEmployees } from "@/hooks/use-entities";
-import type { WorkShift } from "@/types";
+import { useSchedules, useScheduleAssignments } from "@/hooks/use-entities";
+import type { Schedule, ScheduleAssignment } from "@/types";
 
 type ShiftType = "Morning" | "Evening" | "Night" | "Off";
-
-type Shift = {
-  type: ShiftType;
-  start: string; // "08:00"
-  end: string; // "16:00"
-};
-
-type WeekRow = {
-  id: string;
-  name: string;
-  role: string;
-  days: [Shift, Shift, Shift, Shift, Shift, Shift, Shift]; // Mon-Sun
-};
 
 const SHIFT_META: Record<ShiftType, { label: string; bg: string; ring: string; text: string; icon: LucideIcon; chip: string }> = {
   Morning: {
@@ -67,6 +54,7 @@ const SHIFT_META: Record<ShiftType, { label: string; bg: string; ring: string; t
     bg: "bg-[oklch(0.96_0.05_75)] dark:bg-[oklch(0.42_0.1_75/0.25)]",
     ring: "ring-[oklch(0.74_0.16_75)/30]",
     text: "text-[oklch(0.42_0.10_75)] dark:text-[oklch(0.82_0.13_75)]",
+    icon: Sunset,
     chip: "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning",
   },
   Night: {
@@ -86,108 +74,6 @@ const SHIFT_META: Record<ShiftType, { label: string; bg: string; ring: string; t
     chip: "bg-secondary text-secondary-foreground",
   },
 };
-
-const WEEK_ROWS: WeekRow[] = [
-  {
-    id: "w1", name: "Alex Morgan", role: "VP Engineering",
-    days: [
-      { type: "Morning", start: "08:00", end: "16:00" },
-      { type: "Morning", start: "08:00", end: "16:00" },
-      { type: "Morning", start: "08:00", end: "16:00" },
-      { type: "Morning", start: "08:00", end: "16:00" },
-      { type: "Morning", start: "08:00", end: "16:00" },
-      { type: "Off", start: "", end: "" },
-      { type: "Off", start: "", end: "" },
-    ],
-  },
-  {
-    id: "w2", name: "Diego Torres", role: "Senior Engineer",
-    days: [
-      { type: "Morning", start: "08:00", end: "16:00" },
-      { type: "Evening", start: "14:00", end: "22:00" },
-      { type: "Morning", start: "08:00", end: "16:00" },
-      { type: "Morning", start: "08:00", end: "16:00" },
-      { type: "Evening", start: "14:00", end: "22:00" },
-      { type: "Off", start: "", end: "" },
-      { type: "Off", start: "", end: "" },
-    ],
-  },
-  {
-    id: "w3", name: "Ravi Deshpande", role: "Staff Engineer",
-    days: [
-      { type: "Evening", start: "14:00", end: "22:00" },
-      { type: "Evening", start: "14:00", end: "22:00" },
-      { type: "Night", start: "22:00", end: "06:00" },
-      { type: "Night", start: "22:00", end: "06:00" },
-      { type: "Morning", start: "08:00", end: "16:00" },
-      { type: "Off", start: "", end: "" },
-      { type: "Off", start: "", end: "" },
-    ],
-  },
-  {
-    id: "w4", name: "Priya Patel", role: "Director of Sales",
-    days: [
-      { type: "Morning", start: "08:00", end: "16:00" },
-      { type: "Morning", start: "08:00", end: "16:00" },
-      { type: "Morning", start: "08:00", end: "16:00" },
-      { type: "Evening", start: "12:00", end: "20:00" },
-      { type: "Morning", start: "08:00", end: "16:00" },
-      { type: "Morning", start: "09:00", end: "13:00" },
-      { type: "Off", start: "", end: "" },
-    ],
-  },
-  {
-    id: "w5", name: "Tom Walsh", role: "Solutions Engineer",
-    days: [
-      { type: "Evening", start: "12:00", end: "20:00" },
-      { type: "Morning", start: "08:00", end: "16:00" },
-      { type: "Morning", start: "08:00", end: "16:00" },
-      { type: "Evening", start: "12:00", end: "20:00" },
-      { type: "Morning", start: "08:00", end: "16:00" },
-      { type: "Off", start: "", end: "" },
-      { type: "Off", start: "", end: "" },
-    ],
-  },
-  {
-    id: "w6", name: "Omar Haddad", role: "Director of Operations",
-    days: [
-      { type: "Morning", start: "07:00", end: "15:00" },
-      { type: "Morning", start: "07:00", end: "15:00" },
-      { type: "Evening", start: "15:00", end: "23:00" },
-      { type: "Morning", start: "07:00", end: "15:00" },
-      { type: "Morning", start: "07:00", end: "15:00" },
-      { type: "Off", start: "", end: "" },
-      { type: "Morning", start: "09:00", end: "13:00" },
-    ],
-  },
-  {
-    id: "w7", name: "Elena Rossi", role: "Operations Manager",
-    days: [
-      { type: "Night", start: "22:00", end: "06:00" },
-      { type: "Night", start: "22:00", end: "06:00" },
-      { type: "Off", start: "", end: "" },
-      { type: "Off", start: "", end: "" },
-      { type: "Morning", start: "08:00", end: "16:00" },
-      { type: "Morning", start: "08:00", end: "16:00" },
-      { type: "Off", start: "", end: "" },
-    ],
-  },
-  {
-    id: "w8", name: "Noah Bennett", role: "People Partner",
-    days: [
-      { type: "Morning", start: "09:00", end: "17:00" },
-      { type: "Morning", start: "09:00", end: "17:00" },
-      { type: "Morning", start: "09:00", end: "17:00" },
-      { type: "Morning", start: "09:00", end: "17:00" },
-      { type: "Morning", start: "09:00", end: "17:00" },
-      { type: "Off", start: "", end: "" },
-      { type: "Off", start: "", end: "" },
-    ],
-  },
-];
-
-const WEEK_DATES = ["Apr 14", "Apr 15", "Apr 16", "Apr 17", "Apr 18", "Apr 19", "Apr 20"];
-const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 type Roster = {
   id: string;
@@ -247,35 +133,16 @@ const fmtDate = (iso: string) => {
   }
 };
 
-const fmtWeekday = (iso: string) => {
-  try {
-    return new Date(iso).toLocaleDateString("en-US", { weekday: "short" });
-  } catch {
-    return iso;
-  }
-};
-
 export function SchedulesModule() {
   // ─── TanStack Query data ────────────────────────────────────
-  const { items: shifts, isLoading } = useWorkShifts();
-  const { items: employees } = useEmployees();
-
-  const nameMap = React.useMemo(() => {
-    const m = new Map<string, { name: string; role: string }>();
-    for (const e of employees) {
-      m.set(e.id, { name: e.name, role: e.role });
-    }
-    return m;
-  }, [employees]);
-
-  const displayName = (userId: string) => nameMap.get(userId)?.name ?? `Employee ${userId.slice(-4).toUpperCase()}`;
-  const displayRole = (userId: string) => nameMap.get(userId)?.role ?? "—";
+  const { items: schedules, isLoading } = useSchedules();
+  const { items: assignments, isLoading: assignmentsLoading } = useScheduleAssignments();
 
   // ─── KPI stats (computed from live data) ────────────────────
-  const morningCount = shifts.filter((s) => deriveShiftType(s.startTime) === "Morning").length;
-  const eveningCount = shifts.filter((s) => deriveShiftType(s.startTime) === "Evening").length;
-  const nightCount = shifts.filter((s) => deriveShiftType(s.startTime) === "Night").length;
-  const uniqueEmployees = new Set(shifts.map((s) => s.userId)).size;
+  const morningCount = schedules.filter((s: any) => deriveShiftType(s.startTime) === "Morning").length;
+  const eveningCount = schedules.filter((s: any) => deriveShiftType(s.startTime) === "Evening").length;
+  const nightCount = schedules.filter((s: any) => deriveShiftType(s.startTime) === "Night").length;
+  const uniqueEmployees = new Set((assignments as ScheduleAssignment[]).map((a) => a.employeeId)).size;
 
   return (
     <ModuleScaffold>
@@ -286,7 +153,7 @@ export function SchedulesModule() {
         breadcrumbs={[{ label: "Time" }, { label: "Schedules" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("assign-asset")}>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("assign-schedule")}>
               <UserPlus className="h-4 w-4" /> Assign
             </Button>
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success(`Schedule published to ${uniqueEmployees} employees`)}>
@@ -301,70 +168,33 @@ export function SchedulesModule() {
 
       {/* KPI row — computed from live data */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Shift Definitions" value={isLoading ? "—" : schedules.length} icon={CalendarClock} tone="primary" />
+        <StatCard label="Employees Scheduled" value={assignmentsLoading ? "—" : uniqueEmployees} icon={Users} tone="success" />
+        <StatCard label="Assignments" value={assignmentsLoading ? "—" : assignments.length} icon={CheckCircle2} tone="info" />
         <StatCard
-          label="Active Shifts"
-          value={isLoading ? "—" : shifts.length}
-          change={2}
-          changeLabel="vs last week"
-          icon={CalendarClock}
-          tone="primary"
-          trend={[8, 9, 10, 11, 11, 12, 12]}
-        />
-        <StatCard
-          label="Employees Scheduled"
-          value={isLoading ? "—" : uniqueEmployees}
-          change={4}
-          changeLabel="scheduled this week"
-          icon={Users}
-          tone="success"
-          trend={[108, 110, 112, 114, 116, 117, 118]}
-        />
-        <StatCard
-          label="Coverage"
-          value="94%"
-          change={1.5}
-          changeLabel="vs target 95%"
-          icon={CheckCircle2}
-          tone="info"
-          trend={[88, 90, 91, 92, 93, 94, 94]}
-        />
-        <StatCard
-          label="Gaps"
-          value={Math.max(0, 3 - shifts.length)}
-          change={-2}
-          changeLabel="vs last week"
+          label="Shift Mix"
+          value={`${morningCount}/${eveningCount}/${nightCount}`}
           icon={AlertTriangle}
           tone="warning"
-          trend={[7, 6, 5, 5, 4, 3, 3]}
-          footer={
-            <div className="flex items-center justify-between text-[13px]">
-              <span className="text-muted-foreground">{nightCount} night, {Math.max(0, 1 - shifts.length)} weekend</span>
-              <button className="font-medium text-primary hover:underline">Resolve →</button>
-            </div>
-          }
+          footer={<div className="text-[12px] text-muted-foreground">Morning / Evening / Night</div>}
         />
       </div>
 
-      <Tabs defaultValue="week" className="mt-6">
+      <Tabs defaultValue="shifts" className="mt-6">
         <TabsList scrollable>
-          <TabsTrigger value="week"><CalendarRange className="h-3.5 w-3.5" /> Week View</TabsTrigger>
           <TabsTrigger value="shifts"><Sun className="h-3.5 w-3.5" /> Shifts</TabsTrigger>
+          <TabsTrigger value="assignments"><CalendarRange className="h-3.5 w-3.5" /> Assignments</TabsTrigger>
           <TabsTrigger value="rosters"><Users className="h-3.5 w-3.5" /> Rosters</TabsTrigger>
           <TabsTrigger value="templates"><Copy className="h-3.5 w-3.5" /> Templates</TabsTrigger>
         </TabsList>
 
-        {/* WEEK VIEW */}
-        <TabsContent value="week" className="space-y-6">
-          <WeekView />
-        </TabsContent>
-
-        {/* SHIFTS */}
+        {/* SHIFTS — shift definitions (Schedule model) */}
         <TabsContent value="shifts" className="space-y-6">
           <Card>
             <CardHeader className="flex-row items-center justify-between">
               <div>
-                <CardTitle>Shift Assignments</CardTitle>
-                <CardDescription>All configured shift assignments across employees</CardDescription>
+                <CardTitle>Shift Definitions</CardTitle>
+                <CardDescription>Reusable shift templates employees are assigned to</CardDescription>
               </div>
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("shifts")}>
                 <Download className="h-4 w-4" /> Export
@@ -372,10 +202,8 @@ export function SchedulesModule() {
             </CardHeader>
             <CardContent>
               <ShiftsTable
-                shifts={shifts}
+                shifts={schedules as Schedule[]}
                 isLoading={isLoading}
-                displayName={displayName}
-                displayRole={displayRole}
                 morningCount={morningCount}
                 eveningCount={eveningCount}
                 nightCount={nightCount}
@@ -384,7 +212,25 @@ export function SchedulesModule() {
           </Card>
         </TabsContent>
 
-        {/* ROSTERS */}
+        {/* ASSIGNMENTS — who's on which shift */}
+        <TabsContent value="assignments" className="space-y-6">
+          <Card>
+            <CardHeader className="flex-row items-center justify-between">
+              <div>
+                <CardTitle>Shift Assignments</CardTitle>
+                <CardDescription>Which employee is on which shift, and when</CardDescription>
+              </div>
+              <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("assign-schedule")}>
+                <UserPlus className="h-4 w-4" /> Assign shift
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <AssignmentsTable assignments={assignments as ScheduleAssignment[]} isLoading={assignmentsLoading} />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ROSTERS — illustrative, no backing module yet */}
         <TabsContent value="rosters" className="space-y-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {ROSTERS.map((r) => (
@@ -417,19 +263,13 @@ export function SchedulesModule() {
                   <Button variant="outline" size="sm" className="flex-1 gap-1.5" onClick={() => toast.success(`Applying ${r.name} roster…`)}>
                     <Copy className="h-3.5 w-3.5" /> Apply
                   </Button>
-                  <EntityRowActions
-                    entity="workShifts"
-                    id={r.id}
-                    name={r.name}
-                    editActionId="create-shift"
-                  />
                 </div>
               </Card>
             ))}
           </div>
         </TabsContent>
 
-        {/* TEMPLATES */}
+        {/* TEMPLATES — illustrative, no backing module yet */}
         <TabsContent value="templates" className="space-y-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {TEMPLATES.map((t) => {
@@ -469,123 +309,25 @@ export function SchedulesModule() {
   );
 }
 
-function WeekView() {
-  return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between">
-        <div>
-          <CardTitle>Weekly Schedule</CardTitle>
-          <CardDescription>Apr 14 – Apr 20 · drag to reassign shifts</CardDescription>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1">
-            <Button variant="outline" size="icon-sm" onClick={() => toast.success("Previous week")}><ChevronLeft className="h-4 w-4" /></Button>
-            <Button variant="outline" size="sm" className="px-3" onClick={() => toast.success("Jumped to current week")}>This week</Button>
-            <Button variant="outline" size="icon-sm" onClick={() => toast.success("Next week")}><ChevronRight className="h-4 w-4" /></Button>
-          </div>
-          <div className="hidden items-center gap-1.5 sm:flex">
-            {(["Morning", "Evening", "Night", "Off"] as ShiftType[]).map((t) => {
-              const m = SHIFT_META[t];
-              return (
-                <span key={t} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-[11px] text-muted-foreground">
-                  <span className={cn("h-2 w-2 rounded-full", m.chip.split(" ")[0])} />
-                  {m.label}
-                </span>
-              );
-            })}
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div className="overflow-x-auto scrollbar-thin">
-          <div className="min-w-[900px]">
-            {/* Header row */}
-            <div className="grid grid-cols-[200px_repeat(7,minmax(120px,1fr))] gap-2 border-b border-border pb-2">
-              <div className="px-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Employee</div>
-              {WEEK_DAYS.map((d, i) => (
-                <div key={d} className="px-2 py-1 text-center">
-                  <p className="text-[12px] font-semibold text-foreground">{d}</p>
-                  <p className="text-[11px] tabular-nums text-muted-foreground">{WEEK_DATES[i]}</p>
-                </div>
-              ))}
-            </div>
-            {/* Body rows */}
-            <div className="divide-y divide-border">
-              {WEEK_ROWS.map((row) => (
-                <div key={row.id} className="grid grid-cols-[200px_repeat(7,minmax(120px,1fr))] gap-2 py-2">
-                  <div className="flex items-center gap-2 px-3">
-                    <Avatar name={row.name} size="sm" />
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] font-medium text-foreground">{row.name}</p>
-                      <p className="truncate text-[11px] text-muted-foreground">{row.role}</p>
-                    </div>
-                  </div>
-                  {row.days.map((shift, di) => {
-                    const m = SHIFT_META[shift.type];
-                    const Icon = m.icon;
-                    return (
-                      <div key={di} className="px-1">
-                        {shift.type === "Off" ? (
-                          <div className="flex h-[58px] items-center justify-center rounded-lg border border-dashed border-border bg-muted/20 text-[11px] text-muted-foreground">
-                            Off
-                          </div>
-                        ) : (
-                          <div className={cn(
-                            "flex h-[58px] flex-col justify-between rounded-lg px-2 py-1.5 ring-1 transition-all hover:shadow-sm",
-                            m.bg, m.ring,
-                          )}>
-                            <div className="flex items-center justify-between">
-                              <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold", m.text)}>
-                                <Icon className="h-3 w-3" />
-                                {m.label}
-                              </span>
-                            </div>
-                            <p className={cn("text-[11px] tabular-nums", m.text)}>{shift.start}–{shift.end}</p>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-[12px] text-muted-foreground">
-          <span>8 employees · 56 shift slots · 40 assigned</span>
-          <div className="flex items-center gap-2">
-            <Badge variant="success" dot>94% coverage</Badge>
-            <Badge variant="warning" dot>3 gaps</Badge>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
 function ShiftsTable({
   shifts,
   isLoading,
-  displayName,
-  displayRole,
   morningCount,
   eveningCount,
   nightCount,
 }: {
-  shifts: WorkShift[];
+  shifts: Schedule[];
   isLoading: boolean;
-  displayName: (id: string) => string;
-  displayRole: (id: string) => string;
   morningCount: number;
   eveningCount: number;
   nightCount: number;
 }) {
-  const columns: Column<WorkShift>[] = [
+  const columns: Column<Schedule>[] = [
     {
       key: "name",
-      header: "Employee",
+      header: "Shift",
       width: "min-w-[200px]",
-      sortValue: (r) => displayName(r.userId),
+      sortValue: (r) => r.name,
       cell: (r) => {
         const type = deriveShiftType(r.startTime);
         const m = SHIFT_META[type];
@@ -596,8 +338,8 @@ function ShiftsTable({
               <Icon className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <p className="truncate text-[13px] font-medium text-foreground">{displayName(r.userId)}</p>
-              <p className="truncate text-[12px] text-muted-foreground">{displayRole(r.userId)}</p>
+              <p className="truncate text-[13px] font-medium text-foreground">{r.name}</p>
+              <p className="truncate text-[12px] text-muted-foreground capitalize">{r.recurrence}</p>
             </div>
           </div>
         );
@@ -615,19 +357,7 @@ function ShiftsTable({
       },
     },
     {
-      key: "workDate",
-      header: "Date",
-      width: "w-[110px]",
-      sortValue: (r) => r.workDate,
-      cell: (r) => (
-        <div className="text-[13px] tabular-nums text-foreground">
-          <p>{fmtDate(r.workDate)}</p>
-          <p className="text-[11px] text-muted-foreground">{fmtWeekday(r.workDate)}</p>
-        </div>
-      ),
-    },
-    {
-      key: "start",
+      key: "startTime",
       header: "Start",
       width: "w-[90px]",
       align: "center",
@@ -635,7 +365,7 @@ function ShiftsTable({
       cell: (r) => <span className="text-[13px] font-medium tabular-nums text-foreground">{r.startTime}</span>,
     },
     {
-      key: "end",
+      key: "endTime",
       header: "End",
       width: "w-[90px]",
       align: "center",
@@ -643,19 +373,12 @@ function ShiftsTable({
       cell: (r) => <span className="text-[13px] font-medium tabular-nums text-foreground">{r.endTime}</span>,
     },
     {
-      key: "label",
-      header: "Label",
-      width: "w-[140px]",
-      sortValue: (r) => r.label ?? "",
-      cell: (r) =>
-        r.label ? (
-          <span className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground">
-            <Repeat className="h-3.5 w-3.5 opacity-70" />
-            {r.label}
-          </span>
-        ) : (
-          <span className="text-[12px] text-muted-foreground">—</span>
-        ),
+      key: "assignedCount",
+      header: "Assigned",
+      width: "w-[100px]",
+      align: "center",
+      sortValue: (r) => r.assignedCount,
+      cell: (r) => <Badge variant="secondary" size="sm">{r.assignedCount}</Badge>,
     },
     {
       key: "actions",
@@ -666,9 +389,9 @@ function ShiftsTable({
       cell: (r) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
           <EntityRowActions
-            entity="workShifts"
+            entity="schedules"
             id={r.id}
-            name={`${displayName(r.userId)} · ${fmtDate(r.workDate)}`}
+            name={r.name}
             editActionId="create-shift"
           />
         </div>
@@ -688,7 +411,7 @@ function ShiftsTable({
     return (
       <EmptyState
         icon={CalendarClock}
-        title="No shift assignments yet"
+        title="No shifts defined yet"
         description="Create your first shift to start scheduling employees."
         primaryLabel="New shift"
         primaryAction={() => openActionById("create-shift")}
@@ -707,14 +430,103 @@ function ShiftsTable({
         columns={columns}
         data={shifts}
         getRowId={(r) => r.id}
-        searchKeys={["userId", "label", "workDate"]}
-        searchPlaceholder="Search shift assignments..."
-        defaultSort={{ key: "start", dir: "asc" }}
+        searchKeys={["name", "recurrence"]}
+        searchPlaceholder="Search shifts..."
+        defaultSort={{ key: "startTime", dir: "asc" }}
         pageSize={10}
         bulkActions={[
           { label: "Export", icon: Download, onClick: () => quickExport("shifts"), variant: "outline" },
         ]}
       />
     </React.Fragment>
+  );
+}
+
+function AssignmentsTable({ assignments, isLoading }: { assignments: ScheduleAssignment[]; isLoading: boolean }) {
+  const columns: Column<ScheduleAssignment>[] = [
+    {
+      key: "employeeName",
+      header: "Employee",
+      width: "min-w-[200px]",
+      sortValue: (r) => r.employeeName,
+      cell: (r) => (
+        <div className="flex items-center gap-3">
+          <Avatar name={r.employeeName} size="sm" />
+          <p className="truncate text-[13px] font-medium text-foreground">{r.employeeName}</p>
+        </div>
+      ),
+    },
+    {
+      key: "scheduleName",
+      header: "Shift",
+      width: "w-[160px]",
+      sortValue: (r) => r.scheduleName,
+      cell: (r) => <Badge variant="secondary" size="sm">{r.scheduleName}</Badge>,
+    },
+    {
+      key: "hours",
+      header: "Hours",
+      width: "w-[120px]",
+      align: "center",
+      cell: (r) => <span className="text-[13px] tabular-nums text-muted-foreground">{r.startTime}–{r.endTime}</span>,
+    },
+    {
+      key: "startDate",
+      header: "From",
+      width: "w-[110px]",
+      sortValue: (r) => r.startDate,
+      cell: (r) => <span className="text-[13px] tabular-nums text-foreground">{fmtDate(r.startDate)}</span>,
+    },
+    {
+      key: "endDate",
+      header: "Until",
+      width: "w-[110px]",
+      sortValue: (r) => r.endDate ?? "",
+      cell: (r) => <span className="text-[13px] tabular-nums text-muted-foreground">{r.endDate ? fmtDate(r.endDate) : "Ongoing"}</span>,
+    },
+    {
+      key: "actions",
+      header: "",
+      width: "w-[56px]",
+      align: "center",
+      hideable: false,
+      cell: (r) => (
+        <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
+          <EntityRowActions entity="scheduleAssignments" id={r.id} name={`${r.employeeName} · ${r.scheduleName}`} />
+        </div>
+      ),
+    },
+  ];
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+      </div>
+    );
+  }
+
+  if (assignments.length === 0) {
+    return (
+      <EmptyState
+        icon={CalendarRange}
+        title="No shift assignments yet"
+        description="Assign employees to a shift to see them here."
+        primaryLabel="Assign shift"
+        primaryAction={() => openActionById("assign-schedule")}
+      />
+    );
+  }
+
+  return (
+    <DataTable
+      columns={columns}
+      data={assignments}
+      getRowId={(r) => r.id}
+      searchKeys={["employeeName", "scheduleName"]}
+      searchPlaceholder="Search assignments..."
+      defaultSort={{ key: "startDate", dir: "desc" }}
+      pageSize={10}
+    />
   );
 }

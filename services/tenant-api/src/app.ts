@@ -20,10 +20,10 @@ import { generalLimiter } from './middleware/rateLimiting';
 import { usageCounter } from './middleware/usageCounter';
 
 // Routes — migrated to the new tenant schema (workspaces + RBAC v2).
-// Legacy modules (attendance, payroll, projects, …) are parked until they are
-// ported; their route files still exist but are not mounted or type-checked.
-// employees is Phase 2 of the port (auth + dashboard were Phase 1); the rest
-// of "roles" administration is still parked.
+// Legacy modules (projects, jobs, …) are parked until they are ported; their
+// route files still exist but are not mounted or type-checked.
+// Phase 3: payroll (+ components/structures/compensation/tax), expenses,
+// leave-encashment, benefits.
 import authRoutes from './routes/auth';
 import dashboardRoutes from './routes/dashboard';
 import tenantContextRoutes from './routes/tenant-context';
@@ -39,6 +39,16 @@ import leaveBalanceRoutes from './routes/leave-balances';
 import overtimeRoutes from './routes/overtime';
 import scheduleRoutes from './routes/schedules';
 import scheduleAssignmentRoutes from './routes/schedule-assignments';
+import expenseRoutes from './routes/expenses';
+import leaveEncashmentRoutes from './routes/leave-encashment';
+import benefitRoutes from './routes/benefits';
+import benefitEnrollmentRoutes from './routes/benefit-enrollments';
+import payrollRoutes from './routes/payroll';
+import payrollComponentRoutes from './routes/payroll-components';
+import salaryStructureRoutes from './routes/salary-structures';
+import employeeCompensationRoutes from './routes/employee-compensation';
+import taxSchemeRoutes from './routes/tax-schemes';
+import salaryRevisionRoutes from './routes/salaryRevision';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
 export const masterPrisma = new MasterPrismaClient({
@@ -140,6 +150,16 @@ app.use('/api/employee-leave-balances', leaveBalanceRoutes);
 app.use('/api/overtime', overtimeRoutes);
 app.use('/api/schedules', scheduleRoutes);
 app.use('/api/schedule-assignments', scheduleAssignmentRoutes);
+app.use('/api/expenses', expenseRoutes);
+app.use('/api/leave-encashment', leaveEncashmentRoutes);
+app.use('/api/benefits', benefitRoutes);
+app.use('/api/benefit-enrollments', benefitEnrollmentRoutes);
+app.use('/api/payroll', payrollRoutes);
+app.use('/api/payroll-components', payrollComponentRoutes);
+app.use('/api/salary-structures', salaryStructureRoutes);
+app.use('/api/employee-compensation', employeeCompensationRoutes);
+app.use('/api/tax-schemes', taxSchemeRoutes);
+app.use('/api/salary-revisions', salaryRevisionRoutes);
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
 app.use((req, res) => {

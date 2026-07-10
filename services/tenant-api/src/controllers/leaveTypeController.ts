@@ -9,7 +9,7 @@ export class LeaveTypeController {
   // GET /api/leave-types
   async list(req: Request, res: Response): Promise<void> {
     try {
-      const rows = await leaveTypeService.list(getDb(req));
+      const rows = await leaveTypeService.list(req.user!.workspaceId!, getDb(req));
       res.json({ success: true, data: rows });
     } catch (error) {
       logApiError(req, 'leaveTypes.list', error);

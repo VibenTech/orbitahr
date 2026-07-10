@@ -417,18 +417,6 @@ function RequestsTable({ items, isLoading }: { items: Overtime[]; isLoading: boo
       cell: (r) => <Badge variant={STATUS_TONE[r.status] ?? "secondary"} dot size="sm">{capitalize(r.status)}</Badge>,
     },
     {
-      key: "approver",
-      header: "Approver",
-      width: "w-[150px]",
-      sortValue: (r) => r.approver,
-      cell: (r) => (
-        <div className="flex items-center gap-2">
-          <Avatar name={r.approver} size="xs" />
-          <span className="text-[13px] text-foreground">{r.approver}</span>
-        </div>
-      ),
-    },
-    {
       key: "actions",
       header: "",
       width: "w-[120px]",

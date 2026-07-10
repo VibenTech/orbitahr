@@ -79,8 +79,11 @@ function perms(
 // Modules where an employee can create their own records (requests).
 // `employee` is intentionally NOT here — employees can view their own record
 // but never create employee records.
-const SELF_SERVICE_MODULES = ['leave', 'attendance', 'expense', 'document', 'overtime'] as const;
-const READ_ONLY_MODULES = ['employee', 'dashboard', 'announcements', 'notifications'] as const;
+const SELF_SERVICE_MODULES = ['leave', 'attendance', 'expense', 'document', 'overtime', 'leave-encashment'] as const;
+// Modules an employee can only ever read their own record of (payslip,
+// benefit enrollment) — enrollment/requests go through their own endpoints,
+// not a generic "create" grant.
+const READ_ONLY_MODULES = ['employee', 'dashboard', 'announcements', 'notifications', 'payroll', 'benefits'] as const;
 
 /** Default system roles seeded into every tenant. */
 export function buildSystemRoles(): SeedRole[] {
@@ -109,7 +112,7 @@ export function buildSystemRoles(): SeedRole[] {
       canonicalRole: 'MANAGER',
       permissions: [
         ...perms(
-          ['employee', 'leave', 'attendance', 'performance', 'expense', 'document', 'team', 'overtime'],
+          ['employee', 'leave', 'attendance', 'performance', 'expense', 'document', 'team', 'overtime', 'leave-encashment', 'payroll', 'benefits'],
           ['view', 'approve'],
           'team',
         ),

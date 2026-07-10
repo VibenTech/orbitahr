@@ -19,7 +19,7 @@ import type {
   Schedule, DisciplinaryCase, Notification, AuditLog, SuccessionPlan,
   WorkforceScenario, Recognition, LeaveEncashment, Channel,
   User, Department, Position, Role, LegalEntity, Currency,
-  Attendance, AttendanceRules, WorkShift, ScheduleAssignment, PublicHoliday,
+  Attendance, AttendanceRules, ScheduleAssignment, PublicHoliday,
   BiometricRawAttendance, BiometricEnrolledUser, DeviceCommand,
   LeaveType, EmployeeLeaveBalance, LeaveApprovalDelegation,
   SalaryRevision, SalaryAllowance,
@@ -189,7 +189,6 @@ export const legalEntityService = createCrudService<LegalEntity>("legalEntities"
 export const currencyService = createCrudService<Currency>("currencies", "c");
 export const attendanceService = createCrudService<Attendance>("attendance", "att");
 export const attendanceRulesService = createCrudService<AttendanceRules>("attendanceRules", "ar");
-export const workShiftService = createCrudService<WorkShift>("workShifts", "ws");
 export const scheduleAssignmentService = createCrudService<ScheduleAssignment>("scheduleAssignments", "sa");
 export const publicHolidayService = createCrudService<PublicHoliday>("publicHolidays", "ph");
 export const biometricRawAttendanceService = createCrudService<BiometricRawAttendance>("biometricRawAttendance", "bra");

@@ -20,6 +20,26 @@ function firstString(v: unknown): string | undefined {
   return undefined;
 }
 
+/** Write guard: own/team/department-scope holders may only touch overtime within their scope. */
+async function assertWriteScope(
+  req: Request,
+  action: string,
+  targetEmployeeId: string | undefined,
+): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
+  const user = req.user!;
+  if (user.isSuperAdmin) return { ok: true };
+  const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'overtime', action, getDb(req));
+  if (!scope) return { ok: false, status: 403, message: 'Insufficient permissions' };
+  if (scope === 'all') return { ok: true };
+  if (!targetEmployeeId || targetEmployeeId === user.employeeId) return { ok: true };
+  if (scope === 'team' || scope === 'department') {
+    const target = await getDb(req).employee.findFirst({ where: { id: targetEmployeeId, workspaceId: user.workspaceId! }, select: { managerId: true, departmentId: true } });
+    if (scope === 'team' && target?.managerId === user.employeeId) return { ok: true };
+    if (scope === 'department' && target?.departmentId && target.departmentId === user.departmentId) return { ok: true };
+  }
+  return { ok: false, status: 403, message: 'Access denied: employee out of scope' };
+}
+
 export class OvertimeController {
   // GET /api/overtime
   async list(req: Request, res: Response): Promise<void> {
@@ -58,6 +78,11 @@ export class OvertimeController {
   async create(req: Request, res: Response): Promise<void> {
     try {
       const body = req.body ?? {};
+      const guard = await assertWriteScope(req, 'create', body.employeeId as string | undefined);
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
       const row = await overtimeService.create(
         { employeeId: body.employeeId, date: body.date, hours: Number(body.hours), rate: body.rate, reason: body.reason },
         req.user!.employeeId ?? '',
@@ -77,7 +102,21 @@ export class OvertimeController {
   async update(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id as string;
-      const row = await overtimeService.update(id, req.body ?? {}, req.user!.workspaceId!, getDb(req));
+      const body = req.body ?? {};
+      const isApproval = ['APPROVED', 'REJECTED', 'PENDING'].includes(String(body.status ?? '').toUpperCase());
+
+      const existing = await getDb(req).overtime.findFirst({ where: { id, workspaceId: req.user!.workspaceId! }, select: { employeeId: true } });
+      if (!existing) {
+        res.status(404).json(errorResponse('Overtime request not found'));
+        return;
+      }
+      const guard = await assertWriteScope(req, isApproval ? 'approve' : 'edit', existing.employeeId);
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
+
+      const row = await overtimeService.update(id, body, req.user!.workspaceId!, getDb(req));
       auditService
         .log(getDb(req), auditService.fromReq(req), 'Update', 'Overtime', id, `${row.employeeName}'s overtime request → ${row.status}`)
         .catch(() => null);
@@ -92,6 +131,16 @@ export class OvertimeController {
   async remove(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id as string;
+      const existing = await getDb(req).overtime.findFirst({ where: { id, workspaceId: req.user!.workspaceId! }, select: { employeeId: true } });
+      if (!existing) {
+        res.status(404).json(errorResponse('Overtime request not found'));
+        return;
+      }
+      const guard = await assertWriteScope(req, 'delete', existing.employeeId);
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
       await overtimeService.softDelete(id, req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Overtime request deleted', data: { id } });
     } catch (error) {

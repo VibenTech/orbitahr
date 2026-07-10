@@ -8,6 +8,7 @@
 import { PrismaClient, type PermissionAction, type PermissionScope } from '@prisma/tenant-client';
 import { buildSystemRoles, SUPER_ADMIN_ROLE_NAME, type SeedRole } from '@orbitahr/shared-types';
 import bcrypt from 'bcryptjs';
+import { payrollService } from '../services/payrollService';
 
 if (!process.env.DATABASE_URL && process.env.TENANT_DEV_DATABASE_URL) {
   process.env.DATABASE_URL = process.env.TENANT_DEV_DATABASE_URL;
@@ -408,6 +409,176 @@ async function main() {
     });
   }
   console.log('✅ Demo dashboard data seeded');
+
+  // ── Expenses (categories + demo rows) ─────────────────────────────────
+  const expenseCategoryIds = new Map<string, string>();
+  for (const [code, name] of [
+    ['travel', 'Travel'], ['meals', 'Meals & Entertainment'], ['equipment', 'Equipment'],
+    ['software', 'Software & Subscriptions'], ['training', 'Training'], ['other', 'Other'],
+  ] as const) {
+    const category = await prisma.expenseCategory.upsert({
+      where: { code },
+      update: {},
+      create: { code, name },
+      select: { id: true },
+    });
+    expenseCategoryIds.set(code, category.id);
+  }
+  if (employeeEmployeeId && (await prisma.expense.count({ where: { employeeId: employeeEmployeeId } })) === 0) {
+    await prisma.expense.create({
+      data: {
+        workspaceId: workspace.id,
+        employeeId: employeeEmployeeId,
+        categoryId: expenseCategoryIds.get('software')!,
+        amount: 4999,
+        date: dayStart,
+        merchant: 'Figma',
+        description: 'Design tool subscription',
+        hasReceipt: true,
+        status: 'PENDING',
+      },
+    });
+  }
+  if (managerEmployeeId && (await prisma.expense.count({ where: { employeeId: managerEmployeeId } })) === 0) {
+    await prisma.expense.create({
+      data: {
+        workspaceId: workspace.id,
+        employeeId: managerEmployeeId,
+        categoryId: expenseCategoryIds.get('travel')!,
+        amount: 32000,
+        date: new Date(dayStart.getTime() - 3 * 86_400_000),
+        merchant: 'Delta Airlines',
+        description: 'Client site visit',
+        hasReceipt: true,
+        status: 'APPROVED',
+      },
+    });
+  }
+  console.log('✅ Expense categories + demo expenses seeded');
+
+  // ── Leave encashment (needs a funded balance for the requester) ───────
+  const currentYear = today.getFullYear();
+  if (employeeEmployeeId) {
+    const balance = await prisma.leaveBalance.upsert({
+      where: { employeeId_leaveTypeId_year: { employeeId: employeeEmployeeId, leaveTypeId: annualLeave.id, year: currentYear } },
+      update: {},
+      create: {
+        workspaceId: workspace.id, employeeId: employeeEmployeeId, leaveTypeId: annualLeave.id, year: currentYear,
+        allocated: 12, used: 0, carryOver: 0, remaining: 12,
+      },
+    });
+    if (Number(balance.remaining) < 5) {
+      await prisma.leaveBalance.update({ where: { id: balance.id }, data: { remaining: 12, allocated: 12, used: 0 } });
+    }
+    if ((await prisma.leaveEncashment.count({ where: { employeeId: employeeEmployeeId } })) === 0) {
+      await prisma.leaveEncashment.create({
+        data: {
+          workspaceId: workspace.id, employeeId: employeeEmployeeId, leaveTypeId: annualLeave.id,
+          days: 3, ratePerDay: 15000, amount: 45000, status: 'PENDING',
+        },
+      });
+    }
+  }
+  console.log('✅ Leave encashment demo request seeded');
+
+  // ── Benefits ────────────────────────────────────────────────────────
+  const healthPlan = await prisma.benefitPlan.upsert({
+    where: { workspaceId_name: { workspaceId: workspace.id, name: 'Standard Health Plan' } },
+    update: {},
+    create: { workspaceId: workspace.id, name: 'Standard Health Plan', type: 'HEALTH', provider: 'Acme Insurance', tier: 'standard', premium: 25000, coverage: 5000000 },
+  });
+  await prisma.benefitPlan.upsert({
+    where: { workspaceId_name: { workspaceId: workspace.id, name: 'Dental Care' } },
+    update: {},
+    create: { workspaceId: workspace.id, name: 'Dental Care', type: 'DENTAL', provider: 'Acme Insurance', tier: 'standard', premium: 8000, coverage: 500000 },
+  });
+  await prisma.benefitPlan.upsert({
+    where: { workspaceId_name: { workspaceId: workspace.id, name: '401(k) Retirement' } },
+    update: {},
+    create: { workspaceId: workspace.id, name: '401(k) Retirement', type: 'RETIREMENT_401K', provider: 'Fidelity', tier: 'standard', premium: 0, coverage: 0 },
+  });
+  if (employeeEmployeeId) {
+    await prisma.benefitEnrollment.upsert({
+      where: { benefitPlanId_employeeId_effectiveDate: { benefitPlanId: healthPlan.id, employeeId: employeeEmployeeId, effectiveDate: dayStart } },
+      update: {},
+      create: { benefitPlanId: healthPlan.id, employeeId: employeeEmployeeId, dependents: 0, effectiveDate: dayStart, status: 'ACTIVE' },
+    });
+  }
+  console.log('✅ Benefit plans + demo enrollment seeded');
+
+  // ── Payroll: components, structure, tax scheme, compensation, one run ─
+  const componentDefs = [
+    { code: 'basic', name: 'Basic Salary', type: 'EARNING', calcType: 'FIXED' as const },
+    { code: 'hra', name: 'HRA', type: 'EARNING', calcType: 'PERCENT_OF_BASE' as const, defaultPercent: 40 },
+    { code: 'transport', name: 'Transport Allowance', type: 'EARNING', calcType: 'FIXED' as const, defaultAmount: 22000 },
+    { code: 'income_tax', name: 'Income Tax', type: 'TAX', calcType: 'PROGRESSIVE' as const },
+  ] as const;
+  const taxScheme = await prisma.taxScheme.upsert({
+    where: { workspaceId_name: { workspaceId: workspace.id, name: 'Standard Income Tax' } },
+    update: {},
+    create: { workspaceId: workspace.id, name: 'Standard Income Tax' },
+  });
+  if ((await prisma.taxBracket.count({ where: { schemeId: taxScheme.id } })) === 0) {
+    await prisma.taxBracket.createMany({
+      data: [
+        { schemeId: taxScheme.id, lowerBound: 0, upperBound: 60000_00, ratePercent: 0 },
+        { schemeId: taxScheme.id, lowerBound: 60000_00, upperBound: 120000_00, ratePercent: 10 },
+        { schemeId: taxScheme.id, lowerBound: 120000_00, upperBound: null, ratePercent: 22 },
+      ],
+    });
+  }
+  const componentIds = new Map<string, string>();
+  for (const c of componentDefs) {
+    const component = await prisma.payrollComponent.upsert({
+      where: { code: c.code },
+      update: {},
+      create: {
+        code: c.code, name: c.name, type: c.type, calcType: c.calcType,
+        defaultAmount: 'defaultAmount' in c ? c.defaultAmount : undefined,
+        defaultPercent: 'defaultPercent' in c ? c.defaultPercent : undefined,
+        taxSchemeId: c.calcType === 'PROGRESSIVE' ? taxScheme.id : undefined,
+        taxable: c.type !== 'TAX',
+      },
+      select: { id: true },
+    });
+    componentIds.set(c.code, component.id);
+  }
+  const structure = await prisma.salaryStructure.upsert({
+    where: { workspaceId_name: { workspaceId: workspace.id, name: 'Standard Structure' } },
+    update: {},
+    create: { workspaceId: workspace.id, name: 'Standard Structure' },
+  });
+  if ((await prisma.salaryStructureComponent.count({ where: { structureId: structure.id } })) === 0) {
+    await prisma.salaryStructureComponent.createMany({
+      data: componentDefs.map((c, i) => ({ structureId: structure.id, componentId: componentIds.get(c.code)!, sortOrder: i })),
+    });
+  }
+  const compensationSpecs: Array<{ email: string; baseSalary: number }> = [
+    { email: 'admin@orbitahr.app', baseSalary: 900000 },
+    { email: 'hr@orbitahr.app', baseSalary: 650000 },
+    { email: 'manager@orbitahr.app', baseSalary: 750000 },
+    { email: 'employee@orbitahr.app', baseSalary: 500000 },
+  ];
+  for (const spec of compensationSpecs) {
+    const employeeId = employeeIdsByEmail.get(spec.email);
+    if (!employeeId) continue;
+    const hasOpenComp = await prisma.employeeCompensation.findFirst({ where: { employeeId, effectiveTo: null }, select: { id: true } });
+    if (!hasOpenComp) {
+      await prisma.employeeCompensation.create({
+        data: {
+          workspaceId: workspace.id, employeeId, structureId: structure.id,
+          baseSalary: spec.baseSalary, payFrequency: 'MONTHLY', effectiveFrom: new Date('2025-01-06'),
+        },
+      });
+    }
+  }
+  console.log('✅ Payroll components + structure + tax scheme + compensation seeded');
+
+  const existingRun = await prisma.payrollRun.findFirst({ where: { workspaceId: workspace.id }, select: { id: true, status: true } });
+  if (existingRun && existingRun.status === 'DRAFT') {
+    await payrollService.generate(existingRun.id, workspace.id, prisma);
+    console.log('✅ Demo payroll run generated with payslip line items');
+  }
 
   console.log('\n🎉 Seeding complete. Demo logins (password for all: "password"):');
   for (const spec of DEMO_USERS) {
