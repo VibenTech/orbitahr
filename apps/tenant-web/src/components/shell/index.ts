@@ -10,3 +10,4 @@ export { ModalHost } from "./modal-host";
 export { EmployeeProfileSheet, openEmployeeProfile } from "./employee-profile-sheet";
 export { EmployeeImportSheet, openEmployeeImport } from "./employee-import-sheet";
 export { OneOnOneCalendarSheet, openOneOnOneCalendar } from "./one-on-one-calendar-sheet";
+export { BiometricDeviceSheet, openDeviceSheet } from "./biometric-device-sheet";

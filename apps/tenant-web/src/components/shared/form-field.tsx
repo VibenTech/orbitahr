@@ -32,6 +32,7 @@ export type FieldDef = {
     | "url"
     | "textarea"
     | "select"
+    | "multiselect"
     | "date"
     | "daterange"
     | "toggle"
@@ -197,6 +198,8 @@ function renderControl(
       );
     case "tags":
       return <TagInput value={value ?? []} onChange={onChange} placeholder={field.placeholder} id={id} />;
+    case "multiselect":
+      return <MultiSelectField field={field} value={value ?? []} onChange={onChange} id={id} />;
     default:
       return (
         <Input
@@ -335,6 +338,45 @@ function AvatarUploadField({
         className="hidden"
         onChange={handleFile}
       />
+    </div>
+  );
+}
+
+function MultiSelectField({
+  field,
+  value,
+  onChange,
+  id,
+}: {
+  field: FieldDef;
+  value: string[];
+  onChange: (v: string[]) => void;
+  id: string;
+}) {
+  const toggle = (v: string) => {
+    onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
+  };
+  return (
+    <div id={id} className="flex flex-wrap gap-1.5">
+      {field.options?.map((o) => {
+        const active = value.includes(o.value);
+        return (
+          <button
+            key={o.value}
+            type="button"
+            onClick={() => toggle(o.value)}
+            aria-pressed={active}
+            className={cn(
+              "rounded-full border px-3 py-1 text-[12px] font-medium transition-colors",
+              active
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-input text-muted-foreground hover:bg-muted/60",
+            )}
+          >
+            {o.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

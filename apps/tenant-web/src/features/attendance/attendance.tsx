@@ -45,11 +45,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { quickExport, openActionById } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
+import { performStatusChange } from "@/services/crud-dispatcher";
 import { toast } from "sonner";
 import { useAttendance, useEmployees } from "@/hooks/use-entities";
+import { openAttendanceExport, openAttendanceRules, exportAttendanceRowsCsv } from "./attendance-actions";
 import type { Attendance, AttendanceStatus, AttendanceSource } from "@/types";
 
 /* ----------------------------------------------------------------------------
@@ -109,6 +110,17 @@ const SOURCE_LABEL: Record<AttendanceSource, string> = {
   MOBILE: "Mobile",
   MANUAL: "Manual",
 };
+
+/** Approve/reject a selection of attendance rows via the real API, then toast the result. */
+async function bulkApproval(rows: Attendance[], status: "APPROVED" | "REJECTED") {
+  if (rows.length === 0) return;
+  const verb = status === "APPROVED" ? "approved" : "rejected";
+  const results = await Promise.allSettled(rows.map((r) => performStatusChange("attendance", r.id, status)));
+  const ok = results.filter((r) => r.status === "fulfilled").length;
+  const failed = results.length - ok;
+  if (ok > 0) toast.success(`${ok} record${ok === 1 ? "" : "s"} ${verb}`);
+  if (failed > 0) toast.error(`${failed} record${failed === 1 ? "" : "s"} failed`);
+}
 
 /* ----------------------------------------------------------------------------
  * Static reference data (chart series, not Attendance records)
@@ -216,13 +228,13 @@ export function AttendanceModule() {
         breadcrumbs={[{ label: "Time" }, { label: "Attendance" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("attendance")}>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openAttendanceExport()}>
               <Download className="h-4 w-4" /> Export
             </Button>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openConfirm({ title: "Import shifts?", description: "Upload a CSV with shift assignments.", tone: "primary", onConfirm: () => toast.success("Shifts imported") })}>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openConfirm({ title: "Import shifts?", description: "Upload a CSV with shift assignments.", tone: "primary", onConfirm: () => { toast.success("Shifts imported"); } })}>
               <Upload className="h-4 w-4" /> Import shifts
             </Button>
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => toast.success("Clock-in rules — opened")}>
+            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openAttendanceRules()}>
               <Settings2 className="h-4 w-4" /> Clock-in rules
             </Button>
           </React.Fragment>
@@ -391,7 +403,7 @@ export function AttendanceModule() {
               title="No live check-ins"
               description="No attendance records for today yet. Check back once employees clock in."
               primaryLabel="Clock-in rules"
-              primaryAction={() => toast.success("Clock-in rules — opened")}
+              primaryAction={() => openAttendanceRules()}
             />
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -493,7 +505,7 @@ export function AttendanceModule() {
                     <Download className="h-4 w-4 text-muted-foreground" />
                   </button>
                 ))}
-                <Button variant="outline" size="sm" className="w-full gap-1.5" onClick={() => quickExport("attendance-report")}>
+                <Button variant="outline" size="sm" className="w-full gap-1.5" onClick={() => openAttendanceExport()}>
                   Generate custom report <ChevronRight className="h-3.5 w-3.5" />
                 </Button>
               </CardContent>
@@ -722,7 +734,7 @@ function TodayCheckInsTable({
         title="No check-ins today"
         description="Once employees start clocking in, their attendance records will appear here."
         primaryLabel="Clock-in rules"
-        primaryAction={() => toast.success("Clock-in rules — opened")}
+        primaryAction={() => openAttendanceRules()}
       />
     );
   }
@@ -737,7 +749,14 @@ function TodayCheckInsTable({
       defaultSort={{ key: "checkIn", dir: "asc" }}
       pageSize={10}
       bulkActions={[
-        { label: "Export", icon: Download, onClick: () => quickExport("check-ins") },
+        {
+          label: "Export",
+          icon: Download,
+          onClick: (sel) => {
+            const n = exportAttendanceRowsCsv(sel, displayName, displayDept, "attendance-check-ins.csv");
+            toast.success(`Exported ${n} check-in${n === 1 ? "" : "s"}`);
+          },
+        },
         { label: "Notify", icon: Clock, onClick: (sel) => toast.success(`Notified ${sel.length} employees`), variant: "outline" },
       ]}
     />
@@ -866,9 +885,32 @@ function TimesheetsTable({
       defaultSort={{ key: "total", dir: "desc" }}
       pageSize={8}
       bulkActions={[
-        { label: "Approve", icon: CheckCircle2, onClick: (sel) => toast.success(`${sel.length} timesheets approved`) },
-        { label: "Reject", icon: AlertTriangle, onClick: (sel) => openConfirm({ title: `Reject ${sel.length} timesheet${sel.length > 1 ? "s" : ""}?`, tone: "destructive", onConfirm: () => toast.success("Rejected") }), variant: "destructive" },
-        { label: "Export", icon: Download, onClick: () => quickExport("timesheets"), variant: "outline" },
+        {
+          label: "Approve",
+          icon: CheckCircle2,
+          onClick: (sel) => bulkApproval(sel, "APPROVED"),
+        },
+        {
+          label: "Reject",
+          icon: AlertTriangle,
+          onClick: (sel) =>
+            openConfirm({
+              title: `Reject ${sel.length} timesheet${sel.length > 1 ? "s" : ""}?`,
+              tone: "destructive",
+              confirmLabel: "Reject",
+              onConfirm: () => bulkApproval(sel, "REJECTED"),
+            }),
+          variant: "destructive",
+        },
+        {
+          label: "Export",
+          icon: Download,
+          onClick: (sel) => {
+            const n = exportAttendanceRowsCsv(sel, displayName, displayDept, "timesheets.csv");
+            toast.success(`Exported ${n} timesheet${n === 1 ? "" : "s"}`);
+          },
+          variant: "outline",
+        },
       ]}
     />
   );
@@ -991,7 +1033,16 @@ function ExceptionsTable({
       defaultSort={{ key: "date", dir: "desc" }}
       pageSize={8}
       bulkActions={[
-        { label: "Resolve", icon: CheckCircle2, onClick: (sel) => toast.success(`${sel.length} resolved`) },
+        { label: "Resolve", icon: CheckCircle2, onClick: (sel) => bulkApproval(sel, "APPROVED") },
+        {
+          label: "Export",
+          icon: Download,
+          onClick: (sel) => {
+            const n = exportAttendanceRowsCsv(sel, displayName, displayDept, "attendance-exceptions.csv");
+            toast.success(`Exported ${n} exception${n === 1 ? "" : "s"}`);
+          },
+          variant: "outline",
+        },
         { label: "Escalate", icon: AlertTriangle, onClick: (sel) => toast.success(`${sel.length} escalated`), variant: "outline" },
       ]}
     />

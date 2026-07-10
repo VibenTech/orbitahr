@@ -55,7 +55,15 @@ export class BiometricController {
     try {
       const body = req.body ?? {};
       const row = await biometricDeviceService.create(
-        { name: body.name, model: body.model, type: body.type, ipAddress: body.ipAddress, officeId: body.officeId },
+        {
+          name: body.name,
+          serialNumber: body.serialNumber,
+          model: body.model,
+          type: body.type,
+          status: body.status,
+          ipAddress: body.ipAddress,
+          officeId: body.officeId,
+        },
         req.user!.workspaceId!,
         getDb(req),
       );

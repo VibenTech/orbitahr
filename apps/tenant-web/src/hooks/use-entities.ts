@@ -14,7 +14,7 @@ import {
   userService, departmentService, positionService, roleService, legalEntityService, currencyService,
   attendanceService, attendanceRulesService, scheduleAssignmentService, publicHolidayService,
   biometricRawAttendanceService, biometricEnrolledUserService, deviceCommandService,
-  leaveTypeService, employeeLeaveBalanceService, leaveApprovalDelegationService,
+  leaveTypeService, leavePolicyService, employeeLeaveBalanceService, leaveApprovalDelegationService,
   salaryRevisionService, salaryAllowanceService,
   expenseItemService, expensePolicyService,
   assetHistoryService,
@@ -42,7 +42,7 @@ import type {
   Schedule, DisciplinaryCase, Notification, AuditLog, SuccessionPlan,
   WorkforceScenario, Recognition, LeaveEncashment, Channel,
   BenefitEnrollment, PayrollComponent, SalaryStructure, EmployeeCompensation, TaxScheme,
-  OneOnOne,
+  OneOnOne, LeavePolicy,
 } from "@/types";
 
 export function useEmployees(filters?: Record<string, unknown>): CrudHooks<Employee> {
@@ -137,6 +137,7 @@ export function useAttendance(filters?: Record<string, unknown>) { return useCru
 export function useScheduleAssignments(filters?: Record<string, unknown>) { return useCrud("scheduleAssignments", scheduleAssignmentService, { filters }); }
 export function usePublicHolidays(filters?: Record<string, unknown>) { return useCrud("publicHolidays", publicHolidayService, { filters }); }
 export function useLeaveTypes(filters?: Record<string, unknown>) { return useCrud("leaveTypes", leaveTypeService, { filters }); }
+export function useLeavePolicies(filters?: Record<string, unknown>): CrudHooks<LeavePolicy> { return useCrud("leavePolicies", leavePolicyService, { filters }); }
 export function useEmployeeLeaveBalances(filters?: Record<string, unknown>) { return useCrud("employeeLeaveBalances", employeeLeaveBalanceService, { filters }); }
 export function useSalaryRevisions(filters?: Record<string, unknown>) { return useCrud("salaryRevisions", salaryRevisionService, { filters }); }
 export function useBenefitEnrollments(filters?: Record<string, unknown>): CrudHooks<BenefitEnrollment> { return useCrud("benefitEnrollments", benefitEnrollmentService, { filters }); }

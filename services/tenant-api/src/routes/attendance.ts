@@ -14,6 +14,13 @@ router.post('/break/start', requirePermission('attendance:create'), controller.s
 router.post('/break/end', requirePermission('attendance:create'), controller.endBreak);
 router.get('/today', requirePermission('attendance:view'), controller.getToday);
 
+// Clock-in rules (attendance policy) — read for viewers, write for editors.
+router.get('/policy', requirePermission('attendance:view'), controller.getPolicy);
+router.put('/policy', requireAnyPermission(['attendance:edit', 'settings:edit']), controller.updatePolicy);
+
+// CSV export — same scope/filters as list. Registered before "/:id" so it isn't captured as an id.
+router.get('/export', requirePermission('attendance:view'), controller.exportCsv);
+
 // Read — row visibility is additionally scoped (all/team/own) in the service.
 router.get('/', requirePermission('attendance:view'), controller.list);
 router.get('/:id', requirePermission('attendance:view'), controller.getById);

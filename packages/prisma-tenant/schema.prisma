@@ -1341,6 +1341,8 @@ model BiometricDevice {
   workspaceId   String
   officeId      String?
   name          String
+  /// Hardware serial number — unique per workspace.
+  serialNumber  String
   model         String?
   type          PunchMethod  @default(FINGERPRINT)
   status        DeviceStatus @default(ONLINE)
@@ -1356,6 +1358,7 @@ model BiometricDevice {
 
   punchEvents PunchEvent[]
 
+  @@unique([workspaceId, serialNumber])
   @@index([workspaceId])
   @@index([officeId])
 }
@@ -2330,6 +2333,14 @@ model AttendancePolicy {
   name        String
   description String?
 
+  // ─── Standard workday (fallback when an employee has no ScheduleAssignment) ───
+  /// Default shift start "HH:mm"; drives lateness when no schedule is assigned.
+  standardCheckIn        String   @default("09:00")
+  /// Default shift end "HH:mm"; drives early-leave when no schedule is assigned.
+  standardCheckOut       String   @default("17:00")
+  /// When true, standardCheckIn/Out are informational only — lateness is not derived from them.
+  flexibleTimings        Boolean  @default(false)
+
   // ─── Day derivation ───
   /// Minutes after shift start before a check-in counts as late.
   graceLateMinutes       Int      @default(10)
@@ -2344,12 +2355,44 @@ model AttendancePolicy {
   /// Rounding of punch times, e.g. {"interval":15,"mode":"nearest"}.
   roundingRules          Json     @default("{}")
 
+  // ─── Global access window ───
+  /// Earliest "HH:mm" the system will accept any check-in.
+  accessWindowStart String?
+  /// Latest "HH:mm" the system will accept any check-out.
+  accessWindowEnd   String?
+  /// Hours after shift start with no check-in before the day is auto-marked ABSENT.
+  autoAbsentHours   Decimal? @db.Decimal(4, 2)
+
+  // ─── Work schedule ───
+  /// Comma-separated active working days, e.g. "mon,tue,wed,thu,fri".
+  workingDays       String  @default("mon,tue,wed,thu,fri")
+  allowWeekendWork  Boolean @default(false)
+  allowHolidayWork  Boolean @default(false)
+  remoteWorkAllowed Boolean @default(false)
+
+  // ─── Break & overtime ───
+  standardBreakMinutes Int     @default(60)
+  /// Daily hours after which time counts as overtime.
+  overtimeTriggerHours Decimal @default(8) @db.Decimal(4, 2)
+  /// Pay-rate multiplier applied to overtime hours.
+  overtimeMultiplier   Decimal @default(1.5) @db.Decimal(4, 2)
+
   // ─── Capture rules ───
   allowedSources  AttendanceSource[]
   requireGeofence Boolean            @default(false)
   geofenceRadiusM Int?
+  /// Office coordinates the geofence radius is measured from.
+  officeLatitude  Float?
+  officeLongitude Float?
   /// Comma-separated weekend days, overrides TenantConfig.workingDays.
   weekendDays     String             @default("sat,sun")
+
+  // ─── Notifications & automation ───
+  lateNotifications   Boolean @default(true)
+  overtimeAlerts      Boolean @default(true)
+  autoCheckoutEnabled Boolean @default(false)
+  /// "HH:mm" the system auto-checks-out anyone still clocked in; used when autoCheckoutEnabled.
+  autoCheckoutTime    String?
 
   // ─── Eligibility ───
   appliesToAll    Boolean          @default(true)

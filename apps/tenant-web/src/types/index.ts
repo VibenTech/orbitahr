@@ -169,6 +169,44 @@ export type Attendance = BaseEntity & {
   source: AttendanceSource;
 };
 
+/** The workspace clock-in rules — mirrors AttendancePolicyRow from tenant-api's attendanceService. */
+export type AttendancePolicy = {
+  id: string;
+  workspaceId: string | null;
+  name: string;
+  description: string | null;
+  standardCheckIn: string;
+  standardCheckOut: string;
+  flexibleTimings: boolean;
+  graceLateMinutes: number;
+  graceEarlyLeaveMinutes: number;
+  fullDayHours: number;
+  halfDayUnderHours: number;
+  autoCheckoutAfterHours: number | null;
+  accessWindowStart: string | null;
+  accessWindowEnd: string | null;
+  autoAbsentHours: number | null;
+  workingDays: string;
+  allowWeekendWork: boolean;
+  allowHolidayWork: boolean;
+  remoteWorkAllowed: boolean;
+  standardBreakMinutes: number;
+  overtimeTriggerHours: number;
+  overtimeMultiplier: number;
+  allowedSources: AttendanceSource[];
+  requireGeofence: boolean;
+  geofenceRadiusM: number | null;
+  officeLatitude: number | null;
+  officeLongitude: number | null;
+  weekendDays: string;
+  lateNotifications: boolean;
+  overtimeAlerts: boolean;
+  autoCheckoutEnabled: boolean;
+  autoCheckoutTime: string | null;
+  isActive: boolean;
+  updatedAt: string;
+};
+
 export type AttendanceRules = BaseEntity & {
   name: string;
   graceMinutes: number;
@@ -202,6 +240,7 @@ export type PublicHoliday = BaseEntity & {
 
 export type BiometricDevice = BaseEntity & {
   name: string;
+  serialNumber: string;
   model: string | null;
   type: string;
   status: DeviceStatus;
@@ -261,6 +300,39 @@ export type LeaveType = BaseEntity & {
   isActive: boolean;
   sortOrder: number;
   policy: LeaveTypePolicySummary | null;
+};
+
+export type AccrualBasis = "MONTHLY" | "UPFRONT" | "ON_REQUEST" | "PER_EVENT";
+
+export type LeavePolicy = BaseEntity & {
+  workspaceId: string | null;
+  /** "tenant" = applies tenant-wide; "workspace" = scoped to the caller's workspace. */
+  scope: "tenant" | "workspace";
+  leaveTypeId: string;
+  leaveTypeName: string;
+  leaveTypeCode: string;
+  leaveTypeColor: string;
+  name: string;
+  description?: string | null;
+  accrualBasis: AccrualBasis;
+  accrualRate: number | null;
+  maxBalance: number | null;
+  carryOverLimit: number | null;
+  carryOverExpiryMonths: number | null;
+  paidPercent: number;
+  waitingPeriodMonths: number;
+  requiresApproval: boolean;
+  advanceNoticeDays: number | null;
+  documentRequiredAfterDays: number | null;
+  maxDaysPerRequest: number | null;
+  maxConcurrentOnLeave: number | null;
+  appliesToAll: boolean;
+  employmentTypes: string[];
+  minTenureMonths: number;
+  departmentIds: string[];
+  isActive: boolean;
+  effectiveFrom: string;
+  effectiveTo?: string | null;
 };
 
 export type LeaveRequest = BaseEntity & {

@@ -801,6 +801,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     submitLabel: "Add device",
     fields: [
       { name: "name", label: "Device name", type: "text", placeholder: "Front Door Scanner", required: true },
+      { name: "serialNumber", label: "Serial number", type: "text", placeholder: "ZK-2024-8871", required: true },
       { name: "model", label: "Model", type: "text", placeholder: "ZKTeco MB460" },
       { name: "type", label: "Device type", type: "select", options: [
         { label: "Fingerprint", value: "FINGERPRINT" },
@@ -808,6 +809,11 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "RFID card", value: "RFID" },
         { label: "PIN pad", value: "PIN" },
       ], required: true },
+      { name: "status", label: "Status", type: "select", options: [
+        { label: "Online", value: "ONLINE" },
+        { label: "Offline", value: "OFFLINE" },
+        { label: "Maintenance", value: "MAINTENANCE" },
+      ], default: "OFFLINE" },
       { name: "ipAddress", label: "IP address", type: "text", placeholder: "192.168.1.100" },
     ],
     onSubmit: (v) => `Device "${v.name}" registered. Ready to sync.`,

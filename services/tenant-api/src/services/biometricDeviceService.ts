@@ -19,6 +19,7 @@ type DeviceWithRelations = Prisma.BiometricDeviceGetPayload<{ include: typeof DE
 export interface BiometricDeviceRow {
   id: string;
   name: string;
+  serialNumber: string;
   model: string | null;
   type: PunchMethod;
   status: DeviceStatus;
@@ -36,6 +37,7 @@ function toRow(d: DeviceWithRelations): BiometricDeviceRow {
   return {
     id: d.id,
     name: d.name,
+    serialNumber: d.serialNumber,
     model: d.model,
     type: d.type,
     status: d.status,
@@ -67,8 +69,10 @@ function normalizeStatus(input: unknown): DeviceStatus | undefined {
 
 export interface CreateDeviceInput {
   name: string;
+  serialNumber: string;
   model?: string;
   type?: string;
+  status?: string;
   ipAddress?: string;
   officeId?: string;
 }
@@ -103,6 +107,15 @@ export class BiometricDeviceService {
 
   async create(input: CreateDeviceInput, workspaceId: string, db: PrismaClient): Promise<BiometricDeviceRow> {
     if (!input.name?.trim()) throw new Error('Device name is required');
+    if (!input.serialNumber?.trim()) throw new Error('Serial number is required');
+
+    const serialNumber = input.serialNumber.trim();
+    const duplicate = await db.biometricDevice.findFirst({
+      where: { workspaceId, serialNumber, deletedAt: null },
+      select: { id: true },
+    });
+    if (duplicate) throw new Error('A device with this serial number already exists');
+
     let officeId: string | null = null;
     if (input.officeId) {
       const office = await db.office.findFirst({ where: { id: input.officeId, workspaceId, deletedAt: null }, select: { id: true } });
@@ -112,11 +125,12 @@ export class BiometricDeviceService {
       data: {
         workspaceId,
         name: input.name.trim(),
+        serialNumber,
         model: input.model,
         type: normalizeType(input.type),
         ipAddress: input.ipAddress,
         officeId,
-        status: 'OFFLINE',
+        status: normalizeStatus(input.status) ?? 'OFFLINE',
       },
       include: DEVICE_INCLUDE,
     });
@@ -127,13 +141,29 @@ export class BiometricDeviceService {
     const existing = await db.biometricDevice.findFirst({ where: { id, workspaceId }, select: { id: true } });
     if (!existing) throw new Error('Device not found');
 
+    if ('serialNumber' in patch && !String(patch.serialNumber ?? '').trim()) {
+      throw new Error('Serial number is required');
+    }
+
     const data: Prisma.BiometricDeviceUpdateInput = {};
     if (typeof patch.name === 'string' && patch.name.trim()) data.name = patch.name.trim();
+    if (typeof patch.serialNumber === 'string' && patch.serialNumber.trim()) {
+      const serialNumber = patch.serialNumber.trim();
+      const duplicate = await db.biometricDevice.findFirst({
+        where: { workspaceId, serialNumber, deletedAt: null, id: { not: id } },
+        select: { id: true },
+      });
+      if (duplicate) throw new Error('A device with this serial number already exists');
+      data.serialNumber = serialNumber;
+    }
     if (patch.model !== undefined) data.model = patch.model as string | null;
     if (patch.type !== undefined) data.type = normalizeType(patch.type);
     if (patch.ipAddress !== undefined) data.ipAddress = patch.ipAddress as string | null;
-    const status = normalizeStatus(patch.status);
-    if (status) data.status = status;
+    if (patch.status !== undefined) {
+      const status = normalizeStatus(patch.status);
+      if (!status) throw new Error('Invalid device status');
+      data.status = status;
+    }
     if (patch.officeId !== undefined) {
       if (patch.officeId) {
         const office = await db.office.findFirst({ where: { id: patch.officeId as string, workspaceId, deletedAt: null }, select: { id: true } });

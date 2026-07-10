@@ -86,6 +86,119 @@ function toAttendanceRow(a: AttendanceWithRelations): AttendanceRow {
   };
 }
 
+/* ── Attendance policy (a.k.a. clock-in rules) ─────────────────────────── */
+
+export interface AttendancePolicyRow {
+  id: string;
+  workspaceId: string | null;
+  name: string;
+  description: string | null;
+  standardCheckIn: string;
+  standardCheckOut: string;
+  flexibleTimings: boolean;
+  graceLateMinutes: number;
+  graceEarlyLeaveMinutes: number;
+  fullDayHours: number;
+  halfDayUnderHours: number;
+  autoCheckoutAfterHours: number | null;
+  accessWindowStart: string | null;
+  accessWindowEnd: string | null;
+  autoAbsentHours: number | null;
+  workingDays: string;
+  allowWeekendWork: boolean;
+  allowHolidayWork: boolean;
+  remoteWorkAllowed: boolean;
+  standardBreakMinutes: number;
+  overtimeTriggerHours: number;
+  overtimeMultiplier: number;
+  allowedSources: AttendanceSource[];
+  requireGeofence: boolean;
+  geofenceRadiusM: number | null;
+  officeLatitude: number | null;
+  officeLongitude: number | null;
+  weekendDays: string;
+  lateNotifications: boolean;
+  overtimeAlerts: boolean;
+  autoCheckoutEnabled: boolean;
+  autoCheckoutTime: string | null;
+  isActive: boolean;
+  updatedAt: string;
+}
+
+type AttendancePolicyRecord = Prisma.AttendancePolicyGetPayload<Record<string, never>>;
+
+function toPolicyRow(p: AttendancePolicyRecord): AttendancePolicyRow {
+  return {
+    id: p.id,
+    workspaceId: p.workspaceId,
+    name: p.name,
+    description: p.description,
+    standardCheckIn: p.standardCheckIn,
+    standardCheckOut: p.standardCheckOut,
+    flexibleTimings: p.flexibleTimings,
+    graceLateMinutes: p.graceLateMinutes,
+    graceEarlyLeaveMinutes: p.graceEarlyLeaveMinutes,
+    fullDayHours: Number(p.fullDayHours),
+    halfDayUnderHours: Number(p.halfDayUnderHours),
+    autoCheckoutAfterHours: p.autoCheckoutAfterHours === null ? null : Number(p.autoCheckoutAfterHours),
+    accessWindowStart: p.accessWindowStart,
+    accessWindowEnd: p.accessWindowEnd,
+    autoAbsentHours: p.autoAbsentHours === null ? null : Number(p.autoAbsentHours),
+    workingDays: p.workingDays,
+    allowWeekendWork: p.allowWeekendWork,
+    allowHolidayWork: p.allowHolidayWork,
+    remoteWorkAllowed: p.remoteWorkAllowed,
+    standardBreakMinutes: p.standardBreakMinutes,
+    overtimeTriggerHours: Number(p.overtimeTriggerHours),
+    overtimeMultiplier: Number(p.overtimeMultiplier),
+    allowedSources: p.allowedSources,
+    requireGeofence: p.requireGeofence,
+    geofenceRadiusM: p.geofenceRadiusM,
+    officeLatitude: p.officeLatitude,
+    officeLongitude: p.officeLongitude,
+    weekendDays: p.weekendDays,
+    lateNotifications: p.lateNotifications,
+    overtimeAlerts: p.overtimeAlerts,
+    autoCheckoutEnabled: p.autoCheckoutEnabled,
+    autoCheckoutTime: p.autoCheckoutTime,
+    isActive: p.isActive,
+    updatedAt: p.updatedAt.toISOString(),
+  };
+}
+
+export interface UpdateAttendancePolicyInput {
+  name?: string;
+  description?: string | null;
+  standardCheckIn?: string;
+  standardCheckOut?: string;
+  flexibleTimings?: boolean;
+  graceLateMinutes?: number;
+  graceEarlyLeaveMinutes?: number;
+  fullDayHours?: number;
+  halfDayUnderHours?: number;
+  autoCheckoutAfterHours?: number | null;
+  accessWindowStart?: string | null;
+  accessWindowEnd?: string | null;
+  autoAbsentHours?: number | null;
+  workingDays?: string;
+  allowWeekendWork?: boolean;
+  allowHolidayWork?: boolean;
+  remoteWorkAllowed?: boolean;
+  standardBreakMinutes?: number;
+  overtimeTriggerHours?: number;
+  overtimeMultiplier?: number;
+  allowedSources?: string[];
+  requireGeofence?: boolean;
+  geofenceRadiusM?: number | null;
+  officeLatitude?: number | null;
+  officeLongitude?: number | null;
+  weekendDays?: string;
+  lateNotifications?: boolean;
+  overtimeAlerts?: boolean;
+  autoCheckoutEnabled?: boolean;
+  autoCheckoutTime?: string | null;
+}
+
 function startOfUtcDay(input: Date | string): Date {
   const d = new Date(input);
   return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -106,17 +219,34 @@ function resolveDateTime(date: Date, value: string): Date {
   return new Date(value);
 }
 
+const EARTH_RADIUS_M = 6_371_000;
+
+/** Great-circle distance between two lat/lng points, in meters. */
+function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return EARTH_RADIUS_M * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 async function getActivePolicy(workspaceId: string, db: PrismaClient) {
   const specific = await db.attendancePolicy.findFirst({ where: { workspaceId, isActive: true, deletedAt: null } });
   if (specific) return specific;
   return db.attendancePolicy.findFirst({ where: { workspaceId: null, isActive: true, deletedAt: null } });
 }
 
-/** Expected shift start/end for an employee on a given day, from their active ScheduleAssignment. */
+/**
+ * Expected shift start/end for an employee on a given day.
+ * Prefers the employee's active ScheduleAssignment; otherwise falls back to the
+ * active AttendancePolicy's standard workday, and finally the module defaults.
+ */
 async function getExpectedShift(
   employeeId: string,
   dateOnly: Date,
   db: PrismaClient,
+  fallback?: { start?: string | null; end?: string | null },
 ): Promise<{ start: string; end: string }> {
   const assignment = await db.scheduleAssignment.findFirst({
     where: {
@@ -128,8 +258,8 @@ async function getExpectedShift(
     orderBy: { startDate: 'desc' },
   });
   return {
-    start: assignment?.schedule.startTime ?? DEFAULT_START_TIME,
-    end: assignment?.schedule.endTime ?? DEFAULT_END_TIME,
+    start: assignment?.schedule.startTime ?? fallback?.start ?? DEFAULT_START_TIME,
+    end: assignment?.schedule.endTime ?? fallback?.end ?? DEFAULT_END_TIME,
   };
 }
 
@@ -173,6 +303,37 @@ function normalizeSource(input: unknown): AttendanceSource {
   if (typeof input !== 'string') return 'MANUAL';
   const upper = input.trim().toUpperCase();
   return (SOURCE_VALUES as string[]).includes(upper) ? (upper as AttendanceSource) : 'MANUAL';
+}
+
+const isHHMM = (v: unknown): v is string => typeof v === 'string' && /^([01]?\d|2[0-3]):[0-5]\d$/.test(v.trim());
+const isNonNegInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+const isNonNegNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+const isPosNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+
+/** Serialize attendance rows to a CSV document (RFC-4180 quoting). */
+export function attendanceRowsToCsv(rows: AttendanceRow[]): string {
+  const headers = [
+    'Date', 'Employee', 'Department', 'Check In', 'Check Out', 'Status',
+    'Total Hours', 'Regular Hours', 'Overtime Hours', 'Break (min)',
+    'Late', 'Late (min)', 'Early Leave', 'Early (min)', 'Half Day', 'Overtime',
+    'Weekend', 'Holiday', 'Remote', 'Source', 'Approval', 'Notes',
+  ];
+  const esc = (v: unknown): string => {
+    const s = v === null || v === undefined ? '' : String(v);
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const fmtTime = (iso: string | null) => (iso ? new Date(iso).toISOString().slice(11, 16) : '');
+  const yn = (b: boolean) => (b ? 'Yes' : '');
+  const lines = [headers.join(',')];
+  for (const r of rows) {
+    lines.push([
+      r.date.slice(0, 10), r.employeeName, r.department, fmtTime(r.checkIn), fmtTime(r.checkOut), r.status,
+      r.totalHours.toFixed(2), r.regularHours.toFixed(2), r.overtimeHours.toFixed(2), r.breakMinutes,
+      yn(r.isLate), r.lateMinutes, yn(r.isEarly), r.earlyMinutes, yn(r.isHalfDay), yn(r.isOvertime),
+      yn(r.isWeekend), yn(r.isHoliday), yn(r.isRemote), r.source, r.approvalStatus, r.notes ?? '',
+    ].map(esc).join(','));
+  }
+  return lines.join('\r\n');
 }
 
 export class AttendanceService {
@@ -345,11 +506,31 @@ export class AttendanceService {
     const existing = await db.attendance.findUnique({ where: { employeeId_date: { employeeId, date } } });
     if (existing?.checkIn) throw new Error('Already checked in today');
 
-    const [policy, shift, holiday] = await Promise.all([
-      getActivePolicy(workspaceId, db),
-      getExpectedShift(employeeId, date, db),
+    const policy = await getActivePolicy(workspaceId, db);
+    const [shift, holiday] = await Promise.all([
+      getExpectedShift(employeeId, date, db, { start: policy?.standardCheckIn, end: policy?.standardCheckOut }),
       db.holiday.findFirst({ where: { workspaceId, date, deletedAt: null } }),
     ]);
+    const source = normalizeSource(opts.source ?? 'WEB');
+
+    // ── Enforce clock-in rules ──────────────────────────────────────────
+    // Only allow check-ins from sources the policy permits (empty = allow all).
+    if (policy && policy.allowedSources.length > 0 && !policy.allowedSources.includes(source)) {
+      throw new Error(`Check-in from ${source} is not allowed by your attendance policy`);
+    }
+    // If the policy requires geofencing, coordinates must be supplied and within radius of the office.
+    if (policy?.requireGeofence) {
+      if (opts.latitude === undefined || opts.longitude === undefined) {
+        throw new Error('Location is required to check in. Enable location access and try again.');
+      }
+      if (policy.officeLatitude !== null && policy.officeLongitude !== null && policy.geofenceRadiusM !== null) {
+        const distance = haversineMeters(opts.latitude, opts.longitude, policy.officeLatitude, policy.officeLongitude);
+        if (distance > policy.geofenceRadiusM) {
+          throw new Error(`You're ${Math.round(distance)}m from the office — check-in requires being within ${policy.geofenceRadiusM}m.`);
+        }
+      }
+    }
+
     const grace = policy?.graceLateMinutes ?? DEFAULT_GRACE_MINUTES;
     const expectedMinutes = parseHHMM(shift.start);
     const actualMinutes = now.getHours() * 60 + now.getMinutes();
@@ -357,7 +538,6 @@ export class AttendanceService {
     const isLate = lateMinutes > 0;
     const weekendDays = (policy?.weekendDays ?? DEFAULT_WEEKEND_DAYS).split(',');
     const isWeekend = weekendDays.includes(DAY_NAMES[now.getDay()] ?? '');
-    const source = normalizeSource(opts.source ?? 'WEB');
 
     const attendance = await db.attendance.upsert({
       where: { employeeId_date: { employeeId, date } },
@@ -381,8 +561,8 @@ export class AttendanceService {
     if (!existing?.checkIn) throw new Error('Check in before checking out');
     if (existing.checkOut) throw new Error('Already checked out today');
 
-    const shift = await getExpectedShift(employeeId, date, db);
     const policy = await getActivePolicy(workspaceId, db);
+    const shift = await getExpectedShift(employeeId, date, db, { start: policy?.standardCheckIn, end: policy?.standardCheckOut });
     const grace = policy?.graceEarlyLeaveMinutes ?? DEFAULT_GRACE_MINUTES;
     const expectedEndMinutes = parseHHMM(shift.end);
     const actualMinutes = now.getHours() * 60 + now.getMinutes();
@@ -437,6 +617,82 @@ export class AttendanceService {
     const minutes = lastStart ? Math.max(0, Math.round((now.getTime() - lastStart.punchTime.getTime()) / 60_000)) : 0;
     const attendance = await db.attendance.update({ where: { id: existing.id }, data: { breakMinutes: { increment: minutes } }, include: ATTENDANCE_INCLUDE });
     return toAttendanceRow(attendance);
+  }
+
+  /* ── Attendance policy (clock-in rules) ───────────────────────────── */
+
+  /** Return the workspace's editable policy, creating a default row on first access. */
+  async getPolicy(workspaceId: string, db: PrismaClient): Promise<AttendancePolicyRow> {
+    const existing = await db.attendancePolicy.findFirst({ where: { workspaceId, deletedAt: null }, orderBy: { createdAt: 'asc' } });
+    if (existing) return toPolicyRow(existing);
+    const created = await db.attendancePolicy.create({
+      data: { workspaceId, name: 'Default', allowedSources: SOURCE_VALUES },
+    });
+    return toPolicyRow(created);
+  }
+
+  async updatePolicy(input: UpdateAttendancePolicyInput, workspaceId: string, db: PrismaClient): Promise<AttendancePolicyRow> {
+    const current = await this.getPolicy(workspaceId, db);
+
+    const data: Prisma.AttendancePolicyUpdateInput = {};
+    if (typeof input.name === 'string' && input.name.trim()) data.name = input.name.trim();
+    if (input.description !== undefined) data.description = input.description;
+    if (isHHMM(input.standardCheckIn)) data.standardCheckIn = input.standardCheckIn!;
+    if (isHHMM(input.standardCheckOut)) data.standardCheckOut = input.standardCheckOut!;
+    if (typeof input.flexibleTimings === 'boolean') data.flexibleTimings = input.flexibleTimings;
+    if (isNonNegInt(input.graceLateMinutes)) data.graceLateMinutes = input.graceLateMinutes!;
+    if (isNonNegInt(input.graceEarlyLeaveMinutes)) data.graceEarlyLeaveMinutes = input.graceEarlyLeaveMinutes!;
+    if (isPosNum(input.fullDayHours)) data.fullDayHours = input.fullDayHours!;
+    if (isNonNegNum(input.halfDayUnderHours)) data.halfDayUnderHours = input.halfDayUnderHours!;
+    if (input.autoCheckoutAfterHours !== undefined) {
+      data.autoCheckoutAfterHours = input.autoCheckoutAfterHours === null || Number.isNaN(Number(input.autoCheckoutAfterHours)) ? null : Number(input.autoCheckoutAfterHours);
+    }
+    if (input.accessWindowStart !== undefined) {
+      data.accessWindowStart = input.accessWindowStart === null ? null : isHHMM(input.accessWindowStart) ? input.accessWindowStart : current.accessWindowStart;
+    }
+    if (input.accessWindowEnd !== undefined) {
+      data.accessWindowEnd = input.accessWindowEnd === null ? null : isHHMM(input.accessWindowEnd) ? input.accessWindowEnd : current.accessWindowEnd;
+    }
+    if (input.autoAbsentHours !== undefined) {
+      data.autoAbsentHours = input.autoAbsentHours === null || Number.isNaN(Number(input.autoAbsentHours)) ? null : Math.max(0, Number(input.autoAbsentHours));
+    }
+    if (typeof input.workingDays === 'string') {
+      const days = input.workingDays.split(',').map((d) => d.trim().toLowerCase()).filter((d) => (DAY_NAMES as string[]).includes(d));
+      if (days.length > 0) data.workingDays = days.join(',');
+    }
+    if (typeof input.allowWeekendWork === 'boolean') data.allowWeekendWork = input.allowWeekendWork;
+    if (typeof input.allowHolidayWork === 'boolean') data.allowHolidayWork = input.allowHolidayWork;
+    if (typeof input.remoteWorkAllowed === 'boolean') data.remoteWorkAllowed = input.remoteWorkAllowed;
+    if (isNonNegInt(input.standardBreakMinutes)) data.standardBreakMinutes = input.standardBreakMinutes!;
+    if (isPosNum(input.overtimeTriggerHours)) data.overtimeTriggerHours = input.overtimeTriggerHours!;
+    if (isPosNum(input.overtimeMultiplier)) data.overtimeMultiplier = input.overtimeMultiplier!;
+    if (Array.isArray(input.allowedSources)) {
+      const sources = Array.from(new Set(input.allowedSources.map((s) => String(s).trim().toUpperCase()).filter((s) => (SOURCE_VALUES as string[]).includes(s)))) as AttendanceSource[];
+      data.allowedSources = sources;
+    }
+    if (typeof input.requireGeofence === 'boolean') data.requireGeofence = input.requireGeofence;
+    if (input.geofenceRadiusM !== undefined) {
+      data.geofenceRadiusM = input.geofenceRadiusM === null || Number.isNaN(Number(input.geofenceRadiusM)) ? null : Math.max(0, Math.round(Number(input.geofenceRadiusM)));
+    }
+    if (input.officeLatitude !== undefined) {
+      data.officeLatitude = input.officeLatitude === null || Number.isNaN(Number(input.officeLatitude)) ? null : Number(input.officeLatitude);
+    }
+    if (input.officeLongitude !== undefined) {
+      data.officeLongitude = input.officeLongitude === null || Number.isNaN(Number(input.officeLongitude)) ? null : Number(input.officeLongitude);
+    }
+    if (typeof input.weekendDays === 'string') {
+      const days = input.weekendDays.split(',').map((d) => d.trim().toLowerCase()).filter((d) => (DAY_NAMES as string[]).includes(d));
+      data.weekendDays = days.join(',');
+    }
+    if (typeof input.lateNotifications === 'boolean') data.lateNotifications = input.lateNotifications;
+    if (typeof input.overtimeAlerts === 'boolean') data.overtimeAlerts = input.overtimeAlerts;
+    if (typeof input.autoCheckoutEnabled === 'boolean') data.autoCheckoutEnabled = input.autoCheckoutEnabled;
+    if (input.autoCheckoutTime !== undefined) {
+      data.autoCheckoutTime = input.autoCheckoutTime === null ? null : isHHMM(input.autoCheckoutTime) ? input.autoCheckoutTime : current.autoCheckoutTime;
+    }
+
+    const updated = await db.attendancePolicy.update({ where: { id: current.id }, data });
+    return toPolicyRow(updated);
   }
 
   async getToday(employeeId: string, workspaceId: string, db: PrismaClient): Promise<AttendanceRow | null> {

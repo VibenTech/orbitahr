@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { attendanceService, type AttendanceViewer } from '../services/attendanceService';
+import { attendanceService, attendanceRowsToCsv, type AttendanceViewer } from '../services/attendanceService';
 import { auditService } from '../services/auditService';
 import { resolveWidestScope } from '../utils/permissionScope';
 import { getDb } from '../utils/getDb';
@@ -61,6 +61,55 @@ export class AttendanceController {
     } catch (error) {
       logApiError(req, 'attendance.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load attendance')));
+    }
+  }
+
+  // GET /api/attendance/export — CSV over the same scope/filters as list
+  async exportCsv(req: Request, res: Response): Promise<void> {
+    try {
+      const viewer = await viewerFor(req, 'view');
+      const rows = await attendanceService.list(
+        {
+          employeeId: firstString(req.query.employeeId) ?? firstString(req.query.userId),
+          status: firstString(req.query.status),
+          date: firstString(req.query.date),
+          startDate: firstString(req.query.startDate),
+          endDate: firstString(req.query.endDate),
+        },
+        viewer,
+        req.user!.workspaceId!,
+        getDb(req),
+      );
+      const csv = attendanceRowsToCsv(rows);
+      const stamp = new Date().toISOString().slice(0, 10);
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="attendance-${stamp}.csv"`);
+      res.send(csv);
+    } catch (error) {
+      logApiError(req, 'attendance.export', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to export attendance')));
+    }
+  }
+
+  // GET /api/attendance/policy — the workspace clock-in rules
+  async getPolicy(req: Request, res: Response): Promise<void> {
+    try {
+      const row = await attendanceService.getPolicy(req.user!.workspaceId!, getDb(req));
+      res.json({ success: true, data: row });
+    } catch (error) {
+      logApiError(req, 'attendance.policy.get', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load attendance rules')));
+    }
+  }
+
+  // PUT /api/attendance/policy — update the workspace clock-in rules
+  async updatePolicy(req: Request, res: Response): Promise<void> {
+    try {
+      const row = await attendanceService.updatePolicy(req.body ?? {}, req.user!.workspaceId!, getDb(req));
+      auditService.log(getDb(req), auditService.fromReq(req), 'Update', 'AttendancePolicy', row.id, 'Updated attendance rules').catch(() => null);
+      res.json({ success: true, message: 'Attendance rules saved', data: row });
+    } catch (error) {
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update attendance rules'));
     }
   }
 

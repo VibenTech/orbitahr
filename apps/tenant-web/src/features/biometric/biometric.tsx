@@ -30,7 +30,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { openActionById, quickExport } from "@/lib/orbita/action-registry";
-import { EntityRowActions } from "@/components/shared/row-actions";
+import { openDeviceSheet } from "@/components/shell/biometric-device-sheet";
 import { useBiometric } from "@/hooks/use-entities";
 import { biometricLogsApi, type BiometricSyncLog } from "@/lib/api/biometric";
 import type { BiometricDevice } from "@/types";
@@ -193,7 +193,10 @@ function DeviceCard({ device }: { device: BiometricDevice }) {
   const statusTone = isOnline ? "success" : isMaintenance ? "warning" : "destructive";
   const cardBorder = !isOnline ? "border-warning/30" : "border-border";
   return (
-    <Card className={cn("flex flex-col p-5", cardBorder)}>
+    <Card
+      className={cn("flex cursor-pointer flex-col p-5 transition-shadow hover:shadow-premium-lg", cardBorder)}
+      onClick={() => openDeviceSheet(device.id)}
+    >
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-3">
           <div
@@ -216,6 +219,10 @@ function DeviceCard({ device }: { device: BiometricDevice }) {
 
       <div className="mt-4 space-y-2.5">
         <div className="flex items-center justify-between text-[12px]">
+          <span className="text-muted-foreground">Serial number</span>
+          <span className="font-mono text-[12px] text-foreground">{device.serialNumber}</span>
+        </div>
+        <div className="flex items-center justify-between text-[12px]">
           <span className="flex items-center gap-1.5 text-muted-foreground">
             <MapPin className="h-3.5 w-3.5 opacity-70" /> {device.officeName ?? "Unassigned"}
           </span>
@@ -232,15 +239,6 @@ function DeviceCard({ device }: { device: BiometricDevice }) {
           <span className="text-muted-foreground">Enrolled users</span>
           <span className="tabular-nums font-medium text-foreground">{device.enrolledCount}</span>
         </div>
-      </div>
-
-      <div className="mt-4 flex items-center gap-2 border-t border-border pt-4">
-        <EntityRowActions
-          entity="biometric"
-          id={device.id}
-          name={device.name}
-          editActionId="create-biometric-device"
-        />
       </div>
     </Card>
   );
