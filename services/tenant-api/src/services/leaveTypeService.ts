@@ -1,151 +1,121 @@
-import type { PrismaClient } from '@prisma/tenant-client';
-import type { ApiResponse } from '../types';
+import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 
-export interface CreateLeaveTypeData {
+/* ────────────────────────────────────────────────────────────────────
+   LeaveType service — tenant-global master data (not workspace-scoped).
+   Behavioural rules (accrual, carryover, eligibility) live on LeavePolicy.
+──────────────────────────────────────────────────────────────────── */
+
+export interface LeaveTypeRow {
+  id: string;
+  code: string;
   name: string;
-  description?: string;
-  maxDaysPerYear: number;
   isPaid: boolean;
-  requiresApproval: boolean;
+  color: string;
+  icon: string | null;
   isActive: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
 }
 
-export interface UpdateLeaveTypeData {
-  name?: string;
-  description?: string;
-  maxDaysPerYear?: number;
+function toRow(t: {
+  id: string; code: string; name: string; isPaid: boolean; color: string; icon: string | null;
+  isActive: boolean; sortOrder: number; createdAt: Date; updatedAt: Date; deletedAt: Date | null;
+}): LeaveTypeRow {
+  return {
+    id: t.id,
+    code: t.code,
+    name: t.name,
+    isPaid: t.isPaid,
+    color: t.color,
+    icon: t.icon,
+    isActive: t.isActive,
+    sortOrder: t.sortOrder,
+    createdAt: t.createdAt.toISOString(),
+    updatedAt: t.updatedAt.toISOString(),
+    deletedAt: t.deletedAt?.toISOString() ?? null,
+  };
+}
+
+export interface CreateLeaveTypeInput {
+  code: string;
+  name: string;
   isPaid?: boolean;
-  requiresApproval?: boolean;
-  isActive?: boolean;
-}
-
-export interface LeaveTypeFilters {
-  isActive?: boolean;
-  search?: string;
+  color?: string;
+  icon?: string;
+  sortOrder?: number;
 }
 
 export class LeaveTypeService {
-  async createLeaveType(data: CreateLeaveTypeData, db: PrismaClient): Promise<ApiResponse<unknown>> {
-    const normalizedName = data.name.trim();
-    const normalizedDescription = data.description?.trim() || undefined;
-    if (normalizedName.length < 2 || normalizedName.length > 100) {
-      return { success: false, message: 'Leave type name must be between 2 and 100 characters' };
-    }
-    if (typeof data.maxDaysPerYear !== 'number' || data.maxDaysPerYear < 1 || data.maxDaysPerYear > 365) {
-      return { success: false, message: 'Max days per year must be between 1 and 365' };
-    }
-    if (normalizedDescription && normalizedDescription.length > 500) {
-      return { success: false, message: 'Description must be at most 500 characters' };
-    }
+  async list(db: PrismaClient): Promise<LeaveTypeRow[]> {
+    const rows = await db.leaveType.findMany({ where: { deletedAt: null }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] });
+    return rows.map(toRow);
+  }
 
-    const existing = await db.leaveType.findFirst({ where: { name: normalizedName } });
-    if (existing) return { success: false, message: 'Leave type with this name already exists' };
+  async getById(id: string, db: PrismaClient): Promise<LeaveTypeRow | null> {
+    const t = await db.leaveType.findFirst({ where: { id, deletedAt: null } });
+    return t ? toRow(t) : null;
+  }
 
-    const leaveType = await db.leaveType.create({
+  async create(input: CreateLeaveTypeInput, db: PrismaClient): Promise<LeaveTypeRow> {
+    if (!input.code?.trim()) throw new Error('Leave type code is required');
+    if (!input.name?.trim()) throw new Error('Leave type name is required');
+    const existing = await db.leaveType.findUnique({ where: { code: input.code.trim().toLowerCase() } });
+    if (existing) throw new Error('A leave type with this code already exists');
+
+    const t = await db.leaveType.create({
       data: {
-        name: normalizedName,
-        description: normalizedDescription,
-        maxDaysPerYear: data.maxDaysPerYear,
-        isPaid: data.isPaid,
-        requiresApproval: data.requiresApproval,
-        isActive: data.isActive,
+        code: input.code.trim().toLowerCase(),
+        name: input.name.trim(),
+        isPaid: input.isPaid ?? true,
+        color: input.color ?? 'blue',
+        icon: input.icon,
+        sortOrder: input.sortOrder ?? 0,
       },
     });
-    return { success: true, message: 'Leave type created successfully', data: leaveType };
+    return toRow(t);
   }
 
-  async getLeaveTypes(filters: LeaveTypeFilters = {}, db: PrismaClient): Promise<ApiResponse<unknown[]>> {
-    const where: any = {};
-    if (filters.isActive !== undefined) where.isActive = filters.isActive;
-    if (filters.search) {
-      where.OR = [
-        { name: { contains: filters.search, mode: 'insensitive' } },
-        { description: { contains: filters.search, mode: 'insensitive' } },
-      ];
-    }
+  async update(id: string, patch: Record<string, unknown>, db: PrismaClient): Promise<LeaveTypeRow> {
+    const existing = await db.leaveType.findFirst({ where: { id }, select: { id: true } });
+    if (!existing) throw new Error('Leave type not found');
 
-    const leaveTypes = await db.leaveType.findMany({ where, orderBy: { name: 'asc' } });
-    return { success: true, message: 'Leave types retrieved successfully', data: leaveTypes };
+    const data: Prisma.LeaveTypeUpdateInput = {};
+    if (typeof patch.name === 'string' && patch.name.trim()) data.name = patch.name.trim();
+    if (typeof patch.isPaid === 'boolean') data.isPaid = patch.isPaid;
+    if (typeof patch.color === 'string') data.color = patch.color;
+    if (patch.icon !== undefined) data.icon = patch.icon as string | null;
+    if (typeof patch.isActive === 'boolean') data.isActive = patch.isActive;
+    if (typeof patch.sortOrder === 'number') data.sortOrder = patch.sortOrder;
+    if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null;
+    if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date();
+
+    const t = await db.leaveType.update({ where: { id }, data });
+    return toRow(t);
   }
 
-  async getLeaveTypeById(id: string, db: PrismaClient): Promise<ApiResponse<unknown>> {
-    const leaveType = await db.leaveType.findUnique({ where: { id } });
-    if (!leaveType) return { success: false, message: 'Leave type not found' };
-    return { success: true, message: 'Leave type retrieved successfully', data: leaveType };
-  }
-
-  async updateLeaveType(id: string, data: UpdateLeaveTypeData, db: PrismaClient): Promise<ApiResponse<unknown>> {
-    const existing = await db.leaveType.findUnique({ where: { id } });
-    if (!existing) return { success: false, message: 'Leave type not found' };
-
-    const normalizedName = data.name?.trim();
-    const normalizedDescription = data.description?.trim();
-
-    if (normalizedName !== undefined && (normalizedName.length < 2 || normalizedName.length > 100)) {
-      return { success: false, message: 'Leave type name must be between 2 and 100 characters' };
-    }
-    if (data.maxDaysPerYear !== undefined && (data.maxDaysPerYear < 1 || data.maxDaysPerYear > 365)) {
-      return { success: false, message: 'Max days per year must be between 1 and 365' };
-    }
-    if (normalizedDescription !== undefined && normalizedDescription.length > 500) {
-      return { success: false, message: 'Description must be at most 500 characters' };
-    }
-
-    if (normalizedName && normalizedName !== existing.name) {
-      const duplicate = await db.leaveType.findFirst({ where: { name: normalizedName, id: { not: id } } });
-      if (duplicate) return { success: false, message: 'Leave type with this name already exists' };
-    }
-
-    const updateData = {
-      ...(normalizedName !== undefined && { name: normalizedName }),
-      ...(normalizedDescription !== undefined && { description: normalizedDescription || null }),
-      ...(data.maxDaysPerYear !== undefined && { maxDaysPerYear: data.maxDaysPerYear }),
-      ...(data.isPaid !== undefined && { isPaid: data.isPaid }),
-      ...(data.requiresApproval !== undefined && { requiresApproval: data.requiresApproval }),
-      ...(data.isActive !== undefined && { isActive: data.isActive }),
-      updatedAt: new Date(),
-    };
-
-    const updated = await db.leaveType.update({ where: { id }, data: updateData });
-    return { success: true, message: 'Leave type updated successfully', data: updated };
-  }
-
-  async deleteLeaveType(id: string, db: PrismaClient): Promise<ApiResponse<unknown>> {
-    const existing = await db.leaveType.findUnique({ where: { id }, include: { leaveRequests: true } });
-    if (!existing) return { success: false, message: 'Leave type not found' };
-    if (existing.leaveRequests.length > 0) {
-      return { success: false, message: 'Cannot delete leave type that has associated leave requests. Please deactivate it instead.' };
-    }
-    await db.leaveType.delete({ where: { id } });
-    return { success: true, message: 'Leave type deleted successfully' };
-  }
-
-  async getLeaveTypeUsageStats(db: PrismaClient): Promise<ApiResponse<unknown>> {
-    const leaveTypes = await db.leaveType.findMany({
-      include: {
-        leaveRequests: {
-          where: { status: 'APPROVED' },
-          select: { daysRequested: true, startDate: true },
-        },
-      },
+  async softDelete(id: string, db: PrismaClient): Promise<void> {
+    const existing = await db.leaveType.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, _count: { select: { leaveRequests: true } } },
     });
+    if (!existing) throw new Error('Leave type not found');
+    if (existing._count.leaveRequests > 0) {
+      await db.leaveType.update({ where: { id }, data: { isActive: false } });
+      return;
+    }
+    await db.leaveType.update({ where: { id }, data: { deletedAt: new Date() } });
+  }
 
-    const currentYear = new Date().getFullYear();
-    const stats = leaveTypes.map((lt) => {
-      const thisYearDaysUsed = lt.leaveRequests
-        .filter((r) => new Date(r.startDate).getFullYear() === currentYear)
-        .reduce((sum, r) => sum + Number(r.daysRequested), 0);
-      return {
-        id: lt.id,
-        name: lt.name,
-        maxDaysPerYear: lt.maxDaysPerYear,
-        totalDaysUsed: lt.leaveRequests.reduce((sum, r) => sum + Number(r.daysRequested), 0),
-        thisYearDaysUsed,
-        remainingDays: lt.maxDaysPerYear - thisYearDaysUsed,
-        isActive: lt.isActive,
-        totalRequests: lt.leaveRequests.length,
-      };
-    });
-    return { success: true, message: 'Leave type usage stats retrieved successfully', data: stats };
+  async bulkAction(ids: string[], action: 'delete' | 'archive' | 'restore', db: PrismaClient): Promise<number> {
+    if (action === 'restore') {
+      const res = await db.leaveType.updateMany({ where: { id: { in: ids } }, data: { deletedAt: null, isActive: true } });
+      return res.count;
+    }
+    const res = await db.leaveType.updateMany({ where: { id: { in: ids }, deletedAt: null }, data: { isActive: false } });
+    return res.count;
   }
 }
+
+export const leaveTypeService = new LeaveTypeService();

@@ -79,7 +79,7 @@ function perms(
 // Modules where an employee can create their own records (requests).
 // `employee` is intentionally NOT here — employees can view their own record
 // but never create employee records.
-const SELF_SERVICE_MODULES = ['leave', 'attendance', 'expense', 'document'] as const;
+const SELF_SERVICE_MODULES = ['leave', 'attendance', 'expense', 'document', 'overtime'] as const;
 const READ_ONLY_MODULES = ['employee', 'dashboard', 'announcements', 'notifications'] as const;
 
 /** Default system roles seeded into every tenant. */

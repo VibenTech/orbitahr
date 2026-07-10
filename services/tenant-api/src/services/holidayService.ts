@@ -1,111 +1,134 @@
-import type { PrismaClient } from '@prisma/tenant-client';
-import type { PaginationQuery, FilterQuery } from '../types';
+import type { Prisma, PrismaClient, HolidayType } from '@prisma/tenant-client';
 
-/** Cast to any because the Prisma client predates the startDate/endDate migration — regenerate after deploy. */
-function xholiday(db: PrismaClient): any {
-  return (db as any).publicHoliday;
+/* ────────────────────────────────────────────────────────────────────
+   Holiday service — workspace-scoped master data. Single-day rows
+   (no start/end range) per the enterprise schema.
+──────────────────────────────────────────────────────────────────── */
+
+export interface HolidayRow {
+  id: string;
+  name: string;
+  date: string;
+  region: string | null;
+  type: HolidayType;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
 }
 
-export interface HolidayQuery extends PaginationQuery, FilterQuery {
+function toHolidayRow(h: {
+  id: string; name: string; date: Date; region: string | null; type: HolidayType;
+  createdAt: Date; updatedAt: Date; deletedAt: Date | null;
+}): HolidayRow {
+  return {
+    id: h.id,
+    name: h.name,
+    date: h.date.toISOString(),
+    region: h.region,
+    type: h.type,
+    createdAt: h.createdAt.toISOString(),
+    updatedAt: h.updatedAt.toISOString(),
+    deletedAt: h.deletedAt?.toISOString() ?? null,
+  };
+}
+
+function startOfUtcDay(input: Date | string): Date {
+  const d = new Date(input);
+  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+}
+
+export interface HolidayListFilters {
   year?: number;
-  isRecurring?: boolean;
+  search?: string;
 }
 
-export interface HolidayResult {
-  holidays: unknown[];
-  pagination: { page: number; limit: number; total: number; totalPages: number };
+export interface CreateHolidayInput {
+  name: string;
+  date: string;
+  region?: string;
+  type?: string;
+}
+
+const TYPE_VALUES: HolidayType[] = ['PUBLIC', 'COMPANY', 'REGIONAL'];
+
+function normalizeType(input: unknown): HolidayType {
+  if (typeof input !== 'string') return 'PUBLIC';
+  const upper = input.trim().toUpperCase();
+  return (TYPE_VALUES as string[]).includes(upper) ? (upper as HolidayType) : 'PUBLIC';
 }
 
 export class HolidayService {
-  async getHolidays(query: HolidayQuery, db: PrismaClient): Promise<HolidayResult> {
-    const page = query.page ?? 1;
-    const limit = query.limit ?? 10;
-    const { search, year, isRecurring } = query;
-    const skip = (page - 1) * limit;
-
-    const where: any = {};
-    if (search) {
-      where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { description: { contains: search, mode: 'insensitive' } },
-      ];
+  async list(filters: HolidayListFilters, workspaceId: string, db: PrismaClient): Promise<HolidayRow[]> {
+    const where: Prisma.HolidayWhereInput = { workspaceId, deletedAt: null };
+    if (filters.year) {
+      where.date = { gte: new Date(Date.UTC(filters.year, 0, 1)), lt: new Date(Date.UTC(filters.year + 1, 0, 1)) };
     }
-    if (year) {
-      where.startDate = { gte: new Date(year, 0, 1), lt: new Date(year + 1, 0, 1) };
+    if (filters.search?.trim()) {
+      where.name = { contains: filters.search.trim(), mode: 'insensitive' };
     }
-    if (isRecurring !== undefined) where.isRecurring = isRecurring;
-
-    const [holidays, total] = await Promise.all([
-      xholiday(db).findMany({ where, skip, take: limit, orderBy: { startDate: 'asc' } }),
-      xholiday(db).count({ where }),
-    ]);
-
-    return { holidays, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+    const rows = await db.holiday.findMany({ where, orderBy: { date: 'asc' } });
+    return rows.map(toHolidayRow);
   }
 
-  async getHolidayById(id: string, db: PrismaClient) {
-    return xholiday(db).findUnique({ where: { id } });
+  async getById(id: string, workspaceId: string, db: PrismaClient): Promise<HolidayRow | null> {
+    const h = await db.holiday.findFirst({ where: { id, workspaceId, deletedAt: null } });
+    return h ? toHolidayRow(h) : null;
   }
 
-  async getUpcomingHolidays(limit: number, db: PrismaClient) {
-    const now = new Date();
-    return xholiday(db).findMany({
-      where: { endDate: { gte: now } },
-      orderBy: { startDate: 'asc' },
+  async getUpcoming(limit: number, workspaceId: string, db: PrismaClient): Promise<HolidayRow[]> {
+    const rows = await db.holiday.findMany({
+      where: { workspaceId, deletedAt: null, date: { gte: startOfUtcDay(new Date()) } },
+      orderBy: { date: 'asc' },
       take: limit,
     });
+    return rows.map(toHolidayRow);
   }
 
-  async createHoliday(
-    data: { name: string; startDate: string; endDate: string; description?: string; isRecurring: boolean },
-    db: PrismaClient,
-  ) {
-    const start = new Date(data.startDate);
-    const end = new Date(data.endDate);
-    if (end < start) throw new Error('endDate must be on or after startDate');
-    return xholiday(db).create({
-      data: { name: data.name, startDate: start, endDate: end, description: data.description, isRecurring: data.isRecurring },
+  async create(input: CreateHolidayInput, workspaceId: string, db: PrismaClient): Promise<HolidayRow> {
+    if (!input.name?.trim()) throw new Error('Holiday name is required');
+    if (!input.date) throw new Error('Holiday date is required');
+    const holiday = await db.holiday.create({
+      data: {
+        workspaceId,
+        name: input.name.trim(),
+        date: startOfUtcDay(input.date),
+        region: input.region,
+        type: normalizeType(input.type),
+      },
     });
+    return toHolidayRow(holiday);
   }
 
-  async updateHoliday(id: string, updates: any, db: PrismaClient) {
-    const existing = await xholiday(db).findUnique({ where: { id } });
-    if (!existing) return null;
+  async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<HolidayRow> {
+    const existing = await db.holiday.findFirst({ where: { id, workspaceId }, select: { id: true } });
+    if (!existing) throw new Error('Holiday not found');
 
-    const updateData: any = { ...updates };
-    if (updates.startDate) updateData.startDate = new Date(updates.startDate);
-    if (updates.endDate) updateData.endDate = new Date(updates.endDate);
+    const data: Prisma.HolidayUpdateInput = {};
+    if (typeof patch.name === 'string' && patch.name.trim()) data.name = patch.name.trim();
+    if (typeof patch.date === 'string') data.date = startOfUtcDay(patch.date);
+    if (patch.region !== undefined) data.region = patch.region as string | null;
+    if (patch.type !== undefined) data.type = normalizeType(patch.type);
+    if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null;
+    if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date();
 
-    const start = updateData.startDate ?? existing.startDate;
-    const end = updateData.endDate ?? existing.endDate;
-    if (end < start) throw new Error('endDate must be on or after startDate');
-
-    return xholiday(db).update({ where: { id }, data: updateData });
+    const holiday = await db.holiday.update({ where: { id }, data });
+    return toHolidayRow(holiday);
   }
 
-  async deleteHoliday(id: string, db: PrismaClient): Promise<boolean> {
-    const existing = await xholiday(db).findUnique({ where: { id } });
-    if (!existing) return false;
-    await xholiday(db).delete({ where: { id } });
-    return true;
+  async softDelete(id: string, workspaceId: string, db: PrismaClient): Promise<void> {
+    const existing = await db.holiday.findFirst({ where: { id, workspaceId, deletedAt: null }, select: { id: true } });
+    if (!existing) throw new Error('Holiday not found');
+    await db.holiday.update({ where: { id }, data: { deletedAt: new Date() } });
   }
 
-  async createRecurringHolidays(year: number, db: PrismaClient) {
-    const defaults = [
-      { name: "New Year's Day", startDate: new Date(year, 0, 1), endDate: new Date(year, 0, 1) },
-      { name: 'Labor Day', startDate: new Date(year, 4, 1), endDate: new Date(year, 4, 1) },
-    ];
-
-    const created: unknown[] = [];
-    for (const h of defaults) {
-      const exists = await xholiday(db).findFirst({ where: { startDate: h.startDate } });
-      if (!exists) {
-        const holiday = await xholiday(db).create({
-          data: { name: h.name, startDate: h.startDate, endDate: h.endDate, isRecurring: true },
-        });
-        created.push(holiday);
-      }
+  async bulkAction(ids: string[], action: 'delete' | 'archive' | 'restore', workspaceId: string, db: PrismaClient): Promise<number> {
+    if (action === 'restore') {
+      const res = await db.holiday.updateMany({ where: { id: { in: ids }, workspaceId }, data: { deletedAt: null } });
+      return res.count;
     }
-    return created;
+    const res = await db.holiday.updateMany({ where: { id: { in: ids }, workspaceId, deletedAt: null }, data: { deletedAt: new Date() } });
+    return res.count;
   }
 }
+
+export const holidayService = new HolidayService();

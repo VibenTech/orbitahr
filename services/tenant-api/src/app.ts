@@ -31,6 +31,14 @@ import employeeRoutes from './routes/employees';
 import departmentRoutes from './routes/departments';
 import positionRoutes from './routes/positions';
 import currencyRoutes from './routes/currencies';
+import attendanceRoutes from './routes/attendance';
+import holidayRoutes from './routes/holidays';
+import leaveRoutes from './routes/leave';
+import leaveTypeRoutes from './routes/leave-types';
+import leaveBalanceRoutes from './routes/leave-balances';
+import overtimeRoutes from './routes/overtime';
+import scheduleRoutes from './routes/schedules';
+import scheduleAssignmentRoutes from './routes/schedule-assignments';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
 export const masterPrisma = new MasterPrismaClient({
@@ -124,6 +132,14 @@ app.use('/api/employees', employeeRoutes);
 app.use('/api/departments', departmentRoutes);
 app.use('/api/positions', positionRoutes);
 app.use('/api/currencies', currencyRoutes);
+app.use('/api/attendance', attendanceRoutes);
+app.use('/api/public-holidays', holidayRoutes);
+app.use('/api/leave', leaveRoutes);
+app.use('/api/leave-types', leaveTypeRoutes);
+app.use('/api/employee-leave-balances', leaveBalanceRoutes);
+app.use('/api/overtime', overtimeRoutes);
+app.use('/api/schedules', scheduleRoutes);
+app.use('/api/schedule-assignments', scheduleAssignmentRoutes);
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
 app.use((req, res) => {

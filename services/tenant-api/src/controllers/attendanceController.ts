@@ -1,221 +1,225 @@
-import { getDb } from '../utils/getDb';
 import type { Request, Response } from 'express';
-import { AttendanceService, type CreateAttendanceData, type UpdateAttendanceData, type AttendanceFilters } from '../services/attendanceService';
-import { EnhancedAttendanceService } from '../services/enhancedAttendanceService';
-import { canViewAttendanceRecord, canViewUserAttendance } from '../utils/attendanceAccess';
-import { successResponse, errorResponse } from '../utils/response';
+import { attendanceService, type AttendanceViewer } from '../services/attendanceService';
+import { auditService } from '../services/auditService';
+import { resolveWidestScope } from '../utils/permissionScope';
+import { getDb } from '../utils/getDb';
+import { errorResponse } from '../utils/response';
+import { logApiError } from '../lib/logger';
+import { publicServerErrorMessage } from '../utils/publicError';
+
+async function viewerFor(req: Request, action: string): Promise<AttendanceViewer> {
+  const user = req.user!;
+  if (user.isSuperAdmin) return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: 'all' };
+  const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'attendance', action, getDb(req));
+  return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: scope ?? 'own' };
+}
+
+function firstString(v: unknown): string | undefined {
+  if (typeof v === 'string' && v.trim()) return v;
+  if (Array.isArray(v) && typeof v[0] === 'string') return v[0];
+  return undefined;
+}
 
 export class AttendanceController {
-  private attendanceService: AttendanceService;
-  private enhancedAttendanceService: EnhancedAttendanceService;
-
-  constructor() {
-    this.attendanceService = new AttendanceService();
-    this.enhancedAttendanceService = new EnhancedAttendanceService();
-  }
-
-  createAttendance = async (req: Request, res: Response): Promise<void> => {
+  // GET /api/attendance
+  async list(req: Request, res: Response): Promise<void> {
     try {
-      const {
-        userId,
-        date,
-        checkIn,
-        checkOut,
-        status,
-        notes,
-        isManual
-      } = req.body;
-
-      const attendanceData: CreateAttendanceData = {
-        userId,
-        date,
-        checkIn,
-        checkOut,
-        status,
-        notes,
-        isManual
-      };
-
-      const result = await this.attendanceService.createAttendance(attendanceData, getDb(req));
-
-      if (result.success) {
-        res.status(201).json(successResponse(result.data, result.message));
-      } else {
-        res.status(400).json(errorResponse(result.message, result.error));
-      }
+      const viewer = await viewerFor(req, 'view');
+      const rows = await attendanceService.list(
+        {
+          employeeId: firstString(req.query.employeeId) ?? firstString(req.query.userId),
+          status: firstString(req.query.status),
+          date: firstString(req.query.date),
+          startDate: firstString(req.query.startDate),
+          endDate: firstString(req.query.endDate),
+        },
+        viewer,
+        req.user!.workspaceId!,
+        getDb(req),
+      );
+      res.json({ success: true, data: rows });
     } catch (error) {
-      console.error('Create attendance controller error:', error);
-      res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'attendance.list', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load attendance')));
     }
   }
 
-  getAttendance = async (req: Request, res: Response): Promise<void> => {
+  // GET /api/attendance/:id
+  async getById(req: Request, res: Response): Promise<void> {
     try {
-      const page = parseInt(req.query.page as string) || 1;
-      const limit = parseInt(req.query.limit as string) || 10;
-
-      const filters: AttendanceFilters = {
-        userId: req.query.userId as string,
-        departmentId: req.query.departmentId as string,
-        status: req.query.status as string,
-        dateFrom: req.query.dateFrom as string,
-        dateTo: req.query.dateTo as string,
-        search: req.query.search as string
-      };
-
-      const result = await this.attendanceService.getAttendance(page, limit, filters, getDb(req));
-
-      if (result.success) {
-        res.status(200).json(successResponse(result.data, result.message, result.pagination));
-      } else {
-        res.status(400).json(errorResponse(result.message, result.error));
+      const viewer = await viewerFor(req, 'view');
+      const row = await attendanceService.getById(req.params.id as string, viewer, req.user!.workspaceId!, getDb(req));
+      if (!row) {
+        res.status(404).json(errorResponse('Attendance record not found'));
+        return;
       }
+      res.json({ success: true, data: row });
     } catch (error) {
-      console.error('Get attendance controller error:', error);
-      res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'attendance.get', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load attendance record')));
     }
   }
 
-  getAttendanceById = async (req: Request, res: Response): Promise<void> => {
+  // POST /api/attendance — manual entry (HR/Admin/Manager)
+  async create(req: Request, res: Response): Promise<void> {
+    try {
+      const body = req.body ?? {};
+      const row = await attendanceService.create(
+        {
+          employeeId: body.employeeId ?? body.userId,
+          date: body.date,
+          checkIn: body.checkIn,
+          checkOut: body.checkOut,
+          status: body.status,
+          source: body.source,
+          isRemote: body.isRemote,
+          notes: body.notes,
+        },
+        req.user!.workspaceId!,
+        getDb(req),
+      );
+      auditService
+        .log(getDb(req), auditService.fromReq(req), 'Create', 'Attendance', row.id, `Logged attendance for ${row.employeeName}`)
+        .catch(() => null);
+      res.status(201).json({ success: true, message: 'Attendance logged', data: row });
+    } catch (error) {
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to log attendance'));
+    }
+  }
+
+  // PATCH/PUT /api/attendance/:id
+  async update(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id as string;
-      if (!id) {
-        res.status(400).json(errorResponse('Attendance ID is required'));
-        return;
-      }
-      const db = getDb(req);
-      const viewer = req.user!;
-      const result = await this.attendanceService.getAttendanceById(id, db);
-
-      if (!result.success || !result.data) {
-        res.status(404).json(errorResponse(result.message));
-        return;
-      }
-
-      const allowed = await canViewAttendanceRecord(
-        db,
-        viewer.userId,
-        viewer.role,
-        result.data.userId,
-      );
-      if (!allowed) {
-        res.status(403).json(errorResponse('Access denied'));
-        return;
-      }
-
-      res.status(200).json(successResponse(result.data, result.message));
+      const row = await attendanceService.update(id, req.body ?? {}, req.user!.workspaceId!, getDb(req));
+      auditService
+        .log(getDb(req), auditService.fromReq(req), 'Update', 'Attendance', id, `Updated attendance for ${row.employeeName}`)
+        .catch(() => null);
+      res.json({ success: true, message: 'Attendance updated', data: row });
     } catch (error) {
-      console.error('Get attendance by ID controller error:', error);
-      res.status(500).json(errorResponse('Internal server error'));
+      const message = error instanceof Error ? error.message : 'Failed to update attendance';
+      res.status(message === 'Attendance record not found' ? 404 : 400).json(errorResponse(message));
     }
   }
 
-  updateAttendance = async (req: Request, res: Response): Promise<void> => {
+  // DELETE /api/attendance/:id — soft delete
+  async remove(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id as string;
-      const updateData: UpdateAttendanceData = {
-        checkIn: req.body.checkIn ?? req.body.checkInTime,
-        checkOut: req.body.checkOut ?? req.body.checkOutTime,
-        status: req.body.status,
-        notes: req.body.notes
-      };
-
-      const result = await this.attendanceService.updateAttendance(id, updateData, getDb(req));
-
-      if (result.success) {
-        res.status(200).json(successResponse(result.data, result.message));
-      } else {
-        res.status(400).json(errorResponse(result.message, result.error));
-      }
+      await attendanceService.softDelete(id, req.user!.workspaceId!, getDb(req));
+      auditService.log(getDb(req), auditService.fromReq(req), 'Delete', 'Attendance', id, 'Deleted attendance record').catch(() => null);
+      res.json({ success: true, message: 'Attendance record deleted', data: { id } });
     } catch (error) {
-      console.error('Update attendance controller error:', error);
-      res.status(500).json(errorResponse('Internal server error'));
+      const message = error instanceof Error ? error.message : 'Failed to delete attendance record';
+      res.status(message === 'Attendance record not found' ? 404 : 400).json(errorResponse(message));
     }
   }
 
-  deleteAttendance = async (req: Request, res: Response): Promise<void> => {
+  // POST /api/attendance/bulk — { ids, action }
+  async bulk(req: Request, res: Response): Promise<void> {
     try {
-      const id = req.params.id as string;
-      const result = await this.attendanceService.deleteAttendance(id, getDb(req));
-
-      if (result.success) {
-        res.status(200).json(successResponse(null, result.message));
-      } else {
-        res.status(404).json(errorResponse(result.message));
-      }
-    } catch (error) {
-      console.error('Delete attendance controller error:', error);
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  }
-
-  // HR/Admin proxy check-in/out — uses enhanced service (rules, OT, approvals)
-  checkInForUser = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const targetUserId = req.params.userId as string;
-      const viewer = req.user!;
-      const db = getDb(req);
-
-      const allowed = await canViewUserAttendance(db, viewer.userId, viewer.role, targetUserId);
-      if (!allowed) {
-        res.status(403).json(errorResponse('Access denied'));
+      const ids = req.body?.ids;
+      const action = req.body?.action;
+      if (!Array.isArray(ids) || ids.length === 0 || ids.some((i: unknown) => typeof i !== 'string')) {
+        res.status(400).json(errorResponse('ids must be a non-empty array of strings'));
         return;
       }
-
-      const { location, latitude, longitude, notes } = req.body;
-      const result = await this.enhancedAttendanceService.checkIn(
-        targetUserId,
-        new Date(),
-        { location, latitude, longitude, notes },
-        db,
-      );
-
-      if (result.success) {
-        res.status(200).json(successResponse({
-          attendance: result.attendance,
-          validation: result.validation,
-        }, result.message));
-      } else {
-        res.status(400).json(errorResponse(result.message));
+      if (!['delete', 'archive', 'restore'].includes(action)) {
+        res.status(400).json(errorResponse('action must be delete, archive or restore'));
+        return;
       }
+      const count = await attendanceService.bulkAction(ids, action, req.user!.workspaceId!, getDb(req));
+      res.json({ success: true, message: `Bulk ${action} complete`, data: { count } });
     } catch (error) {
-      console.error('Check in for user controller error:', error);
-      res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'attendance.bulk', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Bulk action failed')));
     }
   }
 
-  checkOutForUser = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const targetUserId = req.params.userId as string;
-      const viewer = req.user!;
-      const db = getDb(req);
+  /* ── Self-service ──────────────────────────────────────────────── */
 
-      const allowed = await canViewUserAttendance(db, viewer.userId, viewer.role, targetUserId);
-      if (!allowed) {
-        res.status(403).json(errorResponse('Access denied'));
+  // POST /api/attendance/check-in
+  async checkIn(req: Request, res: Response): Promise<void> {
+    try {
+      const employeeId = req.user!.employeeId;
+      if (!employeeId) {
+        res.status(400).json(errorResponse('No employee record linked to this account'));
         return;
       }
-
-      const { location, latitude, longitude, notes } = req.body;
-      const result = await this.enhancedAttendanceService.checkOut(
-        targetUserId,
-        new Date(),
-        { location, latitude, longitude, notes },
-        db,
-      );
-
-      if (result.success) {
-        res.status(200).json(successResponse({
-          attendance: result.attendance,
-          validation: result.validation,
-          overtimeCalculation: result.overtimeCalculation,
-        }, result.message));
-      } else {
-        res.status(400).json(errorResponse(result.message));
-      }
+      const body = req.body ?? {};
+      const row = await attendanceService.checkIn(employeeId, req.user!.workspaceId!, getDb(req), {
+        source: body.source,
+        isRemote: body.isRemote,
+        latitude: body.latitude !== undefined ? Number(body.latitude) : undefined,
+        longitude: body.longitude !== undefined ? Number(body.longitude) : undefined,
+      });
+      res.json({ success: true, message: 'Checked in', data: row });
     } catch (error) {
-      console.error('Check out for user controller error:', error);
-      res.status(500).json(errorResponse('Internal server error'));
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to check in'));
+    }
+  }
+
+  // POST /api/attendance/check-out
+  async checkOut(req: Request, res: Response): Promise<void> {
+    try {
+      const employeeId = req.user!.employeeId;
+      if (!employeeId) {
+        res.status(400).json(errorResponse('No employee record linked to this account'));
+        return;
+      }
+      const body = req.body ?? {};
+      const row = await attendanceService.checkOut(employeeId, req.user!.workspaceId!, getDb(req), {
+        latitude: body.latitude !== undefined ? Number(body.latitude) : undefined,
+        longitude: body.longitude !== undefined ? Number(body.longitude) : undefined,
+      });
+      res.json({ success: true, message: 'Checked out', data: row });
+    } catch (error) {
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to check out'));
+    }
+  }
+
+  // POST /api/attendance/break/start
+  async startBreak(req: Request, res: Response): Promise<void> {
+    try {
+      const employeeId = req.user!.employeeId;
+      if (!employeeId) {
+        res.status(400).json(errorResponse('No employee record linked to this account'));
+        return;
+      }
+      const row = await attendanceService.startBreak(employeeId, req.user!.workspaceId!, getDb(req));
+      res.json({ success: true, message: 'Break started', data: row });
+    } catch (error) {
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to start break'));
+    }
+  }
+
+  // POST /api/attendance/break/end
+  async endBreak(req: Request, res: Response): Promise<void> {
+    try {
+      const employeeId = req.user!.employeeId;
+      if (!employeeId) {
+        res.status(400).json(errorResponse('No employee record linked to this account'));
+        return;
+      }
+      const row = await attendanceService.endBreak(employeeId, req.user!.workspaceId!, getDb(req));
+      res.json({ success: true, message: 'Break ended', data: row });
+    } catch (error) {
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to end break'));
+    }
+  }
+
+  // GET /api/attendance/today
+  async getToday(req: Request, res: Response): Promise<void> {
+    try {
+      const employeeId = req.user!.employeeId;
+      const row = employeeId ? await attendanceService.getToday(employeeId, req.user!.workspaceId!, getDb(req)) : null;
+      res.json({ success: true, data: row });
+    } catch (error) {
+      logApiError(req, 'attendance.today', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load today’s attendance')));
     }
   }
 }
+
+const attendanceController = new AttendanceController();
+export default attendanceController;

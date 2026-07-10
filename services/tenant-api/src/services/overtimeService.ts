@@ -1,536 +1,184 @@
-import type { PrismaClient } from '@prisma/tenant-client';
-import { UserRole } from '../types';
-import { canViewUserAttendance, getManagerScopeUserIds } from '../utils/attendanceAccess';
+import type { Prisma, PrismaClient, ApprovalStatus } from '@prisma/tenant-client';
+import type { PermissionScope } from '../utils/permissionScope';
 
-export type OvertimeRecordSource = 'ATTENDANCE' | 'MANUAL';
+/* ────────────────────────────────────────────────────────────────────
+   Overtime service — enterprise (workspace-scoped) schema.
+──────────────────────────────────────────────────────────────────── */
 
-export type OvertimeListRecord = {
+const OVERTIME_INCLUDE = {
+  employee: { select: { id: true, firstName: true, lastName: true, departmentId: true, managerId: true, department: { select: { name: true } } } },
+} satisfies Prisma.OvertimeInclude;
+
+type OvertimeWithRelations = Prisma.OvertimeGetPayload<{ include: typeof OVERTIME_INCLUDE }>;
+
+const STATUS_TO_ROW: Record<ApprovalStatus, string> = { PENDING: 'pending', APPROVED: 'approved', REJECTED: 'rejected' };
+const ROW_TO_STATUS: Record<string, ApprovalStatus> = { pending: 'PENDING', approved: 'APPROVED', rejected: 'REJECTED' };
+
+function normalizeStatus(input: unknown): ApprovalStatus | undefined {
+  if (typeof input !== 'string') return undefined;
+  const upper = input.trim().toUpperCase();
+  if (['PENDING', 'APPROVED', 'REJECTED'].includes(upper)) return upper as ApprovalStatus;
+  return ROW_TO_STATUS[input.trim().toLowerCase()];
+}
+
+export interface OvertimeRow {
   id: string;
-  source: OvertimeRecordSource;
-  userId: string;
+  employeeId: string;
+  employeeName: string;
+  department: string;
   date: string;
-  checkIn: string | null;
-  checkOut: string | null;
-  overtimeHours: number | null;
-  totalHours: number | null;
-  approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
-  approvalNotes: string | null;
-  approvedAt: string | null;
+  hours: number;
+  rate: string;
+  rateMultiplier: number;
+  /** dollars (major currency units) */
+  amount: number;
   reason: string | null;
-  user: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    avatarUrl: string | null;
-    department: { name: string } | null;
-  };
-};
-
-const userSelect = {
-  id: true,
-  firstName: true,
-  lastName: true,
-  avatarUrl: true,
-  department: { select: { name: true } },
-} as const;
-
-/** Align with attendance check-in/out (local calendar day, not UTC midnight). */
-export function startOfCalendarDay(input: string | Date): Date {
-  const d = typeof input === 'string' ? new Date(input) : new Date(input.getTime());
-  if (Number.isNaN(d.getTime())) {
-    throw new Error('Invalid date');
-  }
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-export function endOfCalendarDayExclusive(dayStart: Date): Date {
-  const end = new Date(dayStart.getTime());
-  end.setDate(end.getDate() + 1);
-  return end;
-}
-
-/** @deprecated Use startOfCalendarDay — kept for tests that assert UTC helper behavior. */
-export function startOfUtcDay(input: string | Date): Date {
-  const d = typeof input === 'string' ? new Date(input) : input;
-  if (Number.isNaN(d.getTime())) {
-    throw new Error('Invalid date');
-  }
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-}
-
-export async function findAttendanceOnWorkDate(
-  db: PrismaClient,
-  userId: string,
-  workDate: Date,
-) {
-  const dayStart = startOfCalendarDay(workDate);
-  const dayEnd = endOfCalendarDayExclusive(dayStart);
-  return db.attendance.findFirst({
-    where: {
-      userId,
-      date: { gte: dayStart, lt: dayEnd },
-    },
-    orderBy: { date: 'desc' },
-  });
-}
-
-function assertTimesOnWorkDate(workDate: Date, checkIn: Date | null, checkOut: Date | null) {
-  const dayStart = startOfCalendarDay(workDate);
-  const dayEnd = endOfCalendarDayExclusive(dayStart);
-  const onDay = (t: Date) => t.getTime() >= dayStart.getTime() && t.getTime() < dayEnd.getTime();
-  if (checkIn && !onDay(checkIn)) {
-    throw Object.assign(new Error('Check-in time must be on the selected work date'), { statusCode: 400 });
-  }
-  if (checkOut && !onDay(checkOut)) {
-    throw Object.assign(new Error('Check-out time must be on the selected work date'), { statusCode: 400 });
-  }
-}
-
-function mapAttendanceRow(row: {
-  id: string;
-  userId: string;
-  date: Date;
-  checkIn: Date | null;
-  checkOut: Date | null;
-  overtimeHours: number | null;
-  totalHours: number | null;
-  approvalStatus: string;
-  approvalNotes: string | null;
-  approvedAt: Date | null;
-  user: OvertimeListRecord['user'];
-}): OvertimeListRecord {
-  return {
-    id: row.id,
-    source: 'ATTENDANCE',
-    userId: row.userId,
-    date: row.date.toISOString(),
-    checkIn: row.checkIn?.toISOString() ?? null,
-    checkOut: row.checkOut?.toISOString() ?? null,
-    overtimeHours: row.overtimeHours,
-    totalHours: row.totalHours,
-    approvalStatus: row.approvalStatus as OvertimeListRecord['approvalStatus'],
-    approvalNotes: row.approvalNotes,
-    approvedAt: row.approvedAt?.toISOString() ?? null,
-    reason: null,
-    user: row.user,
-  };
-}
-
-function mapManualRow(row: {
-  id: string;
-  userId: string;
-  workDate: Date;
-  overtimeHours: number;
-  checkInTime: Date | null;
-  checkOutTime: Date | null;
   status: string;
-  reviewNotes: string | null;
-  reviewedAt: Date | null;
-  reason: string;
-  user: OvertimeListRecord['user'];
-}): OvertimeListRecord {
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+}
+
+function toRow(o: OvertimeWithRelations): OvertimeRow {
   return {
-    id: row.id,
-    source: 'MANUAL',
-    userId: row.userId,
-    date: row.workDate.toISOString(),
-    checkIn: row.checkInTime?.toISOString() ?? null,
-    checkOut: row.checkOutTime?.toISOString() ?? null,
-    overtimeHours: row.overtimeHours,
-    totalHours: null,
-    approvalStatus: row.status as OvertimeListRecord['approvalStatus'],
-    approvalNotes: row.reviewNotes,
-    approvedAt: row.reviewedAt?.toISOString() ?? null,
-    reason: row.reason,
-    user: row.user,
+    id: o.id,
+    employeeId: o.employeeId,
+    employeeName: `${o.employee.firstName} ${o.employee.lastName}`.trim(),
+    department: o.employee.department?.name ?? 'Unassigned',
+    date: o.date.toISOString(),
+    hours: Number(o.hours),
+    rate: `${Number(o.rateMultiplier)}x`,
+    rateMultiplier: Number(o.rateMultiplier),
+    amount: Math.round(o.amount / 100),
+    reason: o.reason,
+    status: STATUS_TO_ROW[o.status],
+    createdAt: o.createdAt.toISOString(),
+    updatedAt: o.updatedAt.toISOString(),
+    deletedAt: o.deletedAt?.toISOString() ?? null,
   };
 }
 
-/** Same team scope as attendance (direct reports + department-managed). */
-export async function managerOvertimeUserIds(db: PrismaClient, managerId: string): Promise<string[]> {
-  return getManagerScopeUserIds(db, managerId);
+function startOfUtcDay(input: Date | string): Date {
+  const d = new Date(input);
+  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
 }
 
-export async function assertCanApproveForUser(
-  db: PrismaClient,
-  approverRole: string,
-  approverId: string,
-  targetUserId: string,
-): Promise<boolean> {
-  if (targetUserId === approverId) return true;
-  const role = approverRole as UserRole;
-  if (!Object.values(UserRole).includes(role)) return false;
-  return canViewUserAttendance(db, approverId, role, targetUserId);
+function parseRateMultiplier(input: unknown): number {
+  if (typeof input === 'number' && input > 0) return input;
+  if (typeof input === 'string') {
+    const n = Number(input.replace(/x$/i, ''));
+    if (!Number.isNaN(n) && n > 0) return n;
+  }
+  return 1.5;
 }
 
-export async function listOvertimeRecords(
-  db: PrismaClient,
-  opts: {
-    viewerId: string;
-    viewerRole: string;
-    status?: string;
-    page?: number;
-    limit?: number;
-    filterUserId?: string;
-  },
-): Promise<{ records: OvertimeListRecord[]; total: number; page: number; limit: number }> {
-  const isApprover = ['ADMIN', 'HR', 'MANAGER'].includes(opts.viewerRole);
-  const page = Math.max(1, opts.page ?? 1);
-  const limit = opts.limit ?? 50;
+export interface OvertimeListFilters {
+  employeeId?: string;
+  status?: string;
+}
 
-  const attendanceWhere: Record<string, unknown> = {
-    isOvertime: true,
-    overtimeHours: { gt: 0 },
-  };
-  const manualWhere: Record<string, unknown> = {};
+export interface OvertimeViewer {
+  employeeId: string | null;
+  departmentId: string | null;
+  scope: PermissionScope;
+}
 
-  if (!isApprover) {
-    attendanceWhere.userId = opts.viewerId;
-    manualWhere.userId = opts.viewerId;
-  } else if (opts.viewerRole === 'MANAGER') {
-    const allowedIds = await managerOvertimeUserIds(db, opts.viewerId);
-    const qUser = opts.filterUserId;
-    if (qUser) {
-      if (!allowedIds.includes(qUser)) {
-        throw Object.assign(new Error('Forbidden'), { statusCode: 403 });
-      }
-      attendanceWhere.userId = qUser;
-      manualWhere.userId = qUser;
-    } else {
-      attendanceWhere.userId = { in: allowedIds };
-      manualWhere.userId = { in: allowedIds };
+export interface CreateOvertimeInput {
+  employeeId?: string;
+  date: string;
+  hours: number;
+  rate?: string | number;
+  reason?: string;
+  /** hourly base rate in major currency units — used to compute `amount`. Defaults to a flat per-hour credit if omitted. */
+  hourlyRate?: number;
+}
+
+const DEFAULT_HOURLY_RATE = 25; // used only when no compensation/hourlyRate is supplied
+
+export class OvertimeService {
+  async list(filters: OvertimeListFilters, viewer: OvertimeViewer, workspaceId: string, db: PrismaClient): Promise<OvertimeRow[]> {
+    const where: Prisma.OvertimeWhereInput = { workspaceId, deletedAt: null };
+
+    if (viewer.scope === 'own') {
+      where.employeeId = viewer.employeeId ?? '__none__';
+    } else if (viewer.scope === 'team') {
+      where.employee = { OR: [{ id: viewer.employeeId ?? '__none__' }, { managerId: viewer.employeeId ?? '__none__' }] };
+    } else if (viewer.scope === 'department') {
+      where.employee = { OR: [{ id: viewer.employeeId ?? '__none__' }, { departmentId: viewer.departmentId ?? '__none__' }] };
     }
-  } else if (opts.filterUserId) {
-    attendanceWhere.userId = opts.filterUserId;
-    manualWhere.userId = opts.filterUserId;
+
+    if (filters.employeeId) where.employeeId = filters.employeeId;
+    const status = normalizeStatus(filters.status);
+    if (status) where.status = status;
+
+    const rows = await db.overtime.findMany({ where, include: OVERTIME_INCLUDE, orderBy: { date: 'desc' }, take: 500 });
+    return rows.map(toRow);
   }
 
-  if (opts.status && opts.status !== 'ALL') {
-    attendanceWhere.approvalStatus = opts.status;
-    manualWhere.status = opts.status;
+  async getById(id: string, viewer: OvertimeViewer, workspaceId: string, db: PrismaClient): Promise<OvertimeRow | null> {
+    const o = await db.overtime.findFirst({ where: { id, workspaceId, deletedAt: null }, include: OVERTIME_INCLUDE });
+    if (!o) return null;
+    if (viewer.scope === 'own' && o.employeeId !== viewer.employeeId) return null;
+    return toRow(o);
   }
 
-  const [attendanceRows, manualRows] = await Promise.all([
-    db.attendance.findMany({
-      where: attendanceWhere,
-      orderBy: { date: 'desc' },
-      include: { user: { select: userSelect } },
-    }),
-    db.overtimeRequest.findMany({
-      where: manualWhere,
-      orderBy: { workDate: 'desc' },
-      include: { user: { select: userSelect } },
-    }),
-  ]);
+  async create(input: CreateOvertimeInput, actingEmployeeId: string, workspaceId: string, db: PrismaClient): Promise<OvertimeRow> {
+    const employeeId = input.employeeId ?? actingEmployeeId;
+    if (!employeeId) throw new Error('Employee is required');
+    if (!input.date) throw new Error('Date is required');
+    if (!input.hours || input.hours <= 0) throw new Error('Hours must be greater than zero');
 
-  const merged = [
-    ...attendanceRows.map(mapAttendanceRow),
-    ...manualRows.map(mapManualRow),
-  ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    const rateMultiplier = parseRateMultiplier(input.rate);
+    const hourlyRate = input.hourlyRate ?? DEFAULT_HOURLY_RATE;
+    const amountCents = Math.round(input.hours * hourlyRate * rateMultiplier * 100);
 
-  const total = merged.length;
-  const skip = (page - 1) * limit;
-  const records = merged.slice(skip, skip + limit);
-
-  return { records, total, page, limit };
-}
-
-export async function getOvertimeStats(
-  db: PrismaClient,
-  viewerRole: string,
-  viewerId: string,
-): Promise<{ pending: number; approved: number; rejected: number }> {
-  const attendanceBase: Record<string, unknown> = { isOvertime: true, overtimeHours: { gt: 0 } };
-  const manualBase: Record<string, unknown> = {};
-
-  if (viewerRole === 'MANAGER') {
-    const allowedIds = await managerOvertimeUserIds(db, viewerId);
-    attendanceBase.userId = { in: allowedIds };
-    manualBase.userId = { in: allowedIds };
-  }
-
-  const [attPending, attApproved, attRejected, manPending, manApproved, manRejected] =
-    await Promise.all([
-      db.attendance.count({ where: { ...attendanceBase, approvalStatus: 'PENDING' } }),
-      db.attendance.count({ where: { ...attendanceBase, approvalStatus: 'APPROVED' } }),
-      db.attendance.count({ where: { ...attendanceBase, approvalStatus: 'REJECTED' } }),
-      db.overtimeRequest.count({ where: { ...manualBase, status: 'PENDING' } }),
-      db.overtimeRequest.count({ where: { ...manualBase, status: 'APPROVED' } }),
-      db.overtimeRequest.count({ where: { ...manualBase, status: 'REJECTED' } }),
-    ]);
-
-  return {
-    pending: attPending + manPending,
-    approved: attApproved + manApproved,
-    rejected: attRejected + manRejected,
-  };
-}
-
-export async function createManualOvertimeRequest(
-  db: PrismaClient,
-  userId: string,
-  body: {
-    workDate: string;
-    overtimeHours: number;
-    reason: string;
-    checkInTime?: string;
-    checkOutTime?: string;
-  },
-) {
-  const workDate = startOfCalendarDay(body.workDate);
-  const today = startOfCalendarDay(new Date());
-  if (workDate.getTime() > today.getTime()) {
-    throw Object.assign(new Error('Work date cannot be in the future'), { statusCode: 400 });
-  }
-
-  const hours = Number(body.overtimeHours);
-  if (!Number.isFinite(hours) || hours <= 0 || hours > 24) {
-    throw Object.assign(new Error('Overtime hours must be between 0.1 and 24'), { statusCode: 400 });
-  }
-
-  const reason = (body.reason ?? '').trim();
-  if (reason.length < 10) {
-    throw Object.assign(new Error('Please provide a reason (at least 10 characters)'), { statusCode: 400 });
-  }
-
-  let checkInTime: Date | null = null;
-  let checkOutTime: Date | null = null;
-  if (body.checkInTime) {
-    checkInTime = new Date(body.checkInTime);
-    if (Number.isNaN(checkInTime.getTime())) {
-      throw Object.assign(new Error('Invalid check-in time'), { statusCode: 400 });
-    }
-  }
-  if (body.checkOutTime) {
-    checkOutTime = new Date(body.checkOutTime);
-    if (Number.isNaN(checkOutTime.getTime())) {
-      throw Object.assign(new Error('Invalid check-out time'), { statusCode: 400 });
-    }
-  }
-  if (checkInTime && checkOutTime && checkOutTime <= checkInTime) {
-    throw Object.assign(new Error('Check-out must be after check-in'), { statusCode: 400 });
-  }
-  assertTimesOnWorkDate(workDate, checkInTime, checkOutTime);
-
-  const existingManual = await db.overtimeRequest.findUnique({
-    where: { userId_workDate: { userId, workDate } },
-  });
-
-  if (existingManual?.status === 'PENDING') {
-    throw Object.assign(new Error('You already have a pending overtime request for this date'), {
-      statusCode: 400,
-    });
-  }
-  if (existingManual?.status === 'APPROVED') {
-    throw Object.assign(new Error('Overtime for this date is already approved'), { statusCode: 400 });
-  }
-
-  if (existingManual?.status === 'REJECTED') {
-    const updated = await db.overtimeRequest.update({
-      where: { id: existingManual.id },
+    const overtime = await db.overtime.create({
       data: {
-        overtimeHours: hours,
-        reason,
-        checkInTime,
-        checkOutTime,
+        workspaceId,
+        employeeId,
+        date: startOfUtcDay(input.date),
+        hours: input.hours,
+        rateMultiplier,
+        amount: amountCents,
+        reason: input.reason,
         status: 'PENDING',
-        reviewedById: null,
-        reviewedAt: null,
-        reviewNotes: null,
-        attendanceId: null,
       },
-      include: { user: { select: userSelect } },
+      include: OVERTIME_INCLUDE,
     });
-    return mapManualRow(updated);
+    return toRow(overtime);
   }
 
-  const created = await db.overtimeRequest.create({
-    data: {
-      userId,
-      workDate,
-      overtimeHours: hours,
-      reason,
-      checkInTime,
-      checkOutTime,
-      status: 'PENDING',
-    },
-    include: { user: { select: userSelect } },
-  });
+  async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<OvertimeRow> {
+    const existing = await db.overtime.findFirst({ where: { id, workspaceId }, select: { id: true } });
+    if (!existing) throw new Error('Overtime request not found');
 
-  return mapManualRow(created);
-}
+    const data: Prisma.OvertimeUpdateInput = {};
+    const status = normalizeStatus(patch.status);
+    if (status) data.status = status;
+    if (typeof patch.reason === 'string') data.reason = patch.reason;
+    if (typeof patch.hours === 'number') data.hours = patch.hours;
+    if (patch.rate !== undefined) data.rateMultiplier = parseRateMultiplier(patch.rate);
+    if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null;
+    if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date();
 
-export async function cancelManualOvertimeRequest(
-  db: PrismaClient,
-  userId: string,
-  requestId: string,
-) {
-  const row = await db.overtimeRequest.findUnique({ where: { id: requestId } });
-  if (!row) {
-    throw Object.assign(new Error('Overtime request not found'), { statusCode: 404 });
-  }
-  if (row.userId !== userId) {
-    throw Object.assign(new Error('Forbidden'), { statusCode: 403 });
-  }
-  if (row.status !== 'PENDING') {
-    throw Object.assign(new Error('Only pending requests can be cancelled'), { statusCode: 400 });
-  }
-  await db.overtimeRequest.delete({ where: { id: requestId } });
-}
-
-/**
- * Approve/reject manual request. Never creates a duplicate attendance OT row — manual and
- * clock-out OT stay separate in the list and in payroll (both summed when approved).
- */
-async function applyManualApprovalToAttendance(
-  db: PrismaClient,
-  request: {
-    id: string;
-    userId: string;
-    workDate: Date;
-    overtimeHours: number;
-    checkInTime: Date | null;
-    checkOutTime: Date | null;
-  },
-  reviewerId: string,
-  notes: string | null,
-  status: 'APPROVED' | 'REJECTED',
-) {
-  if (status === 'REJECTED') {
-    return db.overtimeRequest.update({
-      where: { id: request.id },
-      data: {
-        status: 'REJECTED',
-        reviewedById: reviewerId,
-        reviewedAt: new Date(),
-        reviewNotes: notes,
-        attendanceId: null,
-      },
-    });
+    const overtime = await db.overtime.update({ where: { id }, data, include: OVERTIME_INCLUDE });
+    return toRow(overtime);
   }
 
-  const existingAttendance = await findAttendanceOnWorkDate(db, request.userId, request.workDate);
-  const linkedAttendanceId =
-    existingAttendance?.isOvertime && (existingAttendance.overtimeHours ?? 0) > 0
-      ? existingAttendance.id
-      : null;
+  async softDelete(id: string, workspaceId: string, db: PrismaClient): Promise<void> {
+    const existing = await db.overtime.findFirst({ where: { id, workspaceId, deletedAt: null }, select: { id: true } });
+    if (!existing) throw new Error('Overtime request not found');
+    await db.overtime.update({ where: { id }, data: { deletedAt: new Date() } });
+  }
 
-  return db.overtimeRequest.update({
-    where: { id: request.id },
-    data: {
-      status: 'APPROVED',
-      reviewedById: reviewerId,
-      reviewedAt: new Date(),
-      reviewNotes: notes,
-      attendanceId: linkedAttendanceId,
-    },
-  });
-}
-
-export async function approveOvertimeRecord(
-  db: PrismaClient,
-  approverRole: string,
-  approverId: string,
-  recordId: string,
-  notes?: string | null,
-) {
-  const manual = await db.overtimeRequest.findUnique({
-    where: { id: recordId },
-    include: { user: { select: userSelect } },
-  });
-
-  if (manual) {
-    if (!(await assertCanApproveForUser(db, approverRole, approverId, manual.userId))) {
-      throw Object.assign(new Error('Forbidden'), { statusCode: 403 });
+  async bulkAction(ids: string[], action: 'delete' | 'archive' | 'restore', workspaceId: string, db: PrismaClient): Promise<number> {
+    if (action === 'restore') {
+      const res = await db.overtime.updateMany({ where: { id: { in: ids }, workspaceId }, data: { deletedAt: null } });
+      return res.count;
     }
-    if (manual.status !== 'PENDING') {
-      throw Object.assign(new Error('Request is not pending'), { statusCode: 400 });
-    }
-    const updated = await applyManualApprovalToAttendance(
-      db,
-      manual,
-      approverId,
-      notes ?? null,
-      'APPROVED',
-    );
-    return { kind: 'MANUAL' as const, data: updated };
+    const res = await db.overtime.updateMany({ where: { id: { in: ids }, workspaceId, deletedAt: null }, data: { deletedAt: new Date() } });
+    return res.count;
   }
-
-  const row = await db.attendance.findUnique({
-    where: { id: recordId },
-    select: { userId: true, isOvertime: true, approvalStatus: true, overtimeHours: true },
-  });
-  if (!row?.isOvertime || (row.overtimeHours ?? 0) <= 0) {
-    throw Object.assign(new Error('Overtime record not found'), { statusCode: 404 });
-  }
-  if (row.approvalStatus !== 'PENDING') {
-    throw Object.assign(new Error('This overtime record is not pending approval'), { statusCode: 400 });
-  }
-  if (!(await assertCanApproveForUser(db, approverRole, approverId, row.userId))) {
-    throw Object.assign(new Error('Forbidden'), { statusCode: 403 });
-  }
-
-  const updated = await db.attendance.update({
-    where: { id: recordId },
-    data: {
-      approvalStatus: 'APPROVED',
-      approvedBy: approverId,
-      approvedAt: new Date(),
-      approvalNotes: notes ?? null,
-    },
-  });
-  return { kind: 'ATTENDANCE' as const, data: updated };
 }
 
-export async function rejectOvertimeRecord(
-  db: PrismaClient,
-  approverRole: string,
-  approverId: string,
-  recordId: string,
-  notes?: string | null,
-) {
-  const manual = await db.overtimeRequest.findUnique({ where: { id: recordId } });
-  if (manual) {
-    if (!(await assertCanApproveForUser(db, approverRole, approverId, manual.userId))) {
-      throw Object.assign(new Error('Forbidden'), { statusCode: 403 });
-    }
-    if (manual.status !== 'PENDING') {
-      throw Object.assign(new Error('Request is not pending'), { statusCode: 400 });
-    }
-    const updated = await applyManualApprovalToAttendance(
-      db,
-      manual,
-      approverId,
-      notes ?? null,
-      'REJECTED',
-    );
-    return { kind: 'MANUAL' as const, data: updated };
-  }
-
-  const row = await db.attendance.findUnique({
-    where: { id: recordId },
-    select: { userId: true, isOvertime: true, approvalStatus: true, overtimeHours: true },
-  });
-  if (!row?.isOvertime || (row.overtimeHours ?? 0) <= 0) {
-    throw Object.assign(new Error('Overtime record not found'), { statusCode: 404 });
-  }
-  if (row.approvalStatus !== 'PENDING') {
-    throw Object.assign(new Error('This overtime record is not pending approval'), { statusCode: 400 });
-  }
-  if (!(await assertCanApproveForUser(db, approverRole, approverId, row.userId))) {
-    throw Object.assign(new Error('Forbidden'), { statusCode: 403 });
-  }
-
-  const updated = await db.attendance.update({
-    where: { id: recordId },
-    data: {
-      approvalStatus: 'REJECTED',
-      approvedBy: approverId,
-      approvedAt: new Date(),
-      approvalNotes: notes ?? null,
-      // Keep isOvertime for audit; excluded from payroll via approvalStatus filter
-    },
-  });
-  return { kind: 'ATTENDANCE' as const, data: updated };
-}
+export const overtimeService = new OvertimeService();
