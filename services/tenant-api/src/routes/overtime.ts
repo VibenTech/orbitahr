@@ -8,6 +8,7 @@ const controller = new OvertimeController();
 router.use(authenticateToken);
 
 // Read — row visibility is additionally scoped (all/team/own) in the service.
+router.get('/policy', requirePermission('overtime:view'), controller.getPolicy);
 router.get('/', requirePermission('overtime:view'), controller.list);
 router.get('/:id', requirePermission('overtime:view'), controller.getById);
 

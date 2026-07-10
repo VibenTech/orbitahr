@@ -306,15 +306,19 @@ export type LeaveApprovalDelegation = BaseEntity & {
 };
 
 export type LeaveEncashment = BaseEntity & {
-  userId: string;
+  employeeId: string;
+  employeeName: string;
+  departmentId: string | null;
+  leaveTypeId: string;
   leaveType: string;
+  leaveTypeColor: string;
   days: number;
+  /** Major currency units (e.g. dollars). */
   ratePerDay: number;
+  /** Major currency units (e.g. dollars). */
   amount: number;
-  status: string;
-  approverId?: string;
+  status: "pending" | "approved" | "rejected";
   requestedDate: string;
-  employeeName?: string; // denormalized
 };
 
 // ─── Payroll ───

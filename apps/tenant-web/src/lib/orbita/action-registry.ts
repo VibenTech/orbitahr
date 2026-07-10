@@ -468,11 +468,12 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     iconTone: "success",
     submitLabel: "Submit request",
     fields: [
-      { name: "leaveType", label: "Leave type", type: "select", options: LEAVE_TYPES, required: true },
+      { name: "leaveTypeId", label: "Leave type", type: "select", optionsSource: "leaveTypes", required: true },
+      { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", helper: "Leave blank to request for yourself" },
       { name: "days", label: "Days to encash", type: "number", placeholder: "5", required: true, min: 1 },
-      { name: "reason", label: "Reason", type: "textarea", placeholder: "Why are you encashing leave?", colSpan: 2 },
+      { name: "ratePerDay", label: "Rate per day ($)", type: "number", placeholder: "150", required: true, min: 1 },
     ],
-    onSubmit: (v) => `Encashment request for ${v.days} day(s) submitted. Estimated payout: $${(v.days * 285).toLocaleString()}.`,
+    onSubmit: (v) => `Encashment request for ${v.days} day(s) submitted. Estimated payout: $${(v.days * v.ratePerDay).toLocaleString()}.`,
   },
 
   "create-interview": {

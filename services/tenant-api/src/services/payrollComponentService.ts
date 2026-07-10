@@ -13,6 +13,7 @@ export interface PayrollComponentRow {
   name: string;
   type: string;
   calcType: string;
+  /** Major currency units (e.g. dollars). */
   defaultAmount: number | null;
   defaultPercent: number | null;
   formula: string | null;
@@ -34,7 +35,7 @@ function toRow(c: ComponentModel): PayrollComponentRow {
     name: c.name,
     type: c.type,
     calcType: c.calcType,
-    defaultAmount: c.defaultAmount,
+    defaultAmount: c.defaultAmount !== null ? c.defaultAmount / 100 : null,
     defaultPercent: c.defaultPercent !== null ? Number(c.defaultPercent) : null,
     formula: c.formula,
     taxSchemeId: c.taxSchemeId,
@@ -52,6 +53,7 @@ export interface CreatePayrollComponentInput {
   name: string;
   type: string;
   calcType?: string;
+  /** Major currency units (e.g. dollars) — converted to cents for storage. */
   defaultAmount?: number;
   defaultPercent?: number;
   formula?: string;
@@ -94,7 +96,7 @@ export class PayrollComponentService {
         name: input.name.trim(),
         type: input.type as Prisma.PayrollComponentCreateInput['type'],
         calcType: calcType as Prisma.PayrollComponentCreateInput['calcType'],
-        defaultAmount: input.defaultAmount !== undefined ? Math.round(input.defaultAmount) : undefined,
+        defaultAmount: input.defaultAmount !== undefined ? Math.round(input.defaultAmount * 100) : undefined,
         defaultPercent: input.defaultPercent,
         formula: input.formula,
         taxSchemeId: input.taxSchemeId,
@@ -113,7 +115,7 @@ export class PayrollComponentService {
     if (typeof patch.name === 'string' && patch.name.trim()) data.name = patch.name.trim();
     if (typeof patch.type === 'string' && VALID_TYPES.includes(patch.type)) data.type = patch.type as Prisma.PayrollComponentUpdateInput['type'];
     if (typeof patch.calcType === 'string' && VALID_CALC_TYPES.includes(patch.calcType)) data.calcType = patch.calcType as Prisma.PayrollComponentUpdateInput['calcType'];
-    if (patch.defaultAmount !== undefined) data.defaultAmount = patch.defaultAmount === null ? null : Math.round(Number(patch.defaultAmount));
+    if (patch.defaultAmount !== undefined) data.defaultAmount = patch.defaultAmount === null ? null : Math.round(Number(patch.defaultAmount) * 100);
     if (patch.defaultPercent !== undefined) data.defaultPercent = patch.defaultPercent === null ? null : Number(patch.defaultPercent);
     if (typeof patch.formula === 'string' || patch.formula === null) data.formula = patch.formula as string | null;
     if (typeof patch.taxSchemeId === 'string' || patch.taxSchemeId === null) {

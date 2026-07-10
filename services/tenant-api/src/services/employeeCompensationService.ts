@@ -27,6 +27,7 @@ export interface EmployeeCompensationRow {
   departmentId: string | null;
   structureId: string | null;
   structureName: string | null;
+  /** Major currency units (e.g. dollars) — per payFrequency period. */
   baseSalary: number;
   payFrequency: string;
   currencyId: string | null;

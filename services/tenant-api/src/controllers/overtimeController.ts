@@ -41,6 +41,17 @@ async function assertWriteScope(
 }
 
 export class OvertimeController {
+  // GET /api/overtime/policy
+  async getPolicy(req: Request, res: Response): Promise<void> {
+    try {
+      const policy = await overtimeService.getPolicy(req.user!.workspaceId!, getDb(req));
+      res.json({ success: true, data: policy });
+    } catch (error) {
+      logApiError(req, 'overtime.policy', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load overtime policy')));
+    }
+  }
+
   // GET /api/overtime
   async list(req: Request, res: Response): Promise<void> {
     try {

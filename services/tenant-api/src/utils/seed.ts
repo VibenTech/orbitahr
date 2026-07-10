@@ -230,6 +230,30 @@ async function main() {
   }
   console.log('✅ Leave types + default policy seeded');
 
+  // ── Overtime policy (tenant-wide default) ──────────────────────────────
+  const overtimePolicyExists = await prisma.overtimePolicy.findFirst({
+    where: { workspaceId: null, isActive: true },
+    select: { id: true },
+  });
+  if (!overtimePolicyExists) {
+    await prisma.overtimePolicy.create({
+      data: {
+        name: 'Standard Overtime Policy',
+        dailyThresholdHours: 8,
+        weeklyThresholdHours: 40,
+        baseMultiplier: 1.5,
+        weekendMultiplier: 2.0,
+        holidayMultiplier: 2.5,
+        requiresApproval: true,
+        autoApproveMaxHours: 2,
+        allowCompTime: true,
+        compTimeRate: 1.5,
+        compTimeExpiryDays: 90,
+      },
+    });
+  }
+  console.log('✅ Overtime policy seeded');
+
   // ── Users + memberships + employees + role assignments ────────────────
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
   const employeeIdsByEmail = new Map<string, string>();

@@ -46,6 +46,7 @@ export interface PayrollItemComponentRow {
   componentCode: string;
   componentName: string;
   componentType: PayComponentType;
+  /** Major currency units (e.g. dollars). */
   amount: number;
 }
 
@@ -54,8 +55,11 @@ export interface PayrollItemRow {
   employeeId: string;
   employeeName: string;
   departmentId: string | null;
+  /** Major currency units (e.g. dollars). */
   grossPay: number;
+  /** Major currency units (e.g. dollars). */
   deductionsTotal: number;
+  /** Major currency units (e.g. dollars). */
   netPay: number;
   components: PayrollItemComponentRow[];
 }
@@ -68,8 +72,11 @@ export interface PayrollRunRow {
   status: string;
   runDate: string;
   employeeCount: number;
+  /** Major currency units (e.g. dollars). */
   grossTotal: number;
+  /** Major currency units (e.g. dollars). */
   netTotal: number;
+  /** Major currency units (e.g. dollars). */
   deductionsTotal: number;
   items: PayrollItemRow[];
   createdAt: string;
@@ -85,24 +92,24 @@ function toRow(r: RunWithItems): PayrollRunRow {
     status: r.status.toLowerCase(),
     runDate: r.runDate.toISOString(),
     employeeCount: r.employeeCount,
-    grossTotal: r.grossTotal,
-    netTotal: r.netTotal,
-    deductionsTotal: r.deductionsTotal,
+    grossTotal: r.grossTotal / 100,
+    netTotal: r.netTotal / 100,
+    deductionsTotal: r.deductionsTotal / 100,
     items: r.items.map((i) => ({
       id: i.id,
       employeeId: i.employeeId,
       employeeName: `${i.employee.firstName} ${i.employee.lastName}`.trim(),
       departmentId: i.employee.departmentId,
-      grossPay: i.grossPay,
-      deductionsTotal: i.deductionsTotal,
-      netPay: i.netPay,
+      grossPay: i.grossPay / 100,
+      deductionsTotal: i.deductionsTotal / 100,
+      netPay: i.netPay / 100,
       components: i.components.map((c) => ({
         id: c.id,
         componentId: c.componentId,
         componentCode: c.component.code,
         componentName: c.component.name,
         componentType: c.component.type,
-        amount: c.amount,
+        amount: c.amount / 100,
       })),
     })),
     createdAt: r.createdAt.toISOString(),

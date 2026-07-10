@@ -42,7 +42,9 @@ import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { performBulkDelete, performStatusChange } from "@/services/crud-dispatcher";
 import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import { useOvertime } from "@/hooks/use-entities";
+import { overtimePolicyApi } from "@/lib/api/overtime-policy";
 import type { Overtime } from "@/types";
 
 /* ------------------------------------------------------------------ */
@@ -74,16 +76,12 @@ const fmtDate = (iso: string) => {
 const money = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
 /* ------------------------------------------------------------------ */
-/*  Static reference data (charts, rules, summaries)                    */
+/*  Derived data helpers (computed client-side from live overtime rows) */
 /* ------------------------------------------------------------------ */
 
-const DEPT_OT = [
-  { name: "Engineering", hours: 38, fill: "oklch(0.55 0.18 255)" },
-  { name: "Sales", hours: 12, fill: "oklch(0.62 0.15 150)" },
-  { name: "Design", hours: 8, fill: "oklch(0.74 0.16 75)" },
-  { name: "Operations", hours: 14, fill: "oklch(0.6 0.14 240)" },
-  { name: "Finance", hours: 9, fill: "oklch(0.7 0.15 200)" },
-  { name: "People", hours: 5, fill: "oklch(0.6 0.14 280)" },
+const DEPT_FILLS = [
+  "oklch(0.55 0.18 255)", "oklch(0.62 0.15 150)", "oklch(0.74 0.16 75)",
+  "oklch(0.6 0.14 240)", "oklch(0.7 0.15 200)", "oklch(0.6 0.14 280)",
 ];
 
 type SummaryRow = {
@@ -97,29 +95,18 @@ type SummaryRow = {
   requests: number;
 };
 
-const SUMMARY_ROWS: SummaryRow[] = [
-  { id: "s1", name: "Sarah Chen", department: "Engineering", totalHours: 14, weekdayHours: 8, weekendHours: 6, totalCost: 1260, requests: 3 },
-  { id: "s2", name: "Ravi Deshpande", department: "Engineering", totalHours: 12, weekdayHours: 4, weekendHours: 8, totalCost: 1008, requests: 2 },
-  { id: "s3", name: "Diego Torres", department: "Engineering", totalHours: 8, weekdayHours: 8, weekendHours: 0, totalCost: 448, requests: 2 },
-  { id: "s4", name: "Tom Walsh", department: "Sales", totalHours: 9, weekdayHours: 4, weekendHours: 5, totalCost: 540, requests: 2 },
-  { id: "s5", name: "Omar Haddad", department: "Operations", totalHours: 8, weekdayHours: 4, weekendHours: 4, totalCost: 576, requests: 2 },
-  { id: "s6", name: "Priya Patel", department: "Sales", totalHours: 6, weekdayHours: 6, weekendHours: 0, totalCost: 432, requests: 2 },
-  { id: "s7", name: "Hana Yamamoto", department: "Design", totalHours: 5, weekdayHours: 5, weekendHours: 0, totalCost: 280, requests: 2 },
-  { id: "s8", name: "Lila Park", department: "Design", totalHours: 4, weekdayHours: 4, weekendHours: 0, totalCost: 224, requests: 1 },
-];
-
-const RULES = [
-  { id: "rule1", icon: Clock, tone: "default", title: "Daily overtime threshold", value: "After 8 hours", detail: "Hours worked beyond 8 in a single day accrue at 1.5× base rate. Configurable per role.", applies: "All staff" },
-  { id: "rule2", icon: CalendarDays, tone: "info", title: "Weekly overtime threshold", value: "After 40 hours", detail: "Weekly hours beyond 40 accrue at 1.5× base rate. Resets every Monday.", applies: "All staff" },
-  { id: "rule3", icon: Moon, tone: "warning", title: "Weekend rate", value: "2× base rate", detail: "All hours worked on Saturday and Sunday accrue at 2× base rate, regardless of weekly total.", applies: "All staff" },
-  { id: "rule4", icon: Sun, tone: "destructive", title: "Public holiday rate", value: "2.5× base rate", detail: "Hours worked on a public holiday accrue at 2.5× base rate. Auto-detected from holiday calendar.", applies: "All staff" },
-  { id: "rule5", icon: TrendingUp, tone: "success", title: "Auto-approval threshold", value: "Up to 2 hours", detail: "Overtime requests up to 2 hours are auto-approved if the employee is under their weekly threshold.", applies: "Engineering, Operations" },
-  { id: "rule6", icon: Briefcase, tone: "emerald", title: "Comp-time option", value: "1.5 hours per OT hour", detail: "Employees may convert overtime hours to paid time off at 1.5× the OT hours. Must be used within 90 days.", applies: "All staff" },
-];
+function isWeekendDate(iso: string): boolean {
+  const day = new Date(iso).getUTCDay();
+  return day === 0 || day === 6;
+}
 
 export function OvertimeModule() {
   // ─── TanStack Query data ────────────────────────────────────
   const { items: overtime, isLoading } = useOvertime();
+  const { data: policy, isLoading: policyLoading } = useQuery({
+    queryKey: ["overtime-policy"],
+    queryFn: async () => (await overtimePolicyApi.get()).data ?? null,
+  });
 
   // ─── KPI stats (computed from live data) ─────────────────────
   const pendingCount = overtime.filter((o) => o.status === "pending").length;
@@ -127,6 +114,32 @@ export function OvertimeModule() {
   const rejectedCount = overtime.filter((o) => o.status === "rejected").length;
   const totalCost = overtime.reduce((s, o) => s + o.amount, 0);
   const approvedHours = overtime.filter((o) => o.status === "approved").reduce((s, o) => s + o.hours, 0);
+
+  // ─── Department + per-employee summary, computed from live overtime rows ──
+  const deptData = React.useMemo(() => {
+    const byDept = new Map<string, number>();
+    for (const o of overtime) byDept.set(o.department, (byDept.get(o.department) ?? 0) + o.hours);
+    return Array.from(byDept.entries())
+      .map(([name, hours], i) => ({ name, hours: Math.round(hours * 10) / 10, fill: DEPT_FILLS[i % DEPT_FILLS.length] }))
+      .sort((a, b) => b.hours - a.hours);
+  }, [overtime]);
+
+  const summaryRows = React.useMemo(() => {
+    const byEmployee = new Map<string, SummaryRow>();
+    for (const o of overtime) {
+      const row = byEmployee.get(o.employeeId) ?? {
+        id: o.employeeId, name: o.employeeName, department: o.department,
+        totalHours: 0, weekdayHours: 0, weekendHours: 0, totalCost: 0, requests: 0,
+      };
+      row.totalHours += o.hours;
+      if (isWeekendDate(o.date)) row.weekendHours += o.hours;
+      else row.weekdayHours += o.hours;
+      row.totalCost += o.amount;
+      row.requests += 1;
+      byEmployee.set(o.employeeId, row);
+    }
+    return Array.from(byEmployee.values()).sort((a, b) => b.totalHours - a.totalHours);
+  }, [overtime]);
 
   return (
     <ModuleScaffold>
@@ -231,7 +244,7 @@ export function OvertimeModule() {
               <CardContent>
                 <div className="h-[300px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={DEPT_OT} margin={{ left: -20, right: 8, top: 8 }}>
+                    <BarChart data={deptData} margin={{ left: -20, right: 8, top: 8 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                       <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
                       <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
@@ -246,7 +259,7 @@ export function OvertimeModule() {
                         formatter={(v: number) => [`${v}h`, "Overtime"]}
                       />
                       <Bar dataKey="hours" radius={[6, 6, 0, 0]} maxBarSize={56}>
-                        {DEPT_OT.map((d, i) => (
+                        {deptData.map((d, i) => (
                           <Cell key={i} fill={d.fill} />
                         ))}
                       </Bar>
@@ -289,10 +302,10 @@ export function OvertimeModule() {
                 <div className="rounded-lg border border-border p-3">
                   <p className="text-[12px] text-muted-foreground">Top contributor</p>
                   <div className="mt-2 flex items-center gap-2">
-                    <Avatar name={SUMMARY_ROWS[0]?.name ?? "—"} size="sm" />
+                    <Avatar name={summaryRows[0]?.name ?? "—"} size="sm" />
                     <div>
-                      <p className="text-[13px] font-medium text-foreground">{SUMMARY_ROWS[0]?.name ?? "—"}</p>
-                      <p className="text-[11px] text-muted-foreground">{SUMMARY_ROWS[0]?.department ?? "—"} · {SUMMARY_ROWS[0]?.totalHours}h</p>
+                      <p className="text-[13px] font-medium text-foreground">{summaryRows[0]?.name ?? "—"}</p>
+                      <p className="text-[11px] text-muted-foreground">{summaryRows[0] ? `${summaryRows[0].department} · ${summaryRows[0].totalHours.toFixed(1)}h` : "No data yet"}</p>
                     </div>
                   </div>
                 </div>
@@ -309,49 +322,65 @@ export function OvertimeModule() {
               <CardDescription>Current month · detailed breakdown</CardDescription>
             </CardHeader>
             <CardContent>
-              <SummaryTable />
+              <SummaryTable rows={summaryRows} />
             </CardContent>
           </Card>
         </TabsContent>
 
         {/* RULES */}
         <TabsContent value="rules" className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {RULES.map((r) => {
-              const Icon = r.icon;
-              return (
-                <Card key={r.id} className="flex flex-col p-5">
-                  <div className="flex items-start gap-3">
-                    <div className={cn(
-                      "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1",
-                      r.tone === "default" && "bg-primary/10 text-primary ring-primary/15",
-                      r.tone === "destructive" && "bg-destructive/10 text-destructive ring-destructive/20",
-                      r.tone === "warning" && "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning ring-warning/25",
-                      r.tone === "info" && "bg-info/10 text-info ring-info/20",
-                      r.tone === "success" && "bg-success/10 text-success ring-success/20",
-                      r.tone === "emerald" && "bg-accent text-accent-foreground ring-accent/30",
-                    )}>
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-medium text-muted-foreground">{r.title}</p>
-                      <p className="mt-0.5 text-[15px] font-semibold text-foreground">{r.value}</p>
-                    </div>
-                  </div>
-                  <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">{r.detail}</p>
-                  <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
-                    <Badge variant="outline" size="sm">{r.applies}</Badge>
-                    <Button variant="ghost" size="sm" className="gap-1 text-[13px] text-primary" onClick={() => toast.success(`Editing ${r.title}`)}>
-                      Edit <TrendingUp className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
+          {policyLoading ? (
+            <div className="flex items-center justify-center py-16">
+              <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+            </div>
+          ) : !policy ? (
+            <EmptyState icon={Briefcase} title="No overtime policy configured" description="An HR admin can set daily/weekly thresholds and rates for this workspace." />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <RuleCard icon={Clock} tone="default" title="Daily overtime threshold" value={policy.dailyThresholdHours ? `After ${policy.dailyThresholdHours}h` : "Not set"} detail={`Hours worked beyond the daily threshold accrue at ${policy.baseMultiplier}× base rate.`} />
+              <RuleCard icon={CalendarDays} tone="info" title="Weekly overtime threshold" value={policy.weeklyThresholdHours ? `After ${policy.weeklyThresholdHours}h` : "Not set"} detail="Weekly hours beyond the threshold accrue at the base rate." />
+              <RuleCard icon={Moon} tone="warning" title="Weekend rate" value={policy.weekendMultiplier ? `${policy.weekendMultiplier}× base rate` : "Same as base"} detail="Hours worked on weekends, if a separate multiplier is configured." />
+              <RuleCard icon={Sun} tone="destructive" title="Public holiday rate" value={policy.holidayMultiplier ? `${policy.holidayMultiplier}× base rate` : "Same as base"} detail="Hours worked on a public holiday, if a separate multiplier is configured." />
+              <RuleCard icon={TrendingUp} tone="success" title="Auto-approval threshold" value={policy.requiresApproval ? (policy.autoApproveMaxHours ? `Up to ${policy.autoApproveMaxHours}h` : "Always requires approval") : "Auto-approved"} detail={policy.requiresApproval ? "Requests above this are routed for manual approval." : "This workspace auto-approves all overtime requests."} />
+              <RuleCard icon={Briefcase} tone="emerald" title="Comp-time option" value={policy.allowCompTime ? `${policy.compTimeRate ?? 1}× hours per OT hour` : "Not offered"} detail={policy.allowCompTime && policy.compTimeExpiryDays ? `Must be used within ${policy.compTimeExpiryDays} days.` : "Employees are paid out for overtime, not credited comp-time."} />
+            </div>
+          )}
         </TabsContent>
       </Tabs>
     </ModuleScaffold>
+  );
+}
+
+function RuleCard({
+  icon: Icon, tone, title, value, detail,
+}: {
+  icon: LucideIcon;
+  tone: "default" | "info" | "warning" | "destructive" | "success" | "emerald";
+  title: string;
+  value: string;
+  detail: string;
+}) {
+  return (
+    <Card className="flex flex-col p-5">
+      <div className="flex items-start gap-3">
+        <div className={cn(
+          "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1",
+          tone === "default" && "bg-primary/10 text-primary ring-primary/15",
+          tone === "destructive" && "bg-destructive/10 text-destructive ring-destructive/20",
+          tone === "warning" && "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning ring-warning/25",
+          tone === "info" && "bg-info/10 text-info ring-info/20",
+          tone === "success" && "bg-success/10 text-success ring-success/20",
+          tone === "emerald" && "bg-accent text-accent-foreground ring-accent/30",
+        )}>
+          <Icon className="h-5 w-5" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-medium text-muted-foreground">{title}</p>
+          <p className="mt-0.5 text-[15px] font-semibold text-foreground">{value}</p>
+        </div>
+      </div>
+      <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">{detail}</p>
+    </Card>
   );
 }
 
@@ -507,7 +536,7 @@ function RequestsTable({ items, isLoading }: { items: Overtime[]; isLoading: boo
   );
 }
 
-function SummaryTable() {
+function SummaryTable({ rows }: { rows: SummaryRow[] }) {
   const columns: Column<SummaryRow>[] = [
     {
       key: "name",
@@ -530,7 +559,7 @@ function SummaryTable() {
       width: "w-[120px]",
       align: "right",
       sortValue: (r) => r.totalHours,
-      cell: (r) => <span className="text-[13px] font-semibold tabular-nums text-foreground">{r.totalHours}h</span>,
+      cell: (r) => <span className="text-[13px] font-semibold tabular-nums text-foreground">{r.totalHours.toFixed(1)}h</span>,
     },
     {
       key: "weekdayHours",
@@ -538,7 +567,7 @@ function SummaryTable() {
       width: "w-[110px]",
       align: "right",
       sortValue: (r) => r.weekdayHours,
-      cell: (r) => <span className="text-[13px] tabular-nums text-muted-foreground">{r.weekdayHours}h</span>,
+      cell: (r) => <span className="text-[13px] tabular-nums text-muted-foreground">{r.weekdayHours.toFixed(1)}h</span>,
     },
     {
       key: "weekendHours",
@@ -548,7 +577,7 @@ function SummaryTable() {
       sortValue: (r) => r.weekendHours,
       cell: (r) => (
         <span className={cn("text-[13px] tabular-nums", r.weekendHours > 0 ? "text-warning font-medium" : "text-muted-foreground")}>
-          {r.weekendHours}h
+          {r.weekendHours.toFixed(1)}h
         </span>
       ),
     },
@@ -570,10 +599,14 @@ function SummaryTable() {
     },
   ];
 
+  if (rows.length === 0) {
+    return <EmptyState icon={Download} title="No overtime this period" description="Once employees log overtime, a per-employee breakdown will appear here." />;
+  }
+
   return (
     <DataTable
       columns={columns}
-      data={SUMMARY_ROWS}
+      data={rows}
       getRowId={(r) => r.id}
       searchKeys={["name", "department"]}
       searchPlaceholder="Search employees..."

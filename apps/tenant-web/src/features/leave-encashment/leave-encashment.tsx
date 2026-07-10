@@ -9,7 +9,7 @@ import { StatCard } from "@/components/shared/stat-card";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import type { Column } from "@/components/shared/data-table";
 import { cn } from "@/lib/utils";
@@ -37,7 +37,6 @@ import {
   Calculator,
   CalendarClock,
   Percent,
-  ChevronRight,
   type LucideIcon,
 } from "lucide-react";
 import { openActionById, quickExport } from "@/lib/orbita/action-registry";
@@ -45,8 +44,9 @@ import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { performBulkDelete, performStatusChange } from "@/services/crud-dispatcher";
 import { toast } from "sonner";
-import { useLeaveEncashment } from "@/hooks/use-entities";
-import type { LeaveEncashment } from "@/types";
+import { useLeaveEncashment, useEmployeeLeaveBalances } from "@/hooks/use-entities";
+import { useAuthStore } from "@/lib/stores/auth-store";
+import type { LeaveEncashment, EmployeeLeaveBalance } from "@/types";
 
 /* ------------------------------------------------------------------ */
 /*  Display helpers                                                     */
@@ -65,30 +65,28 @@ const fmtDate = (iso: string) => {
   }
 };
 
-const leaveTypeVariant: Record<string, "info" | "warning"> = {
-  annual: "info",
-  carryover: "warning",
+const COLOR_TONE: Record<string, "default" | "destructive" | "warning" | "info" | "success" | "secondary"> = {
+  blue: "default",
+  red: "destructive",
+  amber: "warning",
+  orange: "warning",
+  purple: "info",
+  green: "success",
+  teal: "success",
+  gray: "secondary",
 };
+const colorTone = (color: string) => COLOR_TONE[color?.toLowerCase()] ?? "secondary";
 
 const statusVariant: Record<string, "warning" | "info" | "destructive" | "success"> = {
   pending: "warning",
-  approved: "info",
+  approved: "success",
   rejected: "destructive",
-  paid: "success",
 };
 
 /* ------------------------------------------------------------------ */
-/*  Static reference data                                               */
+/*  Static reference data — encashment policy has no schema model yet;   */
+/*  these cards describe the program in general terms.                  */
 /* ------------------------------------------------------------------ */
-
-const ENCASH_TREND = [
-  { m: "Nov", days: 38, amount: 9820 },
-  { m: "Dec", days: 62, amount: 16480 },
-  { m: "Jan", days: 22, amount: 5980 },
-  { m: "Feb", days: 48, amount: 13250 },
-  { m: "Mar", days: 54, amount: 14920 },
-  { m: "Apr", days: 36, amount: 8420 },
-];
 
 interface PolicyRule {
   id: string;
@@ -102,9 +100,9 @@ interface PolicyRule {
 
 const POLICY_RULES: PolicyRule[] = [
   { id: "r1", name: "Max days / year", icon: CalendarDays, tone: "default", value: "15 days", detail: "Annual + Carryover", description: "Employees may encash up to 15 leave days per calendar year, drawn from annual or carryover balances." },
-  { id: "r2", name: "Eligibility", icon: Shield, tone: "success", value: "12 months", detail: "Min tenure", description: "Must have completed 12 months of continuous service at OrbitaHR before first encashment request." },
-  { id: "r3", name: "Payout formula", icon: Calculator, tone: "info", value: "Days × Daily rate", detail: "(Base + allowances) / 22", description: "Daily rate is computed as (Base + fixed allowances) divided by 22 working days in the month." },
-  { id: "r4", name: "Schedule", icon: CalendarClock, tone: "warning", value: "Payroll cycle", detail: "Next run: Apr 28", description: "Approved encashments are paid in the next scheduled monthly payroll run, not as off-cycle payments." },
+  { id: "r2", name: "Eligibility", icon: Shield, tone: "success", value: "12 months", detail: "Min tenure", description: "Must have completed 12 months of continuous service before first encashment request." },
+  { id: "r3", name: "Payout formula", icon: Calculator, tone: "info", value: "Days × Daily rate", detail: "Set per request", description: "The requester (or HR on their behalf) sets the daily rate when submitting the request." },
+  { id: "r4", name: "Schedule", icon: CalendarClock, tone: "warning", value: "Payroll cycle", detail: "Next scheduled run", description: "Approved encashments are paid in the next scheduled monthly payroll run, not as off-cycle payments." },
   { id: "r5", name: "Tax treatment", icon: Percent, tone: "destructive", value: "Taxable", detail: "Added to gross", description: "Encashment amounts are fully taxable and added to the employee's gross for that payroll period." },
   { id: "r6", name: "Approval SLA", icon: Clock, tone: "secondary", value: "5 business days", detail: "Manager + HR", description: "Managers must respond within 5 business days; HR completes final review before payroll cut-off." },
 ];
@@ -114,18 +112,23 @@ const POLICY_RULES: PolicyRule[] = [
 /* ------------------------------------------------------------------ */
 
 export function LeaveEncashmentModule() {
+  const user = useAuthStore((s) => s.user);
+  const employeeId = user?.employeeId ?? undefined;
+
   // ─── TanStack Query data ────────────────────────────────────
   const { items: encashments, isLoading } = useLeaveEncashment();
+  const { items: myBalances } = useEmployeeLeaveBalances(employeeId ? { employeeId } : undefined);
 
   // ─── KPI stats (computed from live data) ─────────────────────
   const pendingCount = encashments.filter((e) => e.status === "pending").length;
-  const approvedAmount = encashments.filter((e) => e.status === "approved" || e.status === "paid").reduce((s, e) => s + e.amount, 0);
-  const avgRate = encashments.length > 0 ? Math.round(encashments.reduce((s, e) => s + e.rate, 0) / encashments.length) : 0;
+  const approvedAmount = encashments.filter((e) => e.status === "approved").reduce((s, e) => s + e.amount, 0);
+  const avgRate = encashments.length > 0 ? Math.round(encashments.reduce((s, e) => s + e.ratePerDay, 0) / encashments.length) : 0;
   const totalDays = encashments.reduce((s, e) => s + e.days, 0);
 
   // ─── Split live items into active vs history ─────────────────
-  const requests = React.useMemo(() => encashments.filter((e) => e.status === "pending" || e.status === "approved" || e.status === "rejected"), [encashments]);
-  const history = React.useMemo(() => encashments.filter((e) => e.status === "paid" || e.status === "approved"), [encashments]);
+  const requests = React.useMemo(() => encashments.filter((e) => e.status === "pending"), [encashments]);
+  const history = React.useMemo(() => encashments.filter((e) => e.status === "approved" || e.status === "rejected"), [encashments]);
+  const availableBalance = (myBalances as EmployeeLeaveBalance[]).reduce((s, b) => s + b.remaining, 0);
 
   return (
     <ModuleScaffold>
@@ -153,43 +156,15 @@ export function LeaveEncashmentModule() {
           value={pendingCount}
           icon={Clock}
           tone="warning"
-          change={1}
-          changeLabel="vs last wk"
-          trend={[2, 1, 2, 3, 3, 3]}
           footer={
             <div className="flex items-center justify-between text-[13px]">
               <span className="text-muted-foreground">Awaiting approval</span>
-              <button className="font-medium text-primary hover:underline">Review →</button>
             </div>
           }
         />
-        <StatCard
-          label="Approved (mo)"
-          value={money(approvedAmount)}
-          icon={DollarSign}
-          tone="success"
-          change={4.2}
-          changeLabel="vs Mar"
-          trend={[4920, 5180, 6240, 7010, 8420]}
-        />
-        <StatCard
-          label="Avg Rate"
-          value={avgRate > 0 ? `${money(avgRate)}/d` : "—"}
-          icon={Coins}
-          tone="primary"
-          change={2.1}
-          changeLabel="vs last qtr"
-          trend={[268, 272, 275, 280, 285]}
-        />
-        <StatCard
-          label="Total Encashed"
-          value={`${totalDays}d`}
-          icon={History}
-          tone="info"
-          change={8}
-          changeLabel="this year"
-          trend={[38, 62, 22, 48, 54, 36]}
-        />
+        <StatCard label="Approved" value={money(approvedAmount)} icon={DollarSign} tone="success" />
+        <StatCard label="Avg Rate" value={avgRate > 0 ? `${money(avgRate)}/d` : "—"} icon={Coins} tone="primary" />
+        <StatCard label="Total Encashed" value={`${totalDays}d`} icon={History} tone="info" />
       </div>
 
       <Tabs defaultValue="requests" className="mt-6">
@@ -208,7 +183,7 @@ export function LeaveEncashmentModule() {
         </TabsContent>
 
         <TabsContent value="policy" className="space-y-4">
-          <PolicyView />
+          <PolicyView availableBalance={availableBalance} />
         </TabsContent>
       </Tabs>
     </ModuleScaffold>
@@ -241,10 +216,8 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
       key: "leaveType",
       header: "Leave Type",
       sortValue: (r) => r.leaveType,
-      cell: (r) => (
-        <Badge variant={leaveTypeVariant[r.leaveType] ?? "secondary"}>{capitalize(r.leaveType)}</Badge>
-      ),
-      width: "120px",
+      cell: (r) => <Badge variant={colorTone(r.leaveTypeColor)}>{r.leaveType}</Badge>,
+      width: "140px",
     },
     {
       key: "days",
@@ -255,11 +228,11 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
       width: "80px",
     },
     {
-      key: "rate",
+      key: "ratePerDay",
       header: "Rate / day",
       align: "right",
-      sortValue: (r) => r.rate,
-      cell: (r) => <span className="tabular-nums text-foreground">{money(r.rate)}</span>,
+      sortValue: (r) => r.ratePerDay,
+      cell: (r) => <span className="tabular-nums text-foreground">{money(r.ratePerDay)}</span>,
       width: "110px",
     },
     {
@@ -280,18 +253,6 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
       width: "120px",
     },
     {
-      key: "approver",
-      header: "Approver",
-      sortValue: (r) => r.approver,
-      cell: (r) => (
-        <div className="flex items-center gap-2">
-          <Avatar name={r.approver} size="xs" />
-          <span className="text-[13px] text-foreground">{r.approver}</span>
-        </div>
-      ),
-      width: "150px",
-    },
-    {
       key: "requestedDate",
       header: "Requested",
       sortValue: (r) => r.requestedDate,
@@ -310,7 +271,7 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
               <Button variant="ghost" size="icon-sm" aria-label="Approve" className="text-success hover:text-success hover:bg-success/10" onClick={() => performStatusChange("leave-encashment", r.id, "approved").then(() => toast.success("Approved ✓"))}>
                 <Check className="h-4 w-4" />
               </Button>
-              <Button variant="ghost" size="icon-sm" aria-label="Reject" className="text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => openConfirm({ title: `Reject ${r.employeeName}'s encashment request?`, tone: "destructive", onConfirm: () => performStatusChange("leave-encashment", r.id, "rejected") })}>
+              <Button variant="ghost" size="icon-sm" aria-label="Reject" className="text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => openConfirm({ title: `Reject ${r.employeeName}'s encashment request?`, tone: "destructive", onConfirm: () => { void performStatusChange("leave-encashment", r.id, "rejected"); } })}>
                 <X className="h-4 w-4" />
               </Button>
             </>
@@ -355,7 +316,7 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
       data={items}
       getRowId={(r) => r.id}
       searchPlaceholder="Search by employee, ID, status..."
-      searchKeys={["employeeName", "id", "leaveType", "status", "approver"]}
+      searchKeys={["employeeName", "id", "leaveType", "status"]}
       defaultSort={{ key: "requestedDate", dir: "desc" }}
       pageSize={8}
       bulkActions={[
@@ -421,8 +382,8 @@ function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadin
       key: "leaveType",
       header: "Leave Type",
       sortValue: (r) => r.leaveType,
-      cell: (r) => <Badge variant={leaveTypeVariant[r.leaveType] ?? "secondary"}>{capitalize(r.leaveType)}</Badge>,
-      width: "120px",
+      cell: (r) => <Badge variant={colorTone(r.leaveTypeColor)}>{r.leaveType}</Badge>,
+      width: "140px",
     },
     {
       key: "days",
@@ -433,11 +394,11 @@ function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadin
       width: "80px",
     },
     {
-      key: "rate",
+      key: "ratePerDay",
       header: "Rate / day",
       align: "right",
-      sortValue: (r) => r.rate,
-      cell: (r) => <span className="tabular-nums text-foreground">{money(r.rate)}</span>,
+      sortValue: (r) => r.ratePerDay,
+      cell: (r) => <span className="tabular-nums text-foreground">{money(r.ratePerDay)}</span>,
       width: "110px",
     },
     {
@@ -457,7 +418,7 @@ function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadin
     },
     {
       key: "requestedDate",
-      header: "Paid On",
+      header: "Requested",
       sortValue: (r) => r.requestedDate,
       cell: (r) => <span className="tabular-nums text-[13px] text-muted-foreground">{fmtDate(r.requestedDate)}</span>,
       width: "130px",
@@ -481,6 +442,27 @@ function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadin
     },
   ];
 
+  // Real 6-month trend, aggregated client-side from the fetched history rows.
+  const trend = React.useMemo(() => {
+    const now = new Date();
+    const months: { key: string; m: string; days: number; amount: number }[] = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push({ key: `${d.getFullYear()}-${d.getMonth()}`, m: d.toLocaleDateString("en-US", { month: "short" }), days: 0, amount: 0 });
+    }
+    const byKey = new Map(months.map((m) => [m.key, m]));
+    for (const r of items) {
+      const d = new Date(r.requestedDate);
+      const key = `${d.getFullYear()}-${d.getMonth()}`;
+      const bucket = byKey.get(key);
+      if (bucket) {
+        bucket.days += r.days;
+        bucket.amount += r.amount;
+      }
+    }
+    return months;
+  }, [items]);
+
   const totalDays = items.reduce((s, r) => s + r.days, 0);
   const totalAmount = items.reduce((s, r) => s + r.amount, 0);
 
@@ -494,7 +476,7 @@ function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadin
         <CardContent>
           <div className="h-[240px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={ENCASH_TREND} margin={{ left: -16, right: 8, top: 8 }}>
+              <AreaChart data={trend} margin={{ left: -16, right: 8, top: 8 }}>
                 <defs>
                   <linearGradient id="daysG" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="oklch(0.55 0.18 255)" stopOpacity={0.3} />
@@ -548,7 +530,7 @@ function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadin
         <EmptyState
           icon={History}
           title="No history yet"
-          description="Completed encashment records will appear here once approved and paid."
+          description="Approved or rejected encashment records will appear here."
         />
       ) : (
         <DataTable
@@ -556,7 +538,7 @@ function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadin
           data={items}
           getRowId={(r) => r.id}
           searchPlaceholder="Search history..."
-          searchKeys={["employeeName", "id", "leaveType", "approver"]}
+          searchKeys={["employeeName", "id", "leaveType"]}
           defaultSort={{ key: "requestedDate", dir: "desc" }}
           pageSize={8}
           caption="Past encashment records"
@@ -570,7 +552,7 @@ function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadin
 /*  Policy view                                                         */
 /* ------------------------------------------------------------------ */
 
-function PolicyView() {
+function PolicyView({ availableBalance }: { availableBalance: number }) {
   const toneMap: Record<PolicyRule["tone"], string> = {
     default: "bg-primary/10 text-primary ring-primary/15",
     success: "bg-success/10 text-success ring-success/20",
@@ -588,16 +570,13 @@ function PolicyView() {
               <Banknote className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-foreground">Leave Encashment Policy · 2026</p>
-              <p className="text-[13px] text-muted-foreground">Effective Jan 1, 2026 · Owned by People Ops & Finance</p>
+              <p className="text-sm font-semibold text-foreground">Leave Encashment Policy</p>
+              <p className="text-[13px] text-muted-foreground">Owned by People Ops & Finance</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("encashment-policy")}>
               <Download className="h-4 w-4" /> Download
-            </Button>
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => toast.success("Encashment calculator opened")}>
-              <Calculator className="h-4 w-4" /> Calculator
             </Button>
           </div>
         </CardContent>
@@ -623,11 +602,6 @@ function PolicyView() {
               </div>
               <p className="text-[13px] leading-snug text-muted-foreground">{r.description}</p>
             </CardContent>
-            <CardFooter>
-              <Button variant="ghost" size="sm" className="gap-1 text-[13px]" onClick={() => toast.success(`Viewing ${r.name} detail`)}>
-                View detail <ChevronRight className="h-3.5 w-3.5" />
-              </Button>
-            </CardFooter>
           </Card>
         ))}
       </div>
@@ -635,31 +609,17 @@ function PolicyView() {
       <Card className="mt-4">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Calculator className="h-4 w-4 text-primary" /> Encashment Calculator
+            <Calculator className="h-4 w-4 text-primary" /> Your Available Balance
           </CardTitle>
-          <CardDescription>Estimate payout for a hypothetical request</CardDescription>
+          <CardDescription>Leave days you could request to encash, across all leave types</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <div className="rounded-lg border border-border bg-muted/30 p-4">
-              <p className="text-[12px] text-muted-foreground">Available balance</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">14 days</p>
-            </div>
-            <div className="rounded-lg border border-border bg-muted/30 p-4">
-              <p className="text-[12px] text-muted-foreground">Daily rate</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">$285</p>
-            </div>
-            <div className="rounded-lg border border-border bg-muted/30 p-4">
-              <p className="text-[12px] text-muted-foreground">Max encashable</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">14 days</p>
-            </div>
-            <div className="rounded-lg border border-primary/30 bg-primary/5 p-4">
-              <p className="text-[12px] text-primary">Estimated payout</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">{money(3990)}</p>
-            </div>
+          <div className="rounded-lg border border-primary/30 bg-primary/5 p-4">
+            <p className="text-[12px] text-primary">Available balance</p>
+            <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">{availableBalance.toFixed(1)} days</p>
           </div>
           <p className="mt-3 text-[12px] text-muted-foreground">
-            * Estimate uses current daily rate and full available balance. Final amount is calculated at next payroll run.
+            Set your rate per day and days to encash in the request form — the payout is computed from what you enter.
           </p>
         </CardContent>
       </Card>

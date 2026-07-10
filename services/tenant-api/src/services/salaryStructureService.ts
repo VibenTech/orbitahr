@@ -21,6 +21,7 @@ export interface SalaryStructureComponentRow {
   componentName: string;
   componentType: string;
   calcType: string | null;
+  /** Major currency units (e.g. dollars) — meaningful when calcType is FIXED. */
   amount: number | null;
   percentOfBase: number | null;
   formula: string | null;
@@ -53,7 +54,7 @@ function toRow(s: StructureWithComponents): SalaryStructureRow {
       componentName: c.component.name,
       componentType: c.component.type,
       calcType: c.calcType,
-      amount: c.amount,
+      amount: c.amount !== null ? c.amount / 100 : null,
       percentOfBase: c.percentOfBase !== null ? Number(c.percentOfBase) : null,
       formula: c.formula,
       sortOrder: c.sortOrder,
@@ -66,6 +67,7 @@ function toRow(s: StructureWithComponents): SalaryStructureRow {
 
 export interface StructureComponentInput {
   componentId: string;
+  /** Major currency units (e.g. dollars) — converted to cents for storage. */
   amount?: number;
   percentOfBase?: number;
   formula?: string;
@@ -105,7 +107,7 @@ export class SalaryStructureService {
           ? {
               create: input.components.map((c, i) => ({
                 componentId: c.componentId,
-                amount: c.amount !== undefined ? Math.round(c.amount) : undefined,
+                amount: c.amount !== undefined ? Math.round(c.amount * 100) : undefined,
                 percentOfBase: c.percentOfBase,
                 formula: c.formula,
                 sortOrder: c.sortOrder ?? i,
@@ -150,7 +152,7 @@ export class SalaryStructureService {
         data: components.map((c, i) => ({
           structureId,
           componentId: c.componentId,
-          amount: c.amount !== undefined ? Math.round(c.amount) : undefined,
+          amount: c.amount !== undefined ? Math.round(c.amount * 100) : undefined,
           percentOfBase: c.percentOfBase,
           formula: c.formula,
           sortOrder: c.sortOrder ?? i,

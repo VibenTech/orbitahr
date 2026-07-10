@@ -16,7 +16,9 @@ export interface BenefitPlanRow {
   type: string;
   provider: string | null;
   tier: string;
+  /** Major currency units (e.g. dollars) — monthly premium. */
   premium: number;
+  /** Major currency units (e.g. dollars) — total coverage amount. */
   coverage: number;
   description: string | null;
   isActive: boolean;
@@ -37,8 +39,8 @@ function toPlanRow(p: PlanWithCount): BenefitPlanRow {
     type: p.type.toLowerCase(),
     provider: p.provider,
     tier: p.tier,
-    premium: p.premium,
-    coverage: p.coverage,
+    premium: p.premium / 100,
+    coverage: p.coverage / 100,
     description: p.description,
     isActive: p.isActive,
     enrolledCount: p._count.enrollments,
@@ -53,7 +55,9 @@ export interface CreateBenefitPlanInput {
   type: string;
   provider?: string;
   tier?: string;
+  /** Major currency units (e.g. dollars) — converted to cents for storage. */
   premium?: number;
+  /** Major currency units (e.g. dollars) — converted to cents for storage. */
   coverage?: number;
   description?: string;
 }
@@ -150,8 +154,8 @@ export class BenefitService {
         type: input.type.trim().toUpperCase(),
         provider: input.provider,
         tier: input.tier ?? 'standard',
-        premium: input.premium !== undefined ? Math.round(input.premium) : 0,
-        coverage: input.coverage !== undefined ? Math.round(input.coverage) : 0,
+        premium: input.premium !== undefined ? Math.round(input.premium * 100) : 0,
+        coverage: input.coverage !== undefined ? Math.round(input.coverage * 100) : 0,
         description: input.description,
       },
       include: { _count: { select: { enrollments: true } } },
@@ -168,8 +172,8 @@ export class BenefitService {
     if (typeof patch.type === 'string' && patch.type.trim()) data.type = patch.type.trim().toUpperCase();
     if (typeof patch.provider === 'string') data.provider = patch.provider;
     if (typeof patch.tier === 'string') data.tier = patch.tier;
-    if (patch.premium !== undefined) data.premium = Math.round(Number(patch.premium));
-    if (patch.coverage !== undefined) data.coverage = Math.round(Number(patch.coverage));
+    if (patch.premium !== undefined) data.premium = Math.round(Number(patch.premium) * 100);
+    if (patch.coverage !== undefined) data.coverage = Math.round(Number(patch.coverage) * 100);
     if (typeof patch.description === 'string') data.description = patch.description;
     if (typeof patch.isActive === 'boolean') data.isActive = patch.isActive;
     if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null;
@@ -267,9 +271,10 @@ export class BenefitService {
     let totalCost = 0;
 
     for (const e of enrollments) {
-      const premium = e.benefitPlan.premium;
+      const premium = e.benefitPlan.premium / 100;
       totalCost += premium;
-      costByType.set(e.benefitPlan.type, (costByType.get(e.benefitPlan.type) ?? 0) + premium);
+      const typeKey = e.benefitPlan.type.toLowerCase();
+      costByType.set(typeKey, (costByType.get(typeKey) ?? 0) + premium);
       const deptName = e.employee.department?.name ?? 'Unassigned';
       costByDepartment.set(deptName, (costByDepartment.get(deptName) ?? 0) + premium);
     }

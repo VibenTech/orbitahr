@@ -34,6 +34,7 @@ export interface ExpenseRow {
   category: string;
   /** Category natural key (e.g. "software") — stable for icon/color lookups; `category` is the display name. */
   categoryCode: string;
+  /** Major currency units (e.g. dollars). */
   amount: number;
   currencyId: string | null;
   currency: string | null;
@@ -59,7 +60,7 @@ function toRow(e: ExpenseWithRelations): ExpenseRow {
     categoryId: e.categoryId,
     category: e.category.name,
     categoryCode: e.category.code,
-    amount: e.amount,
+    amount: e.amount / 100,
     currencyId: e.currencyId,
     currency: e.currency?.code ?? null,
     date: e.date.toISOString(),
@@ -90,6 +91,7 @@ export interface ExpenseViewer {
 export interface CreateExpenseInput {
   employeeId?: string;
   categoryId: string;
+  /** Major currency units (e.g. dollars) — converted to cents for storage. */
   amount: number;
   currencyId?: string;
   date: string;
@@ -158,7 +160,7 @@ export class ExpenseService {
         workspaceId,
         employeeId,
         categoryId: input.categoryId,
-        amount: Math.round(input.amount),
+        amount: Math.round(input.amount * 100),
         currencyId: input.currencyId,
         date: new Date(input.date),
         merchant: input.merchant,
@@ -184,7 +186,7 @@ export class ExpenseService {
 
     const data: Prisma.ExpenseUpdateInput = {};
     if (typeof patch.categoryId === 'string') data.category = { connect: { id: patch.categoryId } };
-    if (patch.amount !== undefined) data.amount = Math.round(Number(patch.amount));
+    if (patch.amount !== undefined) data.amount = Math.round(Number(patch.amount) * 100);
     if (typeof patch.currencyId === 'string') data.currency = { connect: { id: patch.currencyId } };
     if (typeof patch.date === 'string') data.date = new Date(patch.date);
     if (typeof patch.merchant === 'string') data.merchant = patch.merchant;
@@ -241,15 +243,15 @@ export class ExpenseService {
     const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
 
     return {
-      totalSpend: total._sum.amount ?? 0,
+      totalSpend: (total._sum.amount ?? 0) / 100,
       totalCount: total._count._all,
       categorySpend: byCategory.map((c) => ({
         categoryId: c.categoryId,
         category: categoryNames.get(c.categoryId) ?? 'Unknown',
-        amount: c._sum.amount ?? 0,
+        amount: (c._sum.amount ?? 0) / 100,
         count: c._count._all,
       })),
-      statusBreakdown: byStatus.map((s) => ({ status: s.status, count: s._count._all })),
+      statusBreakdown: byStatus.map((s) => ({ status: s.status.toLowerCase(), count: s._count._all })),
     };
   }
 }

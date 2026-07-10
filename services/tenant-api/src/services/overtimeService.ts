@@ -95,7 +95,45 @@ export interface CreateOvertimeInput {
 
 const DEFAULT_HOURLY_RATE = 25; // used only when no compensation/hourlyRate is supplied
 
+export interface OvertimePolicyRow {
+  id: string;
+  name: string;
+  description: string | null;
+  dailyThresholdHours: number | null;
+  weeklyThresholdHours: number | null;
+  baseMultiplier: number;
+  weekendMultiplier: number | null;
+  holidayMultiplier: number | null;
+  requiresApproval: boolean;
+  autoApproveMaxHours: number | null;
+  allowCompTime: boolean;
+  compTimeRate: number | null;
+  compTimeExpiryDays: number | null;
+}
+
 export class OvertimeService {
+  async getPolicy(workspaceId: string, db: PrismaClient): Promise<OvertimePolicyRow | null> {
+    const policy =
+      (await db.overtimePolicy.findFirst({ where: { workspaceId, isActive: true, deletedAt: null } })) ??
+      (await db.overtimePolicy.findFirst({ where: { workspaceId: null, isActive: true, deletedAt: null } }));
+    if (!policy) return null;
+    return {
+      id: policy.id,
+      name: policy.name,
+      description: policy.description,
+      dailyThresholdHours: policy.dailyThresholdHours ? Number(policy.dailyThresholdHours) : null,
+      weeklyThresholdHours: policy.weeklyThresholdHours ? Number(policy.weeklyThresholdHours) : null,
+      baseMultiplier: Number(policy.baseMultiplier),
+      weekendMultiplier: policy.weekendMultiplier ? Number(policy.weekendMultiplier) : null,
+      holidayMultiplier: policy.holidayMultiplier ? Number(policy.holidayMultiplier) : null,
+      requiresApproval: policy.requiresApproval,
+      autoApproveMaxHours: policy.autoApproveMaxHours ? Number(policy.autoApproveMaxHours) : null,
+      allowCompTime: policy.allowCompTime,
+      compTimeRate: policy.compTimeRate ? Number(policy.compTimeRate) : null,
+      compTimeExpiryDays: policy.compTimeExpiryDays,
+    };
+  }
+
   async list(filters: OvertimeListFilters, viewer: OvertimeViewer, workspaceId: string, db: PrismaClient): Promise<OvertimeRow[]> {
     const where: Prisma.OvertimeWhereInput = { workspaceId, deletedAt: null };
 
