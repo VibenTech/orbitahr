@@ -1,8 +1,42 @@
 // ─────────────────────────────────────────────────────────
-// TENANT SCHEMA
+// TENANT SCHEMA — OrbitaHR (enterprise refactor v2)
 // Deployed to every tenant database.
 // The database itself IS the tenant boundary.
-// NEVER add companyId to any model here.
+// NEVER add companyId / organizationId to any model here —
+// the tenant is implicit in the connection. TenantConfig is
+// the single configuration row for this database.
+//
+// Conventions:
+//  • Workspace is the scoping hub: every workspace-scoped table
+//    carries a denormalized workspaceId for direct filtering.
+//  • Every FK declares explicit referential actions.
+//  • Money is Int cents; all fractional values are Decimal (never
+//    Float). JSON payloads use native Json.
+//  • Soft delete via deletedAt on business entities; audit and
+//    history tables are append-only.
+//  • Attendance is a DERIVED daily summary recomputed from
+//    PunchEvent rows — punches are the source of truth.
+//  • Approvals flow through the generic Approval* engine; entity
+//    tables keep only a denormalized outcome status.
+//
+// CHECK constraints (Prisma cannot express these — add them as
+// raw SQL in the migration):
+//  • tenant_config_singleton  : CHECK (id = 1)
+//  • role_kind_workspace      : CHECK ((kind = 'WORKSPACE') = (workspace_id IS NOT NULL))
+//  • field_permission_subject : CHECK (num_nonnulls(role_id, position_id, user_id) = 1)
+//  • project_progress_range   : CHECK (progress BETWEEN 0 AND 100)
+//  • assignment_period        : CHECK (effective_to IS NULL OR effective_to > effective_from)
+//  • pulse_score_range        : CHECK (score BETWEEN 1 AND 10)
+//  • policy_period            : CHECK (effective_to IS NULL OR effective_to > effective_from)
+//                               on leave_policy / attendance_policy / overtime_policy /
+//                               employee_compensation / tax_scheme
+//  • tax_bracket_range        : CHECK (upper_bound IS NULL OR upper_bound > lower_bound)
+//  • one active default policy per scope: partial unique indexes, e.g.
+//      CREATE UNIQUE INDEX leave_policy_active_uq ON leave_policy (leave_type_id,
+//        COALESCE(workspace_id, '')) WHERE is_active AND deleted_at IS NULL;
+//  • one open compensation per employee:
+//      CREATE UNIQUE INDEX emp_comp_open_uq ON employee_compensation (employee_id)
+//        WHERE effective_to IS NULL;
 // ─────────────────────────────────────────────────────────
 
 generator client {
@@ -16,385 +50,398 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ─── Enums ──────────────────────────────────────────────
+// ══════════════════════════════════════════════════════════
+// Enums
+// ══════════════════════════════════════════════════════════
 
-
-
-
-// OrbitaHR — Prisma Schema
-// Full RBAC HRMS with soft delete on every model + comprehensive ActivityLog
-// Learn more: https://pris.ly/d/prisma-schema
-
-/* ================================================================== */
-/* Shared soft-delete + audit interface (mixin pattern)               */
-/* ================================================================== */
-
-// Every model includes: createdAt, updatedAt, deletedAt (soft delete)
-// ActivityLog captures ALL mutations: create, update, delete, archive, etc.
-
-/* ================================================================== */
-/* Core: Organization, User, Employee                                  */
-/* ================================================================== */
-
-model Organization {
-  id          String   @id @default(cuid())
-  name        String
-  slug        String   @unique
-  plan        String   @default("business") // free | business | enterprise
-  logoUrl     String?
-  timezone    String   @default("UTC")
-  locale      String   @default("en-US")
-  fiscalYearStart String @default("01-01")
-  workingDays String   @default("mon,tue,wed,thu,fri") // comma-separated
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  deletedAt   DateTime?
-
-  users       User[]
-  employees   Employee[]
-  departments Department[]
-  roles       Role[]
-  positions   Position[]
-  offices     Office[]
-  holidays    Holiday[]
-  settings    Setting[]
-  activityLogs ActivityLog[]
-  auditLogs   AuditLog[]
-  attendances  Attendance[]
-  leaveRequests LeaveRequest[]
-  leaveBalances LeaveBalance[]
-  overtimes    Overtime[]
-  schedules    Schedule[]
-  biometricDevices BiometricDevice[]
-  payrollRuns  PayrollRun[]
-  expenses     Expense[]
-  leaveEncashments LeaveEncashment[]
-  benefitPlans BenefitPlan[]
-  performanceReviews PerformanceReview[]
-  successionPlans SuccessionPlan[]
-  workforceScenarios WorkforceScenario[]
-  teamPulseSurveys TeamPulseSurvey[]
-  recognitions Recognition[]
-  disciplinaryCases DisciplinaryCase[]
-  wellnessPrograms WellnessProgram[]
-  jobs         Job[]
-  interviews   Interview[]
-  onboardingTasks OnboardingTask[]
-  offboardingChecklists OffboardingChecklist[]
-  assets       Asset[]
-  documents    Document[]
-  projects     Project[]
-  channels     Channel[]
-  announcements Announcement[]
-  compliancePolicies CompliancePolicy[]
-  notifications Notification[]
-  currencies         Currency[]
-  salaryRevisions    SalaryRevision[]
-  biometricRawAttendances BiometricRawAttendance[]
+enum UserStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
 }
 
+enum MembershipStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+  REVOKED
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERN
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  ON_LEAVE
+  NOTICE
+  OFFBOARDING
+  TERMINATED
+}
+
+/// Org-global vs workspace-contextual roles.
+/// CHECK role_kind_workspace enforces workspaceId presence.
+enum RoleKind {
+  ORGANIZATION
+  WORKSPACE
+}
+
+/// Data-visibility scope, narrowest → widest. TEAM = actor's direct
+/// reports; DEPARTMENT = actor's department subtree.
+enum PermissionScope {
+  OWN
+  TEAM
+  DEPARTMENT
+  WORKSPACE
+  ORGANIZATION
+  ALL
+}
+
+enum PermissionAction {
+  VIEW
+  CREATE
+  EDIT
+  DELETE
+  APPROVE
+  EXPORT
+  MANAGE
+}
+
+enum PermissionEffect {
+  ALLOW
+  DENY
+}
+
+enum FieldMode {
+  ALL
+  INCLUDE
+  EXCLUDE
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Who resolves an approval step at runtime.
+enum ApproverType {
+  USER
+  ROLE
+  MANAGER
+  DEPARTMENT_HEAD
+}
+
+enum ApprovalRequestStatus {
+  PENDING
+  IN_PROGRESS
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  ABSENT
+  HALF_DAY
+  ON_LEAVE
+}
+
+enum AttendanceSource {
+  WEB
+  BIOMETRIC
+  MOBILE
+  MANUAL
+}
+
+enum PunchType {
+  CHECK_IN
+  CHECK_OUT
+  BREAK_START
+  BREAK_END
+}
+
+enum PunchMethod {
+  FINGERPRINT
+  FACE
+  RFID
+  PIN
+  OTHER
+}
+
+enum PunchState {
+  PENDING
+  MATCHED
+  UNMATCHED
+  IGNORED
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum DeviceStatus {
+  ONLINE
+  OFFLINE
+  MAINTENANCE
+}
+
+enum HolidayType {
+  PUBLIC
+  COMPANY
+  REGIONAL
+}
+
+enum PayrollRunType {
+  MONTHLY
+  OFF_CYCLE
+}
+
+enum PayrollRunStatus {
+  DRAFT
+  PROCESSING
+  APPROVED
+  PAID
+}
+
+enum PayComponentType {
+  EARNING
+  DEDUCTION
+  EMPLOYER_CONTRIBUTION
+  TAX
+}
+
+enum PayComponentCalc {
+  FIXED
+  PERCENT_OF_BASE
+  FORMULA
+  /// Bracket-based (e.g. income tax) — resolved via the linked TaxScheme.
+  PROGRESSIVE
+}
+
+enum ExpenseStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REIMBURSED
+}
+
+enum EnrollmentStatus {
+  PENDING
+  ACTIVE
+  CANCELLED
+}
+
+enum ReviewType {
+  SELF
+  MANAGER
+  PEER
+  THREE_SIXTY
+}
+
+enum ReviewStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  SUBMITTED
+  COMPLETED
+}
+
+enum Readiness {
+  READY_NOW
+  ONE_TO_TWO_YEARS
+  THREE_TO_FIVE_YEARS
+  NO_SUCCESSOR
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum SurveyStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+}
+
+enum CaseSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum CaseStatus {
+  OPEN
+  INVESTIGATING
+  ACTION_TAKEN
+  RESOLVED
+}
+
+enum ProgramStatus {
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
+enum JobStatus {
+  OPEN
+  ON_HOLD
+  FILLED
+  CLOSED
+}
+
+enum JobLevel {
+  ENTRY
+  MID
+  SENIOR
+  LEAD
+  MANAGER
+}
+
+enum InterviewType {
+  SCREENING
+  TECHNICAL
+  SYSTEM_DESIGN
+  CULTURAL
+  PANEL
+}
+
+enum InterviewStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum AssetStatus {
+  AVAILABLE
+  ASSIGNED
+  IN_REPAIR
+  RETIRED
+}
+
+enum DocumentVisibility {
+  PRIVATE
+  TEAM
+  WORKSPACE
+  ORGANIZATION
+}
+
+enum ProjectStatus {
+  ON_TRACK
+  AT_RISK
+  DELAYED
+  DONE
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum ChannelType {
+  PUBLIC
+  PRIVATE
+  ANNOUNCE
+}
+
+enum PublishStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PolicyStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum LogSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum NotificationCategory {
+  SYSTEM
+  MENTION
+  APPROVAL
+  ALERT
+}
+
+// ══════════════════════════════════════════════════════════
+// Tenant Configuration (singleton)
+// ══════════════════════════════════════════════════════════
+
+/// The ONE configuration row for this tenant database. Fixed id = 1
+/// (CHECK tenant_config_singleton). Carries no relations — business
+/// tables never point back at it; the tenant is the database itself.
+model TenantConfig {
+  id              Int      @id @default(1)
+  name            String
+  slug            String   @unique
+  plan            String   @default("business")
+  logoUrl         String?
+  timezone        String   @default("UTC")
+  locale          String   @default("en-US")
+  fiscalYearStart String   @default("01-01")
+  workingDays     String   @default("mon,tue,wed,thu,fri")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// ══════════════════════════════════════════════════════════
+// Core Identity
+// ══════════════════════════════════════════════════════════
+
+/// A login identity, unique per email in this tenant DB. Carries NO
+/// workspace-scoped HR data — that lives on Employee. Access to a
+/// workspace exists only through WorkspaceMembership.
 model User {
-  id             String   @id @default(cuid())
-  organizationId String
-  email          String   @unique
-  passwordHash   String?
-  name           String?
-  avatarUrl      String?
-  status         String   @default("active") // active | suspended | invited
-  lastLoginAt    DateTime?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
+  id           String     @id @default(cuid())
+  email        String     @unique
+  /// bcrypt/argon2 hash — MUST be excluded via `select` in every query.
+  passwordHash String?
+  name         String?
+  avatarUrl    String?
+  status       UserStatus @default(ACTIVE)
+  lastLoginAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  deletedAt    DateTime?
 
-  // ─── Employment details (from current schema) ───
-  positionId     String?  // assigned position
-  jobType        String   @default("full-time") // full-time | part-time | contract | intern
-  workingHours   Int      @default(40) // hours per week
-  managerId      String?  // self-reference for reporting line
+  memberships        WorkspaceMembership[]
+  sessions           Session[]
+  roleAssignments    RoleAssignment[]           @relation("AssignmentUser")
+  grantedAssignments RoleAssignment[]           @relation("AssignmentGrantedBy")
+  fieldOverrides     FieldPermission[]
+  permissionCaches   EffectivePermissionCache[]
+  approvalRequests   ApprovalRequest[]          @relation("ApprovalRequester")
+  approvalDecisions  ApprovalDecision[]
+  approvalSteps      ApprovalWorkflowStep[]
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+  activityLogs       ActivityLog[]
+  /// One Employee record per workspace the user is employed in.
+  employees          Employee[]
 
-  // ─── Compensation (from current schema) ───
-  basicSalary    Int?     // monthly base in cents
-  currencyId     String?  // FK to Currency
-  bankAccountNumber String?
-  bankName       String?
-  bankBranchCode String?
-
-  // ─── Personal (from current schema) ───
-  dateOfBirth    DateTime? // stricter than birthday string
-  // Structured emergency contact (split from single string)
-  emergencyContactName     String?
-  emergencyContactPhone    String?
-  emergencyContactRelation String? // spouse | parent | sibling | friend | other
-
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  employee       Employee?
-  roleAssignments UserRoleAssignment[]
-  positionAssignments UserPositionAssignment[]
-  position       Position?  @relation(fields: [positionId], references: [id])
-  currency       Currency?  @relation(fields: [currencyId], references: [id])
-  manager        User?      @relation("UserManager", fields: [managerId], references: [id])
-  subordinates   User[]     @relation("UserManager")
-  salaryRevisions SalaryRevision[]
-  activityLogs   ActivityLog[]
-  auditLogs      AuditLog[]
-  notifications  Notification[]
-  sessions       Session[]
-
-  @@index([organizationId])
-  @@index([positionId])
-  @@index([managerId])
-}
-
-/* ─── Currency (from current schema) ─── */
-model Currency {
-  id             String   @id @default(cuid())
-  organizationId String
-  code           String   // USD, EUR, GBP, etc.
-  name           String
-  symbol         String   @default("$")
-  exchangeRate   Float    @default(1.0) // relative to base currency
-  isBase         Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  users          User[]
-
-  @@unique([organizationId, code])
-  @@index([organizationId])
-}
-
-/* ─── Salary revision history (from current schema) ─── */
-model SalaryRevision {
-  id             String   @id @default(cuid())
-  userId         String
-  organizationId String
-  basicSalary    Int      // in cents
-  currencyId     String?
-  effectiveDate  DateTime
-  reason         String?  // annual-review | promotion | adjustment | market-correction
-  changePercent  Float?   // % change from previous
-  approvedBy     String?
-  approvedByName String?
-  status         String   @default("approved") // pending | approved | rejected
-  notes          String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  user           User     @relation(fields: [userId], references: [id])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-
-  @@index([userId])
-  @@index([organizationId])
-  @@index([effectiveDate])
-}
-
-model Employee {
-  id             String   @id @default(cuid())
-  organizationId String
-  userId         String?  @unique
-  employeeNumber String?
-  firstName      String
-  lastName       String
-  email          String
-  phone          String?
-  departmentId   String?
-  departmentName String   // denormalized for quick display
-  jobTitle       String
-  employmentType String   @default("full-time") // full-time | part-time | contractor | intern
-  status         String   @default("active") // active | on-leave | notice | offboarding | terminated
-  location       String?
-  managerId      String?  // self-reference to Employee
-  startDate      DateTime
-  endDate        DateTime? // for terminated/offboarded
-  birthday       String?
-  salary         Int?     // annual base in cents
-  currency       String   @default("USD")
-  avatarUrl      String?
-  bio            String?
-  linkedinUrl    String?
-  githubUrl      String?
-  websiteUrl     String?
-  address        String?
-  emergencyContact String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  user           User?        @relation(fields: [userId], references: [id])
-  department     Department?  @relation("DepartmentEmployees", fields: [departmentId], references: [id])
-  headOf         Department[] @relation("DepartmentHead")
-  manager        Employee?    @relation("ManagerSubordinate", fields: [managerId], references: [id])
-  subordinates   Employee[]   @relation("ManagerSubordinate")
-
-  leaveRequests       LeaveRequest[]
-  expenses            Expense[]
-  assets              Asset[]
-  overtimeRecords     Overtime[]
-  leaveEncashments    LeaveEncashment[]
-  performanceReviews  PerformanceReview[]
-  onboardingTasks     OnboardingTask[]
-  offboardingChecklist OffboardingChecklist[]
-  disciplinaryCases   DisciplinaryCase[]
-  recognitionsGiven   Recognition[] @relation("RecognitionGiver")
-  recognitionsReceived Recognition[] @relation("RecognitionRecipient")
-  benefitEnrollments  BenefitEnrollment[]
-  wellnessParticipations WellnessParticipation[]
-  interviews          Interview[]  // as interviewer
-  documents           Document[]   @relation("EmployeeDocuments")
-  attendances         Attendance[]
-  scheduleAssignments ScheduleAssignment[]
-  payrollItems        PayrollItem[]
-  teamPulseResponses  TeamPulseResponse[]
-  successionPlans     SuccessionPlan[]  @relation("SuccessionHolder")
-  successionAsSuccessor SuccessionPlan[] @relation("SuccessionSuccessor")
-
-  @@index([organizationId])
-  @@index([departmentId])
-  @@index([managerId])
   @@index([status])
 }
 
-model Department {
-  id             String   @id @default(cuid())
-  organizationId String
-  name           String
-  description    String?
-  headEmployeeId String?
-  parentId       String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  head           Employee?    @relation("DepartmentHead", fields: [headEmployeeId], references: [id])
-  parent         Department?  @relation("DepartmentHierarchy", fields: [parentId], references: [id])
-  children       Department[] @relation("DepartmentHierarchy")
-  employees      Employee[]   @relation("DepartmentEmployees")
-  jobs           Job[]
-
-  @@index([organizationId])
-}
-
-model Office {
-  id             String   @id @default(cuid())
-  organizationId String
-  name           String
-  address        String?
-  city           String?
-  country        String?
-  timezone       String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  assets         Asset[]
-  biometricDevices BiometricDevice[]
-
-  @@index([organizationId])
-}
-
-/* ================================================================== */
-/* RBAC: Roles, Positions, Permissions                                 */
-/* ================================================================== */
-
-model Role {
-  id             String   @id @default(cuid())
-  organizationId String
-  name           String
-  description    String?
-  color          String   @default("from-blue-500 to-indigo-600")
-  isSystem       Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  userAssignments UserRoleAssignment[]
-  permissions    Permission[]
-
-  @@index([organizationId])
-}
-
-model Position {
-  id             String   @id @default(cuid())
-  organizationId String
-  name           String
-  description    String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  userAssignments UserPositionAssignment[]
-  permissions    PositionPermission[]
-  users          User[]       // back-relation: users assigned to this position
-
-  @@index([organizationId])
-}
-
-model UserRoleAssignment {
-  id        String   @id @default(cuid())
-  userId    String
-  roleId    String
-  createdAt DateTime @default(now())
-
-  user      User     @relation(fields: [userId], references: [id])
-  role      Role     @relation(fields: [roleId], references: [id])
-
-  @@unique([userId, roleId])
-}
-
-model UserPositionAssignment {
-  id        String   @id @default(cuid())
-  userId    String
-  positionId String
-  createdAt DateTime @default(now())
-
-  user      User      @relation(fields: [userId], references: [id])
-  position  Position  @relation(fields: [positionId], references: [id])
-
-  @@unique([userId, positionId])
-}
-
-model Permission {
-  id          String   @id @default(cuid())
-  roleId      String
-  module      String   // e.g. "asset", "employee", "payroll"
-  action      String   // view | create | edit | delete | approve | export
-  scope       String   @default("all") // own | team | all
-  fieldMode   String   @default("all") // all | include | exclude
-  fieldList   String   @default("[]") // JSON array of field ids
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  role        Role     @relation(fields: [roleId], references: [id])
-
-  @@index([roleId])
-  @@unique([roleId, module, action])
-}
-
-model PositionPermission {
-  id          String   @id @default(cuid())
-  positionId  String
-  module      String
-  action      String
-  scope       String   @default("all")
-  fieldMode   String   @default("all")
-  fieldList   String   @default("[]")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  position    Position @relation(fields: [positionId], references: [id])
-
-  @@index([positionId])
-  @@unique([positionId, module, action])
-}
-
+/// Opaque server-side session tokens; die with the user.
 model Session {
   id        String   @id @default(cuid())
   userId    String
@@ -404,915 +451,263 @@ model Session {
   expiresAt DateTime
   createdAt DateTime @default(now())
 
-  user      User     @relation(fields: [userId], references: [id])
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([expiresAt])
 }
 
-/* ================================================================== */
-/* Time: Attendance, Leave, Overtime, Schedules, Biometric             */
-/* ================================================================== */
-
-model Attendance {
-  id             String   @id @default(cuid())
-  organizationId String
-  employeeId     String
-  date           DateTime
-  // ─── Times (from current schema, more granular) ───
-  checkIn        DateTime?
-  checkOut       DateTime?
-  checkInTime    DateTime?  // legacy alias for checkIn
-  checkOutTime   DateTime?  // legacy alias for checkOut
-  breakDuration  Int      @default(0)  // minutes
-  breakMinutes   Int      @default(0)  // legacy alias
-  totalHours     Float    @default(0)  // hours
-  workMinutes    Int      @default(0)  // legacy alias
-  regularHours   Float    @default(0)  // hours excluding overtime
-  overtimeHours  Float    @default(0)  // hours
-  overtimeMinutes Int     @default(0)  // legacy alias
-
-  // ─── Status & source ───
-  status         String   @default("absent") // present | late | absent | half-day | on-leave
-  source         String   @default("web") // web | biometric | mobile | manual
-  biometricDeviceId String?
-
-  // ─── Geolocation (from current schema) ───
-  checkInLat     Float?
-  checkInLng     Float?
-  checkOutLat    Float?
-  checkOutLng    Float?
-
-  // ─── Approval workflow (from current schema) ───
-  approvalStatus String   @default("pending") // pending | approved | rejected
-  approverId     String?
-  approverName   String?
-  approvalNotes  String?
-  approvedAt     DateTime?
-
-  // ─── Flags (from current schema) ───
-  isLate         Boolean  @default(false)
-  isEarly        Boolean  @default(false)
-  isHalfDay      Boolean  @default(false)
-  isOvertime     Boolean  @default(false)
-  isWeekend      Boolean  @default(false)
-  isHoliday      Boolean  @default(false)
-  isRemote       Boolean  @default(false)
-
-  // ─── Late/early minutes (from current schema) ───
-  lateMinutes    Int      @default(0)
-  earlyMinutes   Int      @default(0)
-
-  // ─── Rules applied (from current schema) ───
-  rulesApplied   String   @default("{}") // JSON: which attendance rules were evaluated
-
-  notes          String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  employee       Employee @relation(fields: [employeeId], references: [id])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  biometricRawRecords BiometricRawAttendance[]
-
-  @@index([employeeId])
-  @@index([date])
-  @@index([status])
-  @@index([approvalStatus])
-  @@unique([employeeId, date])
-}
-
-/* ─── Biometric raw attendance trail (from current schema) ─── */
-/* Links device → raw punch → attendance row */
-model BiometricRawAttendance {
-  id             String   @id @default(cuid())
-  organizationId String
-  attendanceId   String?
-  employeeId     String?
-  biometricDeviceId String?
-  punchType      String   // check-in | check-out
-  punchTime      DateTime
-  punchMethod    String   @default("fingerprint") // fingerprint | face | rfid | pin
-  rawLogId       String?  // device's internal log id
-  punchState     String   @default("pending") // pending | matched | unmatched | ignored
-  syncedAt       DateTime @default(now())
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  attendance     Attendance? @relation(fields: [attendanceId], references: [id])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-
-  @@index([attendanceId])
-  @@index([employeeId])
-  @@index([biometricDeviceId])
-  @@index([punchTime])
-}
-
-model LeaveRequest {
-  id             String   @id @default(cuid())
-  organizationId String
-  employeeId     String
-  type           String   // annual | sick | unpaid | maternity | paternity | bereavement
-  startDate      DateTime
-  endDate        DateTime
-  days           Float
-  halfDay        Boolean  @default(false)
-  reason         String?
-  status         String   @default("pending") // pending | approved | rejected | cancelled
-  approverId     String?
-  approverName   String?
-  appliedDate    DateTime @default(now())
-  approvedAt     DateTime?
-  approvedComment String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  employee       Employee @relation(fields: [employeeId], references: [id])
-
-  @@index([employeeId])
-  @@index([status])
-  @@index([organizationId])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model LeaveBalance {
-  id             String   @id @default(cuid())
-  organizationId String
-  employeeId     String
-  leaveType      String
-  year           Int
-  allocated      Float    @default(0)
-  used           Float    @default(0)
-  carryOver      Float    @default(0)
-  remaining      Float    @default(0)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  @@unique([employeeId, leaveType, year])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model Overtime {
-  id             String   @id @default(cuid())
-  organizationId String
-  employeeId     String
-  date           DateTime
-  hours          Float
-  rateType       String   @default("1.5x") // 1.5x | 2x | 2.5x
-  amount         Int      @default(0) // in cents
-  reason         String?
-  status         String   @default("pending") // pending | approved | rejected
-  approverId     String?
-  approverName   String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  employee       Employee @relation(fields: [employeeId], references: [id])
-
-  @@index([employeeId])
-  @@index([status])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model Schedule {
-  id             String   @id @default(cuid())
-  organizationId String
-  name           String
-  startTime      String   // "09:00"
-  endTime        String   // "17:00"
-  color          String   @default("blue")
-  recurrence     String   @default("weekdays") // weekdays | daily | custom
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  assignments    ScheduleAssignment[]
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model ScheduleAssignment {
-  id             String   @id @default(cuid())
-  scheduleId     String
-  employeeId     String
-  startDate      DateTime
-  endDate        DateTime?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  schedule       Schedule @relation(fields: [scheduleId], references: [id])
-  employee       Employee @relation(fields: [employeeId], references: [id])
-}
-
-model BiometricDevice {
-  id             String   @id @default(cuid())
-  organizationId String
-  officeId       String?
-  name           String
-  model          String?
-  type           String   @default("fingerprint") // fingerprint | face | rfid | pin
-  status         String   @default("online") // online | offline | maintenance
-  ipAddress      String?
-  lastSyncAt     DateTime?
-  enrolledCount  Int      @default(0)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  office         Office?      @relation(fields: [officeId], references: [id])
-
-  @@index([organizationId])
-}
-
-model Holiday {
-  id             String   @id @default(cuid())
-  organizationId String
-  name           String
-  date           DateTime
-  region         String?
-  type           String   @default("public") // public | company | regional
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-/* ================================================================== */
-/* Compensation: Payroll, Expenses, Leave Encashment, Benefits         */
-/* ================================================================== */
-
-model PayrollRun {
-  id             String   @id @default(cuid())
-  organizationId String
-  period         String   // "April 2025"
-  type           String   @default("monthly") // monthly | off-cycle
-  status         String   @default("draft") // draft | processing | approved | paid
-  runDate        DateTime
-  employeeCount  Int      @default(0)
-  grossTotal     Int      @default(0) // in cents
-  netTotal       Int      @default(0)
-  deductionsTotal Int     @default(0)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  items          PayrollItem[]
-
-  @@index([organizationId])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model PayrollItem {
-  id             String   @id @default(cuid())
-  payrollRunId   String
-  employeeId     String
-  baseSalary     Int      @default(0) // in cents
-  allowances     Int      @default(0)
-  bonus          Int      @default(0)
-  deductions     Int      @default(0)
-  netPay         Int      @default(0)
-  taxAmount      Int      @default(0)
-  bankAccount    String?  // masked
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  payrollRun     PayrollRun @relation(fields: [payrollRunId], references: [id])
-  employee       Employee   @relation(fields: [employeeId], references: [id])
-
-  @@index([payrollRunId])
-  @@index([employeeId])
-}
-
-model Expense {
-  id             String   @id @default(cuid())
-  organizationId String
-  employeeId     String
-  category       String   // travel | meals | equipment | training | software | other
-  amount         Int      // in cents
-  currency       String   @default("USD")
-  date           DateTime
-  merchant       String?
-  description    String?
-  hasReceipt     Boolean  @default(false)
-  receiptUrl     String?
-  status         String   @default("pending") // pending | approved | rejected | reimbursed
-  approverId     String?
-  approverName   String?
-  project        String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  employee       Employee @relation(fields: [employeeId], references: [id])
-
-  @@index([employeeId])
-  @@index([status])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model LeaveEncashment {
-  id             String   @id @default(cuid())
-  organizationId String
-  employeeId     String
-  leaveType      String
-  days           Float
-  ratePerDay     Int      // in cents
-  amount         Int      // in cents
-  status         String   @default("pending") // pending | approved | rejected
-  approverId     String?
-  approverName   String?
-  requestedDate  DateTime @default(now())
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  employee       Employee @relation(fields: [employeeId], references: [id])
-
-  @@index([employeeId])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model BenefitPlan {
-  id             String   @id @default(cuid())
-  organizationId String
-  name           String
-  type           String   // health | dental | vision | life | retirement
-  provider       String?
-  tier           String   @default("standard") // basic | standard | premium
-  premium        Int      @default(0) // monthly in cents
-  coverage       Int      @default(0) // in cents
-  description    String?
-  isActive       Boolean  @default(true)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  enrollments    BenefitEnrollment[]
-
-  @@index([organizationId])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model BenefitEnrollment {
-  id             String   @id @default(cuid())
-  benefitPlanId  String
-  employeeId     String
-  dependents     Int      @default(0)
-  effectiveDate  DateTime
-  endDate        DateTime?
-  status         String   @default("active") // active | cancelled | pending
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  benefitPlan    BenefitPlan @relation(fields: [benefitPlanId], references: [id])
-  employee       Employee    @relation(fields: [employeeId], references: [id])
-
-  @@index([employeeId])
-}
-
-/* ================================================================== */
-/* Talent: Performance, Succession, Workforce, TeamPulse, Recognition  */
-/* ================================================================== */
-
-model PerformanceReview {
-  id             String   @id @default(cuid())
-  organizationId String
-  employeeId     String
-  reviewerId     String?
-  reviewerName   String?
-  cycle          String   // "Q1 2025"
-  type           String   // self | manager | 360
-  status         String   @default("not-started") // not-started | in-progress | submitted | completed
-  score          Float?   // 0-5
-  dueDate        DateTime
-  submittedAt    DateTime?
-  comments       String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  employee       Employee @relation(fields: [employeeId], references: [id])
-
-  @@index([employeeId])
-  @@index([status])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model SuccessionPlan {
-  id             String   @id @default(cuid())
-  organizationId String
-  role           String   // key role title
-  holderEmployeeId String?
-  successorEmployeeId String?
-  readiness      String   @default("ready-now") // ready-now | 1-2y | 3-5y | no-successor
-  riskLevel      String   @default("low") // low | medium | high
-  department     String?
-  lastReviewedAt DateTime?
-  notes          String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  holder         Employee?  @relation("SuccessionHolder", fields: [holderEmployeeId], references: [id])
-  successor      Employee?  @relation("SuccessionSuccessor", fields: [successorEmployeeId], references: [id])
-
-  @@index([holderEmployeeId])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model WorkforceScenario {
-  id             String   @id @default(cuid())
-  organizationId String
-  name           String
-  type           String   @default("base") // conservative | base | aggressive
-  targetHeadcount Int?
-  budget         Int?     // in cents
-  timeframe      String?  // 6m | 1y | 2y
-  notes          String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  @@index([organizationId])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model TeamPulseSurvey {
-  id             String   @id @default(cuid())
-  organizationId String
-  name           String
-  audience       String   @default("all")
-  deadline       DateTime
-  isAnonymous    Boolean  @default(true)
-  status         String   @default("draft") // draft | active | closed
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  responses      TeamPulseResponse[]
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model TeamPulseResponse {
-  id             String   @id @default(cuid())
-  surveyId       String
-  employeeId     String?
-  score          Int      // 1-10
-  sentiment      String?  // positive | neutral | negative
-  comments       String?
-  createdAt      DateTime @default(now())
-
-  survey         TeamPulseSurvey @relation(fields: [surveyId], references: [id])
-  employee       Employee?       @relation(fields: [employeeId], references: [id])
-
-  @@index([surveyId])
-}
-
-model Recognition {
-  id             String   @id @default(cuid())
-  organizationId String
-  giverEmployeeId    String
-  recipientEmployeeId String
-  badge          String   // emoji or badge id
-  message        String?
-  points         Int      @default(0)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  giver          Employee @relation("RecognitionGiver", fields: [giverEmployeeId], references: [id])
-  recipient      Employee @relation("RecognitionRecipient", fields: [recipientEmployeeId], references: [id])
-
-  @@index([recipientEmployeeId])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model DisciplinaryCase {
-  id             String   @id @default(cuid())
-  organizationId String
-  caseId         String   @unique // human-readable: DISC-2025-001
-  employeeId     String
-  type           String   // attendance | performance | conduct | safety | policy
-  severity       String   @default("low") // low | medium | high | critical
-  status         String   @default("open") // open | investigating | action-taken | resolved
-  reportedDate   DateTime
-  investigatorId String?
-  investigatorName String?
-  description    String?
-  resolution     String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  employee       Employee @relation(fields: [employeeId], references: [id])
-
-  @@index([employeeId])
-  @@index([status])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model WellnessProgram {
-  id             String   @id @default(cuid())
-  organizationId String
-  name           String
-  type           String   // physical | mental | financial | social
-  description    String?
-  startDate      DateTime
-  durationWeeks  Int      @default(4)
-  status         String   @default("active") // active | ended | paused
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  participations WellnessParticipation[]
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model WellnessParticipation {
-  id             String   @id @default(cuid())
-  wellnessProgramId String
-  employeeId     String
-  score          Float?   @default(0)
-  streak         Int      @default(0)
-  joinedAt       DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  wellnessProgram WellnessProgram @relation(fields: [wellnessProgramId], references: [id])
-  employee        Employee         @relation(fields: [employeeId], references: [id])
-
-  @@unique([wellnessProgramId, employeeId])
-}
-
-/* ================================================================== */
-/* Hiring: Jobs, Interviews, Onboarding, Offboarding                   */
-/* ================================================================== */
-
-model Job {
-  id             String   @id @default(cuid())
-  organizationId String
-  departmentId   String?
-  title          String
-  description    String?
-  location       String?
-  employmentType String   @default("full-time")
-  level          String   @default("mid") // entry | mid | senior | lead | manager
-  openings       Int      @default(1)
-  salaryMin      Int?     // in cents
-  salaryMax      Int?     // in cents
-  skills         String   @default("[]") // JSON array
-  status         String   @default("open") // open | on-hold | filled | closed
-  hiringManagerId String?
-  hiringManagerName String?
-  applicantsCount Int     @default(0)
-  postedDate     DateTime @default(now())
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  department     Department? @relation(fields: [departmentId], references: [id])
-  interviews     Interview[]
-
-  @@index([organizationId])
-  @@index([status])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model Interview {
-  id             String   @id @default(cuid())
-  organizationId String
-  jobId          String?
-  candidateName  String
-  candidateEmail String?
-  role           String
-  type           String   // screening | technical | system-design | cultural | panel
-  scheduledDate  DateTime
-  durationMinutes Int     @default(60)
-  status         String   @default("scheduled") // scheduled | completed | cancelled | no-show
-  rating         Int?     // 1-5
-  notes          String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  job            Job?       @relation(fields: [jobId], references: [id])
-  interviewers   Employee[] @relation()
-
-  @@index([organizationId])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model OnboardingTask {
-  id             String   @id @default(cuid())
-  organizationId String
-  employeeId     String
-  taskName       String
-  assignee       String   // it | hr | manager | newhire
-  dueOffsetDays  Int      @default(1) // days after start date
-  priority       String   @default("medium")
-  isCompleted    Boolean  @default(false)
-  completedAt    DateTime?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  employee       Employee @relation(fields: [employeeId], references: [id])
-
-  @@index([employeeId])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model OffboardingChecklist {
-  id             String   @id @default(cuid())
-  organizationId String
-  employeeId     String
-  itemName       String   // asset-return | knowledge-transfer | final-pay | exit-interview
-  isCompleted    Boolean  @default(false)
-  completedAt    DateTime?
-  notes          String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  employee       Employee @relation(fields: [employeeId], references: [id])
-
-  @@index([employeeId])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-/* ================================================================== */
-/* Resources: Assets, Documents, Projects, Communication              */
-/* ================================================================== */
-
-model Asset {
-  id             String   @id @default(cuid())
-  organizationId String
-  tag            String   @unique // AST-001
-  name           String
-  category       String   // it | furniture | vehicle | equipment | other
-  serial         String?
-  assignedToEmployeeId String?
-  status         String   @default("available") // assigned | available | in-repair | retired
-  officeId       String?
-  location       String?
-  value          Int      @default(0) // current value in cents
-  purchaseCost   Int      @default(0) // original cost in cents
-  purchaseDate   DateTime?
-  vendor         String?
-  condition      String?  // new | excellent | good | fair | poor
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  assignedTo     Employee? @relation(fields: [assignedToEmployeeId], references: [id])
-  office         Office?   @relation(fields: [officeId], references: [id])
-
-  @@index([organizationId])
-  @@index([assignedToEmployeeId])
-  @@index([status])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model Document {
-  id             String   @id @default(cuid())
-  organizationId String
-  name           String
-  folder         String   @default("General")
-  ownerUserId    String?
-  ownerEmployeeId String?
-  visibility     String   @default("private") // private | team | company
-  fileType       String   // pdf | docx | png | etc
-  fileSize       Int      @default(0) // bytes
-  fileUrl        String?
-  tags           String   @default("[]") // JSON array
-  requireSignature Boolean @default(false)
-  uploadedDate   DateTime @default(now())
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  employee       Employee? @relation("EmployeeDocuments", fields: [ownerEmployeeId], references: [id])
-
-  @@index([organizationId])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model Project {
-  id             String   @id @default(cuid())
-  organizationId String
-  name           String
-  client         String?
-  ownerEmployeeId String?
-  status         String   @default("on-track") // on-track | at-risk | delayed | done
-  progress       Int      @default(0) // 0-100
-  priority       String   @default("medium")
-  startDate      DateTime
-  dueDate        DateTime?
-  budget         Int?     // in cents
-  description    String?
-  members        String   @default("[]") // JSON array of employee IDs
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  @@index([organizationId])
-  @@index([status])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model Channel {
-  id             String   @id @default(cuid())
-  organizationId String
-  name           String
-  type           String   @default("public") // public | private | announce
-  description    String?
-  memberCount    Int      @default(0)
-  messageCount   Int      @default(0)
-  lastMessage    String?
-  lastMessageAt  DateTime?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  @@index([organizationId])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model Announcement {
-  id             String   @id @default(cuid())
-  organizationId String
-  title          String
-  category       String   @default("news") // news | policy | event | benefit | alert
-  audience       String   @default("all")
-  body           String
-  pinToTop       Boolean  @default(false)
-  status         String   @default("published") // published | scheduled | draft | archived
-  authorId       String?
-  authorName     String?
-  publishDate    DateTime @default(now())
-  viewsCount     Int      @default(0)
-  reactionsCount Int      @default(0)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  @@index([organizationId])
-  @@index([status])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-/* ================================================================== */
-/* Compliance & Audit                                                  */
-/* ================================================================== */
-
-model CompliancePolicy {
-  id             String   @id @default(cuid())
-  organizationId String
-  name           String
-  category       String   // hr | security | finance | legal
-  version        String   @default("1.0")
-  effectiveDate  DateTime
-  status         String   @default("active") // active | draft | archived
-  acknowledgedPercent Float @default(0)
-  ownerId        String?
-  ownerName      String?
-  body           String?
-  requireAck     Boolean  @default(true)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  @@index([organizationId])
-  organization   Organization @relation(fields: [organizationId], references: [id])
-}
-
-model AuditLog {
-  id             String   @id @default(cuid())
-  organizationId String
-  actorId        String?
-  actorName      String   @default("System")
-  action         String   // Create | Update | Delete | Login | Export | Archive | Restore
-  resource       String   // model name
-  resourceId     String?
-  ipAddress      String?
-  userAgent      String?
-  severity       String   @default("Info") // Info | Warning | Critical
-  summary        String
-  metadata       String   @default("{}") // JSON
-  timestamp      DateTime @default(now())
-
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  actor          User?        @relation(fields: [actorId], references: [id])
-
-  @@index([organizationId])
-  @@index([actorId])
-  @@index([resource, resourceId])
-  @@index([timestamp])
-}
-
-/* ================================================================== */
-/* ActivityLog — captures ALL mutations across the entire system       */
-/* (create, update, delete, archive, restore, status changes, etc.)    */
-/* ================================================================== */
-
-model ActivityLog {
-  id             String   @id @default(cuid())
-  organizationId String
-  actorId        String?
-  actorName      String   @default("System")
-  action         String   // create | update | delete | archive | restore | status-change | duplicate | bulk-delete | bulk-archive | login | logout | export | import | approve | reject
-  entityType     String   // model name (Employee, LeaveRequest, etc.)
-  entityId       String?
-  entityName     String?  // human-readable name of the affected record
-  changes        String   @default("{}") // JSON diff: { field: { old, new } }
-  ipAddress      String?
-  userAgent      String?
-  timestamp      DateTime @default(now())
-
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  actor          User?        @relation(fields: [actorId], references: [id])
-
-  @@index([organizationId])
-  @@index([actorId])
-  @@index([entityType, entityId])
-  @@index([timestamp])
-  @@index([action])
-}
-
-/* ================================================================== */
-/* Notifications & Settings                                            */
-/* ================================================================== */
-
-model Notification {
-  id             String   @id @default(cuid())
-  organizationId String?
-  userId         String?
-  title          String
-  body           String
-  category       String   @default("system") // system | mentions | approvals | alert
-  icon           String?
-  isRead         Boolean  @default(false)
-  actionUrl      String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  user           User?    @relation(fields: [userId], references: [id])
-
-  @@index([userId])
-  @@index([isRead])
-  organization   Organization? @relation(fields: [organizationId], references: [id])
-}
-
-model Setting {
-  id             String   @id @default(cuid())
-  organizationId String
-  key            String
-  value          String
-  category       String   @default("general") // general | organization | appearance | notifications
-  isSensitive    Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  organization   Organization @relation(fields: [organizationId], references: [id])
-
-  @@unique([organizationId, key])
-}
-
-// ─── Architecture additions: Dashboard Panel Config ───
-model DashboardPanelConfig {
-  id            String   @id @default(cuid())
-  roleId        String
-  panelId       String
-  panelTitle    String
-  panelCategory String
-  displayOrder  Int      @default(0)
-  isEnabled     Boolean  @default(true)
-  config        String   @default("{}")
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  deletedAt     DateTime?
-
-  @@unique([roleId, panelId])
-  @@index([roleId])
-}
-
-// ─── Architecture additions: Field Permission (field-level RBAC) ───
-model FieldPermission {
-  id          String   @id @default(cuid())
-  roleId      String?
-  positionId  String?
-  userId      String?
-  module      String
-  action      String   @default("view")
-  scope       String   @default("all")
-  fieldMode   String   @default("all")
-  fieldList   String   @default("[]")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+// ══════════════════════════════════════════════════════════
+// Workspace & Memberships
+// ══════════════════════════════════════════════════════════
+
+/// The scoping hub. Every workspace-scoped table carries a
+/// denormalized workspaceId so lists filter on one indexed column
+/// without joining through Employee.
+model Workspace {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  timezone    String?
+  isDefault   Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
+
+  memberships        WorkspaceMembership[]
+  employees          Employee[]
+  departments        Department[]
+  offices            Office[]
+  holidays           Holiday[]
+  roles              Role[]
+  roleAssignments    RoleAssignment[]
+  permissionCaches   EffectivePermissionCache[]
+  salaryRevisions    SalaryRevision[]
+  punchEvents        PunchEvent[]
+  attendances        Attendance[]
+  leaveRequests      LeaveRequest[]
+  leaveBalances      LeaveBalance[]
+  overtimes          Overtime[]
+  schedules          Schedule[]
+  biometricDevices   BiometricDevice[]
+  payrollRuns        PayrollRun[]
+  expenses           Expense[]
+  leaveEncashments   LeaveEncashment[]
+  benefitPlans       BenefitPlan[]
+  performanceReviews PerformanceReview[]
+  successionPlans    SuccessionPlan[]
+  workforceScenarios WorkforceScenario[]
+  teamPulseSurveys   TeamPulseSurvey[]
+  recognitions       Recognition[]
+  disciplinaryCases  DisciplinaryCase[]
+  wellnessPrograms   WellnessProgram[]
+  jobs               Job[]
+  interviews         Interview[]
+  onboardingTasks    OnboardingTask[]
+  offboardingItems   OffboardingChecklist[]
+  assets             Asset[]
+  documents          Document[]
+  projects           Project[]
+  channels           Channel[]
+  announcements      Announcement[]
+  compliancePolicies CompliancePolicy[]
+  approvalWorkflows  ApprovalWorkflow[]
+  approvalRequests   ApprovalRequest[]
+  auditLogs          AuditLog[]
+  activityLogs       ActivityLog[]
+
+  // ─── Policy engine & compensation ───
+  leavePolicies         LeavePolicy[]
+  attendancePolicies    AttendancePolicy[]
+  overtimePolicies      OvertimePolicy[]
+  leaveLedgerEntries    LeaveLedgerEntry[]
+  salaryStructures      SalaryStructure[]
+  taxSchemes            TaxScheme[]
+  employeeCompensations EmployeeCompensation[]
+}
+
+/// Joins a login identity to a workspace. A User may hold many
+/// memberships; the optional 1:1 to Employee pins the HR profile to
+/// this exact context.
+model WorkspaceMembership {
+  id          String           @id @default(cuid())
+  userId      String
+  workspaceId String
+  status      MembershipStatus @default(ACTIVE)
+  isDefault   Boolean          @default(false)
+  joinedAt    DateTime         @default(now())
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  deletedAt   DateTime?
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee  Employee?
+
+  @@unique([userId, workspaceId])
+  @@index([workspaceId, status])
+  @@index([userId])
+}
+
+// ══════════════════════════════════════════════════════════
+// Permissions & RBAC
+// ══════════════════════════════════════════════════════════
+
+/// Hierarchical roles: a role inherits its parent chain and may add
+/// or DENY-override grants. kind=ORGANIZATION → workspaceId null;
+/// kind=WORKSPACE → workspaceId required (CHECK role_kind_workspace).
+model Role {
+  id           String    @id @default(cuid())
+  workspaceId  String?
+  parentRoleId String?
+  kind         RoleKind  @default(ORGANIZATION)
+  name         String
+  description  String?
+  color        String    @default("from-blue-500 to-indigo-600")
+  /// Seeded system roles (ADMIN, HR, MANAGER, EMPLOYEE) — not deletable.
+  isSystem     Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  workspace  Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  parentRole Role?      @relation("RoleInheritance", fields: [parentRoleId], references: [id], onDelete: SetNull)
+  childRoles Role[]     @relation("RoleInheritance")
+
+  permissions     Permission[]
+  assignments     RoleAssignment[]
+  fieldOverrides  FieldPermission[]
+  dashboardPanels DashboardPanelConfig[]
+  approvalSteps   ApprovalWorkflowStep[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
+  @@index([parentRoleId])
+}
+
+/// Atomic grant: Module × Action × Scope with field-level filtering.
+/// effect=DENY overrides inherited ALLOWs so children can narrow
+/// their parents.
+model Permission {
+  id        String           @id @default(cuid())
+  roleId    String
+  /// Feature module key, e.g. "employee", "payroll", "asset".
+  module    String
+  action    PermissionAction
+  scope     PermissionScope  @default(WORKSPACE)
+  effect    PermissionEffect @default(ALLOW)
+  fieldMode FieldMode        @default(ALL)
+  /// JSON array of field ids, meaningful when fieldMode != ALL.
+  fieldList Json             @default("[]")
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, module, action])
+  @@index([module, action])
+}
+
+/// Contextual role grant. workspaceId narrows the grant to one
+/// workspace; null = org-wide (valid only for ORGANIZATION roles —
+/// enforced in service code).
+model RoleAssignment {
+  id          String    @id @default(cuid())
+  userId      String
+  roleId      String
+  workspaceId String?
+  grantedById String?
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  user      User       @relation("AssignmentUser", fields: [userId], references: [id], onDelete: Cascade)
+  role      Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  grantedBy User?      @relation("AssignmentGrantedBy", fields: [grantedById], references: [id], onDelete: SetNull)
+
+  @@unique([userId, roleId, workspaceId])
+  @@index([userId])
+  @@index([roleId])
+  @@index([workspaceId])
+}
+
+/// Materialized result of the recursive role/permission resolution.
+/// One row per (user, workspace context). Recomputed lazily on cache
+/// miss and invalidated by bumping sourceHash whenever any Role /
+/// Permission / RoleAssignment / FieldPermission in scope changes.
+model EffectivePermissionCache {
+  id          String    @id @default(cuid())
+  userId      String
+  workspaceId String?
+  /// Compiled grants: { module: { action: { scope, effect, fields } } }.
+  permissions Json
+  /// Hash of the contributing rows — mismatch means stale.
+  sourceHash  String
+  computedAt  DateTime  @default(now())
+  expiresAt   DateTime?
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+  @@index([expiresAt])
+}
+
+/// Job positions (titles) — org-wide master data, orthogonal to
+/// security roles but able to carry a permission baseline.
+model Position {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  permissions       PositionPermission[]
+  employees         Employee[]
+  fieldOverrides    FieldPermission[]
+  assignmentHistory EmployeeAssignment[]
+}
+
+model PositionPermission {
+  id         String           @id @default(cuid())
+  positionId String
+  module     String
+  action     PermissionAction
+  scope      PermissionScope  @default(WORKSPACE)
+  effect     PermissionEffect @default(ALLOW)
+  fieldMode  FieldMode        @default(ALL)
+  fieldList  Json             @default("[]")
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  position Position @relation(fields: [positionId], references: [id], onDelete: Cascade)
+
+  @@unique([positionId, module, action])
+  @@index([module, action])
+}
+
+/// Field-level override layer. Exactly ONE of roleId / positionId /
+/// userId is set (CHECK field_permission_subject); user beats
+/// position beats role.
+model FieldPermission {
+  id         String           @id @default(cuid())
+  roleId     String?
+  positionId String?
+  userId     String?
+  module     String
+  action     PermissionAction @default(VIEW)
+  scope      PermissionScope  @default(WORKSPACE)
+  fieldMode  FieldMode        @default(ALL)
+  fieldList  Json             @default("[]")
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  deletedAt  DateTime?
+
+  role     Role?     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  position Position? @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  user     User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([roleId])
   @@index([positionId])
@@ -1320,3 +715,1833 @@ model FieldPermission {
   @@index([module, action])
 }
 
+/// Per-role dashboard layout configuration.
+model DashboardPanelConfig {
+  id            String    @id @default(cuid())
+  roleId        String
+  panelId       String
+  panelTitle    String
+  panelCategory String
+  displayOrder  Int       @default(0)
+  isEnabled     Boolean   @default(true)
+  config        Json      @default("{}")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, panelId])
+  @@index([roleId])
+}
+
+// ══════════════════════════════════════════════════════════
+// Master Data (tenant-global lookup tables)
+// ══════════════════════════════════════════════════════════
+
+model Currency {
+  id           String    @id @default(cuid())
+  code         String    @unique
+  name         String
+  symbol       String    @default("$")
+  exchangeRate Decimal   @default(1) @db.Decimal(18, 8)
+  isBase       Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  employees       Employee[]
+  salaryRevisions SalaryRevision[]
+  expenses        Expense[]
+  compensations   EmployeeCompensation[]
+}
+
+/// Leave categories (annual, sick, …) as configurable master data —
+/// referenced by requests, balances and encashments. Pure category:
+/// all behavioural rules (accrual, carryover, eligibility) live on
+/// LeavePolicy. Restrict: a type in use cannot be deleted, only
+/// deactivated.
+model LeaveType {
+  id        String    @id @default(cuid())
+  code      String    @unique
+  name      String
+  isPaid    Boolean   @default(true)
+  color     String    @default("blue")
+  icon      String?
+  isActive  Boolean   @default(true)
+  sortOrder Int       @default(0)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  policies         LeavePolicy[]
+  leaveRequests    LeaveRequest[]
+  leaveBalances    LeaveBalance[]
+  leaveEncashments LeaveEncashment[]
+  ledgerEntries    LeaveLedgerEntry[]
+}
+
+model ExpenseCategory {
+  id        String    @id @default(cuid())
+  code      String    @unique
+  name      String
+  isActive  Boolean   @default(true)
+  sortOrder Int       @default(0)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  expenses Expense[]
+}
+
+model AssetCategory {
+  id        String    @id @default(cuid())
+  code      String    @unique
+  name      String
+  isActive  Boolean   @default(true)
+  sortOrder Int       @default(0)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  assets Asset[]
+}
+
+// ══════════════════════════════════════════════════════════
+// Org Structure (workspace-scoped)
+// ══════════════════════════════════════════════════════════
+
+/// Departments form a tree WITHIN one workspace; DEPARTMENT-scope
+/// permission checks walk this hierarchy.
+model Department {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  name           String
+  description    String?
+  headEmployeeId String?
+  parentId       String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  /// Restrict: delete/reassign departments before removing a workspace.
+  workspace Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  head      Employee?    @relation("DepartmentHead", fields: [headEmployeeId], references: [id], onDelete: SetNull)
+  parent    Department?  @relation("DepartmentHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children  Department[] @relation("DepartmentHierarchy")
+
+  employees         Employee[]           @relation("DepartmentEmployees")
+  jobs              Job[]
+  assignmentHistory EmployeeAssignment[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
+  @@index([parentId])
+  @@index([headEmployeeId])
+}
+
+model Office {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  address     String?
+  city        String?
+  country     String?
+  timezone    String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  assets           Asset[]
+  biometricDevices BiometricDevice[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
+}
+
+// ══════════════════════════════════════════════════════════
+// Employee (HR record — workspace-scoped)
+// ══════════════════════════════════════════════════════════
+
+/// The HR profile: exactly one workspace, optionally linked 1:1 to a
+/// login identity and to the membership that created it. Current
+/// department/position/manager pointers are DENORMALIZED snapshots of
+/// the latest EmployeeAssignment — history lives there.
+model Employee {
+  id             String         @id @default(cuid())
+  workspaceId    String
+  /// Unique per workspace (NOT globally) — one user may be an
+  /// employee in several workspaces.
+  userId         String?
+  membershipId   String?        @unique
+  employeeNumber String?
+  firstName      String
+  lastName       String
+  email          String
+  phone          String?
+  departmentId   String?
+  positionId     String?
+  jobTitle       String
+  employmentType EmploymentType @default(FULL_TIME)
+  status         EmployeeStatus @default(ACTIVE)
+  workingHours   Int            @default(40)
+  location       String?
+  managerId      String?
+  startDate      DateTime       @db.Date
+  endDate        DateTime?      @db.Date
+  dateOfBirth    DateTime?      @db.Date
+
+  // ─── Compensation (cents) ───
+  salary            Int?
+  currencyId        String?
+  bankAccountNumber String?
+  bankName          String?
+  bankBranchCode    String?
+
+  // ─── Profile ───
+  avatarUrl   String?
+  bio         String?
+  linkedinUrl String?
+  githubUrl   String?
+  websiteUrl  String?
+  address     String?
+
+  // ─── Emergency contact ───
+  emergencyContactName     String?
+  emergencyContactPhone    String?
+  emergencyContactRelation String?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  /// Restrict: employees must be offboarded/moved before their
+  /// workspace can be removed.
+  workspace  Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user       User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  membership WorkspaceMembership? @relation(fields: [membershipId], references: [id], onDelete: SetNull)
+  department Department?          @relation("DepartmentEmployees", fields: [departmentId], references: [id], onDelete: SetNull)
+  position   Position?            @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  currency   Currency?            @relation(fields: [currencyId], references: [id], onDelete: SetNull)
+  manager    Employee?            @relation("ManagerSubordinate", fields: [managerId], references: [id], onDelete: SetNull)
+
+  subordinates Employee[]   @relation("ManagerSubordinate")
+  headOf       Department[] @relation("DepartmentHead")
+
+  assignmentHistory      EmployeeAssignment[]    @relation("AssignmentEmployee")
+  managedAssignments     EmployeeAssignment[]    @relation("AssignmentManager")
+  salaryRevisions        SalaryRevision[]
+  punchEvents            PunchEvent[]
+  attendances            Attendance[]
+  leaveRequests          LeaveRequest[]
+  leaveBalances          LeaveBalance[]
+  overtimeRecords        Overtime[]
+  scheduleAssignments    ScheduleAssignment[]
+  payrollItems           PayrollItem[]
+  expenses               Expense[]
+  leaveEncashments       LeaveEncashment[]
+  benefitEnrollments     BenefitEnrollment[]
+  performanceReviews     PerformanceReview[]     @relation("ReviewSubject")
+  reviewsAuthored        PerformanceReview[]     @relation("ReviewAuthor")
+  successionPlans        SuccessionPlan[]        @relation("SuccessionHolder")
+  successionAsSuccessor  SuccessionPlan[]        @relation("SuccessionSuccessor")
+  teamPulseResponses     TeamPulseResponse[]
+  recognitionsGiven      Recognition[]           @relation("RecognitionGiver")
+  recognitionsReceived   Recognition[]           @relation("RecognitionRecipient")
+  disciplinaryCases      DisciplinaryCase[]
+  wellnessParticipations WellnessParticipation[]
+  interviewPanels        InterviewPanelist[]
+  onboardingTasks        OnboardingTask[]
+  offboardingItems       OffboardingChecklist[]
+  assets                 Asset[]
+  documents              Document[]              @relation("EmployeeDocuments")
+  projectsOwned          Project[]               @relation("ProjectOwner")
+  projectMemberships     ProjectMember[]
+  leaveLedgerEntries     LeaveLedgerEntry[]
+  compensations          EmployeeCompensation[]
+
+  @@unique([workspaceId, userId])
+  @@unique([workspaceId, employeeNumber])
+  @@unique([workspaceId, email])
+  @@index([workspaceId, status])
+  @@index([departmentId])
+  @@index([positionId])
+  @@index([managerId])
+}
+
+/// Effective-dated org assignment history: who reported where, in
+/// what position, under which manager, and when. The open row
+/// (effectiveTo IS NULL) is the current assignment; Employee's
+/// department/position/manager columns mirror it for fast reads.
+/// CHECK assignment_period guards the date range.
+model EmployeeAssignment {
+  id             String          @id @default(cuid())
+  employeeId     String
+  departmentId   String?
+  positionId     String?
+  managerId      String?
+  jobTitle       String?
+  employmentType EmploymentType?
+  effectiveFrom  DateTime        @db.Date
+  effectiveTo    DateTime?       @db.Date
+  reason         String?
+  createdAt      DateTime        @default(now())
+
+  employee   Employee    @relation("AssignmentEmployee", fields: [employeeId], references: [id], onDelete: Cascade)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  position   Position?   @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  manager    Employee?   @relation("AssignmentManager", fields: [managerId], references: [id], onDelete: SetNull)
+
+  @@index([employeeId, effectiveFrom])
+  @@index([departmentId])
+  @@index([managerId])
+}
+
+/// Effective-dated compensation history. Restrict on employee:
+/// salary history survives until the employee is explicitly purged.
+model SalaryRevision {
+  id            String         @id @default(cuid())
+  workspaceId   String
+  employeeId    String
+  salary        Int
+  currencyId    String?
+  effectiveDate DateTime       @db.Date
+  reason        String?
+  changePercent Decimal?       @db.Decimal(7, 4)
+  status        ApprovalStatus @default(APPROVED)
+  notes         String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  deletedAt     DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  currency  Currency? @relation(fields: [currencyId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId])
+  @@index([employeeId, effectiveDate])
+}
+
+// ══════════════════════════════════════════════════════════
+// Approval Workflow Engine (generic, polymorphic)
+// ══════════════════════════════════════════════════════════
+
+/// Configurable multi-step approval chain per module. Entity tables
+/// keep only a denormalized outcome status; the request/decision
+/// trail lives here.
+model ApprovalWorkflow {
+  id          String    @id @default(cuid())
+  /// Null = tenant-wide default for the module; a workspace-specific
+  /// workflow overrides it.
+  workspaceId String?
+  /// Module key this workflow governs: "leave", "expense", "overtime",
+  /// "salary-revision", "encashment", …
+  module      String
+  name        String
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  steps    ApprovalWorkflowStep[]
+  requests ApprovalRequest[]
+
+  @@unique([workspaceId, module, name])
+  @@index([module, isActive])
+}
+
+/// One rung of the chain. approverType decides resolution at runtime:
+/// USER → approverUserId; ROLE → any holder of roleId; MANAGER →
+/// requester's manager; DEPARTMENT_HEAD → requester's department head.
+model ApprovalWorkflowStep {
+  id             String       @id @default(cuid())
+  workflowId     String
+  stepOrder      Int
+  approverType   ApproverType
+  roleId         String?
+  approverUserId String?
+  /// Approvals required to clear this step (parallel approvers).
+  quorum         Int          @default(1)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  workflow     ApprovalWorkflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  role         Role?            @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  approverUser User?            @relation(fields: [approverUserId], references: [id], onDelete: SetNull)
+
+  @@unique([workflowId, stepOrder])
+  @@index([roleId])
+}
+
+/// A concrete approval in flight, polymorphically bound to any
+/// entity via (entityType, entityId). The entity's own status column
+/// is a denormalized mirror of this request's outcome.
+model ApprovalRequest {
+  id               String                @id @default(cuid())
+  workflowId       String?
+  workspaceId      String
+  module           String
+  /// Prisma model name of the target, e.g. "LeaveRequest".
+  entityType       String
+  entityId         String
+  requestedById    String?
+  status           ApprovalRequestStatus @default(PENDING)
+  currentStepOrder Int                   @default(1)
+  submittedAt      DateTime              @default(now())
+  completedAt      DateTime?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  workflow    ApprovalWorkflow? @relation(fields: [workflowId], references: [id], onDelete: SetNull)
+  workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  requestedBy User?             @relation("ApprovalRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+
+  decisions ApprovalDecision[]
+
+  @@index([entityType, entityId])
+  @@index([workspaceId, status])
+  @@index([requestedById])
+}
+
+/// Immutable record of one approver's verdict on one step.
+model ApprovalDecision {
+  id             String         @id @default(cuid())
+  requestId      String
+  stepOrder      Int
+  approverUserId String
+  decision       ApprovalStatus
+  comment        String?
+  decidedAt      DateTime       @default(now())
+
+  request  ApprovalRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  /// Restrict: the decision trail must outlive attempts to hard-delete
+  /// an approver.
+  approver User            @relation(fields: [approverUserId], references: [id], onDelete: Restrict)
+
+  @@unique([requestId, stepOrder, approverUserId])
+  @@index([approverUserId])
+}
+
+// ══════════════════════════════════════════════════════════
+// Time: Punches, Attendance, Leave, Overtime, Schedules
+// ══════════════════════════════════════════════════════════
+
+/// SOURCE OF TRUTH for time tracking. Every check-in/out/break from
+/// any source (web, mobile, biometric, manual correction) is a punch
+/// event; Attendance rows are recomputed summaries.
+model PunchEvent {
+  id           String           @id @default(cuid())
+  workspaceId  String
+  employeeId   String?
+  deviceId     String?
+  punchType    PunchType
+  punchTime    DateTime
+  source       AttendanceSource @default(WEB)
+  punchMethod  PunchMethod?
+  /// Device's internal log id — dedupe key per device.
+  rawLogId     String?
+  punchState   PunchState       @default(PENDING)
+  latitude     Decimal?         @db.Decimal(9, 6)
+  longitude    Decimal?         @db.Decimal(9, 6)
+  /// Resolved daily summary this punch was folded into.
+  attendanceId String?
+  syncedAt     DateTime         @default(now())
+  createdAt    DateTime         @default(now())
+
+  workspace  Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee   Employee?        @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  device     BiometricDevice? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  attendance Attendance?      @relation(fields: [attendanceId], references: [id], onDelete: SetNull)
+
+  @@unique([deviceId, rawLogId])
+  @@index([workspaceId, punchTime])
+  @@index([employeeId, punchTime])
+  @@index([attendanceId])
+  @@index([punchState])
+}
+
+/// DERIVED daily summary — recomputed from PunchEvent whenever a
+/// punch for that (employee, date) changes. Never edited directly;
+/// manual corrections are entered as MANUAL-source punches.
+model Attendance {
+  id            String           @id @default(cuid())
+  workspaceId   String
+  employeeId    String
+  date          DateTime         @db.Date
+  /// First CHECK_IN / last CHECK_OUT of the day.
+  checkIn       DateTime?
+  checkOut      DateTime?
+  breakMinutes  Int              @default(0)
+  totalHours    Decimal          @default(0) @db.Decimal(5, 2)
+  regularHours  Decimal          @default(0) @db.Decimal(5, 2)
+  overtimeHours Decimal          @default(0) @db.Decimal(5, 2)
+  status        AttendanceStatus @default(ABSENT)
+  /// Dominant source among the day's punches.
+  source        AttendanceSource @default(WEB)
+
+  /// Outcome mirror of the ApprovalRequest targeting this row.
+  approvalStatus ApprovalStatus @default(PENDING)
+
+  // ─── Derived flags ───
+  isLate       Boolean @default(false)
+  isEarly      Boolean @default(false)
+  isHalfDay    Boolean @default(false)
+  isOvertime   Boolean @default(false)
+  isWeekend    Boolean @default(false)
+  isHoliday    Boolean @default(false)
+  isRemote     Boolean @default(false)
+  lateMinutes  Int     @default(0)
+  earlyMinutes Int     @default(0)
+
+  /// Which attendance rules were evaluated for this row.
+  rulesApplied Json      @default("{}")
+  notes        String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  punches PunchEvent[]
+
+  @@unique([employeeId, date])
+  @@index([workspaceId, date])
+  @@index([workspaceId, status])
+  @@index([approvalStatus])
+}
+
+model LeaveRequest {
+  id          String      @id @default(cuid())
+  workspaceId String
+  employeeId  String
+  leaveTypeId String
+  startDate   DateTime    @db.Date
+  endDate     DateTime    @db.Date
+  days        Decimal     @db.Decimal(5, 2)
+  halfDay     Boolean     @default(false)
+  reason      String?
+  /// Outcome mirror of the ApprovalRequest targeting this row.
+  status      LeaveStatus @default(PENDING)
+  appliedDate DateTime    @default(now())
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+
+  ledgerEntries LeaveLedgerEntry[]
+
+  @@index([workspaceId, status])
+  @@index([employeeId, startDate])
+  @@index([leaveTypeId])
+}
+
+model LeaveBalance {
+  id          String   @id @default(cuid())
+  workspaceId String
+  employeeId  String
+  leaveTypeId String
+  year        Int
+  allocated   Decimal  @default(0) @db.Decimal(6, 2)
+  used        Decimal  @default(0) @db.Decimal(6, 2)
+  carryOver   Decimal  @default(0) @db.Decimal(6, 2)
+  remaining   Decimal  @default(0) @db.Decimal(6, 2)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+
+  @@unique([employeeId, leaveTypeId, year])
+  @@index([workspaceId, year])
+  @@index([leaveTypeId])
+}
+
+model Overtime {
+  id             String         @id @default(cuid())
+  workspaceId    String
+  employeeId     String
+  date           DateTime       @db.Date
+  hours          Decimal        @db.Decimal(5, 2)
+  /// Multiplier applied to the base hourly rate.
+  rateMultiplier Decimal        @default(1.5) @db.Decimal(4, 2)
+  /// Amount payable in cents.
+  amount         Int            @default(0)
+  reason         String?
+  /// Outcome mirror of the ApprovalRequest targeting this row.
+  status         ApprovalStatus @default(PENDING)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  deletedAt      DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  /// Comp-time credits posted to the leave ledger from this OT record.
+  compTimeLedgerEntries LeaveLedgerEntry[]
+
+  @@index([workspaceId, status])
+  @@index([employeeId, date])
+}
+
+model Schedule {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  startTime   String
+  endTime     String
+  color       String    @default("blue")
+  recurrence  String    @default("weekdays")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  workspace   Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  assignments ScheduleAssignment[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
+}
+
+model ScheduleAssignment {
+  id         String    @id @default(cuid())
+  scheduleId String
+  employeeId String
+  startDate  DateTime  @db.Date
+  endDate    DateTime? @db.Date
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  schedule Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([scheduleId, employeeId, startDate])
+  @@index([employeeId])
+}
+
+model BiometricDevice {
+  id            String       @id @default(cuid())
+  workspaceId   String
+  officeId      String?
+  name          String
+  model         String?
+  type          PunchMethod  @default(FINGERPRINT)
+  status        DeviceStatus @default(ONLINE)
+  ipAddress     String?
+  lastSyncAt    DateTime?
+  enrolledCount Int          @default(0)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  deletedAt     DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  office    Office?   @relation(fields: [officeId], references: [id], onDelete: SetNull)
+
+  punchEvents PunchEvent[]
+
+  @@index([workspaceId])
+  @@index([officeId])
+}
+
+model Holiday {
+  id          String      @id @default(cuid())
+  workspaceId String
+  name        String
+  date        DateTime    @db.Date
+  region      String?
+  type        HolidayType @default(PUBLIC)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, date, name])
+  @@index([workspaceId, date])
+}
+
+// ══════════════════════════════════════════════════════════
+// HRMS & Payroll (component-based)
+// ══════════════════════════════════════════════════════════
+
+/// Configurable pay heads (basic, HRA, transport allowance, income
+/// tax, pension, …) — the building blocks of every payslip. Fixed
+/// columns like "allowances"/"bonus" no longer exist.
+model PayrollComponent {
+  id             String           @id @default(cuid())
+  code           String           @unique
+  name           String
+  type           PayComponentType
+  calcType       PayComponentCalc @default(FIXED)
+  /// Default value in cents (FIXED) — overridable per payslip line.
+  defaultAmount  Int?
+  /// Default percentage of base (PERCENT_OF_BASE).
+  defaultPercent Decimal?         @db.Decimal(7, 4)
+  /// Expression evaluated by the payroll engine (FORMULA).
+  formula        String?
+  /// Bracket table driving PROGRESSIVE calculation (e.g. income tax).
+  taxSchemeId    String?
+  taxable        Boolean          @default(true)
+  isActive       Boolean          @default(true)
+  sortOrder      Int              @default(0)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  deletedAt      DateTime?
+
+  taxScheme TaxScheme? @relation(fields: [taxSchemeId], references: [id], onDelete: SetNull)
+
+  itemComponents         PayrollItemComponent[]
+  structureComponents    SalaryStructureComponent[]
+  compensationComponents EmployeeCompensationComponent[]
+
+  @@index([type, isActive])
+  @@index([taxSchemeId])
+}
+
+model PayrollRun {
+  id              String           @id @default(cuid())
+  workspaceId     String
+  period          String
+  type            PayrollRunType   @default(MONTHLY)
+  status          PayrollRunStatus @default(DRAFT)
+  runDate         DateTime
+  employeeCount   Int              @default(0)
+  grossTotal      Int              @default(0)
+  netTotal        Int              @default(0)
+  deductionsTotal Int              @default(0)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  deletedAt       DateTime?
+
+  workspace Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  items     PayrollItem[]
+
+  @@unique([workspaceId, period, type])
+  @@index([workspaceId, status])
+  @@index([runDate])
+}
+
+/// One payslip. Totals are rollups of its component lines. Restrict
+/// on employee: pay history cannot be orphaned by deleting a person.
+model PayrollItem {
+  id              String   @id @default(cuid())
+  payrollRunId    String
+  employeeId      String
+  grossPay        Int      @default(0)
+  deductionsTotal Int      @default(0)
+  netPay          Int      @default(0)
+  /// Masked account, display only.
+  bankAccount     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  payrollRun PayrollRun @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  employee   Employee   @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  components PayrollItemComponent[]
+
+  @@unique([payrollRunId, employeeId])
+  @@index([employeeId])
+}
+
+/// One pay head on one payslip, with the resolved amount in cents.
+/// Restrict on component: pay heads referenced by history can only
+/// be deactivated, never deleted.
+model PayrollItemComponent {
+  id            String   @id @default(cuid())
+  payrollItemId String
+  componentId   String
+  amount        Int
+  /// Rate/percent actually applied, when calcType != FIXED.
+  appliedRate   Decimal? @db.Decimal(9, 4)
+  note          String?
+  createdAt     DateTime @default(now())
+
+  payrollItem PayrollItem      @relation(fields: [payrollItemId], references: [id], onDelete: Cascade)
+  component   PayrollComponent @relation(fields: [componentId], references: [id], onDelete: Restrict)
+
+  @@unique([payrollItemId, componentId])
+  @@index([componentId])
+}
+
+model Expense {
+  id          String        @id @default(cuid())
+  workspaceId String
+  employeeId  String
+  categoryId  String
+  amount      Int
+  currencyId  String?
+  date        DateTime      @db.Date
+  merchant    String?
+  description String?
+  hasReceipt  Boolean       @default(false)
+  receiptUrl  String?
+  /// Outcome mirror of the ApprovalRequest targeting this row.
+  status      ExpenseStatus @default(PENDING)
+  project     String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee  Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  category  ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  currency  Currency?       @relation(fields: [currencyId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, status])
+  @@index([employeeId, date])
+  @@index([categoryId])
+}
+
+model LeaveEncashment {
+  id            String         @id @default(cuid())
+  workspaceId   String
+  employeeId    String
+  leaveTypeId   String
+  days          Decimal        @db.Decimal(5, 2)
+  ratePerDay    Int
+  amount        Int
+  /// Outcome mirror of the ApprovalRequest targeting this row.
+  status        ApprovalStatus @default(PENDING)
+  requestedDate DateTime       @default(now())
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  deletedAt     DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+
+  ledgerEntries LeaveLedgerEntry[]
+
+  @@index([workspaceId, status])
+  @@index([employeeId])
+  @@index([leaveTypeId])
+}
+
+model BenefitPlan {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  type        String
+  provider    String?
+  tier        String    @default("standard")
+  premium     Int       @default(0)
+  coverage    Int       @default(0)
+  description String?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  workspace   Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  enrollments BenefitEnrollment[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId, isActive])
+}
+
+model BenefitEnrollment {
+  id            String           @id @default(cuid())
+  benefitPlanId String
+  employeeId    String
+  dependents    Int              @default(0)
+  effectiveDate DateTime         @db.Date
+  endDate       DateTime?        @db.Date
+  status        EnrollmentStatus @default(ACTIVE)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  benefitPlan BenefitPlan @relation(fields: [benefitPlanId], references: [id], onDelete: Cascade)
+  employee    Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([benefitPlanId, employeeId, effectiveDate])
+  @@index([employeeId])
+}
+
+// ══════════════════════════════════════════════════════════
+// Talent: Performance, Succession, Workforce, Pulse, Recognition
+// ══════════════════════════════════════════════════════════
+
+model PerformanceReview {
+  id          String       @id @default(cuid())
+  workspaceId String
+  employeeId  String
+  reviewerId  String?
+  cycle       String
+  type        ReviewType
+  status      ReviewStatus @default(NOT_STARTED)
+  /// 0–5 aggregate score.
+  score       Decimal?     @db.Decimal(4, 2)
+  dueDate     DateTime     @db.Date
+  submittedAt DateTime?
+  comments    String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee  Employee  @relation("ReviewSubject", fields: [employeeId], references: [id], onDelete: Cascade)
+  reviewer  Employee? @relation("ReviewAuthor", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@unique([employeeId, cycle, type, reviewerId])
+  @@index([workspaceId, cycle])
+  @@index([employeeId])
+  @@index([status])
+}
+
+model SuccessionPlan {
+  id                  String    @id @default(cuid())
+  workspaceId         String
+  role                String
+  holderEmployeeId    String?
+  successorEmployeeId String?
+  readiness           Readiness @default(READY_NOW)
+  riskLevel           RiskLevel @default(LOW)
+  department          String?
+  lastReviewedAt      DateTime?
+  notes               String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  deletedAt           DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  holder    Employee? @relation("SuccessionHolder", fields: [holderEmployeeId], references: [id], onDelete: SetNull)
+  successor Employee? @relation("SuccessionSuccessor", fields: [successorEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId])
+  @@index([holderEmployeeId])
+}
+
+model WorkforceScenario {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  name            String
+  type            String    @default("base")
+  targetHeadcount Int?
+  budget          Int?
+  timeframe       String?
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+}
+
+model TeamPulseSurvey {
+  id          String       @id @default(cuid())
+  workspaceId String
+  name        String
+  audience    String       @default("all")
+  deadline    DateTime
+  isAnonymous Boolean      @default(true)
+  status      SurveyStatus @default(DRAFT)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  responses TeamPulseResponse[]
+
+  @@index([workspaceId, status])
+}
+
+/// employeeId stays nullable so anonymous responses survive even
+/// when a respondent record is deleted. CHECK pulse_score_range.
+model TeamPulseResponse {
+  id         String   @id @default(cuid())
+  surveyId   String
+  employeeId String?
+  score      Int
+  sentiment  String?
+  comments   String?
+  createdAt  DateTime @default(now())
+
+  survey   TeamPulseSurvey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  employee Employee?       @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+
+  @@index([surveyId])
+  @@index([employeeId])
+}
+
+model Recognition {
+  id                  String    @id @default(cuid())
+  workspaceId         String
+  giverEmployeeId     String
+  recipientEmployeeId String
+  badge               String
+  message             String?
+  points              Int       @default(0)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  deletedAt           DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  giver     Employee  @relation("RecognitionGiver", fields: [giverEmployeeId], references: [id], onDelete: Cascade)
+  recipient Employee  @relation("RecognitionRecipient", fields: [recipientEmployeeId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([recipientEmployeeId])
+  @@index([giverEmployeeId])
+}
+
+/// Restrict on employee: disciplinary history is a legal record.
+model DisciplinaryCase {
+  id             String       @id @default(cuid())
+  workspaceId    String
+  /// Human-readable case id, e.g. DISC-2025-001.
+  caseId         String       @unique
+  employeeId     String
+  type           String
+  severity       CaseSeverity @default(LOW)
+  status         CaseStatus   @default(OPEN)
+  reportedDate   DateTime     @db.Date
+  investigatorId String?
+  description    String?
+  resolution     String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, status])
+  @@index([employeeId])
+}
+
+model WellnessProgram {
+  id            String        @id @default(cuid())
+  workspaceId   String
+  name          String
+  type          String
+  description   String?
+  startDate     DateTime      @db.Date
+  durationWeeks Int           @default(4)
+  status        ProgramStatus @default(ACTIVE)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  deletedAt     DateTime?
+
+  workspace      Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  participations WellnessParticipation[]
+
+  @@index([workspaceId, status])
+}
+
+model WellnessParticipation {
+  id                String   @id @default(cuid())
+  wellnessProgramId String
+  employeeId        String
+  score             Decimal? @default(0) @db.Decimal(6, 2)
+  streak            Int      @default(0)
+  joinedAt          DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  wellnessProgram WellnessProgram @relation(fields: [wellnessProgramId], references: [id], onDelete: Cascade)
+  employee        Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([wellnessProgramId, employeeId])
+  @@index([employeeId])
+}
+
+// ══════════════════════════════════════════════════════════
+// Hiring: Jobs, Interviews, Onboarding, Offboarding
+// ══════════════════════════════════════════════════════════
+
+model Job {
+  id              String         @id @default(cuid())
+  workspaceId     String
+  departmentId    String?
+  title           String
+  description     String?
+  location        String?
+  employmentType  EmploymentType @default(FULL_TIME)
+  level           JobLevel       @default(MID)
+  openings        Int            @default(1)
+  salaryMin       Int?
+  salaryMax       Int?
+  skills          Json           @default("[]")
+  status          JobStatus      @default(OPEN)
+  hiringManagerId String?
+  applicantsCount Int            @default(0)
+  postedDate      DateTime       @default(now())
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  deletedAt       DateTime?
+
+  workspace  Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  interviews Interview[]
+
+  @@index([workspaceId, status])
+  @@index([departmentId])
+}
+
+model Interview {
+  id              String          @id @default(cuid())
+  workspaceId     String
+  jobId           String?
+  candidateName   String
+  candidateEmail  String?
+  role            String
+  type            InterviewType
+  scheduledDate   DateTime
+  durationMinutes Int             @default(60)
+  status          InterviewStatus @default(SCHEDULED)
+  /// 1–5 overall rating.
+  rating          Int?
+  notes           String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  deletedAt       DateTime?
+
+  workspace Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  job       Job?                @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  panelists InterviewPanelist[]
+
+  @@index([workspaceId, scheduledDate])
+  @@index([jobId])
+  @@index([status])
+}
+
+/// Explicit join table so panel membership carries metadata and
+/// predictable cascade semantics.
+model InterviewPanelist {
+  id          String   @id @default(cuid())
+  interviewId String
+  employeeId  String
+  isLead      Boolean  @default(false)
+  feedback    String?
+  rating      Int?
+  createdAt   DateTime @default(now())
+
+  interview Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([interviewId, employeeId])
+  @@index([employeeId])
+}
+
+model OnboardingTask {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  employeeId    String
+  taskName      String
+  assignee      String
+  dueOffsetDays Int       @default(1)
+  priority      Priority  @default(MEDIUM)
+  isCompleted   Boolean   @default(false)
+  completedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([employeeId, isCompleted])
+}
+
+model OffboardingChecklist {
+  id          String    @id @default(cuid())
+  workspaceId String
+  employeeId  String
+  itemName    String
+  isCompleted Boolean   @default(false)
+  completedAt DateTime?
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([employeeId, isCompleted])
+}
+
+// ══════════════════════════════════════════════════════════
+// Resources: Assets, Documents, Projects, Communication
+// ══════════════════════════════════════════════════════════
+
+model Asset {
+  id                   String      @id @default(cuid())
+  workspaceId          String
+  /// Human-readable tag, e.g. AST-001 — unique per workspace.
+  tag                  String
+  name                 String
+  categoryId           String
+  serial               String?
+  assignedToEmployeeId String?
+  status               AssetStatus @default(AVAILABLE)
+  officeId             String?
+  location             String?
+  value                Int         @default(0)
+  purchaseCost         Int         @default(0)
+  purchaseDate         DateTime?   @db.Date
+  vendor               String?
+  condition            String?
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+  deletedAt            DateTime?
+
+  workspace  Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  category   AssetCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  assignedTo Employee?     @relation(fields: [assignedToEmployeeId], references: [id], onDelete: SetNull)
+  office     Office?       @relation(fields: [officeId], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, tag])
+  @@index([workspaceId, status])
+  @@index([assignedToEmployeeId])
+  @@index([categoryId])
+  @@index([officeId])
+}
+
+model Document {
+  id               String             @id @default(cuid())
+  workspaceId      String
+  name             String
+  folder           String             @default("General")
+  ownerEmployeeId  String?
+  visibility       DocumentVisibility @default(PRIVATE)
+  fileType         String
+  fileSize         Int                @default(0)
+  fileUrl          String?
+  tags             Json               @default("[]")
+  requireSignature Boolean            @default(false)
+  uploadedDate     DateTime           @default(now())
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  deletedAt        DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner     Employee? @relation("EmployeeDocuments", fields: [ownerEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, folder])
+  @@index([ownerEmployeeId])
+}
+
+/// CHECK project_progress_range keeps progress in [0, 100].
+model Project {
+  id              String        @id @default(cuid())
+  workspaceId     String
+  name            String
+  client          String?
+  ownerEmployeeId String?
+  status          ProjectStatus @default(ON_TRACK)
+  progress        Int           @default(0)
+  priority        Priority      @default(MEDIUM)
+  startDate       DateTime      @db.Date
+  dueDate         DateTime?     @db.Date
+  budget          Int?
+  description     String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  deletedAt       DateTime?
+
+  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner     Employee?       @relation("ProjectOwner", fields: [ownerEmployeeId], references: [id], onDelete: SetNull)
+  members   ProjectMember[]
+
+  @@index([workspaceId, status])
+  @@index([ownerEmployeeId])
+}
+
+/// Explicit join table so membership is queryable, indexed, and
+/// cascade-safe.
+model ProjectMember {
+  id            String   @id @default(cuid())
+  projectId     String
+  employeeId    String
+  roleInProject String   @default("member")
+  createdAt     DateTime @default(now())
+
+  project  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, employeeId])
+  @@index([employeeId])
+}
+
+model Channel {
+  id            String      @id @default(cuid())
+  workspaceId   String
+  name          String
+  type          ChannelType @default(PUBLIC)
+  description   String?
+  memberCount   Int         @default(0)
+  messageCount  Int         @default(0)
+  lastMessage   String?
+  lastMessageAt DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  deletedAt     DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
+}
+
+model Announcement {
+  id             String        @id @default(cuid())
+  workspaceId    String
+  title          String
+  category       String        @default("news")
+  audience       String        @default("all")
+  body           String
+  pinToTop       Boolean       @default(false)
+  status         PublishStatus @default(PUBLISHED)
+  authorId       String?
+  publishDate    DateTime      @default(now())
+  viewsCount     Int           @default(0)
+  reactionsCount Int           @default(0)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  deletedAt      DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, status])
+  @@index([publishDate])
+}
+
+// ══════════════════════════════════════════════════════════
+// Compliance, Audit & Activity
+// ══════════════════════════════════════════════════════════
+
+model CompliancePolicy {
+  id                  String       @id @default(cuid())
+  workspaceId         String
+  name                String
+  category            String
+  version             String       @default("1.0")
+  effectiveDate       DateTime     @db.Date
+  status              PolicyStatus @default(ACTIVE)
+  acknowledgedPercent Decimal      @default(0) @db.Decimal(5, 2)
+  ownerId             String?
+  body                String?
+  requireAck          Boolean      @default(true)
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+  deletedAt           DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, name, version])
+  @@index([workspaceId, status])
+}
+
+/// Append-only security audit trail. Actor is SetNull so log rows
+/// outlive the users they describe. No soft delete — never purged by
+/// application code.
+model AuditLog {
+  id          String      @id @default(cuid())
+  workspaceId String?
+  actorId     String?
+  actorName   String      @default("System")
+  action      String
+  resource    String
+  resourceId  String?
+  ipAddress   String?
+  userAgent   String?
+  severity    LogSeverity @default(INFO)
+  summary     String
+  metadata    Json        @default("{}")
+  timestamp   DateTime    @default(now())
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  actor     User?      @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, timestamp])
+  @@index([actorId])
+  @@index([resource, resourceId])
+  @@index([timestamp])
+}
+
+/// Append-only mutation feed for every entity (create, update,
+/// delete, archive, restore, status-change, approve, reject, …).
+model ActivityLog {
+  id          String   @id @default(cuid())
+  workspaceId String?
+  actorId     String?
+  actorName   String   @default("System")
+  action      String
+  entityType  String
+  entityId    String?
+  entityName  String?
+  /// JSON diff: { field: { old, new } }.
+  changes     Json     @default("{}")
+  ipAddress   String?
+  userAgent   String?
+  timestamp   DateTime @default(now())
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  actor     User?      @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, timestamp])
+  @@index([actorId])
+  @@index([entityType, entityId])
+  @@index([action])
+  @@index([timestamp])
+}
+
+// ══════════════════════════════════════════════════════════
+// Notifications & Settings
+// ══════════════════════════════════════════════════════════
+
+model Notification {
+  id        String               @id @default(cuid())
+  userId    String
+  title     String
+  body      String
+  category  NotificationCategory @default(SYSTEM)
+  icon      String?
+  isRead    Boolean              @default(false)
+  actionUrl String?
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+  deletedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+}
+
+/// Tenant-global key/value settings (feature toggles, appearance, …).
+model Setting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String
+  category    String   @default("general")
+  isSensitive Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([category])
+}
+
+// ══════════════════════════════════════════════════════════
+// Policy Engine
+// The rule layer the system evaluates on every leave request,
+// punch, overtime entry and payroll run. All policies share the
+// same shape: optional workspaceId (null = tenant-wide default,
+// workspace row overrides it), effective-dated validity window,
+// and an eligibility block (appliesToAll / employmentTypes /
+// minTenureMonths / departmentIds) resolved by the policy engine
+// most-specific-first.
+// ══════════════════════════════════════════════════════════
+
+/// How leave entitlement is granted over time.
+enum AccrualBasis {
+  /// accrualRate days credited each month (e.g. annual 2.08/mo).
+  MONTHLY
+  /// Full allocation credited at period start.
+  UPFRONT
+  /// No standing balance — granted case-by-case (unpaid leave).
+  ON_REQUEST
+  /// Fixed grant per qualifying event (bereavement, paternity).
+  PER_EVENT
+}
+
+/// Every movement on a leave balance — the balance table is a
+/// derived snapshot of this ledger.
+enum LeaveLedgerType {
+  ACCRUAL
+  CONSUMPTION
+  /// Reversal of a consumption (request cancelled/rejected late).
+  REVERSAL
+  CARRY_OVER
+  /// Overtime converted to paid time off per OvertimePolicy.
+  COMP_TIME_CREDIT
+  ENCASHMENT
+  /// Manual HR correction.
+  ADJUSTMENT
+  /// Carry-over or comp-time credit that lapsed.
+  EXPIRY
+}
+
+enum PayFrequency {
+  MONTHLY
+  SEMI_MONTHLY
+  BIWEEKLY
+  WEEKLY
+}
+
+/// The rule card behind each leave type: accrual, carryover,
+/// waiting period, documentation and concurrency limits.
+/// Partial unique index (see header) keeps one active policy per
+/// (leaveType, workspace) scope.
+model LeavePolicy {
+  id          String  @id @default(cuid())
+  /// Null = tenant-wide default; workspace row overrides it.
+  workspaceId String?
+  leaveTypeId String
+  name        String
+  description String?
+
+  // ─── Accrual ───
+  accrualBasis AccrualBasis @default(MONTHLY)
+  /// Days per month (MONTHLY), per period (UPFRONT) or per event
+  /// (PER_EVENT); null for ON_REQUEST.
+  accrualRate  Decimal?     @db.Decimal(6, 3)
+  /// Hard ceiling a balance may reach; null = uncapped.
+  maxBalance   Decimal?     @db.Decimal(6, 2)
+
+  // ─── Carryover ───
+  carryOverLimit        Decimal? @db.Decimal(6, 2)
+  /// Months after year-end before carried days expire; null = never.
+  carryOverExpiryMonths Int?
+
+  // ─── Entitlement rules ───
+  /// Percent of base salary paid while on this leave (100 = fully paid).
+  paidPercent               Decimal  @default(100) @db.Decimal(5, 2)
+  /// Tenure required before the leave becomes available
+  /// ("after 6 months", "after 5y tenure").
+  waitingPeriodMonths       Int      @default(0)
+  requiresApproval          Boolean  @default(true)
+  /// Request must be filed this many days ahead ("7+ days in advance").
+  advanceNoticeDays         Int?
+  /// Supporting document required from this many consecutive days
+  /// ("doctor's note for 3+ days").
+  documentRequiredAfterDays Int?
+  /// Cap per single request/event ("5 days per event").
+  maxDaysPerRequest         Decimal? @db.Decimal(6, 2)
+  /// Max employees simultaneously on this leave ("2 per quarter").
+  maxConcurrentOnLeave      Int?
+
+  // ─── Eligibility ───
+  appliesToAll    Boolean          @default(true)
+  employmentTypes EmploymentType[]
+  minTenureMonths Int              @default(0)
+  departmentIds   String[]
+  /// Extension point for custom audience rules the engine evaluates.
+  audience        Json             @default("{}")
+
+  // ─── Validity ───
+  isActive      Boolean   @default(true)
+  effectiveFrom DateTime  @default(now())
+  effectiveTo   DateTime?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  leaveType LeaveType  @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, isActive])
+  @@index([leaveTypeId])
+}
+
+/// Append-only movement log for leave balances. LeaveBalance is a
+/// derived snapshot; any dispute replays this ledger. Employee is
+/// Restrict — balance history is an accounting record.
+model LeaveLedgerEntry {
+  id             String          @id @default(cuid())
+  workspaceId    String
+  employeeId     String
+  leaveTypeId    String
+  entryType      LeaveLedgerType
+  /// Signed: accruals/credits positive, consumption/expiry negative.
+  days           Decimal         @db.Decimal(6, 2)
+  /// Balance year the entry posts to.
+  year           Int
+  /// Snapshot after applying this entry — fast audit reads.
+  balanceAfter   Decimal?        @db.Decimal(7, 2)
+  // ─── Source references (at most one is set) ───
+  leaveRequestId String?
+  encashmentId   String?
+  overtimeId     String?
+  note           String?
+  createdAt      DateTime        @default(now())
+
+  workspace    Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee     Employee         @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  leaveType    LeaveType        @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+  leaveRequest LeaveRequest?    @relation(fields: [leaveRequestId], references: [id], onDelete: SetNull)
+  encashment   LeaveEncashment? @relation(fields: [encashmentId], references: [id], onDelete: SetNull)
+  overtime     Overtime?        @relation(fields: [overtimeId], references: [id], onDelete: SetNull)
+
+  @@index([employeeId, leaveTypeId, year])
+  @@index([workspaceId, createdAt])
+  @@index([entryType])
+  @@index([leaveRequestId])
+}
+
+/// Rules the attendance engine applies when deriving daily summaries
+/// from punches: grace windows, day thresholds, geofencing, allowed
+/// sources and rounding.
+model AttendancePolicy {
+  id          String  @id @default(cuid())
+  /// Null = tenant-wide default; workspace row overrides it.
+  workspaceId String?
+  name        String
+  description String?
+
+  // ─── Day derivation ───
+  /// Minutes after shift start before a check-in counts as late.
+  graceLateMinutes       Int      @default(10)
+  /// Minutes before shift end a check-out counts as early leave.
+  graceEarlyLeaveMinutes Int      @default(10)
+  /// Hours that make a full day.
+  fullDayHours           Decimal  @default(8) @db.Decimal(4, 2)
+  /// Below this many hours the day is marked HALF_DAY.
+  halfDayUnderHours      Decimal  @default(4) @db.Decimal(4, 2)
+  /// Auto-close a dangling session after this many hours; null = never.
+  autoCheckoutAfterHours Decimal? @db.Decimal(4, 2)
+  /// Rounding of punch times, e.g. {"interval":15,"mode":"nearest"}.
+  roundingRules          Json     @default("{}")
+
+  // ─── Capture rules ───
+  allowedSources  AttendanceSource[]
+  requireGeofence Boolean            @default(false)
+  geofenceRadiusM Int?
+  /// Comma-separated weekend days, overrides TenantConfig.workingDays.
+  weekendDays     String             @default("sat,sun")
+
+  // ─── Eligibility ───
+  appliesToAll    Boolean          @default(true)
+  employmentTypes EmploymentType[]
+  minTenureMonths Int              @default(0)
+  departmentIds   String[]
+  audience        Json             @default("{}")
+
+  // ─── Validity ───
+  isActive      Boolean   @default(true)
+  effectiveFrom DateTime  @default(now())
+  effectiveTo   DateTime?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId, isActive])
+}
+
+/// The six overtime rule cards as one typed policy: thresholds,
+/// rate multipliers, auto-approval and comp-time conversion. The
+/// engine picks the most specific active policy for the employee.
+model OvertimePolicy {
+  id          String  @id @default(cuid())
+  /// Null = tenant-wide default; workspace row overrides it.
+  workspaceId String?
+  name        String
+  description String?
+
+  // ─── Thresholds ───
+  /// OT starts after this many hours in a day ("after 8 hours").
+  dailyThresholdHours  Decimal? @default(8) @db.Decimal(4, 2)
+  /// OT starts after this many hours in a week ("after 40 hours").
+  weeklyThresholdHours Decimal? @default(40) @db.Decimal(5, 2)
+
+  // ─── Rate multipliers (× base hourly rate) ───
+  baseMultiplier    Decimal  @default(1.5) @db.Decimal(4, 2)
+  /// Weekend hours rate regardless of weekly total ("2× base rate").
+  weekendMultiplier Decimal? @db.Decimal(4, 2)
+  /// Public-holiday hours rate, auto-detected from Holiday ("2.5×").
+  holidayMultiplier Decimal? @db.Decimal(4, 2)
+
+  // ─── Approval ───
+  requiresApproval    Boolean  @default(true)
+  /// Requests up to this many hours auto-approve when the employee
+  /// is under their weekly threshold ("up to 2 hours").
+  autoApproveMaxHours Decimal? @db.Decimal(4, 2)
+
+  // ─── Comp-time ("1.5 hours per OT hour, use within 90 days") ───
+  allowCompTime      Boolean  @default(false)
+  /// PTO hours credited per OT hour; credits post to the leave ledger.
+  compTimeRate       Decimal? @db.Decimal(4, 2)
+  compTimeExpiryDays Int?
+
+  // ─── Eligibility ───
+  appliesToAll    Boolean          @default(true)
+  employmentTypes EmploymentType[]
+  minTenureMonths Int              @default(0)
+  departmentIds   String[]
+  audience        Json             @default("{}")
+
+  // ─── Validity ───
+  isActive      Boolean   @default(true)
+  effectiveFrom DateTime  @default(now())
+  effectiveTo   DateTime?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId, isActive])
+}
+
+// ══════════════════════════════════════════════════════════
+// Compensation Structure & Tax
+// What the payroll engine actually reads to build a payslip:
+// SalaryStructure = the component template (Basic 60%, HRA 24%, …);
+// EmployeeCompensation = effective-dated base pay + structure per
+// employee, with optional per-employee component overrides.
+// ══════════════════════════════════════════════════════════
+
+/// A named compensation template assembling payroll components with
+/// their split (the Components tab: Basic 60%, HRA 24%, Transport
+/// fixed $220, …).
+model SalaryStructure {
+  id          String    @id @default(cuid())
+  /// Null = tenant-wide; workspace row overrides it.
+  workspaceId String?
+  name        String
+  description String?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  components    SalaryStructureComponent[]
+  compensations EmployeeCompensation[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId, isActive])
+}
+
+/// One component inside a structure, with the calc parameters that
+/// override the component's defaults. Restrict on component: in-use
+/// pay heads can only be deactivated.
+model SalaryStructureComponent {
+  id            String            @id @default(cuid())
+  structureId   String
+  componentId   String
+  /// Null = use the component's own calcType.
+  calcType      PayComponentCalc?
+  /// Fixed amount in cents (FIXED).
+  amount        Int?
+  /// Percent of base (PERCENT_OF_BASE), e.g. 40.00 = "40% of Basic".
+  percentOfBase Decimal?          @db.Decimal(7, 4)
+  formula       String?
+  sortOrder     Int               @default(0)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  structure SalaryStructure  @relation(fields: [structureId], references: [id], onDelete: Cascade)
+  component PayrollComponent @relation(fields: [componentId], references: [id], onDelete: Restrict)
+
+  @@unique([structureId, componentId])
+  @@index([componentId])
+}
+
+/// Effective-dated compensation record — THE input the payroll run
+/// reads per employee: base salary, frequency, currency, structure.
+/// Open row (effectiveTo IS NULL) is current; partial unique index
+/// (see header) allows only one open row per employee. Employee is
+/// Restrict — compensation history is a financial record.
+model EmployeeCompensation {
+  id            String       @id @default(cuid())
+  workspaceId   String
+  employeeId    String
+  structureId   String?
+  /// Base pay in cents per payFrequency period.
+  baseSalary    Int
+  payFrequency  PayFrequency @default(MONTHLY)
+  currencyId    String?
+  effectiveFrom DateTime     @db.Date
+  effectiveTo   DateTime?    @db.Date
+  reason        String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  workspace Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee  Employee         @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  structure SalaryStructure? @relation(fields: [structureId], references: [id], onDelete: SetNull)
+  currency  Currency?        @relation(fields: [currencyId], references: [id], onDelete: SetNull)
+
+  overrides EmployeeCompensationComponent[]
+
+  @@index([employeeId, effectiveFrom])
+  @@index([workspaceId])
+  @@index([structureId])
+}
+
+/// Per-employee override of one structure component (e.g. this
+/// employee's Transport is $300 instead of the template's $220).
+model EmployeeCompensationComponent {
+  id             String   @id @default(cuid())
+  compensationId String
+  componentId    String
+  amount         Int?
+  percentOfBase  Decimal? @db.Decimal(7, 4)
+  note           String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  compensation EmployeeCompensation @relation(fields: [compensationId], references: [id], onDelete: Cascade)
+  component    PayrollComponent     @relation(fields: [componentId], references: [id], onDelete: Restrict)
+
+  @@unique([compensationId, componentId])
+  @@index([componentId])
+}
+
+/// Progressive tax bracket table ("withholding per bracket &
+/// exemptions") — linked from PROGRESSIVE payroll components.
+model TaxScheme {
+  id            String    @id @default(cuid())
+  /// Null = tenant-wide; workspace row overrides it.
+  workspaceId   String?
+  name          String
+  description   String?
+  isActive      Boolean   @default(true)
+  effectiveFrom DateTime  @default(now())
+  effectiveTo   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  brackets   TaxBracket[]
+  components PayrollComponent[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId, isActive])
+}
+
+/// One tax slab. CHECK tax_bracket_range guards bounds; upperBound
+/// null = top bracket.
+model TaxBracket {
+  id          String   @id @default(cuid())
+  schemeId    String
+  /// Annualized taxable income lower bound in cents (inclusive).
+  lowerBound  Int
+  /// Exclusive upper bound in cents; null = open-ended top slab.
+  upperBound  Int?
+  /// Marginal rate applied within the bracket, e.g. 22.00.
+  ratePercent Decimal  @db.Decimal(5, 2)
+  /// Flat exemption/deduction applied before this bracket, in cents.
+  exemption   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  scheme TaxScheme @relation(fields: [schemeId], references: [id], onDelete: Cascade)
+
+  @@unique([schemeId, lowerBound])
+  @@index([schemeId])
+}
