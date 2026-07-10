@@ -24,6 +24,7 @@ router.post('/verify-token', authenticateToken, authController.verifyToken);
 
 router.get('/profile', authenticateToken, authController.getProfile);
 router.put('/profile', authenticateToken, authController.updateProfile);
+router.post('/switch-workspace', authenticateToken, authController.switchWorkspace);
 router.post('/change-password', authenticateToken, authLimiter as unknown as RequestHandler, validateChangePassword, authController.changePassword);
 router.post('/logout', authenticateToken, authController.logout);
 

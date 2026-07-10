@@ -101,14 +101,6 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         fields: [
           { name: "department", label: "Department", type: "select", options: DEPTS, required: true },
           { name: "role", label: "Job title", type: "text", placeholder: "Senior Engineer", required: true },
-          { name: "departmentId", label: "Department ID", type: "select", options: [
-            { label: "Engineering", value: "d1" },
-            { label: "Sales", value: "d2" },
-            { label: "Design", value: "d3" },
-            { label: "Operations", value: "d4" },
-            { label: "People", value: "d5" },
-            { label: "Finance", value: "d6" },
-          ]},
           { name: "positionId", label: "Position", type: "select", options: [
             { label: "VP Engineering", value: "p1" },
             { label: "Senior Engineer", value: "p2" },
@@ -126,7 +118,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
           { name: "employmentType", label: "Employment type", type: "select", options: [
             { label: "Full-time", value: "FULL_TIME" },
             { label: "Part-time", value: "PART_TIME" },
-            { label: "Contractor", value: "CONTRACTOR" },
+            { label: "Contractor", value: "CONTRACT" },
             { label: "Intern", value: "INTERN" },
           ], required: true, default: "FULL_TIME" },
           { name: "jobType", label: "Work mode", type: "select", options: [

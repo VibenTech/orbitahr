@@ -1,15 +1,19 @@
 import type { PrismaClient } from '@prisma/tenant-client';
-import { SUPER_ADMIN_ROLE_NAME } from '@orbitahr/shared-types';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { config } from '../config/server';
+import {
+  resolveEffectivePermissions,
+  type EffectivePermissions,
+} from '../utils/effectivePermissions';
 import type {
   AuthResponse,
   AuthUser,
   JWTPayload,
   LoginRequest,
   UserRole,
+  WorkspaceSummary,
 } from '../types';
 
 const REFRESH_TOKEN_BYTES = 48;
@@ -27,92 +31,106 @@ function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * 86_400_000);
 }
 
-/** Select fragment loading the user's roles + permissions + employee link. */
-const USER_AUTH_INCLUDE = {
-  employee: {
-    select: { id: true, firstName: true, lastName: true, departmentId: true, avatarUrl: true },
-  },
-  roleAssignments: {
-    select: {
-      role: {
-        select: {
-          id: true,
-          name: true,
-          isSystem: true,
-          permissions: { select: { module: true, action: true } },
-        },
-      },
-    },
-  },
-} as const;
-
-type UserWithAuth = {
-  id: string;
-  email: string;
-  name: string | null;
-  status: string;
-  avatarUrl: string | null;
-  positionId: string | null;
-  passwordHash?: string | null;
-  employee: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    departmentId: string | null;
-    avatarUrl: string | null;
-  } | null;
-  roleAssignments: Array<{
-    role: {
-      id: string;
-      name: string;
-      isSystem: boolean;
-      permissions: Array<{ module: string; action: string }>;
-    };
-  }>;
-};
-
 export function canonicalRole(roleName: string): UserRole {
   const n = roleName.toLowerCase();
-  if (n === SUPER_ADMIN_ROLE_NAME.toLowerCase() || n === 'admin') return 'ADMIN';
+  if (n === 'super admin' || n === 'admin') return 'ADMIN';
   if (n.includes('hr')) return 'HR';
   if (n.includes('manager') || n.includes('lead')) return 'MANAGER';
   if (n.includes('guest')) return 'GUEST';
   return 'EMPLOYEE';
 }
 
-export function isSuperAdminRole(role: { name: string; isSystem: boolean }): boolean {
-  return role.isSystem && role.name === SUPER_ADMIN_ROLE_NAME;
+/* ── Workspace context resolution ──────────────────────────────────────────
+   A User signs in to the tenant; the session is scoped to ONE workspace.
+   The active workspace is the user's default membership (isDefault) or the
+   first ACTIVE one. The Employee record is looked up per workspace. */
+
+const MEMBERSHIP_INCLUDE = {
+  where: { status: 'ACTIVE' as const, deletedAt: null, workspace: { deletedAt: null } },
+  select: {
+    isDefault: true,
+    workspace: { select: { id: true, name: true, slug: true } },
+  },
+} as const;
+
+interface MembershipRow {
+  isDefault: boolean;
+  workspace: { id: string; name: string; slug: string };
 }
 
-/** Deduped `${module}:${action}` permission strings across all assigned roles. */
-export function collectPermissions(user: Pick<UserWithAuth, 'roleAssignments'>): string[] {
-  const keys = new Set<string>();
-  for (const { role } of user.roleAssignments) {
-    for (const p of role.permissions) keys.add(`${p.module}:${p.action}`);
+function toWorkspaceSummaries(memberships: MembershipRow[]): WorkspaceSummary[] {
+  return memberships.map((m) => ({
+    id: m.workspace.id,
+    name: m.workspace.name,
+    slug: m.workspace.slug,
+    isDefault: m.isDefault,
+  }));
+}
+
+function pickActiveWorkspace(
+  memberships: MembershipRow[],
+  preferredWorkspaceId?: string,
+): MembershipRow | null {
+  if (preferredWorkspaceId) {
+    const preferred = memberships.find((m) => m.workspace.id === preferredWorkspaceId);
+    if (preferred) return preferred;
   }
-  return Array.from(keys);
+  return memberships.find((m) => m.isDefault) ?? memberships[0] ?? null;
 }
 
-function toAuthUser(user: UserWithAuth): AuthUser {
-  const primaryRole = user.roleAssignments[0]?.role;
-  const roleName = primaryRole?.name ?? '';
+interface AuthUserSource {
+  id: string;
+  email: string;
+  name: string | null;
+  avatarUrl: string | null;
+  status: string;
+  memberships: MembershipRow[];
+}
+
+interface EmployeeContext {
+  id: string;
+  firstName: string;
+  lastName: string;
+  departmentId: string | null;
+  positionId: string | null;
+  avatarUrl: string | null;
+}
+
+const EMPLOYEE_CONTEXT_SELECT = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  departmentId: true,
+  positionId: true,
+  avatarUrl: true,
+} as const;
+
+function toAuthUser(
+  user: AuthUserSource,
+  workspaceId: string | null,
+  employee: EmployeeContext | null,
+  resolved: EffectivePermissions,
+): AuthUser {
+  const roleName = resolved.primaryRole?.name ?? '';
   const [firstFromName, ...restName] = (user.name ?? '').trim().split(/\s+/);
   return {
     id: user.id,
     email: user.email,
     name: user.name,
-    firstName: user.employee?.firstName ?? firstFromName ?? '',
-    lastName: user.employee?.lastName ?? restName.join(' '),
-    role: primaryRole ? canonicalRole(roleName) : 'EMPLOYEE',
+    firstName: employee?.firstName ?? firstFromName ?? '',
+    lastName: employee?.lastName ?? restName.join(' '),
+    role: resolved.primaryRole ? canonicalRole(roleName) : 'EMPLOYEE',
     roleName,
-    roleId: primaryRole?.id ?? '',
-    isSuperAdmin: user.roleAssignments.some((a) => isSuperAdminRole(a.role)),
-    permissions: collectPermissions(user),
-    avatarUrl: user.avatarUrl ?? user.employee?.avatarUrl ?? null,
-    employeeId: user.employee?.id ?? null,
-    departmentId: user.employee?.departmentId ?? null,
-    positionId: user.positionId,
+    roleId: resolved.primaryRole?.id ?? '',
+    isSuperAdmin: resolved.isSuperAdmin,
+    permissions: resolved.permissions,
+    avatarUrl: user.avatarUrl ?? employee?.avatarUrl ?? null,
+    employeeId: employee?.id ?? null,
+    departmentId: employee?.departmentId ?? null,
+    positionId: employee?.positionId ?? null,
     status: user.status,
+    workspaceId,
+    workspaces: toWorkspaceSummaries(user.memberships),
   };
 }
 
@@ -153,6 +171,7 @@ export class AuthService {
     rawToken: string,
     db: PrismaClient,
     tenantSlug: string,
+    preferredWorkspaceId?: string,
   ): Promise<{ token: string; rawRefreshToken: string }> {
     const tokenHash = hashToken(rawToken);
     const stored = await db.session.findUnique({ where: { token: tokenHash } });
@@ -166,19 +185,27 @@ export class AuthService {
     const user = await db.user.findUnique({
       where: { id: stored.userId },
       select: {
-        id: true, email: true, name: true, status: true, avatarUrl: true, positionId: true,
-        ...USER_AUTH_INCLUDE,
+        id: true,
+        email: true,
+        status: true,
+        deletedAt: true,
+        memberships: MEMBERSHIP_INCLUDE,
       },
     });
 
-    if (!user) throw new Error('User not found');
-    if (user.status !== 'active') throw new Error('Account is deactivated');
+    if (!user || user.deletedAt) throw new Error('User not found');
+    if (user.status !== 'ACTIVE') throw new Error('Account is deactivated');
 
+    const active = pickActiveWorkspace(user.memberships, preferredWorkspaceId);
+    if (!active) throw new Error('No active workspace membership');
+
+    const resolved = await resolveEffectivePermissions(user.id, active.workspace.id, db);
     const newAccessToken = this.generateToken({
       userId: user.id,
       email: user.email,
-      roleId: user.roleAssignments[0]?.role.id ?? '',
+      roleId: resolved.primaryRole?.id ?? '',
       tenantSlug,
+      workspaceId: active.workspace.id,
     });
     const newRawRefresh = await this.createRefreshToken(user.id, db);
     return { token: newAccessToken, rawRefreshToken: newRawRefresh };
@@ -214,9 +241,14 @@ export class AuthService {
     const user = await db.user.findUnique({
       where: { email },
       select: {
-        id: true, email: true, name: true, status: true, avatarUrl: true,
-        positionId: true, passwordHash: true, deletedAt: true,
-        ...USER_AUTH_INCLUDE,
+        id: true,
+        email: true,
+        name: true,
+        status: true,
+        avatarUrl: true,
+        passwordHash: true,
+        deletedAt: true,
+        memberships: MEMBERSHIP_INCLUDE,
       },
     });
 
@@ -226,92 +258,182 @@ export class AuthService {
     if (!user || !valid || user.deletedAt) {
       throw new Error('Invalid email or password');
     }
-    if (user.status !== 'active') {
+    if (user.status !== 'ACTIVE') {
       throw new Error('Invalid email or password');
     }
 
-    const token = this.generateToken({
-      userId: user.id,
-      email: user.email,
-      roleId: user.roleAssignments[0]?.role.id ?? '',
-      tenantSlug,
-    });
+    const active = pickActiveWorkspace(user.memberships);
+    if (!active) throw new Error('No active workspace membership for this account');
+
+    const authResponse = await this.buildAuthResponse(user, active, tenantSlug, db);
     const rawRefreshToken = await this.createRefreshToken(user.id, db, meta);
 
     await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
 
-    return { authResponse: { user: toAuthUser(user), token }, rawRefreshToken };
+    return { authResponse, rawRefreshToken };
+  }
+
+  // ── Workspace switching ────────────────────────────────────────────────────
+
+  /** Re-scope the session to another workspace the user is a member of. */
+  async switchWorkspace(
+    userId: string,
+    workspaceId: string,
+    db: PrismaClient,
+    tenantSlug: string,
+  ): Promise<AuthResponse> {
+    const user = await db.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        status: true,
+        avatarUrl: true,
+        deletedAt: true,
+        memberships: MEMBERSHIP_INCLUDE,
+      },
+    });
+    if (!user || user.deletedAt || user.status !== 'ACTIVE') throw new Error('User not found');
+
+    const target = user.memberships.find((m) => m.workspace.id === workspaceId);
+    if (!target) throw new Error('You are not a member of this workspace');
+
+    return this.buildAuthResponse(user, target, tenantSlug, db);
+  }
+
+  private async buildAuthResponse(
+    user: AuthUserSource & { deletedAt?: Date | null },
+    active: MembershipRow,
+    tenantSlug: string,
+    db: PrismaClient,
+  ): Promise<AuthResponse> {
+    const [resolved, employee] = await Promise.all([
+      resolveEffectivePermissions(user.id, active.workspace.id, db),
+      db.employee.findFirst({
+        where: { userId: user.id, workspaceId: active.workspace.id, deletedAt: null },
+        select: EMPLOYEE_CONTEXT_SELECT,
+      }),
+    ]);
+
+    const token = this.generateToken({
+      userId: user.id,
+      email: user.email,
+      roleId: resolved.primaryRole?.id ?? '',
+      tenantSlug,
+      workspaceId: active.workspace.id,
+    });
+
+    return { user: toAuthUser(user, active.workspace.id, employee, resolved), token };
   }
 
   // ── Profile ────────────────────────────────────────────────────────────────
 
-  async getUserProfile(userId: string, db: PrismaClient) {
+  async getUserProfile(userId: string, workspaceId: string, db: PrismaClient) {
     const user = await db.user.findUnique({
       where: { id: userId },
       select: {
-        id: true, email: true, name: true, status: true, avatarUrl: true,
-        positionId: true, jobType: true, workingHours: true, lastLoginAt: true,
-        dateOfBirth: true, createdAt: true,
-        emergencyContactName: true, emergencyContactPhone: true, emergencyContactRelation: true,
-        position: { select: { id: true, name: true } },
-        employee: {
-          select: {
-            id: true, firstName: true, lastName: true, phone: true, address: true,
-            departmentId: true, jobTitle: true, employmentType: true, status: true,
-            startDate: true, location: true, avatarUrl: true,
-            department: { select: { id: true, name: true } },
-            manager: { select: { id: true, firstName: true, lastName: true, email: true } },
-          },
-        },
-        ...({
-          roleAssignments: USER_AUTH_INCLUDE.roleAssignments,
-        }),
+        id: true,
+        email: true,
+        name: true,
+        status: true,
+        avatarUrl: true,
+        lastLoginAt: true,
+        createdAt: true,
+        memberships: MEMBERSHIP_INCLUDE,
       },
     });
-
     if (!user) throw new Error('User not found');
-    const { employee, position, roleAssignments, ...rest } = user;
-    const authUser = toAuthUser({ ...user, employee: employee ?? null } as unknown as UserWithAuth);
+
+    const [resolved, employee] = await Promise.all([
+      resolveEffectivePermissions(userId, workspaceId, db),
+      db.employee.findFirst({
+        where: { userId, workspaceId, deletedAt: null },
+        select: {
+          ...EMPLOYEE_CONTEXT_SELECT,
+          phone: true,
+          address: true,
+          bio: true,
+          linkedinUrl: true,
+          githubUrl: true,
+          websiteUrl: true,
+          jobTitle: true,
+          employmentType: true,
+          workingHours: true,
+          status: true,
+          startDate: true,
+          location: true,
+          dateOfBirth: true,
+          emergencyContactName: true,
+          emergencyContactPhone: true,
+          emergencyContactRelation: true,
+          department: { select: { id: true, name: true } },
+          position: { select: { id: true, name: true } },
+          manager: { select: { id: true, firstName: true, lastName: true, email: true } },
+        },
+      }),
+    ]);
+
+    const authUser = toAuthUser(user, workspaceId, employee, resolved);
     return {
-      ...rest,
       ...authUser,
+      lastLoginAt: user.lastLoginAt,
+      createdAt: user.createdAt,
+      isActive: user.status === 'ACTIVE',
       hireDate: employee?.startDate ?? null,
       phone: employee?.phone ?? null,
       address: employee?.address ?? null,
-      isActive: user.status === 'active',
+      bio: employee?.bio ?? null,
+      linkedinUrl: employee?.linkedinUrl ?? null,
+      githubUrl: employee?.githubUrl ?? null,
+      websiteUrl: employee?.websiteUrl ?? null,
+      dateOfBirth: employee?.dateOfBirth ?? null,
+      emergencyContactName: employee?.emergencyContactName ?? null,
+      emergencyContactPhone: employee?.emergencyContactPhone ?? null,
+      emergencyContactRelation: employee?.emergencyContactRelation ?? null,
+      workingHours: employee?.workingHours ?? null,
+      location: employee?.location ?? null,
       department: employee?.department ?? null,
       manager: employee?.manager ?? null,
-      position: position ? { id: position.id, title: position.name } : null,
+      position: employee?.position ? { id: employee.position.id, title: employee.position.name } : null,
       employmentType: employee?.employmentType ?? null,
       jobTitle: employee?.jobTitle ?? null,
     };
   }
 
-  async updateUserProfile(userId: string, updateData: Record<string, unknown>, db: PrismaClient) {
-    const allowedUser = [
-      'name', 'avatarUrl', 'dateOfBirth',
+  async updateUserProfile(
+    userId: string,
+    workspaceId: string,
+    updateData: Record<string, unknown>,
+    db: PrismaClient,
+  ) {
+    // Identity fields live on User; everything HR-shaped lives on the
+    // workspace-scoped Employee record.
+    const allowedUser = ['name', 'avatarUrl'];
+    const allowedEmployee = [
+      'phone', 'address', 'bio', 'linkedinUrl', 'githubUrl', 'websiteUrl',
+      'dateOfBirth',
       'emergencyContactName', 'emergencyContactPhone', 'emergencyContactRelation',
       'bankAccountNumber', 'bankName', 'bankBranchCode',
     ];
-    const allowedEmployee = ['phone', 'address', 'bio', 'linkedinUrl', 'githubUrl', 'websiteUrl'];
 
     const userData = Object.fromEntries(
       Object.entries(updateData).filter(([k]) => allowedUser.includes(k)),
     );
-    if (typeof userData.dateOfBirth === 'string') {
-      userData.dateOfBirth = new Date(userData.dateOfBirth);
-    }
     const employeeData = Object.fromEntries(
       Object.entries(updateData).filter(([k]) => allowedEmployee.includes(k)),
     );
+    if (typeof employeeData.dateOfBirth === 'string') {
+      employeeData.dateOfBirth = new Date(employeeData.dateOfBirth);
+    }
 
     if (Object.keys(userData).length > 0) {
       await db.user.update({ where: { id: userId }, data: userData });
     }
     if (Object.keys(employeeData).length > 0) {
-      await db.employee.updateMany({ where: { userId }, data: employeeData });
+      await db.employee.updateMany({ where: { userId, workspaceId }, data: employeeData });
     }
-    return this.getUserProfile(userId, db);
+    return this.getUserProfile(userId, workspaceId, db);
   }
 
   async changePassword(userId: string, currentPassword: string, newPassword: string, db: PrismaClient) {
@@ -331,13 +453,13 @@ export class AuthService {
     return { message: 'Password updated successfully' };
   }
 
-  async verifyToken(token: string, db: PrismaClient): Promise<Omit<JWTPayload, 'permissions'>> {
+  async verifyToken(token: string, db: PrismaClient): Promise<JWTPayload> {
     const decoded = jwt.verify(token, config.jwtSecret) as JWTPayload;
     const user = await db.user.findUnique({
       where: { id: decoded.userId },
       select: { status: true, deletedAt: true },
     });
-    if (!user || user.status !== 'active' || user.deletedAt) {
+    if (!user || user.status !== 'ACTIVE' || user.deletedAt) {
       throw new Error('Invalid or inactive user');
     }
     return decoded;

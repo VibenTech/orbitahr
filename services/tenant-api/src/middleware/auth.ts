@@ -2,7 +2,8 @@ import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { config } from '../config/server';
 import type { JWTPayload } from '../types';
-import { canonicalRole, collectPermissions, isSuperAdminRole } from '../services/authService';
+import { canonicalRole } from '../services/authService';
+import { resolveEffectivePermissions } from '../utils/effectivePermissions';
 import { getDb } from '../utils/getDb';
 
 // Extend Express Request to carry permissions
@@ -20,6 +21,7 @@ function isJwtPayloadShape(raw: unknown): raw is JWTPayload {
   if (typeof o.userId !== 'string' || o.userId.trim() === '') return false;
   if (typeof o.email !== 'string' || o.email.trim() === '') return false;
   if (typeof o.tenantSlug !== 'string' || o.tenantSlug.trim() === '') return false;
+  if (typeof o.workspaceId !== 'string' || o.workspaceId.trim() === '') return false;
   return true;
 }
 
@@ -57,8 +59,9 @@ export const authenticateToken = async (
       return;
     }
 
-    // Verify user still exists and is active; load roles + permissions in one query.
-    // Permissions are never trusted from the JWT.
+    // Verify the user still exists, is active, and still holds an ACTIVE
+    // membership in the token's workspace. Permissions are never trusted
+    // from the JWT — resolved per request (cache-backed).
     const db = getDb(req);
     const user = await db.user.findUnique({
       where: { id: decoded.userId },
@@ -67,44 +70,48 @@ export const authenticateToken = async (
         email: true,
         status: true,
         deletedAt: true,
-        employee: { select: { id: true, departmentId: true } },
-        roleAssignments: {
-          select: {
-            role: {
-              select: {
-                id: true,
-                name: true,
-                isSystem: true,
-                permissions: { select: { module: true, action: true } },
-              },
-            },
+        memberships: {
+          where: {
+            workspaceId: decoded.workspaceId,
+            status: 'ACTIVE',
+            deletedAt: null,
+            workspace: { deletedAt: null },
           },
+          select: { id: true },
+        },
+        employees: {
+          where: { workspaceId: decoded.workspaceId, deletedAt: null },
+          select: { id: true, departmentId: true },
         },
       },
     });
 
-    if (!user || user.status !== 'active' || user.deletedAt) {
+    if (!user || user.status !== 'ACTIVE' || user.deletedAt) {
       res.status(401).json({ success: false, message: 'Invalid or inactive user' });
       return;
     }
+    if (user.memberships.length === 0) {
+      res.status(403).json({ success: false, message: 'Workspace access revoked' });
+      return;
+    }
 
-    const permissions = collectPermissions(user);
-    const primaryRole = user.roleAssignments[0]?.role;
-    const isSuperAdmin = user.roleAssignments.some((a) => isSuperAdminRole(a.role));
+    const resolved = await resolveEffectivePermissions(user.id, decoded.workspaceId, db);
+    const employee = user.employees[0] ?? null;
 
     req.user = {
       userId: user.id,
       email: user.email,
-      role: primaryRole ? canonicalRole(primaryRole.name) : 'EMPLOYEE',
-      roleName: primaryRole?.name ?? '',
-      roleId: primaryRole?.id ?? '',
-      employeeId: user.employee?.id ?? null,
-      departmentId: user.employee?.departmentId ?? null,
-      permissions,
+      role: resolved.primaryRole ? canonicalRole(resolved.primaryRole.name) : 'EMPLOYEE',
+      roleName: resolved.primaryRole?.name ?? '',
+      roleId: resolved.primaryRole?.id ?? '',
+      employeeId: employee?.id ?? null,
+      departmentId: employee?.departmentId ?? null,
+      workspaceId: decoded.workspaceId,
+      permissions: resolved.permissions,
       tenantSlug: decoded.tenantSlug,
-      isSuperAdmin,
+      isSuperAdmin: resolved.isSuperAdmin,
     };
-    req.userPermissions = permissions;
+    req.userPermissions = resolved.permissions;
 
     next();
   } catch (error) {

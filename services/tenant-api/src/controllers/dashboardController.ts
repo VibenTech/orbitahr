@@ -13,7 +13,10 @@ export class DashboardController {
       // Recent-activity feed exposes audit entries — only for users who can see audit logs.
       const includeActivity =
         user.isSuperAdmin === true || user.permissions.includes('audit-logs:view');
-      const data = await dashboardService.getSummary({ includeActivity }, getDb(req));
+      const data = await dashboardService.getSummary(
+        { includeActivity, workspaceId: user.workspaceId! },
+        getDb(req),
+      );
       res.json({ success: true, data });
     } catch (error) {
       logApiError(req, 'dashboard.summary', error);

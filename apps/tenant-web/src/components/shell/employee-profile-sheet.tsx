@@ -53,9 +53,9 @@ export type EmployeeProfile = {
   avatarUrl?: string | null;
   phone?: string | null;
   bio?: string | null;
-  linkedin?: string;
-  github?: string;
-  website?: string;
+  linkedinUrl?: string | null;
+  githubUrl?: string | null;
+  websiteUrl?: string | null;
 };
 
 const STATUS_TONE: Record<string, "success" | "warning" | "destructive" | "info" | "secondary"> = {
@@ -190,18 +190,18 @@ export function EmployeeProfileSheet() {
 
                 {/* Social links */}
                 <div className="mt-6 flex items-center gap-2">
-                  {profile.linkedin && (
-                    <Button variant="outline" size="icon-sm" onClick={() => toast("Opening LinkedIn")}>
+                  {profile.linkedinUrl && (
+                    <Button variant="outline" size="icon-sm" onClick={() => window.open(profile.linkedinUrl!, "_blank", "noopener,noreferrer")}>
                       <Linkedin className="h-4 w-4" />
                     </Button>
                   )}
-                  {profile.github && (
-                    <Button variant="outline" size="icon-sm" onClick={() => toast("Opening GitHub")}>
+                  {profile.githubUrl && (
+                    <Button variant="outline" size="icon-sm" onClick={() => window.open(profile.githubUrl!, "_blank", "noopener,noreferrer")}>
                       <Github className="h-4 w-4" />
                     </Button>
                   )}
-                  {profile.website && (
-                    <Button variant="outline" size="icon-sm" onClick={() => toast("Opening website")}>
+                  {profile.websiteUrl && (
+                    <Button variant="outline" size="icon-sm" onClick={() => window.open(profile.websiteUrl!, "_blank", "noopener,noreferrer")}>
                       <Globe className="h-4 w-4" />
                     </Button>
                   )}

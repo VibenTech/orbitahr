@@ -9,9 +9,9 @@ import { publicServerErrorMessage } from '../utils/publicError';
 
 async function viewerFor(req: Request, action: string): Promise<EmployeeViewer> {
   const user = req.user!;
-  if (user.isSuperAdmin) return { employeeId: user.employeeId ?? null, scope: 'all' };
-  const scope = await resolveWidestScope(user.userId, 'employee', action, getDb(req));
-  return { employeeId: user.employeeId ?? null, scope: scope ?? 'own' };
+  if (user.isSuperAdmin) return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: 'all' };
+  const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'employee', action, getDb(req));
+  return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: scope ?? 'own' };
 }
 
 function firstString(v: unknown): string | undefined {
@@ -22,7 +22,8 @@ function firstString(v: unknown): string | undefined {
 
 /**
  * Write guard: own-scope holders may only touch their own record; team-scope
- * holders their own record + direct reports; only all-scope may touch anyone.
+ * holders their own record + direct reports; department-scope holders their
+ * own record + their department; only all-scope may touch anyone.
  * `targetId` is undefined for create/bulk, which therefore require the given
  * minimum scope outright.
  */
@@ -34,23 +35,24 @@ async function assertWriteScope(
 ): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
   const user = req.user!;
   if (user.isSuperAdmin) return { ok: true };
-  const scope = await resolveWidestScope(user.userId, 'employee', action, getDb(req));
+  const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'employee', action, getDb(req));
   if (!scope) return { ok: false, status: 403, message: 'Insufficient permissions' };
   if (scope === 'all') return { ok: true };
 
   if (!targetId) {
     // create / bulk — no specific target to compare against
-    if (scope === 'team' && minScopeForNewRecords === 'team') return { ok: true };
+    if ((scope === 'team' || scope === 'department') && minScopeForNewRecords === 'team') return { ok: true };
     return { ok: false, status: 403, message: 'Insufficient permissions' };
   }
 
   if (targetId === user.employeeId) return { ok: true };
-  if (scope === 'team') {
-    const target = await getDb(req).employee.findUnique({
-      where: { id: targetId },
-      select: { managerId: true },
+  if (scope === 'team' || scope === 'department') {
+    const target = await getDb(req).employee.findFirst({
+      where: { id: targetId, workspaceId: user.workspaceId! },
+      select: { managerId: true, departmentId: true },
     });
-    if (target?.managerId === user.employeeId) return { ok: true };
+    if (scope === 'team' && target?.managerId === user.employeeId) return { ok: true };
+    if (scope === 'department' && target?.departmentId && target.departmentId === user.departmentId) return { ok: true };
   }
   return { ok: false, status: 403, message: 'Access denied: employee out of scope' };
 }
@@ -67,8 +69,10 @@ export class EmployeeController {
           departmentId: firstString(req.query.departmentId),
           department: firstString(req.query.department),
           employmentType: firstString(req.query.employmentType),
+          managerId: firstString(req.query.managerId),
         },
         viewer,
+        req.user!.workspaceId!,
         getDb(req),
       );
       res.json({ success: true, data: rows });
@@ -82,7 +86,7 @@ export class EmployeeController {
   async getById(req: Request, res: Response): Promise<void> {
     try {
       const viewer = await viewerFor(req, 'view');
-      const row = await employeeService.getById(req.params.id as string, viewer, getDb(req));
+      const row = await employeeService.getById(req.params.id as string, viewer, req.user!.workspaceId!, getDb(req));
       if (!row) {
         res.status(404).json(errorResponse('Employee not found'));
         return;
@@ -112,18 +116,32 @@ export class EmployeeController {
           phone: body.phone,
           departmentId: body.departmentId,
           department: body.department,
+          positionId: body.positionId,
           employmentType: body.employmentType,
           status: body.status,
+          workingHours: body.workingHours !== undefined ? Number(body.workingHours) : undefined,
           location: body.location ?? (body.city && body.country ? `${body.city}, ${body.country}` : undefined),
           address: body.address,
           bio: body.bio,
-          managerId: body.managerId,
+          managerId: body.managerId ?? body.manager,
           startDate: body.startDate ?? body.hireDate,
-          birthday: body.birthday ?? body.dateOfBirth,
+          dateOfBirth: body.dateOfBirth ?? body.birthday,
+          endDate: body.endDate,
           salary: body.salary !== undefined ? Number(body.salary) : undefined,
+          currencyId: body.currencyId,
           currency: body.currency,
+          bankAccountNumber: body.bankAccountNumber,
+          bankName: body.bankName,
+          bankBranchCode: body.bankBranchCode,
           avatarUrl: body.avatarUrl,
+          linkedinUrl: body.linkedinUrl ?? body.linkedin,
+          githubUrl: body.githubUrl ?? body.github,
+          websiteUrl: body.websiteUrl ?? body.website,
+          emergencyContactName: body.emergencyContactName,
+          emergencyContactPhone: body.emergencyContactPhone,
+          emergencyContactRelation: body.emergencyContactRelation,
         },
+        req.user!.workspaceId!,
         getDb(req),
       );
       auditService
@@ -144,7 +162,7 @@ export class EmployeeController {
         res.status(guard.status).json(errorResponse(guard.message));
         return;
       }
-      const row = await employeeService.update(id, req.body ?? {}, getDb(req));
+      const row = await employeeService.update(id, req.body ?? {}, req.user!.workspaceId!, getDb(req));
       auditService
         .log(getDb(req), auditService.fromReq(req), 'Update', 'Employee', id, `Updated employee ${row.name}`)
         .catch(() => null);
@@ -164,7 +182,7 @@ export class EmployeeController {
         res.status(guard.status).json(errorResponse(guard.message));
         return;
       }
-      await employeeService.softDelete(id, getDb(req));
+      await employeeService.softDelete(id, req.user!.workspaceId!, getDb(req));
       auditService
         .log(getDb(req), auditService.fromReq(req), 'Delete', 'Employee', id, 'Deleted employee')
         .catch(() => null);
@@ -183,7 +201,7 @@ export class EmployeeController {
         res.status(guard.status).json(errorResponse(guard.message));
         return;
       }
-      const row = await employeeService.duplicate(req.params.id as string, getDb(req));
+      const row = await employeeService.duplicate(req.params.id as string, req.user!.workspaceId!, getDb(req));
       res.status(201).json({ success: true, message: 'Employee duplicated', data: row });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to duplicate employee';
@@ -209,7 +227,7 @@ export class EmployeeController {
         res.status(400).json(errorResponse('action must be delete, archive or restore'));
         return;
       }
-      const count = await employeeService.bulkAction(ids, action, getDb(req));
+      const count = await employeeService.bulkAction(ids, action, req.user!.workspaceId!, getDb(req));
       auditService
         .log(getDb(req), auditService.fromReq(req), action === 'restore' ? 'Restore' : 'Delete', 'Employee', undefined, `Bulk ${action}: ${count} employees`)
         .catch(() => null);

@@ -1,19 +1,57 @@
-import type { Prisma, PrismaClient } from '@prisma/tenant-client';
-import { getOrganizationId } from './auditService';
+import type { Prisma, PrismaClient, EmployeeStatus, EmploymentType } from '@prisma/tenant-client';
 import type { PermissionScope } from '../utils/permissionScope';
 
 /* ────────────────────────────────────────────────────────────────────
-   Employee service — new tenant schema (Employee model).
+   Employee service — enterprise (workspace-scoped) schema.
    List rows are flattened to the shape the tenant-web data table reads.
+   All queries are additionally scoped to workspaceId — that is the
+   tenant-internal isolation boundary in the multi-workspace schema.
 ──────────────────────────────────────────────────────────────────── */
 
 const EMPLOYEE_INCLUDE = {
   department: { select: { id: true, name: true } },
+  position: { select: { id: true, name: true } },
+  currency: { select: { id: true, code: true, symbol: true } },
   manager: { select: { id: true, firstName: true, lastName: true } },
-  user: { select: { id: true, email: true, status: true, dateOfBirth: true } },
+  user: { select: { id: true, email: true, status: true } },
 } satisfies Prisma.EmployeeInclude;
 
 type EmployeeWithRelations = Prisma.EmployeeGetPayload<{ include: typeof EMPLOYEE_INCLUDE }>;
+
+/** DB enum → UI token (matches the tenant-web STATUS_TONE/STATUS_LABEL keys). */
+const STATUS_TO_ROW: Record<EmployeeStatus, string> = {
+  ACTIVE: 'active',
+  ON_LEAVE: 'on-leave',
+  NOTICE: 'notice',
+  OFFBOARDING: 'offboarding',
+  TERMINATED: 'terminated',
+};
+const ROW_TO_STATUS: Record<string, EmployeeStatus> = {
+  active: 'ACTIVE',
+  'on-leave': 'ON_LEAVE',
+  on_leave: 'ON_LEAVE',
+  notice: 'NOTICE',
+  offboarding: 'OFFBOARDING',
+  terminated: 'TERMINATED',
+};
+
+function normalizeStatus(input: unknown): EmployeeStatus {
+  if (typeof input !== 'string' || !input.trim()) return 'ACTIVE';
+  const upper = input.trim().toUpperCase().replace(/-/g, '_');
+  if (['ACTIVE', 'ON_LEAVE', 'NOTICE', 'OFFBOARDING', 'TERMINATED'].includes(upper)) {
+    return upper as EmployeeStatus;
+  }
+  return ROW_TO_STATUS[input.trim().toLowerCase()] ?? 'ACTIVE';
+}
+
+function normalizeEmploymentType(input: unknown): EmploymentType {
+  if (typeof input !== 'string' || !input.trim()) return 'FULL_TIME';
+  const upper = input.trim().toUpperCase().replace(/-/g, '_');
+  if (['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERN'].includes(upper)) {
+    return upper as EmploymentType;
+  }
+  return 'FULL_TIME';
+}
 
 export interface EmployeeRow {
   id: string;
@@ -24,14 +62,17 @@ export interface EmployeeRow {
   email: string;
   phone: string | null;
   avatarUrl: string | null;
-  /** department display name (denormalized) */
+  /** department display name (resolved from the relation) */
   department: string;
   departmentId: string | null;
+  position: string | null;
+  positionId: string | null;
   /** job title (frontend column key is `role`) */
   role: string;
   jobTitle: string;
-  employmentType: string;
+  employmentType: EmploymentType;
   status: string;
+  workingHours: number;
   location: string | null;
   manager: string | null;
   managerId: string | null;
@@ -42,12 +83,20 @@ export interface EmployeeRow {
   /** annual salary in major currency units */
   salary: number | null;
   currency: string;
+  currencyId: string | null;
+  bankAccountNumber: string | null;
+  bankName: string | null;
+  bankBranchCode: string | null;
   bio: string | null;
   linkedinUrl: string | null;
   githubUrl: string | null;
   websiteUrl: string | null;
   address: string | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  emergencyContactRelation: string | null;
   userId: string | null;
+  membershipId: string | null;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -63,27 +112,38 @@ export function toEmployeeRow(e: EmployeeWithRelations): EmployeeRow {
     email: e.email,
     phone: e.phone,
     avatarUrl: e.avatarUrl,
-    department: e.department?.name ?? e.departmentName,
+    department: e.department?.name ?? 'Unassigned',
     departmentId: e.departmentId,
+    position: e.position?.name ?? null,
+    positionId: e.positionId,
     role: e.jobTitle,
     jobTitle: e.jobTitle,
     employmentType: e.employmentType,
-    status: e.status,
+    status: STATUS_TO_ROW[e.status],
+    workingHours: e.workingHours,
     location: e.location,
     manager: e.manager ? `${e.manager.firstName} ${e.manager.lastName}`.trim() : null,
     managerId: e.managerId,
     startDate: e.startDate.toISOString(),
     hireDate: e.startDate.toISOString(),
     endDate: e.endDate?.toISOString() ?? null,
-    birthday: e.birthday ?? e.user?.dateOfBirth?.toISOString() ?? null,
+    birthday: e.dateOfBirth?.toISOString() ?? null,
     salary: e.salary !== null ? Math.round(e.salary / 100) : null,
-    currency: e.currency,
+    currency: e.currency?.code ?? 'USD',
+    currencyId: e.currencyId,
+    bankAccountNumber: e.bankAccountNumber,
+    bankName: e.bankName,
+    bankBranchCode: e.bankBranchCode,
     bio: e.bio,
     linkedinUrl: e.linkedinUrl,
     githubUrl: e.githubUrl,
     websiteUrl: e.websiteUrl,
     address: e.address,
+    emergencyContactName: e.emergencyContactName,
+    emergencyContactPhone: e.emergencyContactPhone,
+    emergencyContactRelation: e.emergencyContactRelation,
     userId: e.userId,
+    membershipId: e.membershipId,
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),
     deletedAt: e.deletedAt?.toISOString() ?? null,
@@ -96,10 +156,13 @@ export interface EmployeeListFilters {
   departmentId?: string;
   department?: string;
   employmentType?: string;
+  /** direct reports of the given employee — powers the "My Team" view */
+  managerId?: string;
 }
 
 export interface EmployeeViewer {
   employeeId: string | null;
+  departmentId: string | null;
   scope: PermissionScope;
 }
 
@@ -112,29 +175,52 @@ export interface CreateEmployeeInput {
   departmentId?: string;
   /** department display name — resolved to departmentId when no id given */
   department?: string;
+  positionId?: string;
   employmentType?: string;
   status?: string;
+  workingHours?: number;
   location?: string;
   address?: string;
   bio?: string;
   managerId?: string;
   startDate?: string;
-  birthday?: string;
+  dateOfBirth?: string;
+  endDate?: string;
   /** annual salary in major currency units */
   salary?: number;
+  currencyId?: string;
+  /** currency code (e.g. "USD") — resolved to currencyId when no id given */
   currency?: string;
+  bankAccountNumber?: string;
+  bankName?: string;
+  bankBranchCode?: string;
   avatarUrl?: string;
+  linkedinUrl?: string;
+  githubUrl?: string;
+  websiteUrl?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  emergencyContactRelation?: string;
+  userId?: string;
+  membershipId?: string;
 }
 
 const UPDATABLE_FIELDS = [
-  'firstName', 'lastName', 'email', 'phone', 'jobTitle', 'employmentType',
-  'status', 'location', 'address', 'bio', 'linkedinUrl', 'githubUrl',
-  'websiteUrl', 'birthday', 'currency', 'avatarUrl', 'employeeNumber',
+  'firstName', 'lastName', 'email', 'phone', 'jobTitle', 'workingHours',
+  'location', 'address', 'bio', 'linkedinUrl', 'githubUrl',
+  'websiteUrl', 'avatarUrl', 'employeeNumber', 'bankAccountNumber',
+  'bankName', 'bankBranchCode', 'emergencyContactName',
+  'emergencyContactPhone', 'emergencyContactRelation',
 ] as const;
 
 export class EmployeeService {
-  async list(filters: EmployeeListFilters, viewer: EmployeeViewer, db: PrismaClient): Promise<EmployeeRow[]> {
-    const where: Prisma.EmployeeWhereInput = { deletedAt: null };
+  async list(
+    filters: EmployeeListFilters,
+    viewer: EmployeeViewer,
+    workspaceId: string,
+    db: PrismaClient,
+  ): Promise<EmployeeRow[]> {
+    const where: Prisma.EmployeeWhereInput = { workspaceId, deletedAt: null };
 
     if (viewer.scope === 'own') {
       where.id = viewer.employeeId ?? '__none__';
@@ -144,13 +230,20 @@ export class EmployeeService {
         { id: viewer.employeeId ?? '__none__' },
         { managerId: viewer.employeeId ?? '__none__' },
       ];
+    } else if (viewer.scope === 'department') {
+      where.OR = [
+        { id: viewer.employeeId ?? '__none__' },
+        { departmentId: viewer.departmentId ?? '__none__' },
+      ];
     }
 
-    if (filters.status) where.status = filters.status;
-    if (filters.employmentType) where.employmentType = filters.employmentType;
-    if (filters.departmentId) where.departmentId = filters.departmentId;
-    else if (filters.department) {
-      where.departmentName = { in: filters.department.split(','), mode: 'insensitive' };
+    if (filters.status) where.status = normalizeStatus(filters.status);
+    if (filters.employmentType) where.employmentType = normalizeEmploymentType(filters.employmentType);
+    if (filters.managerId) where.managerId = filters.managerId;
+    if (filters.departmentId) {
+      where.departmentId = filters.departmentId;
+    } else if (filters.department) {
+      where.department = { is: { name: { in: filters.department.split(','), mode: 'insensitive' } } };
     }
     if (filters.search?.trim()) {
       const q = filters.search.trim();
@@ -160,7 +253,7 @@ export class EmployeeService {
           { lastName: { contains: q, mode: 'insensitive' } },
           { email: { contains: q, mode: 'insensitive' } },
           { jobTitle: { contains: q, mode: 'insensitive' } },
-          { departmentName: { contains: q, mode: 'insensitive' } },
+          { department: { is: { name: { contains: q, mode: 'insensitive' } } } },
         ],
       }];
     }
@@ -174,93 +267,163 @@ export class EmployeeService {
     return employees.map(toEmployeeRow);
   }
 
-  async getById(id: string, viewer: EmployeeViewer, db: PrismaClient): Promise<EmployeeRow | null> {
+  async getById(
+    id: string,
+    viewer: EmployeeViewer,
+    workspaceId: string,
+    db: PrismaClient,
+  ): Promise<EmployeeRow | null> {
     const e = await db.employee.findFirst({
-      where: { id, deletedAt: null },
+      where: { id, workspaceId, deletedAt: null },
       include: EMPLOYEE_INCLUDE,
     });
     if (!e) return null;
     if (viewer.scope === 'own' && e.id !== viewer.employeeId) return null;
     if (viewer.scope === 'team' && e.id !== viewer.employeeId && e.managerId !== viewer.employeeId) return null;
+    if (
+      viewer.scope === 'department' &&
+      e.id !== viewer.employeeId &&
+      (!viewer.departmentId || e.departmentId !== viewer.departmentId)
+    ) {
+      return null;
+    }
     return toEmployeeRow(e);
   }
 
   private async resolveDepartment(
+    workspaceId: string,
     input: { departmentId?: string; department?: string },
     db: PrismaClient,
-  ): Promise<{ departmentId: string | null; departmentName: string }> {
+  ): Promise<string | null> {
     if (input.departmentId) {
       const dept = await db.department.findFirst({
-        where: { id: input.departmentId, deletedAt: null },
-        select: { id: true, name: true },
+        where: { id: input.departmentId, workspaceId, deletedAt: null },
+        select: { id: true },
       });
-      if (dept) return { departmentId: dept.id, departmentName: dept.name };
+      if (dept) return dept.id;
     }
     if (input.department) {
       const dept = await db.department.findFirst({
-        where: { name: { equals: input.department, mode: 'insensitive' }, deletedAt: null },
-        select: { id: true, name: true },
+        where: { name: { equals: input.department, mode: 'insensitive' }, workspaceId, deletedAt: null },
+        select: { id: true },
       });
-      if (dept) return { departmentId: dept.id, departmentName: dept.name };
-      return { departmentId: null, departmentName: input.department };
+      if (dept) return dept.id;
     }
-    return { departmentId: null, departmentName: 'General' };
+    return null;
   }
 
-  private async nextEmployeeNumber(db: PrismaClient): Promise<string> {
-    const count = await db.employee.count();
+  private async resolvePosition(positionId: string | undefined, db: PrismaClient): Promise<string | null> {
+    if (!positionId) return null;
+    const position = await db.position.findFirst({ where: { id: positionId, deletedAt: null }, select: { id: true } });
+    return position?.id ?? null;
+  }
+
+  private async resolveCurrency(
+    input: { currencyId?: string; currency?: string },
+    db: PrismaClient,
+  ): Promise<string | null> {
+    if (input.currencyId) {
+      const currency = await db.currency.findFirst({ where: { id: input.currencyId, deletedAt: null }, select: { id: true } });
+      if (currency) return currency.id;
+    }
+    if (input.currency) {
+      const currency = await db.currency.findFirst({
+        where: { code: { equals: input.currency, mode: 'insensitive' }, deletedAt: null },
+        select: { id: true },
+      });
+      if (currency) return currency.id;
+    }
+    return null;
+  }
+
+  /** Resolves a manager id to a real, in-workspace employee — returns null (silently) when invalid. */
+  private async resolveManager(
+    workspaceId: string,
+    managerId: string | undefined,
+    db: PrismaClient,
+  ): Promise<string | null> {
+    if (!managerId) return null;
+    const manager = await db.employee.findFirst({
+      where: { id: managerId, workspaceId, deletedAt: null },
+      select: { id: true },
+    });
+    return manager?.id ?? null;
+  }
+
+  private async nextEmployeeNumber(workspaceId: string, db: PrismaClient): Promise<string> {
+    const count = await db.employee.count({ where: { workspaceId } });
     return `EMP-${String(count + 1).padStart(3, '0')}`;
   }
 
-  async create(input: CreateEmployeeInput, db: PrismaClient): Promise<EmployeeRow> {
+  async create(input: CreateEmployeeInput, workspaceId: string, db: PrismaClient): Promise<EmployeeRow> {
     if (!input.firstName?.trim() || !input.lastName?.trim()) throw new Error('First and last name are required');
     if (!input.email?.trim()) throw new Error('Email is required');
     if (!input.jobTitle?.trim()) throw new Error('Job title is required');
 
     const existing = await db.employee.findFirst({
-      where: { email: { equals: input.email.trim(), mode: 'insensitive' }, deletedAt: null },
+      where: { workspaceId, email: { equals: input.email.trim(), mode: 'insensitive' }, deletedAt: null },
       select: { id: true },
     });
     if (existing) throw new Error('An employee with this email already exists');
 
-    if (input.managerId) {
-      const manager = await db.employee.findFirst({ where: { id: input.managerId, deletedAt: null }, select: { id: true } });
-      if (!manager) throw new Error('Manager not found');
-    }
-
-    const organizationId = await getOrganizationId(db);
-    const { departmentId, departmentName } = await this.resolveDepartment(input, db);
+    const [departmentId, positionId, currencyId, managerId] = await Promise.all([
+      this.resolveDepartment(workspaceId, input, db),
+      this.resolvePosition(input.positionId, db),
+      this.resolveCurrency(input, db),
+      this.resolveManager(workspaceId, input.managerId, db),
+    ]);
 
     const employee = await db.employee.create({
       data: {
-        organizationId,
-        employeeNumber: await this.nextEmployeeNumber(db),
+        workspaceId,
+        userId: input.userId,
+        membershipId: input.membershipId,
+        employeeNumber: await this.nextEmployeeNumber(workspaceId, db),
         firstName: input.firstName.trim(),
         lastName: input.lastName.trim(),
         email: input.email.trim(),
         phone: input.phone,
         departmentId,
-        departmentName,
+        positionId,
         jobTitle: input.jobTitle.trim(),
-        employmentType: input.employmentType ?? 'full-time',
-        status: input.status ?? 'active',
+        employmentType: normalizeEmploymentType(input.employmentType),
+        status: normalizeStatus(input.status),
+        workingHours: input.workingHours ?? 40,
         location: input.location,
         address: input.address,
         bio: input.bio,
-        managerId: input.managerId,
+        managerId,
         startDate: input.startDate ? new Date(input.startDate) : new Date(),
-        birthday: input.birthday,
+        endDate: input.endDate ? new Date(input.endDate) : undefined,
+        dateOfBirth: input.dateOfBirth ? new Date(input.dateOfBirth) : undefined,
         salary: input.salary !== undefined && input.salary !== null ? Math.round(Number(input.salary) * 100) : undefined,
-        currency: input.currency ?? 'USD',
+        currencyId,
+        bankAccountNumber: input.bankAccountNumber,
+        bankName: input.bankName,
+        bankBranchCode: input.bankBranchCode,
         avatarUrl: input.avatarUrl,
+        linkedinUrl: input.linkedinUrl,
+        githubUrl: input.githubUrl,
+        websiteUrl: input.websiteUrl,
+        emergencyContactName: input.emergencyContactName,
+        emergencyContactPhone: input.emergencyContactPhone,
+        emergencyContactRelation: input.emergencyContactRelation,
       },
       include: EMPLOYEE_INCLUDE,
     });
     return toEmployeeRow(employee);
   }
 
-  async update(id: string, patch: Record<string, unknown>, db: PrismaClient): Promise<EmployeeRow> {
-    const existing = await db.employee.findUnique({ where: { id }, select: { id: true, deletedAt: true } });
+  async update(
+    id: string,
+    patch: Record<string, unknown>,
+    workspaceId: string,
+    db: PrismaClient,
+  ): Promise<EmployeeRow> {
+    const existing = await db.employee.findFirst({
+      where: { id, workspaceId },
+      select: { id: true, deletedAt: true },
+    });
     if (!existing) throw new Error('Employee not found');
 
     const data: Prisma.EmployeeUpdateInput = {};
@@ -269,9 +432,13 @@ export class EmployeeService {
     }
     // Frontend column alias: role → jobTitle
     if (typeof patch.role === 'string' && patch.role.trim()) data.jobTitle = patch.role.trim();
+    if (patch.status !== undefined) data.status = normalizeStatus(patch.status);
+    if (patch.employmentType !== undefined) data.employmentType = normalizeEmploymentType(patch.employmentType);
     if (typeof patch.startDate === 'string') data.startDate = new Date(patch.startDate);
     if (typeof patch.hireDate === 'string') data.startDate = new Date(patch.hireDate);
-    if (typeof patch.endDate === 'string') data.endDate = new Date(patch.endDate);
+    if (patch.endDate !== undefined) data.endDate = patch.endDate ? new Date(patch.endDate as string) : null;
+    if (typeof patch.dateOfBirth === 'string') data.dateOfBirth = new Date(patch.dateOfBirth);
+    else if (typeof patch.birthday === 'string') data.dateOfBirth = new Date(patch.birthday);
     if (patch.salary !== undefined) {
       data.salary = patch.salary === null ? null : Math.round(Number(patch.salary) * 100);
     }
@@ -279,63 +446,80 @@ export class EmployeeService {
     if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date(); // archive alias
 
     if (patch.departmentId !== undefined || patch.department !== undefined) {
-      const { departmentId, departmentName } = await this.resolveDepartment(
+      const departmentId = await this.resolveDepartment(
+        workspaceId,
         { departmentId: patch.departmentId as string | undefined, department: patch.department as string | undefined },
         db,
       );
       data.department = departmentId ? { connect: { id: departmentId } } : { disconnect: true };
-      data.departmentName = departmentName;
+    }
+    if (patch.positionId !== undefined) {
+      const positionId = await this.resolvePosition(patch.positionId as string | undefined, db);
+      data.position = positionId ? { connect: { id: positionId } } : { disconnect: true };
+    }
+    if (patch.currencyId !== undefined || patch.currency !== undefined) {
+      const currencyId = await this.resolveCurrency(
+        { currencyId: patch.currencyId as string | undefined, currency: patch.currency as string | undefined },
+        db,
+      );
+      data.currency = currencyId ? { connect: { id: currencyId } } : { disconnect: true };
     }
     if (patch.managerId !== undefined) {
-      data.manager = patch.managerId
-        ? { connect: { id: patch.managerId as string } }
-        : { disconnect: true };
+      if (patch.managerId === id) throw new Error('An employee cannot be their own manager');
+      const managerId = await this.resolveManager(workspaceId, patch.managerId as string | undefined, db);
+      data.manager = managerId ? { connect: { id: managerId } } : { disconnect: true };
     }
 
     const employee = await db.employee.update({ where: { id }, data, include: EMPLOYEE_INCLUDE });
     return toEmployeeRow(employee);
   }
 
-  async softDelete(id: string, db: PrismaClient): Promise<void> {
-    const existing = await db.employee.findFirst({ where: { id, deletedAt: null }, select: { id: true } });
+  async softDelete(id: string, workspaceId: string, db: PrismaClient): Promise<void> {
+    const existing = await db.employee.findFirst({ where: { id, workspaceId, deletedAt: null }, select: { id: true } });
     if (!existing) throw new Error('Employee not found');
     await db.employee.update({ where: { id }, data: { deletedAt: new Date() } });
   }
 
-  async duplicate(id: string, db: PrismaClient): Promise<EmployeeRow> {
-    const src = await db.employee.findFirst({ where: { id, deletedAt: null } });
+  async duplicate(id: string, workspaceId: string, db: PrismaClient): Promise<EmployeeRow> {
+    const src = await db.employee.findFirst({ where: { id, workspaceId, deletedAt: null } });
     if (!src) throw new Error('Employee not found');
     const copy = await db.employee.create({
       data: {
-        organizationId: src.organizationId,
-        employeeNumber: await this.nextEmployeeNumber(db),
+        workspaceId,
+        employeeNumber: await this.nextEmployeeNumber(workspaceId, db),
         firstName: src.firstName,
         lastName: `${src.lastName} (copy)`,
         email: `copy+${Date.now()}.${src.email}`,
         phone: src.phone,
         departmentId: src.departmentId,
-        departmentName: src.departmentName,
+        positionId: src.positionId,
         jobTitle: src.jobTitle,
         employmentType: src.employmentType,
-        status: 'onboarding',
+        status: 'ACTIVE',
+        workingHours: src.workingHours,
         location: src.location,
         managerId: src.managerId,
         startDate: new Date(),
         salary: src.salary,
-        currency: src.currency,
+        currencyId: src.currencyId,
       },
       include: EMPLOYEE_INCLUDE,
     });
     return toEmployeeRow(copy);
   }
 
-  async bulkAction(ids: string[], action: 'delete' | 'archive' | 'restore', db: PrismaClient): Promise<number> {
+  async bulkAction(
+    ids: string[],
+    action: 'delete' | 'archive' | 'restore',
+    workspaceId: string,
+    db: PrismaClient,
+  ): Promise<number> {
     if (action === 'restore') {
-      const res = await db.employee.updateMany({ where: { id: { in: ids } }, data: { deletedAt: null } });
+      const res = await db.employee.updateMany({ where: { id: { in: ids }, workspaceId }, data: { deletedAt: null } });
       return res.count;
     }
     const res = await db.employee.updateMany({
-      where: { id: { in: ids }, deletedAt: null },
+      where: { id: { in: ids }, workspaceId, deletedAt: null },
       data: { deletedAt: new Date() },
     });
     return res.count;

@@ -2,7 +2,19 @@
 import type { UserRole } from "@/lib/role-utils";
 import { apiRequest, type ApiResponse } from "@/lib/api/client";
 
+/** One workspace the user can operate in (from WorkspaceMembership). */
+export interface WorkspaceSummary {
+  id: string;
+  name: string;
+  slug: string;
+  isDefault: boolean;
+}
+
 export interface User {
+  /** Active workspace this session is scoped to. */
+  workspaceId?: string | null;
+  /** All workspaces the user holds an ACTIVE membership in. */
+  workspaces?: WorkspaceSummary[];
   id: string;
   email: string;
   firstName: string;
@@ -99,6 +111,17 @@ export const authApi = {
 
   getProfile(): Promise<ApiResponse<User>> {
     return apiRequest<User>("/api/auth/profile");
+  },
+
+  /**
+   * Re-scope the session to another workspace. Goes through the BFF route so
+   * the httpOnly auth_token cookie is replaced with the re-scoped token.
+   */
+  switchWorkspace(workspaceId: string): Promise<ApiResponse<{ user: User }>> {
+    return apiRequest<{ user: User }>("/api/auth/switch-workspace", {
+      method: "POST",
+      body: JSON.stringify({ workspaceId }),
+    });
   },
 
   updateProfile(updates: Partial<User>): Promise<ApiResponse<User>> {

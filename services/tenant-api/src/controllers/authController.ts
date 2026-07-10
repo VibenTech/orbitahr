@@ -53,7 +53,8 @@ export class AuthController {
     }
   }
 
-  // POST /api/auth/refresh — reads httpOnly cookie, returns new access token
+  // POST /api/auth/refresh — reads httpOnly cookie, returns new access token.
+  // Optional body.workspaceId keeps the session in the caller's current workspace.
   async refresh(req: Request, res: Response): Promise<void> {
     try {
       const rawToken: string | undefined = req.cookies?.[REFRESH_COOKIE] ?? req.body?.refreshToken;
@@ -61,7 +62,9 @@ export class AuthController {
         res.status(401).json(errorResponse('Refresh token required'));
         return;
       }
-      const { token, rawRefreshToken } = await authService.rotateRefreshToken(rawToken, getDb(req), getSlug(req));
+      const preferredWorkspaceId =
+        typeof req.body?.workspaceId === 'string' ? req.body.workspaceId : undefined;
+      const { token, rawRefreshToken } = await authService.rotateRefreshToken(rawToken, getDb(req), getSlug(req), preferredWorkspaceId);
       res.cookie(REFRESH_COOKIE, rawRefreshToken, REFRESH_COOKIE_OPTS);
       res.json({ success: true, message: 'Token refreshed', data: { token } });
     } catch (error) {
@@ -85,10 +88,32 @@ export class AuthController {
     res.json({ success: true, message: 'Logout successful' });
   }
 
+  // POST /api/auth/switch-workspace — re-scope the session to another workspace
+  async switchWorkspace(req: Request, res: Response): Promise<void> {
+    try {
+      const workspaceId = typeof req.body?.workspaceId === 'string' ? req.body.workspaceId.trim() : '';
+      if (!workspaceId) {
+        res.status(400).json(errorResponse('workspaceId is required'));
+        return;
+      }
+      const authResponse = await authService.switchWorkspace(
+        req.user!.userId,
+        workspaceId,
+        getDb(req),
+        getSlug(req),
+      );
+      res.json({ success: true, message: 'Workspace switched', data: authResponse });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to switch workspace';
+      const status = message.includes('not a member') ? 403 : 400;
+      res.status(status).json(errorResponse(message));
+    }
+  }
+
   // GET /api/auth/profile
   async getProfile(req: Request, res: Response): Promise<void> {
     try {
-      const profile = await authService.getUserProfile(req.user!.userId, getDb(req));
+      const profile = await authService.getUserProfile(req.user!.userId, req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Profile retrieved successfully', data: profile });
     } catch (error) {
       res.status(404).json(errorResponse(error instanceof Error ? error.message : 'Failed to retrieve profile'));
@@ -98,7 +123,7 @@ export class AuthController {
   // PUT /api/auth/profile
   async updateProfile(req: Request, res: Response): Promise<void> {
     try {
-      const profile = await authService.updateUserProfile(req.user!.userId, req.body, getDb(req));
+      const profile = await authService.updateUserProfile(req.user!.userId, req.user!.workspaceId!, req.body, getDb(req));
       res.json({ success: true, message: 'Profile updated successfully', data: profile });
     } catch (error) {
       res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update profile'));

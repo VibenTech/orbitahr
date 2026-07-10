@@ -3,7 +3,7 @@
 import { create, type StateCreator } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { toast } from "sonner";
-import { authApi, type User } from "@/lib/api";
+import { authApi, type User, type WorkspaceSummary } from "@/lib/api";
 import { redirectToLogin } from "@/lib/auth-redirect";
 
 interface AuthState {
@@ -14,6 +14,7 @@ interface AuthState {
   initError: string | null;
 
   login: (email: string, password: string, slug?: string) => Promise<boolean>;
+  switchWorkspace: (workspaceId: string) => Promise<boolean>;
   logout: () => Promise<void>;
   updateUser: (updates: Partial<User>) => Promise<void>;
   refreshPermissions: () => Promise<void>;
@@ -49,6 +50,26 @@ export const useAuthStore = create<AuthState>()(
         } catch (error) {
           set({ user: null, isLoading: false, isAuthenticated: false, initError: null });
           throw error instanceof Error ? error : new Error("Login failed");
+        }
+      },
+
+      switchWorkspace: async (workspaceId) => {
+        const { user } = get();
+        if (!user || user.workspaceId === workspaceId) return false;
+        set({ isLoading: true });
+        try {
+          const response = await authApi.switchWorkspace(workspaceId);
+          if (response.success && response.data?.user) {
+            set({ user: response.data.user, isLoading: false });
+            return true;
+          }
+          set({ isLoading: false });
+          toast.error(response.message || "Could not switch workspace");
+          return false;
+        } catch (error) {
+          set({ isLoading: false });
+          toast.error(error instanceof Error ? error.message : "Could not switch workspace");
+          return false;
         }
       },
 
@@ -202,6 +223,14 @@ export const useInitError = () => useAuthStore((s) => s.initError);
 
 export const useLogin = () => useAuthStore((s) => s.login);
 export const useLogout = () => useAuthStore((s) => s.logout);
+export const useSwitchWorkspace = () => useAuthStore((s) => s.switchWorkspace);
+
+// Stable reference so the selector below doesn't return a new array on every
+// render when `workspaces` is undefined — a fresh `[]` fallback would fail
+// Zustand's reference-equality check and cause an infinite re-render loop.
+const EMPTY_WORKSPACES: WorkspaceSummary[] = [];
+export const useWorkspaces = () => useAuthStore((s) => s.user?.workspaces ?? EMPTY_WORKSPACES);
+export const useActiveWorkspaceId = () => useAuthStore((s) => s.user?.workspaceId ?? null);
 export const useUpdateUser = () => useAuthStore((s) => s.updateUser);
 export const useRefreshPermissions = () => useAuthStore((s) => s.refreshPermissions);
 export const useVerifyToken = () => useAuthStore((s) => s.verifyToken);

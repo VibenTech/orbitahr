@@ -22,6 +22,16 @@ export interface JWTPayload {
   email: string;
   roleId: string;
   tenantSlug: string;
+  /** Active workspace the token is scoped to. */
+  workspaceId: string;
+}
+
+/** One workspace the user can operate in (from WorkspaceMembership). */
+export interface WorkspaceSummary {
+  id: string;
+  name: string;
+  slug: string;
+  isDefault: boolean;
 }
 
 // Authenticated request — all handlers use req.user + req.db
@@ -61,6 +71,10 @@ export interface AuthUser {
   departmentId?: string | null;
   positionId?: string | null;
   status: string;
+  /** Active workspace context for this session. */
+  workspaceId: string | null;
+  /** All workspaces the user holds an ACTIVE membership in. */
+  workspaces: WorkspaceSummary[];
 }
 
 export interface AuthResponse {

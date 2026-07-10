@@ -19,14 +19,15 @@ import { publicServerErrorMessage } from './utils/publicError';
 import { generalLimiter } from './middleware/rateLimiting';
 import { usageCounter } from './middleware/usageCounter';
 
-// Routes — migrated to the new tenant schema.
+// Routes — migrated to the new tenant schema (workspaces + RBAC v2).
 // Legacy modules (attendance, payroll, projects, …) are parked until they are
 // ported; their route files still exist but are not mounted or type-checked.
+// employees is Phase 2 of the port (auth + dashboard were Phase 1); the rest
+// of "roles" administration is still parked.
 import authRoutes from './routes/auth';
 import dashboardRoutes from './routes/dashboard';
-import employeeRoutes from './routes/employees';
-import rolesRoutes from './routes/roles';
 import tenantContextRoutes from './routes/tenant-context';
+import employeeRoutes from './routes/employees';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
 export const masterPrisma = new MasterPrismaClient({
@@ -115,9 +116,8 @@ app.get('/health', async (_req, res) => {
 // ── API routes ────────────────────────────────────────────────────────────────
 app.use('/api/auth', authRoutes);
 app.use('/api/dashboard', dashboardRoutes);
-app.use('/api/employees', employeeRoutes);
-app.use('/api/roles', rolesRoutes);
 app.use('/api/tenant', tenantContextRoutes);
+app.use('/api/employees', employeeRoutes);
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
 app.use((req, res) => {

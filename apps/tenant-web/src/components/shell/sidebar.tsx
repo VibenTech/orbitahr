@@ -3,7 +3,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { toast } from "sonner";
 import { useUiStore } from "@/lib/stores/ui-store";
+import {
+  useWorkspaces,
+  useActiveWorkspaceId,
+  useSwitchWorkspace,
+} from "@/lib/stores/auth-store";
 import { NAV_GROUPS, ALL_NAV_ITEMS, NAV_ITEM_MAP } from "@/config/nav-config";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
@@ -31,11 +37,20 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useTheme } from "next-themes";
 
-const ORG_SPACES = [
-  { id: "orbita", name: "Orbita HQ", plan: "Enterprise", color: "from-blue-500 to-indigo-600" },
-  { id: "orbita-eu", name: "Orbita Europe", plan: "Business", color: "from-emerald-500 to-teal-600" },
-  { id: "orbita-apac", name: "Orbita APAC", plan: "Business", color: "from-amber-500 to-orange-600" },
+const WORKSPACE_COLORS = [
+  "from-blue-500 to-indigo-600",
+  "from-emerald-500 to-teal-600",
+  "from-amber-500 to-orange-600",
+  "from-fuchsia-500 to-pink-600",
+  "from-cyan-500 to-sky-600",
+  "from-rose-500 to-red-600",
 ];
+
+function workspaceColor(id: string) {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  return WORKSPACE_COLORS[hash % WORKSPACE_COLORS.length];
+}
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -49,6 +64,23 @@ export function Sidebar() {
     setMobileSidebarOpen,
     setAiOpen,
   } = useUiStore();
+
+  const workspaces = useWorkspaces();
+  const activeWorkspaceId = useActiveWorkspaceId();
+  const switchWorkspace = useSwitchWorkspace();
+  const [switchingId, setSwitchingId] = React.useState<string | null>(null);
+  const activeWorkspace =
+    workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0];
+
+  const handleSwitchWorkspace = async (workspaceId: string) => {
+    if (switchingId || workspaceId === activeWorkspaceId) return;
+    setSwitchingId(workspaceId);
+    try {
+      await switchWorkspace(workspaceId);
+    } finally {
+      setSwitchingId(null);
+    }
+  };
 
   // Active state: check if pathname starts with the item's href
   const isActive = (href: string) => {
@@ -76,15 +108,28 @@ export function Sidebar() {
                 sidebarCollapsed && "justify-center",
               )}
             >
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm">
-                <span className="text-sm font-bold">O</span>
+              <div
+                className={cn(
+                  "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-white shadow-sm",
+                  activeWorkspace ? workspaceColor(activeWorkspace.id) : "from-blue-500 to-indigo-600",
+                )}
+              >
+                <span className="text-sm font-bold">
+                  {activeWorkspace?.name?.[0]?.toUpperCase() ?? "O"}
+                </span>
               </div>
               {!sidebarCollapsed && (
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-sidebar-foreground">
-                    Orbita HQ
+                    {activeWorkspace?.name ?? "Workspace"}
                   </p>
-                  <p className="truncate text-[11px] text-muted-foreground">Enterprise · 248 seats</p>
+                  <p className="truncate text-[11px] text-muted-foreground">
+                    {workspaces.length > 1
+                      ? `${workspaces.length} workspaces`
+                      : activeWorkspace?.isDefault
+                        ? "Default workspace"
+                        : (activeWorkspace?.slug ?? "")}
+                  </p>
                 </div>
               )}
               {!sidebarCollapsed && (
@@ -97,25 +142,41 @@ export function Sidebar() {
               Workspaces
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {ORG_SPACES.map((s) => (
-              <DropdownMenuItem key={s.id} className="gap-2.5 py-2">
+            {workspaces.map((w) => (
+              <DropdownMenuItem
+                key={w.id}
+                className="gap-2.5 py-2"
+                disabled={switchingId === w.id}
+                onSelect={(e) => {
+                  e.preventDefault();
+                  void handleSwitchWorkspace(w.id);
+                }}
+              >
                 <div
                   className={cn(
                     "flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br text-white text-xs font-bold",
-                    s.color,
+                    workspaceColor(w.id),
                   )}
                 >
-                  {s.name[0]}
+                  {w.name[0]?.toUpperCase()}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{s.name}</p>
-                  <p className="truncate text-[11px] text-muted-foreground">{s.plan}</p>
+                  <p className="truncate text-sm font-medium">{w.name}</p>
+                  <p className="truncate text-[11px] text-muted-foreground">
+                    {w.isDefault ? "Default workspace" : w.slug}
+                  </p>
                 </div>
-                {s.id === "orbita" && <span className="h-2 w-2 rounded-full bg-primary" />}
+                {w.id === activeWorkspaceId && <span className="h-2 w-2 rounded-full bg-primary" />}
               </DropdownMenuItem>
             ))}
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="gap-2 text-primary">
+            <DropdownMenuItem
+              className="gap-2 text-primary"
+              onSelect={(e) => {
+                e.preventDefault();
+                toast.info("Creating new workspaces isn't available yet.");
+              }}
+            >
               <Plus className="h-4 w-4" />
               Create workspace
             </DropdownMenuItem>

@@ -64,12 +64,16 @@ function nextBirthday(month: number, day: number, today: Date): Date {
 
 export class DashboardService {
   async getSummary(
-    opts: { includeActivity: boolean },
+    opts: { includeActivity: boolean; workspaceId: string },
     db: PrismaClient,
   ): Promise<DashboardSummary> {
+    const { workspaceId } = opts;
     const now = new Date();
     const todayStart = startOfDay(now);
-    const todayEnd = new Date(todayStart.getTime() + 86_400_000);
+    // Attendance.date / LeaveRequest dates are DATE columns (calendar days,
+    // stored as UTC midnight). Compare with a date-truncated value — a
+    // timestamp range would be cast to dates and silently shift the window.
+    const todayDate = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
 
     const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
@@ -88,63 +92,67 @@ export class DashboardService {
       recentAudit,
       recentPulse,
     ] = await Promise.all([
-      db.employee.count({ where: { status: 'active', deletedAt: null } }),
+      db.employee.count({ where: { workspaceId, status: 'ACTIVE', deletedAt: null } }),
       db.attendance.groupBy({
         by: ['status'],
-        where: { date: { gte: todayStart, lt: todayEnd }, deletedAt: null },
+        where: { workspaceId, date: todayDate, deletedAt: null },
         _count: { _all: true },
       }),
       db.leaveRequest.count({
         where: {
-          status: 'approved',
-          startDate: { lte: todayEnd },
-          endDate: { gte: todayStart },
+          workspaceId,
+          status: 'APPROVED',
+          startDate: { lte: todayDate },
+          endDate: { gte: todayDate },
           deletedAt: null,
         },
       }),
-      db.leaveRequest.count({ where: { status: 'pending', deletedAt: null } }),
-      db.expense.count({ where: { status: 'pending', deletedAt: null } }),
-      db.overtime.count({ where: { status: 'pending', deletedAt: null } }),
+      db.leaveRequest.count({ where: { workspaceId, status: 'PENDING', deletedAt: null } }),
+      db.expense.count({ where: { workspaceId, status: 'PENDING', deletedAt: null } }),
+      db.overtime.count({ where: { workspaceId, status: 'PENDING', deletedAt: null } }),
       db.payrollRun.findFirst({
-        where: { deletedAt: null },
+        where: { workspaceId, deletedAt: null },
         orderBy: { runDate: 'desc' },
         select: { status: true, period: true, runDate: true },
       }),
       db.employee.findMany({
-        where: { deletedAt: null },
+        where: { workspaceId, deletedAt: null },
         select: { startDate: true, endDate: true },
       }),
       db.department.findMany({
-        where: { deletedAt: null },
+        where: { workspaceId, deletedAt: null },
         select: {
           name: true,
-          _count: { select: { employees: { where: { status: 'active', deletedAt: null } } } },
+          _count: { select: { employees: { where: { status: 'ACTIVE', deletedAt: null } } } },
         },
       }),
       db.employee.findMany({
-        where: { status: 'active', deletedAt: null },
+        where: { workspaceId, status: 'ACTIVE', deletedAt: null },
         select: {
           firstName: true,
           lastName: true,
-          birthday: true,
+          dateOfBirth: true,
           avatarUrl: true,
-          user: { select: { dateOfBirth: true } },
         },
       }),
       db.announcement.findFirst({
-        where: { status: 'published', deletedAt: null },
+        where: { workspaceId, status: 'PUBLISHED', deletedAt: null },
         orderBy: [{ pinToTop: 'desc' }, { publishDate: 'desc' }],
         select: { title: true, body: true, category: true, publishDate: true },
       }),
       opts.includeActivity
         ? db.auditLog.findMany({
+            where: { OR: [{ workspaceId }, { workspaceId: null }] },
             orderBy: { timestamp: 'desc' },
             take: 8,
             select: { actorName: true, action: true, resource: true, summary: true, timestamp: true },
           })
         : Promise.resolve(null),
       db.teamPulseResponse.findMany({
-        where: { createdAt: { gte: new Date(now.getTime() - 30 * 86_400_000) } },
+        where: {
+          survey: { workspaceId },
+          createdAt: { gte: new Date(now.getTime() - 30 * 86_400_000) },
+        },
         select: { score: true },
         take: 500,
       }),
@@ -152,8 +160,8 @@ export class DashboardService {
 
     // ── Attendance today ──────────────────────────────────────────────
     const byStatus = new Map(todayAttendance.map((g) => [g.status, g._count._all]));
-    const present = byStatus.get('present') ?? 0;
-    const late = byStatus.get('late') ?? 0;
+    const present = byStatus.get('PRESENT') ?? 0;
+    const late = byStatus.get('LATE') ?? 0;
     const scheduled = Math.max(activeEmployeeCount - onLeaveToday, 0);
     const absent = Math.max(scheduled - present - late, 0);
     const percent = scheduled > 0 ? Math.round(((present + late) / scheduled) * 1000) / 10 : 0;
@@ -197,9 +205,7 @@ export class DashboardService {
     const horizon = new Date(todayStart.getTime() + 30 * 86_400_000);
     const birthdays = birthdayEmployees
       .flatMap((e) => {
-        // Prefer the structured DOB on the linked user; fall back to the
-        // free-text Employee.birthday if it parses.
-        const dob = e.user?.dateOfBirth ?? (e.birthday ? new Date(e.birthday) : null);
+        const dob = e.dateOfBirth;
         if (!dob || Number.isNaN(dob.getTime())) return [];
         const next = nextBirthday(dob.getMonth(), dob.getDate(), now);
         if (next > horizon) return [];
@@ -219,7 +225,8 @@ export class DashboardService {
       attendanceToday,
       payroll: latestPayrollRun
         ? {
-            status: latestPayrollRun.status,
+            // Enum values are UPPER_CASE in the DB; the UI renders lowercase labels.
+            status: latestPayrollRun.status.toLowerCase(),
             period: latestPayrollRun.period,
             runDate: latestPayrollRun.runDate.toISOString(),
           }

@@ -62,6 +62,8 @@ export interface JwtPayload {
   roleId: string;
   employeeId?: string | null;
   departmentId?: string | null;
+  /** Active workspace context — every tenant request is scoped to one workspace. */
+  workspaceId?: string;
   permissions: string[];
   tenantSlug: string;
   isSuperAdmin?: boolean;
