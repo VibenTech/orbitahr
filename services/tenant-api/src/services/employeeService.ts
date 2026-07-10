@@ -176,6 +176,14 @@ export function toEmployeeRow(e: EmployeeWithRelations): EmployeeRow {
   };
 }
 
+export interface BulkImportReport {
+  created: number;
+  updated: number;
+  skipped: number;
+  failed: number;
+  errors: { row: number; email?: string; message: string }[];
+}
+
 export interface EmployeeListFilters {
   search?: string;
   status?: string;
@@ -544,6 +552,59 @@ export class EmployeeService {
       include: EMPLOYEE_INCLUDE,
     });
     return toEmployeeRow(copy);
+  }
+
+  /**
+   * Bulk import employees from a parsed spreadsheet (CSV/Excel).
+   * Each row is processed independently — a single bad row never aborts the
+   * batch. When `updateExisting` is set, a row whose email matches an existing
+   * (non-deleted) employee updates that record instead of creating a new one;
+   * otherwise such rows are skipped. Returns a per-row report.
+   */
+  async bulkImport(
+    rows: CreateEmployeeInput[],
+    options: { updateExisting?: boolean },
+    workspaceId: string,
+    db: PrismaClient,
+  ): Promise<BulkImportReport> {
+    const report: BulkImportReport = { created: 0, updated: 0, skipped: 0, failed: 0, errors: [] };
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i]!;
+      // rowNumber is 1-based and offset by the header row, matching what the
+      // user sees in their spreadsheet (row 1 = header, first data row = 2).
+      const rowNumber = i + 2;
+      try {
+        const email = row.email?.trim();
+        if (!email) throw new Error('Email is required');
+
+        const existing = await db.employee.findFirst({
+          where: { workspaceId, email: { equals: email, mode: 'insensitive' }, deletedAt: null },
+          select: { id: true },
+        });
+
+        if (existing) {
+          if (!options.updateExisting) {
+            report.skipped++;
+            continue;
+          }
+          await this.update(existing.id, row as unknown as Record<string, unknown>, workspaceId, db);
+          report.updated++;
+        } else {
+          await this.create(row, workspaceId, db);
+          report.created++;
+        }
+      } catch (error) {
+        report.failed++;
+        report.errors.push({
+          row: rowNumber,
+          email: typeof row.email === 'string' ? row.email : undefined,
+          message: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
+    }
+
+    return report;
   }
 
   async bulkAction(

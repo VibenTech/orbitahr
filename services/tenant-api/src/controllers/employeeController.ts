@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { employeeService, type EmployeeViewer } from '../services/employeeService';
+import { employeeService, type EmployeeViewer, type CreateEmployeeInput } from '../services/employeeService';
 import { auditService } from '../services/auditService';
 import { resolveWidestScope } from '../utils/permissionScope';
 import { getDb } from '../utils/getDb';
@@ -57,6 +57,45 @@ async function assertWriteScope(
   return { ok: false, status: 403, message: 'Access denied: employee out of scope' };
 }
 
+/** Maps a raw request/import body to the CreateEmployeeInput shape. */
+function toEmployeeInput(body: Record<string, any>): CreateEmployeeInput {
+  const hasSalary = body.salary !== undefined && body.salary !== null && body.salary !== '';
+  const hasWorkingHours = body.workingHours !== undefined && body.workingHours !== null && body.workingHours !== '';
+  return {
+    firstName: body.firstName,
+    lastName: body.lastName,
+    email: body.email,
+    jobTitle: body.jobTitle ?? body.role,
+    phone: body.phone,
+    departmentId: body.departmentId,
+    department: body.department,
+    positionId: body.positionId,
+    employmentType: body.employmentType,
+    status: body.status,
+    location: body.location ?? (body.city && body.country ? `${body.city}, ${body.country}` : undefined),
+    address: body.address,
+    bio: body.bio,
+    managerId: body.managerId ?? body.manager,
+    startDate: body.startDate ?? body.hireDate,
+    dateOfBirth: body.dateOfBirth ?? body.birthday,
+    endDate: body.endDate,
+    currencyId: body.currencyId,
+    currency: body.currency,
+    bankAccountNumber: body.bankAccountNumber,
+    bankName: body.bankName,
+    bankBranchCode: body.bankBranchCode,
+    avatarUrl: body.avatarUrl,
+    linkedinUrl: body.linkedinUrl ?? body.linkedin,
+    githubUrl: body.githubUrl ?? body.github,
+    websiteUrl: body.websiteUrl ?? body.website,
+    emergencyContactName: body.emergencyContactName,
+    emergencyContactPhone: body.emergencyContactPhone,
+    emergencyContactRelation: body.emergencyContactRelation,
+    ...(hasSalary ? { salary: Number(body.salary) } : {}),
+    ...(hasWorkingHours ? { workingHours: Number(body.workingHours) } : {}),
+  } as CreateEmployeeInput;
+}
+
 export class EmployeeController {
   // GET /api/employees
   async list(req: Request, res: Response): Promise<void> {
@@ -108,39 +147,7 @@ export class EmployeeController {
       }
       const body = req.body ?? {};
       const row = await employeeService.create(
-        {
-          firstName: body.firstName,
-          lastName: body.lastName,
-          email: body.email,
-          jobTitle: body.jobTitle ?? body.role,
-          phone: body.phone,
-          departmentId: body.departmentId,
-          department: body.department,
-          positionId: body.positionId,
-          employmentType: body.employmentType,
-          status: body.status,
-          workingHours: body.workingHours !== undefined ? Number(body.workingHours) : undefined,
-          location: body.location ?? (body.city && body.country ? `${body.city}, ${body.country}` : undefined),
-          address: body.address,
-          bio: body.bio,
-          managerId: body.managerId ?? body.manager,
-          startDate: body.startDate ?? body.hireDate,
-          dateOfBirth: body.dateOfBirth ?? body.birthday,
-          endDate: body.endDate,
-          salary: Number(body.salary),
-          currencyId: body.currencyId,
-          currency: body.currency,
-          bankAccountNumber: body.bankAccountNumber,
-          bankName: body.bankName,
-          bankBranchCode: body.bankBranchCode,
-          avatarUrl: body.avatarUrl,
-          linkedinUrl: body.linkedinUrl ?? body.linkedin,
-          githubUrl: body.githubUrl ?? body.github,
-          websiteUrl: body.websiteUrl ?? body.website,
-          emergencyContactName: body.emergencyContactName,
-          emergencyContactPhone: body.emergencyContactPhone,
-          emergencyContactRelation: body.emergencyContactRelation,
-        },
+        toEmployeeInput(body),
         req.user!.workspaceId!,
         getDb(req),
       );
@@ -206,6 +213,40 @@ export class EmployeeController {
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to duplicate employee';
       res.status(message === 'Employee not found' ? 404 : 400).json(errorResponse(message));
+    }
+  }
+
+  // POST /api/employees/import — { rows: [...], updateExisting?: boolean }
+  async import(req: Request, res: Response): Promise<void> {
+    try {
+      const guard = await assertWriteScope(req, 'create', undefined, 'all');
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
+      const rows = req.body?.rows;
+      if (!Array.isArray(rows) || rows.length === 0) {
+        res.status(400).json(errorResponse('rows must be a non-empty array'));
+        return;
+      }
+      if (rows.length > 2000) {
+        res.status(400).json(errorResponse('Too many rows — import at most 2000 at a time'));
+        return;
+      }
+      const inputs = rows.map((r: Record<string, any>) => toEmployeeInput(r ?? {}));
+      const report = await employeeService.bulkImport(
+        inputs,
+        { updateExisting: req.body?.updateExisting === true },
+        req.user!.workspaceId!,
+        getDb(req),
+      );
+      auditService
+        .log(getDb(req), auditService.fromReq(req), 'Create', 'Employee', undefined, `Imported employees: ${report.created} created, ${report.updated} updated, ${report.failed} failed`)
+        .catch(() => null);
+      res.json({ success: true, message: 'Import complete', data: report });
+    } catch (error) {
+      logApiError(req, 'employees.import', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Import failed')));
     }
   }
 

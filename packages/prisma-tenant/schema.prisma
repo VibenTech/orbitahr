@@ -322,6 +322,12 @@ enum InterviewStatus {
   NO_SHOW
 }
 
+enum OneOnOneStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
 enum AssetStatus {
   AVAILABLE
   ASSIGNED
@@ -504,6 +510,7 @@ model Workspace {
   wellnessPrograms   WellnessProgram[]
   jobs               Job[]
   interviews         Interview[]
+  oneOnOnes          OneOnOneMeeting[]
   onboardingTasks    OnboardingTask[]
   offboardingItems   OffboardingChecklist[]
   assets             Asset[]
@@ -961,6 +968,8 @@ model Employee {
   projectMemberships     ProjectMember[]
   leaveLedgerEntries     LeaveLedgerEntry[]
   compensations          EmployeeCompensation[]
+  oneOnOnesOrganized     OneOnOneMeeting[]        @relation("OneOnOneOrganizer")
+  oneOnOnesAttended      OneOnOneMeeting[]        @relation("OneOnOneAttendee")
 
   @@unique([workspaceId, userId])
   @@unique([workspaceId, employeeNumber])
@@ -1832,6 +1841,34 @@ model InterviewPanelist {
 
   @@unique([interviewId, employeeId])
   @@index([employeeId])
+}
+
+/// A 1:1 meeting between a manager (organizer) and one of their reports
+/// (attendee). Powers the Team module's scheduling + upcoming-1:1s views.
+model OneOnOneMeeting {
+  id              String         @id @default(cuid())
+  workspaceId     String
+  organizerId     String
+  attendeeId      String
+  scheduledAt     DateTime
+  durationMinutes Int            @default(30)
+  location        String?
+  meetingLink     String?
+  agenda          String?
+  notes           String?
+  status          OneOnOneStatus @default(SCHEDULED)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  deletedAt       DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  organizer Employee  @relation("OneOnOneOrganizer", fields: [organizerId], references: [id], onDelete: Cascade)
+  attendee  Employee  @relation("OneOnOneAttendee", fields: [attendeeId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, scheduledAt])
+  @@index([organizerId])
+  @@index([attendeeId])
+  @@index([status])
 }
 
 model OnboardingTask {

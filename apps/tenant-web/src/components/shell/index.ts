@@ -8,3 +8,4 @@ export { AIAssistant } from "./ai-assistant";
 export { NotificationsPanel } from "./notifications-panel";
 export { ModalHost } from "./modal-host";
 export { EmployeeProfileSheet, openEmployeeProfile } from "./employee-profile-sheet";
+export { EmployeeImportSheet, openEmployeeImport } from "./employee-import-sheet";

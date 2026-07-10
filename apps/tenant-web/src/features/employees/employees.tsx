@@ -12,12 +12,18 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
-  Users, UserPlus, UserCheck, Plane, Cake, Filter, Upload,
+  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
+import {
+  Users, UserPlus, UserCheck, Plane, Cake, Upload, Download,
+  FileSpreadsheet, FileText, ChevronDown,
   Mail, MessageSquare, Briefcase, MapPin, Building2, Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { openActionById, quickExport, openEditSheet } from "@/lib/orbita/action-registry";
+import { openActionById, openEditSheet } from "@/lib/orbita/action-registry";
+import { openEmployeeImport } from "@/components/shell/employee-import-sheet";
+import { exportEmployees } from "@/lib/employee-io";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions, RowActions, type RowMenuItem } from "@/components/shared/row-actions";
 import { FilterPopover } from "@/components/shared/filter-popover";
@@ -72,6 +78,19 @@ export function EmployeesModule() {
     const names = Array.from(new Set(employees.map((e) => e.department).filter(Boolean))).sort();
     return names.map((name) => ({ label: name as string, value: name as string }));
   }, [employees]);
+
+  // Export the currently filtered employees (respects the department filter).
+  const handleExport = React.useCallback(
+    (format: "csv" | "xlsx") => {
+      if (filtered.length === 0) {
+        toast.error("No employees to export");
+        return;
+      }
+      exportEmployees(filtered, format);
+      toast.success(`Exported ${filtered.length} employee${filtered.length === 1 ? "" : "s"} as ${format.toUpperCase()}`);
+    },
+    [filtered],
+  );
 
   // ─── KPI stats (computed from live data) ────────────────────
   const activeCount = employees.filter((e) => e.status === "active").length;
@@ -211,7 +230,7 @@ export function EmployeesModule() {
   );
 
   const bulkActions = [
-    { label: "Export", onClick: (_rows: any[]) => quickExport("employees") },
+    { label: "Export", onClick: (rows: any[]) => { exportEmployees(rows, "xlsx"); toast.success(`Exported ${rows.length} employee${rows.length === 1 ? "" : "s"}`); } },
     { label: "Message", onClick: (rows: any[]) => toast.success(`Messaging ${rows.length} employees`) },
     {
       label: "Delete",
@@ -231,12 +250,24 @@ export function EmployeesModule() {
         breadcrumbs={[{ label: "People" }, { label: "Employees" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("import-data")}>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openEmployeeImport()}>
               <Upload className="h-4 w-4" /> Import
             </Button>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("employees")}>
-              <Filter className="h-4 w-4" /> Export
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="gap-1.5">
+                  <Download className="h-4 w-4" /> Export <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => handleExport("xlsx")} className="gap-2">
+                  <FileSpreadsheet className="h-4 w-4" /> Export as Excel (.xlsx)
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleExport("csv")} className="gap-2">
+                  <FileText className="h-4 w-4" /> Export as CSV
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-employee")}>
               <UserPlus className="h-4 w-4" /> Add employee
             </Button>

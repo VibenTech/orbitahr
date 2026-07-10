@@ -13,6 +13,7 @@ router.get('/:id', requirePermission('employee:view'), controller.getById);
 
 // Write
 router.post('/', requirePermission('employee:create'), controller.create);
+router.post('/import', requirePermission('employee:create'), controller.import);
 router.post('/bulk', requirePermission('employee:delete'), controller.bulk);
 router.post('/:id/duplicate', requirePermission('employee:create'), controller.duplicate);
 router.patch('/:id', requirePermission('employee:edit'), controller.update);
