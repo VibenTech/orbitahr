@@ -50,7 +50,8 @@ import { EntityRowActions } from "@/components/shared/row-actions";
 import { performStatusChange } from "@/services/crud-dispatcher";
 import { toast } from "sonner";
 import { useAttendance, useEmployees } from "@/hooks/use-entities";
-import { openAttendanceExport, openAttendanceRules, exportAttendanceRowsCsv } from "./attendance-actions";
+import { openAttendanceRulesSheet } from "@/components/shell/attendance-rules-sheet";
+import { openAttendanceExport, exportAttendanceRowsCsv } from "./attendance-actions";
 import type { Attendance, AttendanceStatus, AttendanceSource } from "@/types";
 
 /* ----------------------------------------------------------------------------
@@ -234,7 +235,7 @@ export function AttendanceModule() {
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openConfirm({ title: "Import shifts?", description: "Upload a CSV with shift assignments.", tone: "primary", onConfirm: () => { toast.success("Shifts imported"); } })}>
               <Upload className="h-4 w-4" /> Import shifts
             </Button>
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openAttendanceRules()}>
+            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openAttendanceRulesSheet()}>
               <Settings2 className="h-4 w-4" /> Clock-in rules
             </Button>
           </React.Fragment>
@@ -403,7 +404,7 @@ export function AttendanceModule() {
               title="No live check-ins"
               description="No attendance records for today yet. Check back once employees clock in."
               primaryLabel="Clock-in rules"
-              primaryAction={() => openAttendanceRules()}
+              primaryAction={() => openAttendanceRulesSheet()}
             />
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -734,7 +735,7 @@ function TodayCheckInsTable({
         title="No check-ins today"
         description="Once employees start clocking in, their attendance records will appear here."
         primaryLabel="Clock-in rules"
-        primaryAction={() => openAttendanceRules()}
+        primaryAction={() => openAttendanceRulesSheet()}
       />
     );
   }

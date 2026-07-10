@@ -27,17 +27,22 @@ import {
   Coffee,
   Download,
   Sun,
+  Pencil,
+  Trash2,
+  Globe,
+  Building2,
+  Tag,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { openActionById, quickExport } from "@/lib/orbita/action-registry";
+import { openActionById, openEditSheet, quickExport } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
-import { performBulkDelete, performStatusChange } from "@/services/crud-dispatcher";
+import { performBulkDelete, performDelete, performStatusChange } from "@/services/crud-dispatcher";
 import { toast } from "sonner";
-import { useLeave, useLeaveTypes, useEmployeeLeaveBalances, usePublicHolidays } from "@/hooks/use-entities";
+import { useLeave, useLeaveTypes, useLeavePolicies, useEmployeeLeaveBalances, usePublicHolidays } from "@/hooks/use-entities";
 import { useAuthStore } from "@/lib/stores/auth-store";
-import type { LeaveRequest, LeaveType, EmployeeLeaveBalance, PublicHoliday } from "@/types";
+import type { LeaveRequest, LeaveType, LeavePolicy, EmployeeLeaveBalance, PublicHoliday } from "@/types";
 
 /* ------------------------------------------------------------------ */
 /*  Display helpers                                                     */
@@ -91,9 +96,12 @@ export function LeaveModule() {
   const user = useAuthStore((s) => s.user);
   const employeeId = user?.employeeId ?? undefined;
 
+  const [tab, setTab] = React.useState("requests");
+
   // ─── TanStack Query data ────────────────────────────────────
   const { items: leaveRequests, isLoading } = useLeave();
   const { items: leaveTypes } = useLeaveTypes();
+  const { items: leavePolicies, isLoading: policiesLoading } = useLeavePolicies();
   const { items: balances } = useEmployeeLeaveBalances();
   const { items: holidays, isLoading: holidaysLoading } = usePublicHolidays();
   const { items: myLeave } = useLeave(employeeId ? { employeeId } : undefined);
@@ -120,10 +128,10 @@ export function LeaveModule() {
         breadcrumbs={[{ label: "Time" }, { label: "Leave" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("leave-balances")}>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setTab("balances")}>
               <Scale className="h-4 w-4" /> Balances
             </Button>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success("Leave policies opened")}>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setTab("policies")}>
               <BookOpen className="h-4 w-4" /> Policies
             </Button>
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-leave")}>
@@ -157,7 +165,7 @@ export function LeaveModule() {
         />
       </div>
 
-      <Tabs defaultValue="requests" className="mt-6">
+      <Tabs value={tab} onValueChange={setTab} className="mt-6">
         <TabsList scrollable>
           <TabsTrigger value="requests"><CalendarDays className="h-3.5 w-3.5" /> Requests</TabsTrigger>
           <TabsTrigger value="mine"><Clock className="h-3.5 w-3.5" /> My Leave</TabsTrigger>
@@ -282,48 +290,126 @@ export function LeaveModule() {
 
         {/* POLICIES */}
         <TabsContent value="policies" className="space-y-6">
-          {leaveTypes.length === 0 ? (
-            <EmptyState icon={BookOpen} title="No leave types configured" description="Leave types and their policies will appear here." />
-          ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {(leaveTypes as LeaveType[]).map((t) => {
-                const Icon = typeIcon(t.code);
-                const tone = colorTone(t.color);
-                const p = t.policy;
-                return (
-                  <Card key={t.id} className="flex flex-col p-5">
-                    <div className="flex items-start gap-3">
-                      <div className={cn(
-                        "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1",
-                        tone === "default" && "bg-primary/10 text-primary ring-primary/15",
-                        tone === "destructive" && "bg-destructive/10 text-destructive ring-destructive/20",
-                        tone === "warning" && "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning ring-warning/25",
-                        tone === "info" && "bg-info/10 text-info ring-info/20",
-                        tone === "success" && "bg-success/10 text-success ring-success/20",
-                        tone === "secondary" && "bg-secondary text-foreground ring-border",
-                      )}>
-                        <Icon className="h-5 w-5" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[14px] font-semibold text-foreground">{t.name}</p>
-                        <Badge variant={t.isPaid ? "success" : "secondary"} size="sm" className="mt-1">{t.isPaid ? "Paid" : "Unpaid"}</Badge>
-                      </div>
-                    </div>
-                    {p ? (
-                      <div className="mt-4 space-y-2 border-t border-border pt-3">
-                        <Row label="Accrual" value={p.accrualRate ? `${p.accrualRate} days / ${p.accrualBasis.toLowerCase()}` : p.accrualBasis} />
-                        <Row label="Carryover limit" value={p.carryOverLimit ? `Up to ${p.carryOverLimit} days` : "None"} />
-                        <Row label="Waiting period" value={p.waitingPeriodMonths > 0 ? `${p.waitingPeriodMonths} months` : "Available from day 1"} />
-                        <Row label="Approval" value={p.requiresApproval ? "Required" : "Auto-approved"} />
-                      </div>
-                    ) : (
-                      <p className="mt-4 border-t border-border pt-3 text-[13px] text-muted-foreground">No policy configured for this leave type yet.</p>
-                    )}
-                  </Card>
-                );
-              })}
-            </div>
-          )}
+          <Card>
+            <CardHeader className="flex-row items-center justify-between">
+              <div>
+                <CardTitle>Leave Types</CardTitle>
+                <CardDescription>Categories employees can request against</CardDescription>
+              </div>
+              <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-leave-type")}>
+                <Plus className="h-4 w-4" /> New leave type
+              </Button>
+            </CardHeader>
+            <CardContent className="pt-0">
+              {leaveTypes.length === 0 ? (
+                <EmptyState
+                  icon={Tag}
+                  title="No leave types configured"
+                  description="Create your first leave type (e.g. Annual, Sick) to start building policies."
+                  primaryLabel="New leave type"
+                  primaryAction={() => openActionById("create-leave-type")}
+                />
+              ) : (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {(leaveTypes as LeaveType[]).map((t) => {
+                    const Icon = typeIcon(t.code);
+                    const tone = colorTone(t.color);
+                    const p = t.policy;
+                    return (
+                      <Card key={t.id} className="flex flex-col p-5">
+                        <div className="flex items-start gap-3">
+                          <div className={cn(
+                            "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1",
+                            tone === "default" && "bg-primary/10 text-primary ring-primary/15",
+                            tone === "destructive" && "bg-destructive/10 text-destructive ring-destructive/20",
+                            tone === "warning" && "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning ring-warning/25",
+                            tone === "info" && "bg-info/10 text-info ring-info/20",
+                            tone === "success" && "bg-success/10 text-success ring-success/20",
+                            tone === "secondary" && "bg-secondary text-foreground ring-border",
+                          )}>
+                            <Icon className="h-5 w-5" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[14px] font-semibold text-foreground">{t.name}</p>
+                            <div className="mt-1 flex items-center gap-1.5">
+                              <Badge variant={t.isPaid ? "success" : "secondary"} size="sm">{t.isPaid ? "Paid" : "Unpaid"}</Badge>
+                              {!t.isActive && <Badge variant="secondary" size="sm">Inactive</Badge>}
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-0.5">
+                            <button
+                              className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                              title="Edit leave type"
+                              onClick={() => openEditSheet("create-leave-type", t.id, "leaveTypes", { title: `Edit ${t.name}` })}
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                              title="Delete leave type"
+                              onClick={() =>
+                                openConfirm({
+                                  title: `Delete ${t.name}?`,
+                                  description: "Leave types already in use are deactivated instead of deleted.",
+                                  tone: "destructive",
+                                  confirmLabel: "Delete",
+                                  onConfirm: async () => {
+                                    try {
+                                      await performDelete("leaveTypes", t.id);
+                                      toast.success(`${t.name} removed`);
+                                    } catch {
+                                      toast.error("Failed to delete leave type");
+                                    }
+                                  },
+                                })
+                              }
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                        {p ? (
+                          <div className="mt-4 space-y-2 border-t border-border pt-3">
+                            <Row label="Accrual" value={p.accrualRate ? `${p.accrualRate} days / ${p.accrualBasis.toLowerCase()}` : p.accrualBasis} />
+                            <Row label="Carryover limit" value={p.carryOverLimit ? `Up to ${p.carryOverLimit} days` : "None"} />
+                            <Row label="Waiting period" value={p.waitingPeriodMonths > 0 ? `${p.waitingPeriodMonths} months` : "Available from day 1"} />
+                            <Row label="Approval" value={p.requiresApproval ? "Required" : "Auto-approved"} />
+                          </div>
+                        ) : (
+                          <div className="mt-4 border-t border-border pt-3">
+                            <p className="text-[13px] text-muted-foreground">No policy configured for this leave type yet.</p>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="mt-2 gap-1.5"
+                              onClick={() => openActionById("create-leave-policy", { initialValues: { leaveTypeId: t.id } })}
+                            >
+                              <Plus className="h-3.5 w-3.5" /> Add policy
+                            </Button>
+                          </div>
+                        )}
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex-row items-center justify-between">
+              <div>
+                <CardTitle>Leave Policies</CardTitle>
+                <CardDescription>Accrual, carryover & eligibility rules — most specific scope wins</CardDescription>
+              </div>
+              <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-leave-policy")}>
+                <Plus className="h-4 w-4" /> New leave policy
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <PoliciesTable policies={leavePolicies as LeavePolicy[]} isLoading={policiesLoading} />
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* HOLIDAYS */}
@@ -667,6 +753,145 @@ function BalancesTable({ balances }: { balances: EmployeeLeaveBalance[] }) {
       searchPlaceholder="Search employees..."
       defaultSort={{ key: "employeeName", dir: "asc" }}
       pageSize={10}
+    />
+  );
+}
+
+function PoliciesTable({ policies, isLoading }: { policies: LeavePolicy[]; isLoading: boolean }) {
+  const columns: Column<LeavePolicy>[] = [
+    {
+      key: "leaveTypeName",
+      header: "Leave Type",
+      width: "min-w-[160px]",
+      sortValue: (p) => p.leaveTypeName,
+      cell: (p) => {
+        const Icon = typeIcon(p.leaveTypeCode);
+        return (
+          <Badge variant={colorTone(p.leaveTypeColor)} size="sm">
+            <Icon className="h-3 w-3" />
+            {p.leaveTypeName}
+          </Badge>
+        );
+      },
+    },
+    {
+      key: "name",
+      header: "Policy",
+      width: "min-w-[200px]",
+      sortValue: (p) => p.name,
+      cell: (p) => (
+        <div className="min-w-0">
+          <p className="truncate text-[13px] font-medium text-foreground">{p.name}</p>
+          {p.description && <p className="truncate text-[12px] text-muted-foreground">{p.description}</p>}
+        </div>
+      ),
+    },
+    {
+      key: "scope",
+      header: "Scope",
+      width: "w-[130px]",
+      sortValue: (p) => p.scope,
+      cell: (p) => (
+        <Badge variant={p.scope === "tenant" ? "info" : "secondary"} size="sm">
+          {p.scope === "tenant" ? <Globe className="h-3 w-3" /> : <Building2 className="h-3 w-3" />}
+          {p.scope === "tenant" ? "Tenant-wide" : "Workspace"}
+        </Badge>
+      ),
+    },
+    {
+      key: "accrualRate",
+      header: "Accrual",
+      width: "min-w-[140px]",
+      sortValue: (p) => p.accrualRate ?? 0,
+      cell: (p) => (
+        <span className="text-[13px] tabular-nums text-foreground">
+          {p.accrualRate ? `${p.accrualRate}d` : "—"} <span className="text-muted-foreground">/ {capitalize(p.accrualBasis.toLowerCase().replace("_", " "))}</span>
+        </span>
+      ),
+    },
+    {
+      key: "carryOverLimit",
+      header: "Carryover",
+      width: "w-[110px]",
+      align: "right",
+      sortValue: (p) => p.carryOverLimit ?? 0,
+      cell: (p) => <span className="text-[13px] tabular-nums text-muted-foreground">{p.carryOverLimit ? `${p.carryOverLimit}d` : "None"}</span>,
+    },
+    {
+      key: "waitingPeriodMonths",
+      header: "Waiting",
+      width: "w-[100px]",
+      align: "right",
+      sortValue: (p) => p.waitingPeriodMonths,
+      cell: (p) => <span className="text-[13px] tabular-nums text-foreground">{p.waitingPeriodMonths > 0 ? `${p.waitingPeriodMonths}mo` : "Day 1"}</span>,
+    },
+    {
+      key: "requiresApproval",
+      header: "Approval",
+      width: "w-[110px]",
+      sortValue: (p) => (p.requiresApproval ? 1 : 0),
+      cell: (p) => <Badge variant={p.requiresApproval ? "warning" : "success"} size="sm">{p.requiresApproval ? "Required" : "Auto"}</Badge>,
+    },
+    {
+      key: "isActive",
+      header: "Status",
+      width: "w-[100px]",
+      sortValue: (p) => (p.isActive ? 1 : 0),
+      cell: (p) => <Badge variant={p.isActive ? "success" : "secondary"} dot size="sm">{p.isActive ? "Active" : "Inactive"}</Badge>,
+    },
+    {
+      key: "actions",
+      header: "",
+      width: "w-[80px]",
+      align: "right",
+      hideable: false,
+      cell: (p) => (
+        <div onClick={(e) => e.stopPropagation()}>
+          <EntityRowActions entity="leavePolicies" id={p.id} name={p.name} editActionId="create-leave-policy" />
+        </div>
+      ),
+    },
+  ];
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+      </div>
+    );
+  }
+
+  if (policies.length === 0) {
+    return (
+      <EmptyState
+        icon={BookOpen}
+        title="No leave policies configured"
+        description="Create a policy to define accrual, carryover and eligibility rules for a leave type."
+        primaryLabel="New leave policy"
+        primaryAction={() => openActionById("create-leave-policy")}
+      />
+    );
+  }
+
+  return (
+    <DataTable
+      columns={columns}
+      data={policies}
+      getRowId={(p) => p.id}
+      searchKeys={["name", "leaveTypeName", "description"]}
+      searchPlaceholder="Search policies..."
+      defaultSort={{ key: "leaveTypeName", dir: "asc" }}
+      pageSize={10}
+      bulkActions={[
+        {
+          label: "Delete",
+          variant: "destructive",
+          onClick: async (sel) => {
+            await performBulkDelete("leavePolicies", sel.map((p) => p.id));
+            toast.success(`${sel.length} polic${sel.length > 1 ? "ies" : "y"} deleted`);
+          },
+        },
+      ]}
     />
   );
 }

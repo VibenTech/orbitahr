@@ -85,7 +85,7 @@ export function ModalHost() {
         if (f.default !== undefined) defaults[f.name] = f.default;
         else if (f.type === "toggle") defaults[f.name] = false;
         else if (f.type === "checkbox") defaults[f.name] = false;
-        else if (f.type === "tags") defaults[f.name] = [];
+        else if (f.type === "tags" || f.type === "multiselect") defaults[f.name] = [];
         else defaults[f.name] = "";
       });
       // Seed prefilled values (e.g. attendee/manager) over field defaults.

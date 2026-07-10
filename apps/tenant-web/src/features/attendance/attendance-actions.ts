@@ -1,20 +1,18 @@
 "use client";
 
 /**
- * Attendance page actions — real, data-backed flows that replace the earlier
- * toast-only stubs:
+ * Attendance page actions — real, data-backed flows:
  *   • openAttendanceExport  — asks the operator how much history to export,
  *                             then downloads a CSV from the backend export route.
  *   • exportAttendanceRowsCsv — client-side CSV of an explicit row selection
  *                             (used by table bulk-export).
- *   • openAttendanceRules   — loads the workspace clock-in rules (AttendancePolicy)
- *                             and saves edits back; these rules drive lateness,
- *                             half/full-day and allowed-source enforcement at check-in.
+ *
+ * Clock-in rules (AttendancePolicy) are edited via the full AttendanceRulesSheet
+ * in @/components/shell — see openAttendanceRulesSheet().
  */
-import { Clock, Settings2, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { openAction } from "@/lib/orbita/modal-store";
-import { apiRequest } from "@/lib/api/client";
-import type { Attendance, AttendanceSource } from "@/types";
+import type { Attendance } from "@/types";
 
 /* ── Export ─────────────────────────────────────────────────────────── */
 
@@ -174,114 +172,4 @@ export function exportAttendanceRowsCsv(
   }
   triggerDownload(filename, lines.join("\r\n"));
   return rows.length;
-}
-
-/* ── Clock-in rules (AttendancePolicy) ──────────────────────────────── */
-
-type AttendancePolicy = {
-  id: string;
-  name: string;
-  standardCheckIn: string;
-  standardCheckOut: string;
-  graceLateMinutes: number;
-  graceEarlyLeaveMinutes: number;
-  fullDayHours: number;
-  halfDayUnderHours: number;
-  autoCheckoutAfterHours: number | null;
-  allowedSources: AttendanceSource[];
-  requireGeofence: boolean;
-  geofenceRadiusM: number | null;
-  weekendDays: string;
-};
-
-/**
- * Load the workspace clock-in rules and open an editor. Saving PUTs the policy
- * back to tenant-api, which then applies it to every check-in / check-out.
- */
-export async function openAttendanceRules() {
-  let policy: AttendancePolicy | null = null;
-  try {
-    const res = await apiRequest<AttendancePolicy>("/api/attendance/policy");
-    policy = res.data ?? null;
-  } catch {
-    policy = null;
-  }
-
-  const sources = policy?.allowedSources ?? ["WEB", "BIOMETRIC", "MOBILE", "MANUAL"];
-  const has = (s: AttendanceSource) => sources.includes(s);
-
-  openAction({
-    id: "attendance-rules",
-    title: "Clock-in Rules",
-    description: "Define the standard workday and how attendance is derived. These rules apply to every check-in.",
-    icon: Settings2,
-    iconTone: "primary",
-    submitLabel: "Save rules",
-    size: "lg",
-    initialValues: policy
-      ? {
-          standardCheckIn: policy.standardCheckIn,
-          standardCheckOut: policy.standardCheckOut,
-          graceLateMinutes: policy.graceLateMinutes,
-          graceEarlyLeaveMinutes: policy.graceEarlyLeaveMinutes,
-          fullDayHours: policy.fullDayHours,
-          halfDayUnderHours: policy.halfDayUnderHours,
-          weekendDays: policy.weekendDays,
-          requireGeofence: policy.requireGeofence,
-          geofenceRadiusM: policy.geofenceRadiusM ?? "",
-          allowWeb: has("WEB"),
-          allowBiometric: has("BIOMETRIC"),
-          allowMobile: has("MOBILE"),
-          allowManual: has("MANUAL"),
-        }
-      : undefined,
-    fields: [
-      { name: "standardCheckIn", label: "Standard check-in", type: "text", placeholder: "09:00", required: true, helper: "HH:mm", colSpan: 1 },
-      { name: "standardCheckOut", label: "Standard check-out", type: "text", placeholder: "17:00", required: true, helper: "HH:mm", colSpan: 1 },
-      { name: "graceLateMinutes", label: "Late grace (min)", type: "number", default: 10, min: 0, colSpan: 1 },
-      { name: "graceEarlyLeaveMinutes", label: "Early-leave grace (min)", type: "number", default: 10, min: 0, colSpan: 1 },
-      { name: "fullDayHours", label: "Full-day hours", type: "number", default: 8, min: 1, colSpan: 1 },
-      { name: "halfDayUnderHours", label: "Half-day under (hours)", type: "number", default: 4, min: 0, colSpan: 1 },
-      { name: "weekendDays", label: "Weekend days", type: "text", placeholder: "sat,sun", helper: "Comma-separated", colSpan: 2 },
-      { name: "allowWeb", label: "Allow web check-in", type: "toggle", default: true, colSpan: 1 },
-      { name: "allowBiometric", label: "Allow biometric check-in", type: "toggle", default: true, colSpan: 1 },
-      { name: "allowMobile", label: "Allow mobile check-in", type: "toggle", default: true, colSpan: 1 },
-      { name: "allowManual", label: "Allow manual entry", type: "toggle", default: true, colSpan: 1 },
-      { name: "requireGeofence", label: "Require location (geofence)", type: "toggle", default: false, colSpan: 1 },
-      { name: "geofenceRadiusM", label: "Geofence radius (m)", type: "number", min: 0, colSpan: 1 },
-    ],
-    onSubmit: async (v) => {
-      const allowedSources = [
-        v.allowWeb ? "WEB" : null,
-        v.allowBiometric ? "BIOMETRIC" : null,
-        v.allowMobile ? "MOBILE" : null,
-        v.allowManual ? "MANUAL" : null,
-      ].filter(Boolean) as string[];
-
-      const timeOk = (t: unknown) => typeof t === "string" && /^([01]?\d|2[0-3]):[0-5]\d$/.test(t.trim());
-      if (!timeOk(v.standardCheckIn) || !timeOk(v.standardCheckOut)) {
-        throw new Error("Check-in and check-out must be valid HH:mm times");
-      }
-
-      const body: Record<string, unknown> = {
-        standardCheckIn: v.standardCheckIn,
-        standardCheckOut: v.standardCheckOut,
-        graceLateMinutes: Number(v.graceLateMinutes) || 0,
-        graceEarlyLeaveMinutes: Number(v.graceEarlyLeaveMinutes) || 0,
-        fullDayHours: Number(v.fullDayHours) || 8,
-        halfDayUnderHours: Number(v.halfDayUnderHours) || 0,
-        weekendDays: String(v.weekendDays ?? "").trim() || "sat,sun",
-        allowedSources,
-        requireGeofence: !!v.requireGeofence,
-        geofenceRadiusM: v.geofenceRadiusM === "" || v.geofenceRadiusM === undefined ? null : Number(v.geofenceRadiusM),
-      };
-
-      const res = await apiRequest<AttendancePolicy>("/api/attendance/policy", {
-        method: "PUT",
-        body: JSON.stringify(body),
-      });
-      if (!res.success) throw new Error(res.message || "Failed to save rules");
-      return "Clock-in rules saved — they now apply to all check-ins";
-    },
-  });
 }

@@ -31,6 +31,8 @@ import {
   LogIn,
   BarChart3,
   MessageSquare,
+  Tag,
+  BookOpen,
   type LucideIcon,
 } from "lucide-react";
 
@@ -176,6 +178,97 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
       { name: "reason", label: "Reason / notes", type: "textarea", placeholder: "Brief reason for your leave...", colSpan: 2, rows: 3 },
     ],
     onSubmit: () => `Leave request submitted. Approver notified — you'll hear back within 2 business days.`,
+  },
+
+  "create-leave-type": {
+    id: "create-leave-type",
+    title: "New Leave Type",
+    description: "Add a leave category employees can request against.",
+    icon: Tag,
+    iconTone: "primary",
+    submitLabel: "Create leave type",
+    fields: [
+      { name: "name", label: "Name", type: "text", placeholder: "Annual Leave", required: true, colSpan: 2 },
+      { name: "code", label: "Code", type: "text", placeholder: "annual", required: true, helper: "Lowercase, unique — used internally" },
+      { name: "color", label: "Color", type: "select", default: "blue", options: [
+        { label: "Blue", value: "blue" },
+        { label: "Red", value: "red" },
+        { label: "Amber", value: "amber" },
+        { label: "Orange", value: "orange" },
+        { label: "Purple", value: "purple" },
+        { label: "Green", value: "green" },
+        { label: "Teal", value: "teal" },
+        { label: "Gray", value: "gray" },
+      ]},
+      { name: "isPaid", label: "Paid leave", type: "toggle", default: true },
+      { name: "sortOrder", label: "Display order", type: "number", default: 0, min: 0 },
+    ],
+    onSubmit: () => `Leave type created.`,
+  },
+
+  "create-leave-policy": {
+    id: "create-leave-policy",
+    title: "New Leave Policy",
+    description: "Define accrual, carryover and eligibility rules for a leave type.",
+    icon: BookOpen,
+    iconTone: "primary",
+    size: "lg",
+    submitLabel: "Create policy",
+    steps: [
+      {
+        title: "Policy basics",
+        description: "Which leave type this governs and where it applies",
+        fields: [
+          { name: "leaveTypeId", label: "Leave type", type: "select", optionsSource: "leaveTypes", required: true, colSpan: 2 },
+          { name: "name", label: "Policy name", type: "text", placeholder: "Standard Annual Leave Policy", required: true, colSpan: 2 },
+          { name: "scope", label: "Applies to", type: "select", default: "workspace", options: [
+            { label: "This workspace only", value: "workspace" },
+            { label: "Entire tenant (all workspaces)", value: "tenant" },
+          ]},
+          { name: "isActive", label: "Active", type: "toggle", default: true, helper: "Activating supersedes any existing active policy for this leave type" },
+          { name: "effectiveFrom", label: "Effective from", type: "date", default: new Date().toISOString() },
+          { name: "description", label: "Description", type: "textarea", placeholder: "Internal notes about this policy...", colSpan: 2, rows: 2 },
+        ],
+      },
+      {
+        title: "Accrual & carryover",
+        description: "How entitlement is earned and rolled over",
+        fields: [
+          { name: "accrualBasis", label: "Accrual basis", type: "select", required: true, default: "MONTHLY", options: [
+            { label: "Monthly accrual", value: "MONTHLY" },
+            { label: "Upfront (full grant)", value: "UPFRONT" },
+            { label: "On request (no standing balance)", value: "ON_REQUEST" },
+            { label: "Per qualifying event", value: "PER_EVENT" },
+          ]},
+          { name: "accrualRate", label: "Accrual rate (days)", type: "number", min: 0, helper: "Per month / period / event, per the basis above" },
+          { name: "maxBalance", label: "Max balance", type: "number", min: 0, helper: "Leave blank for uncapped" },
+          { name: "paidPercent", label: "Paid percent", type: "number", default: 100, min: 0, max: 100 },
+          { name: "carryOverLimit", label: "Carryover limit (days)", type: "number", min: 0, helper: "Leave blank for none" },
+          { name: "carryOverExpiryMonths", label: "Carryover expires after (months)", type: "number", min: 0, helper: "Leave blank to never expire" },
+        ],
+      },
+      {
+        title: "Eligibility & rules",
+        description: "Who qualifies and how requests are handled",
+        fields: [
+          { name: "appliesToAll", label: "Applies to all employees", type: "toggle", default: true },
+          { name: "employmentTypes", label: "Restrict to employment types", type: "multiselect", helper: "Leave empty to allow all types", options: [
+            { label: "Full-time", value: "FULL_TIME" },
+            { label: "Part-time", value: "PART_TIME" },
+            { label: "Contract", value: "CONTRACT" },
+            { label: "Intern", value: "INTERN" },
+          ]},
+          { name: "minTenureMonths", label: "Minimum tenure (months)", type: "number", default: 0, min: 0 },
+          { name: "waitingPeriodMonths", label: "Waiting period (months)", type: "number", default: 0, min: 0, helper: "Months before the leave becomes usable" },
+          { name: "requiresApproval", label: "Requires approval", type: "toggle", default: true },
+          { name: "advanceNoticeDays", label: "Advance notice (days)", type: "number", min: 0, helper: "Leave blank for none" },
+          { name: "documentRequiredAfterDays", label: "Doctor's note required after (days)", type: "number", min: 0, helper: "Leave blank if never required" },
+          { name: "maxDaysPerRequest", label: "Max days per request", type: "number", min: 0, helper: "Leave blank for uncapped" },
+          { name: "maxConcurrentOnLeave", label: "Max employees on leave at once", type: "number", min: 0, helper: "Leave blank for uncapped" },
+        ],
+      },
+    ],
+    onSubmit: () => `Leave policy created.`,
   },
 
   "create-expense": {
@@ -1111,6 +1204,8 @@ export type ActionId = keyof typeof ACTION_REGISTRY;
 const ACTION_ENTITY_MAP: Record<string, { entity: string; mode: "create" | "update" }> = {
   "create-employee": { entity: "employees", mode: "create" },
   "create-leave": { entity: "leave", mode: "create" },
+  "create-leave-type": { entity: "leaveTypes", mode: "create" },
+  "create-leave-policy": { entity: "leavePolicies", mode: "create" },
   "create-expense": { entity: "expenses", mode: "create" },
   "create-asset": { entity: "assets", mode: "create" },
   "create-attendance": { entity: "attendance", mode: "create" },
