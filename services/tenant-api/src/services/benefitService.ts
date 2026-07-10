@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient, EnrollmentStatus } from '@prisma/tenant-client';
+import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 import type { PermissionScope } from '../utils/permissionScope';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -12,6 +12,7 @@ import type { PermissionScope } from '../utils/permissionScope';
 export interface BenefitPlanRow {
   id: string;
   name: string;
+  /** Lowercase display type (e.g. "health", "dental", "retirement_401k"). */
   type: string;
   provider: string | null;
   tier: string;
@@ -33,7 +34,7 @@ function toPlanRow(p: PlanWithCount): BenefitPlanRow {
   return {
     id: p.id,
     name: p.name,
-    type: p.type,
+    type: p.type.toLowerCase(),
     provider: p.provider,
     tier: p.tier,
     premium: p.premium,
@@ -76,7 +77,8 @@ export interface BenefitEnrollmentRow {
   dependents: number;
   effectiveDate: string;
   endDate: string | null;
-  status: EnrollmentStatus;
+  /** Lowercase display status ("pending" | "active" | "cancelled"). */
+  status: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -89,12 +91,12 @@ function toEnrollmentRow(e: EnrollmentWithRelations): BenefitEnrollmentRow {
     departmentId: e.employee.departmentId,
     benefitPlanId: e.benefitPlanId,
     planName: e.benefitPlan.name,
-    planType: e.benefitPlan.type,
+    planType: e.benefitPlan.type.toLowerCase(),
     premium: e.benefitPlan.premium,
     dependents: e.dependents,
     effectiveDate: e.effectiveDate.toISOString(),
     endDate: e.endDate?.toISOString() ?? null,
-    status: e.status,
+    status: e.status.toLowerCase(),
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),
   };

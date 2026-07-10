@@ -508,6 +508,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     iconTone: "warning",
     submitLabel: "Submit",
     fields: [
+      { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", helper: "Leave blank to log for yourself" },
       { name: "date", label: "Date", type: "date", required: true },
       { name: "hours", label: "Hours", type: "number", placeholder: "2.5", required: true, min: 0.5, max: 12 },
       { name: "rate", label: "Rate", type: "select", options: [
@@ -563,6 +564,42 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
       ]},
     ],
     onSubmit: () => `Shift created. Ready to assign to employees.`,
+  },
+
+  "assign-schedule": {
+    id: "assign-schedule",
+    title: "Assign Shift",
+    description: "Assign an employee to a shift for a date range.",
+    icon: CalendarDays,
+    iconTone: "info",
+    submitLabel: "Assign",
+    fields: [
+      { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", required: true },
+      { name: "scheduleId", label: "Shift", type: "select", optionsSource: "schedules", required: true },
+      { name: "startDate", label: "Start date", type: "date", required: true },
+      { name: "endDate", label: "End date", type: "date", helper: "Leave blank for an ongoing assignment" },
+    ],
+    onSubmit: () => `Shift assigned.`,
+  },
+
+  "create-holiday": {
+    id: "create-holiday",
+    title: "Add Holiday",
+    description: "Add a public or company holiday to the calendar.",
+    icon: CalendarDays,
+    iconTone: "info",
+    submitLabel: "Add holiday",
+    fields: [
+      { name: "name", label: "Holiday name", type: "text", placeholder: "Independence Day", required: true, colSpan: 2 },
+      { name: "date", label: "Date", type: "date", required: true },
+      { name: "type", label: "Type", type: "select", options: [
+        { label: "Public", value: "PUBLIC" },
+        { label: "Company", value: "COMPANY" },
+        { label: "Regional", value: "REGIONAL" },
+      ], default: "PUBLIC", required: true },
+      { name: "region", label: "Region", type: "text", placeholder: "e.g. United States (optional)" },
+    ],
+    onSubmit: () => `Holiday added to the calendar.`,
   },
 
   "create-wellness": {
@@ -1054,6 +1091,8 @@ const ACTION_ENTITY_MAP: Record<string, { entity: string; mode: "create" | "upda
   "create-overtime": { entity: "overtime", mode: "create" },
   "create-project": { entity: "projects", mode: "create" },
   "create-shift": { entity: "schedules", mode: "create" },
+  "assign-schedule": { entity: "scheduleAssignments", mode: "create" },
+  "create-holiday": { entity: "publicHolidays", mode: "create" },
   "create-wellness": { entity: "wellness", mode: "create" },
   "create-policy": { entity: "compliance", mode: "create" },
   "create-review": { entity: "performance", mode: "create" },

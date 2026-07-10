@@ -64,7 +64,8 @@ export interface PayrollRunRow {
   id: string;
   period: string;
   type: string;
-  status: PayrollRunStatus;
+  /** Lowercase display status ("draft" | "processing" | "approved" | "paid"). */
+  status: string;
   runDate: string;
   employeeCount: number;
   grossTotal: number;
@@ -81,7 +82,7 @@ function toRow(r: RunWithItems): PayrollRunRow {
     id: r.id,
     period: r.period,
     type: r.type,
-    status: r.status,
+    status: r.status.toLowerCase(),
     runDate: r.runDate.toISOString(),
     employeeCount: r.employeeCount,
     grossTotal: r.grossTotal,

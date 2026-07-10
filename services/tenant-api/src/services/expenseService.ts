@@ -32,6 +32,8 @@ export interface ExpenseRow {
   departmentId: string | null;
   categoryId: string;
   category: string;
+  /** Category natural key (e.g. "software") — stable for icon/color lookups; `category` is the display name. */
+  categoryCode: string;
   amount: number;
   currencyId: string | null;
   currency: string | null;
@@ -40,7 +42,8 @@ export interface ExpenseRow {
   description: string | null;
   hasReceipt: boolean;
   receiptUrl: string | null;
-  status: ExpenseStatus;
+  /** Lowercase display status ("pending" | "approved" | "rejected" | "reimbursed"). */
+  status: string;
   project: string | null;
   createdAt: string;
   updatedAt: string;
@@ -55,6 +58,7 @@ function toRow(e: ExpenseWithRelations): ExpenseRow {
     departmentId: e.employee.departmentId,
     categoryId: e.categoryId,
     category: e.category.name,
+    categoryCode: e.category.code,
     amount: e.amount,
     currencyId: e.currencyId,
     currency: e.currency?.code ?? null,
@@ -63,7 +67,7 @@ function toRow(e: ExpenseWithRelations): ExpenseRow {
     description: e.description,
     hasReceipt: e.hasReceipt,
     receiptUrl: e.receiptUrl,
-    status: e.status,
+    status: e.status.toLowerCase(),
     project: e.project,
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),

@@ -30,10 +30,14 @@ export interface LeaveEncashmentRow {
   departmentId: string | null;
   leaveTypeId: string;
   leaveType: string;
+  leaveTypeColor: string;
   days: number;
+  /** Major currency units (e.g. dollars). */
   ratePerDay: number;
+  /** Major currency units (e.g. dollars). */
   amount: number;
-  status: ApprovalStatus;
+  /** Lowercase display status ("pending" | "approved" | "rejected"). */
+  status: string;
   requestedDate: string;
   createdAt: string;
   updatedAt: string;
@@ -48,10 +52,11 @@ function toRow(e: EncashmentWithRelations): LeaveEncashmentRow {
     departmentId: e.employee.departmentId,
     leaveTypeId: e.leaveTypeId,
     leaveType: e.leaveType.name,
+    leaveTypeColor: e.leaveType.color,
     days: Number(e.days),
-    ratePerDay: e.ratePerDay,
-    amount: e.amount,
-    status: e.status,
+    ratePerDay: e.ratePerDay / 100,
+    amount: e.amount / 100,
+    status: e.status.toLowerCase(),
     requestedDate: e.requestedDate.toISOString(),
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),
@@ -120,7 +125,7 @@ export class LeaveEncashmentService {
   }
 
   async create(input: CreateEncashmentInput, actingEmployeeId: string, workspaceId: string, db: PrismaClient): Promise<LeaveEncashmentRow> {
-    const employeeId = input.employeeId ?? actingEmployeeId;
+    const employeeId = input.employeeId || actingEmployeeId;
     if (!employeeId) throw new Error('Employee is required');
     if (!input.leaveTypeId) throw new Error('Leave type is required');
     if (!input.days || input.days <= 0) throw new Error('Days must be greater than zero');
@@ -138,15 +143,17 @@ export class LeaveEncashmentService {
       throw new Error(`Insufficient balance. You have ${remaining} day(s) remaining.`);
     }
 
-    const amount = Math.round(input.ratePerDay * input.days);
+    // Stored in cents; `input.ratePerDay` arrives in major currency units (dollars).
+    const ratePerDayCents = Math.round(input.ratePerDay * 100);
+    const amountCents = Math.round(ratePerDayCents * input.days);
     const encashment = await db.leaveEncashment.create({
       data: {
         workspaceId,
         employeeId,
         leaveTypeId: input.leaveTypeId,
         days: input.days,
-        ratePerDay: Math.round(input.ratePerDay),
-        amount,
+        ratePerDay: ratePerDayCents,
+        amount: amountCents,
         status: 'PENDING',
       },
       include: ENCASHMENT_INCLUDE,
