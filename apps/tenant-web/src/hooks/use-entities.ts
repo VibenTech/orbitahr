@@ -33,6 +33,7 @@ import {
   skillService, employeeSkillService,
   benefitEnrollmentService, payrollComponentService, salaryStructureService,
   employeeCompensationService, taxSchemeService,
+  oneOnOneService,
 } from "@/services/crud";
 import type {
   Employee, LeaveRequest, Expense, Asset, Job, Announcement,
@@ -41,6 +42,7 @@ import type {
   Schedule, DisciplinaryCase, Notification, AuditLog, SuccessionPlan,
   WorkforceScenario, Recognition, LeaveEncashment, Channel,
   BenefitEnrollment, PayrollComponent, SalaryStructure, EmployeeCompensation, TaxScheme,
+  OneOnOne,
 } from "@/types";
 
 export function useEmployees(filters?: Record<string, unknown>): CrudHooks<Employee> {
@@ -72,6 +74,9 @@ export function useProjects(filters?: Record<string, unknown>): CrudHooks<Projec
 }
 export function useInterviews(filters?: Record<string, unknown>): CrudHooks<Interview> {
   return useCrud("interviews", interviewService, { filters });
+}
+export function useOneOnOnes(filters?: Record<string, unknown>): CrudHooks<OneOnOne> {
+  return useCrud("oneOnOnes", oneOnOneService, { filters });
 }
 export function useOvertime(filters?: Record<string, unknown>): CrudHooks<Overtime> {
   return useCrud("overtime", overtimeService, { filters });

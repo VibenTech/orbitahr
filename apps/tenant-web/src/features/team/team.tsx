@@ -10,17 +10,29 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import {
+  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel,
+} from "@/components/ui/dropdown-menu";
+import {
   UsersRound,
   Calendar,
   Sparkles,
   Download,
+  FileSpreadsheet,
+  FileText,
+  ChevronDown,
+  Clock,
+  CalendarClock,
 } from "lucide-react";
-import { openActionById, quickExport } from "@/lib/orbita/action-registry";
+import * as React from "react";
+import { openActionById } from "@/lib/orbita/action-registry";
 import { RowActions, RowActionPresets } from "@/components/shared/row-actions";
 import { toast } from "sonner";
-import { useEmployees } from "@/hooks/use-entities";
+import { useEmployees, useOneOnOnes } from "@/hooks/use-entities";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { openEmployeeProfile } from "@/components/shell/employee-profile-sheet";
+import { openOneOnOneCalendar } from "@/components/shell/one-on-one-calendar-sheet";
+import { exportEmployees } from "@/lib/employee-io";
+import { exportOneOnOneReport } from "@/lib/one-on-one-report";
 
 const STATUS_TONE: Record<string, "success" | "warning" | "destructive" | "info" | "secondary"> = {
   active: "success",
@@ -58,6 +70,48 @@ export function TeamModule() {
   // with the caller's own employee:view permission scope.
   const { items: reports, isLoading } = useEmployees(managerId ? { managerId } : undefined);
   const team = managerId ? reports : [];
+
+  // Full 1:1 history (any status) — powers the upcoming card and the cadence report.
+  const { items: oneOnOnes } = useOneOnOnes();
+
+  const handleExport = React.useCallback(
+    (format: "csv" | "xlsx") => {
+      if (team.length === 0) {
+        toast.error("No team members to export");
+        return;
+      }
+      exportEmployees(team, format);
+      toast.success(`Exported ${team.length} team member${team.length === 1 ? "" : "s"} as ${format.toUpperCase()}`);
+    },
+    [team],
+  );
+
+  const handleReportExport = React.useCallback(
+    (format: "csv" | "xlsx") => {
+      if (team.length === 0) {
+        toast.error("No team members to report on");
+        return;
+      }
+      exportOneOnOneReport(team as any[], oneOnOnes, format);
+      toast.success(`1:1 cadence report exported as ${format.toUpperCase()}`);
+    },
+    [team, oneOnOnes],
+  );
+
+  const scheduleOneOnOne = (attendeeId?: string) =>
+    openActionById("create-one-on-one", attendeeId ? { initialValues: { attendeeId } } : undefined);
+
+  // Next upcoming scheduled 1:1 per report, for the upcoming card.
+  const nextByAttendee = React.useMemo(() => {
+    const now = new Date();
+    const map = new Map<string, (typeof oneOnOnes)[number]>();
+    for (const m of oneOnOnes) {
+      if (m.status !== "SCHEDULED" || new Date(m.scheduledAt) < now) continue;
+      const existing = map.get(m.attendeeId);
+      if (!existing || new Date(m.scheduledAt) < new Date(existing.scheduledAt)) map.set(m.attendeeId, m);
+    }
+    return map;
+  }, [oneOnOnes]);
 
   const columns: Column<any>[] = [
     {
@@ -133,13 +187,50 @@ export function TeamModule() {
         breadcrumbs={[{ label: "People" }, { label: "My Team" }]}
         actions={
           <>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("team")}>
-              <Download className="h-4 w-4" /> Export
-            </Button>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success("Schedule 1:1 — opened")}>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="gap-1.5">
+                  <Download className="h-4 w-4" /> Export <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel>Team roster</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => handleExport("xlsx")} className="gap-2">
+                  <FileSpreadsheet className="h-4 w-4" /> Roster — Excel (.xlsx)
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleExport("csv")} className="gap-2">
+                  <FileText className="h-4 w-4" /> Roster — CSV
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>1:1 cadence report</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => handleReportExport("xlsx")} className="gap-2">
+                  <CalendarClock className="h-4 w-4" /> 1:1 report — Excel (.xlsx)
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleReportExport("csv")} className="gap-2">
+                  <CalendarClock className="h-4 w-4" /> 1:1 report — CSV
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => scheduleOneOnOne()}>
               <Calendar className="h-4 w-4" /> Schedule 1:1
             </Button>
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-employee")}>
+            <Button
+              variant="gradient"
+              size="sm"
+              className="gap-1.5"
+              onClick={() =>
+                openActionById(
+                  "create-employee",
+                  managerId
+                    ? {
+                        title: "Add Direct Report",
+                        description: "Create a new employee reporting to you.",
+                        initialValues: { managerId },
+                      }
+                    : undefined,
+                )
+              }
+            >
               <UsersRound className="h-4 w-4" /> Add report
             </Button>
           </>
@@ -188,7 +279,7 @@ export function TeamModule() {
                   defaultSort={{ key: "name", dir: "asc" }}
                   exportable={false}
                   bulkActions={[
-                    { label: "Export", icon: Download, onClick: () => quickExport("team") },
+                    { label: "Export", icon: Download, onClick: (rows: any[]) => { exportEmployees(rows, "xlsx"); toast.success(`Exported ${rows.length} member${rows.length === 1 ? "" : "s"}`); } },
                   ]}
                   caption="Team members"
                 />
@@ -219,7 +310,7 @@ export function TeamModule() {
           <Card>
             <CardHeader className="flex-row items-center justify-between">
               <CardTitle className="text-[15px]">Upcoming 1:1s</CardTitle>
-              <Button variant="ghost" size="sm" className="gap-1 text-[12px]" onClick={() => toast.success("Calendar opened")}>
+              <Button variant="ghost" size="sm" className="gap-1 text-[12px]" onClick={() => openOneOnOneCalendar()}>
                 <Calendar className="h-3.5 w-3.5" /> Calendar
               </Button>
             </CardHeader>
@@ -227,23 +318,33 @@ export function TeamModule() {
               {team.length === 0 ? (
                 <p className="text-[13px] text-muted-foreground">No reports to schedule 1:1s with yet.</p>
               ) : (
-                team.slice(0, 4).map((m: any) => (
-                  <div key={m.id} className="flex items-center gap-3">
-                    <Avatar name={m.name} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-medium text-foreground">{m.name}</p>
-                      <p className="truncate text-[11px] text-muted-foreground">{m.role}</p>
+                team.slice(0, 5).map((m: any) => {
+                  const next = nextByAttendee.get(m.id);
+                  return (
+                    <div key={m.id} className="flex items-center gap-3">
+                      <Avatar name={m.name} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13px] font-medium text-foreground">{m.name}</p>
+                        {next ? (
+                          <p className="flex items-center gap-1 truncate text-[11px] text-primary">
+                            <Clock className="h-3 w-3" />
+                            {new Date(next.scheduledAt).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                          </p>
+                        ) : (
+                          <p className="truncate text-[11px] text-muted-foreground">No 1:1 scheduled</p>
+                        )}
+                      </div>
+                      <Button
+                        variant={next ? "ghost" : "outline"}
+                        size="sm"
+                        className="shrink-0 text-[11px]"
+                        onClick={() => scheduleOneOnOne(m.id)}
+                      >
+                        {next ? "Reschedule" : "Schedule"}
+                      </Button>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="shrink-0 text-[11px]"
-                      onClick={() => toast.success(`1:1 scheduled with ${m.name}`)}
-                    >
-                      Schedule
-                    </Button>
-                  </div>
-                ))
+                  );
+                })
               )}
             </CardContent>
           </Card>

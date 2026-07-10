@@ -499,6 +499,24 @@ export type JobApplication = BaseEntity & {
   hiredAt?: string;
 };
 
+export type OneOnOneStatus = "SCHEDULED" | "COMPLETED" | "CANCELLED";
+
+export type OneOnOne = BaseEntity & {
+  organizerId: string;
+  organizerName: string;
+  attendeeId: string;
+  attendeeName: string;
+  attendeeRole: string | null;
+  attendeeAvatarUrl: string | null;
+  scheduledAt: string;
+  durationMinutes: number;
+  location: string | null;
+  meetingLink: string | null;
+  agenda: string | null;
+  notes: string | null;
+  status: OneOnOneStatus;
+};
+
 export type Interview = BaseEntity & {
   applicationId?: string;
   jobId?: string;

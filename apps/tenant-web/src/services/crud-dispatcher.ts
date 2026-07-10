@@ -32,6 +32,7 @@ import {
   travelTripService, corporateCardService,
   skillService, employeeSkillService,
   headcountRequestService,
+  oneOnOneService,
 } from "./crud";
 import type { BaseEntity } from "@/types";
 import type { CrudService } from "./crud";
@@ -111,6 +112,7 @@ const ENTITY_SERVICES: Record<string, { service: CrudService<any>; queryKey: str
   skills: { service: skillService, queryKey: "skills" },
   employeeSkills: { service: employeeSkillService, queryKey: "employeeSkills" },
   headcountRequests: { service: headcountRequestService, queryKey: "headcountRequests" },
+  oneOnOnes: { service: oneOnOneService, queryKey: "oneOnOnes" },
 };
 
 /** Get the query client lazily — avoids hooks rules issues */

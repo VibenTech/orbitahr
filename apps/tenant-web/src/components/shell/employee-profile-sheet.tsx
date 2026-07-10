@@ -33,7 +33,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { openEditSheet } from "@/lib/orbita/action-registry";
+import { openEditSheet, openActionById } from "@/lib/orbita/action-registry";
 import { useEmployees, useSalaryRevisions } from "@/hooks/use-entities";
 import type { SalaryRevision } from "@/types";
 
@@ -174,7 +174,12 @@ export function EmployeeProfileSheet() {
               >
                 <Pencil className="h-4 w-4" /> Edit
               </Button>
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success("1:1 scheduled")}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => openActionById("create-one-on-one", { initialValues: { attendeeId: profile.id } })}
+              >
                 <Calendar className="h-4 w-4" /> Schedule 1:1
               </Button>
               <Button variant="ghost" size="icon-sm" onClick={() => toast("More options")}>

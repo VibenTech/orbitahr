@@ -38,6 +38,8 @@ export type ActionDef = {
   editId?: string;
   /** Map form field names to entity field names (if they differ) */
   fieldMap?: Record<string, string>;
+  /** Seed values for a create form (e.g. prefill the attendee/manager). Merged over field defaults. */
+  initialValues?: Record<string, any>;
 };
 
 type ModalState = {

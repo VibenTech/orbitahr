@@ -724,6 +724,30 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     onSubmit: (v) => `Kudos sent to ${v.recipient}! They'll love it. 🎉`,
   },
 
+  "create-one-on-one": {
+    id: "create-one-on-one",
+    title: "Schedule 1:1",
+    description: "Book a one-on-one with a team member.",
+    icon: CalendarDays,
+    iconTone: "primary",
+    submitLabel: "Schedule 1:1",
+    fields: [
+      { name: "attendeeId", label: "Team member", type: "select", optionsSource: "employees", required: true, colSpan: 2 },
+      { name: "date", label: "Date", type: "date", required: true },
+      { name: "time", label: "Time", type: "text", placeholder: "10:30", helper: "24h HH:mm — defaults to 09:00" },
+      { name: "durationMinutes", label: "Duration", type: "select", options: [
+        { label: "15 minutes", value: "15" },
+        { label: "30 minutes", value: "30" },
+        { label: "45 minutes", value: "45" },
+        { label: "60 minutes", value: "60" },
+      ], default: "30" },
+      { name: "location", label: "Location", type: "text", placeholder: "Zoom · Room 4 · Coffee" },
+      { name: "meetingLink", label: "Meeting link", type: "text", placeholder: "https://meet.google.com/…", colSpan: 2 },
+      { name: "agenda", label: "Agenda", type: "textarea", placeholder: "Topics to cover…", colSpan: 2, rows: 3 },
+    ],
+    onSubmit: () => `1:1 scheduled.`,
+  },
+
   "import-data": {
     id: "import-data",
     title: "Import Data",
@@ -1106,6 +1130,7 @@ const ACTION_ENTITY_MAP: Record<string, { entity: string; mode: "create" | "upda
   "create-offboarding": { entity: "employees", mode: "update" },
   "create-channel": { entity: "channels", mode: "create" },
   "create-kudos": { entity: "recognition", mode: "create" },
+  "create-one-on-one": { entity: "oneOnOnes", mode: "create" },
 };
 
 export function openActionById(id: string, overrides?: Partial<ActionDef>) {

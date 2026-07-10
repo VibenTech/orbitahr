@@ -88,6 +88,12 @@ export function ModalHost() {
         else if (f.type === "tags") defaults[f.name] = [];
         else defaults[f.name] = "";
       });
+      // Seed prefilled values (e.g. attendee/manager) over field defaults.
+      if (action?.initialValues) {
+        for (const [k, v] of Object.entries(action.initialValues)) {
+          if (v !== undefined) defaults[k] = v;
+        }
+      }
       setValues(defaults);
     }
     setErrors({});

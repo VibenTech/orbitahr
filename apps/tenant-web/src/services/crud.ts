@@ -39,6 +39,7 @@ import type {
   TravelTrip, CorporateCard,
   Skill, EmployeeSkill,
   BenefitEnrollment, PayrollComponent, SalaryStructure, EmployeeCompensation, TaxScheme,
+  OneOnOne,
 } from "@/types";
 
 export type CrudService<T extends BaseEntity> = {
@@ -245,6 +246,7 @@ export const payrollComponentService = createCrudService<PayrollComponent>("payr
 export const salaryStructureService = createCrudService<SalaryStructure>("salaryStructures", "ss");
 export const employeeCompensationService = createCrudService<EmployeeCompensation>("employeeCompensation", "ec");
 export const taxSchemeService = createCrudService<TaxScheme>("taxSchemes", "ts");
+export const oneOnOneService = createCrudService<OneOnOne>("oneOnOnes", "oo");
 
 /** Specialized status-update helper (for approve/reject/etc.). */
 export async function updateStatus<T extends BaseEntity>(
