@@ -1,454 +1,435 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { authenticateToken, requirePermission } from '../middleware/auth';
 import { body, param } from 'express-validator';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
-import { publicServerErrorMessage } from '../utils/publicError';
-import { wellnessService } from '../services/wellnessService';
+import { getDb } from '../utils/getDb';
+import { logApiError } from '../lib/logger';
+import { successResponse, errorResponse } from '../utils/response';
 
 const router = Router();
 router.use(authenticateToken);
 
-function db(req: Request) {
-  return req.db as any;
-}
-function uid(req: Request) {
-  return req.user!.userId;
+const VALID_TYPES = ['physical', 'mental', 'nutrition', 'sleep', 'fitness', 'social', 'financial'];
+const VALID_STATUSES = ['ACTIVE', 'PAUSED', 'ENDED'];
+const VALID_PARTICIPATION_STATUSES = ['ENROLLED', 'COMPLETED', 'DROPPED', 'WAITLIST'];
+
+const employeeSelect = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  avatarUrl: true,
+  department: { select: { name: true } },
+};
+
+/** Transform a WellnessProgram row + aggregates → frontend shape */
+function transformProgram(row: any) {
+  const participantCount = row._count?.participations ?? row.participations?.length ?? 0;
+  const avgScore = row.participations?.length > 0
+    ? row.participations.reduce((s: number, p: any) => s + (parseFloat(p.score) || 0), 0) / row.participations.length
+    : 0;
+
+  return {
+    id: row.id,
+    name: row.name,
+    title: row.name,
+    type: row.type,
+    category: row.type,
+    description: row.description,
+    startDate: row.startDate?.toISOString?.()?.slice(0, 10) ?? null,
+    endDate: row.endDate?.toISOString?.()?.slice(0, 10) ?? computeEndDate(row.startDate, row.durationWeeks),
+    durationWeeks: row.durationWeeks,
+    isActive: row.isActive,
+    status: row.status?.toLowerCase() ?? 'active',
+    participants: participantCount,
+    score: parseFloat(avgScore.toFixed(1)),
+    createdAt: row.createdAt?.toISOString?.() ?? row.createdAt,
+    updatedAt: row.updatedAt?.toISOString?.() ?? row.updatedAt,
+    deletedAt: row.deletedAt?.toISOString?.() ?? null,
+  };
 }
 
-// ── Wellness Programs ───────────────────────────────────────────────────
+function computeEndDate(startDate: Date | null, durationWeeks: number): string | null {
+  if (!startDate) return null;
+  const end = new Date(startDate);
+  end.setDate(end.getDate() + durationWeeks * 7);
+  return end.toISOString().slice(0, 10);
+}
 
-router.get('/programs', async (req: Request, res: Response): Promise<void> => {
-  try {
-    const result = await wellnessService.listPrograms(db(req));
-    res.json(result);
-  } catch (e) {
-    res.status(500).json({
-      success: false,
-      message: publicServerErrorMessage(e, 'Failed to fetch wellness programs'),
-    });
-  }
-});
+function transformParticipation(row: any) {
+  return {
+    id: row.id,
+    wellnessProgramId: row.wellnessProgramId,
+    programName: row.wellnessProgram?.name ?? null,
+    programType: row.wellnessProgram?.type ?? null,
+    employeeId: row.employeeId,
+    employeeName: row.employee ? `${row.employee.firstName} ${row.employee.lastName}` : null,
+    department: row.employee?.department?.name ?? null,
+    employee: row.employee ?? null,
+    score: parseFloat(row.score) || 0,
+    streak: row.streak ?? 0,
+    participationStatus: row.participationStatus ?? 'ENROLLED',
+    lastActivity: row.lastActivity?.toISOString?.() ?? null,
+    joinedAt: row.joinedAt?.toISOString?.() ?? null,
+    updatedAt: row.updatedAt?.toISOString?.() ?? null,
+  };
+}
+
+// ── GET /api/wellness — flat list for CRUD service ──────────────────────────
+
+router.get(
+  '/',
+  requirePermission('wellness:view'),
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const { status, type } = req.query as Record<string, string | undefined>;
+
+      const where: any = { deletedAt: null };
+      if (status) where.status = status.toUpperCase();
+      if (type) where.type = type;
+
+      const rows = await (db as any).wellnessProgram.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          participations: { select: { score: true } },
+          _count: { select: { participations: true } },
+        },
+      });
+
+      res.json(successResponse(rows.map(transformProgram), 'Wellness programs'));
+    } catch (err) {
+      logApiError(req, 'wellness.GET_list', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+// ── GET /api/wellness/stats ─────────────────────────────────────────────────
+
+router.get(
+  '/stats',
+  requirePermission('wellness:view'),
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+
+      const [activeCount, totalParticipations, topStreakRow, avgScoreAgg] = await Promise.all([
+        (db as any).wellnessProgram.count({ where: { deletedAt: null, isActive: true } }),
+        (db as any).wellnessParticipation.count(),
+        (db as any).wellnessParticipation.findFirst({ orderBy: { streak: 'desc' }, select: { streak: true, employee: { select: { department: { select: { name: true } } } } } }),
+        (db as any).wellnessParticipation.aggregate({ _avg: { score: true } }),
+      ]);
+
+      res.json(successResponse({
+        activePrograms: activeCount,
+        totalParticipants: totalParticipations,
+        avgScore: parseFloat((avgScoreAgg._avg?.score ?? 0).toFixed(1)),
+        topStreak: topStreakRow?.streak ?? 0,
+        topStreakDept: topStreakRow?.employee?.department?.name ?? null,
+      }, 'Wellness stats'));
+    } catch (err) {
+      logApiError(req, 'wellness.GET_stats', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+// ── GET /api/wellness/participation — all participations (HR view) ──────────
+
+router.get(
+  '/participation',
+  requirePermission('wellness:view'),
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const { programId } = req.query as Record<string, string | undefined>;
+
+      const where: any = {};
+      if (programId) where.wellnessProgramId = programId;
+
+      const rows = await (db as any).wellnessParticipation.findMany({
+        where,
+        orderBy: { streak: 'desc' },
+        include: {
+          employee: { select: employeeSelect },
+          wellnessProgram: { select: { name: true, type: true } },
+        },
+      });
+
+      res.json(successResponse(rows.map(transformParticipation), 'Wellness participation'));
+    } catch (err) {
+      logApiError(req, 'wellness.GET_participation', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+// ── GET /api/wellness/:id/leaderboard — top participants for a program ──────
+
+router.get(
+  '/:id/leaderboard',
+  requirePermission('wellness:view'),
+  param('id').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const id = String(req.params['id']);
+
+      const rows = await (db as any).wellnessParticipation.findMany({
+        where: { wellnessProgramId: id },
+        orderBy: { score: 'desc' },
+        take: 10,
+        include: { employee: { select: employeeSelect } },
+      });
+
+      const leaderboard = rows.map((r: any, i: number) => ({
+        rank: i + 1,
+        employeeId: r.employeeId,
+        name: r.employee ? `${r.employee.firstName} ${r.employee.lastName}` : '—',
+        avatarUrl: r.employee?.avatarUrl ?? null,
+        score: parseFloat(r.score) || 0,
+        streak: r.streak,
+        participationStatus: r.participationStatus,
+      }));
+
+      res.json(successResponse(leaderboard, 'Program leaderboard'));
+    } catch (err) {
+      logApiError(req, 'wellness.GET_leaderboard', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+// ── GET /api/wellness/:id — single program ──────────────────────────────────
+
+router.get(
+  '/:id',
+  requirePermission('wellness:view'),
+  param('id').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const row = await (db as any).wellnessProgram.findFirst({
+        where: { id: String(req.params['id']), deletedAt: null },
+        include: {
+          participations: { select: { score: true } },
+          _count: { select: { participations: true } },
+        },
+      });
+      if (!row) {
+        res.status(404).json(errorResponse('Program not found'));
+        return;
+      }
+      res.json(successResponse(transformProgram(row), 'Wellness program'));
+    } catch (err) {
+      logApiError(req, 'wellness.GET_one', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+// ── POST /api/wellness — create program ─────────────────────────────────────
 
 router.post(
-  '/programs',
-  requirePermission('employees:edit') as any,
-  [
-    body('title').notEmpty().isString().isLength({ max: 200 }),
-    body('description').optional().isString(),
-    body('category').notEmpty().isString(),
-    body('startDate').optional().isISO8601(),
-    body('endDate').optional().isISO8601(),
-    body('resources').optional(),
-    validateRequest,
-  ],
+  '/',
+  requirePermission('wellness:create'),
+  body('name').notEmpty().withMessage('name is required'),
+  body('type').isIn(VALID_TYPES).withMessage(`type must be one of: ${VALID_TYPES.join(', ')}`),
+  body('startDate').notEmpty().withMessage('startDate is required'),
+  body('durationWeeks').optional().isInt({ min: 1 }),
+  body('description').optional().trim(),
+  validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const data = {
-        title: req.body.title,
-        description: req.body.description,
-        category: req.body.category,
-        startDate: req.body.startDate ? new Date(req.body.startDate as string) : undefined,
-        endDate: req.body.endDate ? new Date(req.body.endDate as string) : undefined,
-        resources: req.body.resources,
-      };
-      const result = await wellnessService.createProgram(data, db(req));
-      res.status(201).json(result);
-    } catch (e) {
-      res.status(500).json({
-        success: false,
-        message: publicServerErrorMessage(e, 'Failed to create wellness program'),
+      const db = getDb(req);
+      const workspaceId = req.user!.workspaceId!;
+      const { name, type, description, startDate, endDate, durationWeeks = 4 } = req.body;
+
+      const row = await (db as any).wellnessProgram.create({
+        data: {
+          workspaceId,
+          name,
+          type,
+          description: description ?? null,
+          startDate: new Date(startDate),
+          endDate: endDate ? new Date(endDate) : null,
+          durationWeeks: Number(durationWeeks),
+          isActive: true,
+          status: 'ACTIVE',
+        },
+        include: {
+          participations: { select: { score: true } },
+          _count: { select: { participations: true } },
+        },
       });
+
+      res.status(201).json(successResponse(transformProgram(row), 'Wellness program created'));
+    } catch (err) {
+      logApiError(req, 'wellness.POST_create', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
-  }
+  },
 );
 
-router.patch(
-  '/programs/:id',
-  requirePermission('employees:edit') as any,
-  [
-    param('id').isUUID(),
-    body('title').optional().isString().isLength({ max: 200 }),
-    body('description').optional().isString(),
-    body('category').optional().isString(),
-    body('startDate').optional().isISO8601(),
-    body('endDate').optional().isISO8601(),
-    body('isActive').optional().isBoolean(),
-    body('resources').optional(),
-    validateRequest,
-  ],
+// ── PUT /api/wellness/:id — update program ───────────────────────────────────
+
+router.put(
+  '/:id',
+  requirePermission('wellness:edit'),
+  param('id').notEmpty(),
+  body('status').optional().isIn(VALID_STATUSES),
+  body('type').optional().isIn(VALID_TYPES),
+  validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
+      const db = getDb(req);
+      const id = String(req.params['id']);
+      const existing = await (db as any).wellnessProgram.findFirst({ where: { id, deletedAt: null } });
+      if (!existing) {
+        res.status(404).json(errorResponse('Program not found'));
+        return;
+      }
+
+      const { name, type, description, startDate, endDate, durationWeeks, isActive, status } = req.body;
       const data: any = {};
-      if (req.body.title !== undefined) data.title = req.body.title;
-      if (req.body.description !== undefined) data.description = req.body.description;
-      if (req.body.category !== undefined) data.category = req.body.category;
-      if (req.body.startDate !== undefined) data.startDate = req.body.startDate ? new Date(req.body.startDate as string) : null;
-      if (req.body.endDate !== undefined) data.endDate = req.body.endDate ? new Date(req.body.endDate as string) : null;
-      if (req.body.isActive !== undefined) data.isActive = req.body.isActive;
-      if (req.body.resources !== undefined) data.resources = req.body.resources;
+      if (name !== undefined) data.name = name;
+      if (type !== undefined) data.type = type;
+      if (description !== undefined) data.description = description;
+      if (startDate !== undefined) data.startDate = new Date(startDate);
+      if (endDate !== undefined) data.endDate = endDate ? new Date(endDate) : null;
+      if (durationWeeks !== undefined) data.durationWeeks = Number(durationWeeks);
+      if (isActive !== undefined) data.isActive = Boolean(isActive);
+      if (status !== undefined) data.status = status;
 
-      const result = await wellnessService.updateProgram(req.params.id as string, data, db(req));
-      res.json(result);
-    } catch (e) {
-      res.status(500).json({
-        success: false,
-        message: publicServerErrorMessage(e, 'Failed to update wellness program'),
+      const row = await (db as any).wellnessProgram.update({
+        where: { id },
+        data,
+        include: {
+          participations: { select: { score: true } },
+          _count: { select: { participations: true } },
+        },
       });
+
+      res.json(successResponse(transformProgram(row), 'Wellness program updated'));
+    } catch (err) {
+      logApiError(req, 'wellness.PUT_update', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
-  }
+  },
 );
+
+// ── DELETE /api/wellness/:id — soft delete ───────────────────────────────────
 
 router.delete(
-  '/programs/:id',
-  requirePermission('employees:edit') as any,
-  [param('id').isUUID(), validateRequest],
+  '/:id',
+  requirePermission('wellness:delete'),
+  param('id').notEmpty(),
+  validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const result = await wellnessService.deleteProgram(req.params.id as string, db(req));
-      res.json(result);
-    } catch (e) {
-      res.status(500).json({
-        success: false,
-        message: publicServerErrorMessage(e, 'Failed to delete wellness program'),
-      });
-    }
-  }
-);
-
-// ── Wellness Challenges ──────────────────────────────────────────────────
-
-router.get('/challenges', async (req: Request, res: Response): Promise<void> => {
-  try {
-    const result = await wellnessService.listChallenges(db(req));
-    res.json(result);
-  } catch (e) {
-    res.status(500).json({
-      success: false,
-      message: publicServerErrorMessage(e, 'Failed to fetch wellness challenges'),
-    });
-  }
-});
-
-router.get('/challenges/user', async (req: Request, res: Response): Promise<void> => {
-  try {
-    const result = await wellnessService.listChallengesWithUserStatus(uid(req), db(req));
-    res.json(result);
-  } catch (e) {
-    res.status(500).json({
-      success: false,
-      message: publicServerErrorMessage(e, 'Failed to fetch user wellness challenges'),
-    });
-  }
-});
-
-router.post(
-  '/challenges',
-  requirePermission('employees:edit') as any,
-  [
-    body('programId').isUUID(),
-    body('title').notEmpty().isString().isLength({ max: 200 }),
-    body('description').optional().isString(),
-    body('type').notEmpty().isString(),
-    body('targetValue').isNumeric(),
-    body('unit').notEmpty().isString(),
-    body('startDate').isISO8601(),
-    body('endDate').isISO8601(),
-    body('rewardPoints').optional().isInt({ min: 0 }),
-    validateRequest,
-  ],
-  async (req: Request, res: Response): Promise<void> => {
-    try {
-      const data = {
-        programId: req.body.programId,
-        title: req.body.title,
-        description: req.body.description,
-        type: req.body.type,
-        targetValue: Number(req.body.targetValue),
-        unit: req.body.unit,
-        startDate: new Date(req.body.startDate as string),
-        endDate: new Date(req.body.endDate as string),
-        rewardPoints: req.body.rewardPoints !== undefined ? Number(req.body.rewardPoints) : undefined,
-      };
-      const result = await wellnessService.createChallenge(data, db(req));
-      res.status(201).json(result);
-    } catch (e) {
-      res.status(500).json({
-        success: false,
-        message: publicServerErrorMessage(e, 'Failed to create challenge'),
-      });
-    }
-  }
-);
-
-router.post(
-  '/challenges/:id/join',
-  [param('id').isUUID(), validateRequest],
-  async (req: Request, res: Response): Promise<void> => {
-    try {
-      const result = await wellnessService.joinChallenge(req.params.id as string, uid(req), db(req));
-      if (!result.success) {
-        res.status(400).json(result);
+      const db = getDb(req);
+      const id = String(req.params['id']);
+      const existing = await (db as any).wellnessProgram.findFirst({ where: { id, deletedAt: null } });
+      if (!existing) {
+        res.status(404).json(errorResponse('Program not found'));
         return;
       }
-      res.json(result);
-    } catch (e) {
-      res.status(500).json({
-        success: false,
-        message: publicServerErrorMessage(e, 'Failed to join challenge'),
-      });
+      await (db as any).wellnessProgram.update({ where: { id }, data: { deletedAt: new Date() } });
+      res.json(successResponse(null, 'Program deleted'));
+    } catch (err) {
+      logApiError(req, 'wellness.DELETE', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
-  }
+  },
 );
+
+// ── POST /api/wellness/:id/enroll — employee self-enroll ─────────────────────
 
 router.post(
-  '/challenges/:id/progress',
-  [
-    param('id').isUUID(),
-    body('progressValue').isNumeric(),
-    validateRequest,
-  ],
+  '/:id/enroll',
+  requirePermission('wellness:view'),
+  param('id').notEmpty(),
+  validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const result = await wellnessService.logChallengeProgress(
-        req.params.id as string,
-        uid(req),
-        Number(req.body.progressValue),
-        db(req)
-      );
-      if (!result.success) {
-        res.status(400).json(result);
+      const db = getDb(req);
+      const programId = String(req.params['id']);
+      const employeeId = req.user!.employeeId;
+      if (!employeeId) {
+        res.status(400).json(errorResponse('You need an employee profile to enroll'));
         return;
       }
-      res.json(result);
-    } catch (e) {
-      res.status(500).json({
-        success: false,
-        message: publicServerErrorMessage(e, 'Failed to log challenge progress'),
+
+      const program = await (db as any).wellnessProgram.findFirst({
+        where: { id: programId, isActive: true, deletedAt: null },
       });
-    }
-  }
-);
-
-router.get(
-  '/challenges/:id/leaderboard',
-  [param('id').isUUID(), validateRequest],
-  async (req: Request, res: Response): Promise<void> => {
-    try {
-      const result = await wellnessService.getChallengeLeaderboard(req.params.id as string, db(req));
-      res.json(result);
-    } catch (e) {
-      res.status(500).json({
-        success: false,
-        message: publicServerErrorMessage(e, 'Failed to fetch leaderboard'),
-      });
-    }
-  }
-);
-
-// ── Personal Goals ───────────────────────────────────────────────────────
-
-router.get('/goals', async (req: Request, res: Response): Promise<void> => {
-  try {
-    const result = await wellnessService.listGoals(uid(req), db(req));
-    res.json(result);
-  } catch (e) {
-    res.status(500).json({
-      success: false,
-      message: publicServerErrorMessage(e, 'Failed to fetch personal goals'),
-    });
-  }
-});
-
-router.post(
-  '/goals',
-  [
-    body('title').notEmpty().isString().isLength({ max: 200 }),
-    body('type').notEmpty().isString(),
-    body('targetValue').isNumeric(),
-    body('unit').notEmpty().isString(),
-    body('startDate').isISO8601(),
-    body('endDate').isISO8601(),
-    validateRequest,
-  ],
-  async (req: Request, res: Response): Promise<void> => {
-    try {
-      const data = {
-        userId: uid(req),
-        title: req.body.title,
-        type: req.body.type,
-        targetValue: Number(req.body.targetValue),
-        unit: req.body.unit,
-        startDate: new Date(req.body.startDate as string),
-        endDate: new Date(req.body.endDate as string),
-      };
-      const result = await wellnessService.createGoal(data, db(req));
-      res.status(201).json(result);
-    } catch (e) {
-      res.status(500).json({
-        success: false,
-        message: publicServerErrorMessage(e, 'Failed to create goal'),
-      });
-    }
-  }
-);
-
-router.patch(
-  '/goals/:id',
-  [
-    param('id').isUUID(),
-    body('currentValue').isNumeric(),
-    validateRequest,
-  ],
-  async (req: Request, res: Response): Promise<void> => {
-    try {
-      const result = await wellnessService.updateGoalProgress(
-        req.params.id as string,
-        Number(req.body.currentValue),
-        db(req)
-      );
-      if (!result.success) {
-        res.status(400).json(result);
+      if (!program) {
+        res.status(404).json(errorResponse('Program not found or inactive'));
         return;
       }
-      res.json(result);
-    } catch (e) {
-      res.status(500).json({
-        success: false,
-        message: publicServerErrorMessage(e, 'Failed to update goal progress'),
+
+      const row = await (db as any).wellnessParticipation.upsert({
+        where: { wellnessProgramId_employeeId: { wellnessProgramId: programId, employeeId } },
+        create: {
+          wellnessProgramId: programId,
+          employeeId,
+          participationStatus: 'ENROLLED',
+          lastActivity: new Date(),
+        },
+        update: { participationStatus: 'ENROLLED', lastActivity: new Date() },
+        include: { wellnessProgram: { select: { name: true, type: true } }, employee: { select: employeeSelect } },
       });
+
+      res.status(201).json(successResponse(transformParticipation(row), 'Enrolled successfully'));
+    } catch (err) {
+      logApiError(req, 'wellness.POST_enroll', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
-  }
+  },
 );
 
-// ── Wellness Surveys ────────────────────────────────────────────────────
+// ── PUT /api/wellness/participation/:id — update participation ───────────────
 
-router.get('/surveys', requirePermission('employees:edit') as any, async (req: Request, res: Response): Promise<void> => {
-  try {
-    const result = await wellnessService.listSurveys(db(req));
-    res.json(result);
-  } catch (e) {
-    res.status(500).json({
-      success: false,
-      message: publicServerErrorMessage(e, 'Failed to fetch surveys'),
-    });
-  }
-});
-
-router.get('/surveys/user', async (req: Request, res: Response): Promise<void> => {
-  try {
-    const result = await wellnessService.listSurveysWithUserStatus(uid(req), db(req));
-    res.json(result);
-  } catch (e) {
-    res.status(500).json({
-      success: false,
-      message: publicServerErrorMessage(e, 'Failed to fetch user surveys'),
-    });
-  }
-});
-
-router.post(
-  '/surveys',
-  requirePermission('employees:edit') as any,
-  [
-    body('title').notEmpty().isString().isLength({ max: 200 }),
-    body('description').optional().isString(),
-    body('questions').isArray(),
-    body('isAnonymous').optional().isBoolean(),
-    body('closesAt').optional().isISO8601(),
-    validateRequest,
-  ],
+router.put(
+  '/participation/:participationId',
+  requirePermission('wellness:view'),
+  param('participationId').notEmpty(),
+  body('participationStatus').optional().isIn(VALID_PARTICIPATION_STATUSES),
+  body('score').optional().isFloat({ min: 0, max: 10 }),
+  body('streak').optional().isInt({ min: 0 }),
+  validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const data = {
-        title: req.body.title,
-        description: req.body.description,
-        questions: req.body.questions,
-        isAnonymous: req.body.isAnonymous,
-        closesAt: req.body.closesAt ? new Date(req.body.closesAt as string) : undefined,
-      };
-      const result = await wellnessService.createSurvey(data, db(req));
-      res.status(201).json(result);
-    } catch (e) {
-      res.status(500).json({
-        success: false,
-        message: publicServerErrorMessage(e, 'Failed to create wellness survey'),
-      });
-    }
-  }
-);
-
-router.post(
-  '/surveys/:id/respond',
-  [
-    param('id').isUUID(),
-    body('answers').notEmpty(),
-    validateRequest,
-  ],
-  async (req: Request, res: Response): Promise<void> => {
-    try {
-      const result = await wellnessService.submitSurveyResponse(
-        req.params.id as string,
-        uid(req),
-        req.body.answers,
-        db(req)
-      );
-      if (!result.success) {
-        res.status(400).json(result);
+      const db = getDb(req);
+      const id = String(req.params['participationId']);
+      const existing = await (db as any).wellnessParticipation.findFirst({ where: { id } });
+      if (!existing) {
+        res.status(404).json(errorResponse('Participation record not found'));
         return;
       }
-      res.json(result);
-    } catch (e: unknown) {
-      if (
-        typeof e === 'object' &&
-        e !== null &&
-        'code' in e &&
-        (e as { code?: string }).code === 'P2002'
-      ) {
-        res.status(409).json({ success: false, message: 'You already submitted a response for this survey' });
-        return;
-      }
-      res.status(500).json({
-        success: false,
-        message: publicServerErrorMessage(e, 'Failed to submit response'),
+
+      const { participationStatus, score, streak } = req.body;
+      const data: any = { lastActivity: new Date() };
+      if (participationStatus !== undefined) data.participationStatus = participationStatus;
+      if (score !== undefined) data.score = parseFloat(score);
+      if (streak !== undefined) data.streak = Number(streak);
+
+      const row = await (db as any).wellnessParticipation.update({
+        where: { id },
+        data,
+        include: { wellnessProgram: { select: { name: true, type: true } }, employee: { select: employeeSelect } },
       });
+
+      res.json(successResponse(transformParticipation(row), 'Participation updated'));
+    } catch (err) {
+      logApiError(req, 'wellness.PUT_participation', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
-  }
+  },
 );
-
-router.get(
-  '/surveys/:id/analytics',
-  requirePermission('employees:edit') as any,
-  [param('id').isUUID(), validateRequest],
-  async (req: Request, res: Response): Promise<void> => {
-    try {
-      const result = await wellnessService.getSurveyAnalytics(req.params.id as string, db(req));
-      if (!result.success) {
-        res.status(400).json(result);
-        return;
-      }
-      res.json(result);
-    } catch (e) {
-      res.status(500).json({
-        success: false,
-        message: publicServerErrorMessage(e, 'Failed to fetch survey analytics'),
-      });
-    }
-  }
-);
-
-// ── Wellness ROI Analysis ──────────────────────────────────────────────
-
-router.get('/analytics/roi', requirePermission('employees:edit') as any, async (req: Request, res: Response): Promise<void> => {
-  try {
-    const result = await wellnessService.getWellnessRoi(db(req));
-    res.json(result);
-  } catch (e) {
-    res.status(500).json({
-      success: false,
-      message: publicServerErrorMessage(e, 'Failed to fetch wellness ROI analysis'),
-    });
-  }
-});
 
 export default router;

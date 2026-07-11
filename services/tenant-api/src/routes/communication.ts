@@ -1,8 +1,12 @@
 import { Router } from 'express';
+import type { Request, Response } from 'express';
 import { body, param, query } from 'express-validator';
 import { CommunicationController } from '../controllers/communicationController';
 import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
+import { getDb } from '../utils/getDb';
+import { logApiError } from '../lib/logger';
+import { successResponse, errorResponse } from '../utils/response';
 
 const router = Router();
 const communicationController = new CommunicationController();
@@ -134,6 +138,122 @@ router.delete(
   param('groupId').notEmpty().withMessage('Group ID is required'),
   validateRequest,
   communicationController.deleteGroup.bind(communicationController),
+);
+
+// ── Alerts (Announcements) ───────────────────────────────────────────────────
+
+// GET /api/communication/alerts
+router.get(
+  '/alerts',
+  requirePermission('communication:view'),
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const { status, category } = req.query as Record<string, string | undefined>;
+      const where: any = { deletedAt: null };
+      if (status) where.status = status.toUpperCase();
+      if (category) where.category = category;
+
+      const rows = await (db as any).announcement.findMany({
+        where,
+        orderBy: [{ pinToTop: 'desc' }, { publishDate: 'desc' }],
+        take: 50,
+      });
+      res.json(successResponse(rows, 'Alerts'));
+    } catch (err) {
+      logApiError(req, 'communication.alerts.GET', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
+);
+
+// POST /api/communication/alerts
+router.post(
+  '/alerts',
+  requirePermission('communication:create'),
+  body('title').notEmpty().withMessage('title is required'),
+  body('body').notEmpty().withMessage('body is required'),
+  body('category').optional().isString(),
+  body('audience').optional().isString(),
+  body('pinToTop').optional().isBoolean(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const workspaceId = req.user!.workspaceId!;
+      const { title, body: bodyText, category = 'news', audience = 'all', pinToTop = false } = req.body;
+
+      const row = await (db as any).announcement.create({
+        data: {
+          workspaceId,
+          title,
+          body: bodyText,
+          category,
+          audience,
+          pinToTop,
+          status: 'PUBLISHED',
+          authorId: req.user!.userId,
+          publishDate: new Date(),
+        },
+      });
+      res.status(201).json(successResponse(row, 'Alert created'));
+    } catch (err) {
+      logApiError(req, 'communication.alerts.POST', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
+);
+
+// PUT /api/communication/alerts/:id
+router.put(
+  '/alerts/:id',
+  requirePermission('communication:edit'),
+  param('id').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const id = String(req.params['id']);
+      const existing = await (db as any).announcement.findFirst({ where: { id, deletedAt: null } });
+      if (!existing) { res.status(404).json(errorResponse('Alert not found')); return; }
+
+      const { title, body: bodyText, category, audience, pinToTop, status } = req.body;
+      const data: any = {};
+      if (title !== undefined) data.title = title;
+      if (bodyText !== undefined) data.body = bodyText;
+      if (category !== undefined) data.category = category;
+      if (audience !== undefined) data.audience = audience;
+      if (pinToTop !== undefined) data.pinToTop = pinToTop;
+      if (status !== undefined) data.status = status.toUpperCase();
+
+      const row = await (db as any).announcement.update({ where: { id }, data });
+      res.json(successResponse(row, 'Alert updated'));
+    } catch (err) {
+      logApiError(req, 'communication.alerts.PUT', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
+);
+
+// DELETE /api/communication/alerts/:id
+router.delete(
+  '/alerts/:id',
+  requirePermission('communication:delete'),
+  param('id').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const id = String(req.params['id']);
+      const existing = await (db as any).announcement.findFirst({ where: { id, deletedAt: null } });
+      if (!existing) { res.status(404).json(errorResponse('Alert not found')); return; }
+      await (db as any).announcement.update({ where: { id }, data: { deletedAt: new Date() } });
+      res.json(successResponse(null, 'Alert deleted'));
+    } catch (err) {
+      logApiError(req, 'communication.alerts.DELETE', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
 );
 
 export default router;

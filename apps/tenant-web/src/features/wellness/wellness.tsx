@@ -31,7 +31,6 @@ import {
   Sparkles,
   ChevronRight,
   Footprints,
-  Clock,
   Dumbbell,
   type LucideIcon,
 } from "lucide-react";
@@ -39,7 +38,13 @@ import { openActionById, quickExport } from "@/lib/orbita/action-registry";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
 import { useWellness } from "@/hooks/use-entities";
-import type { WellnessProgram } from "@/types";
+import {
+  useWellnessStats,
+  useWellnessParticipation,
+  useWellnessLeaderboard,
+  useEnrollInProgram,
+} from "@/hooks/use-wellness-data";
+import type { WellnessProgram, WellnessParticipationRow } from "@/types";
 
 /* ------------------------------------------------------------------ */
 /*  Display helpers                                                    */
@@ -59,6 +64,8 @@ const TYPE_META: Record<string, { icon: LucideIcon; tone: keyof typeof TONE_MAP;
   nutrition: { icon: Apple, tone: "destructive", label: "Nutrition" },
   sleep: { icon: Moon, tone: "info", label: "Sleep" },
   fitness: { icon: Dumbbell, tone: "warning", label: "Fitness" },
+  social: { icon: Users, tone: "primary", label: "Social" },
+  financial: { icon: Star, tone: "warning", label: "Financial" },
 };
 
 function getTypeMeta(t: string) {
@@ -67,14 +74,21 @@ function getTypeMeta(t: string) {
 
 const STATUS_VARIANT: Record<string, "success" | "info" | "secondary"> = {
   active: "success",
-  upcoming: "info",
-  completed: "secondary",
+  paused: "info",
+  ended: "secondary",
 };
 
 const STATUS_LABEL: Record<string, string> = {
   active: "Active",
-  upcoming: "Upcoming",
-  completed: "Completed",
+  paused: "Paused",
+  ended: "Ended",
+};
+
+const PARTICIPATION_STATUS_VARIANT: Record<string, "success" | "info" | "destructive" | "warning"> = {
+  ENROLLED: "success",
+  COMPLETED: "info",
+  DROPPED: "destructive",
+  WAITLIST: "warning",
 };
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -87,57 +101,21 @@ const fmtDate = (iso: string) => {
   }
 };
 
-/* ------------------------------------------------------------------ */
-/*  Reference data (not backed by WellnessProgram CRUD)                */
-/* ------------------------------------------------------------------ */
+const fmtActivity = (iso: string | null | undefined) => {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  const now = new Date();
+  const diffMs = now.getTime() - d.getTime();
+  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  if (diffDays === 0) return "Today";
+  if (diffDays === 1) return "Yesterday";
+  if (diffDays < 7) return `${diffDays} days ago`;
+  return fmtDate(iso);
+};
 
-interface Challenge {
-  id: string;
-  name: string;
-  icon: LucideIcon;
-  tone: keyof typeof TONE_MAP;
-  endsIn: string;
-  participants: number;
-  leader: { name: string; score: string }[];
-  myRank: number;
-  myScore: string;
-  progress: number;
-}
-
-const CHALLENGES: Challenge[] = [
-  {
-    id: "CH-01",
-    name: "Spring Step Challenge",
-    icon: Footprints,
-    tone: "success",
-    endsIn: "8 days left",
-    participants: 142,
-    leader: [
-      { name: "Marcus Reid", score: "184,200 steps" },
-      { name: "Sarah Chen", score: "176,800 steps" },
-      { name: "Diego Torres", score: "168,400 steps" },
-    ],
-    myRank: 18,
-    myScore: "112,400 steps",
-    progress: 78,
-  },
-  {
-    id: "CH-02",
-    name: "Hydration Streak",
-    icon: Apple,
-    tone: "info",
-    endsIn: "14 days left",
-    participants: 96,
-    leader: [
-      { name: "Priya Patel", score: "28 days streak" },
-      { name: "Emma Wilson", score: "26 days streak" },
-      { name: "Lena Müller", score: "24 days streak" },
-    ],
-    myRank: 7,
-    myScore: "21 days streak",
-    progress: 64,
-  },
-];
+/* ------------------------------------------------------------------ */
+/*  Static resources (no DB backing — curated links)                   */
+/* ------------------------------------------------------------------ */
 
 interface Resource {
   id: string;
@@ -158,49 +136,19 @@ const RESOURCES: Resource[] = [
   { id: "WR-06", title: "Mindful Movement Library", description: "30 guided stretch and movement videos for desk-bound professionals.", type: "Video", icon: Activity, tone: "primary", readTime: "5–20 min" },
 ];
 
-interface ParticipationRow {
-  id: string;
-  employee: string;
-  department: string;
-  program: string;
-  status: "Enrolled" | "Completed" | "Dropped" | "Waitlist";
-  score: number;
-  streak: number;
-  lastActivity: string;
-}
-
-const PARTICIPATION: ParticipationRow[] = [
-  { id: "PA-1", employee: "Sarah Chen", department: "Engineering", program: "Step Challenge", status: "Enrolled", score: 9, streak: 28, lastActivity: "Today" },
-  { id: "PA-2", employee: "Marcus Reid", department: "Sales", program: "Step Challenge", status: "Enrolled", score: 10, streak: 30, lastActivity: "Today" },
-  { id: "PA-3", employee: "Priya Patel", department: "People", program: "Mindfulness Series", status: "Enrolled", score: 8, streak: 14, lastActivity: "Yesterday" },
-  { id: "PA-4", employee: "Diego Torres", department: "Engineering", program: "Step Challenge", status: "Enrolled", score: 9, streak: 26, lastActivity: "Today" },
-  { id: "PA-5", employee: "Aisha Khan", department: "Design", program: "Yoga at HQ", status: "Completed", score: 9, streak: 0, lastActivity: "Apr 5, 2026" },
-  { id: "PA-6", employee: "Tom Walsh", department: "Engineering", program: "Mindfulness Series", status: "Dropped", score: 4, streak: 0, lastActivity: "Mar 22, 2026" },
-  { id: "PA-7", employee: "Emma Wilson", department: "Design", program: "Nutrition Coaching", status: "Enrolled", score: 8, streak: 12, lastActivity: "Yesterday" },
-  { id: "PA-8", employee: "James Okafor", department: "Sales", program: "Step Challenge", status: "Enrolled", score: 7, streak: 21, lastActivity: "2 days ago" },
-  { id: "PA-9", employee: "Lena Müller", department: "Finance", program: "Yoga at HQ", status: "Enrolled", score: 9, streak: 8, lastActivity: "Today" },
-  { id: "PA-10", employee: "Hiroshi Tanaka", department: "Engineering", program: "Sleep Wellness", status: "Waitlist", score: 0, streak: 0, lastActivity: "—" },
-  { id: "PA-11", employee: "Maria Santos", department: "Operations", program: "Annual Health Check", status: "Completed", score: 10, streak: 0, lastActivity: "Apr 2, 2026" },
-  { id: "PA-12", employee: "Raj Sharma", department: "Engineering", program: "Mindfulness Series", status: "Enrolled", score: 7, streak: 9, lastActivity: "Yesterday" },
-];
-
-const PARTICIPATION_STATUS_VARIANT: Record<ParticipationRow["status"], "success" | "info" | "destructive" | "warning"> = {
-  Enrolled: "success",
-  Completed: "info",
-  Dropped: "destructive",
-  Waitlist: "warning",
-};
-
 /* ------------------------------------------------------------------ */
 /*  Module                                                             */
 /* ------------------------------------------------------------------ */
 
 export function WellnessModule() {
   const { items: programs, isLoading } = useWellness();
+  const { data: stats } = useWellnessStats();
 
-  const activeCount = programs.filter((p) => p.status === "active").length;
-  const totalParticipants = programs.reduce((s, p) => s + (p.participants || 0), 0);
-  const avgScore = programs.length > 0 ? programs.reduce((s, p) => s + (p.score || 0), 0) / programs.length : 0;
+  const activeCount = stats?.activePrograms ?? programs.filter((p) => p.status === "active").length;
+  const totalParticipants = stats?.totalParticipants ?? programs.reduce((s, p) => s + (p.participants ?? 0), 0);
+  const avgScore = stats?.avgScore ?? 0;
+  const topStreak = stats?.topStreak ?? 0;
+  const topStreakDept = stats?.topStreakDept ?? null;
 
   return (
     <ModuleScaffold>
@@ -223,18 +171,20 @@ export function WellnessModule() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Active Programs" value={activeCount} icon={Activity} tone="primary" change={2} changeLabel="vs last qtr" />
-        <StatCard label="Participants" value={totalParticipants.toLocaleString()} icon={Users} tone="success" change={8} changeLabel="vs last qtr" trend={[148, 156, 168, 176, 186, 192]} />
-        <StatCard label="Avg Score" value={`${avgScore.toFixed(1)} / 10`} icon={Star} tone="info" change={0.4} changeLabel="vs last qtr" trend={[7.1, 7.3, 7.4, 7.5, 7.6, 7.8]} />
+        <StatCard label="Participants" value={totalParticipants.toLocaleString()} icon={Users} tone="success" change={8} changeLabel="vs last qtr" />
+        <StatCard label="Avg Score" value={`${avgScore.toFixed(1)} / 10`} icon={Star} tone="info" />
         <StatCard
           label="Org Streak"
-          value="12d"
+          value={`${topStreak}d`}
           icon={Flame}
           tone="warning"
           footer={
-            <div className="flex items-center justify-between text-[13px]">
-              <span className="text-muted-foreground">Most active team</span>
-              <Badge variant="warning" dot>Engineering</Badge>
-            </div>
+            topStreakDept ? (
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="text-muted-foreground">Most active team</span>
+                <Badge variant="warning" dot>{topStreakDept}</Badge>
+              </div>
+            ) : undefined
           }
         />
       </div>
@@ -264,12 +214,15 @@ export function WellnessModule() {
             <ProgramsGrid programs={programs} />
           )}
         </TabsContent>
+
         <TabsContent value="challenges">
-          <ChallengesTab />
+          <ChallengesTab programs={programs} isLoading={isLoading} />
         </TabsContent>
+
         <TabsContent value="resources">
           <ResourcesTab />
         </TabsContent>
+
         <TabsContent value="participation">
           <ParticipationTab />
         </TabsContent>
@@ -283,13 +236,6 @@ export function WellnessModule() {
 /* ------------------------------------------------------------------ */
 
 function ProgramsGrid({ programs }: { programs: WellnessProgram[] }) {
-  const resourcesCount = (r: WellnessProgram) => {
-    const res = r.resources as any;
-    if (Array.isArray(res)) return res.length;
-    if (res && typeof res === "object") return Object.keys(res).length;
-    return 0;
-  };
-
   const columns: Column<WellnessProgram>[] = [
     {
       key: "title",
@@ -372,21 +318,6 @@ function ProgramsGrid({ programs }: { programs: WellnessProgram[] }) {
       },
     },
     {
-      key: "resources",
-      header: "Resources",
-      width: "110px",
-      align: "right",
-      sortValue: (r) => resourcesCount(r),
-      cell: (r) => {
-        const count = resourcesCount(r);
-        return (
-          <span className="tabular-nums text-[13px] text-muted-foreground">
-            {count > 0 ? <Badge variant="info" size="sm">{count}</Badge> : "—"}
-          </span>
-        );
-      },
-    },
-    {
       key: "startDate",
       header: "Start",
       width: "120px",
@@ -432,17 +363,44 @@ function ProgramsGrid({ programs }: { programs: WellnessProgram[] }) {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Challenges with mini leaderboard                                   */
+/*  Challenges — real programs with leaderboard                        */
 /* ------------------------------------------------------------------ */
 
-function ChallengesTab() {
+function ChallengesTab({ programs, isLoading }: { programs: WellnessProgram[]; isLoading: boolean }) {
+  const activePrograms = programs.filter((p) => p.status === "active" || p.isActive);
+  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const { mutate: enroll, isPending: enrolling } = useEnrollInProgram();
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+      </div>
+    );
+  }
+
+  if (activePrograms.length === 0) {
+    return (
+      <EmptyState
+        icon={Trophy}
+        title="No active challenges"
+        description="Active wellness programs will appear here as challenges."
+        primaryLabel="New program"
+        primaryAction={() => openActionById("create-wellness")}
+      />
+    );
+  }
+
   return (
     <div className="space-y-4">
-      {CHALLENGES.map((c) => {
-        const t = TONE_MAP[c.tone];
-        const Icon = c.icon;
+      {activePrograms.map((prog) => {
+        const meta = getTypeMeta(prog.type ?? prog.category ?? "");
+        const Icon = meta.icon;
+        const t = TONE_MAP[meta.tone];
+        const isExpanded = selectedId === prog.id;
+
         return (
-          <Card key={c.id}>
+          <Card key={prog.id}>
             <CardHeader className="flex-row items-start justify-between gap-3">
               <div className="flex items-start gap-3">
                 <div className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ring-1", t.bg, t.text, t.ring)}>
@@ -450,75 +408,41 @@ function ChallengesTab() {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <CardTitle className="text-[15px]">{c.name}</CardTitle>
+                    <CardTitle className="text-[15px]">{prog.title ?? prog.name}</CardTitle>
                     <Badge variant="success" dot>Active</Badge>
                   </div>
                   <CardDescription className="mt-0.5 text-[12px]">
-                    {c.participants} participants · <span className="font-medium text-foreground">{c.endsIn}</span>
+                    {prog.participants ?? 0} participants
+                    {prog.endDate ? <> · ends <span className="font-medium text-foreground">{fmtDate(prog.endDate)}</span></> : null}
                   </CardDescription>
                 </div>
               </div>
-              <Button variant="outline" size="sm" className="gap-1.5 text-[13px]" onClick={() => toast.success(`Viewing ${c.name} leaderboard`)}>
-                View leaderboard <ChevronRight className="h-3.5 w-3.5" />
-              </Button>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                {/* Leaderboard */}
-                <div className="lg:col-span-2">
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Top 3</p>
-                  <div className="mt-2 space-y-2">
-                    {c.leader.map((p, i) => (
-                      <div
-                        key={p.name}
-                        className={cn(
-                          "flex items-center gap-3 rounded-xl border p-3",
-                          i === 0 ? "border-warning/30 bg-warning/5" : "border-border",
-                        )}
-                      >
-                        <span className={cn(
-                          "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ring-1",
-                          i === 0 ? "bg-warning/15 text-warning ring-warning/30" :
-                          i === 1 ? "bg-muted text-foreground ring-border" :
-                          "bg-orange-500/15 text-orange-500 ring-orange-500/25",
-                        )}>
-                          {i === 0 ? <Trophy className="h-3.5 w-3.5" /> : i + 1}
-                        </span>
-                        <Avatar name={p.name} size="sm" />
-                        <span className="flex-1 truncate text-[13px] font-medium text-foreground">{p.name}</span>
-                        <span className="text-[13px] font-semibold tabular-nums text-foreground">{p.score}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Your status */}
-                <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Your status</p>
-                  <div className="mt-2 flex items-center gap-2">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-[13px] font-bold text-primary ring-1 ring-primary/15">
-                      #{c.myRank}
-                    </span>
-                    <div>
-                      <p className="text-[12px] text-muted-foreground">Your rank</p>
-                      <p className="text-[13px] font-semibold text-foreground">{c.myScore}</p>
-                    </div>
-                  </div>
-                  <div className="mt-3 space-y-1.5">
-                    <div className="flex items-center justify-between text-[12px]">
-                      <span className="text-muted-foreground">Progress</span>
-                      <span className="font-semibold tabular-nums text-foreground">{c.progress}%</span>
-                    </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                      <div className="h-full rounded-full bg-primary" style={{ width: `${c.progress}%` }} />
-                    </div>
-                  </div>
-                  <Button variant="subtle" size="sm" className="mt-3 w-full gap-1.5 text-[13px]" onClick={() => toast.success("Activity logged for today")}>
-                    <Flame className="h-3.5 w-3.5" /> Log today
-                  </Button>
-                </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5 text-[13px]"
+                  onClick={() => setSelectedId(isExpanded ? null : prog.id)}
+                >
+                  {isExpanded ? "Hide" : "Leaderboard"} <ChevronRight className={cn("h-3.5 w-3.5 transition-transform", isExpanded && "rotate-90")} />
+                </Button>
+                <Button
+                  variant="subtle"
+                  size="sm"
+                  className="gap-1.5 text-[13px]"
+                  disabled={enrolling}
+                  onClick={() => enroll(prog.id, { onSuccess: () => toast.success(`Enrolled in ${prog.title ?? prog.name}`) })}
+                >
+                  <Flame className="h-3.5 w-3.5" /> Enroll
+                </Button>
               </div>
-            </CardContent>
+            </CardHeader>
+
+            {isExpanded && (
+              <CardContent>
+                <ProgramLeaderboard programId={prog.id} />
+              </CardContent>
+            )}
           </Card>
         );
       })}
@@ -526,8 +450,63 @@ function ChallengesTab() {
   );
 }
 
+function ProgramLeaderboard({ programId }: { programId: string }) {
+  const { data: leaderboard = [], isLoading } = useWellnessLeaderboard(programId);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-8">
+        <span className="h-6 w-6 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+      </div>
+    );
+  }
+
+  if (leaderboard.length === 0) {
+    return <p className="py-6 text-center text-[13px] text-muted-foreground">No participants yet.</p>;
+  }
+
+  return (
+    <div className="space-y-2">
+      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Leaderboard</p>
+      {leaderboard.map((entry) => (
+        <div
+          key={entry.employeeId}
+          className={cn(
+            "flex items-center gap-3 rounded-xl border p-3",
+            entry.rank === 1 ? "border-warning/30 bg-warning/5" : "border-border",
+          )}
+        >
+          <span
+            className={cn(
+              "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ring-1",
+              entry.rank === 1 ? "bg-warning/15 text-warning ring-warning/30" :
+              entry.rank === 2 ? "bg-muted text-foreground ring-border" :
+              entry.rank === 3 ? "bg-orange-500/15 text-orange-500 ring-orange-500/25" :
+              "bg-muted text-muted-foreground ring-border",
+            )}
+          >
+            {entry.rank === 1 ? <Trophy className="h-3.5 w-3.5" /> : entry.rank}
+          </span>
+          <Avatar name={entry.name} src={entry.avatarUrl ?? undefined} size="sm" />
+          <span className="flex-1 truncate text-[13px] font-medium text-foreground">{entry.name}</span>
+          <div className="flex items-center gap-3 text-[13px] font-semibold tabular-nums">
+            <span className="inline-flex items-center gap-1 text-foreground">
+              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />{entry.score.toFixed(1)}
+            </span>
+            {entry.streak > 0 && (
+              <span className="inline-flex items-center gap-0.5 text-warning">
+                <Flame className="h-3 w-3" />{entry.streak}d
+              </span>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ */
-/*  Resources grid                                                     */
+/*  Resources grid (static curated links)                              */
 /* ------------------------------------------------------------------ */
 
 function ResourcesTab() {
@@ -574,47 +553,58 @@ function ResourcesTab() {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Participation DataTable                                            */
+/*  Participation DataTable — real data                                */
 /* ------------------------------------------------------------------ */
 
 function ParticipationTab() {
-  const columns: Column<ParticipationRow>[] = [
+  const { data: rows = [], isLoading } = useWellnessParticipation();
+
+  const columns: Column<WellnessParticipationRow>[] = [
     {
-      key: "employee",
+      key: "employeeName",
       header: "Employee",
       sticky: true,
       width: "minmax(200px, 1.4fr)",
-      sortValue: (r) => r.employee,
+      sortValue: (r) => r.employeeName ?? "",
       cell: (r) => (
         <div className="flex items-center gap-3">
-          <Avatar name={r.employee} size="sm" />
+          <Avatar name={r.employeeName ?? "?"} src={r.employee?.avatarUrl ?? undefined} size="sm" />
           <div className="min-w-0">
-            <p className="truncate text-[13px] font-medium text-foreground">{r.employee}</p>
-            <p className="truncate text-[11px] text-muted-foreground">{r.department}</p>
+            <p className="truncate text-[13px] font-medium text-foreground">{r.employeeName ?? "—"}</p>
+            <p className="truncate text-[11px] text-muted-foreground">{r.department ?? "—"}</p>
           </div>
         </div>
       ),
     },
     {
-      key: "program",
+      key: "programName",
       header: "Program",
       width: "minmax(180px, 1fr)",
-      sortValue: (r) => r.program,
-      cell: (r) => (
-        <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/15">
-            <HeartPulse className="h-3.5 w-3.5" />
+      sortValue: (r) => r.programName ?? "",
+      cell: (r) => {
+        const meta = getTypeMeta(r.programType ?? "");
+        const Icon = meta.icon;
+        const t = TONE_MAP[meta.tone];
+        return (
+          <div className="flex items-center gap-2">
+            <div className={cn("flex h-7 w-7 items-center justify-center rounded-lg ring-1", t.bg, t.text, t.ring)}>
+              <Icon className="h-3.5 w-3.5" />
+            </div>
+            <span className="text-[13px] text-foreground">{r.programName ?? "—"}</span>
           </div>
-          <span className="text-[13px] text-foreground">{r.program}</span>
-        </div>
-      ),
+        );
+      },
     },
     {
-      key: "status",
+      key: "participationStatus",
       header: "Status",
       width: "120px",
-      sortValue: (r) => r.status,
-      cell: (r) => <Badge variant={PARTICIPATION_STATUS_VARIANT[r.status]} dot>{r.status}</Badge>,
+      sortValue: (r) => r.participationStatus,
+      cell: (r) => (
+        <Badge variant={PARTICIPATION_STATUS_VARIANT[r.participationStatus] ?? "secondary"} dot>
+          {r.participationStatus.charAt(0) + r.participationStatus.slice(1).toLowerCase()}
+        </Badge>
+      ),
     },
     {
       key: "score",
@@ -653,30 +643,37 @@ function ParticipationTab() {
       key: "lastActivity",
       header: "Last activity",
       width: "130px",
-      sortValue: (r) => r.lastActivity,
-      cell: (r) => <span className="text-[13px] tabular-nums text-muted-foreground">{r.lastActivity}</span>,
-    },
-    {
-      key: "actions",
-      header: "",
-      width: "60px",
-      hideable: false,
-      cell: () => (
-        <div className="flex items-center justify-end">
-          <Button variant="ghost" size="sm" className="gap-1 text-[13px]" onClick={() => toast.success("Opening participant profile")}>
-            View <ChevronRight className="h-3.5 w-3.5" />
-          </Button>
-        </div>
+      sortValue: (r) => r.lastActivity ?? "",
+      cell: (r) => (
+        <span className="text-[13px] tabular-nums text-muted-foreground">{fmtActivity(r.lastActivity)}</span>
       ),
     },
   ];
 
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+      </div>
+    );
+  }
+
+  if (rows.length === 0) {
+    return (
+      <EmptyState
+        icon={Users}
+        title="No participation records"
+        description="Employee wellness participation will appear here once they enroll in programs."
+      />
+    );
+  }
+
   return (
-    <DataTable
+    <DataTable<WellnessParticipationRow>
       columns={columns}
-      data={PARTICIPATION}
+      data={rows}
       getRowId={(r) => r.id}
-      searchKeys={["employee", "program", "status", "department"]}
+      searchKeys={["employeeName", "programName", "participationStatus", "department"]}
       searchPlaceholder="Search participants..."
       defaultSort={{ key: "streak", dir: "desc" }}
       pageSize={10}

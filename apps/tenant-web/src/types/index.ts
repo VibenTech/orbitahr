@@ -790,39 +790,59 @@ export type TimeEntry = BaseEntity & {
 // ─── Wellness ───
 
 export type WellnessProgram = BaseEntity & {
+  /** Primary name field from DB */
+  name: string;
+  /** Alias for name — use either */
   title: string;
-  description?: string;
+  /** Category / type of program */
+  type: string;
+  /** Alias for type */
   category: string;
-  startDate?: string;
-  endDate?: string;
+  description?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  durationWeeks?: number;
   isActive: boolean;
-  resources?: any;
-  // Frontend compat
-  name?: string;
-  type?: string;
+  /** Lowercase status: active | paused | ended */
+  status: string;
   participants?: number;
   score?: number;
-  duration?: number;
+  deletedAt?: string | null;
 };
 
-export type WellnessChallenge = BaseEntity & {
-  programId: string;
-  title: string;
-  description?: string;
-  startDate: string;
-  endDate: string;
-  goalType: string;
-  goalValue: number;
-  isActive: boolean;
+export type WellnessParticipationRow = {
+  id: string;
+  wellnessProgramId: string;
+  programName?: string | null;
+  programType?: string | null;
+  employeeId: string;
+  employeeName?: string | null;
+  department?: string | null;
+  employee?: { id: string; firstName: string; lastName: string; avatarUrl?: string | null; department?: { name: string } | null } | null;
+  score: number;
+  streak: number;
+  participationStatus: "ENROLLED" | "COMPLETED" | "DROPPED" | "WAITLIST";
+  lastActivity?: string | null;
+  joinedAt?: string | null;
+  updatedAt?: string | null;
 };
 
-export type WellnessGoal = BaseEntity & {
-  userId: string;
-  type: string;
-  target: number;
-  current: number;
-  deadline?: string;
-  status: string;
+export type WellnessStats = {
+  activePrograms: number;
+  totalParticipants: number;
+  avgScore: number;
+  topStreak: number;
+  topStreakDept?: string | null;
+};
+
+export type LeaderboardEntry = {
+  rank: number;
+  employeeId: string;
+  name: string;
+  avatarUrl?: string | null;
+  score: number;
+  streak: number;
+  participationStatus: string;
 };
 
 // ─── Recognition ───

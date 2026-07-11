@@ -69,11 +69,13 @@ import pulseSurveyRoutes from './routes/pulseSurveys';
 import pulseSurveyResponseRoutes from './routes/pulseSurveyResponses';
 import workforceRoutes from './routes/workforce';
 import disciplinaryRoutes from './routes/disciplinary';
+import wellnessRoutes from './routes/wellness';
 import recognitionRoutes from './routes/recognition';
 import awardsRoutes from './routes/awards';
 import rewardsRoutes from './routes/rewards';
 import successionRoutes from './routes/succession';
 import successionCandidateRoutes from './routes/succession-candidates';
+import communicationRoutes from './routes/communication';
 
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
@@ -206,10 +208,12 @@ app.use('/api/pulse-surveys', pulseSurveyRoutes);
 app.use('/api/pulse-survey-responses', pulseSurveyResponseRoutes);
 app.use('/api/workforce', workforceRoutes);
 app.use('/api/disciplinary', disciplinaryRoutes);
+app.use('/api/wellness', wellnessRoutes);
 app.use('/api/recognition', recognitionRoutes);
 app.use('/api/awards', awardsRoutes);
 app.use('/api/rewards', rewardsRoutes);
 app.use('/api/succession-candidates', successionCandidateRoutes);
+app.use('/api/communication', communicationRoutes);
 app.use('/api/succession', successionRoutes);
 
 

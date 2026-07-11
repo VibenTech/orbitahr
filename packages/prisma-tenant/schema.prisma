@@ -484,6 +484,10 @@ model User {
   activityLogs       ActivityLog[]
   /// One Employee record per workspace the user is employed in.
   employees          Employee[]
+  messagesSent       Message[]                  @relation("MessageSender")
+  messagesReceived   Message[]                  @relation("MessageReceiver")
+  groupMemberships   GroupMember[]
+  messageReads       MessageRead[]
 
   @@index([status])
 }
@@ -583,6 +587,7 @@ model Workspace {
   awards                Award[]
   rewardItems           RewardItem[]
   rewardRedemptions     RewardRedemption[]
+  groups                Group[]
 }
 
 /// Joins a login identity to a workspace. A User may hold many
@@ -2381,6 +2386,81 @@ model ProjectMember {
 
   @@unique([projectId, employeeId])
   @@index([employeeId])
+}
+
+// ══════════════════════════════════════════════════════════
+// Messaging & Channels
+// ══════════════════════════════════════════════════════════
+
+/// Persists both direct messages (receiverId set, groupId null)
+/// and group/channel messages (groupId set, receiverId null).
+model Message {
+  id         String   @id @default(cuid())
+  senderId   String
+  receiverId String?
+  groupId    String?
+  content    String   @db.Text
+  type       String   @default("text")
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  sender       User          @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver     User?         @relation("MessageReceiver", fields: [receiverId], references: [id], onDelete: SetNull)
+  group        Group?        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  readReceipts MessageRead[]
+
+  @@index([senderId])
+  @@index([receiverId])
+  @@index([groupId, createdAt])
+}
+
+/// Group chat / channel backed by membership table.
+model Group {
+  id                String   @id @default(cuid())
+  workspaceId       String
+  name              String
+  description       String?
+  channelType       String   @default("CUSTOM")
+  departmentId      String?
+  projectId         String?
+  onlyAdminsCanPost Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  workspace Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  members   GroupMember[]
+  messages  Message[]
+
+  @@index([workspaceId])
+  @@index([departmentId])
+  @@index([projectId])
+}
+
+model GroupMember {
+  groupId  String
+  userId   String
+  role     String   @default("member")
+  joinedAt DateTime @default(now())
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([userId])
+}
+
+/// Per-user read receipt for group messages.
+model MessageRead {
+  messageId String
+  userId    String
+  readAt    DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([userId])
 }
 
 model Channel {

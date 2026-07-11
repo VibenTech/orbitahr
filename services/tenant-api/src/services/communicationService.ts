@@ -27,25 +27,16 @@ export interface CreateGroupData {
 
 export class CommunicationService {
   async getTeammates(db: PrismaClient): Promise<ApiResponse<any[]>> {
-    const users = await db.user.findMany({
-      where: { isActive: true },
+    const users = await (db as Db).user.findMany({
+      where: { status: 'ACTIVE', deletedAt: null },
       select: {
         id: true,
-        firstName: true,
-        lastName: true,
+        name: true,
         email: true,
-        avatar: true,
         avatarUrl: true,
-        roleRef: { select: { name: true } },
-        department: { select: { name: true } },
-        position: { select: { title: true } },
       },
     });
-    const formatted = users.map((u: any) => ({
-      ...u,
-      role: u.roleRef?.name || '',
-    }));
-    return { success: true, message: 'Teammates retrieved', data: formatted };
+    return { success: true, message: 'Teammates retrieved', data: users };
   }
 
   /** Recent DM partners with last message preview and unread counts (for inbox). */
@@ -58,14 +49,14 @@ export class CommunicationService {
       orderBy: { createdAt: 'desc' },
       take: 800,
       include: {
-        sender: { select: { id: true, firstName: true, lastName: true, avatar: true } },
-        receiver: { select: { id: true, firstName: true, lastName: true, avatar: true } },
+        sender: { select: { id: true, name: true, avatarUrl: true } },
+        receiver: { select: { id: true, name: true, avatarUrl: true } },
       },
     });
 
     const threadByPeer = new Map<
       string,
-      (typeof recent)[0] & { peer: { id: string; firstName: string; lastName: string; avatar: string | null } }
+      (typeof recent)[0] & { peer: { id: string; name: string | null; avatarUrl: string | null } }
     >();
     for (const m of recent) {
       const peerId = m.senderId === userId ? m.receiverId! : m.senderId;
@@ -123,7 +114,7 @@ export class CommunicationService {
         group: {
           include: {
             members: {
-              include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } },
+              include: { user: { select: { id: true, name: true, avatarUrl: true } } },
             },
             department: { select: { id: true, name: true } },
             project: { select: { id: true, name: true } },
@@ -158,8 +149,8 @@ export class CommunicationService {
         skip,
         take: limit,
         include: {
-          sender: { select: { id: true, firstName: true, lastName: true, avatar: true } },
-          receiver: { select: { id: true, firstName: true, lastName: true, avatar: true } },
+          sender: { select: { id: true, name: true, avatarUrl: true } },
+          receiver: { select: { id: true, name: true, avatarUrl: true } },
         },
       }),
       db.message.count({ where }),
@@ -216,13 +207,13 @@ export class CommunicationService {
         groupId: data.groupId ?? null,
       },
       include: {
-        sender: { select: { id: true, firstName: true, lastName: true, avatar: true } },
-        receiver: { select: { id: true, firstName: true, lastName: true, avatar: true } },
+        sender: { select: { id: true, name: true, avatarUrl: true } },
+        receiver: { select: { id: true, name: true, avatarUrl: true } },
       },
     });
 
     const senderName =
-      `${message.sender.firstName} ${message.sender.lastName}`.trim() || 'Someone';
+      message.sender.name?.trim() || 'Someone';
     const preview = data.content.length > 80 ? `${data.content.slice(0, 77)}…` : data.content;
     const FIVE_MIN_AGO = new Date(Date.now() - 5 * 60 * 1000);
 
@@ -231,7 +222,7 @@ export class CommunicationService {
       if (data.receiverId) {
         // Throttle: skip if we already sent a DM notification from this sender
         // to this receiver in the last 5 minutes (don't spam on fast chats).
-        const recentNotif = await db.inAppNotification.findFirst({
+        const recentNotif = await (db as Db).notification.findFirst({
           where: {
             userId: data.receiverId,
             category: 'communication',
@@ -244,7 +235,7 @@ export class CommunicationService {
         if (recentNotif) {
           // Update the existing in-app notification with the latest message content
           // and reset to unread. Push is always sent regardless of the throttle.
-          await db.inAppNotification.update({
+          await (db as Db).notification.update({
             where: { id: recentNotif.id },
             data: { message: preview, isRead: false },
           });
@@ -287,17 +278,16 @@ export class CommunicationService {
         if (data.content.includes('@')) {
           const users = await db.user.findMany({
             where: { id: { in: others.map((m) => m.userId) } },
-            select: { id: true, firstName: true, lastName: true },
+            select: { id: true, name: true },
           });
           for (const u of users) {
-            const fullName = `${u.firstName} ${u.lastName}`.toLowerCase();
-            const firstName = u.firstName.toLowerCase();
+            const nameLower = ((u as any).name ?? '').toLowerCase().trim();
             const contentLower = data.content.toLowerCase();
-            if (
-              contentLower.includes(`@${firstName}`) ||
-              contentLower.includes(`@${fullName.replace(' ', '_')}`) ||
-              contentLower.includes(`@${fullName}`)
-            ) {
+            if (nameLower && (
+              contentLower.includes(`@${nameLower}`) ||
+              contentLower.includes(`@${nameLower.replace(' ', '_')}`) ||
+              contentLower.includes(`@${nameLower.split(' ')[0]}`)
+            )) {
               mentionedUserIds.add(u.id);
             }
           }
@@ -324,7 +314,7 @@ export class CommunicationService {
         const nonMentionedOthers = others.filter((m) => !mentionedUserIds.has(m.userId));
         if (nonMentionedOthers.length > 0) {
           // Check which members already got a group notification in last 5 min
-          const recentlySent = await db.inAppNotification.findMany({
+          const recentlySent = await (db as Db).notification.findMany({
             where: {
               userId: { in: nonMentionedOthers.map((m) => m.userId) },
               category: 'communication',
@@ -340,7 +330,7 @@ export class CommunicationService {
           await Promise.all([
             // Update existing in-app notifications + always push
             ...toUpdate.map((n) =>
-              db.inAppNotification.update({
+              (db as Db).notification.update({
                 where: { id: n.id },
                 data: { message: `${senderName}: ${preview}`, isRead: false },
               })
@@ -412,7 +402,7 @@ export class CommunicationService {
         group: {
           include: {
             members: {
-              include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } },
+              include: { user: { select: { id: true, name: true, avatarUrl: true } } },
             },
           },
         },
@@ -442,7 +432,7 @@ export class CommunicationService {
       } as Db,
       include: {
         members: {
-          include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } },
+          include: { user: { select: { id: true, name: true, avatarUrl: true } } },
         },
       },
     });
@@ -495,9 +485,9 @@ export class CommunicationService {
         skip,
         take: limit,
         include: {
-          sender: { select: { id: true, firstName: true, lastName: true, avatar: true } },
+          sender: { select: { id: true, name: true, avatarUrl: true } },
           readReceipts: {
-            include: { user: { select: { id: true, firstName: true, lastName: true } } },
+            include: { user: { select: { id: true, name: true } } },
           },
         },
       } as Db),
@@ -570,7 +560,7 @@ export class CommunicationService {
 
     const member = await db.groupMember.create({
       data: { groupId, userId, role: 'member' },
-      include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } },
+      include: { user: { select: { id: true, name: true, avatarUrl: true } } },
     });
 
     // Notify the newly added member
@@ -675,7 +665,7 @@ export class CommunicationService {
     }
     const refreshed = await db.group.findUnique({
       where: { id: group.id },
-      include: { members: { include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } } } },
+      include: { members: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } } },
     });
     return { success: true, message: 'Department channel ready', data: refreshed };
   }
@@ -727,7 +717,7 @@ export class CommunicationService {
     }
     const refreshed = await db.group.findUnique({
       where: { id: group.id },
-      include: { members: { include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } } } },
+      include: { members: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } } },
     });
     return { success: true, message: 'Project channel ready', data: refreshed };
   }
@@ -776,7 +766,7 @@ export class CommunicationService {
       },
       include: {
         members: {
-          include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } },
+          include: { user: { select: { id: true, name: true, avatarUrl: true } } },
         },
       },
     });
