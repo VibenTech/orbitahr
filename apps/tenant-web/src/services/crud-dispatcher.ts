@@ -56,6 +56,8 @@ const ENTITY_SERVICES: Record<string, { service: CrudService<any>; queryKey: str
   performanceReviews: { service: performanceService, queryKey: "performanceReviews" },
   biometric: { service: biometricService, queryKey: "biometric" },
   schedules: { service: scheduleService, queryKey: "schedules" },
+  shiftTemplates: { service: shiftTemplateService, queryKey: "shiftTemplates" },
+  rosters: { service: rosterService, queryKey: "rosters" },
   disciplinary: { service: disciplinaryService, queryKey: "disciplinary" },
   notifications: { service: notificationService, queryKey: "notifications" },
   succession: { service: successionService, queryKey: "succession" },

@@ -832,7 +832,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     id: "create-award",
     title: "Create Award",
     description: "Define a new recognition award program.",
-    icon: Medal,
+    icon: Award,
     iconTone: "warning",
     submitLabel: "Create award",
     fields: [
