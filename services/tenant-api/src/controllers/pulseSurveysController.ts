@@ -1,0 +1,105 @@
+import type { Request, Response } from 'express';
+import { pulseSurveysService } from '../services/pulseSurveysService';
+import { getDb } from '../utils/getDb';
+import { errorResponse } from '../utils/response';
+import { logApiError } from '../lib/logger';
+import { publicServerErrorMessage } from '../utils/publicError';
+
+export class PulseSurveysController {
+  async list(req: Request, res: Response): Promise<void> {
+    try {
+      const rows = await pulseSurveysService.list(getDb(req));
+      res.json({ success: true, data: rows });
+    } catch (error) {
+      logApiError(req, 'pulseSurveys.list', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load surveys')));
+    }
+  }
+
+  async getById(req: Request, res: Response): Promise<void> {
+    try {
+      const row = await pulseSurveysService.getById(req.params.id as string, getDb(req));
+      if (!row) {
+        res.status(404).json(errorResponse('Survey not found'));
+        return;
+      }
+      res.json({ success: true, data: row });
+    } catch (error) {
+      logApiError(req, 'pulseSurveys.get', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load survey')));
+    }
+  }
+
+  async create(req: Request, res: Response): Promise<void> {
+    try {
+      const row = await pulseSurveysService.create(req.body ?? {}, req.user!.workspaceId!, getDb(req));
+      res.status(201).json({ success: true, message: 'Survey created', data: row });
+    } catch (error) {
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create survey'));
+    }
+  }
+
+  async update(req: Request, res: Response): Promise<void> {
+    try {
+      const row = await pulseSurveysService.update(req.params.id as string, req.body ?? {}, getDb(req));
+      res.json({ success: true, message: 'Survey updated', data: row });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to update survey';
+      res.status(message === 'Survey not found' ? 404 : 400).json(errorResponse(message));
+    }
+  }
+
+  async remove(req: Request, res: Response): Promise<void> {
+    try {
+      const id = req.params.id as string;
+      await pulseSurveysService.softDelete(id, getDb(req));
+      res.json({ success: true, message: 'Survey deleted', data: { id } });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to delete survey';
+      res.status(message === 'Survey not found' ? 404 : 400).json(errorResponse(message));
+    }
+  }
+
+  async duplicate(req: Request, res: Response): Promise<void> {
+    try {
+      const row = await pulseSurveysService.duplicate(req.params.id as string, req.user!.workspaceId!, getDb(req));
+      res.status(201).json({ success: true, message: 'Survey duplicated', data: row });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to duplicate survey';
+      res.status(message === 'Survey not found' ? 404 : 400).json(errorResponse(message));
+    }
+  }
+
+  async bulk(req: Request, res: Response): Promise<void> {
+    try {
+      const ids = req.body?.ids;
+      const action = req.body?.action;
+      if (!Array.isArray(ids) || ids.length === 0 || ids.some((i: unknown) => typeof i !== 'string')) {
+        res.status(400).json(errorResponse('ids must be a non-empty array of strings'));
+        return;
+      }
+      if (!['delete', 'archive', 'restore'].includes(action)) {
+        res.status(400).json(errorResponse('action must be delete, archive or restore'));
+        return;
+      }
+      const count = await pulseSurveysService.bulkAction(ids, action, getDb(req));
+      res.json({ success: true, message: `Bulk ${action} complete`, data: { count } });
+    } catch (error) {
+      logApiError(req, 'pulseSurveys.bulk', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Bulk action failed')));
+    }
+  }
+
+  async getSummary(req: Request, res: Response): Promise<void> {
+    try {
+      const data = await pulseSurveysService.getSummary(getDb(req));
+      res.json({ success: true, data });
+    } catch (error) {
+      logApiError(req, 'pulseSurveys.summary', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load summary stats')));
+    }
+  }
+}
+
+const pulseSurveysController = new PulseSurveysController();
+export default pulseSurveysController;

@@ -63,6 +63,10 @@ import performanceCycleRoutes from './routes/performance-cycles';
 import performanceTemplateRoutes from './routes/performance-templates';
 import performanceObjectiveRoutes from './routes/performance-objectives';
 import performanceCalibrationRoutes from './routes/performance-calibration';
+import pulseSurveyRoutes from './routes/pulseSurveys';
+import pulseSurveyResponseRoutes from './routes/pulseSurveyResponses';
+import workforceRoutes from './routes/workforce';
+
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
 export const masterPrisma = new MasterPrismaClient({
@@ -188,6 +192,10 @@ app.use('/api/performance-cycles', performanceCycleRoutes);
 app.use('/api/performance-templates', performanceTemplateRoutes);
 app.use('/api/performance-objectives', performanceObjectiveRoutes);
 app.use('/api/performance-calibration', performanceCalibrationRoutes);
+app.use('/api/pulse-surveys', pulseSurveyRoutes);
+app.use('/api/pulse-survey-responses', pulseSurveyResponseRoutes);
+app.use('/api/workforce', workforceRoutes);
+
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
 app.use((req, res) => {

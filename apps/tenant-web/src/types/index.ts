@@ -1100,6 +1100,62 @@ export type WorkforceScenario = BaseEntity & {
   notes?: string;
 };
 
+export type WorkforceOverview = {
+  currentHeadcount: number;
+  plannedHc: number;
+  openReqs: { total: number; topDepartment: { name: string; count: number } | null };
+  forecastAccuracy: number;
+  headcountTrend: { month: string; actual: number }[];
+  departmentBreakdown: { id: string; name: string; value: number }[];
+  planAtAGlance: {
+    currentHc: number;
+    plannedHc: number;
+    hires12mo: number;
+    attritionPct: number;
+    totalCompBudget: number;
+    costPerHc: number;
+  };
+};
+
+export type WorkforceHeadcountRow = {
+  id: string;
+  dept: string;
+  current: number;
+  planned: number;
+  open: number;
+  attrition: number;
+  growth: number;
+};
+
+export type WorkforceCapacity = {
+  weeks: string[];
+  teams: { id: string; team: string; cells: { week: string; pct: number }[] }[];
+  atCapacity: { team: string; value: number; note: string }[];
+  underutilized: { team: string; value: number; note: string }[];
+  recommendation: string;
+};
+
+export type WorkforceForecast = {
+  series: { m: string; base: number; low: number; high: number }[];
+  summary: { startHc: number; endBase: number; endHigh: number; endLow: number; accuracy: number };
+  risk: { departmentName: string; attritionPct: number; text: string } | null;
+};
+
+export type WorkforceBudgetRow = {
+  id: string;
+  dept: string;
+  headcount: number;
+  avgSalary: number;
+  totalSalary: number;
+  benefits: number;
+  total: number;
+};
+
+export type WorkforceBudget = {
+  rows: WorkforceBudgetRow[];
+  totals: { headcount: number; totalSalary: number; benefits: number; total: number };
+};
+
 export type HeadcountRequest = BaseEntity & {
   departmentId: string;
   positionTitle: string;

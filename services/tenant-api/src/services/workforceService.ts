@@ -1,867 +1,506 @@
-import { PrismaClient, Prisma } from '@prisma/tenant-client';
-import type { ApiResponse } from '../types';
+import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 
-function db(prisma: PrismaClient): any {
-  return prisma;
+/* ────────────────────────────────────────────────────────────────────
+   Workforce Planning service — enterprise (workspace-scoped) schema.
+
+   Scenario CRUD is backed by WorkforceScenario. Every other view
+   (overview / headcount / capacity / forecast / budget) is computed
+   on the fly from Employee + Department + Job — there is no separate
+   headcount/budget/capacity table, so these are derived, not stored.
+──────────────────────────────────────────────────────────────────── */
+
+const BENEFITS_LOAD = 0.25;
+const ATTRITION_RISK_THRESHOLD_PCT = 10;
+const CAPACITY_OVER_PCT = 90;
+const CAPACITY_UNDER_PCT = 60;
+
+type WorkforceEmployee = {
+  id: string;
+  departmentId: string;
+  status: string;
+  startDate: Date;
+  endDate: Date | null;
+  salary: number;
+};
+
+const EMPLOYEE_SELECT = {
+  id: true,
+  departmentId: true,
+  status: true,
+  startDate: true,
+  endDate: true,
+  salary: true,
+} satisfies Prisma.EmployeeSelect;
+
+function isActiveAt(e: { startDate: Date; endDate: Date | null }, at: Date): boolean {
+  if (e.startDate > at) return false;
+  if (e.endDate && e.endDate <= at) return false;
+  return true;
+}
+
+function round1(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+function lastNMonthEnds(n: number): { label: string; end: Date }[] {
+  const now = new Date();
+  return Array.from({ length: n }, (_, idx) => {
+    const i = n - 1 - idx;
+    const ref = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const end = new Date(ref.getFullYear(), ref.getMonth() + 1, 0, 23, 59, 59, 999);
+    return { label: end.toLocaleString('en-US', { month: 'short' }), end };
+  });
+}
+
+function next12MonthLabels(): string[] {
+  const now = new Date();
+  return Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() + 1 + i, 1);
+    return d.toLocaleString('en-US', { month: 'short' });
+  });
+}
+
+function isoWeekLabel(d: Date): string {
+  const janFirst = new Date(d.getFullYear(), 0, 1);
+  const days = Math.floor((d.getTime() - janFirst.getTime()) / 86400000);
+  const week = Math.ceil((days + janFirst.getDay() + 1) / 7);
+  return `W${week}`;
+}
+
+function lastNWeekEnds(n: number): { label: string; end: Date }[] {
+  const now = new Date();
+  return Array.from({ length: n }, (_, idx) => {
+    const i = n - 1 - idx;
+    const end = new Date(now);
+    end.setDate(end.getDate() - i * 7);
+    end.setHours(23, 59, 59, 999);
+    return { label: isoWeekLabel(end), end };
+  });
+}
+
+/** Backtest: trailing-3-month avg growth rate predicts each of the last 6 months' headcount. */
+function computeForecastAccuracy(employees: WorkforceEmployee[]): number {
+  const months = lastNMonthEnds(9);
+  const counts = months.map((m) => employees.filter((e) => isActiveAt(e, m.end)).length);
+
+  const errors: number[] = [];
+  for (let i = 3; i < counts.length; i++) {
+    const avgGrowth = (counts[i - 1]! - counts[i - 3]!) / 2;
+    const predicted = counts[i - 1]! + avgGrowth;
+    const actual = counts[i]!;
+    if (actual > 0) errors.push(Math.abs(predicted - actual) / actual);
+  }
+  if (errors.length === 0) return 100;
+  const mape = errors.reduce((s, e) => s + e, 0) / errors.length;
+  return Math.max(0, Math.min(100, Math.round((1 - mape) * 100)));
+}
+
+async function loadWorkforceData(workspaceId: string, db: PrismaClient) {
+  const [employees, departments, openJobs] = await Promise.all([
+    db.employee.findMany({ where: { workspaceId, deletedAt: null }, select: EMPLOYEE_SELECT }),
+    db.department.findMany({ where: { workspaceId, deletedAt: null }, select: { id: true, name: true } }),
+    db.job.findMany({
+      where: { workspaceId, deletedAt: null, status: 'OPEN' },
+      select: { departmentId: true, openings: true },
+    }),
+  ]);
+
+  const openByDept = new Map<string, number>();
+  let openTotal = 0;
+  for (const j of openJobs) {
+    openTotal += j.openings;
+    if (j.departmentId) openByDept.set(j.departmentId, (openByDept.get(j.departmentId) ?? 0) + j.openings);
+  }
+
+  return { employees: employees as WorkforceEmployee[], departments, openByDept, openTotal };
+}
+
+/* ── Scenario CRUD ─────────────────────────────────────────────────── */
+
+export interface ScenarioRow {
+  id: string;
+  name: string;
+  type: string;
+  targetHc: number | null;
+  budget: number | null;
+  timeframe: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+}
+
+type ScenarioModel = Prisma.WorkforceScenarioGetPayload<Record<string, never>>;
+
+function toScenarioRow(s: ScenarioModel): ScenarioRow {
+  return {
+    id: s.id,
+    name: s.name,
+    type: s.type,
+    targetHc: s.targetHeadcount,
+    budget: s.budget,
+    timeframe: s.timeframe,
+    notes: s.notes,
+    createdAt: s.createdAt.toISOString(),
+    updatedAt: s.updatedAt.toISOString(),
+    deletedAt: s.deletedAt?.toISOString() ?? null,
+  };
+}
+
+export interface ScenarioInput {
+  name?: string;
+  type?: string;
+  targetHc?: number | string | null;
+  budget?: number | string | null;
+  timeframe?: string | null;
+  notes?: string | null;
 }
 
 export class WorkforceService {
-  // ── 1. Skills Directory & Gap Analysis ─────────────────────────────────────
+  async listScenarios(workspaceId: string, db: PrismaClient): Promise<ScenarioRow[]> {
+    const rows = await db.workforceScenario.findMany({
+      where: { workspaceId, deletedAt: null },
+      orderBy: { updatedAt: 'desc' },
+    });
+    return rows.map(toScenarioRow);
+  }
 
-  async listSkills(prisma: PrismaClient): Promise<ApiResponse<any[]>> {
-    let count = await db(prisma).skill.count();
-    if (count === 0) {
-      await this.preSeedSkills(prisma);
+  async getScenario(id: string, workspaceId: string, db: PrismaClient): Promise<ScenarioRow | null> {
+    const row = await db.workforceScenario.findFirst({ where: { id, workspaceId, deletedAt: null } });
+    return row ? toScenarioRow(row) : null;
+  }
+
+  async createScenario(input: ScenarioInput, workspaceId: string, db: PrismaClient): Promise<ScenarioRow> {
+    if (!input.name?.trim()) throw new Error('Scenario name is required');
+    const row = await db.workforceScenario.create({
+      data: {
+        workspaceId,
+        name: input.name.trim(),
+        type: input.type?.trim() || 'base',
+        targetHeadcount: input.targetHc != null && input.targetHc !== '' ? Number(input.targetHc) : null,
+        budget: input.budget != null && input.budget !== '' ? Number(input.budget) : null,
+        timeframe: input.timeframe ?? null,
+        notes: input.notes ?? null,
+      },
+    });
+    return toScenarioRow(row);
+  }
+
+  async updateScenario(
+    id: string,
+    patch: ScenarioInput & { deletedAt?: null; archivedAt?: string },
+    workspaceId: string,
+    db: PrismaClient,
+  ): Promise<ScenarioRow> {
+    const existing = await db.workforceScenario.findFirst({ where: { id, workspaceId }, select: { id: true } });
+    if (!existing) throw new Error('Scenario not found');
+
+    const data: Prisma.WorkforceScenarioUpdateInput = {};
+    if (typeof patch.name === 'string' && patch.name.trim()) data.name = patch.name.trim();
+    if (typeof patch.type === 'string' && patch.type.trim()) data.type = patch.type.trim();
+    if (patch.targetHc !== undefined) {
+      data.targetHeadcount = patch.targetHc != null && patch.targetHc !== '' ? Number(patch.targetHc) : null;
     }
-    const skills = await db(prisma).skill.findMany({
-      orderBy: { name: 'asc' }
-    });
-    return { success: true, message: 'Skills retrieved', data: skills };
-  }
-
-  async createSkill(data: { name: string; category: string; description?: string }, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const existing = await db(prisma).skill.findUnique({ where: { name: data.name } });
-    if (existing) {
-      return { success: false, message: 'Skill with this name already exists' };
+    if (patch.budget !== undefined) {
+      data.budget = patch.budget != null && patch.budget !== '' ? Number(patch.budget) : null;
     }
-    const skill = await db(prisma).skill.create({
+    if (patch.timeframe !== undefined) data.timeframe = patch.timeframe;
+    if (patch.notes !== undefined) data.notes = patch.notes;
+    if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null;
+    if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date();
+
+    const row = await db.workforceScenario.update({ where: { id }, data });
+    return toScenarioRow(row);
+  }
+
+  async softDeleteScenario(id: string, workspaceId: string, db: PrismaClient): Promise<void> {
+    const existing = await db.workforceScenario.findFirst({
+      where: { id, workspaceId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!existing) throw new Error('Scenario not found');
+    await db.workforceScenario.update({ where: { id }, data: { deletedAt: new Date() } });
+  }
+
+  async duplicateScenario(id: string, workspaceId: string, db: PrismaClient): Promise<ScenarioRow> {
+    const existing = await db.workforceScenario.findFirst({ where: { id, workspaceId, deletedAt: null } });
+    if (!existing) throw new Error('Scenario not found');
+    const row = await db.workforceScenario.create({
       data: {
-        name: data.name,
-        category: data.category,
-        description: data.description ?? null
-      }
+        workspaceId,
+        name: `${existing.name} (copy)`,
+        type: existing.type,
+        targetHeadcount: existing.targetHeadcount,
+        budget: existing.budget,
+        timeframe: existing.timeframe,
+        notes: existing.notes,
+      },
     });
-    return { success: true, message: 'Skill created successfully', data: skill };
+    return toScenarioRow(row);
   }
 
-  async updateSkill(id: string, data: { name?: string; category?: string; description?: string }, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const skill = await db(prisma).skill.update({
-      where: { id },
-      data: {
-        ...(data.name && { name: data.name }),
-        ...(data.category && { category: data.category }),
-        ...(data.description !== undefined && { description: data.description })
-      }
-    });
-    return { success: true, message: 'Skill updated successfully', data: skill };
-  }
-
-  async deleteSkill(id: string, prisma: PrismaClient): Promise<ApiResponse<null>> {
-    await db(prisma).skill.delete({ where: { id } });
-    return { success: true, message: 'Skill deleted successfully', data: null };
-  }
-
-  async getEmployeeSkills(userId: string, prisma: PrismaClient): Promise<ApiResponse<any[]>> {
-    const skills = await db(prisma).employeeSkill.findMany({
-      where: { userId },
-      include: { skill: true },
-      orderBy: { skill: { name: 'asc' } }
-    });
-    return { success: true, message: 'Employee skills retrieved', data: skills };
-  }
-
-  async upsertEmployeeSkill(userId: string, data: { skillId: string; level: number }, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const row = await db(prisma).employeeSkill.upsert({
-      where: { userId_skillId: { userId, skillId: data.skillId } },
-      update: { level: data.level },
-      create: { userId, skillId: data.skillId, level: data.level }
-    });
-    return { success: true, message: 'Employee skill updated', data: row };
-  }
-
-  async deleteEmployeeSkill(userId: string, skillId: string, prisma: PrismaClient): Promise<ApiResponse<null>> {
-    await db(prisma).employeeSkill.delete({
-      where: { userId_skillId: { userId, skillId } }
-    });
-    return { success: true, message: 'Employee skill removed', data: null };
-  }
-
-  async getPositionSkills(positionId: string, prisma: PrismaClient): Promise<ApiResponse<any[]>> {
-    const skills = await db(prisma).positionSkillRequirement.findMany({
-      where: { positionId },
-      include: { skill: true },
-      orderBy: { skill: { name: 'asc' } }
-    });
-    return { success: true, message: 'Position skills retrieved', data: skills };
-  }
-
-  async upsertPositionSkill(positionId: string, data: { skillId: string; minLevel: number }, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const row = await db(prisma).positionSkillRequirement.upsert({
-      where: { positionId_skillId: { positionId, skillId: data.skillId } },
-      update: { minLevel: data.minLevel },
-      create: { positionId, skillId: data.skillId, minLevel: data.minLevel }
-    });
-    return { success: true, message: 'Position skill requirement updated', data: row };
-  }
-
-  async deletePositionSkill(positionId: string, skillId: string, prisma: PrismaClient): Promise<ApiResponse<null>> {
-    await db(prisma).positionSkillRequirement.delete({
-      where: { positionId_skillId: { positionId, skillId } }
-    });
-    return { success: true, message: 'Position skill requirement removed', data: null };
-  }
-
-  async getSkillsGapAnalysis(prisma: PrismaClient): Promise<ApiResponse<any[]>> {
-    const users = await db(prisma).user.findMany({
-      where: { isActive: true, positionId: { not: null } },
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-        department: { select: { name: true } },
-        position: {
-          select: {
-            id: true,
-            title: true,
-            skillRequirements: {
-              include: { skill: true }
-            }
-          }
-        },
-        employeeSkills: {
-          include: { skill: true }
-        }
-      }
-    });
-
-    const analysisResult: any[] = [];
-
-    for (const u of users) {
-      if (!u.position || u.position.skillRequirements.length === 0) continue;
-
-      const userSkillMap = new Map<string, number>();
-      for (const es of u.employeeSkills) {
-        userSkillMap.set(es.skillId, es.level);
-      }
-
-      const gaps: any[] = [];
-      let totalGap = 0;
-
-      for (const req of u.position.skillRequirements) {
-        const userLevel = userSkillMap.get(req.skillId) ?? 0;
-        const gap = userLevel - req.minLevel;
-
-        gaps.push({
-          skillId: req.skillId,
-          skillName: req.skill.name,
-          category: req.skill.category,
-          requiredLevel: req.minLevel,
-          actualLevel: userLevel,
-          gap
-        });
-
-        if (gap < 0) {
-          totalGap += Math.abs(gap);
-        }
-      }
-
-      analysisResult.push({
-        userId: u.id,
-        userName: `${u.firstName} ${u.lastName}`.trim(),
-        departmentName: u.department?.name ?? 'N/A',
-        positionTitle: u.position.title,
-        gaps,
-        totalGapScore: totalGap
-      });
+  async bulkAction(
+    ids: string[],
+    action: 'delete' | 'archive' | 'restore' | 'enable' | 'disable',
+    workspaceId: string,
+    db: PrismaClient,
+  ): Promise<number> {
+    if (action === 'restore') {
+      const res = await db.workforceScenario.updateMany({ where: { id: { in: ids }, workspaceId }, data: { deletedAt: null } });
+      return res.count;
     }
-
-    return { success: true, message: 'Skills gap analysis retrieved', data: analysisResult };
+    const res = await db.workforceScenario.updateMany({
+      where: { id: { in: ids }, workspaceId, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
+    return res.count;
   }
 
-  private async preSeedSkills(prisma: PrismaClient): Promise<void> {
-    const defaultSkills = [
-      { name: 'Project Management', category: 'Leadership', description: 'Planning, scheduling, executing, and closing projects.' },
-      { name: 'Public Speaking', category: 'Soft Skills', description: 'Effectively presenting concepts and pitches to groups.' },
-      { name: 'Conflict Resolution', category: 'Soft Skills', description: 'Mediating and resolving professional disputes.' },
-      { name: 'Team Leadership', category: 'Leadership', description: 'Leading teams to successful task completions.' },
-      { name: 'Strategic Planning', category: 'Leadership', description: 'Setting corporate milestones and forecasting growth.' },
-      { name: 'React Frontend Development', category: 'Technical', description: 'Building modern interfaces using React and Next.js.' },
-      { name: 'Node.js Backend Development', category: 'Technical', description: 'Creating scalable APIs using Express and Node.' },
-      { name: 'PostgreSQL Database Design', category: 'Technical', description: 'Relational schema design, optimization, and querying.' },
-      { name: 'TypeScript Programming', category: 'Technical', description: 'Type-safe JavaScript development.' },
-      { name: 'Financial Budgeting', category: 'Technical', description: 'Managing operational and departmental budgets.' },
-      { name: 'Customer Relationship Management', category: 'Soft Skills', description: 'Managing interactions with active and potential leads.' },
-      { name: 'Data Analysis & SQL', category: 'Technical', description: 'Querying and extracting insights from database sheets.' },
-      { name: 'DevOps & CI/CD', category: 'Technical', description: 'Automating build pipelines and server maintenance.' },
-      { name: 'Technical Writing', category: 'Soft Skills', description: 'Drafting developer documents and product specs.' },
-      { name: 'Agile Scrum Methodology', category: 'Leadership', description: 'Managing sprints and agile meetings.' }
-    ];
+  /* ── Overview (stat cards + Overview tab) ────────────────────────── */
 
-    for (const skill of defaultSkills) {
-      await db(prisma).skill.upsert({
-        where: { name: skill.name },
-        update: {},
-        create: skill
-      });
+  async getOverview(workspaceId: string, db: PrismaClient) {
+    const { employees, departments, openByDept, openTotal } = await loadWorkforceData(workspaceId, db);
+    const now = new Date();
+    const oneYearAgo = new Date(now);
+    oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+
+    const activeNow = employees.filter((e) => isActiveAt(e, now));
+    const currentHeadcount = activeNow.length;
+
+    const headcountTrend = lastNMonthEnds(7).map(({ label, end }) => ({
+      month: label,
+      actual: employees.filter((e) => isActiveAt(e, end)).length,
+    }));
+
+    const deptCounts = new Map<string, number>();
+    for (const e of activeNow) {
+      deptCounts.set(e.departmentId, (deptCounts.get(e.departmentId) ?? 0) + 1);
     }
-  }
+    const departmentBreakdown = departments
+      .map((d) => ({ id: d.id, name: d.name, value: deptCounts.get(d.id) ?? 0 }))
+      .filter((d) => d.value > 0)
+      .sort((a, b) => b.value - a.value);
 
-  // ── 2. Scenario Sandbox Org Planner ────────────────────────────────────────
+    const topDeptEntry = [...openByDept.entries()].sort((a, b) => b[1] - a[1])[0];
+    const deptNameMap = new Map(departments.map((d) => [d.id, d.name] as const));
+    const topDepartment = topDeptEntry
+      ? { name: deptNameMap.get(topDeptEntry[0]) ?? 'Unassigned', count: topDeptEntry[1] }
+      : null;
 
-  async listScenarios(prisma: PrismaClient): Promise<ApiResponse<any[]>> {
-    const scenarios = await db(prisma).workforceScenario.findMany({
-      orderBy: { updatedAt: 'desc' }
+    const scenarios = await db.workforceScenario.findMany({
+      where: { workspaceId, deletedAt: null },
+      select: { targetHeadcount: true },
     });
-    return { success: true, message: 'Workforce scenarios', data: scenarios };
+    const plannedHc = scenarios.reduce((m, s) => Math.max(m, s.targetHeadcount ?? 0), 0);
+
+    const hires12mo = employees.filter((e) => e.startDate >= oneYearAgo && e.startDate <= now).length;
+    const terminated12mo = employees.filter((e) => e.endDate && e.endDate >= oneYearAgo && e.endDate <= now).length;
+    const activeYearAgo = employees.filter((e) => isActiveAt(e, oneYearAgo)).length;
+    const avgHeadcountPeriod = (currentHeadcount + activeYearAgo) / 2 || 1;
+    const attritionPct = round1((terminated12mo / avgHeadcountPeriod) * 100);
+
+    const totalCompBudget = Math.round(activeNow.reduce((s, e) => s + e.salary, 0) / 100);
+    const costPerHc = currentHeadcount > 0 ? Math.round(totalCompBudget / currentHeadcount) : 0;
+
+    return {
+      currentHeadcount,
+      plannedHc,
+      openReqs: { total: openTotal, topDepartment },
+      forecastAccuracy: computeForecastAccuracy(employees),
+      headcountTrend,
+      departmentBreakdown,
+      planAtAGlance: {
+        currentHc: currentHeadcount,
+        plannedHc,
+        hires12mo,
+        attritionPct,
+        totalCompBudget,
+        costPerHc,
+      },
+    };
   }
 
-  async getScenario(id: string, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const scenario = await db(prisma).workforceScenario.findUnique({
-      where: { id },
-      include: {
-        departments: {
-          include: {
-            positions: true
-          }
-        },
-        positions: {
-          where: { departmentId: null }
-        }
-      }
-    });
+  /* ── Headcount tab ────────────────────────────────────────────────── */
 
-    if (!scenario) return { success: false, message: 'Scenario not found' };
-    return { success: true, message: 'Scenario details', data: scenario };
+  async getHeadcount(workspaceId: string, db: PrismaClient) {
+    const { employees, departments, openByDept } = await loadWorkforceData(workspaceId, db);
+    const now = new Date();
+    const oneYearAgo = new Date(now);
+    oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+
+    return departments
+      .map((d) => {
+        const deptEmployees = employees.filter((e) => e.departmentId === d.id);
+        const current = deptEmployees.filter((e) => isActiveAt(e, now)).length;
+        const open = openByDept.get(d.id) ?? 0;
+        const planned = current + open;
+        const terminated12mo = deptEmployees.filter((e) => e.endDate && e.endDate >= oneYearAgo && e.endDate <= now).length;
+        const activeYearAgo = deptEmployees.filter((e) => isActiveAt(e, oneYearAgo)).length;
+        const avgHc = (current + activeYearAgo) / 2 || 1;
+        const attrition = round1((terminated12mo / avgHc) * 100);
+        const growth = current > 0 ? round1(((planned - current) / current) * 100) : planned > 0 ? 100 : 0;
+        return { id: d.id, dept: d.name, current, planned, open, attrition, growth };
+      })
+      .filter((r) => r.current > 0 || r.open > 0)
+      .sort((a, b) => b.current - a.current);
   }
 
-  async createScenario(data: { name: string; description?: string; budget?: number }, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const scenario = await db(prisma).workforceScenario.create({
-      data: {
-        name: data.name,
-        description: data.description ?? null,
-        budget: data.budget ?? null,
-        status: 'DRAFT'
-      }
-    });
-    return { success: true, message: 'Scenario created successfully', data: scenario };
-  }
+  /* ── Capacity tab (headcount-vs-plan, dept × week) ───────────────── */
 
-  async updateScenario(id: string, data: { name?: string; description?: string; status?: string; budget?: number }, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const scenario = await db(prisma).workforceScenario.update({
-      where: { id },
-      data: {
-        ...(data.name && { name: data.name }),
-        ...(data.description !== undefined && { description: data.description }),
-        ...(data.status && { status: data.status }),
-        ...(data.budget !== undefined && { budget: data.budget })
-      }
-    });
-    return { success: true, message: 'Scenario updated successfully', data: scenario };
-  }
+  async getCapacity(workspaceId: string, db: PrismaClient) {
+    const { employees, departments, openByDept } = await loadWorkforceData(workspaceId, db);
+    const now = new Date();
+    const weeks = lastNWeekEnds(8);
 
-  async deleteScenario(id: string, prisma: PrismaClient): Promise<ApiResponse<null>> {
-    await db(prisma).workforceScenario.delete({ where: { id } });
-    return { success: true, message: 'Scenario deleted', data: null };
-  }
+    const teams = departments
+      .map((d) => {
+        const deptEmployees = employees.filter((e) => e.departmentId === d.id);
+        const current = deptEmployees.filter((e) => isActiveAt(e, now)).length;
+        const planned = current + (openByDept.get(d.id) ?? 0);
+        return { d, deptEmployees, current, planned };
+      })
+      .filter((x) => x.current > 0)
+      .sort((a, b) => b.current - a.current)
+      .slice(0, 8)
+      .map(({ d, deptEmployees, planned }) => ({
+        id: d.id,
+        team: d.name,
+        cells: weeks.map((w) => {
+          const hc = deptEmployees.filter((e) => isActiveAt(e, w.end)).length;
+          const pct = planned > 0 ? Math.round((hc / planned) * 100) : 0;
+          return { week: w.label, pct };
+        }),
+      }));
 
-  async createScenarioDepartment(data: { scenarioId: string; name: string; description?: string; managerId?: string; parentId?: string }, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const dept = await db(prisma).scenarioDepartment.create({
-      data: {
-        scenarioId: data.scenarioId,
-        name: data.name,
-        description: data.description ?? null,
-        managerId: data.managerId ?? null,
-        parentId: data.parentId ?? null
-      }
-    });
-    return { success: true, message: 'Sandbox department created', data: dept };
-  }
+    const latest = teams.map((t) => ({ team: t.team, pct: t.cells[t.cells.length - 1]?.pct ?? 0 }));
+    const atCapacity = latest
+      .filter((t) => t.pct >= CAPACITY_OVER_PCT)
+      .sort((a, b) => b.pct - a.pct)
+      .map((t) => ({
+        team: t.team,
+        value: t.pct,
+        note: t.pct >= 100 ? 'Over planned headcount — risk of overload' : 'At planned headcount ceiling',
+      }));
+    const underutilized = latest
+      .filter((t) => t.pct < CAPACITY_UNDER_PCT)
+      .sort((a, b) => a.pct - b.pct)
+      .map((t) => ({ team: t.team, value: t.pct, note: 'Below planned headcount band' }));
 
-  async updateScenarioDepartment(id: string, data: { name?: string; description?: string; managerId?: string; parentId?: string }, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const dept = await db(prisma).scenarioDepartment.update({
-      where: { id },
-      data: {
-        ...(data.name && { name: data.name }),
-        ...(data.description !== undefined && { description: data.description }),
-        ...(data.managerId !== undefined && { managerId: data.managerId }),
-        ...(data.parentId !== undefined && { parentId: data.parentId })
-      }
-    });
-    return { success: true, message: 'Sandbox department updated', data: dept };
-  }
-
-  async deleteScenarioDepartment(id: string, prisma: PrismaClient): Promise<ApiResponse<null>> {
-    await db(prisma).scenarioDepartment.delete({ where: { id } });
-    return { success: true, message: 'Sandbox department deleted', data: null };
-  }
-
-  async createScenarioPosition(data: { scenarioId: string; departmentId?: string; title: string; description?: string; roleId?: string; basicSalary?: number; count?: number }, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const pos = await db(prisma).scenarioPosition.create({
-      data: {
-        scenarioId: data.scenarioId,
-        departmentId: data.departmentId ?? null,
-        title: data.title,
-        description: data.description ?? null,
-        roleId: data.roleId ?? null,
-        basicSalary: data.basicSalary ?? null,
-        count: data.count ?? 1
-      }
-    });
-    return { success: true, message: 'Sandbox position created', data: pos };
-  }
-
-  async updateScenarioPosition(id: string, data: { title?: string; description?: string; roleId?: string; basicSalary?: number; count?: number }, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const pos = await db(prisma).scenarioPosition.update({
-      where: { id },
-      data: {
-        ...(data.title && { title: data.title }),
-        ...(data.description !== undefined && { description: data.description }),
-        ...(data.roleId !== undefined && { roleId: data.roleId }),
-        ...(data.basicSalary !== undefined && { basicSalary: data.basicSalary }),
-        ...(data.count !== undefined && { count: data.count })
-      }
-    });
-    return { success: true, message: 'Sandbox position updated', data: pos };
-  }
-
-  async deleteScenarioPosition(id: string, prisma: PrismaClient): Promise<ApiResponse<null>> {
-    await db(prisma).scenarioPosition.delete({ where: { id } });
-    return { success: true, message: 'Sandbox position deleted', data: null };
-  }
-
-  async applyScenario(id: string, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const scenario = await db(prisma).workforceScenario.findUnique({
-      where: { id },
-      include: {
-        departments: {
-          include: {
-            positions: true
-          }
-        },
-        positions: {
-          where: { departmentId: null }
-        }
-      }
-    });
-
-    if (!scenario) return { success: false, message: 'Scenario not found' };
-    if (scenario.status === 'APPLIED') {
-      return { success: false, message: 'Scenario has already been applied.' };
-    }
-
-    const appliedResults = await prisma.$transaction(async (tx) => {
-      // 1. Build a map of ScenarioDepartment ID -> Live Department ID
-      const scenarioToLiveDeptMap = new Map<string, string>();
-
-      // Order Scenario Departments by parent hierarchy: root level (parentId null) first.
-      const depts = [...scenario.departments];
-      const rootDepts = depts.filter((d: any) => !d.parentId);
-      const nestedDepts = depts.filter((d: any) => d.parentId);
-
-      const createDept = async (sd: any) => {
-        // Check if name conflict exists in live database
-        let liveDept = await tx.department.findFirst({
-          where: { name: sd.name }
-        });
-
-        if (!liveDept) {
-          liveDept = await tx.department.create({
-            data: {
-              name: sd.name,
-              description: sd.description,
-              managerId: sd.managerId,
-              isActive: true
-            }
-          });
-        }
-        scenarioToLiveDeptMap.set(sd.id, liveDept.id);
-
-        // Process children
-        const children = nestedDepts.filter((c: any) => c.parentId === sd.id);
-        for (const child of children) {
-          await createDept(child);
-        }
-      };
-
-      for (const root of rootDepts) {
-        await createDept(root);
-      }
-
-      // Handle nested depts that might have been skipped if parent wasn't found (fallback)
-      for (const sd of nestedDepts) {
-        if (!scenarioToLiveDeptMap.has(sd.id)) {
-          await createDept(sd);
-        }
-      }
-
-      // 2. Map & Create Positions
-      const positionsToCreate = [
-        ...scenario.positions,
-        ...scenario.departments.flatMap((d: any) => d.positions)
-      ];
-
-      const livePositions: any[] = [];
-
-      for (const sp of positionsToCreate) {
-        const liveDeptId = sp.departmentId ? scenarioToLiveDeptMap.get(sp.departmentId) : null;
-
-        // Check if position already exists in this department
-        let livePos = await tx.position.findFirst({
-          where: {
-            title: sp.title,
-            departmentId: liveDeptId
-          }
-        });
-
-        if (!livePos) {
-          livePos = await tx.position.create({
-            data: {
-              title: sp.title,
-              description: sp.description,
-              departmentId: liveDeptId,
-              roleId: sp.roleId,
-              isActive: true
-            }
-          });
-        }
-        livePositions.push(livePos);
-      }
-
-      // 3. Mark Scenario as APPLIED
-      await tx.workforceScenario.update({
-        where: { id },
-        data: { status: 'APPLIED' }
-      });
-
-      return {
-        departmentsCreated: scenarioToLiveDeptMap.size,
-        positionsCreated: livePositions.length
-      };
-    });
-
-    return { success: true, message: 'Scenario applied to live organization successfully', data: appliedResults };
-  }
-
-  // ── 3. Headcount Planning & Budgeting ──────────────────────────────────────
-
-  async listBudgets(prisma: PrismaClient): Promise<ApiResponse<any[]>> {
-    const budgets = await db(prisma).departmentBudget.findMany({
-      include: { department: { select: { id: true, name: true } } },
-      orderBy: [{ fiscalYear: 'desc' }, { department: { name: 'asc' } }]
-    });
-    return { success: true, message: 'Department budgets', data: budgets };
-  }
-
-  async upsertDepartmentBudget(data: { departmentId: string; fiscalYear: string; quarter?: string; amount: number }, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    // Check if department exists
-    const dept = await db(prisma).department.findUnique({ where: { id: data.departmentId } });
-    if (!dept) return { success: false, message: 'Department not found' };
-
-    // Unique combination: departmentId + fiscalYear + quarter
-    const existing = await db(prisma).departmentBudget.findFirst({
-      where: {
-        departmentId: data.departmentId,
-        fiscalYear: data.fiscalYear,
-        quarter: data.quarter ?? null
-      }
-    });
-
-    let row;
-    if (existing) {
-      row = await db(prisma).departmentBudget.update({
-        where: { id: existing.id },
-        data: { amount: data.amount }
-      });
+    let recommendation: string;
+    const mostOver = atCapacity[0];
+    const mostUnder = underutilized[0];
+    if (mostOver && mostUnder) {
+      recommendation = `${mostOver.team} is at ${mostOver.value}% of planned headcount while ${mostUnder.team} is at ${mostUnder.value}% — consider prioritizing ${mostOver.team}'s open requisitions or reallocating from ${mostUnder.team}.`;
+    } else if (mostOver) {
+      recommendation = `${mostOver.team} is at ${mostOver.value}% of planned headcount — prioritize closing its open requisitions.`;
+    } else if (mostUnder) {
+      recommendation = `${mostUnder.team} is at ${mostUnder.value}% of planned headcount — capacity is below plan.`;
     } else {
-      row = await db(prisma).departmentBudget.create({
-        data: {
-          departmentId: data.departmentId,
-          fiscalYear: data.fiscalYear,
-          quarter: data.quarter ?? null,
-          amount: data.amount
-        }
-      });
+      recommendation = 'All teams are tracking within their planned headcount band.';
     }
 
-    return { success: true, message: 'Department budget saved successfully', data: row };
+    return {
+      weeks: weeks.map((w) => w.label),
+      teams,
+      atCapacity,
+      underutilized,
+      recommendation,
+    };
   }
 
-  async deleteDepartmentBudget(id: string, prisma: PrismaClient): Promise<ApiResponse<null>> {
-    await db(prisma).departmentBudget.delete({ where: { id } });
-    return { success: true, message: 'Department budget deleted', data: null };
-  }
+  /* ── Forecast tab ─────────────────────────────────────────────────── */
 
-  async listHeadcountRequests(filters: { departmentId?: string; status?: string }, prisma: PrismaClient): Promise<ApiResponse<any[]>> {
-    const where: any = {
-      ...(filters.departmentId && { departmentId: filters.departmentId }),
-      ...(filters.status && { status: filters.status })
+  async getForecast(workspaceId: string, db: PrismaClient) {
+    const { employees } = await loadWorkforceData(workspaceId, db);
+    const now = new Date();
+
+    const months6 = lastNMonthEnds(6);
+    const counts = months6.map((m) => employees.filter((e) => isActiveAt(e, m.end)).length);
+    const deltas: number[] = [];
+    for (let i = 1; i < counts.length; i++) deltas.push(counts[i]! - counts[i - 1]!);
+    const avgDelta = deltas.length ? deltas.reduce((s, d) => s + d, 0) / deltas.length : 0;
+    const minDelta = deltas.length ? Math.min(...deltas) : 0;
+    const maxDelta = deltas.length ? Math.max(...deltas) : 0;
+    const startHc = counts[counts.length - 1] ?? employees.filter((e) => isActiveAt(e, now)).length;
+
+    let base = startHc;
+    let low = startHc;
+    let high = startHc;
+    const series = next12MonthLabels().map((label) => {
+      base = Math.max(0, Math.round(base + avgDelta));
+      low = Math.max(0, Math.round(low + minDelta));
+      high = Math.max(0, Math.round(high + maxDelta));
+      if (high < low) [low, high] = [high, low];
+      return { m: label, base, low, high };
+    });
+
+    const summary = {
+      startHc,
+      endBase: series[series.length - 1]!.base,
+      endHigh: Math.max(...series.map((s) => s.high)),
+      endLow: Math.min(...series.map((s) => s.low)),
+      accuracy: computeForecastAccuracy(employees),
     };
 
-    const requests = await db(prisma).headcountRequest.findMany({
-      where,
-      include: {
-        department: { select: { id: true, name: true } },
-        hiredUser: { select: { id: true, firstName: true, lastName: true, email: true } }
-      },
-      orderBy: { targetHireDate: 'asc' }
-    });
-    return { success: true, message: 'Headcount requests retrieved', data: requests };
-  }
-
-  async createHeadcountRequest(
-    data: { departmentId: string; title: string; salary: number; currency?: string; targetHireDate: string; status?: string },
-    prisma: PrismaClient
-  ): Promise<ApiResponse<any>> {
-    const row = await db(prisma).headcountRequest.create({
-      data: {
-        departmentId: data.departmentId,
-        title: data.title,
-        salary: data.salary,
-        currency: data.currency ?? 'USD',
-        targetHireDate: new Date(data.targetHireDate),
-        status: data.status ?? 'DRAFT'
-      },
-      include: { department: { select: { name: true } } }
-    });
-    return { success: true, message: 'Headcount request created successfully', data: row };
-  }
-
-  async updateHeadcountRequest(
-    id: string,
-    data: { title?: string; salary?: number; currency?: string; targetHireDate?: string; status?: string; hiredUserId?: string },
-    prisma: PrismaClient
-  ): Promise<ApiResponse<any>> {
-    const row = await db(prisma).headcountRequest.update({
-      where: { id },
-      data: {
-        ...(data.title && { title: data.title }),
-        ...(data.salary !== undefined && { salary: data.salary }),
-        ...(data.currency && { currency: data.currency }),
-        ...(data.targetHireDate && { targetHireDate: new Date(data.targetHireDate) }),
-        ...(data.status && { status: data.status }),
-        ...(data.hiredUserId !== undefined && { hiredUserId: data.hiredUserId })
-      },
-      include: {
-        department: { select: { name: true } },
-        hiredUser: { select: { id: true, firstName: true, lastName: true } }
-      }
-    });
-    return { success: true, message: 'Headcount request updated successfully', data: row };
-  }
-
-  async deleteHeadcountRequest(id: string, prisma: PrismaClient): Promise<ApiResponse<null>> {
-    await db(prisma).headcountRequest.delete({ where: { id } });
-    return { success: true, message: 'Headcount request deleted successfully', data: null };
-  }
-
-  async getHeadcountForecastAndBudget(prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const departments = await db(prisma).department.findMany({
-      where: { isActive: true },
-      include: {
-        users: { where: { isActive: true } },
-        budgets: { where: { fiscalYear: '2026' } }, // default comparison year
-        headcountRequests: {
-          where: {
-            fiscalYear: undefined, // check target date
-            status: { in: ['APPROVED', 'RECRUITING'] }
+    const headcountRows = await this.getHeadcount(workspaceId, db);
+    const riskiest = [...headcountRows].sort((a, b) => b.attrition - a.attrition)[0];
+    const risk =
+      riskiest && riskiest.attrition > ATTRITION_RISK_THRESHOLD_PCT
+        ? {
+            departmentName: riskiest.dept,
+            attritionPct: riskiest.attrition,
+            text: `${riskiest.dept} attrition (${riskiest.attrition.toFixed(1)}%) is above the ${ATTRITION_RISK_THRESHOLD_PCT}% threshold — factor this into the low-case scenario.`,
           }
-        }
-      }
-    });
+        : null;
 
-    const breakdown = departments.map((dept: any) => {
-      // 1. Calculate actual payroll: Sum of basicSalary (or salary) of active employees
-      const actualPayroll = dept.users.reduce((acc: number, u: any) => {
-        const val = u.salary ?? u.basicSalary ?? 0;
-        return acc + Number(val);
-      }, 0);
+    return { series, summary, risk };
+  }
 
-      // 2. Budget
-      const budgetAmount = dept.budgets.reduce((acc: number, b: any) => acc + Number(b.amount), 0);
+  /* ── Budget tab ───────────────────────────────────────────────────── */
 
-      // 3. Headcount Forecast (approved requests that haven't been completed/hired yet)
-      const forecastedCost = dept.headcountRequests.reduce((acc: number, hr: any) => {
-        return acc + Number(hr.salary);
-      }, 0);
+  async getBudget(workspaceId: string, db: PrismaClient) {
+    const { employees, departments, openByDept } = await loadWorkforceData(workspaceId, db);
+    const now = new Date();
 
-      const totalProjectedSpend = actualPayroll + forecastedCost;
-      const remainingBudget = budgetAmount - totalProjectedSpend;
+    const activeNow = employees.filter((e) => isActiveAt(e, now));
+    const companyAvgSalary = activeNow.length > 0 ? activeNow.reduce((s, e) => s + e.salary, 0) / 100 / activeNow.length : 0;
 
-      return {
-        departmentId: dept.id,
-        departmentName: dept.name,
-        budget: budgetAmount,
-        actualPayroll,
-        forecastedCost,
-        totalProjectedSpend,
-        remainingBudget,
-        vacanciesCount: dept.headcountRequests.length,
-        headcountCount: dept.users.length
-      };
-    });
+    const rows = departments
+      .map((d) => {
+        const deptActive = activeNow.filter((e) => e.departmentId === d.id);
+        const current = deptActive.length;
+        const open = openByDept.get(d.id) ?? 0;
+        const headcount = current + open;
+        const activeSalarySum = deptActive.reduce((s, e) => s + e.salary, 0) / 100;
+        const avgSalary = current > 0 ? activeSalarySum / current : companyAvgSalary;
+        const openCost = open * avgSalary;
+        const totalSalary = activeSalarySum + openCost;
+        const benefits = totalSalary * BENEFITS_LOAD;
+        const total = totalSalary + benefits;
+        return {
+          id: d.id,
+          dept: d.name,
+          headcount,
+          avgSalary: Math.round(avgSalary),
+          totalSalary: Math.round(totalSalary),
+          benefits: Math.round(benefits),
+          total: Math.round(total),
+        };
+      })
+      .filter((r) => r.headcount > 0)
+      .sort((a, b) => b.total - a.total);
 
-    // Company wide summary
-    const totals = breakdown.reduce(
-      (acc: any, curr: any) => {
-        acc.budget += curr.budget;
-        acc.actualPayroll += curr.actualPayroll;
-        acc.forecastedCost += curr.forecastedCost;
-        acc.totalProjectedSpend += curr.totalProjectedSpend;
-        acc.remainingBudget += curr.remainingBudget;
-        acc.vacanciesCount += curr.vacanciesCount;
-        acc.headcountCount += curr.headcountCount;
-        return acc;
-      },
-      { budget: 0, actualPayroll: 0, forecastedCost: 0, totalProjectedSpend: 0, remainingBudget: 0, vacanciesCount: 0, headcountCount: 0 }
+    const totals = rows.reduce(
+      (acc, r) => ({
+        headcount: acc.headcount + r.headcount,
+        totalSalary: acc.totalSalary + r.totalSalary,
+        benefits: acc.benefits + r.benefits,
+        total: acc.total + r.total,
+      }),
+      { headcount: 0, totalSalary: 0, benefits: 0, total: 0 },
     );
 
-    return {
-      success: true,
-      message: 'Headcount vs budget analysis',
-      data: {
-        breakdown,
-        totals
-      }
-    };
-  }
-
-  // ── 4. Organizational Structure Analytics ──────────────────────────────────
-
-  async getOrgAnalytics(prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const users = await db(prisma).user.findMany({
-      where: { isActive: true },
-      select: {
-        id: true,
-        managerId: true
-      }
-    });
-
-    if (users.length === 0) {
-      return {
-        success: true,
-        message: 'No active workforce',
-        data: { managerCount: 0, icCount: 0, avgSpanOfControl: 0, maxSpanOfControl: 0, depth: 0 }
-      };
-    }
-
-    // Map: managerId -> array of reports
-    const reportMap = new Map<string, string[]>();
-    const allUserIds = new Set<string>();
-
-    for (const u of users) {
-      allUserIds.add(u.id);
-      if (u.managerId) {
-        if (!reportMap.has(u.managerId)) {
-          reportMap.set(u.managerId, []);
-        }
-        reportMap.get(u.managerId)!.push(u.id);
-      }
-    }
-
-    // Managers are users whose ID is a key in reportMap and are active users
-    const managers = Array.from(reportMap.keys()).filter((mId) => allUserIds.has(mId));
-    const managerCount = managers.length;
-    const icCount = users.length - managerCount;
-
-    // Span of Control statistics
-    let maxSpanOfControl = 0;
-    let totalSpanOfControl = 0;
-
-    for (const mId of managers) {
-      const reports = reportMap.get(mId)!.length;
-      totalSpanOfControl += reports;
-      if (reports > maxSpanOfControl) {
-        maxSpanOfControl = reports;
-      }
-    }
-
-    const avgSpanOfControl = managerCount > 0 ? Number((totalSpanOfControl / managerCount).toFixed(1)) : 0;
-
-    // Calculate maximum tree depth (levels of reporting lines)
-    const userMap = new Map<string, string | null>();
-    for (const u of users) {
-      userMap.set(u.id, u.managerId);
-    }
-
-    const memoDepth = new Map<string, number>();
-    const getDepth = (userId: string): number => {
-      if (memoDepth.has(userId)) return memoDepth.get(userId)!;
-      const mId = userMap.get(userId);
-      if (!mId || !userMap.has(mId)) {
-        memoDepth.set(userId, 1);
-        return 1;
-      }
-      const d = 1 + getDepth(mId);
-      memoDepth.set(userId, d);
-      return d;
-    };
-
-    let maxDepth = 0;
-    for (const uId of allUserIds) {
-      const depth = getDepth(uId);
-      if (depth > maxDepth) {
-        maxDepth = depth;
-      }
-    }
-
-    return {
-      success: true,
-      message: 'Organizational structural metrics resolved',
-      data: {
-        totalEmployees: users.length,
-        managerCount,
-        icCount,
-        avgSpanOfControl,
-        maxSpanOfControl,
-        maxDepth
-      }
-    };
-  }
-
-  // ── 5. Organizational Network Analysis (ONA) Heatmap ────────────────────────
-
-  async getCollaborationONA(prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const departments = await db(prisma).department.findMany({
-      where: { isActive: true },
-      select: { id: true, name: true }
-    });
-
-    if (departments.length === 0) {
-      return { success: true, message: 'No active departments', data: [] };
-    }
-
-    const deptMap = new Map<string, string>();
-    for (const d of departments) {
-      deptMap.set(d.id, d.name);
-    }
-
-    // Initialize the collaboration matrix
-    const matrix: Record<string, Record<string, number>> = {};
-    for (const d1 of departments) {
-      const row: Record<string, number> = {};
-      for (const d2 of departments) {
-        row[d2.name] = 0;
-      }
-      matrix[d1.name] = row;
-    }
-
-    // 1. Process Shared Projects
-    // Get all projects with users and their department IDs
-    const projects = await db(prisma).project.findMany({
-      include: {
-        users: {
-          include: {
-            user: { select: { departmentId: true } }
-          }
-        }
-      }
-    });
-
-    for (const p of projects) {
-      const deptList = p.users
-        .map((pu: any) => pu.user?.departmentId)
-        .filter((id: string | null) => id && deptMap.has(id))
-        .map((id: string) => deptMap.get(id)!);
-
-      // Add weights (5 points for sharing a project)
-      for (let i = 0; i < deptList.length; i++) {
-        for (let j = i + 1; j < deptList.length; j++) {
-          const dA = deptList[i];
-          const dB = deptList[j];
-          if (dA !== dB && matrix[dA] && matrix[dB]) {
-            matrix[dA][dB] = (matrix[dA][dB] ?? 0) + 5;
-            matrix[dB][dA] = (matrix[dB][dA] ?? 0) + 5;
-          }
-        }
-      }
-    }
-
-    // 2. Process Shared Tasks
-    const tasks = await db(prisma).task.findMany({
-      include: {
-        users: {
-          include: {
-            user: { select: { departmentId: true } }
-          }
-        }
-      }
-    });
-
-    for (const t of tasks) {
-      const deptList = t.users
-        .map((tu: any) => tu.user?.departmentId)
-        .filter((id: string | null) => id && deptMap.has(id))
-        .map((id: string) => deptMap.get(id)!);
-
-      // Add weights (1 point for sharing a task)
-      for (let i = 0; i < deptList.length; i++) {
-        for (let j = i + 1; j < deptList.length; j++) {
-          const dA = deptList[i];
-          const dB = deptList[j];
-          if (dA !== dB && matrix[dA] && matrix[dB]) {
-            matrix[dA][dB] = (matrix[dA][dB] ?? 0) + 1;
-            matrix[dB][dA] = (matrix[dB][dA] ?? 0) + 1;
-          }
-        }
-      }
-    }
-
-    // 3. Process Shared Chat Group Channels
-    const chatGroups = await db(prisma).group.findMany({
-      include: {
-        members: {
-          include: {
-            user: { select: { departmentId: true } }
-          }
-        }
-      }
-    });
-
-    for (const cg of chatGroups) {
-      const deptList = cg.members
-        .map((m: any) => m.user?.departmentId)
-        .filter((id: string | null) => id && deptMap.has(id))
-        .map((id: string) => deptMap.get(id)!);
-
-      // Add weights (2 points for sharing a chat channel)
-      for (let i = 0; i < deptList.length; i++) {
-        for (let j = i + 1; j < deptList.length; j++) {
-          const dA = deptList[i];
-          const dB = deptList[j];
-          if (dA !== dB && matrix[dA] && matrix[dB]) {
-            matrix[dA][dB] = (matrix[dA][dB] ?? 0) + 2;
-            matrix[dB][dA] = (matrix[dB][dA] ?? 0) + 2;
-          }
-        }
-      }
-    }
-
-    // Normalize scores to a scale of 0 to 100
-    let maxVal = 0;
-    for (const d1 of departments) {
-      for (const d2 of departments) {
-        const row = matrix[d1.name];
-        if (row) {
-          const val = row[d2.name];
-          if (val !== undefined && val > maxVal) {
-            maxVal = val;
-          }
-        }
-      }
-    }
-
-    const flatMatrix: any[] = [];
-    for (const d1 of departments) {
-      for (const d2 of departments) {
-        const row = matrix[d1.name];
-        let rawScore = row ? (row[d2.name] ?? 0) : 0;
-        let normalizedScore = maxVal > 0 ? Math.round((rawScore / maxVal) * 100) : 0;
-
-        // If self-node, collaboration is 100%
-        if (d1.id === d2.id) {
-          normalizedScore = 100;
-        }
-
-        flatMatrix.push({
-          sourceDept: d1.name,
-          targetDept: d2.name,
-          score: normalizedScore,
-          rawScore
-        });
-      }
-    }
-
-    return { success: true, message: 'Organizational Network Analysis collaboration matrix resolved', data: flatMatrix };
+    return { rows, totals };
   }
 }
 

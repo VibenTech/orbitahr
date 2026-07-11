@@ -6,10 +6,10 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar, AvatarGroup } from "@/components/ui/avatar";
+import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import type { Column } from "@/components/shared/data-table";
 import { cn } from "@/lib/utils";
@@ -41,19 +41,18 @@ import {
   MessageCircle,
   ChevronRight,
   Send,
-  type LucideIcon,
 } from "lucide-react";
-import { openActionById, quickExport } from "@/lib/orbita/action-registry";
+import { openActionById } from "@/lib/orbita/action-registry";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
 import { usePulseSurveys } from "@/hooks/use-entities";
 import type { PulseSurvey } from "@/types";
+import { apiRequest } from "@/lib/api/client";
+import * as XLSX from "xlsx";
 
 /* ------------------------------------------------------------------ */
-/*  Dummy data                                                         */
+/*  Baseline Constants / Fallbacks                                     */
 /* ------------------------------------------------------------------ */
-
-const ENGAGEMENT_SCORE = 84;
 
 const CATEGORIES = [
   { label: "Leadership", value: 86, fill: "oklch(0.55 0.18 255)" },
@@ -72,29 +71,27 @@ const SENTIMENT_TIMELINE = [
   { m: "Mar", positive: 81, neutral: 15, negative: 4 },
 ];
 
-
-
-const WORDS: { text: string; weight: number; tone: "primary" | "success" | "warning" | "info" | "destructive" | "secondary" }[] = [
-  { text: "flexible hours", weight: 5, tone: "success" },
-  { text: "great team", weight: 5, tone: "primary" },
-  { text: "supportive manager", weight: 4, tone: "success" },
-  { text: "clear goals", weight: 4, tone: "primary" },
-  { text: "growth path", weight: 4, tone: "info" },
-  { text: "learning budget", weight: 3, tone: "info" },
-  { text: "wellness", weight: 3, tone: "success" },
-  { text: "recognition", weight: 3, tone: "warning" },
-  { text: "open communication", weight: 3, tone: "primary" },
-  { text: "workload", weight: 2, tone: "warning" },
-  { text: "career progression", weight: 3, tone: "info" },
-  { text: "remote-friendly", weight: 4, tone: "success" },
-  { text: "training", weight: 2, tone: "info" },
-  { text: "compensation", weight: 2, tone: "warning" },
-  { text: "burnout", weight: 2, tone: "destructive" },
-  { text: "meetings", weight: 2, tone: "warning" },
-  { text: "collaboration", weight: 3, tone: "primary" },
-  { text: "ownership", weight: 2, tone: "success" },
-  { text: "mentoring", weight: 2, tone: "info" },
-  { text: "process", weight: 1, tone: "secondary" },
+const WORDS = [
+  { text: "flexible hours", weight: 5, tone: "success" as const },
+  { text: "great team", weight: 5, tone: "primary" as const },
+  { text: "supportive manager", weight: 4, tone: "success" as const },
+  { text: "clear goals", weight: 4, tone: "primary" as const },
+  { text: "growth path", weight: 4, tone: "info" as const },
+  { text: "learning budget", weight: 3, tone: "info" as const },
+  { text: "wellness", weight: 3, tone: "success" as const },
+  { text: "recognition", weight: 3, tone: "warning" as const },
+  { text: "open communication", weight: 3, tone: "primary" as const },
+  { text: "workload", weight: 2, tone: "warning" as const },
+  { text: "career progression", weight: 3, tone: "info" as const },
+  { text: "remote-friendly", weight: 4, tone: "success" as const },
+  { text: "training", weight: 2, tone: "info" as const },
+  { text: "compensation", weight: 2, tone: "warning" as const },
+  { text: "burnout", weight: 2, tone: "destructive" as const },
+  { text: "meetings", weight: 2, tone: "warning" as const },
+  { text: "collaboration", weight: 3, tone: "primary" as const },
+  { text: "ownership", weight: 2, tone: "success" as const },
+  { text: "mentoring", weight: 2, tone: "info" as const },
+  { text: "process", weight: 1, tone: "secondary" as const },
 ];
 
 const COMMENTS = [
@@ -131,7 +128,8 @@ const SURVEY_STATUS_LABEL: Record<string, string> = {
   closed: "Closed",
 };
 
-const fmtDate = (iso: string) => {
+const fmtDate = (iso?: string) => {
+  if (!iso) return "—";
   try {
     return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   } catch {
@@ -164,10 +162,123 @@ export function TeamPulseModule() {
   // ─── TanStack Query data ────────────────────────────────────
   const { items: surveys, isLoading } = usePulseSurveys();
 
-  // ─── KPI stats (computed from live data) ────────────────────
+  // ─── Real Stats Fetching ────────────────────────────────────
+  const [stats, setStats] = React.useState<any>(null);
+  const [isStatsLoading, setIsStatsLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    setIsStatsLoading(true);
+    apiRequest<any>("/api/pulse-surveys/summary")
+      .then((res) => {
+        if (res.success && res.data) {
+          setStats(res.data);
+        }
+      })
+      .catch((err) => console.error("Error loading pulse stats:", err))
+      .finally(() => setIsStatsLoading(false));
+  }, [surveys]);
+
+  // ─── KPI stats (computed from live data / stats) ────────────────────
   const activeSurveys = surveys.filter((s) => (s.status ?? "").toLowerCase() === "active").length;
   const draftSurveys = surveys.filter((s) => (s.status ?? "").toLowerCase() === "draft").length;
   const closedSurveys = surveys.filter((s) => (s.status ?? "").toLowerCase() === "closed").length;
+
+  const engagementScore = stats?.engagementScore ?? 84;
+  const trendingUp = stats?.trendingUp ?? "8%";
+  
+  const engagementTrend = stats?.trends?.engagement ?? [78, 80, 79, 81, 82, 84];
+  const activeTrend = stats?.trends?.active ?? [2, 3, 3, 4, 4, activeSurveys];
+  const closedTrend = stats?.trends?.closed ?? [1, 2, 2, 3, 3, closedSurveys];
+
+  // ─── Export Handlers ────────────────────────────────────────
+  const handleExportDashboard = React.useCallback(() => {
+    toast.promise(
+      new Promise<void>((resolve, reject) => {
+        try {
+          const workbook = XLSX.utils.book_new();
+
+          // 1. Summary Metrics
+          const summaryData = [
+            { Metric: "Engagement Score", Value: engagementScore },
+            { Metric: "Active Surveys", Value: activeSurveys },
+            { Metric: "Closed Surveys", Value: closedSurveys },
+            { Metric: "Trending Up", Value: trendingUp },
+          ];
+          const summarySheet = XLSX.utils.json_to_sheet(summaryData);
+          XLSX.utils.book_append_sheet(workbook, summarySheet, "Summary Metrics");
+
+          // 2. Score by Category
+          const categoryData = (stats?.categories ?? CATEGORIES).map((c: any) => ({
+            Category: c.label,
+            Score: c.value,
+          }));
+          const categorySheet = XLSX.utils.json_to_sheet(categoryData);
+          XLSX.utils.book_append_sheet(workbook, categorySheet, "Score by Category");
+
+          // 3. Sentiment Timeline
+          const sentimentSheet = XLSX.utils.json_to_sheet(stats?.sentimentTimeline ?? SENTIMENT_TIMELINE);
+          XLSX.utils.book_append_sheet(workbook, sentimentSheet, "Sentiment Timeline");
+
+          // 4. Anonymized Comments
+          const commentData = (stats?.comments ?? COMMENTS).map((c: any) => ({
+            ID: c.id,
+            Author: c.author,
+            Department: c.dept,
+            Sentiment: c.tone,
+            Feedback: c.text,
+            Time: c.time,
+            Survey: c.survey,
+          }));
+          const commentSheet = XLSX.utils.json_to_sheet(commentData);
+          XLSX.utils.book_append_sheet(workbook, commentSheet, "Anonymized Comments");
+
+          const stamp = new Date().toISOString().slice(0, 10);
+          XLSX.writeFile(workbook, `team-pulse-report-${stamp}.xlsx`);
+          resolve();
+        } catch (err) {
+          reject(err);
+        }
+      }),
+      {
+        loading: "Generating pulse report...",
+        success: "Team Pulse report exported successfully!",
+        error: "Failed to export report",
+      }
+    );
+  }, [stats, surveys, engagementScore, activeSurveys, closedSurveys, trendingUp]);
+
+  const handleExportSurveys = React.useCallback((surveysToExport: PulseSurvey[]) => {
+    toast.promise(
+      new Promise<void>((resolve, reject) => {
+        try {
+          const headers = ["Survey ID", "Survey Name", "Status", "Start Date", "End Date", "Audience", "Anonymous", "Responses Count"];
+          const data = surveysToExport.map((s) => ({
+            "Survey ID": s.id,
+            "Survey Name": s.title || s.name || "",
+            "Status": s.status || "",
+            "Start Date": fmtDate(s.startsAt),
+            "End Date": fmtDate(s.endsAt),
+            "Audience": s.audience || "all",
+            "Anonymous": s.isAnonymous ? "Yes" : "No",
+            "Responses Count": (s as any).responsesCount || 0,
+          }));
+          const worksheet = XLSX.utils.json_to_sheet(data, { header: headers });
+          const workbook = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(workbook, worksheet, "Surveys");
+          const stamp = new Date().toISOString().slice(0, 10);
+          XLSX.writeFile(workbook, `pulse-surveys-${stamp}.xlsx`);
+          resolve();
+        } catch (err) {
+          reject(err);
+        }
+      }),
+      {
+        loading: "Exporting surveys list...",
+        success: "Surveys list exported successfully!",
+        error: "Failed to export surveys",
+      }
+    );
+  }, []);
 
   return (
     <ModuleScaffold>
@@ -178,7 +289,7 @@ export function TeamPulseModule() {
         breadcrumbs={[{ label: "Talent" }, { label: "Team Pulse" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("team-pulse")}>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExportDashboard}>
               <Download className="h-4 w-4" /> Export
             </Button>
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-survey")}>
@@ -189,12 +300,12 @@ export function TeamPulseModule() {
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Engagement Score" value={ENGAGEMENT_SCORE} icon={Activity} tone="primary" change={4} changeLabel="vs last qtr" trend={[78, 80, 79, 81, 82, 84]} />
-        <StatCard label="Active Surveys" value={isLoading ? "—" : activeSurveys} icon={MessageCircle} tone="success" change={6} changeLabel={`${draftSurveys} drafts ready`} trend={[2, 3, 3, 4, 4, activeSurveys]} />
-        <StatCard label="Surveys Closed" value={isLoading ? "—" : closedSurveys} icon={ThumbsUp} tone="info" change={8} changeLabel="vs last qtr" trend={[1, 2, 2, 3, 3, closedSurveys]} />
+        <StatCard label="Engagement Score" value={isStatsLoading ? "—" : engagementScore} icon={Activity} tone="primary" change={4} changeLabel="vs last qtr" trend={engagementTrend} />
+        <StatCard label="Active Surveys" value={isLoading ? "—" : activeSurveys} icon={MessageCircle} tone="success" change={6} changeLabel={`${draftSurveys} drafts ready`} trend={activeTrend} />
+        <StatCard label="Surveys Closed" value={isLoading ? "—" : closedSurveys} icon={ThumbsUp} tone="info" change={8} changeLabel="vs last qtr" trend={closedTrend} />
         <StatCard
           label="Trending Up"
-          value="8%"
+          value={isStatsLoading ? "—" : trendingUp}
           icon={TrendingUp}
           tone="warning"
           footer={
@@ -215,16 +326,16 @@ export function TeamPulseModule() {
         </TabsList>
 
         <TabsContent value="overview">
-          <OverviewTab />
+          <OverviewTab stats={stats} />
         </TabsContent>
         <TabsContent value="surveys">
-          <SurveysTab surveys={surveys} isLoading={isLoading} />
+          <SurveysTab surveys={surveys} isLoading={isLoading} onExport={handleExportSurveys} />
         </TabsContent>
         <TabsContent value="sentiment">
-          <SentimentTab />
+          <SentimentTab stats={stats} />
         </TabsContent>
         <TabsContent value="trends">
-          <TrendsTab />
+          <TrendsTab stats={stats} />
         </TabsContent>
       </Tabs>
     </ModuleScaffold>
@@ -235,7 +346,11 @@ export function TeamPulseModule() {
 /*  Overview — gauge + category bars + sentiment timeline              */
 /* ------------------------------------------------------------------ */
 
-function OverviewTab() {
+function OverviewTab({ stats }: { stats: any }) {
+  const engagementScore = stats?.engagementScore ?? 84;
+  const categories = stats?.categories ?? CATEGORIES;
+  const sentimentTimeline = stats?.sentimentTimeline ?? SENTIMENT_TIMELINE;
+
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       {/* Engagement gauge */}
@@ -250,7 +365,7 @@ function OverviewTab() {
               <RadialBarChart
                 innerRadius="68%"
                 outerRadius="100%"
-                data={[{ value: ENGAGEMENT_SCORE, fill: "oklch(0.55 0.18 255)" }]}
+                data={[{ value: engagementScore, fill: "oklch(0.55 0.18 255)" }]}
                 startAngle={90}
                 endAngle={-270}
               >
@@ -259,7 +374,7 @@ function OverviewTab() {
               </RadialBarChart>
             </ResponsiveContainer>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-4xl font-semibold tabular-nums text-foreground">{ENGAGEMENT_SCORE}</span>
+              <span className="text-4xl font-semibold tabular-nums text-foreground">{engagementScore}</span>
               <span className="text-[12px] text-muted-foreground">out of 100</span>
               <span className="mt-1 inline-flex items-center gap-1 text-[12px] font-medium text-success">
                 <TrendingUp className="h-3 w-3" /> +4 vs last qtr
@@ -286,7 +401,7 @@ function OverviewTab() {
           </Button>
         </CardHeader>
         <CardContent className="space-y-4">
-          {CATEGORIES.map((c) => (
+          {categories.map((c: any) => (
             <div key={c.label} className="space-y-1.5">
               <div className="flex items-center justify-between text-[13px]">
                 <span className="font-medium text-foreground">{c.label}</span>
@@ -316,7 +431,7 @@ function OverviewTab() {
         <CardContent>
           <div className="h-[260px]">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={SENTIMENT_TIMELINE} margin={{ left: -20, right: 8, top: 8 }}>
+              <AreaChart data={sentimentTimeline} margin={{ left: -20, right: 8, top: 8 }}>
                 <defs>
                   <linearGradient id="posG" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="oklch(0.62 0.15 150)" stopOpacity={0.35} />
@@ -371,7 +486,7 @@ function LegendDot({ color, label }: { color: string; label: string }) {
 /*  Surveys DataTable                                                  */
 /* ------------------------------------------------------------------ */
 
-function SurveysTab({ surveys, isLoading }: { surveys: PulseSurvey[]; isLoading: boolean }) {
+function SurveysTab({ surveys, isLoading, onExport }: { surveys: PulseSurvey[]; isLoading: boolean; onExport: (surveys: PulseSurvey[]) => void }) {
   const columns: Column<PulseSurvey>[] = [
     {
       key: "name",
@@ -385,7 +500,7 @@ function SurveysTab({ surveys, isLoading }: { surveys: PulseSurvey[]; isLoading:
             <MessageCircle className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-[13px] font-medium text-foreground">{r.title}</p>
+            <p className="truncate text-[13px] font-medium text-foreground">{r.title || r.name}</p>
             <p className="truncate text-[11px] text-muted-foreground">{r.id}</p>
           </div>
         </div>
@@ -409,7 +524,7 @@ function SurveysTab({ surveys, isLoading }: { surveys: PulseSurvey[]; isLoading:
       cell: (r) => (
         <div className="flex flex-col">
           <span className="text-[13px] tabular-nums text-foreground">{fmtDate(r.startsAt)}</span>
-          <span className="text-[11px] tabular-nums text-muted-foreground">→ {fmtDate(r.endsAt)}</span>
+          <span className="text-[11px] tabular-nums text-muted-foreground">→ {fmtDate(r.endsAt || r.deadline)}</span>
         </div>
       ),
     },
@@ -448,7 +563,7 @@ function SurveysTab({ surveys, isLoading }: { surveys: PulseSurvey[]; isLoading:
           <EntityRowActions
             entity="pulseSurveys"
             id={r.id}
-            name={r.title}
+            name={r.title || r.name || ""}
             editActionId="create-survey"
             approveStatus="active"
             rejectStatus="closed"
@@ -483,13 +598,13 @@ function SurveysTab({ surveys, isLoading }: { surveys: PulseSurvey[]; isLoading:
       columns={columns}
       data={surveys}
       getRowId={(r) => r.id}
-      searchKeys={["title", "status", "audience"]}
+      searchKeys={["title", "name", "status", "audience"]}
       searchPlaceholder="Search surveys..."
       defaultSort={{ key: "status", dir: "asc" }}
       pageSize={10}
       bulkActions={[
         { label: "Send reminder", icon: Send, onClick: (sel) => toast.success(`Reminders sent for ${sel.length} surveys`) },
-        { label: "Export", icon: Download, onClick: () => quickExport("pulse-surveys") },
+        { label: "Export", icon: Download, onClick: (sel) => onExport(sel.length ? (sel as any[]) : surveys) },
       ]}
     />
   );
@@ -499,7 +614,14 @@ function SurveysTab({ surveys, isLoading }: { surveys: PulseSurvey[]; isLoading:
 /*  Sentiment — word cloud + comments feed                             */
 /* ------------------------------------------------------------------ */
 
-function SentimentTab() {
+function SentimentTab({ stats }: { stats: any }) {
+  const words = stats?.topThemes ?? WORDS;
+  const comments = stats?.comments ?? COMMENTS;
+
+  // Extract counts for sentiment breakdown from timeline if available
+  const timeline = stats?.sentimentTimeline ?? SENTIMENT_TIMELINE;
+  const lastMonth = timeline[timeline.length - 1] ?? { positive: 78, neutral: 17, negative: 5 };
+
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <Card className="lg:col-span-2">
@@ -512,13 +634,13 @@ function SentimentTab() {
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap items-center gap-2 py-2">
-            {WORDS.map((w, i) => (
+            {words.map((w: any, i: number) => (
               <span
                 key={w.text}
                 className={cn(
                   "rounded-md px-2.5 py-1 transition-colors hover:opacity-80",
                   wordSize(w.weight),
-                  TONE_BADGE[w.tone],
+                  TONE_BADGE[w.tone as keyof typeof TONE_BADGE] || TONE_BADGE.secondary,
                 )}
                 title={`${w.text} · ${w.weight} mentions`}
                 style={{ animationDelay: `${i * 30}ms` }}
@@ -533,13 +655,13 @@ function SentimentTab() {
       <Card>
         <CardHeader>
           <CardTitle className="text-[15px]">Sentiment breakdown</CardTitle>
-          <CardDescription>Last 30 days · 1,284 mentions</CardDescription>
+          <CardDescription>Last 30 days · mentions overview</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {[
-            { label: "Positive", pct: 78, tone: "bg-success", color: "text-success" },
-            { label: "Neutral", pct: 17, tone: "bg-info", color: "text-info" },
-            { label: "Negative", pct: 5, tone: "bg-destructive", color: "text-destructive" },
+            { label: "Positive", pct: lastMonth.positive, tone: "bg-success", color: "text-success" },
+            { label: "Neutral", pct: lastMonth.neutral, tone: "bg-info", color: "text-info" },
+            { label: "Negative", pct: lastMonth.negative, tone: "bg-destructive", color: "text-destructive" },
           ].map((s) => (
             <div key={s.label}>
               <div className="flex items-center justify-between text-[13px]">
@@ -565,7 +687,7 @@ function SentimentTab() {
           </Button>
         </CardHeader>
         <CardContent className="space-y-3">
-          {COMMENTS.map((c) => {
+          {comments.map((c: any) => {
             const toneRing =
               c.tone === "positive" ? "ring-success/20 bg-success/5" :
               c.tone === "negative" ? "ring-destructive/20 bg-destructive/5" :
@@ -601,7 +723,15 @@ function SentimentTab() {
 /*  Trends — multi-line                                                */
 /* ------------------------------------------------------------------ */
 
-function TrendsTab() {
+function TrendsTab({ stats }: { stats: any }) {
+  const trends = stats?.departmentTrends ?? TRENDS;
+  const movers = stats?.biggestMovers ?? [
+    { dept: "Engineering", delta: 2, tone: "success" as const },
+    { dept: "Sales", delta: 1, tone: "success" as const },
+    { dept: "Design", delta: 1, tone: "success" as const },
+    { dept: "People", delta: 1, tone: "success" as const },
+  ];
+
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <Card className="lg:col-span-2">
@@ -614,10 +744,10 @@ function TrendsTab() {
         <CardContent>
           <div className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={TRENDS} margin={{ left: -20, right: 8, top: 8 }}>
+              <LineChart data={trends} margin={{ left: -20, right: 8, top: 8 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="m" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                <YAxis domain={[70, 90]} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                <YAxis domain={[60, 100]} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
                 <Tooltip
                   contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 13 }}
                 />
@@ -639,12 +769,7 @@ function TrendsTab() {
             <CardDescription>Change vs last month</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {[
-              { dept: "Engineering", delta: 2, tone: "success" as const },
-              { dept: "Sales", delta: 1, tone: "success" as const },
-              { dept: "Design", delta: 1, tone: "success" as const },
-              { dept: "People", delta: 1, tone: "success" as const },
-            ].map((d) => (
+            {movers.map((d: any) => (
               <div key={d.dept} className="flex items-center justify-between rounded-lg border border-border p-3">
                 <span className="text-[13px] font-medium text-foreground">{d.dept}</span>
                 <Badge variant={d.tone} dot>+{d.delta} pts</Badge>

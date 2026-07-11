@@ -63,6 +63,8 @@ export type DataTableProps<T> = {
   onPrimaryAction?: () => void;
   primaryActionLabel?: string;
   exportable?: boolean;
+  /** Called when the toolbar "Export" button is clicked (exports all filtered rows, not just selected). */
+  onExport?: () => void;
   stickyFirstColumn?: boolean;
   defaultSort?: { key: string; dir: "asc" | "desc" };
   caption?: string;
@@ -84,6 +86,7 @@ export function DataTable<T extends Record<string, any>>({
   onPrimaryAction,
   primaryActionLabel,
   exportable = true,
+  onExport,
   stickyFirstColumn = true,
   defaultSort,
   caption,
@@ -192,7 +195,7 @@ export function DataTable<T extends Record<string, any>>({
         </div>
         <div className="flex items-center gap-2">
           {exportable && (
-            <Button variant="outline" size="sm" className="gap-1.5">
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={onExport}>
               <Download className="h-4 w-4" />
               Export
             </Button>

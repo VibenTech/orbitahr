@@ -1270,7 +1270,9 @@ const ACTION_ENTITY_MAP: Record<string, { entity: string; mode: "create" | "upda
   "create-channel": { entity: "channels", mode: "create" },
   "create-kudos": { entity: "recognition", mode: "create" },
   "create-one-on-one": { entity: "oneOnOnes", mode: "create" },
+  "create-survey": { entity: "pulseSurveys", mode: "create" },
 };
+
 
 export function openActionById(id: string, overrides?: Partial<ActionDef>) {
   const base = ACTION_REGISTRY[id];

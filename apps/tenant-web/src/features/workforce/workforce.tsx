@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
@@ -41,13 +42,21 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   ChevronRight,
-  type LucideIcon,
 } from "lucide-react";
-import { openActionById, quickExport } from "@/lib/orbita/action-registry";
-import { EntityRowActions, RowActions, RowActionPresets } from "@/components/shared/row-actions";
+import { openActionById } from "@/lib/orbita/action-registry";
+import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
 import { useWorkforce } from "@/hooks/use-entities";
-import type { WorkforceScenario } from "@/types";
+import { useBaseCurrency } from "@/hooks/use-base-currency";
+import {
+  useWorkforceOverview,
+  useWorkforceHeadcount,
+  useWorkforceCapacity,
+  useWorkforceForecast,
+  useWorkforceBudget,
+} from "@/hooks/use-workforce-planning";
+import { exportRowsToCsv } from "@/lib/csv-export";
+import type { WorkforceScenario, WorkforceHeadcountRow, WorkforceBudgetRow } from "@/types";
 
 /* ------------------------------------------------------------------ */
 /*  Display helpers                                                    */
@@ -63,7 +72,7 @@ function getScenarioTone(t: string) {
   return SCENARIO_TONE[t?.toLowerCase()] ?? SCENARIO_TONE.base;
 }
 
-/** Derive 3-year HC projection from target headcount and scenario type */
+/** Derive a 3-year HC projection from a scenario's target headcount and type. */
 function deriveProjection(targetHc: number, type: string) {
   const t = type?.toLowerCase();
   if (t === "aggressive") {
@@ -75,109 +84,28 @@ function deriveProjection(targetHc: number, type: string) {
   return { y1: targetHc, y2: Math.round(targetHc * 1.08), y3: Math.round(targetHc * 1.18) };
 }
 
-/* ------------------------------------------------------------------ */
-/*  Reference data (not backed by WorkforceScenario CRUD)              */
-/* ------------------------------------------------------------------ */
-
-const HEADCOUNT_TREND = [
-  { m: "Oct", actual: 218 },
-  { m: "Nov", actual: 224 },
-  { m: "Dec", actual: 231 },
-  { m: "Jan", actual: 238 },
-  { m: "Feb", actual: 243 },
-  { m: "Mar", actual: 248 },
-  { m: "Apr", actual: 252 },
+const LINE_COLORS = [
+  "oklch(0.6 0.14 240)",
+  "oklch(0.55 0.18 255)",
+  "oklch(0.74 0.16 75)",
+  "oklch(0.62 0.15 150)",
+  "oklch(0.6 0.14 280)",
 ];
 
-const DEPT_BREAKDOWN = [
-  { name: "Engineering", value: 66, fill: "oklch(0.55 0.18 255)" },
-  { name: "Sales", value: 25, fill: "oklch(0.62 0.15 150)" },
-  { name: "Design", value: 12, fill: "oklch(0.74 0.16 75)" },
-  { name: "Operations", value: 22, fill: "oklch(0.6 0.14 240)" },
-  { name: "People", value: 8, fill: "oklch(0.6 0.14 280)" },
-  { name: "Finance", value: 15, fill: "oklch(0.7 0.15 200)" },
+const DEPT_COLORS = [
+  "oklch(0.55 0.18 255)",
+  "oklch(0.62 0.15 150)",
+  "oklch(0.74 0.16 75)",
+  "oklch(0.6 0.14 240)",
+  "oklch(0.6 0.14 280)",
+  "oklch(0.7 0.15 200)",
+  "oklch(0.58 0.16 25)",
+  "oklch(0.65 0.13 320)",
 ];
 
-interface HcRow {
-  id: string;
-  dept: string;
-  current: number;
-  planned: number;
-  open: number;
-  attrition: number;
-  growth: number;
+function deptColor(index: number) {
+  return DEPT_COLORS[index % DEPT_COLORS.length];
 }
-
-const HC_ROWS: HcRow[] = [
-  { id: "D1", dept: "Engineering", current: 66, planned: 78, open: 6, attrition: 8.2, growth: 18.2 },
-  { id: "D2", dept: "Sales", current: 25, planned: 32, open: 4, attrition: 14.5, growth: 28.0 },
-  { id: "D3", dept: "Design", current: 12, planned: 14, open: 1, attrition: 5.1, growth: 16.7 },
-  { id: "D4", dept: "Operations", current: 22, planned: 24, open: 1, attrition: 9.0, growth: 9.1 },
-  { id: "D5", dept: "People", current: 8, planned: 9, open: 1, attrition: 3.5, growth: 12.5 },
-  { id: "D6", dept: "Finance", current: 15, planned: 16, open: 1, attrition: 4.2, growth: 6.7 },
-];
-
-const FORECAST = [
-  { m: "May", base: 256, low: 250, high: 262 },
-  { m: "Jun", base: 260, low: 252, high: 268 },
-  { m: "Jul", base: 263, low: 253, high: 273 },
-  { m: "Aug", base: 266, low: 254, high: 278 },
-  { m: "Sep", base: 268, low: 254, high: 282 },
-  { m: "Oct", base: 271, low: 255, high: 287 },
-  { m: "Nov", base: 273, low: 255, high: 291 },
-  { m: "Dec", base: 275, low: 254, high: 296 },
-  { m: "Jan", base: 278, low: 254, high: 302 },
-  { m: "Feb", base: 280, low: 253, high: 307 },
-  { m: "Mar", base: 282, low: 252, high: 312 },
-  { m: "Apr", base: 285, low: 251, high: 319 },
-];
-
-interface BudgetRow {
-  id: string;
-  dept: string;
-  headcount: number;
-  avgSalary: number;
-  totalSalary: number;
-  benefits: number;
-  total: number;
-}
-
-const BUDGET_ROWS: BudgetRow[] = [
-  { id: "B1", dept: "Engineering", headcount: 78, avgSalary: 142000, totalSalary: 11076000, benefits: 2769000, total: 13845000 },
-  { id: "B2", dept: "Sales", headcount: 32, avgSalary: 98000, totalSalary: 3136000, benefits: 784000, total: 3920000 },
-  { id: "B3", dept: "Design", headcount: 14, avgSalary: 112000, totalSalary: 1568000, benefits: 392000, total: 1960000 },
-  { id: "B4", dept: "Operations", headcount: 24, avgSalary: 78000, totalSalary: 1872000, benefits: 468000, total: 2340000 },
-  { id: "B5", dept: "People", headcount: 9, avgSalary: 96000, totalSalary: 864000, benefits: 216000, total: 1080000 },
-  { id: "B6", dept: "Finance", headcount: 16, avgSalary: 108000, totalSalary: 1728000, benefits: 432000, total: 2160000 },
-];
-
-const CAPACITY_TEAMS = ["Platform", "Mobile", "Frontend", "Design", "Sales Ops", "Finance Ops"];
-const CAPACITY_WEEKS = ["W14", "W15", "W16", "W17", "W18", "W19", "W20", "W21"];
-// utilization %, color thresholds at runtime
-const CAPACITY_MATRIX: number[][] = [
-  [82, 78, 85, 92, 88, 76, 70, 64],
-  [95, 98, 102, 96, 90, 84, 78, 72],
-  [88, 86, 84, 82, 80, 76, 74, 70],
-  [72, 76, 80, 78, 76, 72, 68, 66],
-  [68, 72, 78, 82, 86, 88, 84, 80],
-  [54, 58, 62, 66, 70, 72, 68, 64],
-];
-
-/* ------------------------------------------------------------------ */
-/*  Helpers                                                            */
-/* ------------------------------------------------------------------ */
-
-const currencyFmt = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
-const compactCurrency = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
 
 function capTone(v: number) {
   if (v >= 100) return "bg-destructive/85 text-white";
@@ -187,14 +115,47 @@ function capTone(v: number) {
   return "bg-muted text-muted-foreground";
 }
 
+function pctDelta(current: number, previous: number): number {
+  if (!previous) return 0;
+  return Math.round(((current - previous) / previous) * 1000) / 10;
+}
+
+function Spinner() {
+  return (
+    <div className="flex items-center justify-center py-16">
+      <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /*  Module                                                             */
 /* ------------------------------------------------------------------ */
 
 export function WorkforceModule() {
-  const { items: scenarios, isLoading } = useWorkforce();
+  const { overview, isLoading: overviewLoading } = useWorkforceOverview();
+  const { items: scenarios, isLoading: scenariosLoading } = useWorkforce();
 
-  const plannedHc = scenarios.length > 0 ? scenarios.reduce((s, x) => Math.max(s, x.targetHc ?? 0), 0) : 0;
+  const currentHeadcount = overview?.currentHeadcount ?? 0;
+  const trendVals = overview?.headcountTrend.map((t) => t.actual) ?? [];
+  const hcChange = trendVals.length >= 2 ? pctDelta(trendVals[trendVals.length - 1]!, trendVals[trendVals.length - 2]!) : 0;
+  const plannedChange = overview && currentHeadcount > 0 ? pctDelta(overview.plannedHc, currentHeadcount) : 0;
+
+  const handleExportOverview = () => {
+    if (!overview) {
+      toast.error("Overview data is still loading");
+      return;
+    }
+    exportRowsToCsv(
+      "workforce-overview",
+      [
+        { header: "Department", value: (r: { name: string; value: number }) => r.name },
+        { header: "Current Headcount", value: (r: { name: string; value: number }) => r.value },
+      ],
+      overview.departmentBreakdown,
+    );
+    toast.success("Workforce overview exported");
+  };
 
   return (
     <ModuleScaffold>
@@ -205,7 +166,7 @@ export function WorkforceModule() {
         breadcrumbs={[{ label: "Talent" }, { label: "Workforce" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("workforce")}>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExportOverview}>
               <Download className="h-4 w-4" /> Export
             </Button>
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-workforce-scenario")}>
@@ -216,15 +177,47 @@ export function WorkforceModule() {
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Current Headcount" value="248" icon={Users} tone="primary" change={2} changeLabel="vs last mo" trend={[218, 224, 231, 238, 243, 248]} />
-        <StatCard label="Planned (12mo)" value={plannedHc || "—"} icon={Target} tone="info" change={8} changeLabel="vs current" />
-        <StatCard label="Open Reqs" value="14" icon={Briefcase} tone="warning" footer={
-          <div className="flex items-center justify-between text-[13px]">
-            <span className="text-muted-foreground">6 in Engineering</span>
-            <button className="font-medium text-primary hover:underline">View →</button>
-          </div>
-        } />
-        <StatCard label="Forecast Accuracy" value="94%" icon={Gauge} tone="success" change={1.2} changeLabel="vs last qtr" trend={[88, 90, 91, 92, 93, 94]} />
+        <StatCard
+          label="Current Headcount"
+          value={overviewLoading ? "—" : currentHeadcount}
+          icon={Users}
+          tone="primary"
+          change={hcChange}
+          changeLabel="vs last mo"
+          trend={trendVals.length ? trendVals : undefined}
+        />
+        <StatCard
+          label="Planned (12mo)"
+          value={overviewLoading ? "—" : overview?.plannedHc || "—"}
+          icon={Target}
+          tone="info"
+          change={overview && overview.plannedHc > 0 ? plannedChange : undefined}
+          changeLabel="vs current"
+        />
+        <StatCard
+          label="Open Reqs"
+          value={overviewLoading ? "—" : overview?.openReqs.total ?? 0}
+          icon={Briefcase}
+          tone="warning"
+          footer={
+            <div className="flex items-center justify-between text-[13px]">
+              <span className="text-muted-foreground">
+                {overview?.openReqs.topDepartment
+                  ? `${overview.openReqs.topDepartment.count} in ${overview.openReqs.topDepartment.name}`
+                  : "No open requisitions"}
+              </span>
+              <Link href="/jobs" className="font-medium text-primary hover:underline">
+                View →
+              </Link>
+            </div>
+          }
+        />
+        <StatCard
+          label="Forecast Accuracy"
+          value={overviewLoading ? "—" : `${overview?.forecastAccuracy ?? 0}%`}
+          icon={Gauge}
+          tone="success"
+        />
       </div>
 
       <Tabs defaultValue="overview" className="mt-6">
@@ -238,7 +231,7 @@ export function WorkforceModule() {
         </TabsList>
 
         <TabsContent value="overview">
-          <OverviewTab />
+          <OverviewTab isLoading={overviewLoading} overview={overview} />
         </TabsContent>
         <TabsContent value="headcount">
           <HeadcountTab />
@@ -250,7 +243,7 @@ export function WorkforceModule() {
           <ForecastTab />
         </TabsContent>
         <TabsContent value="scenarios">
-          <ScenariosTab scenarios={scenarios} isLoading={isLoading} />
+          <ScenariosTab scenarios={scenarios} isLoading={scenariosLoading} currentHeadcount={currentHeadcount} />
         </TabsContent>
         <TabsContent value="budget">
           <BudgetTab />
@@ -264,21 +257,47 @@ export function WorkforceModule() {
 /*  Overview                                                           */
 /* ------------------------------------------------------------------ */
 
-function OverviewTab() {
+function OverviewTab({ isLoading, overview }: { isLoading: boolean; overview: ReturnType<typeof useWorkforceOverview>["overview"] }) {
+  const { code } = useBaseCurrency();
+  const currencyFmt = React.useMemo(
+    () => new Intl.NumberFormat("en-US", { style: "currency", currency: code, maximumFractionDigits: 0 }),
+    [code],
+  );
+  const compactCurrency = React.useMemo(
+    () => new Intl.NumberFormat("en-US", { style: "currency", currency: code, notation: "compact", maximumFractionDigits: 1 }),
+    [code],
+  );
+
+  if (isLoading) return <Spinner />;
+  if (!overview) {
+    return <EmptyState icon={Gauge} title="No workforce data" description="Add employees and departments to see workforce metrics." />;
+  }
+
+  const trend = overview.headcountTrend;
+  const trendDelta = trend.length >= 2 ? trend[trend.length - 1]!.actual - trend[0]!.actual : 0;
+  const trendMonths = trend.length;
+  const values = trend.map((t) => t.actual);
+  const yMin = values.length ? Math.max(0, Math.min(...values) - 5) : 0;
+  const yMax = values.length ? Math.max(...values) + 5 : 10;
+
+  const deptData = overview.departmentBreakdown.map((d, i) => ({ ...d, fill: deptColor(i) }));
+
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <Card className="lg:col-span-2">
         <CardHeader className="flex-row items-start justify-between">
           <div>
             <CardTitle>Headcount trend</CardTitle>
-            <CardDescription>Last 7 months · actual HC</CardDescription>
+            <CardDescription>Last {trendMonths} months · actual HC</CardDescription>
           </div>
-          <Badge variant="success" dot>+34 in 7 mo</Badge>
+          <Badge variant={trendDelta >= 0 ? "success" : "destructive"} dot>
+            {trendDelta >= 0 ? "+" : ""}{trendDelta} in {trendMonths} mo
+          </Badge>
         </CardHeader>
         <CardContent>
           <div className="h-[260px]">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={HEADCOUNT_TREND} margin={{ left: -20, right: 8, top: 8 }}>
+              <AreaChart data={trend} margin={{ left: -20, right: 8, top: 8 }}>
                 <defs>
                   <linearGradient id="hcWF" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="oklch(0.55 0.18 255)" stopOpacity={0.3} />
@@ -286,8 +305,8 @@ function OverviewTab() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="m" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                <YAxis domain={[200, 260]} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                <YAxis domain={[yMin, yMax]} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
                 <Tooltip
                   contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 13 }}
                 />
@@ -304,24 +323,28 @@ function OverviewTab() {
           <CardDescription>Current HC by team</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="h-[220px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={DEPT_BREAKDOWN} layout="vertical" margin={{ left: 8, right: 8, top: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
-                <XAxis type="number" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} width={80} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                <Tooltip
-                  cursor={{ fill: "var(--muted)", opacity: 0.4 }}
-                  contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 13 }}
-                />
-                <Bar dataKey="value" radius={[0, 6, 6, 0]} maxBarSize={20}>
-                  {DEPT_BREAKDOWN.map((d, i) => (
-                    <Cell key={i} fill={d.fill} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {deptData.length === 0 ? (
+            <p className="py-10 text-center text-[13px] text-muted-foreground">No department headcount yet</p>
+          ) : (
+            <div className="h-[220px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={deptData} layout="vertical" margin={{ left: 8, right: 8, top: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
+                  <XAxis type="number" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                  <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} width={80} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                  <Tooltip
+                    cursor={{ fill: "var(--muted)", opacity: 0.4 }}
+                    contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 13 }}
+                  />
+                  <Bar dataKey="value" radius={[0, 6, 6, 0]} maxBarSize={20}>
+                    {deptData.map((d, i) => (
+                      <Cell key={i} fill={d.fill} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -332,12 +355,17 @@ function OverviewTab() {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-            <PlanStat label="Current HC" value="248" tone="text-foreground" />
-            <PlanStat label="Planned HC" value="268" tone="text-primary" delta="+20" />
-            <PlanStat label="Hires (12mo)" value="58" tone="text-success" />
-            <PlanStat label="Attrition" value="8.4%" tone="text-destructive" delta="-1.2pp" />
-            <PlanStat label="Total comp budget" value="$24.8M" tone="text-foreground" />
-            <PlanStat label="Cost / HC" value="$92.5K" tone="text-foreground" delta="+2.1%" />
+            <PlanStat label="Current HC" value={String(overview.planAtAGlance.currentHc)} tone="text-foreground" />
+            <PlanStat
+              label="Planned HC"
+              value={String(overview.planAtAGlance.plannedHc)}
+              tone="text-primary"
+              delta={overview.planAtAGlance.plannedHc > overview.planAtAGlance.currentHc ? `+${overview.planAtAGlance.plannedHc - overview.planAtAGlance.currentHc}` : undefined}
+            />
+            <PlanStat label="Hires (12mo)" value={String(overview.planAtAGlance.hires12mo)} tone="text-success" />
+            <PlanStat label="Attrition" value={`${overview.planAtAGlance.attritionPct.toFixed(1)}%`} tone="text-destructive" />
+            <PlanStat label="Total comp budget" value={compactCurrency.format(overview.planAtAGlance.totalCompBudget)} tone="text-foreground" />
+            <PlanStat label="Cost / HC" value={currencyFmt.format(overview.planAtAGlance.costPerHc)} tone="text-foreground" />
           </div>
         </CardContent>
       </Card>
@@ -363,20 +391,34 @@ function PlanStat({ label, value, tone, delta }: { label: string; value: string;
 /*  Headcount                                                          */
 /* ------------------------------------------------------------------ */
 
+const HEADCOUNT_CSV_COLUMNS = [
+  { header: "Department", value: (r: WorkforceHeadcountRow) => r.dept },
+  { header: "Current", value: (r: WorkforceHeadcountRow) => r.current },
+  { header: "Planned", value: (r: WorkforceHeadcountRow) => r.planned },
+  { header: "Open reqs", value: (r: WorkforceHeadcountRow) => r.open },
+  { header: "Attrition %", value: (r: WorkforceHeadcountRow) => r.attrition },
+  { header: "Growth %", value: (r: WorkforceHeadcountRow) => r.growth },
+];
+
 function HeadcountTab() {
-  const columns: Column<HcRow>[] = [
+  const { rows, isLoading } = useWorkforceHeadcount();
+
+  const columns: Column<WorkforceHeadcountRow>[] = [
     {
       key: "dept",
       header: "Department",
       sticky: true,
       width: "minmax(180px, 1.5fr)",
       sortValue: (r) => r.dept,
-      cell: (r) => (
-        <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full" style={{ background: DEPT_BREAKDOWN.find((d) => d.name === r.dept)?.fill ?? "var(--muted)" }} />
-          <span className="text-[13px] font-medium text-foreground">{r.dept}</span>
-        </div>
-      ),
+      cell: (r) => {
+        const i = rows.findIndex((row) => row.id === r.id);
+        return (
+          <div className="flex items-center gap-2">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ background: deptColor(i < 0 ? 0 : i) }} />
+            <span className="text-[13px] font-medium text-foreground">{r.dept}</span>
+          </div>
+        );
+      },
     },
     {
       key: "current",
@@ -400,7 +442,7 @@ function HeadcountTab() {
       width: "110px",
       align: "right",
       sortValue: (r) => r.open,
-      cell: (r) => <Badge variant="warning" size="sm">{r.open} open</Badge>,
+      cell: (r) => (r.open > 0 ? <Badge variant="warning" size="sm">{r.open} open</Badge> : <span className="text-[13px] text-muted-foreground">—</span>),
     },
     {
       key: "attrition",
@@ -420,38 +462,45 @@ function HeadcountTab() {
       align: "right",
       sortValue: (r) => r.growth,
       cell: (r) => {
+        const positive = r.growth >= 0;
         const tone = r.growth >= 15 ? "text-success" : r.growth >= 8 ? "text-primary" : "text-muted-foreground";
         return (
           <span className={cn("inline-flex items-center gap-0.5 text-[13px] font-semibold tabular-nums", tone)}>
-            <ArrowUpRight className="h-3 w-3" />+{r.growth.toFixed(1)}%
+            {positive ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
+            {positive ? "+" : ""}{r.growth.toFixed(1)}%
           </span>
         );
       },
     },
-    {
-      key: "actions",
-      header: "",
-      width: "60px",
-      hideable: false,
-      cell: (r) => (
-        <div className="flex items-center justify-end">
-          <RowActions items={RowActionPresets.generic(r.dept)} />
-        </div>
-      ),
-    },
   ];
+
+  if (isLoading) return <Spinner />;
+  if (rows.length === 0) {
+    return <EmptyState icon={Users} title="No headcount data" description="Add employees to departments to see headcount planning here." />;
+  }
 
   return (
     <DataTable
       columns={columns}
-      data={HC_ROWS}
+      data={rows}
       getRowId={(r) => r.id}
       searchKeys={["dept"]}
       searchPlaceholder="Search departments..."
       defaultSort={{ key: "current", dir: "desc" }}
       pageSize={10}
+      onExport={() => {
+        exportRowsToCsv("workforce-headcount", HEADCOUNT_CSV_COLUMNS, rows);
+        toast.success("Headcount exported");
+      }}
       bulkActions={[
-        { label: "Export", icon: Download, onClick: () => quickExport("headcount") },
+        {
+          label: "Export",
+          icon: Download,
+          onClick: (selected) => {
+            exportRowsToCsv("workforce-headcount", HEADCOUNT_CSV_COLUMNS, selected);
+            toast.success(`${selected.length} department${selected.length === 1 ? "" : "s"} exported`);
+          },
+        },
       ]}
     />
   );
@@ -462,13 +511,20 @@ function HeadcountTab() {
 /* ------------------------------------------------------------------ */
 
 function CapacityTab() {
+  const { capacity, isLoading } = useWorkforceCapacity();
+
+  if (isLoading) return <Spinner />;
+  if (!capacity || capacity.teams.length === 0) {
+    return <EmptyState icon={Layers} title="No capacity data" description="Add employees and open requisitions to departments to see capacity vs plan." />;
+  }
+
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader className="flex-row items-start justify-between">
           <div>
-            <CardTitle>Team capacity heatmap</CardTitle>
-            <CardDescription>Utilization % by team × week · target range 70–90%</CardDescription>
+            <CardTitle>Team capacity vs plan</CardTitle>
+            <CardDescription>Actual headcount as % of planned headcount, by department × week</CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[11px]">
             <LegendChip tone="bg-muted" label="< 60%" />
@@ -481,27 +537,25 @@ function CapacityTab() {
         <CardContent>
           <div className="overflow-x-auto">
             <div className="min-w-[680px]">
-              {/* Header row */}
-              <div className="grid grid-cols-[140px_repeat(8,1fr)] gap-2 pb-2">
+              <div className="grid gap-2 pb-2" style={{ gridTemplateColumns: `140px repeat(${capacity.weeks.length}, 1fr)` }}>
                 <div />
-                {CAPACITY_WEEKS.map((w) => (
+                {capacity.weeks.map((w) => (
                   <div key={w} className="text-center text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{w}</div>
                 ))}
               </div>
-              {/* Rows */}
-              {CAPACITY_MATRIX.map((row, i) => (
-                <div key={i} className="grid grid-cols-[140px_repeat(8,1fr)] gap-2 pb-2">
-                  <div className="flex items-center text-[13px] font-medium text-foreground">{CAPACITY_TEAMS[i]}</div>
-                  {row.map((v, j) => (
+              {capacity.teams.map((t) => (
+                <div key={t.id} className="grid gap-2 pb-2" style={{ gridTemplateColumns: `140px repeat(${capacity.weeks.length}, 1fr)` }}>
+                  <div className="flex items-center text-[13px] font-medium text-foreground">{t.team}</div>
+                  {t.cells.map((c, j) => (
                     <div
                       key={j}
                       className={cn(
                         "flex h-14 items-center justify-center rounded-lg text-[12px] font-semibold tabular-nums transition-transform hover:scale-105",
-                        capTone(v),
+                        capTone(c.pct),
                       )}
-                      title={`${CAPACITY_TEAMS[i]} · ${CAPACITY_WEEKS[j]} · ${v}%`}
+                      title={`${t.team} · ${c.week} · ${c.pct}%`}
                     >
-                      {v}%
+                      {c.pct}%
                     </div>
                   ))}
                 </div>
@@ -515,43 +569,44 @@ function CapacityTab() {
         <Card>
           <CardHeader>
             <CardTitle className="text-[15px]">At-capacity teams</CardTitle>
-            <CardDescription>Above 90% utilization this week</CardDescription>
+            <CardDescription>Above 90% of planned headcount</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {[
-              { team: "Mobile", value: 102, note: "Over capacity — risk of burnout" },
-              { team: "Platform", value: 92, note: "At target ceiling" },
-              { team: "Sales Ops", value: 88, note: "Approaching ceiling" },
-            ].map((t) => (
-              <div key={t.team} className="flex items-center justify-between rounded-lg border border-border p-3">
-                <div>
-                  <p className="text-[13px] font-medium text-foreground">{t.team}</p>
-                  <p className="text-[11px] text-muted-foreground">{t.note}</p>
+            {capacity.atCapacity.length === 0 ? (
+              <p className="text-[13px] text-muted-foreground">No teams currently at capacity.</p>
+            ) : (
+              capacity.atCapacity.map((t) => (
+                <div key={t.team} className="flex items-center justify-between rounded-lg border border-border p-3">
+                  <div>
+                    <p className="text-[13px] font-medium text-foreground">{t.team}</p>
+                    <p className="text-[11px] text-muted-foreground">{t.note}</p>
+                  </div>
+                  <Badge variant={t.value >= 100 ? "destructive" : "warning"} dot>{t.value}%</Badge>
                 </div>
-                <Badge variant={t.value >= 100 ? "destructive" : "warning"} dot>{t.value}%</Badge>
-              </div>
-            ))}
+              ))
+            )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
             <CardTitle className="text-[15px]">Underutilized</CardTitle>
-            <CardDescription>Below 60% — opportunities to redeploy</CardDescription>
+            <CardDescription>Below 60% of planned headcount</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {[
-              { team: "Finance Ops", value: 54, note: "Cyclical — month-end spike" },
-              { team: "Design", value: 68, note: "Below target band" },
-            ].map((t) => (
-              <div key={t.team} className="flex items-center justify-between rounded-lg border border-border p-3">
-                <div>
-                  <p className="text-[13px] font-medium text-foreground">{t.team}</p>
-                  <p className="text-[11px] text-muted-foreground">{t.note}</p>
+            {capacity.underutilized.length === 0 ? (
+              <p className="text-[13px] text-muted-foreground">No underutilized teams.</p>
+            ) : (
+              capacity.underutilized.map((t) => (
+                <div key={t.team} className="flex items-center justify-between rounded-lg border border-border p-3">
+                  <div>
+                    <p className="text-[13px] font-medium text-foreground">{t.team}</p>
+                    <p className="text-[11px] text-muted-foreground">{t.note}</p>
+                  </div>
+                  <Badge variant="secondary" dot>{t.value}%</Badge>
                 </div>
-                <Badge variant="secondary" dot>{t.value}%</Badge>
-              </div>
-            ))}
+              ))
+            )}
           </CardContent>
         </Card>
 
@@ -563,10 +618,9 @@ function CapacityTab() {
             <CardTitle className="text-[14px]">Capacity recommendation</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 pt-0 text-[13px] text-muted-foreground">
-            <p>Mobile team is over-capacity. Reallocate <span className="font-medium text-foreground">2 engineers</span> from Platform for the next 3 weeks.</p>
-            <p>Sales Ops needs <span className="font-medium text-foreground">1 additional hire</span> for the Q2 expansion.</p>
-            <Button variant="subtle" size="sm" className="mt-2 w-full gap-1.5" onClick={() => toast.success("Capacity suggestion applied")}>
-              Apply suggestion <ChevronRight className="h-3.5 w-3.5" />
+            <p>{capacity.recommendation}</p>
+            <Button variant="subtle" size="sm" className="mt-2 w-full gap-1.5" onClick={() => openActionById("create-workforce-scenario")}>
+              Plan a scenario <ChevronRight className="h-3.5 w-3.5" />
             </Button>
           </CardContent>
         </Card>
@@ -589,6 +643,18 @@ function LegendChip({ tone, label }: { tone: string; label: string }) {
 /* ------------------------------------------------------------------ */
 
 function ForecastTab() {
+  const { forecast, isLoading } = useWorkforceForecast();
+
+  if (isLoading) return <Spinner />;
+  if (!forecast) {
+    return <EmptyState icon={TrendingUp} title="No forecast data" description="Add employees with hire dates to generate a headcount forecast." />;
+  }
+
+  const highs = forecast.series.map((s) => s.high);
+  const lows = forecast.series.map((s) => s.low);
+  const yMin = Math.max(0, Math.min(...lows, forecast.summary.startHc) - 5);
+  const yMax = Math.max(...highs, forecast.summary.startHc) + 5;
+
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <Card className="lg:col-span-2">
@@ -605,7 +671,7 @@ function ForecastTab() {
         <CardContent>
           <div className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={FORECAST} margin={{ left: -20, right: 8, top: 8 }}>
+              <AreaChart data={forecast.series} margin={{ left: -20, right: 8, top: 8 }}>
                 <defs>
                   <linearGradient id="fcBand" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="oklch(0.6 0.14 240)" stopOpacity={0.25} />
@@ -614,7 +680,7 @@ function ForecastTab() {
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="m" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                <YAxis domain={[240, 320]} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                <YAxis domain={[yMin, yMax]} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
                 <Tooltip
                   contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 13 }}
                 />
@@ -631,32 +697,49 @@ function ForecastTab() {
         <Card>
           <CardHeader>
             <CardTitle className="text-[15px]">Forecast summary</CardTitle>
-            <CardDescription>Apr 2026 → Apr 2027</CardDescription>
+            <CardDescription>Next 12 months</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            <ForecastStat label="Start HC" value="252" />
-            <ForecastStat label="End HC (base)" value="285" tone="text-primary" delta="+33" />
-            <ForecastStat label="End HC (high)" value="319" tone="text-success" delta="+67" />
-            <ForecastStat label="End HC (low)" value="251" tone="text-muted-foreground" delta="-1" />
+            <ForecastStat label="Start HC" value={String(forecast.summary.startHc)} />
+            <ForecastStat
+              label="End HC (base)"
+              value={String(forecast.summary.endBase)}
+              tone="text-primary"
+              delta={`${forecast.summary.endBase - forecast.summary.startHc >= 0 ? "+" : ""}${forecast.summary.endBase - forecast.summary.startHc}`}
+            />
+            <ForecastStat
+              label="End HC (high)"
+              value={String(forecast.summary.endHigh)}
+              tone="text-success"
+              delta={`${forecast.summary.endHigh - forecast.summary.startHc >= 0 ? "+" : ""}${forecast.summary.endHigh - forecast.summary.startHc}`}
+            />
+            <ForecastStat
+              label="End HC (low)"
+              value={String(forecast.summary.endLow)}
+              tone="text-muted-foreground"
+              delta={`${forecast.summary.endLow - forecast.summary.startHc >= 0 ? "+" : ""}${forecast.summary.endLow - forecast.summary.startHc}`}
+            />
             <div className="rounded-lg border border-border p-3">
               <p className="text-[12px] text-muted-foreground">Confidence</p>
-              <p className="mt-0.5 text-[15px] font-semibold text-foreground">94% accuracy</p>
-              <p className="mt-1 text-[11px] text-muted-foreground">based on 6-mo backtest</p>
+              <p className="mt-0.5 text-[15px] font-semibold text-foreground">{forecast.summary.accuracy}% accuracy</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">based on a 6-mo backtest</p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-warning/20 bg-warning/5">
-          <CardHeader className="flex-row items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-warning/20 text-warning">
-              <ArrowDownRight className="h-4 w-4" />
-            </div>
-            <CardTitle className="text-[14px]">Risk factor</CardTitle>
-          </CardHeader>
-          <CardContent className="pt-0 text-[13px] text-muted-foreground">
-            <p>Sales attrition (14.5%) is above the model threshold. Low scenario probability <span className="font-medium text-foreground">increased to 28%</span>.</p>
-          </CardContent>
-        </Card>
+        {forecast.risk && (
+          <Card className="border-warning/20 bg-warning/5">
+            <CardHeader className="flex-row items-center gap-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-warning/20 text-warning">
+                <ArrowDownRight className="h-4 w-4" />
+              </div>
+              <CardTitle className="text-[14px]">Risk factor</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0 text-[13px] text-muted-foreground">
+              <p>{forecast.risk.text}</p>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );
@@ -682,13 +765,15 @@ function ForecastStat({ label, value, tone, delta }: { label: string; value: str
 /*  Scenarios                                                          */
 /* ------------------------------------------------------------------ */
 
-function ScenariosTab({ scenarios, isLoading }: { scenarios: WorkforceScenario[]; isLoading: boolean }) {
+function ScenariosTab({ scenarios, isLoading, currentHeadcount }: { scenarios: WorkforceScenario[]; isLoading: boolean; currentHeadcount: number }) {
+  const { code } = useBaseCurrency();
+  const compactCurrency = React.useMemo(
+    () => new Intl.NumberFormat("en-US", { style: "currency", currency: code, notation: "compact", maximumFractionDigits: 1 }),
+    [code],
+  );
+
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-16">
-        <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
-      </div>
-    );
+    return <Spinner />;
   }
 
   if (scenarios.length === 0) {
@@ -703,6 +788,21 @@ function ScenariosTab({ scenarios, isLoading }: { scenarios: WorkforceScenario[]
     );
   }
 
+  const typesPresent = Array.from(new Set(scenarios.map((s) => s.type)));
+  const bestByType = new Map(
+    typesPresent.map((t) => [t, [...scenarios].filter((s) => s.type === t).sort((a, b) => (b.targetHc ?? 0) - (a.targetHc ?? 0))[0]!]),
+  );
+  const comparisonData = ["Today", "Y1", "Y2", "Y3"].map((yearLabel, idx) => {
+    const row: Record<string, number | string> = { year: yearLabel };
+    for (const t of typesPresent) {
+      const scenario = bestByType.get(t)!;
+      const proj = deriveProjection(scenario.targetHc ?? 0, t);
+      row[t] = idx === 0 ? currentHeadcount : idx === 1 ? proj.y1 : idx === 2 ? proj.y2 : proj.y3;
+    }
+    return row;
+  });
+  const comparisonMax = Math.max(currentHeadcount, ...comparisonData.flatMap((r) => typesPresent.map((t) => Number(r[t]))), 1);
+
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -714,7 +814,7 @@ function ScenariosTab({ scenarios, isLoading }: { scenarios: WorkforceScenario[]
             return [p.y1, p.y2, p.y3];
           });
           const max = Math.max(...allYs, 1);
-          const hires = Math.max(0, (s.targetHc ?? 0) - 248);
+          const hires = Math.max(0, (s.targetHc ?? 0) - currentHeadcount);
           return (
             <Card key={s.id} className={cn("ring-1", t.ring)}>
               <CardHeader className="flex-row items-start justify-between">
@@ -749,7 +849,7 @@ function ScenariosTab({ scenarios, isLoading }: { scenarios: WorkforceScenario[]
                   </div>
                 </div>
                 <div className="grid grid-cols-1 gap-1 border-t border-border pt-3">
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Hires needed (vs current 248)</p>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Hires needed (vs current {currentHeadcount})</p>
                   <p className="text-[15px] font-semibold tabular-nums text-foreground">+{hires}</p>
                 </div>
                 <p className="text-[12px] leading-snug text-muted-foreground">{s.notes}</p>
@@ -771,25 +871,17 @@ function ScenariosTab({ scenarios, isLoading }: { scenarios: WorkforceScenario[]
         <CardContent>
           <div className="h-[260px]">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart
-                data={[
-                  { year: "Today", Conservative: 248, Base: 248, Aggressive: 248 },
-                  { year: "Y1", Conservative: 268, Base: 274, Aggressive: 286 },
-                  { year: "Y2", Conservative: 282, Base: 296, Aggressive: 322 },
-                  { year: "Y3", Conservative: 295, Base: 318, Aggressive: 358 },
-                ]}
-                margin={{ left: -20, right: 8, top: 8 }}
-              >
+              <LineChart data={comparisonData} margin={{ left: -20, right: 8, top: 8 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="year" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                <YAxis domain={[240, 380]} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                <YAxis domain={[0, Math.ceil(comparisonMax * 1.1)]} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
                 <Tooltip
                   contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 13 }}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Line type="monotone" dataKey="Conservative" stroke="oklch(0.6 0.14 240)" strokeWidth={2} dot={{ r: 3 }} />
-                <Line type="monotone" dataKey="Base" stroke="oklch(0.55 0.18 255)" strokeWidth={2.5} dot={{ r: 3 }} />
-                <Line type="monotone" dataKey="Aggressive" stroke="oklch(0.74 0.16 75)" strokeWidth={2} dot={{ r: 3 }} />
+                {typesPresent.map((t, i) => (
+                  <Line key={t} type="monotone" dataKey={t} name={t.charAt(0).toUpperCase() + t.slice(1)} stroke={LINE_COLORS[i % LINE_COLORS.length]} strokeWidth={2.5} dot={{ r: 3 }} />
+                ))}
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -816,20 +908,45 @@ function YearBlock({ label, value, bar, pct }: { label: string; value: number; b
 /* ------------------------------------------------------------------ */
 
 function BudgetTab() {
-  const total = BUDGET_ROWS.reduce((s, r) => s + r.total, 0);
-  const columns: Column<BudgetRow>[] = [
+  const { budget, isLoading } = useWorkforceBudget();
+  const { code } = useBaseCurrency();
+  const currencyFmt = React.useMemo(
+    () => new Intl.NumberFormat("en-US", { style: "currency", currency: code, maximumFractionDigits: 0 }),
+    [code],
+  );
+  const compactCurrency = React.useMemo(
+    () => new Intl.NumberFormat("en-US", { style: "currency", currency: code, notation: "compact", maximumFractionDigits: 1 }),
+    [code],
+  );
+
+  const csvColumns = React.useMemo(
+    () => [
+      { header: "Department", value: (r: WorkforceBudgetRow) => r.dept },
+      { header: "Planned HC", value: (r: WorkforceBudgetRow) => r.headcount },
+      { header: "Avg salary", value: (r: WorkforceBudgetRow) => r.avgSalary },
+      { header: "Total salary", value: (r: WorkforceBudgetRow) => r.totalSalary },
+      { header: "Benefits", value: (r: WorkforceBudgetRow) => r.benefits },
+      { header: "Total cost", value: (r: WorkforceBudgetRow) => r.total },
+    ],
+    [],
+  );
+
+  const columns: Column<WorkforceBudgetRow>[] = [
     {
       key: "dept",
       header: "Department",
       sticky: true,
       width: "minmax(180px, 1.4fr)",
       sortValue: (r) => r.dept,
-      cell: (r) => (
-        <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full" style={{ background: DEPT_BREAKDOWN.find((d) => d.name === r.dept)?.fill ?? "var(--muted)" }} />
-          <span className="text-[13px] font-medium text-foreground">{r.dept}</span>
-        </div>
-      ),
+      cell: (r) => {
+        const i = (budget?.rows ?? []).findIndex((row) => row.id === r.id);
+        return (
+          <div className="flex items-center gap-2">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ background: deptColor(i < 0 ? 0 : i) }} />
+            <span className="text-[13px] font-medium text-foreground">{r.dept}</span>
+          </div>
+        );
+      },
     },
     {
       key: "headcount",
@@ -871,18 +988,12 @@ function BudgetTab() {
       sortValue: (r) => r.total,
       cell: (r) => <span className="text-[13px] font-semibold tabular-nums text-foreground">{currencyFmt.format(r.total)}</span>,
     },
-    {
-      key: "actions",
-      header: "",
-      width: "60px",
-      hideable: false,
-      cell: (r) => (
-        <div className="flex items-center justify-end">
-          <RowActions items={RowActionPresets.generic(r.dept)} />
-        </div>
-      ),
-    },
   ];
+
+  if (isLoading) return <Spinner />;
+  if (!budget || budget.rows.length === 0) {
+    return <EmptyState icon={DollarSign} title="No budget data" description="Add employee compensation and departments to see a workforce budget breakdown." />;
+  }
 
   return (
     <div className="space-y-4">
@@ -891,20 +1002,22 @@ function BudgetTab() {
           <CardContent className="flex flex-col items-start justify-between gap-3 p-5 sm:flex-row sm:items-center">
             <div>
               <p className="text-[13px] text-muted-foreground">Total annual headcount cost</p>
-              <p className="mt-1 text-3xl font-semibold tabular-nums text-foreground">{currencyFmt.format(total)}</p>
+              <p className="mt-1 text-3xl font-semibold tabular-nums text-foreground">{currencyFmt.format(budget.totals.total)}</p>
             </div>
             <div className="flex flex-wrap gap-4">
               <div>
                 <p className="text-[12px] text-muted-foreground">Salary</p>
-                <p className="text-[15px] font-semibold tabular-nums text-foreground">{compactCurrency.format(BUDGET_ROWS.reduce((s, r) => s + r.totalSalary, 0))}</p>
+                <p className="text-[15px] font-semibold tabular-nums text-foreground">{compactCurrency.format(budget.totals.totalSalary)}</p>
               </div>
               <div>
                 <p className="text-[12px] text-muted-foreground">Benefits</p>
-                <p className="text-[15px] font-semibold tabular-nums text-foreground">{compactCurrency.format(BUDGET_ROWS.reduce((s, r) => s + r.benefits, 0))}</p>
+                <p className="text-[15px] font-semibold tabular-nums text-foreground">{compactCurrency.format(budget.totals.benefits)}</p>
               </div>
               <div>
                 <p className="text-[12px] text-muted-foreground">Cost / HC</p>
-                <p className="text-[15px] font-semibold tabular-nums text-foreground">{currencyFmt.format(total / BUDGET_ROWS.reduce((s, r) => s + r.headcount, 0))}</p>
+                <p className="text-[15px] font-semibold tabular-nums text-foreground">
+                  {currencyFmt.format(budget.totals.headcount > 0 ? budget.totals.total / budget.totals.headcount : 0)}
+                </p>
               </div>
             </div>
           </CardContent>
@@ -913,14 +1026,25 @@ function BudgetTab() {
 
       <DataTable
         columns={columns}
-        data={BUDGET_ROWS}
+        data={budget.rows}
         getRowId={(r) => r.id}
         searchKeys={["dept"]}
         searchPlaceholder="Search departments..."
         defaultSort={{ key: "total", dir: "desc" }}
         pageSize={10}
+        onExport={() => {
+          exportRowsToCsv("workforce-budget", csvColumns, budget.rows);
+          toast.success("Budget exported");
+        }}
         bulkActions={[
-          { label: "Export", icon: Download, onClick: () => quickExport("workforce-budget") },
+          {
+            label: "Export",
+            icon: Download,
+            onClick: (selected) => {
+              exportRowsToCsv("workforce-budget", csvColumns, selected);
+              toast.success(`${selected.length} department${selected.length === 1 ? "" : "s"} exported`);
+            },
+          },
         ]}
       />
     </div>

@@ -267,7 +267,7 @@ export function getEntityForAction(actionId: string): string | undefined {
     "enroll-benefit": "benefits",
     "create-succession-plan": "succession",
     "create-workforce-scenario": "workforce",
-    "create-survey": "notifications", // surveys are stored as notifications
+    "create-survey": "pulseSurveys",
     "create-incident": "disciplinary",
     "create-offboarding": "employees",
     "create-onboarding-task": "documents",

@@ -570,6 +570,9 @@ model Workspace {
   salaryStructures      SalaryStructure[]
   taxSchemes            TaxScheme[]
   employeeCompensations EmployeeCompensation[]
+  awards                Award[]
+  rewardItems           RewardItem[]
+  rewardRedemptions     RewardRedemption[]
 }
 
 /// Joins a login identity to a workspace. A User may hold many
@@ -1031,6 +1034,10 @@ model Employee {
   teamPulseResponses     TeamPulseResponse[]
   recognitionsGiven      Recognition[]                 @relation("RecognitionGiver")
   recognitionsReceived   Recognition[]                 @relation("RecognitionRecipient")
+  awardNominations       AwardNomination[]             @relation("NomineeAwards")
+  awardNominationsGiven  AwardNomination[]             @relation("NominatorAwards")
+  rewardRedemptions      RewardRedemption[]            @relation("EmployeeRedemptions")
+  processedRedemptions   RewardRedemption[]            @relation("ProcessedRedemptions")
   disciplinaryCases      DisciplinaryCase[]
   wellnessParticipations WellnessParticipation[]
   interviewPanels        InterviewPanelist[]
@@ -1875,6 +1882,7 @@ model Recognition {
   badge               String
   message             String?
   points              Int       @default(0)
+  isPublic            Boolean   @default(true)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
   deletedAt           DateTime?
@@ -1886,6 +1894,82 @@ model Recognition {
   @@index([workspaceId])
   @@index([recipientEmployeeId])
   @@index([giverEmployeeId])
+}
+
+model Award {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  description String
+  criteria    String?
+  iconName    String?
+  tone        String    @default("primary")
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  workspace    Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  nominations  AwardNomination[]
+
+  @@index([workspaceId])
+}
+
+model AwardNomination {
+  id            String    @id @default(cuid())
+  awardId       String
+  nomineeId     String
+  nominatedById String
+  note          String?
+  status        String    @default("PENDING")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  award       Award    @relation(fields: [awardId], references: [id], onDelete: Cascade)
+  nominee     Employee @relation("NomineeAwards", fields: [nomineeId], references: [id])
+  nominatedBy Employee @relation("NominatorAwards", fields: [nominatedById], references: [id])
+
+  @@index([awardId])
+  @@index([nomineeId])
+}
+
+model RewardItem {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  description String?
+  pointsCost  Int
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  workspace   Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  redemptions RewardRedemption[]
+
+  @@index([workspaceId])
+}
+
+model RewardRedemption {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  employeeId    String
+  rewardItemId  String
+  pointsSpent   Int
+  status        String    @default("PENDING")
+  note          String?
+  processedAt   DateTime?
+  processedById String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  workspace   Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee    Employee   @relation("EmployeeRedemptions", fields: [employeeId], references: [id])
+  rewardItem  RewardItem @relation(fields: [rewardItemId], references: [id])
+  processedBy Employee?  @relation("ProcessedRedemptions", fields: [processedById], references: [id])
+
+  @@index([workspaceId])
+  @@index([employeeId])
 }
 
 /// Restrict on employee: disciplinary history is a legal record.
