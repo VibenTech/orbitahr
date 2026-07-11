@@ -323,13 +323,13 @@ export class CommunicationService {
             },
             select: { id: true, userId: true },
           });
-          const alreadyNotifiedMap = new Map(recentlySent.map((n) => [n.userId, n.id]));
+          const alreadyNotifiedMap = new Map(recentlySent.map((n: any) => [n.userId, n.id]));
           const toNotify = nonMentionedOthers.filter((m) => !alreadyNotifiedMap.has(m.userId));
           const toUpdate = recentlySent;
 
           await Promise.all([
             // Update existing in-app notifications + always push
-            ...toUpdate.map((n) =>
+            ...toUpdate.map((n: any) =>
               (db as Db).notification.update({
                 where: { id: n.id },
                 data: { message: `${senderName}: ${preview}`, isRead: false },
@@ -621,35 +621,36 @@ export class CommunicationService {
 
   /** Ensures a single department channel exists and syncs active department members. */
   async ensureDepartmentChannel(departmentId: string, actorId: string, db: PrismaClient): Promise<ApiResponse<any>> {
-    const dept = await db.department.findUnique({
+    const dept = await (db as Db).department.findUnique({
       where: { id: departmentId },
-      include: { users: { where: { isActive: true }, select: { id: true } } },
+      include: { employees: { where: { status: 'ACTIVE', deletedAt: null }, select: { userId: true } } },
     });
     if (!dept) return { success: false, message: 'Department not found' };
 
-    let group: Db = await db.group.findFirst({
-      where: { departmentId, channelType: 'DEPARTMENT' } as Db,
+    let group: Db = await (db as Db).group.findFirst({
+      where: { departmentId, channelType: 'DEPARTMENT' },
       include: { members: true },
     });
 
-    const memberIds = new Set(dept.users.map((u) => u.id));
-    if (dept.managerId) memberIds.add(dept.managerId);
+    const memberIds = new Set<string>((dept.employees ?? []).map((e: any) => e.userId).filter(Boolean));
+    if (dept.headEmployeeId) memberIds.add(dept.headEmployeeId);
     memberIds.add(actorId);
 
     if (!group) {
-      group = await db.group.create({
+      group = await (db as Db).group.create({
         data: {
           name: `${dept.name} — channel`,
           description: `Department channel for ${dept.name}`,
           channelType: 'DEPARTMENT',
           departmentId,
+          workspaceId: dept.workspaceId,
           members: {
-            create: [...memberIds].map((uid) => ({
+            create: [...memberIds].map((uid: string) => ({
               userId: uid,
               role: uid === actorId ? 'admin' : 'member',
             })),
           },
-        } as Db,
+        },
         include: { members: true },
       });
       return { success: true, message: 'Department channel created', data: group };
@@ -658,12 +659,12 @@ export class CommunicationService {
     const existingIds = new Set(group.members.map((m: { userId: string }) => m.userId));
     const toAdd = [...memberIds].filter((id) => !existingIds.has(id));
     if (toAdd.length) {
-      await db.groupMember.createMany({
-        data: toAdd.map((uid) => ({ groupId: group!.id, userId: uid, role: 'member' })),
+      await (db as Db).groupMember.createMany({
+        data: toAdd.map((uid: string) => ({ groupId: group!.id, userId: uid, role: 'member' })),
         skipDuplicates: true,
       });
     }
-    const refreshed = await db.group.findUnique({
+    const refreshed = await (db as Db).group.findUnique({
       where: { id: group.id },
       include: { members: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } } },
     });
@@ -671,37 +672,40 @@ export class CommunicationService {
   }
 
   async ensureProjectChannel(projectId: string, actorId: string, db: PrismaClient): Promise<ApiResponse<any>> {
-    const project = await db.project.findUnique({
+    const project = await (db as Db).project.findUnique({
       where: { id: projectId },
-      include: { users: { include: { user: { select: { id: true, isActive: true } } } } },
+      include: { members: { include: { employee: { select: { id: true, userId: true, status: true } } } } },
     });
     if (!project) return { success: false, message: 'Project not found' };
 
-    let group: Db = await db.group.findFirst({
-      where: { projectId, channelType: 'PROJECT' } as Db,
+    let group: Db = await (db as Db).group.findFirst({
+      where: { projectId, channelType: 'PROJECT' },
       include: { members: true },
     });
 
-    const memberIds = new Set(
-      project.users.filter((pu) => pu.user.isActive).map((pu) => pu.userId),
+    const memberIds = new Set<string>(
+      (project.members ?? [])
+        .filter((pu: any) => pu.employee?.status === 'ACTIVE' && pu.employee?.userId)
+        .map((pu: any) => pu.employee.userId as string),
     );
-    memberIds.add(project.createdById);
+    memberIds.add(actorId);
     memberIds.add(actorId);
 
     if (!group) {
-      group = await db.group.create({
+      group = await (db as Db).group.create({
         data: {
           name: `${project.name} — project`,
           description: `Project channel`,
           channelType: 'PROJECT',
           projectId,
+          workspaceId: project.workspaceId,
           members: {
-            create: [...memberIds].map((uid) => ({
+            create: [...memberIds].map((uid: string) => ({
               userId: uid,
               role: uid === actorId ? 'admin' : 'member',
             })),
           },
-        } as Db,
+        },
         include: { members: true },
       });
       return { success: true, message: 'Project channel created', data: group };
@@ -710,12 +714,12 @@ export class CommunicationService {
     const existingIds = new Set(group.members.map((m: { userId: string }) => m.userId));
     const toAdd = [...memberIds].filter((id) => !existingIds.has(id));
     if (toAdd.length) {
-      await db.groupMember.createMany({
-        data: toAdd.map((uid) => ({ groupId: group!.id, userId: uid, role: 'member' })),
+      await (db as Db).groupMember.createMany({
+        data: toAdd.map((uid: string) => ({ groupId: group!.id, userId: uid, role: 'member' })),
         skipDuplicates: true,
       });
     }
-    const refreshed = await db.group.findUnique({
+    const refreshed = await (db as Db).group.findUnique({
       where: { id: group.id },
       include: { members: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } } },
     });

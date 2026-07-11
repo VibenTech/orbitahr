@@ -562,6 +562,8 @@ model Workspace {
   wellnessPrograms              WellnessProgram[]
   jobs                          Job[]
   interviews                    Interview[]
+  jobApplications                JobApplication[]
+  jobTemplates                   JobTemplate[]
   oneOnOnes                     OneOnOneMeeting[]
   onboardingTasks               OnboardingTask[]
   offboardingItems              OffboardingChecklist[]
@@ -929,6 +931,7 @@ model Department {
 
   employees         Employee[]           @relation("DepartmentEmployees")
   jobs              Job[]
+  jobTemplates      JobTemplate[]
   assignmentHistory EmployeeAssignment[]
   successionPlans   SuccessionPlan[]
   rosters           Roster[]
@@ -2157,6 +2160,8 @@ model Job {
   salaryMax       Int?
   skills          Json           @default("[]")
   status          JobStatus      @default(OPEN)
+  isRemote        Boolean        @default(false)
+  deadline        DateTime?
   hiringManagerId String?
   applicantsCount Int            @default(0)
   postedDate      DateTime       @default(now())
@@ -2164,9 +2169,10 @@ model Job {
   updatedAt       DateTime       @updatedAt
   deletedAt       DateTime?
 
-  workspace  Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  interviews Interview[]
+  workspace    Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  department   Department?       @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  interviews   Interview[]
+  applications JobApplication[]
 
   @@index([workspaceId, status])
   @@index([departmentId])
@@ -2176,6 +2182,7 @@ model Interview {
   id              String          @id @default(cuid())
   workspaceId     String
   jobId           String?
+  applicationId   String?
   candidateName   String
   candidateEmail  String?
   role            String
@@ -2186,17 +2193,89 @@ model Interview {
   /// 1–5 overall rating.
   rating          Int?
   notes           String?
+  /// Free-text interviewer names — panel picking is by name, not employee record.
+  interviewerNames String[]       @default([])
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   deletedAt       DateTime?
 
-  workspace Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  job       Job?                @relation(fields: [jobId], references: [id], onDelete: SetNull)
-  panelists InterviewPanelist[]
+  workspace   Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  job         Job?                @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  application JobApplication?     @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  panelists   InterviewPanelist[]
 
   @@index([workspaceId, scheduledDate])
   @@index([jobId])
   @@index([status])
+}
+
+enum ApplicationStage {
+  APPLIED
+  SCREENING
+  INTERVIEW
+  OFFER
+  HIRED
+  REJECTED
+}
+
+/// A candidate's application to a Job — the record a Kanban card on the
+/// hiring-pipeline board represents. `stage` is what drag-and-drop moves.
+model JobApplication {
+  id              String           @id @default(cuid())
+  workspaceId     String
+  jobId           String
+  candidateName   String
+  candidateEmail  String?
+  candidatePhone  String?
+  /// Free text — LinkedIn / Referral / Website / Agency / Indeed / etc.
+  source          String?
+  resumeUrl       String?
+  coverLetter     String?
+  stage           ApplicationStage @default(APPLIED)
+  /// 0–100 fit score, shown as the pipeline card's score chip.
+  score           Int?
+  rating          Int?
+  notes           String?
+  rejectionReason String?
+  appliedDate     DateTime         @default(now())
+  hiredAt         DateTime?
+  rejectedAt      DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  deletedAt       DateTime?
+
+  workspace  Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  job        Job         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  interviews Interview[]
+
+  @@index([workspaceId, stage])
+  @@index([jobId])
+}
+
+/// Reusable job-posting template — "Use template" creates a real Job from it.
+model JobTemplate {
+  id             String         @id @default(cuid())
+  workspaceId    String
+  title          String
+  departmentId   String?
+  employmentType EmploymentType @default(FULL_TIME)
+  level          JobLevel       @default(MID)
+  location       String?
+  salaryMin      Int?
+  salaryMax      Int?
+  skills         Json           @default("[]")
+  description    String?
+  isRemote       Boolean        @default(false)
+  usageCount     Int            @default(0)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  deletedAt      DateTime?
+
+  workspace  Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, title])
+  @@index([workspaceId])
 }
 
 /// Explicit join table so panel membership carries metadata and
