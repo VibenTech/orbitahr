@@ -12,6 +12,7 @@ import {
 } from "@tanstack/react-query";
 import type { BaseEntity } from "@/types";
 import type { CrudService } from "@/services/crud";
+import { useActiveWorkspaceId } from "@/lib/stores/auth-store";
 import { toast } from "sonner";
 
 export type CrudHooks<T extends BaseEntity> = {
@@ -41,9 +42,14 @@ export function useCrud<T extends BaseEntity>(
   },
 ): CrudHooks<T> {
   const queryClient = useQueryClient();
+  // Scopes the cache entry to the active workspace so switching workspaces
+  // can't show stale data from the previous one while a refetch is in
+  // flight — invalidateQueries/cancelQueries below still match via key
+  // prefix ([queryKey, ...]) so they're unaffected by this addition.
+  const workspaceId = useActiveWorkspaceId();
 
   const query = useQuery({
-    queryKey: [queryKey, options?.filters],
+    queryKey: [queryKey, workspaceId, options?.filters],
     queryFn: () => service.list(options?.filters),
     enabled: options?.enabled ?? true,
   });
@@ -51,9 +57,9 @@ export function useCrud<T extends BaseEntity>(
   // Optimistic update helper
   const optimisticUpdate = React.useCallback(
     (updater: (old: T[] | undefined) => T[]) => {
-      queryClient.setQueryData([queryKey, options?.filters], updater);
+      queryClient.setQueryData([queryKey, workspaceId, options?.filters], updater);
     },
-    [queryClient, queryKey, options?.filters],
+    [queryClient, queryKey, workspaceId, options?.filters],
   );
 
   // Create mutation

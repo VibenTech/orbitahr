@@ -186,6 +186,10 @@ Every feature must be gated and visible in **Settings → Roles & Permissions**.
 
 A feature isn't done until an admin can restrict or grant access to it from Roles & Permissions — don't ship an ungated route. Role/Position CRUD lives in `services/tenant-api/src/services/roleService.ts` and `positionService.ts`; permission resolution (what a logged-in user can actually do) is computed in `utils/effectivePermissions.ts` and cached per-request in `EffectivePermissionCache` — call `invalidateEffectivePermissions()` after any Role/Permission/PositionPermission/RoleAssignment mutation.
 
+Departments (`services/tenant-api/src/services/departmentService.ts`, managed from Settings → Departments) are workspace master data, not their own RBAC module — writes are gated by `settings:edit`, same as Positions.
+
+Creating an Employee (`employeeService.create`) also creates/links a `User` login by default (email reused if one already exists in this tenant DB) — an initial password is optional; omit it to leave the account `INVITED` until an admin sets one via `POST /api/employees/:id/set-password`. Pass `createLogin: false` to opt out. A Role can be assigned inline from the employee wizard (`roleId` field) — this requires the actor to hold `settings:edit`, since role assignment is a permissions action, not an employee-record edit.
+
 ### platform-api
 - Use `masterPrisma` (connected to master DB) — not tenant DBs
 - Authentication via `PLATFORM_JWT_SECRET` (separate from tenant JWT)

@@ -5,6 +5,7 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import { toast } from "sonner";
 import { authApi, type User, type WorkspaceSummary } from "@/lib/api";
 import { redirectToLogin } from "@/lib/auth-redirect";
+import { clearAllQueries } from "@/services/crud-dispatcher";
 
 interface AuthState {
   user: User | null;
@@ -61,6 +62,9 @@ export const useAuthStore = create<AuthState>()(
           const response = await authApi.switchWorkspace(workspaceId);
           if (response.success && response.data?.user) {
             set({ user: response.data.user, isLoading: false });
+            // Every cached list/dashboard was scoped to the old workspace —
+            // wipe it so the app refetches everything against the new one.
+            clearAllQueries();
             return true;
           }
           set({ isLoading: false });

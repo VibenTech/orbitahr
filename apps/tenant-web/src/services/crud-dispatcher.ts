@@ -129,6 +129,12 @@ export function setQueryClient(client: any) {
   (window as any).__orbitaQueryClient = client;
 }
 
+/** Wipes the entire query cache — call after a workspace switch so every list/dashboard refetches scoped to the new workspace instead of showing stale data from the old one. */
+export function clearAllQueries(): void {
+  const qc = getQueryClient();
+  if (qc) qc.clear();
+}
+
 /** Map form values to entity shape using optional fieldMap */
 function mapValues(values: Record<string, any>, fieldMap?: Record<string, string>): Record<string, any> {
   if (!fieldMap) return values;
