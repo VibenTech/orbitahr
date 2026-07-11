@@ -10,9 +10,9 @@ import {
   jobService, announcementService, payrollService, documentService,
   projectService, interviewService, overtimeService, benefitService,
   wellnessService, complianceService, performanceService, biometricService,
-  scheduleService, disciplinaryService, notificationService,
+  scheduleService, shiftTemplateService, rosterService, disciplinaryService, notificationService,
   successionService, workforceService, recognitionService, leaveEncashmentService,
-  channelService,
+  channelService, awardService, rewardItemService, rewardRedemptionService,
   userService, departmentService, positionService, roleService, legalEntityService, currencyService,
   countryService, cityService,
   attendanceService, scheduleAssignmentService, publicHolidayService,
@@ -63,6 +63,9 @@ const ENTITY_SERVICES: Record<string, { service: CrudService<any>; queryKey: str
   recognition: { service: recognitionService, queryKey: "recognition" },
   "leave-encashment": { service: leaveEncashmentService, queryKey: "leave-encashment" },
   channels: { service: channelService, queryKey: "channels" },
+  awards: { service: awardService, queryKey: "awards" },
+  "rewards/items": { service: rewardItemService, queryKey: "rewards/items" },
+  "rewards/redemptions": { service: rewardRedemptionService, queryKey: "rewards/redemptions" },
   // Production-aligned entities
   users: { service: userService, queryKey: "users" },
   departments: { service: departmentService, queryKey: "departments" },
@@ -275,6 +278,7 @@ export function getEntityForAction(actionId: string): string | undefined {
     "create-channel": "channels",
     "create-disciplinary-action": "disciplinary",
     "create-kudos": "recognition",
+    "create-award": "awards",
   };
   return map[actionId];
 }

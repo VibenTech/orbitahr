@@ -16,7 +16,7 @@ import type {
   Employee, LeaveRequest, Expense, Asset, Job, Announcement,
   PayrollRun, Document, Project, Interview, Overtime, BenefitPlan,
   WellnessProgram, CompliancePolicy, PerformanceReview, BiometricDevice,
-  Schedule, DisciplinaryCase, Notification, AuditLog, SuccessionPlan,
+  Schedule, ShiftTemplate, Roster, DisciplinaryCase, Notification, AuditLog, SuccessionPlan,
   WorkforceScenario, Recognition, LeaveEncashment, Channel,
   User, Department, Position, Role, LegalEntity, Currency, Country, City,
   Attendance, AttendanceRules, ScheduleAssignment, PublicHoliday,
@@ -172,6 +172,8 @@ export const complianceService = createCrudService<CompliancePolicy>("compliance
 export const performanceService = createCrudService<PerformanceReview>("performanceReviews", "pf");
 export const biometricService = createCrudService<BiometricDevice>("biometric", "bd");
 export const scheduleService = createCrudService<Schedule>("schedules", "sc");
+export const shiftTemplateService = createCrudService<ShiftTemplate>("shiftTemplates", "stpl");
+export const rosterService = createCrudService<Roster>("rosters", "ro");
 export const disciplinaryService = createCrudService<DisciplinaryCase>("disciplinary", "dc");
 export const notificationService = createCrudService<Notification>("notifications", "n");
 export const auditLogService = createCrudService<AuditLog>("auditLogs", "al");
@@ -262,4 +264,28 @@ export async function updateStatus<T extends BaseEntity>(
   status: string,
 ): Promise<T> {
   return service.update(id, { status } as unknown as Partial<T>);
+}
+
+/** "Use template" — turns a template's shift slots into real Schedule rows. */
+export async function applyShiftTemplate(id: string): Promise<{ createdCount: number; reusedCount: number; scheduleIds: string[] }> {
+  const res = await apiRequest<{ createdCount: number; reusedCount: number; scheduleIds: string[] }>(
+    `/api/shift-templates/${id}/apply`,
+    { method: "POST" },
+  );
+  return res.data ?? { createdCount: 0, reusedCount: 0, scheduleIds: [] };
+}
+
+/** "Apply roster" — bulk-assigns every roster member to every roster shift. */
+export async function applyRoster(id: string, startDate?: string): Promise<{ createdCount: number; skippedCount: number }> {
+  const res = await apiRequest<{ createdCount: number; skippedCount: number }>(`/api/rosters/${id}/apply`, {
+    method: "POST",
+    body: JSON.stringify({ startDate }),
+  });
+  return res.data ?? { createdCount: 0, skippedCount: 0 };
+}
+
+/** "Publish" — stamps publishedAt on every staffed shift. */
+export async function publishSchedules(): Promise<{ count: number }> {
+  const res = await apiRequest<{ count: number }>(`/api/schedules/publish`, { method: "POST" });
+  return res.data ?? { count: 0 };
 }

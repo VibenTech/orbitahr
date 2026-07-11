@@ -8,7 +8,7 @@ import {
   jobService, announcementService, payrollService, documentService,
   projectService, interviewService, overtimeService, benefitService,
   wellnessService, complianceService, performanceService, biometricService,
-  scheduleService, disciplinaryService, notificationService, auditLogService,
+  scheduleService, shiftTemplateService, rosterService, disciplinaryService, notificationService, auditLogService,
   successionService, workforceService, recognitionService, leaveEncashmentService,
   channelService, awardService, rewardItemService, rewardRedemptionService,
   userService, departmentService, positionService, roleService, legalEntityService, currencyService,
@@ -40,7 +40,7 @@ import type {
   Employee, LeaveRequest, Expense, Asset, Job, Announcement,
   PayrollRun, Document, Project, Interview, Overtime, BenefitPlan,
   WellnessProgram, CompliancePolicy, PerformanceReview, BiometricDevice,
-  Schedule, DisciplinaryCase, Notification, AuditLog, SuccessionPlan,
+  Schedule, ShiftTemplate, Roster, DisciplinaryCase, Notification, AuditLog, SuccessionPlan,
   WorkforceScenario, Recognition, LeaveEncashment, Channel,
   BenefitEnrollment, PayrollComponent, SalaryStructure, EmployeeCompensation, TaxScheme,
   OneOnOne, LeavePolicy,
@@ -101,6 +101,12 @@ export function useBiometric(filters?: Record<string, unknown>): CrudHooks<Biome
 }
 export function useSchedules(filters?: Record<string, unknown>): CrudHooks<Schedule> {
   return useCrud("schedules", scheduleService, { filters });
+}
+export function useShiftTemplates(filters?: Record<string, unknown>): CrudHooks<ShiftTemplate> {
+  return useCrud("shiftTemplates", shiftTemplateService, { filters });
+}
+export function useRosters(filters?: Record<string, unknown>): CrudHooks<Roster> {
+  return useCrud("rosters", rosterService, { filters });
 }
 export function useDisciplinary(filters?: Record<string, unknown>): CrudHooks<DisciplinaryCase> {
   return useCrud("disciplinary", disciplinaryService, { filters });

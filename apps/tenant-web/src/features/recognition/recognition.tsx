@@ -35,123 +35,53 @@ import {
 import { openActionById, quickExport } from "@/lib/orbita/action-registry";
 import { EntityRowActions, RowActions, RowActionPresets } from "@/components/shared/row-actions";
 import { toast } from "sonner";
-import { useRecognition } from "@/hooks/use-entities";
-import type { Recognition } from "@/types";
+import { useRecognition, useAwards, useRewardRedemptions } from "@/hooks/use-entities";
+import { useRecognitionStats, useRecognitionLeaderboard, useDeptLeaderboard, useNominateAward, useUpdateRedemption } from "@/hooks/use-recognition-data";
+import type { Recognition, Award as AwardType, RewardRedemption, LeaderboardEntry, DeptLeaderboardEntry } from "@/types";
 
 /* ------------------------------------------------------------------ */
-/*  Display helpers                                                    */
+/*  Badge display maps                                                 */
 /* ------------------------------------------------------------------ */
 
-type KudosType = "Teamwork" | "Innovation" | "Above & Beyond" | "Customer Focus" | "Leadership" | "Mentorship";
-
-const KUDOS_TYPE_VARIANT: Record<KudosType, "primary" | "info" | "warning" | "success" | "default" | "secondary"> = {
-  Teamwork: "primary",
-  Innovation: "info",
-  "Above & Beyond": "warning",
-  "Customer Focus": "success",
-  Leadership: "default",
-  Mentorship: "secondary",
+const BADGE_LABEL: Record<string, string> = {
+  ABOVE_AND_BEYOND: "Above & Beyond",
+  GREAT_IDEA: "Great Idea",
+  TEAM_PLAYER: "Team Player",
+  GOAL_CRUSHER: "Goal Crusher",
+  HELPING_HAND: "Helping Hand",
 };
 
-const KUDOS_TYPE_ICON: Record<KudosType, LucideIcon> = {
-  Teamwork: Users,
-  Innovation: Zap,
-  "Above & Beyond": Star,
-  "Customer Focus": Smile,
-  Leadership: Crown,
-  Mentorship: Heart,
+const BADGE_TONE: Record<string, "warning" | "info" | "default" | "success" | "secondary"> = {
+  ABOVE_AND_BEYOND: "warning",
+  GREAT_IDEA: "info",
+  TEAM_PLAYER: "default",
+  GOAL_CRUSHER: "success",
+  HELPING_HAND: "secondary",
 };
 
-/** Derive a KudosType from the badge string by keyword matching (with fallback) */
-function deriveKudosType(badge: string): KudosType {
-  const b = badge.toLowerCase();
-  if (b.includes("team") || b.includes("player")) return "Teamwork";
-  if (b.includes("idea") || b.includes("innovat")) return "Innovation";
-  if (b.includes("above") || b.includes("beyond")) return "Above & Beyond";
-  if (b.includes("customer") || b.includes("client")) return "Customer Focus";
-  if (b.includes("leader") || b.includes("lead")) return "Leadership";
-  if (b.includes("mentor") || b.includes("coach")) return "Mentorship";
-  return "Above & Beyond";
+const BADGE_ICON: Record<string, LucideIcon> = {
+  ABOVE_AND_BEYOND: Star,
+  GREAT_IDEA: Zap,
+  TEAM_PLAYER: Users,
+  GOAL_CRUSHER: Trophy,
+  HELPING_HAND: Heart,
+};
+
+function normalizeBadge(badge?: string): string {
+  if (!badge) return "ABOVE_AND_BEYOND";
+  if (BADGE_LABEL[badge]) return badge;
+  const b = badge.toLowerCase().replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "").trim();
+  if (b.includes("above") || b.includes("beyond")) return "ABOVE_AND_BEYOND";
+  if (b.includes("idea") || b.includes("innovat")) return "GREAT_IDEA";
+  if (b.includes("team") || b.includes("player")) return "TEAM_PLAYER";
+  if (b.includes("goal")) return "GOAL_CRUSHER";
+  if (b.includes("help") || b.includes("hand") || b.includes("mentor")) return "HELPING_HAND";
+  return "ABOVE_AND_BEYOND";
 }
 
-const fmtDate = (iso: string) => {
-  try {
-    return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  } catch {
-    return iso;
-  }
-};
-
-/* ------------------------------------------------------------------ */
-/*  Reference data (not backed by Recognition CRUD)                    */
-/* ------------------------------------------------------------------ */
-
-const LEADERBOARD = [
-  { rank: 1, name: "Sarah Chen", dept: "Engineering", kudos: 42, badges: 8, points: 1840 },
-  { rank: 2, name: "Diego Torres", dept: "Engineering", kudos: 38, badges: 7, points: 1620 },
-  { rank: 3, name: "Priya Patel", dept: "People", kudos: 31, badges: 6, points: 1380 },
-  { rank: 4, name: "Marcus Reid", dept: "Sales", kudos: 28, badges: 5, points: 1240 },
-  { rank: 5, name: "Aisha Khan", dept: "Design", kudos: 24, badges: 5, points: 1080 },
-  { rank: 6, name: "James Okafor", dept: "Sales", kudos: 21, badges: 4, points: 940 },
-  { rank: 7, name: "Emma Wilson", dept: "Design", kudos: 19, badges: 4, points: 880 },
-  { rank: 8, name: "Hiroshi Tanaka", dept: "Engineering", kudos: 17, badges: 3, points: 760 },
-];
-
-interface AwardCard {
-  id: string;
-  name: string;
-  description: string;
-  criteria: string;
-  recipients: number;
-  icon: LucideIcon;
-  tone: "primary" | "success" | "warning" | "info" | "destructive";
-}
-
-const AWARDS: AwardCard[] = [
-  { id: "AW-01", name: "Founders Award", description: "Highest honor for embodying OrbitaHR values.", criteria: "Nominated by leadership · annual", recipients: 3, icon: Crown, tone: "warning" },
-  { id: "AW-02", name: "Innovator of the Quarter", description: "Recognizes outstanding product or process innovation.", criteria: "Quarterly · peer + manager nomination", recipients: 12, icon: Zap, tone: "info" },
-  { id: "AW-03", name: "Customer Champion", description: "Goes above and beyond for our customers.", criteria: "Quarterly · CSAT-driven", recipients: 8, icon: Smile, tone: "success" },
-  { id: "AW-04", name: "Team Player", description: "Always puts the team first, helps others succeed.", criteria: "Monthly · peer nomination", recipients: 24, icon: Users, tone: "primary" },
-  { id: "AW-05", name: "Mentor of the Year", description: "Outstanding mentorship and growth of others.", criteria: "Annual · 360 feedback", recipients: 5, icon: Heart, tone: "destructive" },
-  { id: "AW-06", name: "Rising Star", description: "Outstanding impact within first 12 months.", criteria: "Annual · manager nomination", recipients: 7, icon: Star, tone: "warning" },
-];
-
-interface RewardRow {
-  id: string;
-  employee: string;
-  department: string;
-  reward: string;
-  points: number;
-  date: string;
-  status: "Pending" | "Approved" | "Redeemed" | "Rejected";
-}
-
-const REWARDS: RewardRow[] = [
-  { id: "RW-92", employee: "Sarah Chen", department: "Engineering", reward: "Apple AirPods Pro", points: 800, date: "Apr 12, 2026", status: "Redeemed" },
-  { id: "RW-91", employee: "Diego Torres", department: "Engineering", reward: "Patagonia jacket", points: 500, date: "Apr 10, 2026", status: "Approved" },
-  { id: "RW-90", employee: "Marcus Reid", department: "Sales", reward: "$200 charity donation", points: 400, date: "Apr 9, 2026", status: "Redeemed" },
-  { id: "RW-89", employee: "Priya Patel", department: "People", reward: "Extra day off", points: 600, date: "Apr 8, 2026", status: "Approved" },
-  { id: "RW-88", employee: "James Okafor", department: "Sales", reward: "Apple Watch", points: 1200, date: "Apr 7, 2026", status: "Pending" },
-  { id: "RW-87", employee: "Aisha Khan", department: "Design", reward: "Wacom tablet", points: 700, date: "Apr 5, 2026", status: "Redeemed" },
-  { id: "RW-86", employee: "Hiroshi Tanaka", department: "Engineering", reward: "Kindle Paperwhite", points: 350, date: "Apr 3, 2026", status: "Redeemed" },
-  { id: "RW-85", employee: "Emma Wilson", department: "Design", reward: "Conference ticket (Config)", points: 900, date: "Apr 2, 2026", status: "Rejected" },
-  { id: "RW-84", employee: "Lena Müller", department: "Finance", reward: "Extra day off", points: 600, date: "Mar 30, 2026", status: "Redeemed" },
-  { id: "RW-83", employee: "Tom Walsh", department: "Engineering", reward: "$100 gift card", points: 200, date: "Mar 28, 2026", status: "Redeemed" },
-];
-
-const REWARD_STATUS_VARIANT: Record<RewardRow["status"], "warning" | "info" | "success" | "destructive"> = {
-  Pending: "warning",
-  Approved: "info",
-  Redeemed: "success",
-  Rejected: "destructive",
-};
-
-const AWARD_TONE: Record<AwardCard["tone"], { ring: string; bg: string; text: string }> = {
-  primary: { ring: "ring-primary/15", bg: "bg-primary/10", text: "text-primary" },
-  success: { ring: "ring-success/20", bg: "bg-success/10", text: "text-success" },
-  warning: { ring: "ring-warning/25", bg: "bg-warning/15", text: "text-[oklch(0.42_0.08_75)] dark:text-warning" },
-  info: { ring: "ring-info/20", bg: "bg-info/10", text: "text-info" },
-  destructive: { ring: "ring-destructive/20", bg: "bg-destructive/10", text: "text-destructive" },
+const fmtDate = (iso?: string | null) => {
+  if (!iso) return "—";
+  try { return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }); } catch { return iso; }
 };
 
 const RANK_TONE: Record<number, string> = {
@@ -160,14 +90,36 @@ const RANK_TONE: Record<number, string> = {
   3: "bg-orange-500/15 text-orange-500 ring-orange-500/25",
 };
 
+const AWARD_TONE: Record<string, { ring: string; bg: string; text: string }> = {
+  primary: { ring: "ring-primary/15", bg: "bg-primary/10", text: "text-primary" },
+  success: { ring: "ring-success/20", bg: "bg-success/10", text: "text-success" },
+  warning: { ring: "ring-warning/25", bg: "bg-warning/15", text: "text-[oklch(0.42_0.08_75)] dark:text-warning" },
+  info: { ring: "ring-info/20", bg: "bg-info/10", text: "text-info" },
+  destructive: { ring: "ring-destructive/20", bg: "bg-destructive/10", text: "text-destructive" },
+};
+
+const AWARD_ICON: Record<string, LucideIcon> = {
+  Crown, Zap, Smile, Users, Heart, Star, Trophy, Medal, Gift, Sparkles, ThumbsUp,
+};
+
+const REWARD_STATUS_VARIANT: Record<string, "warning" | "info" | "success" | "destructive"> = {
+  PENDING: "warning",
+  APPROVED: "info",
+  REDEEMED: "success",
+  REJECTED: "destructive",
+};
+
+const DEPT_TONES = ["bg-primary", "bg-success", "bg-warning", "bg-info", "bg-destructive", "bg-secondary"];
+
 /* ------------------------------------------------------------------ */
-/*  Module                                                             */
+/*  Module root                                                        */
 /* ------------------------------------------------------------------ */
 
 export function RecognitionModule() {
-  const { items: kudos, isLoading } = useRecognition();
+  const { items: kudos, isLoading: feedLoading } = useRecognition();
+  const { data: stats, isLoading: statsLoading } = useRecognitionStats();
 
-  const totalPoints = kudos.reduce((s, k) => s + (k.points || 0), 0);
+  const totalPoints = stats?.pointsThisMonth ?? kudos.reduce((s, k) => s + (k.points ?? 0), 0);
 
   return (
     <ModuleScaffold>
@@ -181,7 +133,7 @@ export function RecognitionModule() {
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("recognition")}>
               <Download className="h-4 w-4" /> Export
             </Button>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success("New award — opened")}>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-award")}>
               <Plus className="h-4 w-4" /> New award
             </Button>
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-kudos")}>
@@ -192,15 +144,41 @@ export function RecognitionModule() {
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Kudos This Month" value={kudos.length} icon={Heart} tone="primary" change={12} changeLabel="vs last mo" trend={[120, 138, 152, 168, 176, 184]} />
-        <StatCard label="Top Contributors" value="5" icon={Trophy} tone="warning" footer={
-          <div className="flex items-center justify-between text-[13px]">
-            <span className="text-muted-foreground">≥ 20 kudos / mo</span>
-            <button className="font-medium text-primary hover:underline">View →</button>
-          </div>
-        } />
-        <StatCard label="Points Awarded" value={totalPoints.toLocaleString()} icon={Gift} tone="success" change={8} changeLabel="vs last mo" trend={[1800, 1950, 2050, 2200, 2300, 2400]} />
-        <StatCard label="Participation" value="78%" icon={Users} tone="info" change={5} changeLabel="vs last qtr" trend={[68, 71, 73, 75, 76, 78]} />
+        <StatCard
+          label="Kudos This Month"
+          value={statsLoading ? "—" : String(stats?.kudosThisMonth ?? kudos.length)}
+          icon={Heart}
+          tone="primary"
+          change={stats?.monthChange}
+          changeLabel="vs last mo"
+          trend={[120, 138, 152, 168, 176, 184]}
+        />
+        <StatCard
+          label="Top Contributors"
+          value={statsLoading ? "—" : String(stats?.activeGiversCount ?? "—")}
+          icon={Trophy}
+          tone="warning"
+          footer={
+            <div className="flex items-center justify-between text-[13px]">
+              <span className="text-muted-foreground">Gave kudos this mo</span>
+            </div>
+          }
+        />
+        <StatCard
+          label="Points Awarded"
+          value={statsLoading ? "—" : totalPoints.toLocaleString()}
+          icon={Gift}
+          tone="success"
+          trend={[1800, 1950, 2050, 2200, 2300, 2400]}
+        />
+        <StatCard
+          label="Participation"
+          value={statsLoading ? "—" : `${stats?.participationPct ?? 0}%`}
+          icon={Users}
+          tone="info"
+          changeLabel="vs last qtr"
+          trend={[68, 71, 73, 75, 76, 78]}
+        />
       </div>
 
       <Tabs defaultValue="feed" className="mt-6">
@@ -212,7 +190,7 @@ export function RecognitionModule() {
         </TabsList>
 
         <TabsContent value="feed">
-          <FeedTab kudos={kudos} isLoading={isLoading} />
+          <FeedTab kudos={kudos} isLoading={feedLoading} />
         </TabsContent>
         <TabsContent value="leaderboard">
           <LeaderboardTab />
@@ -229,102 +207,50 @@ export function RecognitionModule() {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Feed                                                               */
+/*  Feed tab                                                           */
 /* ------------------------------------------------------------------ */
 
-// ─── Production BadgeType enum ───
-const BADGE_LABEL: Record<string, string> = {
-  ABOVE_AND_BEYOND: "Above & Beyond",
-  GREAT_IDEA: "Great Idea",
-  TEAM_PLAYER: "Team Player",
-  GOAL_CRUSHER: "Goal Crusher",
-  HELPING_HAND: "Helping Hand",
-};
-
-const BADGE_TONE: Record<string, "warning" | "info" | "primary" | "success" | "secondary"> = {
-  ABOVE_AND_BEYOND: "warning",
-  GREAT_IDEA: "info",
-  TEAM_PLAYER: "primary",
-  GOAL_CRUSHER: "success",
-  HELPING_HAND: "secondary",
-};
-
-const BADGE_ICON: Record<string, LucideIcon> = {
-  ABOVE_AND_BEYOND: Star,
-  GREAT_IDEA: Zap,
-  TEAM_PLAYER: Users,
-  GOAL_CRUSHER: Trophy,
-  HELPING_HAND: Heart,
-};
-
-// Map legacy badge string (emoji + label) to production BadgeType enum
-const LEGACY_BADGE_TO_PROD: Record<string, string> = {
-  "above & beyond": "ABOVE_AND_BEYOND",
-  "above and beyond": "ABOVE_AND_BEYOND",
-  "great idea": "GREAT_IDEA",
-  innovation: "GREAT_IDEA",
-  "team player": "TEAM_PLAYER",
-  teamwork: "TEAM_PLAYER",
-  "goal crusher": "GOAL_CRUSHER",
-  "helping hand": "HELPING_HAND",
-  mentorship: "HELPING_HAND",
-  leadership: "GOAL_CRUSHER",
-  "customer focus": "HELPING_HAND",
-};
-
-function normalizeBadge(badge?: string): string {
-  if (!badge) return "ABOVE_AND_BEYOND";
-  if (BADGE_LABEL[badge]) return badge;
-  const cleaned = badge.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "").trim().toLowerCase();
-  if (LEGACY_BADGE_TO_PROD[cleaned]) return LEGACY_BADGE_TO_PROD[cleaned];
-  // Try keyword matching
-  if (cleaned.includes("above") || cleaned.includes("beyond")) return "ABOVE_AND_BEYOND";
-  if (cleaned.includes("idea") || cleaned.includes("innovat")) return "GREAT_IDEA";
-  if (cleaned.includes("team") || cleaned.includes("player")) return "TEAM_PLAYER";
-  if (cleaned.includes("goal")) return "GOAL_CRUSHER";
-  if (cleaned.includes("help") || cleaned.includes("hand") || cleaned.includes("mentor")) return "HELPING_HAND";
-  return "ABOVE_AND_BEYOND";
-}
-
 function FeedTab({ kudos, isLoading }: { kudos: Recognition[]; isLoading: boolean }) {
-  // Aggregate stats from live kudos
-  const typeCounts = React.useMemo(() => {
-    const map = new Map<KudosType, number>();
+  const { data: leaderboard = [] } = useRecognitionLeaderboard(30);
+
+  const badgeCounts = React.useMemo(() => {
+    const map = new Map<string, number>();
     for (const k of kudos) {
-      const t = deriveKudosType(k.badge);
-      map.set(t, (map.get(t) ?? 0) + 1);
+      const b = normalizeBadge(k.badge);
+      map.set(b, (map.get(b) ?? 0) + 1);
     }
-    return Array.from(map.entries()).map(([type, count]) => ({ type, count }));
+    return Array.from(map.entries())
+      .map(([badge, count]) => ({ badge, count, label: BADGE_LABEL[badge] ?? badge }))
+      .sort((a, b) => b.count - a.count);
   }, [kudos]);
 
-  const topType = typeCounts.sort((a, b) => b.count - a.count)[0];
-  const totalPoints = kudos.reduce((s, k) => s + (k.points || 0), 0);
+  const maxBadgeCount = Math.max(...badgeCounts.map((t) => t.count), 1);
+  const totalPoints = kudos.reduce((s, k) => s + (k.points ?? 0), 0);
+  const uniqueGivers = new Set(kudos.map((k) => k.fromUserId)).size;
 
-  const TYPE_TONE: Record<KudosType, string> = {
-    Teamwork: "bg-primary",
-    Innovation: "bg-info",
-    "Above & Beyond": "bg-warning",
-    "Customer Focus": "bg-success",
-    Leadership: "bg-secondary",
-    Mentorship: "bg-destructive",
+  const BADGE_BAR_TONE: Record<string, string> = {
+    ABOVE_AND_BEYOND: "bg-warning",
+    GREAT_IDEA: "bg-info",
+    TEAM_PLAYER: "bg-primary",
+    GOAL_CRUSHER: "bg-success",
+    HELPING_HAND: "bg-secondary",
   };
-  const maxCount = Math.max(...typeCounts.map((t) => t.count), 1);
 
   const columns: Column<Recognition>[] = [
     {
       key: "fromUserId",
       header: "From",
       width: "minmax(160px, 1fr)",
-      sortValue: (r) => r.fromUserId ?? r.giver ?? "",
+      sortValue: (r) => r.giver ?? r.fromUserId ?? "",
       cell: (r) => {
-        const from = r.fromUserId ?? r.giver ?? "";
-        if (!from) return <span className="text-[12px] text-muted-foreground">—</span>;
+        const name = r.giver ?? r.giverEmployee ? `${r.giverEmployee!.firstName} ${r.giverEmployee!.lastName}` : r.fromUserId ?? "—";
+        const dept = r.giverEmployee?.department?.name;
         return (
           <div className="flex items-center gap-2">
-            <Avatar name={from} size="xs" />
+            <Avatar name={name} size="xs" />
             <div className="min-w-0">
-              <p className="truncate text-[13px] font-medium text-foreground">{from}</p>
-              <p className="truncate font-mono text-[11px] text-muted-foreground">{r.fromUserId ?? "—"}</p>
+              <p className="truncate text-[13px] font-medium text-foreground">{name}</p>
+              {dept && <p className="truncate text-[11px] text-muted-foreground">{dept}</p>}
             </div>
           </div>
         );
@@ -334,16 +260,16 @@ function FeedTab({ kudos, isLoading }: { kudos: Recognition[]; isLoading: boolea
       key: "toUserId",
       header: "To",
       width: "minmax(160px, 1fr)",
-      sortValue: (r) => r.toUserId ?? r.recipient ?? "",
+      sortValue: (r) => r.recipient ?? r.toUserId ?? "",
       cell: (r) => {
-        const to = r.toUserId ?? r.recipient ?? "";
-        if (!to) return <span className="text-[12px] text-muted-foreground">—</span>;
+        const name = r.recipient ?? r.recipientEmployee ? `${r.recipientEmployee!.firstName} ${r.recipientEmployee!.lastName}` : r.toUserId ?? "—";
+        const dept = r.recipientEmployee?.department?.name;
         return (
           <div className="flex items-center gap-2">
-            <Avatar name={to} size="xs" />
+            <Avatar name={name} size="xs" />
             <div className="min-w-0">
-              <p className="truncate text-[13px] font-medium text-foreground">{to}</p>
-              <p className="truncate font-mono text-[11px] text-muted-foreground">{r.toUserId ?? "—"}</p>
+              <p className="truncate text-[13px] font-medium text-foreground">{name}</p>
+              {dept && <p className="truncate text-[11px] text-muted-foreground">{dept}</p>}
             </div>
           </div>
         );
@@ -369,35 +295,34 @@ function FeedTab({ kudos, isLoading }: { kudos: Recognition[]; isLoading: boolea
       header: "Message",
       width: "minmax(220px, 1.6fr)",
       sortValue: (r) => r.message ?? "",
+      cell: (r) => <p className="line-clamp-2 text-[13px] text-foreground">{r.message ?? "—"}</p>,
+    },
+    {
+      key: "points",
+      header: "Pts",
+      width: "80px",
+      align: "right",
+      sortValue: (r) => r.points ?? 0,
       cell: (r) => (
-        <p className="line-clamp-2 text-[13px] text-foreground">{r.message ?? "—"}</p>
+        <span className="inline-flex items-center gap-1 text-[13px] font-semibold tabular-nums text-primary">
+          <Sparkles className="h-3 w-3" /> {r.points ?? 0}
+        </span>
       ),
     },
     {
       key: "isPublic",
       header: "Visibility",
-      width: "110px",
+      width: "100px",
       align: "center",
-      sortValue: (r) => (r.isPublic ?? true) ? 1 : 0,
-      cell: (r) => {
-        const pub = r.isPublic ?? true;
-        return (
-          <Badge variant={pub ? "success" : "secondary"} size="sm" dot>
-            {pub ? "Public" : "Private"}
-          </Badge>
-        );
-      },
+      sortValue: (r) => (r.isPublic ? 1 : 0),
+      cell: (r) => <Badge variant={r.isPublic ? "success" : "secondary"} size="sm" dot>{r.isPublic ? "Public" : "Private"}</Badge>,
     },
     {
       key: "date",
       header: "Date",
       width: "110px",
-      sortValue: (r) => r.date ?? "",
-      cell: (r) => (
-        <span className="text-[13px] tabular-nums text-muted-foreground">
-          {r.date ? fmtDate(r.date) : "—"}
-        </span>
-      ),
+      sortValue: (r) => r.date ?? r.createdAt ?? "",
+      cell: (r) => <span className="text-[13px] tabular-nums text-muted-foreground">{fmtDate(r.date ?? r.createdAt)}</span>,
     },
     {
       key: "actions",
@@ -406,12 +331,7 @@ function FeedTab({ kudos, isLoading }: { kudos: Recognition[]; isLoading: boolea
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
-          <EntityRowActions
-            entity="recognition"
-            id={r.id}
-            name={`kudos to ${r.toUserId ?? r.recipient ?? ""}`}
-            editActionId="create-kudos"
-          />
+          <EntityRowActions entity="recognition" id={r.id} name={`kudos to ${r.recipient ?? r.toUserId ?? ""}`} editActionId="create-kudos" />
         </div>
       ),
     },
@@ -445,7 +365,7 @@ function FeedTab({ kudos, isLoading }: { kudos: Recognition[]; isLoading: boolea
           data={kudos}
           getRowId={(r) => r.id}
           searchKeys={["fromUserId", "giver", "toUserId", "recipient", "badge", "message"]}
-          searchPlaceholder="Search kudos by giver, recipient, badge…"
+          searchPlaceholder="Search kudos…"
           pageSize={10}
           defaultSort={{ key: "date", dir: "desc" }}
         />
@@ -459,57 +379,59 @@ function FeedTab({ kudos, isLoading }: { kudos: Recognition[]; isLoading: boolea
           </CardHeader>
           <CardContent className="space-y-3">
             <Stat label="Kudos sent" value={String(kudos.length)} icon={Heart} />
-            <Stat label="Avg per employee" value={(kudos.length / Math.max(1, new Set(kudos.map((k) => k.fromUserId ?? k.giver)).size)).toFixed(1)} icon={Users} />
-            <Stat label="Top type" value={topType?.type ?? "—"} icon={Users} />
+            <Stat label="Unique givers" value={String(uniqueGivers)} icon={Users} />
+            <Stat label="Top badge" value={badgeCounts[0] ? BADGE_LABEL[badgeCounts[0].badge] ?? badgeCounts[0].badge : "—"} icon={Star} />
             <Stat label="Pts awarded" value={totalPoints.toLocaleString()} icon={Sparkles} />
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-[15px]">Top receivers</CardTitle>
-            <CardDescription>This month</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {LEADERBOARD.slice(0, 5).map((p) => (
-              <div key={p.rank} className="flex items-center gap-3">
-                <span className={cn(
-                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ring-1",
-                  RANK_TONE[p.rank] ?? "bg-muted text-muted-foreground ring-border",
-                )}>
-                  {p.rank}
-                </span>
-                <Avatar name={p.name} size="xs" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium text-foreground">{p.name}</p>
-                  <p className="truncate text-[11px] text-muted-foreground">{p.dept}</p>
-                </div>
-                <span className="text-[12px] font-semibold tabular-nums text-foreground">{p.kudos}</span>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-[15px]">Kudos by type</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {typeCounts.length === 0 ? (
-              <p className="text-[12px] text-muted-foreground">No data yet.</p>
-            ) : (
-              typeCounts.map((t) => (
-                <div key={t.type} className="flex items-center gap-3 text-[12px]">
-                  <span className="w-28 text-muted-foreground">{t.type}</span>
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                    <div className={cn("h-full rounded-full", TYPE_TONE[t.type])} style={{ width: `${(t.count / maxCount) * 100}%` }} />
+        {leaderboard.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-[15px]">Top receivers (30d)</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {leaderboard.slice(0, 5).map((p) => (
+                <div key={p.rank} className="flex items-center gap-3">
+                  <span className={cn(
+                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ring-1",
+                    RANK_TONE[p.rank] ?? "bg-muted text-muted-foreground ring-border",
+                  )}>
+                    {p.rank}
+                  </span>
+                  <Avatar name={p.name} size="xs" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-medium text-foreground">{p.name}</p>
+                    <p className="truncate text-[11px] text-muted-foreground">{p.dept}</p>
                   </div>
-                  <span className="w-8 text-right font-semibold tabular-nums text-foreground">{t.count}</span>
+                  <span className="text-[12px] font-semibold tabular-nums text-foreground">{p.kudos}</span>
                 </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
+              ))}
+            </CardContent>
+          </Card>
+        )}
+
+        {badgeCounts.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-[15px]">Kudos by badge</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {badgeCounts.map((t) => (
+                <div key={t.badge} className="flex items-center gap-3 text-[12px]">
+                  <span className="w-28 truncate text-muted-foreground">{t.label}</span>
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                    <div
+                      className={cn("h-full rounded-full", BADGE_BAR_TONE[t.badge] ?? "bg-primary")}
+                      style={{ width: `${(t.count / maxBadgeCount) * 100}%` }}
+                    />
+                  </div>
+                  <span className="w-6 text-right font-semibold tabular-nums text-foreground">{t.count}</span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );
@@ -530,10 +452,16 @@ function Stat({ label, value, icon: Icon }: { label: string; value: string; icon
 }
 
 /* ------------------------------------------------------------------ */
-/*  Leaderboard                                                        */
+/*  Leaderboard tab                                                    */
 /* ------------------------------------------------------------------ */
 
 function LeaderboardTab() {
+  const { data: leaderboard = [], isLoading: lbLoading } = useRecognitionLeaderboard(90);
+  const { data: deptData = [], isLoading: deptLoading } = useDeptLeaderboard();
+
+  const maxDeptCount = Math.max(...deptData.map((d) => d.count), 1);
+  const top = leaderboard[0];
+
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <Card className="lg:col-span-2">
@@ -542,71 +470,78 @@ function LeaderboardTab() {
             <CardTitle>Leaderboard</CardTitle>
             <CardDescription>Ranked by kudos received · last 90 days</CardDescription>
           </div>
-          <Badge variant="secondary">8 contributors</Badge>
+          {leaderboard.length > 0 && <Badge variant="secondary">{leaderboard.length} contributors</Badge>}
         </CardHeader>
         <CardContent className="space-y-2">
-          {LEADERBOARD.map((p) => (
-            <div
-              key={p.rank}
-              className={cn(
-                "flex items-center gap-3 rounded-xl border p-3 transition-colors hover:bg-muted/40",
-                p.rank <= 3 ? "border-warning/30 bg-warning/5" : "border-border",
-              )}
-            >
-              <span className={cn(
-                "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ring-1",
-                RANK_TONE[p.rank] ?? "bg-muted text-muted-foreground ring-border",
-              )}>
-                {p.rank === 1 ? <Crown className="h-4 w-4" /> : p.rank}
-              </span>
-              <Avatar name={p.name} size="sm" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-medium text-foreground">{p.name}</p>
-                <p className="truncate text-[11px] text-muted-foreground">{p.dept}</p>
-              </div>
-              <div className="flex items-center gap-4 text-[13px]">
-                <div className="text-center">
-                  <p className="text-[11px] text-muted-foreground">Kudos</p>
-                  <p className="font-semibold tabular-nums text-foreground">{p.kudos}</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-[11px] text-muted-foreground">Badges</p>
-                  <p className="font-semibold tabular-nums text-foreground">{p.badges}</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-[11px] text-muted-foreground">Points</p>
-                  <p className="font-semibold tabular-nums text-primary">{p.points.toLocaleString()}</p>
-                </div>
-              </div>
+          {lbLoading ? (
+            <div className="flex items-center justify-center py-10">
+              <span className="h-7 w-7 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
             </div>
-          ))}
+          ) : leaderboard.length === 0 ? (
+            <EmptyState icon={Trophy} title="No data yet" description="Leaderboard will populate once kudos are given." />
+          ) : (
+            leaderboard.map((p) => (
+              <div
+                key={p.rank}
+                className={cn(
+                  "flex items-center gap-3 rounded-xl border p-3 transition-colors hover:bg-muted/40",
+                  p.rank <= 3 ? "border-warning/30 bg-warning/5" : "border-border",
+                )}
+              >
+                <span className={cn(
+                  "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ring-1",
+                  RANK_TONE[p.rank] ?? "bg-muted text-muted-foreground ring-border",
+                )}>
+                  {p.rank === 1 ? <Crown className="h-4 w-4" /> : p.rank}
+                </span>
+                <Avatar name={p.name} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-medium text-foreground">{p.name}</p>
+                  <p className="truncate text-[11px] text-muted-foreground">{p.dept}</p>
+                </div>
+                <div className="flex items-center gap-4 text-[13px]">
+                  <div className="text-center">
+                    <p className="text-[11px] text-muted-foreground">Kudos</p>
+                    <p className="font-semibold tabular-nums text-foreground">{p.kudos}</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-[11px] text-muted-foreground">Badges</p>
+                    <p className="font-semibold tabular-nums text-foreground">{p.badges}</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-[11px] text-muted-foreground">Points</p>
+                    <p className="font-semibold tabular-nums text-primary">{p.points.toLocaleString()}</p>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
         </CardContent>
       </Card>
 
       <div className="space-y-4">
-        <Card className="border-warning/30 bg-gradient-to-br from-warning/10 via-card to-card">
-          <CardHeader className="flex-row items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-md">
-              <Crown className="h-5 w-5" />
-            </div>
-            <div>
-              <CardTitle className="text-[15px]">#1 this quarter</CardTitle>
-              <CardDescription>Top contributor</CardDescription>
-            </div>
-          </CardHeader>
-          <CardContent className="pt-0">
-            <div className="flex items-center gap-3 rounded-xl border border-warning/30 bg-card p-3">
-              <Avatar name="Sarah Chen" size="md" />
-              <div>
-                <p className="text-[14px] font-semibold text-foreground">Sarah Chen</p>
-                <p className="text-[12px] text-muted-foreground">Engineering · 42 kudos · 8 badges</p>
+        {top && (
+          <Card className="border-warning/30 bg-gradient-to-br from-warning/10 via-card to-card">
+            <CardHeader className="flex-row items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-md">
+                <Crown className="h-5 w-5" />
               </div>
-            </div>
-            <Button variant="subtle" size="sm" className="mt-3 w-full gap-1.5" onClick={() => toast.success("Opening Sarah Chen's profile")}>
-              View profile <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-          </CardContent>
-        </Card>
+              <div>
+                <CardTitle className="text-[15px]">#1 this quarter</CardTitle>
+                <CardDescription>Top contributor</CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-0">
+              <div className="flex items-center gap-3 rounded-xl border border-warning/30 bg-card p-3">
+                <Avatar name={top.name} size="md" />
+                <div>
+                  <p className="text-[14px] font-semibold text-foreground">{top.name}</p>
+                  <p className="text-[12px] text-muted-foreground">{top.dept} · {top.kudos} kudos · {top.badges} badges</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         <Card>
           <CardHeader>
@@ -614,22 +549,23 @@ function LeaderboardTab() {
             <CardDescription>Kudos received this month</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
-            {[
-              { dept: "Engineering", count: 78, tone: "bg-primary" },
-              { dept: "Sales", count: 42, tone: "bg-success" },
-              { dept: "Design", count: 26, tone: "bg-warning" },
-              { dept: "People", count: 18, tone: "bg-info" },
-              { dept: "Operations", count: 12, tone: "bg-destructive" },
-              { dept: "Finance", count: 8, tone: "bg-secondary" },
-            ].map((d) => (
-              <div key={d.dept} className="flex items-center gap-3 text-[12px]">
-                <span className="w-24 text-muted-foreground">{d.dept}</span>
-                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                  <div className={cn("h-full rounded-full", d.tone)} style={{ width: `${(d.count / 78) * 100}%` }} />
-                </div>
-                <span className="w-8 text-right font-semibold tabular-nums text-foreground">{d.count}</span>
+            {deptLoading ? (
+              <div className="flex items-center justify-center py-6">
+                <span className="h-5 w-5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
               </div>
-            ))}
+            ) : deptData.length === 0 ? (
+              <p className="text-[12px] text-muted-foreground">No department data yet.</p>
+            ) : (
+              deptData.map((d, i) => (
+                <div key={d.name} className="flex items-center gap-3 text-[12px]">
+                  <span className="w-24 truncate text-muted-foreground">{d.name}</span>
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                    <div className={cn("h-full rounded-full", DEPT_TONES[i % DEPT_TONES.length])} style={{ width: `${(d.count / maxDeptCount) * 100}%` }} />
+                  </div>
+                  <span className="w-8 text-right font-semibold tabular-nums text-foreground">{d.count}</span>
+                </div>
+              ))
+            )}
           </CardContent>
         </Card>
       </div>
@@ -638,36 +574,76 @@ function LeaderboardTab() {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Awards grid                                                        */
+/*  Awards tab                                                         */
 /* ------------------------------------------------------------------ */
 
 function AwardsTab() {
+  const { items: awards, isLoading, remove } = useAwards();
+  const nominate = useNominateAward();
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+      </div>
+    );
+  }
+
+  if (awards.length === 0) {
+    return (
+      <EmptyState
+        icon={Medal}
+        title="No awards yet"
+        description="Create your first award program to start recognizing outstanding contributions."
+        primaryLabel="Create award"
+        primaryAction={() => toast.info("Award creation form — coming soon")}
+      />
+    );
+  }
+
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {AWARDS.map((a) => {
-        const t = AWARD_TONE[a.tone];
-        const Icon = a.icon;
+      {awards.map((a) => {
+        const tone = a.tone && AWARD_TONE[a.tone] ? a.tone : "primary";
+        const t = AWARD_TONE[tone]!;
+        const Icon = (a.iconName && AWARD_ICON[a.iconName]) ? AWARD_ICON[a.iconName]! : Award;
         return (
           <Card key={a.id} interactive>
             <CardHeader className="flex-row items-start justify-between gap-2">
               <div className={cn("flex h-12 w-12 items-center justify-center rounded-xl ring-1", t.bg, t.text, t.ring)}>
                 <Icon className="h-6 w-6" />
               </div>
-              <Badge variant="secondary" size="sm">{a.recipients} recipients</Badge>
+              <Badge variant="secondary" size="sm">{a.recipients ?? 0} recipients</Badge>
             </CardHeader>
             <CardContent className="space-y-2">
               <div>
                 <CardTitle className="text-[15px]">{a.name}</CardTitle>
                 <CardDescription className="mt-0.5 text-[12px]">{a.description}</CardDescription>
               </div>
-              <div className="rounded-lg border border-border bg-muted/30 p-2.5">
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Criteria</p>
-                <p className="mt-0.5 text-[12px] text-foreground">{a.criteria}</p>
-              </div>
+              {a.criteria && (
+                <div className="rounded-lg border border-border bg-muted/30 p-2.5">
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Criteria</p>
+                  <p className="mt-0.5 text-[12px] text-foreground">{a.criteria}</p>
+                </div>
+              )}
             </CardContent>
             <CardFooter className="gap-2 border-t border-border/60">
-              <Button variant="outline" size="sm" className="flex-1 text-[13px]" onClick={() => toast.success(`Viewing ${a.name} recipients`)}>Recipients</Button>
-              <Button variant="subtle" size="sm" className="flex-1 text-[13px]" onClick={() => toast.success(`Nominating for ${a.name}`)}>Nominate</Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1 text-[13px]"
+                onClick={() => toast.info(`Viewing ${a.name} nominations`)}
+              >
+                Recipients
+              </Button>
+              <Button
+                variant="subtle"
+                size="sm"
+                className="flex-1 text-[13px]"
+                onClick={() => toast.info("Nomination form — coming soon")}
+              >
+                Nominate
+              </Button>
             </CardFooter>
           </Card>
         );
@@ -677,23 +653,26 @@ function AwardsTab() {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Rewards DataTable                                                  */
+/*  Rewards tab                                                        */
 /* ------------------------------------------------------------------ */
 
 function RewardsTab() {
-  const columns: Column<RewardRow>[] = [
+  const { items: redemptions, isLoading } = useRewardRedemptions();
+  const updateRedemption = useUpdateRedemption();
+
+  const columns: Column<RewardRedemption>[] = [
     {
       key: "employee",
       header: "Employee",
       sticky: true,
       width: "minmax(200px, 1.4fr)",
-      sortValue: (r) => r.employee,
+      sortValue: (r) => r.employee ?? "",
       cell: (r) => (
         <div className="flex items-center gap-3">
-          <Avatar name={r.employee} size="sm" />
+          <Avatar name={r.employee ?? "—"} size="sm" />
           <div className="min-w-0">
-            <p className="truncate text-[13px] font-medium text-foreground">{r.employee}</p>
-            <p className="truncate text-[11px] text-muted-foreground">{r.department}</p>
+            <p className="truncate text-[13px] font-medium text-foreground">{r.employee ?? "—"}</p>
+            <p className="truncate text-[11px] text-muted-foreground">{r.department ?? "—"}</p>
           </div>
         </div>
       ),
@@ -702,13 +681,13 @@ function RewardsTab() {
       key: "reward",
       header: "Reward",
       width: "minmax(200px, 1fr)",
-      sortValue: (r) => r.reward,
+      sortValue: (r) => r.reward ?? "",
       cell: (r) => (
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-success/10 text-success ring-1 ring-success/15">
             <Gift className="h-4 w-4" />
           </div>
-          <span className="text-[13px] text-foreground">{r.reward}</span>
+          <span className="text-[13px] text-foreground">{r.reward ?? r.rewardItem?.name ?? "—"}</span>
         </div>
       ),
     },
@@ -717,10 +696,10 @@ function RewardsTab() {
       header: "Points",
       width: "110px",
       align: "right",
-      sortValue: (r) => r.points,
+      sortValue: (r) => r.points ?? r.pointsSpent ?? 0,
       cell: (r) => (
         <span className="inline-flex items-center gap-1 text-[13px] font-semibold tabular-nums text-primary">
-          <Sparkles className="h-3 w-3" /> {r.points.toLocaleString()}
+          <Sparkles className="h-3 w-3" /> {(r.points ?? r.pointsSpent ?? 0).toLocaleString()}
         </span>
       ),
     },
@@ -728,15 +707,19 @@ function RewardsTab() {
       key: "date",
       header: "Date",
       width: "130px",
-      sortValue: (r) => r.date,
-      cell: (r) => <span className="text-[13px] tabular-nums text-muted-foreground">{r.date}</span>,
+      sortValue: (r) => r.date ?? r.createdAt ?? "",
+      cell: (r) => <span className="text-[13px] tabular-nums text-muted-foreground">{fmtDate(r.date ?? r.createdAt)}</span>,
     },
     {
       key: "status",
       header: "Status",
       width: "120px",
       sortValue: (r) => r.status,
-      cell: (r) => <Badge variant={REWARD_STATUS_VARIANT[r.status]} dot>{r.status}</Badge>,
+      cell: (r) => (
+        <Badge variant={REWARD_STATUS_VARIANT[r.status] ?? "secondary"} dot>
+          {r.status.charAt(0) + r.status.slice(1).toLowerCase()}
+        </Badge>
+      ),
     },
     {
       key: "actions",
@@ -745,23 +728,54 @@ function RewardsTab() {
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end">
-          <RowActions items={RowActionPresets.generic(r.employee)} />
+          <RowActions items={[
+            { label: "Approve", onClick: () => updateRedemption.mutate({ id: r.id, status: "APPROVED" }, { onSuccess: () => toast.success("Approved") }) },
+            { label: "Mark Redeemed", onClick: () => updateRedemption.mutate({ id: r.id, status: "REDEEMED" }, { onSuccess: () => toast.success("Marked as redeemed") }) },
+            { label: "Reject", onClick: () => updateRedemption.mutate({ id: r.id, status: "REJECTED" }, { onSuccess: () => toast.error("Rejected") }), tone: "destructive" },
+          ]} />
         </div>
       ),
     },
   ];
 
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+      </div>
+    );
+  }
+
+  if (redemptions.length === 0) {
+    return (
+      <EmptyState
+        icon={Gift}
+        title="No reward redemptions yet"
+        description="When employees redeem their points for rewards, they'll appear here."
+        primaryLabel="Add reward item"
+        primaryAction={() => toast.info("Reward catalog — coming soon")}
+      />
+    );
+  }
+
   return (
     <DataTable
       columns={columns}
-      data={REWARDS}
+      data={redemptions}
       getRowId={(r) => r.id}
       searchKeys={["employee", "reward", "status"]}
       searchPlaceholder="Search rewards..."
       defaultSort={{ key: "date", dir: "desc" }}
       pageSize={10}
       bulkActions={[
-        { label: "Approve", icon: ThumbsUp, onClick: (sel) => toast.success(`${sel.length} rewards approved`) },
+        {
+          label: "Approve",
+          icon: ThumbsUp,
+          onClick: (sel) => {
+            sel.forEach((r) => updateRedemption.mutate({ id: r.id, status: "APPROVED" }));
+            toast.success(`${sel.length} rewards approved`);
+          },
+        },
         { label: "Export", icon: Download, onClick: () => quickExport("rewards") },
       ]}
     />

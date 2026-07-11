@@ -14,6 +14,7 @@ export interface ScheduleRow {
   color: string;
   recurrence: string;
   assignedCount: number;
+  publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -30,6 +31,7 @@ function toRow(s: ScheduleWithCount): ScheduleRow {
     color: s.color,
     recurrence: s.recurrence,
     assignedCount: s._count.assignments,
+    publishedAt: s.publishedAt?.toISOString() ?? null,
     createdAt: s.createdAt.toISOString(),
     updatedAt: s.updatedAt.toISOString(),
     deletedAt: s.deletedAt?.toISOString() ?? null,
@@ -112,6 +114,15 @@ export class ScheduleService {
       return res.count;
     }
     const res = await db.schedule.updateMany({ where: { id: { in: ids }, workspaceId, deletedAt: null }, data: { deletedAt: new Date() } });
+    return res.count;
+  }
+
+  /** Stamps publishedAt on every staffed shift so employees see it went live — the "Publish" header action. */
+  async publishAll(workspaceId: string, db: PrismaClient): Promise<number> {
+    const res = await db.schedule.updateMany({
+      where: { workspaceId, deletedAt: null, assignments: { some: {} } },
+      data: { publishedAt: new Date() },
+    });
     return res.count;
   }
 }

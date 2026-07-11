@@ -1457,7 +1457,41 @@ export type Schedule = BaseEntity & {
   color: string;
   recurrence: string;
   assignedCount: number;
+  publishedAt?: string | null;
 };
+
+export type ShiftTemplateSlot = {
+  name: string;
+  startTime: string;
+  endTime: string;
+  headcount: number;
+};
+
+export type ShiftTemplate = BaseEntity & {
+  name: string;
+  description?: string | null;
+  icon: string;
+  tone: "primary" | "success" | "warning" | "info" | "destructive" | "emerald";
+  cycleWeeks: number;
+  slots: ShiftTemplateSlot[];
+  shiftsCount: number;
+  employeesCount: number;
+  isActive: boolean;
+};
+
+export type Roster = BaseEntity & {
+  name: string;
+  departmentId?: string | null;
+  departmentName?: string | null;
+  employeeIds: string[];
+  scheduleIds: string[];
+  employeeCount: number;
+  shiftCount: number;
+  coveragePct: number;
+  isActive: boolean;
+  lastAppliedAt?: string | null;
+};
+
 export type SuccessionPlan = BaseEntity & { [key: string]: any };
 
 export type AssetCategory = string;

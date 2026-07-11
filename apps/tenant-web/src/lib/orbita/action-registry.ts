@@ -828,6 +828,37 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     onSubmit: () => `Update posted to your channel.`,
   },
 
+  "create-award": {
+    id: "create-award",
+    title: "Create Award",
+    description: "Define a new recognition award program.",
+    icon: Medal,
+    iconTone: "warning",
+    submitLabel: "Create award",
+    fields: [
+      { name: "name", label: "Award name", type: "text", placeholder: "e.g. Innovator of the Quarter", required: true },
+      { name: "description", label: "Description", type: "textarea", placeholder: "What this award recognizes...", required: true, colSpan: 2 },
+      { name: "criteria", label: "Criteria", type: "textarea", placeholder: "How are recipients selected?", colSpan: 2 },
+      { name: "iconName", label: "Icon", type: "select", options: [
+        { label: "Crown", value: "Crown" },
+        { label: "Zap", value: "Zap" },
+        { label: "Star", value: "Star" },
+        { label: "Trophy", value: "Trophy" },
+        { label: "Heart", value: "Heart" },
+        { label: "Users", value: "Users" },
+        { label: "Smile", value: "Smile" },
+      ], default: "Trophy" },
+      { name: "tone", label: "Color", type: "select", options: [
+        { label: "Primary (blue)", value: "primary" },
+        { label: "Success (green)", value: "success" },
+        { label: "Warning (amber)", value: "warning" },
+        { label: "Info (cyan)", value: "info" },
+        { label: "Destructive (red)", value: "destructive" },
+      ], default: "primary" },
+    ],
+    onSubmit: (v) => `Award "${v.name}" created!`,
+  },
+
   "create-kudos": {
     id: "create-kudos",
     title: "Give Kudos",

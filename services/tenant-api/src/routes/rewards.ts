@@ -22,14 +22,14 @@ router.use(authenticateToken);
 
 // ── Reward Items (catalog) ────────────────────────────────────────────────────
 
-// GET /api/rewards/items — list reward catalog
+// GET /api/rewards/items
 router.get(
   '/items',
   requirePermission('recognition:view'),
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const items = await db.rewardItem.findMany({
+      const items = await (db as any).rewardItem.findMany({
         where: { workspaceId: req.user!.workspaceId, deletedAt: null, isActive: true },
         orderBy: { pointsCost: 'asc' },
       });
@@ -41,7 +41,7 @@ router.get(
   },
 );
 
-// POST /api/rewards/items — create reward item (HR/Admin)
+// POST /api/rewards/items
 router.post(
   '/items',
   requirePermission('recognition:create'),
@@ -53,11 +53,11 @@ router.post(
     try {
       const { name, description, pointsCost } = req.body;
       const db = getDb(req);
-      const item = await db.rewardItem.create({
+      const item = await (db as any).rewardItem.create({
         data: {
           workspaceId: req.user!.workspaceId,
-          name: name.trim(),
-          description: description?.trim() ?? null,
+          name: String(name).trim(),
+          description: description ? String(description).trim() : null,
           pointsCost: Number(pointsCost),
         },
       });
@@ -69,7 +69,7 @@ router.post(
   },
 );
 
-// PUT /api/rewards/items/:id — update reward item
+// PUT /api/rewards/items/:id
 router.put(
   '/items/:id',
   requirePermission('recognition:edit'),
@@ -82,19 +82,20 @@ router.put(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const existing = await db.rewardItem.findFirst({
-        where: { id: req.params['id']!, workspaceId: req.user!.workspaceId, deletedAt: null },
+      const id = String(req.params['id']);
+      const existing = await (db as any).rewardItem.findFirst({
+        where: { id, workspaceId: req.user!.workspaceId, deletedAt: null },
       });
       if (!existing) {
         res.status(404).json(errorResponse('Reward item not found'));
         return;
       }
       const { name, description, pointsCost, isActive } = req.body;
-      const item = await db.rewardItem.update({
+      const item = await (db as any).rewardItem.update({
         where: { id: existing.id },
         data: {
-          ...(name !== undefined && { name: name.trim() }),
-          ...(description !== undefined && { description: description?.trim() ?? null }),
+          ...(name !== undefined && { name: String(name).trim() }),
+          ...(description !== undefined && { description: description ? String(description).trim() : null }),
           ...(pointsCost !== undefined && { pointsCost: Number(pointsCost) }),
           ...(isActive !== undefined && { isActive }),
         },
@@ -107,7 +108,7 @@ router.put(
   },
 );
 
-// DELETE /api/rewards/items/:id — soft delete
+// DELETE /api/rewards/items/:id
 router.delete(
   '/items/:id',
   requirePermission('recognition:delete'),
@@ -116,14 +117,15 @@ router.delete(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const existing = await db.rewardItem.findFirst({
-        where: { id: req.params['id']!, workspaceId: req.user!.workspaceId, deletedAt: null },
+      const id = String(req.params['id']);
+      const existing = await (db as any).rewardItem.findFirst({
+        where: { id, workspaceId: req.user!.workspaceId, deletedAt: null },
       });
       if (!existing) {
         res.status(404).json(errorResponse('Reward item not found'));
         return;
       }
-      await db.rewardItem.update({ where: { id: existing.id }, data: { deletedAt: new Date() } });
+      await (db as any).rewardItem.update({ where: { id: existing.id }, data: { deletedAt: new Date() } });
       res.json(successResponse(null, 'Reward item deleted'));
     } catch (err) {
       logApiError(req, 'rewards.DELETE_item', err);
@@ -134,19 +136,20 @@ router.delete(
 
 // ── Reward Redemptions ────────────────────────────────────────────────────────
 
-// GET /api/rewards/redemptions — list (HR sees all, employee sees own)
+// GET /api/rewards/redemptions
 router.get(
   '/redemptions',
   requirePermission('recognition:view'),
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
+      const workspaceId = req.user!.workspaceId;
       const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'recognition:edit');
       const employeeId = req.user!.employeeId;
 
-      const redemptions = await db.rewardRedemption.findMany({
+      const redemptions = await (db as any).rewardRedemption.findMany({
         where: {
-          workspaceId: req.user!.workspaceId,
+          workspaceId,
           ...(isHr ? {} : { employeeId: employeeId ?? undefined }),
         },
         orderBy: { createdAt: 'desc' },
@@ -158,15 +161,21 @@ router.get(
         },
       });
 
-      const result = redemptions.map((r) => ({
+      const result = redemptions.map((r: any) => ({
         id: r.id,
+        workspaceId: r.workspaceId,
+        employeeId: r.employeeId,
+        rewardItemId: r.rewardItemId,
         employee: r.employee ? `${r.employee.firstName} ${r.employee.lastName}` : '—',
         employeeData: r.employee,
         department: r.employee?.department?.name ?? '—',
-        reward: r.rewardItem.name,
+        reward: r.rewardItem?.name ?? '—',
         rewardItem: r.rewardItem,
         points: r.pointsSpent,
-        date: r.createdAt.toISOString(),
+        pointsSpent: r.pointsSpent,
+        date: r.createdAt?.toISOString(),
+        createdAt: r.createdAt?.toISOString(),
+        updatedAt: r.updatedAt?.toISOString(),
         status: r.status,
         note: r.note,
         processedAt: r.processedAt?.toISOString() ?? null,
@@ -191,27 +200,27 @@ router.post(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
+      const workspaceId = req.user!.workspaceId;
       const employeeId = req.user!.employeeId;
       if (!employeeId) {
         res.status(400).json(errorResponse('You must have an employee profile to redeem rewards'));
         return;
       }
 
-      const item = await db.rewardItem.findFirst({
-        where: { id: req.body.rewardItemId, workspaceId: req.user!.workspaceId, deletedAt: null, isActive: true },
+      const item = await (db as any).rewardItem.findFirst({
+        where: { id: req.body.rewardItemId, workspaceId, deletedAt: null, isActive: true },
       });
       if (!item) {
         res.status(404).json(errorResponse('Reward item not found'));
         return;
       }
 
-      // Compute available points (received - spent)
       const [earnedAgg, spentAgg] = await Promise.all([
-        db.recognition.aggregate({
+        (db as any).recognition.aggregate({
           where: { recipientEmployeeId: employeeId, deletedAt: null },
           _sum: { points: true },
         }),
-        db.rewardRedemption.aggregate({
+        (db as any).rewardRedemption.aggregate({
           where: { employeeId, status: { in: ['PENDING', 'APPROVED', 'REDEEMED'] } },
           _sum: { pointsSpent: true },
         }),
@@ -223,13 +232,13 @@ router.post(
         return;
       }
 
-      const redemption = await db.rewardRedemption.create({
+      const redemption = await (db as any).rewardRedemption.create({
         data: {
-          workspaceId: req.user!.workspaceId,
+          workspaceId,
           employeeId,
           rewardItemId: item.id,
           pointsSpent: item.pointsCost,
-          note: req.body.note?.trim() ?? null,
+          note: req.body.note ? String(req.body.note).trim() : null,
         },
         include: {
           employee: { select: employeeSelect },
@@ -245,7 +254,7 @@ router.post(
   },
 );
 
-// PATCH /api/rewards/redemptions/:id — approve, reject, or mark redeemed (HR/Admin)
+// PATCH /api/rewards/redemptions/:id — approve, reject, or mark redeemed
 router.patch(
   '/redemptions/:id',
   requirePermission('recognition:approve'),
@@ -256,19 +265,20 @@ router.patch(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
+      const id = String(req.params['id']);
       const processorEmployeeId = req.user!.employeeId;
-      const existing = await db.rewardRedemption.findFirst({
-        where: { id: req.params['id']!, workspaceId: req.user!.workspaceId },
+      const existing = await (db as any).rewardRedemption.findFirst({
+        where: { id, workspaceId: req.user!.workspaceId },
       });
       if (!existing) {
         res.status(404).json(errorResponse('Redemption not found'));
         return;
       }
-      const updated = await db.rewardRedemption.update({
+      const updated = await (db as any).rewardRedemption.update({
         where: { id: existing.id },
         data: {
           status: req.body.status,
-          ...(req.body.note !== undefined && { note: req.body.note?.trim() ?? null }),
+          ...(req.body.note !== undefined && { note: req.body.note ? String(req.body.note).trim() : null }),
           processedAt: new Date(),
           ...(processorEmployeeId && { processedById: processorEmployeeId }),
         },
@@ -299,11 +309,11 @@ router.get(
       }
 
       const [earnedAgg, spentAgg] = await Promise.all([
-        db.recognition.aggregate({
+        (db as any).recognition.aggregate({
           where: { recipientEmployeeId: employeeId, deletedAt: null },
           _sum: { points: true },
         }),
-        db.rewardRedemption.aggregate({
+        (db as any).rewardRedemption.aggregate({
           where: { employeeId, status: { in: ['PENDING', 'APPROVED', 'REDEEMED'] } },
           _sum: { pointsSpent: true },
         }),

@@ -82,6 +82,17 @@ export class ScheduleController {
     }
   }
 
+  // POST /api/schedules/publish
+  async publish(req: Request, res: Response): Promise<void> {
+    try {
+      const count = await scheduleService.publishAll(req.user!.workspaceId!, getDb(req));
+      res.json({ success: true, message: `Published ${count} shift(s)`, data: { count } });
+    } catch (error) {
+      logApiError(req, 'schedules.publish', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to publish shifts')));
+    }
+  }
+
   // POST /api/schedules/bulk
   async bulk(req: Request, res: Response): Promise<void> {
     try {

@@ -530,6 +530,8 @@ model Workspace {
   leaveBalances                 LeaveBalance[]
   overtimes                     Overtime[]
   schedules                     Schedule[]
+  shiftTemplates                ShiftTemplate[]
+  rosters                       Roster[]
   biometricDevices              BiometricDevice[]
   payrollRuns                   PayrollRun[]
   expenses                      Expense[]
@@ -917,6 +919,7 @@ model Department {
   jobs              Job[]
   assignmentHistory EmployeeAssignment[]
   successionPlans   SuccessionPlan[]
+  rosters           Roster[]
 
   @@unique([workspaceId, name])
   @@index([workspaceId])
@@ -1400,6 +1403,7 @@ model Schedule {
   endTime     String
   color       String    @default("blue")
   recurrence  String    @default("weekdays")
+  publishedAt DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
@@ -1425,6 +1429,53 @@ model ScheduleAssignment {
 
   @@unique([scheduleId, employeeId, startDate])
   @@index([employeeId])
+}
+
+/// Reusable shift-pattern template (e.g. "Rotating 3-Shift"). `slots` holds the
+/// bundled shift definitions — [{ name, startTime, endTime, headcount }] — that
+/// "Use template" turns into real Schedule rows on demand.
+model ShiftTemplate {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  description String?
+  icon        String    @default("Sun")
+  tone        String    @default("primary")
+  cycleWeeks  Int       @default(1)
+  slots       Json      @default("[]")
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
+}
+
+/// Named group of employees applied to a set of Schedules in one action
+/// ("Apply roster" bulk-creates ScheduleAssignment rows). Coverage is computed
+/// on read from live ScheduleAssignment data, not stored.
+model Roster {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  name          String
+  departmentId  String?
+  employeeIds   String[]  @default([])
+  scheduleIds   String[]  @default([])
+  isActive      Boolean   @default(true)
+  lastAppliedAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  workspace  Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
+  @@index([departmentId])
 }
 
 model BiometricDevice {

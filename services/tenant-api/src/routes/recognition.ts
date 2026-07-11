@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { body, param, query } from 'express-validator';
-import { authenticateToken, requirePermission, requireAnyPermission } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import { hasPermission } from '../utils/hasPermission';
 import { getDb } from '../utils/getDb';
@@ -12,9 +12,7 @@ import { NotificationService } from '../services/notificationService';
 const router = Router();
 const notificationService = new NotificationService();
 
-const VALID_BADGES = [
-  'ABOVE_AND_BEYOND', 'GREAT_IDEA', 'TEAM_PLAYER', 'GOAL_CRUSHER', 'HELPING_HAND',
-];
+const VALID_BADGES = ['ABOVE_AND_BEYOND', 'GREAT_IDEA', 'TEAM_PLAYER', 'GOAL_CRUSHER', 'HELPING_HAND'];
 
 const BADGE_LABEL: Record<string, string> = {
   ABOVE_AND_BEYOND: 'Above & Beyond',
@@ -30,7 +28,6 @@ const employeeSelect = {
   lastName: true,
   avatarUrl: true,
   department: { select: { name: true } },
-  position: { select: { title: true } },
 };
 
 function transformRow(row: any) {
@@ -54,7 +51,7 @@ function transformRow(row: any) {
 
 router.use(authenticateToken);
 
-// GET /api/recognition — public feed (all authenticated users)
+// GET /api/recognition — public feed
 router.get(
   '/',
   requirePermission('recognition:view'),
@@ -66,9 +63,9 @@ router.get(
       const db = getDb(req);
       const limit = Math.min(parseInt(String(req.query['limit'] ?? '50'), 10) || 50, 100);
       const cursor = req.query['cursor'] ? String(req.query['cursor']) : undefined;
-      const showPrivate = req.user!.isSuperAdmin || hasPermission(req.user!, 'recognition:view');
+      const showPrivate = req.user!.isSuperAdmin || hasPermission(req.user!, 'recognition:edit');
 
-      const rows = await db.recognition.findMany({
+      const rows = await (db as any).recognition.findMany({
         where: {
           deletedAt: null,
           ...(showPrivate ? {} : { isPublic: true }),
@@ -84,9 +81,8 @@ router.get(
 
       const hasMore = rows.length > limit;
       const data = hasMore ? rows.slice(0, limit) : rows;
-      const nextCursor = hasMore ? data[data.length - 1]!.id : null;
 
-      res.json(successResponse({ items: data.map(transformRow), nextCursor }, 'Recognition feed'));
+      res.json(successResponse(data.map(transformRow), 'Recognition feed'));
     } catch (err) {
       logApiError(req, 'recognition.GET_feed', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
@@ -94,7 +90,7 @@ router.get(
   },
 );
 
-// GET /api/recognition/stats — aggregate stats for the current workspace
+// GET /api/recognition/stats — aggregate stats
 router.get(
   '/stats',
   requirePermission('recognition:view'),
@@ -106,17 +102,16 @@ router.get(
       const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
       const endOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
 
-      const [thisMonth, lastMonth, totalPoints] = await Promise.all([
-        db.recognition.count({ where: { deletedAt: null, createdAt: { gte: startOfMonth } } }),
-        db.recognition.count({ where: { deletedAt: null, createdAt: { gte: startOfLastMonth, lte: endOfLastMonth } } }),
-        db.recognition.aggregate({ where: { deletedAt: null, createdAt: { gte: startOfMonth } }, _sum: { points: true } }),
+      const [thisMonth, lastMonth, totalPointsAgg, givers, allEmployees] = await Promise.all([
+        (db as any).recognition.count({ where: { deletedAt: null, createdAt: { gte: startOfMonth } } }),
+        (db as any).recognition.count({ where: { deletedAt: null, createdAt: { gte: startOfLastMonth, lte: endOfLastMonth } } }),
+        (db as any).recognition.aggregate({ where: { deletedAt: null, createdAt: { gte: startOfMonth } }, _sum: { points: true } }),
+        (db as any).recognition.groupBy({
+          by: ['giverEmployeeId'],
+          where: { deletedAt: null, createdAt: { gte: startOfMonth } },
+        }),
+        (db as any).employee.count({ where: { status: 'ACTIVE', deletedAt: null } }),
       ]);
-
-      const allEmployees = await db.employee.count({ where: { status: 'ACTIVE', deletedAt: null } });
-      const givers = await db.recognition.groupBy({
-        by: ['giverEmployeeId'],
-        where: { deletedAt: null, createdAt: { gte: startOfMonth } },
-      });
 
       const participation = allEmployees > 0 ? Math.round((givers.length / allEmployees) * 100) : 0;
       const monthChange = lastMonth > 0 ? Math.round(((thisMonth - lastMonth) / lastMonth) * 100) : 0;
@@ -125,7 +120,7 @@ router.get(
         kudosThisMonth: thisMonth,
         kudosLastMonth: lastMonth,
         monthChange,
-        pointsThisMonth: totalPoints._sum.points ?? 0,
+        pointsThisMonth: totalPointsAgg._sum.points ?? 0,
         participationPct: participation,
         allEmployeesCount: allEmployees,
         activeGiversCount: givers.length,
@@ -137,7 +132,7 @@ router.get(
   },
 );
 
-// GET /api/recognition/leaderboard — top employees by kudos received (last 90 days)
+// GET /api/recognition/leaderboard — top employees by kudos received (last N days)
 router.get(
   '/leaderboard',
   requirePermission('recognition:view'),
@@ -147,7 +142,7 @@ router.get(
       const days = parseInt(String(req.query['days'] ?? '90'), 10) || 90;
       const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
-      const grouped = await db.recognition.groupBy({
+      const grouped = await (db as any).recognition.groupBy({
         by: ['recipientEmployeeId'],
         where: { deletedAt: null, createdAt: { gte: since } },
         _count: { id: true },
@@ -156,30 +151,32 @@ router.get(
         take: 20,
       });
 
-      const employeeIds = grouped.map((g) => g.recipientEmployeeId);
+      const employeeIds = grouped.map((g: any) => g.recipientEmployeeId);
       const [employees, badgeCounts] = await Promise.all([
-        db.employee.findMany({
+        (db as any).employee.findMany({
           where: { id: { in: employeeIds } },
-          select: { ...employeeSelect },
+          select: employeeSelect,
         }),
-        db.recognition.groupBy({
+        (db as any).recognition.groupBy({
           by: ['recipientEmployeeId', 'badge'],
           where: { deletedAt: null, createdAt: { gte: since }, recipientEmployeeId: { in: employeeIds } },
           _count: { id: true },
         }),
       ]);
 
-      const empMap = Object.fromEntries(employees.map((e) => [e.id, e]));
+      const empMap = Object.fromEntries(employees.map((e: any) => [e.id, e])) as Record<string, any>;
       const badgeMap: Record<string, Set<string>> = {};
-      for (const b of badgeCounts) {
+      for (const b of badgeCounts as any[]) {
         if (!badgeMap[b.recipientEmployeeId]) badgeMap[b.recipientEmployeeId] = new Set();
         badgeMap[b.recipientEmployeeId]!.add(b.badge);
       }
 
-      const leaderboard = grouped.map((g, idx) => ({
+      const leaderboard = (grouped as any[]).map((g: any, idx: number) => ({
         rank: idx + 1,
         employee: empMap[g.recipientEmployeeId] ?? null,
-        name: empMap[g.recipientEmployeeId] ? `${empMap[g.recipientEmployeeId]!.firstName} ${empMap[g.recipientEmployeeId]!.lastName}` : '—',
+        name: empMap[g.recipientEmployeeId]
+          ? `${empMap[g.recipientEmployeeId].firstName} ${empMap[g.recipientEmployeeId].lastName}`
+          : '—',
         dept: empMap[g.recipientEmployeeId]?.department?.name ?? '—',
         kudos: g._count.id,
         badges: badgeMap[g.recipientEmployeeId]?.size ?? 0,
@@ -203,13 +200,13 @@ router.get(
       const db = getDb(req);
       const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
-      const recipients = await db.recognition.findMany({
+      const recipients = await (db as any).recognition.findMany({
         where: { deletedAt: null, createdAt: { gte: since } },
         select: { recipient: { select: { department: { select: { id: true, name: true } } } } },
       });
 
       const deptCount: Record<string, { name: string; count: number }> = {};
-      for (const r of recipients) {
+      for (const r of recipients as any[]) {
         const dept = r.recipient?.department;
         if (!dept) continue;
         if (!deptCount[dept.id]) deptCount[dept.id] = { name: dept.name, count: 0 };
@@ -237,7 +234,7 @@ router.get(
         res.json(successResponse([], 'My recognitions'));
         return;
       }
-      const rows = await db.recognition.findMany({
+      const rows = await (db as any).recognition.findMany({
         where: { recipientEmployeeId: employeeId, deletedAt: null },
         orderBy: { createdAt: 'desc' },
         take: 50,
@@ -275,8 +272,9 @@ router.post(
       }
 
       const db = getDb(req);
-      const recipient = await db.employee.findFirst({
-        where: { id: toUserId, workspaceId: req.user!.workspaceId, deletedAt: null },
+      const workspaceId = req.user!.workspaceId;
+      const recipient = await (db as any).employee.findFirst({
+        where: { id: toUserId, workspaceId, deletedAt: null },
         select: { id: true, firstName: true, userId: true },
       });
       if (!recipient) {
@@ -284,9 +282,9 @@ router.post(
         return;
       }
 
-      const row = await db.recognition.create({
+      const row = await (db as any).recognition.create({
         data: {
-          workspaceId: req.user!.workspaceId,
+          workspaceId,
           giverEmployeeId,
           recipientEmployeeId: toUserId,
           badge,
@@ -329,8 +327,9 @@ router.delete(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const row = await db.recognition.findFirst({
-        where: { id: req.params['id']!, deletedAt: null },
+      const id = String(req.params['id']);
+      const row = await (db as any).recognition.findFirst({
+        where: { id, deletedAt: null },
         select: { id: true, giverEmployeeId: true },
       });
       if (!row) {
@@ -343,7 +342,7 @@ router.delete(
         res.status(403).json(errorResponse('Access denied'));
         return;
       }
-      await db.recognition.update({ where: { id: row.id }, data: { deletedAt: new Date() } });
+      await (db as any).recognition.update({ where: { id: row.id }, data: { deletedAt: new Date() } });
       res.json(successResponse(null, 'Recognition removed'));
     } catch (err) {
       logApiError(req, 'recognition.DELETE', err);

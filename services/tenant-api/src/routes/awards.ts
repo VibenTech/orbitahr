@@ -26,8 +26,9 @@ router.get(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const awards = await db.award.findMany({
-        where: { workspaceId: req.user!.workspaceId, deletedAt: null },
+      const workspaceId = req.user!.workspaceId;
+      const awards = await (db as any).award.findMany({
+        where: { workspaceId, deletedAt: null },
         orderBy: { createdAt: 'asc' },
         include: {
           nominations: {
@@ -40,9 +41,9 @@ router.get(
         },
       });
 
-      const result = awards.map((a) => ({
+      const result = awards.map((a: any) => ({
         ...a,
-        recipients: a._count.nominations,
+        recipients: a._count?.nominations ?? 0,
       }));
 
       res.json(successResponse(result, 'Awards'));
@@ -62,8 +63,9 @@ router.get(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const nominations = await db.awardNomination.findMany({
-        where: { awardId: req.params['id']! },
+      const awardId = String(req.params['id']);
+      const nominations = await (db as any).awardNomination.findMany({
+        where: { awardId },
         orderBy: { createdAt: 'desc' },
         include: {
           nominee: { select: employeeSelect },
@@ -92,13 +94,13 @@ router.post(
     try {
       const { name, description, criteria, iconName, tone = 'primary' } = req.body;
       const db = getDb(req);
-      const award = await db.award.create({
+      const award = await (db as any).award.create({
         data: {
           workspaceId: req.user!.workspaceId,
-          name: name.trim(),
-          description: description.trim(),
-          criteria: criteria?.trim() ?? null,
-          iconName: iconName?.trim() ?? null,
+          name: String(name).trim(),
+          description: String(description).trim(),
+          criteria: criteria ? String(criteria).trim() : null,
+          iconName: iconName ? String(iconName).trim() : null,
           tone,
         },
       });
@@ -125,21 +127,23 @@ router.put(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const existing = await db.award.findFirst({
-        where: { id: req.params['id']!, workspaceId: req.user!.workspaceId, deletedAt: null },
+      const id = String(req.params['id']);
+      const workspaceId = req.user!.workspaceId;
+      const existing = await (db as any).award.findFirst({
+        where: { id, workspaceId, deletedAt: null },
       });
       if (!existing) {
         res.status(404).json(errorResponse('Award not found'));
         return;
       }
       const { name, description, criteria, iconName, tone, isActive } = req.body;
-      const award = await db.award.update({
+      const award = await (db as any).award.update({
         where: { id: existing.id },
         data: {
-          ...(name !== undefined && { name: name.trim() }),
-          ...(description !== undefined && { description: description.trim() }),
-          ...(criteria !== undefined && { criteria: criteria?.trim() ?? null }),
-          ...(iconName !== undefined && { iconName: iconName?.trim() ?? null }),
+          ...(name !== undefined && { name: String(name).trim() }),
+          ...(description !== undefined && { description: String(description).trim() }),
+          ...(criteria !== undefined && { criteria: criteria ? String(criteria).trim() : null }),
+          ...(iconName !== undefined && { iconName: iconName ? String(iconName).trim() : null }),
           ...(tone !== undefined && { tone }),
           ...(isActive !== undefined && { isActive }),
         },
@@ -161,14 +165,16 @@ router.delete(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const existing = await db.award.findFirst({
-        where: { id: req.params['id']!, workspaceId: req.user!.workspaceId, deletedAt: null },
+      const id = String(req.params['id']);
+      const workspaceId = req.user!.workspaceId;
+      const existing = await (db as any).award.findFirst({
+        where: { id, workspaceId, deletedAt: null },
       });
       if (!existing) {
         res.status(404).json(errorResponse('Award not found'));
         return;
       }
-      await db.award.update({ where: { id: existing.id }, data: { deletedAt: new Date() } });
+      await (db as any).award.update({ where: { id: existing.id }, data: { deletedAt: new Date() } });
       res.json(successResponse(null, 'Award deleted'));
     } catch (err) {
       logApiError(req, 'awards.DELETE', err);
@@ -177,7 +183,7 @@ router.delete(
   },
 );
 
-// POST /api/awards/:id/nominate — nominate an employee
+// POST /api/awards/:id/nominate — nominate an employee for an award
 router.post(
   '/:id/nominate',
   requirePermission('recognition:create'),
@@ -188,31 +194,33 @@ router.post(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
+      const awardId = String(req.params['id']);
+      const workspaceId = req.user!.workspaceId;
       const giverEmployeeId = req.user!.employeeId;
       if (!giverEmployeeId) {
         res.status(400).json(errorResponse('You must have an employee profile to nominate'));
         return;
       }
-      const award = await db.award.findFirst({
-        where: { id: req.params['id']!, workspaceId: req.user!.workspaceId, deletedAt: null, isActive: true },
+      const award = await (db as any).award.findFirst({
+        where: { id: awardId, workspaceId, deletedAt: null, isActive: true },
       });
       if (!award) {
         res.status(404).json(errorResponse('Award not found'));
         return;
       }
-      const nominee = await db.employee.findFirst({
-        where: { id: req.body.nomineeId, workspaceId: req.user!.workspaceId, deletedAt: null },
+      const nominee = await (db as any).employee.findFirst({
+        where: { id: req.body.nomineeId, workspaceId, deletedAt: null },
       });
       if (!nominee) {
         res.status(404).json(errorResponse('Nominee not found'));
         return;
       }
-      const nomination = await db.awardNomination.create({
+      const nomination = await (db as any).awardNomination.create({
         data: {
           awardId: award.id,
           nomineeId: nominee.id,
           nominatedById: giverEmployeeId,
-          note: req.body.note?.trim() ?? null,
+          note: req.body.note ? String(req.body.note).trim() : null,
         },
         include: {
           nominee: { select: employeeSelect },
@@ -237,15 +245,18 @@ router.patch(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const nomination = await db.awardNomination.findFirst({
-        where: { id: req.params['nominationId']! },
+      const nominationId = String(req.params['nominationId']);
+      const workspaceId = req.user!.workspaceId;
+
+      const nomination = await (db as any).awardNomination.findFirst({
+        where: { id: nominationId },
         include: { award: { select: { workspaceId: true } } },
       });
-      if (!nomination || nomination.award.workspaceId !== req.user!.workspaceId) {
+      if (!nomination || nomination.award.workspaceId !== workspaceId) {
         res.status(404).json(errorResponse('Nomination not found'));
         return;
       }
-      const updated = await db.awardNomination.update({
+      const updated = await (db as any).awardNomination.update({
         where: { id: nomination.id },
         data: { status: req.body.status },
       });
