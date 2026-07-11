@@ -35,8 +35,12 @@ export type TaskPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
 export type PayrollStatus = "PENDING" | "PROCESSED" | "PAID";
 export type AnnouncementCategory = "news" | "policy" | "event" | "benefit" | "alert";
 export type PerformanceCycleStatus = "DRAFT" | "ACTIVE" | "CLOSED";
-export type ReviewAssignmentStatus = "PENDING" | "IN_PROGRESS" | "SUBMITTED";
-export type ReviewerRelationship = "SELF" | "MANAGER" | "PEER" | "DIRECT_REPORT";
+export type PerformanceCycleType = "QUARTERLY" | "ANNUAL" | "MID_YEAR" | "CUSTOM";
+export type ReviewType = "SELF" | "MANAGER" | "PEER" | "THREE_SIXTY";
+export type ReviewStatus = "NOT_STARTED" | "IN_PROGRESS" | "SUBMITTED" | "COMPLETED";
+export type PerformanceConfidence = "LOW" | "MEDIUM" | "HIGH";
+export type PerformanceObjectiveStatus = "ON_TRACK" | "AT_RISK" | "OFF_TRACK" | "COMPLETED";
+export type PerformanceBoxRating = "LOW" | "CORE" | "HIGH";
 export type DisciplinaryType = "VERBAL_WARNING" | "WRITTEN_WARNING" | "FINAL_WARNING" | "SUSPENSION" | "PIP" | "TERMINATION";
 export type DisciplinaryStatus = "ACTIVE" | "RESOLVED" | "APPEALED" | "WITHDRAWN";
 export type OnboardingStatus = "PENDING" | "IN_PROGRESS" | "COMPLETED";
@@ -630,45 +634,67 @@ export type Offer = BaseEntity & {
 
 export type PerformanceCycle = BaseEntity & {
   name: string;
-  description?: string;
-  startsAt: string;
-  endsAt: string;
+  type: PerformanceCycleType;
   status: PerformanceCycleStatus;
-  ratingScaleId?: string;
-  allowPeerReview: boolean;
+  startDate: string;
+  endDate: string;
+  reviewCount: number;
+  completedCount: number;
+  completion: number;
 };
 
-export type PerformanceReviewAssignment = BaseEntity & {
-  cycleId: string;
-  subjectUserId: string;
-  reviewerUserId: string;
-  relationship: ReviewerRelationship;
-  status: ReviewAssignmentStatus;
-  // Frontend compat
-  employeeName?: string;
-  reviewer?: string;
-  cycle?: string;
-  type?: string;
-  score?: number;
-  dueDate?: string;
+export type PerformanceReviewTemplateQuestion = {
+  id: string;
+  label: string;
+  kind: "rating" | "text";
 };
 
-export type PerformanceReviewResponse = BaseEntity & {
-  assignmentId: string;
-  criterionScores?: any;
-  overallRating?: number;
-  strengths?: string;
-  improvements?: string;
-  submittedAt?: string;
+export type PerformanceReviewTemplate = BaseEntity & {
+  name: string;
+  description?: string | null;
+  type: ReviewType;
+  questions: PerformanceReviewTemplateQuestion[];
+  isDefault: boolean;
+  reviewCount: number;
 };
 
-export type PerformanceGoal = BaseEntity & {
-  cycleId?: string;
-  userId: string;
+export type PerformanceKeyResult = {
+  id: string;
   title: string;
-  description?: string;
-  target?: string;
-  status: string;
+  targetValue: number;
+  currentValue: number;
+  unit?: string | null;
+  progress: number;
+};
+
+export type PerformanceObjective = BaseEntity & {
+  ownerId: string;
+  ownerName: string;
+  team: string;
+  cycleId?: string | null;
+  cycleName?: string | null;
+  title: string;
+  confidence: PerformanceConfidence;
+  status: PerformanceObjectiveStatus;
+  progress: number;
+  keyResults: PerformanceKeyResult[];
+};
+
+export type PerformanceCalibrationEntry = {
+  employeeId: string;
+  employeeName: string;
+  department: string;
+  avgScore: number | null;
+  performanceRating: PerformanceBoxRating;
+  potentialRating: PerformanceBoxRating;
+  notes?: string | null;
+  rated: boolean;
+};
+
+export type PerformanceCalibrationBoard = {
+  cycleId: string;
+  entries: PerformanceCalibrationEntry[];
+  departmentAverages: { department: string; avgScore: number }[];
 };
 
 // ─── Projects & Tasks ───
@@ -1230,7 +1256,22 @@ export type PayrollRun = BaseEntity & {
   items: PayrollItem[];
 };
 export type CompliancePolicy = BaseEntity & { [key: string]: any }; // ~ ComplianceRule
-export type PerformanceReview = BaseEntity & { [key: string]: any }; // ~ PerformanceReviewAssignment
+export type PerformanceReview = BaseEntity & {
+  employeeId: string;
+  employeeName: string;
+  reviewerId?: string | null;
+  reviewerName?: string | null;
+  cycleId: string;
+  cycleName: string;
+  templateId?: string | null;
+  templateName?: string | null;
+  type: ReviewType;
+  status: ReviewStatus;
+  score?: number | null;
+  dueDate: string;
+  submittedAt?: string | null;
+  comments?: string | null;
+};
 export type DisciplinaryCase = BaseEntity & { [key: string]: any }; // ~ DisciplinaryAction
 export type Notification = BaseEntity & { [key: string]: any }; // ~ InAppNotification
 export type Document = BaseEntity & { [key: string]: any }; // ~ EmployeeDocument

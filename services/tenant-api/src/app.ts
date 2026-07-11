@@ -56,6 +56,11 @@ import uploadRoutes from './routes/uploads';
 import roleRoutes from './routes/roles';
 import teamRoutes from './routes/team';
 import workspaceRoutes from './routes/workspaces';
+import performanceReviewRoutes from './routes/performance-reviews';
+import performanceCycleRoutes from './routes/performance-cycles';
+import performanceTemplateRoutes from './routes/performance-templates';
+import performanceObjectiveRoutes from './routes/performance-objectives';
+import performanceCalibrationRoutes from './routes/performance-calibration';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
 export const masterPrisma = new MasterPrismaClient({
@@ -174,6 +179,11 @@ app.use('/api/uploads', uploadRoutes);
 app.use('/api/roles', roleRoutes);
 app.use('/api/team', teamRoutes);
 app.use('/api/workspaces', workspaceRoutes);
+app.use('/api/performance-reviews', performanceReviewRoutes);
+app.use('/api/performance-cycles', performanceCycleRoutes);
+app.use('/api/performance-templates', performanceTemplateRoutes);
+app.use('/api/performance-objectives', performanceObjectiveRoutes);
+app.use('/api/performance-calibration', performanceCalibrationRoutes);
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
 app.use((req, res) => {

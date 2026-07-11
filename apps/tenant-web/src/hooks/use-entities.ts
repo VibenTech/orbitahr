@@ -19,7 +19,7 @@ import {
   expenseItemService, expensePolicyService,
   assetHistoryService,
   jobApplicationService, offerService,
-  performanceCycleService, performanceReviewResponseService, performanceGoalService,
+  performanceCycleService, performanceObjectiveService, performanceTemplateService,
   taskService, spaceService, timeEntryService,
   wellnessChallengeService, wellnessGoalService,
   complianceRuleService, gdprRequestService, activityLogService,
@@ -91,7 +91,7 @@ export function useCompliance(filters?: Record<string, unknown>): CrudHooks<Comp
   return useCrud("compliance", complianceService, { filters });
 }
 export function usePerformance(filters?: Record<string, unknown>): CrudHooks<PerformanceReview> {
-  return useCrud("performance", performanceService, { filters });
+  return useCrud("performanceReviews", performanceService, { filters });
 }
 export function useBiometric(filters?: Record<string, unknown>): CrudHooks<BiometricDevice> {
   return useCrud("biometric", biometricService, { filters });
@@ -151,7 +151,8 @@ export function useAssetHistories(filters?: Record<string, unknown>) { return us
 export function useJobApplications(filters?: Record<string, unknown>) { return useCrud("jobApplications", jobApplicationService, { filters }); }
 export function useOffers(filters?: Record<string, unknown>) { return useCrud("offers", offerService, { filters }); }
 export function usePerformanceCycles(filters?: Record<string, unknown>) { return useCrud("performanceCycles", performanceCycleService, { filters }); }
-export function usePerformanceGoals(filters?: Record<string, unknown>) { return useCrud("performanceGoals", performanceGoalService, { filters }); }
+export function usePerformanceObjectives(filters?: Record<string, unknown>) { return useCrud("performanceObjectives", performanceObjectiveService, { filters }); }
+export function usePerformanceTemplates(filters?: Record<string, unknown>) { return useCrud("performanceTemplates", performanceTemplateService, { filters }); }
 export function useTasks(filters?: Record<string, unknown>) { return useCrud("tasks", taskService, { filters }); }
 export function useSpaces(filters?: Record<string, unknown>) { return useCrud("spaces", spaceService, { filters }); }
 export function useTimeEntries(filters?: Record<string, unknown>) { return useCrud("timeEntries", timeEntryService, { filters }); }

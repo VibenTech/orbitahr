@@ -1,0 +1,167 @@
+import type { Request, Response } from 'express';
+import { performanceReviewService } from '../services/performanceReviewService';
+import { getDb } from '../utils/getDb';
+import { errorResponse } from '../utils/response';
+import { logApiError } from '../lib/logger';
+import { publicServerErrorMessage } from '../utils/publicError';
+
+function firstString(v: unknown): string | undefined {
+  if (typeof v === 'string' && v.trim()) return v;
+  if (Array.isArray(v) && typeof v[0] === 'string') return v[0];
+  return undefined;
+}
+
+export class PerformanceReviewController {
+  // GET /api/performance-reviews
+  async list(req: Request, res: Response): Promise<void> {
+    try {
+      const rows = await performanceReviewService.list(
+        {
+          search: firstString(req.query.search),
+          status: firstString(req.query.status),
+          type: firstString(req.query.type),
+          cycleId: firstString(req.query.cycleId),
+          employeeId: firstString(req.query.employeeId),
+        },
+        req.user!.workspaceId!,
+        getDb(req),
+      );
+      res.json({ success: true, data: rows });
+    } catch (error) {
+      logApiError(req, 'performanceReviews.list', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load reviews')));
+    }
+  }
+
+  // GET /api/performance-reviews/stats
+  async stats(req: Request, res: Response): Promise<void> {
+    try {
+      const data = await performanceReviewService.stats(req.user!.workspaceId!, getDb(req));
+      res.json({ success: true, data });
+    } catch (error) {
+      logApiError(req, 'performanceReviews.stats', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load stats')));
+    }
+  }
+
+  // GET /api/performance-reviews/export
+  async exportCsv(req: Request, res: Response): Promise<void> {
+    try {
+      const csv = await performanceReviewService.exportCsv(
+        {
+          search: firstString(req.query.search),
+          status: firstString(req.query.status),
+          type: firstString(req.query.type),
+          cycleId: firstString(req.query.cycleId),
+          employeeId: firstString(req.query.employeeId),
+        },
+        req.user!.workspaceId!,
+        getDb(req),
+      );
+      const stamp = new Date().toISOString().slice(0, 10);
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="performance-reviews-${stamp}.csv"`);
+      res.send(csv);
+    } catch (error) {
+      logApiError(req, 'performanceReviews.export', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to export reviews')));
+    }
+  }
+
+  // GET /api/performance-reviews/:id
+  async getById(req: Request, res: Response): Promise<void> {
+    try {
+      const row = await performanceReviewService.getById(req.params.id as string, req.user!.workspaceId!, getDb(req));
+      if (!row) {
+        res.status(404).json(errorResponse('Review not found'));
+        return;
+      }
+      res.json({ success: true, data: row });
+    } catch (error) {
+      logApiError(req, 'performanceReviews.get', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load review')));
+    }
+  }
+
+  // POST /api/performance-reviews
+  async create(req: Request, res: Response): Promise<void> {
+    try {
+      const body = req.body ?? {};
+      const row = await performanceReviewService.create(
+        {
+          employeeId: body.employeeId,
+          reviewerId: body.reviewerId || undefined,
+          cycleId: body.cycleId,
+          templateId: body.templateId || undefined,
+          type: body.type,
+          status: body.status,
+          score: body.score !== undefined && body.score !== '' ? Number(body.score) : undefined,
+          dueDate: body.dueDate,
+          comments: body.comments,
+        },
+        req.user!.workspaceId!,
+        getDb(req),
+      );
+      res.status(201).json({ success: true, message: 'Review created', data: row });
+    } catch (error) {
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create review'));
+    }
+  }
+
+  // PATCH/PUT /api/performance-reviews/:id
+  async update(req: Request, res: Response): Promise<void> {
+    try {
+      const row = await performanceReviewService.update(req.params.id as string, req.body ?? {}, req.user!.workspaceId!, getDb(req));
+      res.json({ success: true, message: 'Review updated', data: row });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to update review';
+      res.status(message === 'Review not found' ? 404 : 400).json(errorResponse(message));
+    }
+  }
+
+  // DELETE /api/performance-reviews/:id
+  async remove(req: Request, res: Response): Promise<void> {
+    try {
+      const id = req.params.id as string;
+      await performanceReviewService.softDelete(id, req.user!.workspaceId!, getDb(req));
+      res.json({ success: true, message: 'Review deleted', data: { id } });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to delete review';
+      res.status(message === 'Review not found' ? 404 : 400).json(errorResponse(message));
+    }
+  }
+
+  // POST /api/performance-reviews/:id/duplicate
+  async duplicate(req: Request, res: Response): Promise<void> {
+    try {
+      const row = await performanceReviewService.duplicate(req.params.id as string, req.user!.workspaceId!, getDb(req));
+      res.status(201).json({ success: true, message: 'Review duplicated', data: row });
+    } catch (error) {
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to duplicate review'));
+    }
+  }
+
+  // POST /api/performance-reviews/bulk
+  async bulk(req: Request, res: Response): Promise<void> {
+    try {
+      const ids = req.body?.ids;
+      const action = req.body?.action;
+      if (!Array.isArray(ids) || ids.length === 0 || ids.some((i: unknown) => typeof i !== 'string')) {
+        res.status(400).json(errorResponse('ids must be a non-empty array of strings'));
+        return;
+      }
+      if (!['delete', 'archive', 'restore'].includes(action)) {
+        res.status(400).json(errorResponse('action must be delete, archive or restore'));
+        return;
+      }
+      const count = await performanceReviewService.bulkAction(ids, action, req.user!.workspaceId!, getDb(req));
+      res.json({ success: true, message: `Bulk ${action} complete`, data: { count } });
+    } catch (error) {
+      logApiError(req, 'performanceReviews.bulk', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Bulk action failed')));
+    }
+  }
+}
+
+const performanceReviewController = new PerformanceReviewController();
+export default performanceReviewController;

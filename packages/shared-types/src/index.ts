@@ -5,6 +5,8 @@
 export type PlanType = 'FREE' | 'STARTER' | 'GROWTH' | 'ENTERPRISE';
 
 export * from './rbacSeed';
+export * from './currencySeed';
+export * from './geoSeed';
 
 /** Canonical tenant-scoped role (UPPERCASE). Matches `UserRole` in `prisma-tenant` and tenant-api JWT payloads. */
 export type UserRole = 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE' | 'GUEST';

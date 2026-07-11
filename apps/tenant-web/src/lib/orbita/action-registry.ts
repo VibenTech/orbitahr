@@ -33,6 +33,8 @@ import {
   MessageSquare,
   Tag,
   BookOpen,
+  CalendarClock,
+  Target,
   type LucideIcon,
 } from "lucide-react";
 
@@ -756,30 +758,56 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
   "create-review": {
     id: "create-review",
     title: "Start Performance Review",
-    description: "Initiate a review cycle for an employee.",
+    description: "Initiate a review for an employee within a cycle.",
     icon: TrendingUp,
     iconTone: "primary",
     submitLabel: "Start review",
     fields: [
-      { name: "employee", label: "Employee", type: "select", options: [
-        { label: "Sarah Chen", value: "sarah" },
-        { label: "Marcus Reid", value: "marcus" },
-        { label: "Priya Patel", value: "priya" },
-      ], required: true },
-      { name: "cycle", label: "Review cycle", type: "select", options: [
-        { label: "Q1 2025", value: "q1" },
-        { label: "Mid-year 2025", value: "mid" },
-        { label: "Annual 2025", value: "annual" },
-      ], required: true },
+      { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", required: true, colSpan: 2 },
+      { name: "cycleId", label: "Review cycle", type: "select", optionsSource: "performanceCycles", required: true },
       { name: "type", label: "Review type", type: "select", options: [
-        { label: "Self-assessment", value: "self" },
-        { label: "Manager review", value: "manager" },
-        { label: "360° feedback", value: "360" },
-      ]},
+        { label: "Self-assessment", value: "SELF" },
+        { label: "Manager review", value: "MANAGER" },
+        { label: "Peer review", value: "PEER" },
+        { label: "360° feedback", value: "THREE_SIXTY" },
+      ], default: "MANAGER", required: true },
+      { name: "reviewerId", label: "Reviewer", type: "select", optionsSource: "employees" },
+      { name: "templateId", label: "Template", type: "select", optionsSource: "performanceTemplates" },
       { name: "dueDate", label: "Due date", type: "date", required: true },
-      { name: "reviewer", label: "Reviewer", type: "text", placeholder: "Manager name" },
+      { name: "status", label: "Status", type: "select", options: [
+        { label: "Not started", value: "NOT_STARTED" },
+        { label: "In progress", value: "IN_PROGRESS" },
+        { label: "Submitted", value: "SUBMITTED" },
+        { label: "Completed", value: "COMPLETED" },
+      ], default: "NOT_STARTED" },
+      { name: "score", label: "Score (0–5)", type: "number", min: 0, max: 5 },
+      { name: "comments", label: "Notes", type: "textarea", placeholder: "Context for the reviewer…", colSpan: 2, rows: 3 },
     ],
-    onSubmit: () => `Review cycle started. Employee and reviewer notified.`,
+  },
+
+  "create-cycle": {
+    id: "create-cycle",
+    title: "New Review Cycle",
+    description: "Open a review period that reviews, OKRs and calibration attach to.",
+    icon: CalendarClock,
+    iconTone: "primary",
+    submitLabel: "Create cycle",
+    fields: [
+      { name: "name", label: "Cycle name", type: "text", placeholder: "Q1 2026 Quarterly Review", required: true, colSpan: 2 },
+      { name: "type", label: "Type", type: "select", options: [
+        { label: "Quarterly", value: "QUARTERLY" },
+        { label: "Annual", value: "ANNUAL" },
+        { label: "Mid-year", value: "MID_YEAR" },
+        { label: "Custom", value: "CUSTOM" },
+      ], default: "QUARTERLY", required: true },
+      { name: "status", label: "Status", type: "select", options: [
+        { label: "Draft", value: "DRAFT" },
+        { label: "Active", value: "ACTIVE" },
+        { label: "Closed", value: "CLOSED" },
+      ], default: "DRAFT", required: true },
+      { name: "startDate", label: "Starts", type: "date", required: true },
+      { name: "endDate", label: "Ends", type: "date", required: true },
+    ],
   },
 
   "create-announcement-quick": {
@@ -1231,7 +1259,8 @@ const ACTION_ENTITY_MAP: Record<string, { entity: string; mode: "create" | "upda
   "create-holiday": { entity: "publicHolidays", mode: "create" },
   "create-wellness": { entity: "wellness", mode: "create" },
   "create-policy": { entity: "compliance", mode: "create" },
-  "create-review": { entity: "performance", mode: "create" },
+  "create-review": { entity: "performanceReviews", mode: "create" },
+  "create-cycle": { entity: "performanceCycles", mode: "create" },
   "create-biometric-device": { entity: "biometric", mode: "create" },
   "create-benefit-plan": { entity: "benefits", mode: "create" },
   "create-succession-plan": { entity: "succession", mode: "create" },

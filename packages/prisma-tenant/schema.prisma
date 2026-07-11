@@ -255,6 +255,38 @@ enum ReviewStatus {
   COMPLETED
 }
 
+enum PerformanceCycleType {
+  QUARTERLY
+  ANNUAL
+  MID_YEAR
+  CUSTOM
+}
+
+enum PerformanceCycleStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+}
+
+enum PerformanceConfidence {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum PerformanceObjectiveStatus {
+  ON_TRACK
+  AT_RISK
+  OFF_TRACK
+  COMPLETED
+}
+
+enum PerformanceBoxRating {
+  LOW
+  CORE
+  HIGH
+}
+
 enum Readiness {
   READY_NOW
   ONE_TO_TWO_YEARS
@@ -483,48 +515,52 @@ model Workspace {
   updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
 
-  memberships        WorkspaceMembership[]
-  employees          Employee[]
-  departments        Department[]
-  offices            Office[]
-  holidays           Holiday[]
-  roles              Role[]
-  roleAssignments    RoleAssignment[]
-  permissionCaches   EffectivePermissionCache[]
-  salaryRevisions    SalaryRevision[]
-  punchEvents        PunchEvent[]
-  attendances        Attendance[]
-  leaveRequests      LeaveRequest[]
-  leaveBalances      LeaveBalance[]
-  overtimes          Overtime[]
-  schedules          Schedule[]
-  biometricDevices   BiometricDevice[]
-  payrollRuns        PayrollRun[]
-  expenses           Expense[]
-  leaveEncashments   LeaveEncashment[]
-  benefitPlans       BenefitPlan[]
-  performanceReviews PerformanceReview[]
-  successionPlans    SuccessionPlan[]
-  workforceScenarios WorkforceScenario[]
-  teamPulseSurveys   TeamPulseSurvey[]
-  recognitions       Recognition[]
-  disciplinaryCases  DisciplinaryCase[]
-  wellnessPrograms   WellnessProgram[]
-  jobs               Job[]
-  interviews         Interview[]
-  oneOnOnes          OneOnOneMeeting[]
-  onboardingTasks    OnboardingTask[]
-  offboardingItems   OffboardingChecklist[]
-  assets             Asset[]
-  documents          Document[]
-  projects           Project[]
-  channels           Channel[]
-  announcements      Announcement[]
-  compliancePolicies CompliancePolicy[]
-  approvalWorkflows  ApprovalWorkflow[]
-  approvalRequests   ApprovalRequest[]
-  auditLogs          AuditLog[]
-  activityLogs       ActivityLog[]
+  memberships                   WorkspaceMembership[]
+  employees                     Employee[]
+  departments                   Department[]
+  offices                       Office[]
+  holidays                      Holiday[]
+  roles                         Role[]
+  roleAssignments               RoleAssignment[]
+  permissionCaches              EffectivePermissionCache[]
+  salaryRevisions               SalaryRevision[]
+  punchEvents                   PunchEvent[]
+  attendances                   Attendance[]
+  leaveRequests                 LeaveRequest[]
+  leaveBalances                 LeaveBalance[]
+  overtimes                     Overtime[]
+  schedules                     Schedule[]
+  biometricDevices              BiometricDevice[]
+  payrollRuns                   PayrollRun[]
+  expenses                      Expense[]
+  leaveEncashments              LeaveEncashment[]
+  benefitPlans                  BenefitPlan[]
+  performanceReviews            PerformanceReview[]
+  performanceCycles             PerformanceCycle[]
+  performanceReviewTemplates    PerformanceReviewTemplate[]
+  performanceObjectives         PerformanceObjective[]
+  performanceCalibrationEntries PerformanceCalibrationEntry[]
+  successionPlans               SuccessionPlan[]
+  workforceScenarios            WorkforceScenario[]
+  teamPulseSurveys              TeamPulseSurvey[]
+  recognitions                  Recognition[]
+  disciplinaryCases             DisciplinaryCase[]
+  wellnessPrograms              WellnessProgram[]
+  jobs                          Job[]
+  interviews                    Interview[]
+  oneOnOnes                     OneOnOneMeeting[]
+  onboardingTasks               OnboardingTask[]
+  offboardingItems              OffboardingChecklist[]
+  assets                        Asset[]
+  documents                     Document[]
+  projects                      Project[]
+  channels                      Channel[]
+  announcements                 Announcement[]
+  compliancePolicies            CompliancePolicy[]
+  approvalWorkflows             ApprovalWorkflow[]
+  approvalRequests              ApprovalRequest[]
+  auditLogs                     AuditLog[]
+  activityLogs                  ActivityLog[]
 
   // ─── Policy engine & compensation ───
   leavePolicies         LeavePolicy[]
@@ -755,6 +791,9 @@ model Currency {
   symbol       String    @default("$")
   exchangeRate Decimal   @default(1) @db.Decimal(18, 8)
   isBase       Boolean   @default(false)
+  /// Whether this currency is offered to the tenant's users (e.g. in the
+  /// employee compensation currency picker). Admin-toggled from Settings.
+  isEnabled    Boolean   @default(false)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   deletedAt    DateTime?
@@ -763,6 +802,33 @@ model Currency {
   salaryRevisions SalaryRevision[]
   expenses        Expense[]
   compensations   EmployeeCompensation[]
+}
+
+/// Country reference data — seeded, read-only lookup for dropdowns
+/// (e.g. Employee home address). Not workspace-scoped, shared across
+/// the tenant DB like Currency.
+model Country {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cities City[]
+}
+
+/// City reference data, scoped to a Country — seeded, read-only lookup.
+model City {
+  id        String   @id @default(cuid())
+  name      String
+  countryId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  country Country @relation(fields: [countryId], references: [id], onDelete: Cascade)
+
+  @@unique([countryId, name])
+  @@index([countryId])
 }
 
 /// Leave categories (annual, sick, …) as configurable master data —
@@ -941,8 +1007,8 @@ model Employee {
   subordinates Employee[]   @relation("ManagerSubordinate")
   headOf       Department[] @relation("DepartmentHead")
 
-  assignmentHistory      EmployeeAssignment[]    @relation("AssignmentEmployee")
-  managedAssignments     EmployeeAssignment[]    @relation("AssignmentManager")
+  assignmentHistory      EmployeeAssignment[]          @relation("AssignmentEmployee")
+  managedAssignments     EmployeeAssignment[]          @relation("AssignmentManager")
   salaryRevisions        SalaryRevision[]
   punchEvents            PunchEvent[]
   attendances            Attendance[]
@@ -954,26 +1020,28 @@ model Employee {
   expenses               Expense[]
   leaveEncashments       LeaveEncashment[]
   benefitEnrollments     BenefitEnrollment[]
-  performanceReviews     PerformanceReview[]     @relation("ReviewSubject")
-  reviewsAuthored        PerformanceReview[]     @relation("ReviewAuthor")
-  successionPlans        SuccessionPlan[]        @relation("SuccessionHolder")
-  successionAsSuccessor  SuccessionPlan[]        @relation("SuccessionSuccessor")
+  performanceReviews     PerformanceReview[]           @relation("ReviewSubject")
+  reviewsAuthored        PerformanceReview[]           @relation("ReviewAuthor")
+  objectivesOwned        PerformanceObjective[]        @relation("ObjectiveOwner")
+  calibrationEntries     PerformanceCalibrationEntry[] @relation("CalibrationSubject")
+  successionPlans        SuccessionPlan[]              @relation("SuccessionHolder")
+  successionAsSuccessor  SuccessionPlan[]              @relation("SuccessionSuccessor")
   teamPulseResponses     TeamPulseResponse[]
-  recognitionsGiven      Recognition[]           @relation("RecognitionGiver")
-  recognitionsReceived   Recognition[]           @relation("RecognitionRecipient")
+  recognitionsGiven      Recognition[]                 @relation("RecognitionGiver")
+  recognitionsReceived   Recognition[]                 @relation("RecognitionRecipient")
   disciplinaryCases      DisciplinaryCase[]
   wellnessParticipations WellnessParticipation[]
   interviewPanels        InterviewPanelist[]
   onboardingTasks        OnboardingTask[]
   offboardingItems       OffboardingChecklist[]
   assets                 Asset[]
-  documents              Document[]              @relation("EmployeeDocuments")
-  projectsOwned          Project[]               @relation("ProjectOwner")
+  documents              Document[]                    @relation("EmployeeDocuments")
+  projectsOwned          Project[]                     @relation("ProjectOwner")
   projectMemberships     ProjectMember[]
   leaveLedgerEntries     LeaveLedgerEntry[]
   compensations          EmployeeCompensation[]
-  oneOnOnesOrganized     OneOnOneMeeting[]       @relation("OneOnOneOrganizer")
-  oneOnOnesAttended      OneOnOneMeeting[]       @relation("OneOnOneAttendee")
+  oneOnOnesOrganized     OneOnOneMeeting[]             @relation("OneOnOneOrganizer")
+  oneOnOnesAttended      OneOnOneMeeting[]             @relation("OneOnOneAttendee")
 
   @@unique([workspaceId, userId])
   @@unique([workspaceId, employeeNumber])
@@ -1595,12 +1663,52 @@ model BenefitEnrollment {
 // Talent: Performance, Succession, Workforce, Pulse, Recognition
 // ══════════════════════════════════════════════════════════
 
+model PerformanceCycle {
+  id          String                 @id @default(cuid())
+  workspaceId String
+  name        String
+  type        PerformanceCycleType   @default(QUARTERLY)
+  status      PerformanceCycleStatus @default(DRAFT)
+  startDate   DateTime               @db.Date
+  endDate     DateTime               @db.Date
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+  deletedAt   DateTime?
+
+  workspace          Workspace                     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  reviews            PerformanceReview[]
+  objectives         PerformanceObjective[]
+  calibrationEntries PerformanceCalibrationEntry[]
+
+  @@index([workspaceId, status])
+}
+
+model PerformanceReviewTemplate {
+  id          String     @id @default(cuid())
+  workspaceId String
+  name        String
+  description String?
+  type        ReviewType @default(MANAGER)
+  /// Array of { id, label, kind: "rating" | "text" }
+  questions   Json
+  isDefault   Boolean    @default(false)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  reviews   PerformanceReview[]
+
+  @@index([workspaceId])
+}
+
 model PerformanceReview {
   id          String       @id @default(cuid())
   workspaceId String
   employeeId  String
   reviewerId  String?
-  cycle       String
+  cycleId     String
+  templateId  String?
   type        ReviewType
   status      ReviewStatus @default(NOT_STARTED)
   /// 0–5 aggregate score.
@@ -1612,14 +1720,72 @@ model PerformanceReview {
   updatedAt   DateTime     @updatedAt
   deletedAt   DateTime?
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  employee  Employee  @relation("ReviewSubject", fields: [employeeId], references: [id], onDelete: Cascade)
-  reviewer  Employee? @relation("ReviewAuthor", fields: [reviewerId], references: [id], onDelete: SetNull)
+  workspace Workspace                  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee  Employee                   @relation("ReviewSubject", fields: [employeeId], references: [id], onDelete: Cascade)
+  reviewer  Employee?                  @relation("ReviewAuthor", fields: [reviewerId], references: [id], onDelete: SetNull)
+  cycle     PerformanceCycle           @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  template  PerformanceReviewTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
 
-  @@unique([employeeId, cycle, type, reviewerId])
-  @@index([workspaceId, cycle])
+  @@unique([employeeId, cycleId, type, reviewerId])
+  @@index([workspaceId, cycleId])
   @@index([employeeId])
   @@index([status])
+}
+
+model PerformanceObjective {
+  id          String                     @id @default(cuid())
+  workspaceId String
+  ownerId     String
+  cycleId     String?
+  title       String
+  confidence  PerformanceConfidence      @default(MEDIUM)
+  status      PerformanceObjectiveStatus @default(ON_TRACK)
+  createdAt   DateTime                   @default(now())
+  updatedAt   DateTime                   @updatedAt
+  deletedAt   DateTime?
+
+  workspace  Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner      Employee               @relation("ObjectiveOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  cycle      PerformanceCycle?      @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+  keyResults PerformanceKeyResult[]
+
+  @@index([workspaceId])
+  @@index([ownerId])
+  @@index([cycleId])
+}
+
+model PerformanceKeyResult {
+  id           String   @id @default(cuid())
+  objectiveId  String
+  title        String
+  targetValue  Decimal  @db.Decimal(12, 2)
+  currentValue Decimal  @default(0) @db.Decimal(12, 2)
+  unit         String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  objective PerformanceObjective @relation(fields: [objectiveId], references: [id], onDelete: Cascade)
+
+  @@index([objectiveId])
+}
+
+model PerformanceCalibrationEntry {
+  id                String               @id @default(cuid())
+  workspaceId       String
+  cycleId           String
+  employeeId        String
+  performanceRating PerformanceBoxRating @default(CORE)
+  potentialRating   PerformanceBoxRating @default(CORE)
+  notes             String?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  workspace Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  cycle     PerformanceCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  employee  Employee         @relation("CalibrationSubject", fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([cycleId, employeeId])
+  @@index([workspaceId, cycleId])
 }
 
 model SuccessionPlan {

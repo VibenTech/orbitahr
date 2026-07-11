@@ -26,7 +26,7 @@ import type {
   ExpenseItem, ExpensePolicy,
   AssetHistory,
   JobApplication, Offer,
-  PerformanceCycle, PerformanceReviewResponse, PerformanceGoal,
+  PerformanceCycle, PerformanceObjective, PerformanceReviewTemplate,
   Task, Space, TimeEntry,
   WellnessChallenge, WellnessGoal,
   ComplianceRule, GdprRequest, ActivityLog,
@@ -168,7 +168,7 @@ export const overtimeService = createCrudService<Overtime>("overtime", "ot");
 export const benefitService = createCrudService<BenefitPlan>("benefits", "b");
 export const wellnessService = createCrudService<WellnessProgram>("wellness", "w");
 export const complianceService = createCrudService<CompliancePolicy>("compliance", "c");
-export const performanceService = createCrudService<PerformanceReview>("performance", "pf");
+export const performanceService = createCrudService<PerformanceReview>("performanceReviews", "pf");
 export const biometricService = createCrudService<BiometricDevice>("biometric", "bd");
 export const scheduleService = createCrudService<Schedule>("schedules", "sc");
 export const disciplinaryService = createCrudService<DisciplinaryCase>("disciplinary", "dc");
@@ -208,8 +208,8 @@ export const assetHistoryService = createCrudService<AssetHistory>("assetHistori
 export const jobApplicationService = createCrudService<JobApplication>("jobApplications", "ja");
 export const offerService = createCrudService<Offer>("offers", "of");
 export const performanceCycleService = createCrudService<PerformanceCycle>("performanceCycles", "pc");
-export const performanceReviewResponseService = createCrudService<PerformanceReviewResponse>("performanceReviewResponses", "prr");
-export const performanceGoalService = createCrudService<PerformanceGoal>("performanceGoals", "pg");
+export const performanceObjectiveService = createCrudService<PerformanceObjective>("performanceObjectives", "po");
+export const performanceTemplateService = createCrudService<PerformanceReviewTemplate>("performanceTemplates", "pt");
 export const taskService = createCrudService<Task>("tasks", "t");
 export const spaceService = createCrudService<Space>("spaces", "sp");
 export const timeEntryService = createCrudService<TimeEntry>("timeEntries", "te");
