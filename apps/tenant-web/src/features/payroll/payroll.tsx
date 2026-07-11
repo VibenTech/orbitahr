@@ -19,6 +19,8 @@ import { EntityRowActions } from "@/components/shared/row-actions";
 import { performStatusChange } from "@/services/crud-dispatcher";
 import { toast } from "sonner";
 import { usePayroll, usePayrollComponents, useEmployeeCompensation, useTaxSchemes } from "@/hooks/use-entities";
+import { useBaseCurrency } from "@/hooks/use-base-currency";
+import { formatCurrency } from "@/lib/format-currency";
 import { payrollApi } from "@/lib/api/payroll";
 import type { PayrollRun, PayrollComponent, EmployeeCompensation, TaxScheme } from "@/types";
 import {
@@ -54,8 +56,7 @@ import {
 /*  Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
-const money = (n: number, currency = "USD") =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: n % 1 === 0 ? 0 : 2 }).format(n);
+const money = (n: number, symbol = "$") => formatCurrency(n, symbol);
 
 const compact = (n: number) =>
   new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(n);
@@ -167,6 +168,7 @@ export function PayrollModule() {
 /* ------------------------------------------------------------------ */
 
 function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean }) {
+  const baseCurrency = useBaseCurrency();
   const generate = async (id: string, period: string) => {
     try {
       await payrollApi.generate(id);

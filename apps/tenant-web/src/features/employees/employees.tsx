@@ -30,6 +30,8 @@ import { FilterPopover } from "@/components/shared/filter-popover";
 import { openEmployeeProfile } from "@/components/shell/employee-profile-sheet";
 import { toast } from "sonner";
 import { useEmployees } from "@/hooks/use-entities";
+import { useBaseCurrency } from "@/hooks/use-base-currency";
+import { formatCurrency } from "@/lib/format-currency";
 import type { Employee, EmployeeStatus } from "@/types";
 import { performBulkDelete, performStatusChange } from "@/services/crud-dispatcher";
 
@@ -63,6 +65,7 @@ const STATUS_LABEL: Record<EmployeeStatus, string> = {
 export function EmployeesModule() {
   // ─── TanStack Query data ────────────────────────────────────
   const { items: employees, isLoading, create, update, remove } = useEmployees();
+  const baseCurrency = useBaseCurrency();
   const [deptFilter, setDeptFilter] = React.useState<string[]>([]);
 
   const filtered = React.useMemo(
@@ -193,9 +196,9 @@ export function EmployeesModule() {
       sortValue: (r) => r.salary,
       cell: (r) => (
         <div className="text-right">
-          <span className="tabular-nums text-[13px] font-medium text-foreground">{r.currency ?? "USD"} ${r.salary?.toLocaleString()}</span>
+          <span className="tabular-nums text-[13px] font-medium text-foreground">{formatCurrency(r.salary, r.currencySymbol ?? baseCurrency.symbol)}</span>
           {r.basicSalary && (
-            <p className="text-[10px] text-muted-foreground">{r.currency ?? "USD"} ${r.basicSalary.toLocaleString()}/mo</p>
+            <p className="text-[10px] text-muted-foreground">{formatCurrency(r.basicSalary, r.currencySymbol ?? baseCurrency.symbol)}/mo</p>
           )}
         </div>
       ),

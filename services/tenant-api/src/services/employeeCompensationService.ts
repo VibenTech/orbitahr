@@ -32,6 +32,7 @@ export interface EmployeeCompensationRow {
   payFrequency: string;
   currencyId: string | null;
   currency: string | null;
+  currencySymbol: string | null;
   effectiveFrom: string;
   effectiveTo: string | null;
   reason: string | null;
@@ -52,6 +53,7 @@ function toRow(c: CompensationWithRelations): EmployeeCompensationRow {
     payFrequency: c.payFrequency,
     currencyId: c.currencyId,
     currency: c.currency?.code ?? null,
+    currencySymbol: c.currency?.symbol ?? null,
     effectiveFrom: c.effectiveFrom.toISOString(),
     effectiveTo: c.effectiveTo?.toISOString() ?? null,
     reason: c.reason,
