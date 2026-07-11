@@ -45,6 +45,9 @@ import {
   SelectValue,
   SelectContent,
   SelectItem,
+  SelectGroup,
+  SelectLabel,
+  SelectSeparator,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -251,7 +254,36 @@ export function SettingsModule() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[224px_1fr]">
         {/* Left sidebar — settings nav */}
         <aside className="lg:sticky lg:top-6 lg:self-start">
-          <nav className="space-y-5">
+          {/* Mobile / tablet: collapse the nav into a dropdown */}
+          <div className="lg:hidden">
+            <Select value={active} onValueChange={(v) => setActive(v as SectionId)}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Select a section" />
+              </SelectTrigger>
+              <SelectContent>
+                {NAV_GROUPS.map((group, i) => (
+                  <React.Fragment key={group.title}>
+                    {i > 0 && <SelectSeparator />}
+                    <SelectGroup>
+                      <SelectLabel>{group.title}</SelectLabel>
+                      {group.items.map((item) => {
+                        const Icon = item.icon;
+                        return (
+                          <SelectItem key={item.id} value={item.id}>
+                            <Icon className="h-4 w-4 shrink-0" />
+                            <span>{item.label}</span>
+                          </SelectItem>
+                        );
+                      })}
+                    </SelectGroup>
+                  </React.Fragment>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Desktop: full grouped nav */}
+          <nav className="hidden space-y-5 lg:block">
             {NAV_GROUPS.map((group) => (
               <div key={group.title}>
                 <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">

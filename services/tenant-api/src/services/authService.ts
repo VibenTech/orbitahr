@@ -218,6 +218,14 @@ export class AuthService {
     const active = pickActiveWorkspace(user.memberships, preferredWorkspaceId);
     if (!active) throw new Error('No active workspace membership');
 
+    const employeeRecord = await db.employee.findFirst({
+      where: { userId: user.id, workspaceId: active.workspace.id },
+      select: { deletedAt: true },
+    });
+    if (employeeRecord?.deletedAt) {
+      throw new Error('Your employee account has been removed. Please contact your administrator for assistance.');
+    }
+
     const resolved = await resolveEffectivePermissions(user.id, active.workspace.id, db);
     const newAccessToken = this.generateToken({
       userId: user.id,
@@ -284,6 +292,14 @@ export class AuthService {
     const active = pickActiveWorkspace(user.memberships);
     if (!active) throw new Error('No active workspace membership for this account');
 
+    const employeeRecord = await db.employee.findFirst({
+      where: { userId: user.id, workspaceId: active.workspace.id },
+      select: { deletedAt: true },
+    });
+    if (employeeRecord?.deletedAt) {
+      throw new Error('Your employee account has been removed. Please contact your administrator for assistance.');
+    }
+
     const authResponse = await this.buildAuthResponse(user, active, tenantSlug, db);
     const rawRefreshToken = await this.createRefreshToken(user.id, db, meta);
 
@@ -317,6 +333,14 @@ export class AuthService {
 
     const target = user.memberships.find((m) => m.workspace.id === workspaceId);
     if (!target) throw new Error('You are not a member of this workspace');
+
+    const employeeRecord = await db.employee.findFirst({
+      where: { userId: user.id, workspaceId: target.workspace.id },
+      select: { deletedAt: true },
+    });
+    if (employeeRecord?.deletedAt) {
+      throw new Error('Your employee account has been removed. Please contact your administrator for assistance.');
+    }
 
     return this.buildAuthResponse(user, target, tenantSlug, db);
   }

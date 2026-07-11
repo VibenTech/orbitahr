@@ -80,8 +80,8 @@ export const authenticateToken = async (
           select: { id: true },
         },
         employees: {
-          where: { workspaceId: decoded.workspaceId, deletedAt: null },
-          select: { id: true, departmentId: true },
+          where: { workspaceId: decoded.workspaceId },
+          select: { id: true, departmentId: true, deletedAt: true },
         },
       },
     });
@@ -92,6 +92,13 @@ export const authenticateToken = async (
     }
     if (user.memberships.length === 0) {
       res.status(403).json({ success: false, message: 'Workspace access revoked' });
+      return;
+    }
+    if (user.employees[0]?.deletedAt) {
+      res.status(403).json({
+        success: false,
+        message: 'Your employee account has been removed. Please contact your administrator for assistance.',
+      });
       return;
     }
 

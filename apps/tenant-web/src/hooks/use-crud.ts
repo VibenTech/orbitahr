@@ -15,6 +15,11 @@ import type { CrudService } from "@/services/crud";
 import { useActiveWorkspaceId } from "@/lib/stores/auth-store";
 import { toast } from "sonner";
 
+/** apiRequest() rejects with an Error carrying the backend's real message — prefer that over a generic fallback. */
+function errorMessage(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
 export type CrudHooks<T extends BaseEntity> = {
   items: T[];
   isLoading: boolean;
@@ -71,11 +76,11 @@ export function useCrud<T extends BaseEntity>(
       optimisticUpdate((old) => [tempItem, ...(old ?? [])]);
       return { tempItem };
     },
-    onError: (_err, _data, ctx) => {
+    onError: (err, _data, ctx) => {
       if (ctx?.tempItem) {
         optimisticUpdate((old) => (old ?? []).filter((i) => i.id !== ctx.tempItem.id));
       }
-      toast.error("Failed to create");
+      toast.error(errorMessage(err, "Failed to create"));
     },
     onSuccess: (item, _data, ctx) => {
       // Replace temp item with real one
@@ -93,10 +98,10 @@ export function useCrud<T extends BaseEntity>(
       optimisticUpdate((old) => (old ?? []).map((i) => (i.id === id ? { ...i, ...patch } : i)));
       return { id };
     },
-    onError: (_err, { id }, _ctx) => {
+    onError: (err, { id }, _ctx) => {
       // Invalidate to refetch the correct state
       queryClient.invalidateQueries({ queryKey: [queryKey] });
-      toast.error("Failed to update");
+      toast.error(errorMessage(err, "Failed to update"));
       void id;
     },
     onSuccess: (item) => {
@@ -113,9 +118,9 @@ export function useCrud<T extends BaseEntity>(
       optimisticUpdate((old) => (old ?? []).filter((i) => i.id !== id));
       return { id };
     },
-    onError: () => {
+    onError: (err) => {
       queryClient.invalidateQueries({ queryKey: [queryKey] });
-      toast.error("Failed to delete");
+      toast.error(errorMessage(err, "Failed to delete"));
     },
     onSuccess: () => {
       toast.success("Deleted successfully");
@@ -130,9 +135,9 @@ export function useCrud<T extends BaseEntity>(
       optimisticUpdate((old) => (old ?? []).filter((i) => i.id !== id));
       return { id };
     },
-    onError: () => {
+    onError: (err) => {
       queryClient.invalidateQueries({ queryKey: [queryKey] });
-      toast.error("Failed to archive");
+      toast.error(errorMessage(err, "Failed to archive"));
     },
     onSuccess: () => {
       toast.success("Archived successfully");
@@ -147,9 +152,9 @@ export function useCrud<T extends BaseEntity>(
       optimisticUpdate((old) => (old ?? []).filter((i) => i.id !== id));
       return { id };
     },
-    onError: () => {
+    onError: (err) => {
       queryClient.invalidateQueries({ queryKey: [queryKey] });
-      toast.error("Failed to restore");
+      toast.error(errorMessage(err, "Failed to restore"));
     },
     onSuccess: () => {
       toast.success("Restored successfully");
@@ -162,8 +167,8 @@ export function useCrud<T extends BaseEntity>(
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: [queryKey] });
     },
-    onError: () => {
-      toast.error("Failed to duplicate");
+    onError: (err) => {
+      toast.error(errorMessage(err, "Failed to duplicate"));
     },
     onSuccess: (item) => {
       optimisticUpdate((old) => [item, ...(old ?? [])]);
@@ -179,9 +184,9 @@ export function useCrud<T extends BaseEntity>(
       const idSet = new Set(ids);
       optimisticUpdate((old) => (old ?? []).filter((i) => !idSet.has(i.id)));
     },
-    onError: () => {
+    onError: (err) => {
       queryClient.invalidateQueries({ queryKey: [queryKey] });
-      toast.error("Bulk delete failed");
+      toast.error(errorMessage(err, "Bulk delete failed"));
     },
     onSuccess: (_result, ids) => {
       toast.success(`${ids.length} items deleted`);
@@ -196,9 +201,9 @@ export function useCrud<T extends BaseEntity>(
       const idSet = new Set(ids);
       optimisticUpdate((old) => (old ?? []).filter((i) => !idSet.has(i.id)));
     },
-    onError: () => {
+    onError: (err) => {
       queryClient.invalidateQueries({ queryKey: [queryKey] });
-      toast.error("Bulk archive failed");
+      toast.error(errorMessage(err, "Bulk archive failed"));
     },
     onSuccess: (_result, ids) => {
       toast.success(`${ids.length} items archived`);
