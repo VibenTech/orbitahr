@@ -40,6 +40,7 @@ import type {
   Skill, EmployeeSkill,
   BenefitEnrollment, PayrollComponent, SalaryStructure, EmployeeCompensation, TaxScheme,
   OneOnOne,
+  Award, RewardItem, RewardRedemption,
 } from "@/types";
 
 export type CrudService<T extends BaseEntity> = {
@@ -177,6 +178,9 @@ export const auditLogService = createCrudService<AuditLog>("auditLogs", "al");
 export const successionService = createCrudService<SuccessionPlan>("succession", "sp");
 export const workforceService = createCrudService<WorkforceScenario>("workforce", "wf");
 export const recognitionService = createCrudService<Recognition>("recognition", "rc");
+export const awardService = createCrudService<Award>("awards", "aw");
+export const rewardItemService = createCrudService<RewardItem>("rewards/items", "ri");
+export const rewardRedemptionService = createCrudService<RewardRedemption>("rewards/redemptions", "rr");
 export const leaveEncashmentService = createCrudService<LeaveEncashment>("leaveEncashment", "le");
 export const channelService = createCrudService<Channel>("channels", "ch");
 

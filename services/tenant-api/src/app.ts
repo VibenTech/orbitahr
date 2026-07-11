@@ -66,6 +66,9 @@ import performanceCalibrationRoutes from './routes/performance-calibration';
 import pulseSurveyRoutes from './routes/pulseSurveys';
 import pulseSurveyResponseRoutes from './routes/pulseSurveyResponses';
 import workforceRoutes from './routes/workforce';
+import recognitionRoutes from './routes/recognition';
+import awardsRoutes from './routes/awards';
+import rewardsRoutes from './routes/rewards';
 
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
@@ -195,6 +198,9 @@ app.use('/api/performance-calibration', performanceCalibrationRoutes);
 app.use('/api/pulse-surveys', pulseSurveyRoutes);
 app.use('/api/pulse-survey-responses', pulseSurveyResponseRoutes);
 app.use('/api/workforce', workforceRoutes);
+app.use('/api/recognition', recognitionRoutes);
+app.use('/api/awards', awardsRoutes);
+app.use('/api/rewards', rewardsRoutes);
 
 
 // ── 404 ───────────────────────────────────────────────────────────────────────

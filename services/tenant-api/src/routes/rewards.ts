@@ -1,0 +1,322 @@
+import { Router } from 'express';
+import type { Request, Response } from 'express';
+import { body, param } from 'express-validator';
+import { authenticateToken, requirePermission } from '../middleware/auth';
+import { validateRequest } from '../middleware/validation';
+import { hasPermission } from '../utils/hasPermission';
+import { getDb } from '../utils/getDb';
+import { logApiError } from '../lib/logger';
+import { successResponse, errorResponse } from '../utils/response';
+
+const router = Router();
+
+const employeeSelect = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  avatarUrl: true,
+  department: { select: { name: true } },
+};
+
+router.use(authenticateToken);
+
+// ── Reward Items (catalog) ────────────────────────────────────────────────────
+
+// GET /api/rewards/items — list reward catalog
+router.get(
+  '/items',
+  requirePermission('recognition:view'),
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const items = await db.rewardItem.findMany({
+        where: { workspaceId: req.user!.workspaceId, deletedAt: null, isActive: true },
+        orderBy: { pointsCost: 'asc' },
+      });
+      res.json(successResponse(items, 'Reward items'));
+    } catch (err) {
+      logApiError(req, 'rewards.GET_items', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+// POST /api/rewards/items — create reward item (HR/Admin)
+router.post(
+  '/items',
+  requirePermission('recognition:create'),
+  body('name').trim().notEmpty().withMessage('name is required'),
+  body('description').optional().trim(),
+  body('pointsCost').isInt({ min: 1 }).withMessage('pointsCost must be a positive integer'),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { name, description, pointsCost } = req.body;
+      const db = getDb(req);
+      const item = await db.rewardItem.create({
+        data: {
+          workspaceId: req.user!.workspaceId,
+          name: name.trim(),
+          description: description?.trim() ?? null,
+          pointsCost: Number(pointsCost),
+        },
+      });
+      res.status(201).json(successResponse(item, 'Reward item created'));
+    } catch (err) {
+      logApiError(req, 'rewards.POST_item_create', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+// PUT /api/rewards/items/:id — update reward item
+router.put(
+  '/items/:id',
+  requirePermission('recognition:edit'),
+  param('id').notEmpty(),
+  body('name').optional().trim().notEmpty(),
+  body('description').optional().trim(),
+  body('pointsCost').optional().isInt({ min: 1 }),
+  body('isActive').optional().isBoolean(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const existing = await db.rewardItem.findFirst({
+        where: { id: req.params['id']!, workspaceId: req.user!.workspaceId, deletedAt: null },
+      });
+      if (!existing) {
+        res.status(404).json(errorResponse('Reward item not found'));
+        return;
+      }
+      const { name, description, pointsCost, isActive } = req.body;
+      const item = await db.rewardItem.update({
+        where: { id: existing.id },
+        data: {
+          ...(name !== undefined && { name: name.trim() }),
+          ...(description !== undefined && { description: description?.trim() ?? null }),
+          ...(pointsCost !== undefined && { pointsCost: Number(pointsCost) }),
+          ...(isActive !== undefined && { isActive }),
+        },
+      });
+      res.json(successResponse(item, 'Reward item updated'));
+    } catch (err) {
+      logApiError(req, 'rewards.PUT_item_update', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+// DELETE /api/rewards/items/:id — soft delete
+router.delete(
+  '/items/:id',
+  requirePermission('recognition:delete'),
+  param('id').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const existing = await db.rewardItem.findFirst({
+        where: { id: req.params['id']!, workspaceId: req.user!.workspaceId, deletedAt: null },
+      });
+      if (!existing) {
+        res.status(404).json(errorResponse('Reward item not found'));
+        return;
+      }
+      await db.rewardItem.update({ where: { id: existing.id }, data: { deletedAt: new Date() } });
+      res.json(successResponse(null, 'Reward item deleted'));
+    } catch (err) {
+      logApiError(req, 'rewards.DELETE_item', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+// ── Reward Redemptions ────────────────────────────────────────────────────────
+
+// GET /api/rewards/redemptions — list (HR sees all, employee sees own)
+router.get(
+  '/redemptions',
+  requirePermission('recognition:view'),
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'recognition:edit');
+      const employeeId = req.user!.employeeId;
+
+      const redemptions = await db.rewardRedemption.findMany({
+        where: {
+          workspaceId: req.user!.workspaceId,
+          ...(isHr ? {} : { employeeId: employeeId ?? undefined }),
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+        include: {
+          employee: { select: employeeSelect },
+          rewardItem: true,
+          processedBy: { select: employeeSelect },
+        },
+      });
+
+      const result = redemptions.map((r) => ({
+        id: r.id,
+        employee: r.employee ? `${r.employee.firstName} ${r.employee.lastName}` : '—',
+        employeeData: r.employee,
+        department: r.employee?.department?.name ?? '—',
+        reward: r.rewardItem.name,
+        rewardItem: r.rewardItem,
+        points: r.pointsSpent,
+        date: r.createdAt.toISOString(),
+        status: r.status,
+        note: r.note,
+        processedAt: r.processedAt?.toISOString() ?? null,
+        processedBy: r.processedBy ? `${r.processedBy.firstName} ${r.processedBy.lastName}` : null,
+      }));
+
+      res.json(successResponse(result, 'Reward redemptions'));
+    } catch (err) {
+      logApiError(req, 'rewards.GET_redemptions', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+// POST /api/rewards/redemptions — request a reward redemption
+router.post(
+  '/redemptions',
+  requirePermission('recognition:create'),
+  body('rewardItemId').notEmpty().withMessage('rewardItemId is required'),
+  body('note').optional().trim().isLength({ max: 500 }),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const employeeId = req.user!.employeeId;
+      if (!employeeId) {
+        res.status(400).json(errorResponse('You must have an employee profile to redeem rewards'));
+        return;
+      }
+
+      const item = await db.rewardItem.findFirst({
+        where: { id: req.body.rewardItemId, workspaceId: req.user!.workspaceId, deletedAt: null, isActive: true },
+      });
+      if (!item) {
+        res.status(404).json(errorResponse('Reward item not found'));
+        return;
+      }
+
+      // Compute available points (received - spent)
+      const [earnedAgg, spentAgg] = await Promise.all([
+        db.recognition.aggregate({
+          where: { recipientEmployeeId: employeeId, deletedAt: null },
+          _sum: { points: true },
+        }),
+        db.rewardRedemption.aggregate({
+          where: { employeeId, status: { in: ['PENDING', 'APPROVED', 'REDEEMED'] } },
+          _sum: { pointsSpent: true },
+        }),
+      ]);
+
+      const available = (earnedAgg._sum.points ?? 0) - (spentAgg._sum.pointsSpent ?? 0);
+      if (available < item.pointsCost) {
+        res.status(400).json(errorResponse(`Insufficient points. You have ${available} pts, this reward costs ${item.pointsCost} pts.`));
+        return;
+      }
+
+      const redemption = await db.rewardRedemption.create({
+        data: {
+          workspaceId: req.user!.workspaceId,
+          employeeId,
+          rewardItemId: item.id,
+          pointsSpent: item.pointsCost,
+          note: req.body.note?.trim() ?? null,
+        },
+        include: {
+          employee: { select: employeeSelect },
+          rewardItem: true,
+        },
+      });
+
+      res.status(201).json(successResponse(redemption, 'Redemption requested'));
+    } catch (err) {
+      logApiError(req, 'rewards.POST_redemption', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+// PATCH /api/rewards/redemptions/:id — approve, reject, or mark redeemed (HR/Admin)
+router.patch(
+  '/redemptions/:id',
+  requirePermission('recognition:approve'),
+  param('id').notEmpty(),
+  body('status').isIn(['APPROVED', 'REDEEMED', 'REJECTED']).withMessage('status must be APPROVED, REDEEMED, or REJECTED'),
+  body('note').optional().trim().isLength({ max: 500 }),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const processorEmployeeId = req.user!.employeeId;
+      const existing = await db.rewardRedemption.findFirst({
+        where: { id: req.params['id']!, workspaceId: req.user!.workspaceId },
+      });
+      if (!existing) {
+        res.status(404).json(errorResponse('Redemption not found'));
+        return;
+      }
+      const updated = await db.rewardRedemption.update({
+        where: { id: existing.id },
+        data: {
+          status: req.body.status,
+          ...(req.body.note !== undefined && { note: req.body.note?.trim() ?? null }),
+          processedAt: new Date(),
+          ...(processorEmployeeId && { processedById: processorEmployeeId }),
+        },
+        include: {
+          employee: { select: employeeSelect },
+          rewardItem: true,
+        },
+      });
+      res.json(successResponse(updated, 'Redemption updated'));
+    } catch (err) {
+      logApiError(req, 'rewards.PATCH_redemption', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+// GET /api/rewards/balance — current user's point balance
+router.get(
+  '/balance',
+  requirePermission('recognition:view'),
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const employeeId = req.user!.employeeId;
+      if (!employeeId) {
+        res.json(successResponse({ earned: 0, spent: 0, available: 0 }, 'Point balance'));
+        return;
+      }
+
+      const [earnedAgg, spentAgg] = await Promise.all([
+        db.recognition.aggregate({
+          where: { recipientEmployeeId: employeeId, deletedAt: null },
+          _sum: { points: true },
+        }),
+        db.rewardRedemption.aggregate({
+          where: { employeeId, status: { in: ['PENDING', 'APPROVED', 'REDEEMED'] } },
+          _sum: { pointsSpent: true },
+        }),
+      ]);
+
+      const earned = earnedAgg._sum.points ?? 0;
+      const spent = spentAgg._sum.pointsSpent ?? 0;
+      res.json(successResponse({ earned, spent, available: earned - spent }, 'Point balance'));
+    } catch (err) {
+      logApiError(req, 'rewards.GET_balance', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+export default router;

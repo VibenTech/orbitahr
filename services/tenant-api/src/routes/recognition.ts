@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { body, param, query } from 'express-validator';
-import { authenticateToken, requirePermission } from '../middleware/auth';
+import { authenticateToken, requirePermission, requireAnyPermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import { hasPermission } from '../utils/hasPermission';
 import { getDb } from '../utils/getDb';
@@ -13,11 +13,18 @@ const router = Router();
 const notificationService = new NotificationService();
 
 const VALID_BADGES = [
-  'INNOVATION', 'TEAMWORK', 'LEADERSHIP', 'EXCELLENCE', 'MENTORSHIP',
-  'CUSTOMER_FOCUS', 'PROBLEM_SOLVER', 'RISING_STAR', 'ABOVE_AND_BEYOND', 'CULTURE_CHAMPION',
+  'ABOVE_AND_BEYOND', 'GREAT_IDEA', 'TEAM_PLAYER', 'GOAL_CRUSHER', 'HELPING_HAND',
 ];
 
-const userSelect = {
+const BADGE_LABEL: Record<string, string> = {
+  ABOVE_AND_BEYOND: 'Above & Beyond',
+  GREAT_IDEA: 'Great Idea',
+  TEAM_PLAYER: 'Team Player',
+  GOAL_CRUSHER: 'Goal Crusher',
+  HELPING_HAND: 'Helping Hand',
+};
+
+const employeeSelect = {
   id: true,
   firstName: true,
   lastName: true,
@@ -26,36 +33,60 @@ const userSelect = {
   position: { select: { title: true } },
 };
 
+function transformRow(row: any) {
+  return {
+    id: row.id,
+    fromUserId: row.giverEmployeeId,
+    toUserId: row.recipientEmployeeId,
+    badge: row.badge,
+    message: row.message,
+    isPublic: row.isPublic,
+    points: row.points,
+    date: row.createdAt?.toISOString?.() ?? row.createdAt,
+    createdAt: row.createdAt?.toISOString?.() ?? row.createdAt,
+    updatedAt: row.updatedAt?.toISOString?.() ?? row.updatedAt,
+    giver: row.giver ? `${row.giver.firstName} ${row.giver.lastName}` : null,
+    recipient: row.recipient ? `${row.recipient.firstName} ${row.recipient.lastName}` : null,
+    giverEmployee: row.giver ?? null,
+    recipientEmployee: row.recipient ?? null,
+  };
+}
+
 router.use(authenticateToken);
 
-// GET /api/recognition?limit=&cursor= — public feed, all authenticated users
+// GET /api/recognition — public feed (all authenticated users)
 router.get(
   '/',
-  requirePermission('workspace:member'),
+  requirePermission('recognition:view'),
   query('limit').optional().isInt({ min: 1, max: 100 }),
+  query('cursor').optional().isString(),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const limit = Math.min(parseInt(String(req.query['limit'] ?? '30'), 10) || 30, 100);
+      const limit = Math.min(parseInt(String(req.query['limit'] ?? '50'), 10) || 50, 100);
       const cursor = req.query['cursor'] ? String(req.query['cursor']) : undefined;
+      const showPrivate = req.user!.isSuperAdmin || hasPermission(req.user!, 'recognition:view');
 
-      const rows = await (db as any).recognition.findMany({
-        where: { isPublic: true },
+      const rows = await db.recognition.findMany({
+        where: {
+          deletedAt: null,
+          ...(showPrivate ? {} : { isPublic: true }),
+        },
         orderBy: { createdAt: 'desc' },
         take: limit + 1,
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
         include: {
-          fromUser: { select: userSelect },
-          toUser: { select: userSelect },
+          giver: { select: employeeSelect },
+          recipient: { select: employeeSelect },
         },
       });
 
       const hasMore = rows.length > limit;
       const data = hasMore ? rows.slice(0, limit) : rows;
-      const nextCursor = hasMore ? data[data.length - 1].id : null;
+      const nextCursor = hasMore ? data[data.length - 1]!.id : null;
 
-      res.json(successResponse({ items: data, nextCursor }, 'Recognition feed'));
+      res.json(successResponse({ items: data.map(transformRow), nextCursor }, 'Recognition feed'));
     } catch (err) {
       logApiError(req, 'recognition.GET_feed', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
@@ -63,83 +94,96 @@ router.get(
   },
 );
 
-// GET /api/recognition/me — recognitions the caller received
+// GET /api/recognition/stats — aggregate stats for the current workspace
 router.get(
-  '/me',
-  requirePermission('workspace:member'),
+  '/stats',
+  requirePermission('recognition:view'),
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const rows = await (db as any).recognition.findMany({
-        where: { toUserId: req.user!.userId },
-        orderBy: { createdAt: 'desc' },
-        take: 50,
-        include: { fromUser: { select: userSelect } },
+      const now = new Date();
+      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const endOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
+
+      const [thisMonth, lastMonth, totalPoints] = await Promise.all([
+        db.recognition.count({ where: { deletedAt: null, createdAt: { gte: startOfMonth } } }),
+        db.recognition.count({ where: { deletedAt: null, createdAt: { gte: startOfLastMonth, lte: endOfLastMonth } } }),
+        db.recognition.aggregate({ where: { deletedAt: null, createdAt: { gte: startOfMonth } }, _sum: { points: true } }),
+      ]);
+
+      const allEmployees = await db.employee.count({ where: { status: 'ACTIVE', deletedAt: null } });
+      const givers = await db.recognition.groupBy({
+        by: ['giverEmployeeId'],
+        where: { deletedAt: null, createdAt: { gte: startOfMonth } },
       });
-      res.json(successResponse(rows, 'My recognitions'));
+
+      const participation = allEmployees > 0 ? Math.round((givers.length / allEmployees) * 100) : 0;
+      const monthChange = lastMonth > 0 ? Math.round(((thisMonth - lastMonth) / lastMonth) * 100) : 0;
+
+      res.json(successResponse({
+        kudosThisMonth: thisMonth,
+        kudosLastMonth: lastMonth,
+        monthChange,
+        pointsThisMonth: totalPoints._sum.points ?? 0,
+        participationPct: participation,
+        allEmployeesCount: allEmployees,
+        activeGiversCount: givers.length,
+      }, 'Recognition stats'));
     } catch (err) {
-      logApiError(req, 'recognition.GET_me', err);
+      logApiError(req, 'recognition.GET_stats', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
   },
 );
 
-// GET /api/recognition/user/:userId — recognitions a specific user received (HR/Admin or self)
-router.get(
-  '/user/:userId',
-  requirePermission('workspace:member'),
-  param('userId').notEmpty(),
-  validateRequest,
-  async (req: Request, res: Response): Promise<void> => {
-    try {
-      const { userId } = req.params as { userId: string };
-      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'employees:view');
-      const isSelf = req.user!.userId === userId;
-      if (!isHr && !isSelf) {
-        res.status(403).json(errorResponse('Access denied'));
-        return;
-      }
-      const db = getDb(req);
-      const rows = await (db as any).recognition.findMany({
-        where: { toUserId: userId },
-        orderBy: { createdAt: 'desc' },
-        take: 100,
-        include: { fromUser: { select: userSelect }, toUser: { select: userSelect } },
-      });
-      res.json(successResponse(rows, 'User recognitions'));
-    } catch (err) {
-      logApiError(req, 'recognition.GET_user', err);
-      res.status(500).json(errorResponse('Internal server error', undefined, req));
-    }
-  },
-);
-
-// GET /api/recognition/leaderboard — top 10 most-recognised employees (last 30 days)
+// GET /api/recognition/leaderboard — top employees by kudos received (last 90 days)
 router.get(
   '/leaderboard',
-  requirePermission('workspace:member'),
+  requirePermission('recognition:view'),
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-      const grouped = await (db as any).recognition.groupBy({
-        by: ['toUserId'],
-        where: { createdAt: { gte: since } },
+      const days = parseInt(String(req.query['days'] ?? '90'), 10) || 90;
+      const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+      const grouped = await db.recognition.groupBy({
+        by: ['recipientEmployeeId'],
+        where: { deletedAt: null, createdAt: { gte: since } },
         _count: { id: true },
+        _sum: { points: true },
         orderBy: { _count: { id: 'desc' } },
-        take: 10,
+        take: 20,
       });
 
-      const userIds = grouped.map((g: any) => g.toUserId);
-      const users = await (db as any).user.findMany({
-        where: { id: { in: userIds } },
-        select: userSelect,
-      });
-      const userMap = Object.fromEntries(users.map((u: any) => [u.id, u]));
+      const employeeIds = grouped.map((g) => g.recipientEmployeeId);
+      const [employees, badgeCounts] = await Promise.all([
+        db.employee.findMany({
+          where: { id: { in: employeeIds } },
+          select: { ...employeeSelect },
+        }),
+        db.recognition.groupBy({
+          by: ['recipientEmployeeId', 'badge'],
+          where: { deletedAt: null, createdAt: { gte: since }, recipientEmployeeId: { in: employeeIds } },
+          _count: { id: true },
+        }),
+      ]);
 
-      const leaderboard = grouped.map((g: any) => ({
-        user: userMap[g.toUserId],
-        count: g._count.id,
+      const empMap = Object.fromEntries(employees.map((e) => [e.id, e]));
+      const badgeMap: Record<string, Set<string>> = {};
+      for (const b of badgeCounts) {
+        if (!badgeMap[b.recipientEmployeeId]) badgeMap[b.recipientEmployeeId] = new Set();
+        badgeMap[b.recipientEmployeeId]!.add(b.badge);
+      }
+
+      const leaderboard = grouped.map((g, idx) => ({
+        rank: idx + 1,
+        employee: empMap[g.recipientEmployeeId] ?? null,
+        name: empMap[g.recipientEmployeeId] ? `${empMap[g.recipientEmployeeId]!.firstName} ${empMap[g.recipientEmployeeId]!.lastName}` : '—',
+        dept: empMap[g.recipientEmployeeId]?.department?.name ?? '—',
+        kudos: g._count.id,
+        badges: badgeMap[g.recipientEmployeeId]?.size ?? 0,
+        points: g._sum.points ?? 0,
       }));
 
       res.json(successResponse(leaderboard, 'Recognition leaderboard'));
@@ -150,57 +194,125 @@ router.get(
   },
 );
 
-// POST /api/recognition — any employee can give recognition
+// GET /api/recognition/leaderboard/departments — kudos by department (last 30 days)
+router.get(
+  '/leaderboard/departments',
+  requirePermission('recognition:view'),
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+      const recipients = await db.recognition.findMany({
+        where: { deletedAt: null, createdAt: { gte: since } },
+        select: { recipient: { select: { department: { select: { id: true, name: true } } } } },
+      });
+
+      const deptCount: Record<string, { name: string; count: number }> = {};
+      for (const r of recipients) {
+        const dept = r.recipient?.department;
+        if (!dept) continue;
+        if (!deptCount[dept.id]) deptCount[dept.id] = { name: dept.name, count: 0 };
+        deptCount[dept.id]!.count++;
+      }
+
+      const sorted = Object.values(deptCount).sort((a, b) => b.count - a.count);
+      res.json(successResponse(sorted, 'Department leaderboard'));
+    } catch (err) {
+      logApiError(req, 'recognition.GET_dept_leaderboard', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+// GET /api/recognition/me — recognitions the caller received
+router.get(
+  '/me',
+  requirePermission('recognition:view'),
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const employeeId = req.user!.employeeId;
+      if (!employeeId) {
+        res.json(successResponse([], 'My recognitions'));
+        return;
+      }
+      const rows = await db.recognition.findMany({
+        where: { recipientEmployeeId: employeeId, deletedAt: null },
+        orderBy: { createdAt: 'desc' },
+        take: 50,
+        include: { giver: { select: employeeSelect } },
+      });
+      res.json(successResponse(rows.map(transformRow), 'My recognitions'));
+    } catch (err) {
+      logApiError(req, 'recognition.GET_me', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+// POST /api/recognition — give kudos
 router.post(
   '/',
-  requirePermission('workspace:member'),
-  body('toUserId').notEmpty().withMessage('toUserId is required'),
-  body('badge').isIn(VALID_BADGES).withMessage('Invalid badge type'),
-  body('message').trim().isLength({ min: 5, max: 500 }).withMessage('Message must be 5–500 characters'),
+  requirePermission('recognition:create'),
+  body('toUserId').notEmpty().withMessage('toUserId (recipient employee id) is required'),
+  body('badge').isIn(VALID_BADGES).withMessage(`badge must be one of: ${VALID_BADGES.join(', ')}`),
+  body('message').trim().isLength({ min: 5, max: 500 }).withMessage('message must be 5–500 characters'),
   body('isPublic').optional().isBoolean(),
+  body('points').optional().isInt({ min: 0, max: 5000 }),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const { toUserId, badge, message, isPublic = true } = req.body;
-      if (toUserId === req.user!.userId) {
-        res.status(400).json(errorResponse('You cannot recognise yourself'));
+      const { toUserId, badge, message, isPublic = true, points = 50 } = req.body;
+      const giverEmployeeId = req.user!.employeeId;
+      if (!giverEmployeeId) {
+        res.status(400).json(errorResponse('You must have an employee profile to give kudos'));
+        return;
+      }
+      if (toUserId === giverEmployeeId) {
+        res.status(400).json(errorResponse('You cannot give kudos to yourself'));
         return;
       }
 
       const db = getDb(req);
-      const recipient = await (db as any).user.findUnique({
-        where: { id: toUserId },
-        select: { id: true, firstName: true },
+      const recipient = await db.employee.findFirst({
+        where: { id: toUserId, workspaceId: req.user!.workspaceId, deletedAt: null },
+        select: { id: true, firstName: true, userId: true },
       });
       if (!recipient) {
         res.status(404).json(errorResponse('Recipient not found'));
         return;
       }
 
-      const row = await (db as any).recognition.create({
+      const row = await db.recognition.create({
         data: {
-          fromUserId: req.user!.userId,
-          toUserId,
+          workspaceId: req.user!.workspaceId,
+          giverEmployeeId,
+          recipientEmployeeId: toUserId,
           badge,
           message: message.trim(),
           isPublic,
+          points: Number(points) || 50,
         },
         include: {
-          fromUser: { select: userSelect },
-          toUser: { select: userSelect },
+          giver: { select: employeeSelect },
+          recipient: { select: employeeSelect },
         },
       });
 
-      const badgeLabel = badge.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
-      notificationService.create(
-        toUserId,
-        `You earned a ${badgeLabel} badge!`,
-        `${row.fromUser.firstName} ${row.fromUser.lastName} recognised you: "${message.trim().slice(0, 80)}${message.length > 80 ? '…' : ''}"`,
-        db,
-        { type: 'info', category: 'recognition', actionUrl: '/recognition' },
-      ).catch(() => {});
+      const giverName = `${row.giver.firstName} ${row.giver.lastName}`;
+      const badgeLabel = BADGE_LABEL[badge] ?? badge;
+      if (recipient.userId) {
+        notificationService.create(
+          recipient.userId,
+          `You earned a ${badgeLabel} badge!`,
+          `${giverName} recognised you: "${message.trim().slice(0, 80)}${message.length > 80 ? '…' : ''}"`,
+          db,
+          { type: 'info', category: 'recognition', actionUrl: '/recognition' },
+        ).catch(() => {});
+      }
 
-      res.status(201).json(successResponse(row, 'Recognition sent'));
+      res.status(201).json(successResponse(transformRow(row), 'Kudos sent'));
     } catch (err) {
       logApiError(req, 'recognition.POST_create', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
@@ -211,27 +323,27 @@ router.post(
 // DELETE /api/recognition/:id — sender or HR/Admin
 router.delete(
   '/:id',
-  requirePermission('workspace:member'),
+  requirePermission('recognition:delete'),
   param('id').notEmpty(),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const row = await (db as any).recognition.findUnique({
-        where: { id: req.params['id'] },
-        select: { id: true, fromUserId: true },
+      const row = await db.recognition.findFirst({
+        where: { id: req.params['id']!, deletedAt: null },
+        select: { id: true, giverEmployeeId: true },
       });
       if (!row) {
         res.status(404).json(errorResponse('Recognition not found'));
         return;
       }
-      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'employees:edit');
-      const isSender = row.fromUserId === req.user!.userId;
+      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'recognition:delete');
+      const isSender = row.giverEmployeeId === req.user!.employeeId;
       if (!isHr && !isSender) {
         res.status(403).json(errorResponse('Access denied'));
         return;
       }
-      await (db as any).recognition.delete({ where: { id: row.id } });
+      await db.recognition.update({ where: { id: row.id }, data: { deletedAt: new Date() } });
       res.json(successResponse(null, 'Recognition removed'));
     } catch (err) {
       logApiError(req, 'recognition.DELETE', err);

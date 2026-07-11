@@ -827,17 +827,101 @@ export type WellnessGoal = BaseEntity & {
 
 // ─── Recognition ───
 
+export type RecognitionEmployeeSnapshot = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  avatarUrl?: string | null;
+  department?: { name: string } | null;
+  position?: { title: string } | null;
+};
+
 export type Recognition = BaseEntity & {
   fromUserId: string;
   toUserId: string;
   badge: BadgeType;
   message: string;
   isPublic: boolean;
-  // Frontend compat
-  giver?: string;
-  recipient?: string;
   points?: number;
   date?: string;
+  giver?: string | null;
+  recipient?: string | null;
+  giverEmployee?: RecognitionEmployeeSnapshot | null;
+  recipientEmployee?: RecognitionEmployeeSnapshot | null;
+};
+
+export type RecognitionStats = {
+  kudosThisMonth: number;
+  kudosLastMonth: number;
+  monthChange: number;
+  pointsThisMonth: number;
+  participationPct: number;
+  allEmployeesCount: number;
+  activeGiversCount: number;
+};
+
+export type LeaderboardEntry = {
+  rank: number;
+  employee: RecognitionEmployeeSnapshot | null;
+  name: string;
+  dept: string;
+  kudos: number;
+  badges: number;
+  points: number;
+};
+
+export type DeptLeaderboardEntry = {
+  name: string;
+  count: number;
+};
+
+export type Award = BaseEntity & {
+  workspaceId: string;
+  name: string;
+  description: string;
+  criteria?: string | null;
+  iconName?: string | null;
+  tone: string;
+  isActive: boolean;
+  recipients?: number;
+  nominations?: AwardNomination[];
+};
+
+export type AwardNomination = BaseEntity & {
+  awardId: string;
+  nomineeId: string;
+  nominatedById: string;
+  note?: string | null;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  nominee?: RecognitionEmployeeSnapshot | null;
+  nominatedBy?: RecognitionEmployeeSnapshot | null;
+};
+
+export type RewardItem = BaseEntity & {
+  workspaceId: string;
+  name: string;
+  description?: string | null;
+  pointsCost: number;
+  isActive: boolean;
+};
+
+export type RewardRedemption = BaseEntity & {
+  workspaceId: string;
+  employeeId: string;
+  rewardItemId: string;
+  pointsSpent: number;
+  status: "PENDING" | "APPROVED" | "REDEEMED" | "REJECTED";
+  note?: string | null;
+  processedAt?: string | null;
+  processedById?: string | null;
+  employee?: string;
+  employeeData?: RecognitionEmployeeSnapshot | null;
+  department?: string;
+  reward?: string;
+  rewardItem?: RewardItem | null;
+  points?: number;
+  date?: string;
+  processedBy?: string | null;
 };
 
 // ─── Compliance & Audit ───

@@ -10,7 +10,7 @@ import {
   wellnessService, complianceService, performanceService, biometricService,
   scheduleService, disciplinaryService, notificationService, auditLogService,
   successionService, workforceService, recognitionService, leaveEncashmentService,
-  channelService,
+  channelService, awardService, rewardItemService, rewardRedemptionService,
   userService, departmentService, positionService, roleService, legalEntityService, currencyService,
   countryService, cityService,
   attendanceService, attendanceRulesService, scheduleAssignmentService, publicHolidayService,
@@ -45,6 +45,7 @@ import type {
   BenefitEnrollment, PayrollComponent, SalaryStructure, EmployeeCompensation, TaxScheme,
   OneOnOne, LeavePolicy,
   Country, City,
+  Award, RewardItem, RewardRedemption,
 } from "@/types";
 
 export function useEmployees(filters?: Record<string, unknown>): CrudHooks<Employee> {
@@ -118,6 +119,15 @@ export function useWorkforce(filters?: Record<string, unknown>): CrudHooks<Workf
 }
 export function useRecognition(filters?: Record<string, unknown>): CrudHooks<Recognition> {
   return useCrud("recognition", recognitionService, { filters });
+}
+export function useAwards(filters?: Record<string, unknown>): CrudHooks<Award> {
+  return useCrud("awards", awardService, { filters });
+}
+export function useRewardItems(filters?: Record<string, unknown>): CrudHooks<RewardItem> {
+  return useCrud("rewards/items", rewardItemService, { filters });
+}
+export function useRewardRedemptions(filters?: Record<string, unknown>): CrudHooks<RewardRedemption> {
+  return useCrud("rewards/redemptions", rewardRedemptionService, { filters });
 }
 export function useLeaveEncashment(filters?: Record<string, unknown>): CrudHooks<LeaveEncashment> {
   return useCrud("leave-encashment", leaveEncashmentService, { filters });

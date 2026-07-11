@@ -836,22 +836,19 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     iconTone: "emerald",
     submitLabel: "Send kudos",
     fields: [
-      { name: "recipient", label: "Recipient", type: "select", options: [
-        { label: "Sarah Chen", value: "sarah" },
-        { label: "Marcus Reid", value: "marcus" },
-        { label: "Priya Patel", value: "priya" },
-        { label: "Diego Torres", value: "diego" },
-      ], required: true },
+      { name: "toUserId", label: "Recipient", type: "select", optionsSource: "employees", required: true },
       { name: "badge", label: "Badge", type: "select", options: [
-        { label: "🚀 Above & Beyond", value: "above" },
-        { label: "💡 Great Idea", value: "idea" },
-        { label: "🤝 Team Player", value: "team" },
-        { label: "🎯 Goal Crusher", value: "goal" },
-      ]},
-      { name: "message", label: "Message", type: "textarea", placeholder: "What did they do?", required: true, colSpan: 2 },
-      { name: "points", label: "Reward points", type: "number", default: 50, min: 10 },
+        { label: "⭐ Above & Beyond", value: "ABOVE_AND_BEYOND" },
+        { label: "💡 Great Idea", value: "GREAT_IDEA" },
+        { label: "🤝 Team Player", value: "TEAM_PLAYER" },
+        { label: "🎯 Goal Crusher", value: "GOAL_CRUSHER" },
+        { label: "❤️ Helping Hand", value: "HELPING_HAND" },
+      ], required: true },
+      { name: "message", label: "Message", type: "textarea", placeholder: "What did they do? Be specific!", required: true, colSpan: 2 },
+      { name: "points", label: "Reward points", type: "number", default: 50, min: 10, max: 500 },
+      { name: "isPublic", label: "Share publicly on feed", type: "toggle", default: true },
     ],
-    onSubmit: (v) => `Kudos sent to ${v.recipient}! They'll love it. 🎉`,
+    onSubmit: () => `Kudos sent! They'll love it.`,
   },
 
   "create-one-on-one": {
