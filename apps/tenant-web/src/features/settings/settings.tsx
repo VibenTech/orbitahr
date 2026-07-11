@@ -33,6 +33,7 @@ import {
   Fingerprint,
   Link2,
   Unlink,
+  Network,
   type LucideIcon,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,7 @@ import { toast } from "sonner";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { PanelConfigurator } from "@/features/settings/panel-configurator";
 import { RbacAdmin } from "@/features/settings/rbac-admin";
+import { DepartmentsManager } from "@/features/settings/departments-manager";
 import { usePositions, useEmployees } from "@/hooks/use-entities";
 import { useTeamMembers, useRoles, useAssignRole, useUnassignRole } from "@/hooks/use-rbac";
 import type { TeamMemberRow } from "@/lib/api/rbac";
@@ -61,6 +63,7 @@ import type { TeamMemberRow } from "@/lib/api/rbac";
 type SectionId =
   | "general"
   | "organization"
+  | "departments"
   | "team"
   | "rbac"
   | "authentication"
@@ -80,6 +83,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { id: "general", label: "General", icon: Settings },
       { id: "organization", label: "Organization", icon: Building2 },
+      { id: "departments", label: "Departments", icon: Network },
       { id: "team", label: "Team & Roles", icon: Users },
       { id: "rbac", label: "Roles & Permissions", icon: ShieldCheck },
       { id: "dashboards", label: "Dashboard Panels", icon: LayoutDashboard },
@@ -117,6 +121,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
 const SECTION_META: Record<SectionId, { title: string; description: string }> = {
   general: { title: "General", description: "Workspace name, branding, and locale defaults" },
   organization: { title: "Organization", description: "Company profile, fiscal year, working days" },
+  departments: { title: "Departments", description: "Org units employees are assigned to" },
   team: { title: "Team & Roles", description: "Roles, permissions, and access matrix" },
   authentication: { title: "Authentication", description: "SSO, MFA, and session policies" },
   integrations: { title: "Integrations", description: "Connect OrbitaHR to your favorite tools" },
@@ -292,6 +297,7 @@ export function SettingsModule() {
 
           {active === "general" && <GeneralSection />}
           {active === "organization" && <OrganizationSection />}
+          {active === "departments" && <DepartmentsManager />}
           {active === "team" && <TeamSection onOpenRolesPermissions={() => setActive("rbac")} />}
           {active === "rbac" && <RbacSection />}
           {active === "authentication" && <AuthenticationSection />}

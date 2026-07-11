@@ -55,6 +55,7 @@ import salaryRevisionRoutes from './routes/salaryRevision';
 import uploadRoutes from './routes/uploads';
 import roleRoutes from './routes/roles';
 import teamRoutes from './routes/team';
+import workspaceRoutes from './routes/workspaces';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
 export const masterPrisma = new MasterPrismaClient({
@@ -172,6 +173,7 @@ app.use('/api/salary-revisions', salaryRevisionRoutes);
 app.use('/api/uploads', uploadRoutes);
 app.use('/api/roles', roleRoutes);
 app.use('/api/team', teamRoutes);
+app.use('/api/workspaces', workspaceRoutes);
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
 app.use((req, res) => {

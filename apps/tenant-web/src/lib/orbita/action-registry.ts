@@ -124,6 +124,14 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         ],
       },
       {
+        title: "Account & Access",
+        description: "Give this employee a login and assign their role",
+        fields: [
+          { name: "roleId", label: "Role", type: "select", optionsSource: "roles", helper: "Determines what this employee can access" },
+          { name: "password", label: "Set a password", type: "password", placeholder: "Leave blank to set later", helper: "Optional — you can set or reset it anytime from the employee's profile", colSpan: 2 },
+        ],
+      },
+      {
         title: "Compensation",
         description: "Salary, currency, and banking details",
         fields: [

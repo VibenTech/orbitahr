@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express';
+import type { PrismaClient } from '@prisma/tenant-client';
 import { employeeService, type EmployeeViewer, type CreateEmployeeInput } from '../services/employeeService';
 import { AuthService } from '../services/authService';
+import { roleService } from '../services/roleService';
 import { auditService } from '../services/auditService';
 import { resolveWidestScope } from '../utils/permissionScope';
 import { getDb } from '../utils/getDb';
@@ -9,6 +11,37 @@ import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
 
 const authService = new AuthService();
+
+/**
+ * Assigns a role to the employee's linked login as part of a create/update
+ * request — mirrors what Team & Roles' role picker does, but inline in the
+ * employee wizard. Requires settings:edit (role assignment is a permissions
+ * action, not an employee-record edit) — silently skipped otherwise so an
+ * employee:create/edit-only actor can't grant roles through this side door.
+ * Auto-creates a login for the employee if they don't have one yet.
+ */
+async function applyRoleAssignment(
+  req: Request,
+  employeeId: string,
+  userId: string | null,
+  roleIdRaw: unknown,
+  db: PrismaClient,
+): Promise<void> {
+  if (typeof roleIdRaw !== 'string' || !roleIdRaw.trim() || roleIdRaw === '__none__') return;
+  const user = req.user!;
+  if (!user.isSuperAdmin && !user.permissions.includes('settings:edit')) return;
+
+  let uid = userId;
+  if (!uid) {
+    const login = await employeeService.ensureLoginAccount(employeeId, user.workspaceId!, undefined, db);
+    uid = login.userId;
+  }
+  await roleService.assign(
+    { userId: uid, roleId: roleIdRaw.trim() },
+    { userId: user.userId, workspaceId: user.workspaceId!, isSuperAdmin: !!user.isSuperAdmin },
+    db,
+  );
+}
 
 async function viewerFor(req: Request, action: string): Promise<EmployeeViewer> {
   const user = req.user!;
@@ -94,6 +127,7 @@ function toEmployeeInput(body: Record<string, any>): CreateEmployeeInput {
     emergencyContactName: body.emergencyContactName,
     emergencyContactPhone: body.emergencyContactPhone,
     emergencyContactRelation: body.emergencyContactRelation,
+    password: body.password || undefined,
     ...(hasSalary ? { salary: Number(body.salary) } : {}),
     ...(hasWorkingHours ? { workingHours: Number(body.workingHours) } : {}),
   } as CreateEmployeeInput;
@@ -154,6 +188,10 @@ export class EmployeeController {
         req.user!.workspaceId!,
         getDb(req),
       );
+      if (body.roleId) {
+        await applyRoleAssignment(req, row.id, row.userId, body.roleId, getDb(req))
+          .catch((err) => logApiError(req, 'employees.create.assignRole', err));
+      }
       auditService
         .log(getDb(req), auditService.fromReq(req), 'Create', 'Employee', row.id, `Created employee ${row.name}`)
         .catch(() => null);
@@ -173,6 +211,10 @@ export class EmployeeController {
         return;
       }
       const row = await employeeService.update(id, req.body ?? {}, req.user!.workspaceId!, getDb(req));
+      if (req.body?.roleId) {
+        await applyRoleAssignment(req, id, row.userId, req.body.roleId, getDb(req))
+          .catch((err) => logApiError(req, 'employees.update.assignRole', err));
+      }
       auditService
         .log(getDb(req), auditService.fromReq(req), 'Update', 'Employee', id, `Updated employee ${row.name}`)
         .catch(() => null);

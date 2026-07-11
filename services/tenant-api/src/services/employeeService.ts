@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient, EmployeeStatus, EmploymentType } from '@prisma/tenant-client';
+import bcrypt from 'bcryptjs';
 import type { PermissionScope } from '../utils/permissionScope';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -13,7 +14,17 @@ const EMPLOYEE_INCLUDE = {
   position: { select: { id: true, name: true } },
   currency: { select: { id: true, code: true, symbol: true } },
   manager: { select: { id: true, firstName: true, lastName: true } },
-  user: { select: { id: true, email: true, status: true } },
+  user: {
+    select: {
+      id: true,
+      email: true,
+      status: true,
+      // Current active role assignment (org-wide or this workspace) — one active
+      // role per user, enforced by roleService.assign(). Powers the wizard's
+      // Role field prefill in edit mode.
+      roleAssignments: { select: { roleId: true }, take: 1, orderBy: { createdAt: 'desc' } },
+    },
+  },
   // Current (open) compensation record — the payroll engine's source of
   // truth for pay. Employee.salary is a legacy fallback only; nothing in
   // the payroll flow writes to it once a real EmployeeCompensation exists.
@@ -112,6 +123,8 @@ export interface EmployeeRow {
   emergencyContactRelation: string | null;
   userId: string | null;
   membershipId: string | null;
+  /** Currently assigned RBAC role, if the linked user has one. */
+  roleId: string | null;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -170,6 +183,7 @@ export function toEmployeeRow(e: EmployeeWithRelations): EmployeeRow {
     emergencyContactRelation: e.emergencyContactRelation,
     userId: e.userId,
     membershipId: e.membershipId,
+    roleId: e.user?.roleAssignments[0]?.roleId ?? null,
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),
     deletedAt: e.deletedAt?.toISOString() ?? null,
@@ -237,6 +251,10 @@ export interface CreateEmployeeInput {
   emergencyContactRelation?: string;
   userId?: string;
   membershipId?: string;
+  /** Initial login password. Omit to create an INVITED account with no password yet. */
+  password?: string;
+  /** Whether to create/link a login account for this employee. Defaults to true. */
+  createLogin?: boolean;
 }
 
 const UPDATABLE_FIELDS = [
@@ -389,6 +407,87 @@ export class EmployeeService {
     return `EMP-${String(count + 1).padStart(3, '0')}`;
   }
 
+  private hashPassword(password: string): Promise<string> {
+    return bcrypt.hash(password, 12);
+  }
+
+  /**
+   * Finds (by email) or creates the User account backing an employee's login,
+   * and ensures a WorkspaceMembership exists for this workspace. An existing
+   * account (e.g. someone already employed in another workspace of this tenant)
+   * is reused rather than duplicated — email is unique per tenant DB.
+   */
+  private async resolveOrCreateUser(
+    email: string,
+    firstName: string,
+    lastName: string,
+    workspaceId: string,
+    password: string | undefined,
+    db: PrismaClient,
+  ): Promise<{ userId: string; membershipId: string }> {
+    const trimmedEmail = email.trim();
+    let user = await db.user.findFirst({
+      where: { email: { equals: trimmedEmail, mode: 'insensitive' } },
+      select: { id: true, passwordHash: true },
+    });
+    if (!user) {
+      user = await db.user.create({
+        data: {
+          email: trimmedEmail,
+          name: `${firstName} ${lastName}`.trim(),
+          passwordHash: password ? await this.hashPassword(password) : null,
+          status: password ? 'ACTIVE' : 'INVITED',
+        },
+        select: { id: true, passwordHash: true },
+      });
+    } else if (password && !user.passwordHash) {
+      await db.user.update({
+        where: { id: user.id },
+        data: { passwordHash: await this.hashPassword(password), status: 'ACTIVE' },
+      });
+    }
+
+    const membership = await db.workspaceMembership.upsert({
+      where: { userId_workspaceId: { userId: user.id, workspaceId } },
+      update: { status: 'ACTIVE' },
+      create: { userId: user.id, workspaceId, status: 'ACTIVE' },
+      select: { id: true },
+    });
+
+    return { userId: user.id, membershipId: membership.id };
+  }
+
+  /**
+   * Ensures an existing employee has a login account, creating one on demand
+   * (e.g. when a role is being assigned to an employee created before this
+   * feature existed, or without one). No-op if the employee already has one.
+   */
+  async ensureLoginAccount(
+    employeeId: string,
+    workspaceId: string,
+    password: string | undefined,
+    db: PrismaClient,
+  ): Promise<{ userId: string; membershipId: string }> {
+    const employee = await db.employee.findFirst({
+      where: { id: employeeId, workspaceId },
+      select: { userId: true, membershipId: true, email: true, firstName: true, lastName: true },
+    });
+    if (!employee) throw new Error('Employee not found');
+    if (employee.userId && employee.membershipId) {
+      if (password) {
+        await db.user.update({
+          where: { id: employee.userId },
+          data: { passwordHash: await this.hashPassword(password), status: 'ACTIVE' },
+        });
+      }
+      return { userId: employee.userId, membershipId: employee.membershipId };
+    }
+
+    const ids = await this.resolveOrCreateUser(employee.email, employee.firstName, employee.lastName, workspaceId, password, db);
+    await db.employee.update({ where: { id: employeeId }, data: { userId: ids.userId, membershipId: ids.membershipId } });
+    return ids;
+  }
+
   async create(input: CreateEmployeeInput, workspaceId: string, db: PrismaClient): Promise<EmployeeRow> {
     if (!input.firstName?.trim() || !input.lastName?.trim()) throw new Error('First and last name are required');
     if (!input.email?.trim()) throw new Error('Email is required');
@@ -414,11 +513,17 @@ export class EmployeeService {
     ]);
     if (!departmentId) throw new Error('Department not found');
 
+    // Every new employee gets a login by default, so they can be assigned a
+    // role and sign in — password is optional (INVITED account otherwise).
+    const login = input.createLogin === false
+      ? null
+      : await this.resolveOrCreateUser(input.email, input.firstName, input.lastName, workspaceId, input.password, db);
+
     const employee = await db.employee.create({
       data: {
         workspaceId,
-        userId: input.userId,
-        membershipId: input.membershipId,
+        userId: login?.userId ?? input.userId,
+        membershipId: login?.membershipId ?? input.membershipId,
         employeeNumber: await this.nextEmployeeNumber(workspaceId, db),
         firstName: input.firstName.trim(),
         lastName: input.lastName.trim(),

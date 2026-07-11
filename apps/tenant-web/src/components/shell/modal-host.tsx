@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import type { FieldDef } from "@/components/shared/form-field";
 import { useCrud } from "@/hooks/use-crud";
-import { departmentService, positionService, employeeService, currencyService, leaveTypeService, scheduleService } from "@/services/crud";
+import { departmentService, positionService, employeeService, currencyService, leaveTypeService, scheduleService, roleService } from "@/services/crud";
 
 const NONE_OPTION = { label: "— None —", value: "__none__" };
 
@@ -55,6 +55,7 @@ export function ModalHost() {
   const { items: employeeCandidates } = useCrud("employees", employeeService, { enabled: wants("managers") || wants("employees") });
   const { items: leaveTypeCandidates } = useCrud("leaveTypes", leaveTypeService, { enabled: wants("leaveTypes") || wants("leaveTypesEncashable") });
   const { items: scheduleCandidates } = useCrud("schedules", scheduleService, { enabled: wants("schedules") });
+  const { items: roleCandidates } = useCrud("roles", roleService, { enabled: wants("roles") });
 
   const liveOptions = React.useMemo(() => {
     const employees = (employeeCandidates as any[])
@@ -69,8 +70,9 @@ export function ModalHost() {
       leaveTypes: (leaveTypeCandidates as any[]).map((t) => ({ label: t.name, value: t.id })),
       leaveTypesEncashable: (leaveTypeCandidates as any[]).filter((t) => t.isEncashable).map((t) => ({ label: t.name, value: t.id })),
       schedules: (scheduleCandidates as any[]).map((s) => ({ label: `${s.name} (${s.startTime}–${s.endTime})`, value: s.id })),
+      roles: [NONE_OPTION, ...(roleCandidates as any[]).map((r) => ({ label: r.name, value: r.id }))],
     };
-  }, [departments, positions, currencies, employeeCandidates, leaveTypeCandidates, scheduleCandidates, action?.editId]);
+  }, [departments, positions, currencies, employeeCandidates, leaveTypeCandidates, scheduleCandidates, roleCandidates, action?.editId]);
 
   const withLiveOptions = React.useCallback(
     (fields: FieldDef[]): FieldDef[] =>

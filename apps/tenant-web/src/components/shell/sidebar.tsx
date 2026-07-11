@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { toast } from "sonner";
 import { useUiStore } from "@/lib/stores/ui-store";
 import {
+  useUser,
   useWorkspaces,
   useActiveWorkspaceId,
   useSwitchWorkspace,
@@ -35,6 +36,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { workspacesApi } from "@/lib/api/workspaces";
 import { useTheme } from "next-themes";
 
 const WORKSPACE_COLORS = [
@@ -65,10 +70,12 @@ export function Sidebar() {
     setAiOpen,
   } = useUiStore();
 
+  const user = useUser();
   const workspaces = useWorkspaces();
   const activeWorkspaceId = useActiveWorkspaceId();
   const switchWorkspace = useSwitchWorkspace();
   const [switchingId, setSwitchingId] = React.useState<string | null>(null);
+  const [createWorkspaceOpen, setCreateWorkspaceOpen] = React.useState(false);
   const activeWorkspace =
     workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0];
 
@@ -169,19 +176,24 @@ export function Sidebar() {
                 {w.id === activeWorkspaceId && <span className="h-2 w-2 rounded-full bg-primary" />}
               </DropdownMenuItem>
             ))}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="gap-2 text-primary"
-              onSelect={(e) => {
-                e.preventDefault();
-                toast.info("Creating new workspaces isn't available yet.");
-              }}
-            >
-              <Plus className="h-4 w-4" />
-              Create workspace
-            </DropdownMenuItem>
+            {user?.isSuperAdmin && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="gap-2 text-primary"
+                  onSelect={(e) => {
+                    e.preventDefault();
+                    setCreateWorkspaceOpen(true);
+                  }}
+                >
+                  <Plus className="h-4 w-4" />
+                  Create workspace
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
+        <CreateWorkspaceDialog open={createWorkspaceOpen} onOpenChange={setCreateWorkspaceOpen} />
       </div>
 
       {/* Quick AI button */}
@@ -314,6 +326,90 @@ export function Sidebar() {
         </div>
       )}
     </>
+  );
+}
+
+function CreateWorkspaceDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const switchWorkspace = useSwitchWorkspace();
+  const [name, setName] = React.useState("");
+  const [description, setDescription] = React.useState("");
+  const [saving, setSaving] = React.useState(false);
+
+  const reset = () => {
+    setName("");
+    setDescription("");
+    setSaving(false);
+  };
+
+  const handleOpenChange = (v: boolean) => {
+    if (!v) reset();
+    onOpenChange(v);
+  };
+
+  const canSubmit = name.trim().length > 0 && !saving;
+
+  const handleSubmit = async () => {
+    if (!canSubmit) return;
+    setSaving(true);
+    try {
+      const res = await workspacesApi.create({ name: name.trim(), description: description.trim() || undefined });
+      if (!res.success || !res.data) throw new Error(res.message || "Failed to create workspace");
+      await switchWorkspace(res.data.id);
+      toast.success(`${res.data.name} created`);
+      handleOpenChange(false);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to create workspace");
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Create Workspace</DialogTitle>
+          <DialogDescription>
+            A new workspace for a separate team, office, or division within your organization.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="create-workspace-name">Name</Label>
+            <Input
+              id="create-workspace-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Berlin Office"
+              autoFocus
+              onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="create-workspace-description">Description (optional)</Label>
+            <Input
+              id="create-workspace-description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="What's this workspace for?"
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={saving}>
+            Cancel
+          </Button>
+          <Button onClick={handleSubmit} disabled={!canSubmit}>
+            {saving ? "Creating..." : "Create workspace"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
