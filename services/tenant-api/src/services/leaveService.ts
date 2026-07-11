@@ -3,8 +3,13 @@ import type { PermissionScope } from '../utils/permissionScope';
 
 /* ────────────────────────────────────────────────────────────────────
    Leave service — enterprise (workspace-scoped) schema.
-   Single-stage approval: LeaveRequest.status is a simple outcome value
-   (no MANAGER_APPROVED/HR_APPROVED intermediate stages in this schema).
+   Two-stage approval: PENDING_MANAGER → PENDING_HR → APPROVED. The
+   reporting manager (scope 'team') clears stage 1; only 'all'-scope
+   (HR/Admin) can clear the final stage — and may also fast-track
+   straight from PENDING_MANAGER to APPROVED, skipping the manager.
+   Balance is deducted only on the transition into APPROVED, never
+   before. No employee.managerId → request starts at PENDING_HR
+   directly (manager stage skipped).
 ──────────────────────────────────────────────────────────────────── */
 
 const LEAVE_INCLUDE = {
@@ -16,12 +21,16 @@ type LeaveRequestWithRelations = Prisma.LeaveRequestGetPayload<{ include: typeof
 
 const STATUS_TO_ROW: Record<LeaveStatus, string> = {
   PENDING: 'pending',
+  PENDING_MANAGER: 'pending_manager',
+  PENDING_HR: 'pending_hr',
   APPROVED: 'approved',
   REJECTED: 'rejected',
   CANCELLED: 'cancelled',
 };
 const ROW_TO_STATUS: Record<string, LeaveStatus> = {
   pending: 'PENDING',
+  pending_manager: 'PENDING_MANAGER',
+  pending_hr: 'PENDING_HR',
   approved: 'APPROVED',
   rejected: 'REJECTED',
   cancelled: 'CANCELLED',
@@ -30,7 +39,9 @@ const ROW_TO_STATUS: Record<string, LeaveStatus> = {
 function normalizeStatus(input: unknown): LeaveStatus | undefined {
   if (typeof input !== 'string') return undefined;
   const upper = input.trim().toUpperCase();
-  if (['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'].includes(upper)) return upper as LeaveStatus;
+  if (['PENDING', 'PENDING_MANAGER', 'PENDING_HR', 'APPROVED', 'REJECTED', 'CANCELLED'].includes(upper)) {
+    return upper as LeaveStatus;
+  }
   return ROW_TO_STATUS[input.trim().toLowerCase()];
 }
 
@@ -174,6 +185,9 @@ export class LeaveService {
     const leaveType = await db.leaveType.findFirst({ where: { id: input.leaveTypeId, deletedAt: null } });
     if (!leaveType) throw new Error('Leave type not found');
 
+    // No reporting manager on file → skip straight to the HR stage.
+    const employee = await db.employee.findFirst({ where: { id: employeeId, workspaceId }, select: { managerId: true } });
+
     const startDate = startOfUtcDay(input.startDate);
     const endDate = startOfUtcDay(input.endDate);
     if (endDate < startDate) throw new Error('End date must be on or after start date');
@@ -189,20 +203,27 @@ export class LeaveService {
         days,
         halfDay: input.halfDay ?? false,
         reason: input.reason,
-        status: 'PENDING',
+        status: employee?.managerId ? 'PENDING_MANAGER' : 'PENDING_HR',
       },
       include: LEAVE_INCLUDE,
     });
     return toRow(leaveRequest);
   }
 
-  async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<LeaveRequestRow> {
+  async update(
+    id: string,
+    patch: Record<string, unknown>,
+    workspaceId: string,
+    actingEmployeeId: string | null,
+    actingScope: PermissionScope | null,
+    db: PrismaClient,
+  ): Promise<LeaveRequestRow> {
     const existing = await db.leaveRequest.findFirst({ where: { id, workspaceId }, select: { id: true, status: true, employeeId: true, leaveTypeId: true, days: true, startDate: true } });
     if (!existing) throw new Error('Leave request not found');
 
     const status = normalizeStatus(patch.status);
     if (status) {
-      return this.transitionStatus(existing, status, workspaceId, db);
+      return this.transitionStatus(existing, status, actingEmployeeId, actingScope, workspaceId, db);
     }
 
     const data: Prisma.LeaveRequestUpdateInput = {};
@@ -217,9 +238,67 @@ export class LeaveService {
     return toRow(leaveRequest);
   }
 
+  /** Deducts LeaveBalance + writes a CONSUMPTION ledger entry, then marks the request fully APPROVED. The one place balance ever leaves an employee's pool. */
+  private async finalizeApproval(
+    existing: { id: string; employeeId: string; leaveTypeId: string; days: Prisma.Decimal; startDate: Date },
+    actingEmployeeId: string | null,
+    workspaceId: string,
+    db: PrismaClient,
+  ): Promise<LeaveRequestRow> {
+    const year = existing.startDate.getUTCFullYear();
+    const days = Number(existing.days);
+    const balance = await ensureBalance(existing.employeeId, existing.leaveTypeId, year, workspaceId, db);
+    await db.$transaction([
+      db.leaveBalance.update({
+        where: { id: balance.id },
+        data: { used: { increment: days }, remaining: { decrement: days } },
+      }),
+      db.leaveLedgerEntry.create({
+        data: {
+          workspaceId, employeeId: existing.employeeId, leaveTypeId: existing.leaveTypeId,
+          entryType: 'CONSUMPTION', days: -days, year, leaveRequestId: existing.id,
+          note: 'Leave request approved',
+        },
+      }),
+    ]);
+    const leaveRequest = await db.leaveRequest.update({
+      where: { id: existing.id },
+      data: { status: 'APPROVED', hrApprovedBy: actingEmployeeId, hrApprovedAt: new Date() },
+      include: LEAVE_INCLUDE,
+    });
+    return toRow(leaveRequest);
+  }
+
+  /** Reverses a previously-deducted balance (cancel/reject after full approval) — mirror image of finalizeApproval. */
+  private async reverseApproval(
+    existing: { id: string; employeeId: string; leaveTypeId: string; days: Prisma.Decimal; startDate: Date },
+    next: 'CANCELLED' | 'REJECTED',
+    workspaceId: string,
+    db: PrismaClient,
+  ): Promise<void> {
+    const year = existing.startDate.getUTCFullYear();
+    const days = Number(existing.days);
+    const balance = await ensureBalance(existing.employeeId, existing.leaveTypeId, year, workspaceId, db);
+    await db.$transaction([
+      db.leaveBalance.update({
+        where: { id: balance.id },
+        data: { used: { decrement: days }, remaining: { increment: days } },
+      }),
+      db.leaveLedgerEntry.create({
+        data: {
+          workspaceId, employeeId: existing.employeeId, leaveTypeId: existing.leaveTypeId,
+          entryType: 'REVERSAL', days, year, leaveRequestId: existing.id,
+          note: `Leave request ${next.toLowerCase()}`,
+        },
+      }),
+    ]);
+  }
+
   private async transitionStatus(
     existing: { id: string; status: LeaveStatus; employeeId: string; leaveTypeId: string; days: Prisma.Decimal; startDate: Date },
     next: LeaveStatus,
+    actingEmployeeId: string | null,
+    actingScope: PermissionScope | null,
     workspaceId: string,
     db: PrismaClient,
   ): Promise<LeaveRequestRow> {
@@ -227,43 +306,46 @@ export class LeaveService {
       const unchanged = await db.leaveRequest.update({ where: { id: existing.id }, data: {}, include: LEAVE_INCLUDE });
       return toRow(unchanged);
     }
-    const year = existing.startDate.getUTCFullYear();
-    const days = Number(existing.days);
 
-    if (next === 'APPROVED' && existing.status !== 'APPROVED') {
-      const balance = await ensureBalance(existing.employeeId, existing.leaveTypeId, year, workspaceId, db);
-      await db.$transaction([
-        db.leaveBalance.update({
-          where: { id: balance.id },
-          data: { used: { increment: days }, remaining: { decrement: days } },
-        }),
-        db.leaveLedgerEntry.create({
-          data: {
-            workspaceId, employeeId: existing.employeeId, leaveTypeId: existing.leaveTypeId,
-            entryType: 'CONSUMPTION', days: -days, year, leaveRequestId: existing.id,
-            note: 'Leave request approved',
-          },
-        }),
-      ]);
-    } else if (existing.status === 'APPROVED' && (next === 'CANCELLED' || next === 'REJECTED')) {
-      const balance = await ensureBalance(existing.employeeId, existing.leaveTypeId, year, workspaceId, db);
-      await db.$transaction([
-        db.leaveBalance.update({
-          where: { id: balance.id },
-          data: { used: { decrement: days }, remaining: { increment: days } },
-        }),
-        db.leaveLedgerEntry.create({
-          data: {
-            workspaceId, employeeId: existing.employeeId, leaveTypeId: existing.leaveTypeId,
-            entryType: 'REVERSAL', days, year, leaveRequestId: existing.id,
-            note: `Leave request ${next.toLowerCase()}`,
-          },
-        }),
-      ]);
+    if (next === 'APPROVED') {
+      if (existing.status === 'PENDING_MANAGER') {
+        // 'all' scope (HR/Admin) fast-tracks straight through; anything narrower only clears stage 1.
+        if (actingScope === 'all') return this.finalizeApproval(existing, actingEmployeeId, workspaceId, db);
+        const updated = await db.leaveRequest.update({
+          where: { id: existing.id },
+          data: { status: 'PENDING_HR', managerApprovedBy: actingEmployeeId, managerApprovedAt: new Date() },
+          include: LEAVE_INCLUDE,
+        });
+        return toRow(updated);
+      }
+      if (existing.status === 'PENDING_HR') {
+        if (actingScope !== 'all') throw new Error('This request has already moved to HR review — only HR can act on it now');
+        return this.finalizeApproval(existing, actingEmployeeId, workspaceId, db);
+      }
+      throw new Error(`Cannot approve a request that is already ${existing.status.toLowerCase()}`);
     }
 
-    const leaveRequest = await db.leaveRequest.update({ where: { id: existing.id }, data: { status: next }, include: LEAVE_INCLUDE });
-    return toRow(leaveRequest);
+    if (next === 'REJECTED') {
+      if (existing.status === 'APPROVED') {
+        await this.reverseApproval(existing, 'REJECTED', workspaceId, db);
+      } else if (existing.status === 'PENDING_HR' && actingScope !== 'all') {
+        throw new Error('This request has already moved to HR review — only HR can act on it now');
+      } else if (existing.status !== 'PENDING_MANAGER' && existing.status !== 'PENDING_HR') {
+        throw new Error(`Cannot reject a request that is already ${existing.status.toLowerCase()}`);
+      }
+      const updated = await db.leaveRequest.update({ where: { id: existing.id }, data: { status: 'REJECTED' }, include: LEAVE_INCLUDE });
+      return toRow(updated);
+    }
+
+    if (next === 'CANCELLED') {
+      if (existing.status === 'APPROVED') {
+        await this.reverseApproval(existing, 'CANCELLED', workspaceId, db);
+      }
+      const updated = await db.leaveRequest.update({ where: { id: existing.id }, data: { status: 'CANCELLED' }, include: LEAVE_INCLUDE });
+      return toRow(updated);
+    }
+
+    throw new Error(`Unsupported status transition to ${next}`);
   }
 
   async cancel(id: string, workspaceId: string, db: PrismaClient): Promise<LeaveRequestRow> {
@@ -272,7 +354,7 @@ export class LeaveService {
       select: { id: true, status: true, employeeId: true, leaveTypeId: true, days: true, startDate: true },
     });
     if (!existing) throw new Error('Leave request not found');
-    return this.transitionStatus(existing, 'CANCELLED', workspaceId, db);
+    return this.transitionStatus(existing, 'CANCELLED', null, null, workspaceId, db);
   }
 
   async softDelete(id: string, workspaceId: string, db: PrismaClient): Promise<void> {

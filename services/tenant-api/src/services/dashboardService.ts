@@ -107,7 +107,7 @@ export class DashboardService {
           deletedAt: null,
         },
       }),
-      db.leaveRequest.count({ where: { workspaceId, status: 'PENDING', deletedAt: null } }),
+      db.leaveRequest.count({ where: { workspaceId, status: { in: ['PENDING', 'PENDING_MANAGER', 'PENDING_HR'] }, deletedAt: null } }),
       db.expense.count({ where: { workspaceId, status: 'PENDING', deletedAt: null } }),
       db.overtime.count({ where: { workspaceId, status: 'PENDING', deletedAt: null } }),
       db.payrollRun.findFirst({

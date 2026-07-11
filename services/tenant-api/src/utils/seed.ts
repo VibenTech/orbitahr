@@ -393,7 +393,10 @@ async function main() {
     });
   }
   // One pending request so the approvals KPI has something to show
-  if (employeeEmployeeId && (await prisma.leaveRequest.count({ where: { employeeId: employeeEmployeeId, status: 'PENDING' } })) === 0) {
+  if (
+    employeeEmployeeId &&
+    (await prisma.leaveRequest.count({ where: { employeeId: employeeEmployeeId, status: { in: ['PENDING', 'PENDING_MANAGER', 'PENDING_HR'] } } })) === 0
+  ) {
     await prisma.leaveRequest.create({
       data: {
         workspaceId: workspace.id,
@@ -402,7 +405,8 @@ async function main() {
         startDate: new Date(dayStart.getTime() + 7 * 86_400_000),
         endDate: new Date(dayStart.getTime() + 9 * 86_400_000),
         days: 3,
-        status: 'PENDING',
+        // Demo employee reports to the demo manager (see managerId above) — starts awaiting manager sign-off.
+        status: 'PENDING_MANAGER',
         reason: 'Short trip',
       },
     });

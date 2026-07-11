@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -9,23 +8,36 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   OrbitaDialog, OrbitaDialogContent, OrbitaDialogHeader, OrbitaDialogBody, OrbitaDialogFooter,
 } from "@/components/ui/orbita-dialog";
-import { useRbac, getEffectivePermissions } from "@/lib/orbita/rbac-store";
+import { usePositions } from "@/hooks/use-entities";
 import {
-  MODULES, ACTIONS, ACTION_MAP, MODULE_MAP, getModuleFields, getFieldLabel, isFieldSensitive,
-  type Role, type Position, type Permission, type ActionId, type Scope, type FieldMode,
+  useRoles, useCreateRole, useUpdateRole, useDeleteRole, useDuplicateRole,
+  usePositionPermissions, useUpdatePositionPermissions, useEffectivePreview,
+} from "@/hooks/use-rbac";
+import type { RoleRow, RoleWriteInput } from "@/lib/api/rbac";
+import type { Position } from "@/types";
+import {
+  MODULES, ACTIONS, ACTION_MAP, MODULE_MAP, getFieldLabel,
+  type Permission, type ActionId, type Scope, type FieldMode,
 } from "@/lib/orbita/rbac";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
-  Shield, ShieldCheck, Plus, Copy, Trash2, RotateCcw, Crown, Users, User,
-  ChevronRight, Check, X, Lock, Eye, EyeOff, Settings2, UserCircle, Boxes,
+  Shield, Plus, Copy, Trash2, Users, Check, X, Lock, Eye, EyeOff,
+  Settings2, Boxes,
   type LucideIcon,
 } from "lucide-react";
 
 type EntityType = "role" | "position";
 
+function clonePermissions(perms: Permission[]): Permission[] {
+  return perms.map((p) => ({ ...p, fields: { ...p.fields, list: [...p.fields.list] } }));
+}
+
 export function RbacAdmin() {
-  const [tab, setTab] = React.useState<EntityType>("role");
+  const [tab, setTab] = React.useState<EntityType | "matrix" | "preview">("role");
+  const { roles } = useRoles();
+  const { items: positions } = usePositions();
+
   return (
     <div className="space-y-6">
       <Card className="border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card">
@@ -40,15 +52,15 @@ export function RbacAdmin() {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <StatTile icon={Shield} label="Roles" value={useRbac((s) => s.roles.length)} tone="primary" />
-            <StatTile icon={Users} label="Positions" value={useRbac((s) => s.positions.length)} tone="info" />
+            <StatTile icon={Shield} label="Roles" value={roles.length} tone="primary" />
+            <StatTile icon={Users} label="Positions" value={positions.length} tone="info" />
             <StatTile icon={Boxes} label="Modules" value={MODULES.length} tone="success" />
             <StatTile icon={Settings2} label="Actions/module" value={ACTIONS.length} tone="warning" />
           </div>
         </CardContent>
       </Card>
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as EntityType)}>
+      <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
         <TabsList>
           <TabsTrigger value="role" className="gap-1.5"><Shield className="h-3.5 w-3.5" /> Roles</TabsTrigger>
           <TabsTrigger value="position" className="gap-1.5"><Users className="h-3.5 w-3.5" /> Positions</TabsTrigger>
@@ -94,8 +106,10 @@ function StatTile({ icon: Icon, label, value, tone }: { icon: LucideIcon; label:
 /* ================================================================== */
 
 function RolesManager() {
-  const { roles, addRole, duplicateRole, deleteRole, resetRole, setCurrentRole, currentRoleId } = useRbac();
-  const [editing, setEditing] = React.useState<Role | null>(null);
+  const { roles, isLoading } = useRoles();
+  const deleteRole = useDeleteRole();
+  const duplicateRole = useDuplicateRole();
+  const [editing, setEditing] = React.useState<RoleRow | null>(null);
   const [creating, setCreating] = React.useState(false);
 
   return (
@@ -110,17 +124,12 @@ function RolesManager() {
         </Button>
       </CardHeader>
       <CardContent className="pt-0">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {roles.map((r) => {
-            const isActive = r.id === currentRoleId;
-            return (
-              <div
-                key={r.id}
-                className={cn(
-                  "group rounded-xl border p-4 transition-all",
-                  isActive ? "border-primary shadow-sm bg-primary/5" : "border-border hover:border-primary/30",
-                )}
-              >
+        {isLoading ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">Loading roles…</p>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {roles.map((r) => (
+              <div key={r.id} className="group rounded-xl border border-border p-4 transition-all hover:border-primary/30">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
                     <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white", r.color)}>
@@ -130,10 +139,11 @@ function RolesManager() {
                       <div className="flex items-center gap-1.5">
                         <p className="text-sm font-semibold text-foreground truncate">{r.name}</p>
                         {r.isSystem && <Badge variant="secondary" size="sm"><Lock className="h-2.5 w-2.5" /> System</Badge>}
-                        {isActive && <Badge variant="default" size="sm">Active</Badge>}
                       </div>
                       <p className="text-[12px] text-muted-foreground line-clamp-2">{r.description}</p>
-                      <p className="mt-1 text-[11px] text-muted-foreground">{r.permissions.length} permission rules</p>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        {r.permissions.length} permission rules · {r.assignedCount} assigned
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -141,34 +151,32 @@ function RolesManager() {
                   <Button variant="outline" size="sm" className="gap-1 text-[13px]" onClick={() => setEditing(r)}>
                     <Settings2 className="h-3.5 w-3.5" /> Configure
                   </Button>
-                  <Button variant="ghost" size="sm" className="gap-1 text-[13px]" onClick={() => { duplicateRole(r.id); toast.success(`Duplicated "${r.name}"`); }}>
+                  <Button
+                    variant="ghost" size="sm" className="gap-1 text-[13px]"
+                    onClick={() => duplicateRole.mutate(r.id)}
+                  >
                     <Copy className="h-3.5 w-3.5" />
                   </Button>
-                  {r.isSystem ? (
-                    <Button variant="ghost" size="sm" className="gap-1 text-[13px] ml-auto" onClick={() => { resetRole(r.id); toast.success(`Reset "${r.name}" to defaults`); }}>
-                      <RotateCcw className="h-3.5 w-3.5" />
-                    </Button>
-                  ) : (
+                  {!r.isSystem && (
                     <Button
                       variant="ghost"
                       size="sm"
                       className="gap-1 text-[13px] ml-auto text-destructive hover:text-destructive"
-                      onClick={() => { deleteRole(r.id); toast.success(`Deleted "${r.name}"`); }}
+                      onClick={() => deleteRole.mutate(r.id)}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   )}
                 </div>
               </div>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        )}
       </CardContent>
 
       {(editing || creating) && (
         <PermissionEditor
-          entity={editing}
-          type="role"
+          target={{ type: "role", entity: editing }}
           isNew={creating}
           onClose={() => { setEditing(null); setCreating(false); }}
         />
@@ -182,7 +190,7 @@ function RolesManager() {
 /* ================================================================== */
 
 function PositionsManager() {
-  const { positions, addPosition, updatePosition, deletePosition, currentPositionId, setCurrentPosition } = useRbac();
+  const { items: positions, isLoading, remove } = usePositions();
   const [editing, setEditing] = React.useState<Position | null>(null);
   const [creating, setCreating] = React.useState(false);
 
@@ -198,28 +206,20 @@ function PositionsManager() {
         </Button>
       </CardHeader>
       <CardContent className="pt-0">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {positions.map((p) => {
-            const isActive = p.id === currentPositionId;
-            return (
-              <div
-                key={p.id}
-                className={cn(
-                  "rounded-xl border p-4 transition-all",
-                  isActive ? "border-primary shadow-sm bg-primary/5" : "border-border hover:border-primary/30",
-                )}
-              >
+        {isLoading ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">Loading positions…</p>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {positions.map((p) => (
+              <div key={p.id} className="rounded-xl border border-border p-4 transition-all hover:border-primary/30">
                 <div className="flex items-start gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground">
                     <Users className="h-5 w-5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <p className="text-sm font-semibold text-foreground truncate">{p.name}</p>
-                      {isActive && <Badge variant="default" size="sm">Active</Badge>}
-                    </div>
+                    <p className="text-sm font-semibold text-foreground truncate">{p.name}</p>
                     <p className="text-[12px] text-muted-foreground line-clamp-2">{p.description}</p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">{p.permissions.length} permission rules</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">{p.employeeCount ?? 0} employees</p>
                   </div>
                 </div>
                 <div className="mt-3 flex items-center gap-1">
@@ -230,21 +230,20 @@ function PositionsManager() {
                     variant="ghost"
                     size="sm"
                     className="gap-1 text-[13px] ml-auto text-destructive hover:text-destructive"
-                    onClick={() => { deletePosition(p.id); toast.success(`Deleted "${p.name}"`); }}
+                    onClick={() => remove(p.id).catch(() => undefined)}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
               </div>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        )}
       </CardContent>
 
       {(editing || creating) && (
         <PermissionEditor
-          entity={editing}
-          type="position"
+          target={{ type: "position", entity: editing }}
           isNew={creating}
           onClose={() => { setEditing(null); setCreating(false); }}
         />
@@ -257,29 +256,49 @@ function PositionsManager() {
 /* Permission editor — the matrix + field-level config                 */
 /* ================================================================== */
 
+type EditorTarget =
+  | { type: "role"; entity: RoleRow | null }
+  | { type: "position"; entity: Position | null };
+
 function PermissionEditor({
-  entity,
-  type,
+  target,
   isNew,
   onClose,
 }: {
-  entity: Role | Position | null;
-  type: EntityType;
+  target: EditorTarget;
   isNew: boolean;
   onClose: () => void;
 }) {
-  const { roles, positions, addRole, addPosition, updateRole, updatePosition, setPermission, removePermission } = useRbac();
+  const isRole = target.type === "role";
+  const entity = target.entity;
+
+  const createRole = useCreateRole();
+  const updateRole = useUpdateRole();
+  const { create: createPosition, update: updatePosition } = usePositions();
+  const positionPerms = usePositionPermissions(!isRole && !isNew ? entity?.id : undefined);
+  const updatePositionPerms = useUpdatePositionPermissions();
+
   const [name, setName] = React.useState(entity?.name ?? "");
   const [description, setDescription] = React.useState(entity?.description ?? "");
-  const [color, setColor] = React.useState((entity as Role)?.color ?? "from-blue-500 to-indigo-600");
+  const [color, setColor] = React.useState(isRole ? ((entity as RoleRow | null)?.color ?? "from-blue-500 to-indigo-600") : "");
   const [fieldModal, setFieldModal] = React.useState<{ module: string; action: ActionId } | null>(null);
 
-  // working copy of permissions
   const [perms, setPerms] = React.useState<Permission[]>(
-    entity?.permissions.map((p) => ({ ...p, fields: { ...p.fields, list: [...p.fields.list] } })) ?? [],
+    isRole ? clonePermissions((entity as RoleRow | null)?.permissions ?? []) : [],
   );
 
-  const isRole = type === "role";
+  // Position permissions are fetched separately (not embedded on the base Position row) — seed once loaded.
+  const seededRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!isRole && !isNew && !seededRef.current && !positionPerms.isLoading) {
+      setPerms(clonePermissions(positionPerms.permissions));
+      seededRef.current = true;
+    }
+  }, [isRole, isNew, positionPerms.isLoading, positionPerms.permissions]);
+
+  const saving = isRole
+    ? createRole.isPending || updateRole.isPending
+    : updatePositionPerms.isPending;
 
   const getPerm = (module: string, action: ActionId): Permission | undefined =>
     perms.find((p) => p.module === module && p.action === action);
@@ -309,33 +328,39 @@ function PermissionEditor({
     );
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!name.trim()) {
       toast.error("Name is required");
       return;
     }
-    if (isNew) {
+    try {
       if (isRole) {
-        addRole({ name, description, color, permissions: perms });
-      } else {
-        addPosition({ name, description, permissions: perms });
+        const data: RoleWriteInput = { name, description, color, permissions: perms };
+        if (isNew) {
+          await createRole.mutateAsync(data);
+        } else if (entity) {
+          await updateRole.mutateAsync({ id: entity.id, patch: data });
+        }
+      } else if (isNew) {
+        const created = await createPosition({ name, description });
+        await updatePositionPerms.mutateAsync({ positionId: created.id, permissions: perms });
+      } else if (entity) {
+        await updatePosition(entity.id, { name, description });
+        await updatePositionPerms.mutateAsync({ positionId: entity.id, permissions: perms });
       }
-      toast.success(`${isRole ? "Role" : "Position"} "${name}" created`);
-    } else if (entity) {
-      const patch: Partial<Role & Position> = { name, description, permissions: perms };
-      if (isRole) (patch as Partial<Role>).color = color;
-      if (isRole) updateRole(entity.id, patch);
-      else updatePosition(entity.id, patch);
-      toast.success(`${isRole ? "Role" : "Position"} "${name}" updated`);
+      onClose();
+    } catch {
+      // Errors already surfaced via toast in the mutation hooks.
     }
-    onClose();
   };
+
+  const loadingInitialPerms = !isRole && !isNew && positionPerms.isLoading;
 
   return (
     <OrbitaDialog open onOpenChange={(v) => !v && onClose()}>
       <OrbitaDialogContent size="xl">
         <OrbitaDialogHeader
-          title={isNew ? `Create ${type}` : `Edit ${entity?.name}`}
+          title={isNew ? `Create ${target.type}` : `Edit ${entity?.name}`}
           description={isRole ? "Configure role permissions across modules and actions" : "Configure position permissions (stacks on top of role)"}
           icon={isRole ? <Shield className="h-5 w-5" /> : <Users className="h-5 w-5" />}
         />
@@ -354,7 +379,7 @@ function PermissionEditor({
             <div className="flex flex-col gap-1.5">
               <label className="text-[13px] font-medium">Description</label>
               <input
-                value={description}
+                value={description ?? ""}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="What this role/position can do"
                 className="h-9 rounded-lg border border-input bg-card px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
@@ -382,47 +407,51 @@ function PermissionEditor({
             <Badge variant="secondary" size="sm">{perms.length} rules</Badge>
           </div>
 
-          <div className="overflow-x-auto scrollbar-thin rounded-xl border border-border">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border bg-muted/40">
-                  <th className="sticky left-0 z-10 bg-muted/40 px-4 py-2.5 text-left text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">Module</th>
-                  {ACTIONS.map((a) => (
-                    <th key={a.id} className="px-2 py-2.5 text-center text-[12px] font-semibold uppercase tracking-wide text-muted-foreground" style={{ minWidth: 90 }}>
-                      {a.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {MODULES.map((m) => (
-                  <tr key={m.id} className="border-b border-border/60 last:border-b-0 hover:bg-muted/20">
-                    <td className="sticky left-0 z-10 bg-card px-4 py-2.5 font-medium text-foreground whitespace-nowrap">
-                      {m.label}
-                      <span className="ml-1.5 text-[11px] text-muted-foreground">({m.fields.length} fields)</span>
-                    </td>
-                    {ACTIONS.map((a) => {
-                      const perm = getPerm(m.id, a.id);
-                      const enabled = !!perm;
-                      return (
-                        <td key={a.id} className="px-2 py-2 text-center">
-                          <PermissionCell
-                            enabled={enabled}
-                            scope={perm?.scope}
-                            fieldMode={perm?.fields.mode}
-                            hiddenCount={perm?.fields.mode === "exclude" ? perm.fields.list.length : perm?.fields.mode === "include" ? m.fields.length - perm.fields.list.length : 0}
-                            onToggle={(en) => togglePerm(m.id, a.id, en)}
-                            onScopeChange={(sc) => setScope(m.id, a.id, sc)}
-                            onConfigureFields={() => setFieldModal({ module: m.id, action: a.id })}
-                          />
-                        </td>
-                      );
-                    })}
+          {loadingInitialPerms ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">Loading current permissions…</p>
+          ) : (
+            <div className="overflow-x-auto scrollbar-thin rounded-xl border border-border">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border bg-muted/40">
+                    <th className="sticky left-0 z-10 bg-muted/40 px-4 py-2.5 text-left text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">Module</th>
+                    {ACTIONS.map((a) => (
+                      <th key={a.id} className="px-2 py-2.5 text-center text-[12px] font-semibold uppercase tracking-wide text-muted-foreground" style={{ minWidth: 90 }}>
+                        {a.label}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {MODULES.map((m) => (
+                    <tr key={m.id} className="border-b border-border/60 last:border-b-0 hover:bg-muted/20">
+                      <td className="sticky left-0 z-10 bg-card px-4 py-2.5 font-medium text-foreground whitespace-nowrap">
+                        {m.label}
+                        <span className="ml-1.5 text-[11px] text-muted-foreground">({m.fields.length} fields)</span>
+                      </td>
+                      {ACTIONS.map((a) => {
+                        const perm = getPerm(m.id, a.id);
+                        const enabled = !!perm;
+                        return (
+                          <td key={a.id} className="px-2 py-2 text-center">
+                            <PermissionCell
+                              enabled={enabled}
+                              scope={perm?.scope}
+                              fieldMode={perm?.fields.mode}
+                              hiddenCount={perm?.fields.mode === "exclude" ? perm.fields.list.length : perm?.fields.mode === "include" ? m.fields.length - perm.fields.list.length : 0}
+                              onToggle={(en) => togglePerm(m.id, a.id, en)}
+                              onScopeChange={(sc) => setScope(m.id, a.id, sc)}
+                              onConfigureFields={() => setFieldModal({ module: m.id, action: a.id })}
+                            />
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
 
           {/* Scope legend */}
           <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
@@ -434,7 +463,7 @@ function PermissionEditor({
         </OrbitaDialogBody>
         <OrbitaDialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={handleSave} className="gap-1.5">
+          <Button onClick={handleSave} disabled={saving} className="gap-1.5">
             <Check className="h-4 w-4" /> {isNew ? "Create" : "Save changes"}
           </Button>
         </OrbitaDialogFooter>
@@ -705,15 +734,25 @@ function ModeButton({ active, onClick, icon: Icon, label, desc, tone }: { active
   );
 }
 
+const SCOPE_RANK: Record<Scope, number> = { own: 1, team: 2, all: 3 };
+
 /* ================================================================== */
-/* Permission matrix (read-only view of current user's effective perms) */
+/* Permission matrix (read-only view of any role's effective perms)    */
 /* ================================================================== */
 
 function PermissionMatrix() {
-  const { currentRoleId, currentPositionId, roles, positions } = useRbac();
-  const role = roles.find((r) => r.id === currentRoleId);
-  const pos = positions.find((p) => p.id === currentPositionId);
-  const allPerms = getEffectivePermissions(currentRoleId, currentPositionId, roles, positions);
+  const { roles } = useRoles();
+  const { items: positions } = usePositions();
+  const [roleId, setRoleId] = React.useState<string | undefined>(undefined);
+  const [positionId, setPositionId] = React.useState<string | undefined>(undefined);
+
+  React.useEffect(() => {
+    if (!roleId && roles.length > 0) setRoleId(roles[0].id);
+  }, [roleId, roles]);
+
+  const { data: allPerms = [], isLoading } = useEffectivePreview(roleId, positionId);
+  const role = roles.find((r) => r.id === roleId);
+  const position = positions.find((p) => p.id === positionId);
 
   return (
     <Card>
@@ -721,71 +760,106 @@ function PermissionMatrix() {
         <CardTitle className="text-sm flex items-center gap-2">
           <Settings2 className="h-4 w-4 text-primary" /> Effective Permission Matrix
         </CardTitle>
-        <CardDescription>
-          Current user: <span className="font-medium text-foreground">{role?.name}</span> + <span className="font-medium text-foreground">{pos?.name}</span>
-        </CardDescription>
+        <CardDescription>Inspect any role's (optionally + a position's) real, persisted permissions</CardDescription>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <select
+            value={roleId ?? ""}
+            onChange={(e) => setRoleId(e.target.value || undefined)}
+            className="h-8 rounded-lg border border-input bg-card px-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring"
+          >
+            <option value="">— Select role —</option>
+            {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+          </select>
+          <select
+            value={positionId ?? ""}
+            onChange={(e) => setPositionId(e.target.value || undefined)}
+            className="h-8 rounded-lg border border-input bg-card px-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring"
+          >
+            <option value="">No position</option>
+            {positions.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </div>
       </CardHeader>
       <CardContent className="pt-0">
-        <div className="overflow-x-auto scrollbar-thin rounded-xl border border-border">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border bg-muted/40">
-                <th className="sticky left-0 z-10 bg-muted/40 px-4 py-2.5 text-left text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">Module</th>
-                {ACTIONS.map((a) => (
-                  <th key={a.id} className="px-3 py-2.5 text-center text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">{a.label}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {MODULES.map((m) => (
-                <tr key={m.id} className="border-b border-border/60 last:border-b-0 hover:bg-muted/20">
-                  <td className="sticky left-0 z-10 bg-card px-4 py-2.5 font-medium text-foreground whitespace-nowrap">{m.label}</td>
-                  {ACTIONS.map((a) => {
-                    const effective = allPerms.filter((p) => p.module === m.id && p.action === a.id);
-                    const allowed = effective.length > 0;
-                    const scope = effective.reduce<Scope>((acc, p) => (SCOPE_RANK[p.scope] > SCOPE_RANK[acc] ? p.scope : acc), "own");
-                    const hasFieldRule = effective.some((p) => p.fields.mode !== "all");
-                    return (
-                      <td key={a.id} className="px-3 py-2 text-center">
-                        {allowed ? (
-                          <div className="flex flex-col items-center gap-1">
-                            <span className={cn("flex h-6 w-6 items-center justify-center rounded-md text-[10px] font-bold",
-                              scope === "all" ? "bg-success/15 text-success" : scope === "team" ? "bg-info/15 text-info" : "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning"
-                            )}>
-                              <Check className="h-3.5 w-3.5" />
-                            </span>
-                            <span className="text-[10px] text-muted-foreground">{scope}</span>
-                            {hasFieldRule && <Settings2 className="h-2.5 w-2.5 text-primary" />}
-                          </div>
-                        ) : (
-                          <X className="mx-auto h-3.5 w-3.5 text-muted-foreground/30" />
-                        )}
-                      </td>
-                    );
-                  })}
+        {!roleId && !positionId ? (
+          <div className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+            Select a role to inspect its effective permissions.
+          </div>
+        ) : isLoading ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
+        ) : (
+          <div className="overflow-x-auto scrollbar-thin rounded-xl border border-border">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border bg-muted/40">
+                  <th className="sticky left-0 z-10 bg-muted/40 px-4 py-2.5 text-left text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">Module</th>
+                  {ACTIONS.map((a) => (
+                    <th key={a.id} className="px-3 py-2.5 text-center text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">{a.label}</th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {MODULES.map((m) => (
+                  <tr key={m.id} className="border-b border-border/60 last:border-b-0 hover:bg-muted/20">
+                    <td className="sticky left-0 z-10 bg-card px-4 py-2.5 font-medium text-foreground whitespace-nowrap">{m.label}</td>
+                    {ACTIONS.map((a) => {
+                      const effective = allPerms.filter((p) => p.module === m.id && p.action === a.id);
+                      const allowed = effective.length > 0;
+                      const scope = effective.reduce<Scope>((acc, p) => (SCOPE_RANK[p.scope] > SCOPE_RANK[acc] ? p.scope : acc), "own");
+                      const hasFieldRule = effective.some((p) => p.fields.mode !== "all");
+                      return (
+                        <td key={a.id} className="px-3 py-2 text-center">
+                          {allowed ? (
+                            <div className="flex flex-col items-center gap-1">
+                              <span className={cn("flex h-6 w-6 items-center justify-center rounded-md text-[10px] font-bold",
+                                scope === "all" ? "bg-success/15 text-success" : scope === "team" ? "bg-info/15 text-info" : "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning"
+                              )}>
+                                <Check className="h-3.5 w-3.5" />
+                              </span>
+                              <span className="text-[10px] text-muted-foreground">{scope}</span>
+                              {hasFieldRule && <Settings2 className="h-2.5 w-2.5 text-primary" />}
+                            </div>
+                          ) : (
+                            <X className="mx-auto h-3.5 w-3.5 text-muted-foreground/30" />
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {(role || position) && (
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            Showing: <span className="font-medium text-foreground">{role?.name ?? "—"}</span>
+            {position && <> + <span className="font-medium text-foreground">{position.name}</span></>}
+          </p>
+        )}
       </CardContent>
     </Card>
   );
 }
 
-const SCOPE_RANK: Record<Scope, number> = { own: 1, team: 2, all: 3 };
-
 /* ================================================================== */
-/* Preview panel — switch role/position and see effect                 */
+/* Preview panel — pick a role/position and see the effect             */
 /* ================================================================== */
 
 function PreviewPanel() {
-  const { roles, positions, currentRoleId, currentPositionId, setCurrentRole, setCurrentPosition } = useRbac();
-  const role = roles.find((r) => r.id === currentRoleId);
-  const pos = positions.find((p) => p.id === currentPositionId);
-  const allPerms = getEffectivePermissions(currentRoleId, currentPositionId, roles, positions);
+  const { roles } = useRoles();
+  const { items: positions } = usePositions();
+  const [roleId, setRoleId] = React.useState<string | undefined>(undefined);
+  const [positionId, setPositionId] = React.useState<string | undefined>(undefined);
 
-  // Count allowed modules and field restrictions
+  React.useEffect(() => {
+    if (!roleId && roles.length > 0) setRoleId(roles[0].id);
+  }, [roleId, roles]);
+
+  const { data: allPerms = [] } = useEffectivePreview(roleId, positionId);
+  const role = roles.find((r) => r.id === roleId);
+  const position = positions.find((p) => p.id === positionId);
+
   const allowedModules = MODULES.filter((m) => allPerms.some((p) => p.module === m.id)).length;
   const restrictedFields = MODULES.reduce((acc, m) => {
     return acc + allPerms.filter((p) => p.module === m.id && p.fields.mode !== "all").reduce((a, p) => a + p.fields.list.length, 0);
@@ -796,7 +870,7 @@ function PreviewPanel() {
       <Card className="lg:col-span-1">
         <CardHeader>
           <CardTitle className="text-sm">Preview As</CardTitle>
-          <CardDescription>Switch role & position to preview effective permissions</CardDescription>
+          <CardDescription>Pick a role & position to preview effective permissions</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 pt-0">
           <div>
@@ -805,15 +879,15 @@ function PreviewPanel() {
               {roles.map((r) => (
                 <button
                   key={r.id}
-                  onClick={() => setCurrentRole(r.id)}
+                  onClick={() => setRoleId(r.id)}
                   className={cn("flex w-full items-center gap-2.5 rounded-lg border p-2 text-left transition-all",
-                    r.id === currentRoleId ? "border-primary bg-primary/5" : "border-border hover:border-primary/30")}
+                    r.id === roleId ? "border-primary bg-primary/5" : "border-border hover:border-primary/30")}
                 >
                   <div className={cn("flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br text-white", r.color)}>
                     <Shield className="h-3.5 w-3.5" />
                   </div>
                   <span className="flex-1 text-[13px] font-medium">{r.name}</span>
-                  {r.id === currentRoleId && <Check className="h-4 w-4 text-primary" />}
+                  {r.id === roleId && <Check className="h-4 w-4 text-primary" />}
                 </button>
               ))}
             </div>
@@ -821,18 +895,26 @@ function PreviewPanel() {
           <div>
             <label className="mb-1.5 block text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">Position</label>
             <div className="space-y-1.5">
+              <button
+                onClick={() => setPositionId(undefined)}
+                className={cn("flex w-full items-center gap-2.5 rounded-lg border p-2 text-left transition-all",
+                  !positionId ? "border-primary bg-primary/5" : "border-border hover:border-primary/30")}
+              >
+                <span className="flex-1 text-[13px] font-medium text-muted-foreground">No position</span>
+                {!positionId && <Check className="h-4 w-4 text-primary" />}
+              </button>
               {positions.map((p) => (
                 <button
                   key={p.id}
-                  onClick={() => setCurrentPosition(p.id)}
+                  onClick={() => setPositionId(p.id)}
                   className={cn("flex w-full items-center gap-2.5 rounded-lg border p-2 text-left transition-all",
-                    p.id === currentPositionId ? "border-primary bg-primary/5" : "border-border hover:border-primary/30")}
+                    p.id === positionId ? "border-primary bg-primary/5" : "border-border hover:border-primary/30")}
                 >
                   <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-secondary text-foreground">
                     <Users className="h-3.5 w-3.5" />
                   </div>
                   <span className="flex-1 text-[13px] font-medium">{p.name}</span>
-                  {p.id === currentPositionId && <Check className="h-4 w-4 text-primary" />}
+                  {p.id === positionId && <Check className="h-4 w-4 text-primary" />}
                 </button>
               ))}
             </div>
@@ -844,7 +926,7 @@ function PreviewPanel() {
         <CardHeader>
           <CardTitle className="text-sm">Effective Access Summary</CardTitle>
           <CardDescription>
-            {role?.name} + {pos?.name}
+            {role?.name ?? "No role selected"}{position && <> + {position.name}</>}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 pt-0">

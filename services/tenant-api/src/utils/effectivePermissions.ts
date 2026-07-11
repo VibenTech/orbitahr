@@ -14,6 +14,7 @@
 import crypto from 'crypto';
 import type { PrismaClient } from '@prisma/tenant-client';
 import { SUPER_ADMIN_ROLE_NAME } from '@orbitahr/shared-types';
+import { fromPermissionRow, type PermissionInput } from '../services/rbacShared';
 
 const CACHE_TTL_MS = 60_000;
 /** Hard cap on inheritance depth — guards against parentRoleId cycles. */
@@ -25,6 +26,21 @@ export interface EffectivePermissions {
   isSuperAdmin: boolean;
   /** Directly assigned role (workspace-scoped assignment preferred). */
   primaryRole: { id: string; name: string } | null;
+  /**
+   * Full module/action/scope/fieldMode rows (role + position, DENY-aware) —
+   * feeds the frontend's field-level visibility resolution
+   * (`resolvePermissions()` in rbac.ts).
+   */
+  detailedPermissions: PermissionInput[];
+}
+
+interface RolePermissionRow {
+  module: string;
+  action: string;
+  effect: string;
+  scope: string;
+  fieldMode: string;
+  fieldList: unknown;
 }
 
 interface RoleNode {
@@ -32,7 +48,7 @@ interface RoleNode {
   name: string;
   isSystem: boolean;
   parentRoleId: string | null;
-  permissions: Array<{ module: string; action: string; effect: string }>;
+  permissions: RolePermissionRow[];
 }
 
 const ROLE_SELECT = {
@@ -40,7 +56,7 @@ const ROLE_SELECT = {
   name: true,
   isSystem: true,
   parentRoleId: true,
-  permissions: { select: { module: true, action: true, effect: true } },
+  permissions: { select: { module: true, action: true, effect: true, scope: true, fieldMode: true, fieldList: true } },
 } as const;
 
 function permKey(module: string, action: string): string {
@@ -48,7 +64,7 @@ function permKey(module: string, action: string): string {
 }
 
 /** Apply one chain root→leaf: ALLOW adds, DENY removes (child overrides parent). */
-function chainPermissions(leaf: RoleNode, byId: Map<string, RoleNode>): Set<string> {
+function chainPermissions(leaf: RoleNode, byId: Map<string, RoleNode>): Map<string, PermissionInput> {
   const chain: RoleNode[] = [];
   const seen = new Set<string>();
   let cursor: RoleNode | undefined = leaf;
@@ -57,12 +73,12 @@ function chainPermissions(leaf: RoleNode, byId: Map<string, RoleNode>): Set<stri
     chain.push(cursor);
     cursor = cursor.parentRoleId ? byId.get(cursor.parentRoleId) : undefined;
   }
-  const result = new Set<string>();
+  const result = new Map<string, PermissionInput>();
   for (const role of chain.reverse()) {
     for (const p of role.permissions) {
       const key = permKey(p.module, p.action);
       if (p.effect === 'DENY') result.delete(key);
-      else result.add(key);
+      else result.set(key, fromPermissionRow(p));
     }
   }
   return result;
@@ -102,10 +118,39 @@ async function computeEffectivePermissions(
   }
 
   const permissions = new Set<string>();
+  const detailedByKey = new Map<string, PermissionInput>();
   let isSuperAdmin = false;
   for (const a of assignments) {
-    for (const key of chainPermissions(a.role, byId)) permissions.add(key);
+    for (const [key, detail] of chainPermissions(a.role, byId)) {
+      permissions.add(key);
+      detailedByKey.set(key, detail);
+    }
     if (a.role.isSystem && a.role.name === SUPER_ADMIN_ROLE_NAME) isSuperAdmin = true;
+  }
+
+  // Position permissions stack on top of the role's — same precedence the
+  // RBAC admin "Preview As" tool uses (roleService.previewEffective). This is
+  // what makes the Positions tab in Roles & Permissions actually gate access,
+  // not just describe it.
+  const employee = await db.employee.findFirst({
+    where: { userId, workspaceId, deletedAt: null },
+    select: { positionId: true },
+  });
+  if (employee?.positionId) {
+    const positionPerms = await db.positionPermission.findMany({
+      where: { positionId: employee.positionId },
+      select: { module: true, action: true, effect: true, scope: true, fieldMode: true, fieldList: true },
+    });
+    for (const p of positionPerms) {
+      const key = permKey(p.module, p.action);
+      if (p.effect === 'DENY') {
+        permissions.delete(key);
+        detailedByKey.delete(key);
+      } else {
+        permissions.add(key);
+        detailedByKey.set(key, fromPermissionRow(p));
+      }
+    }
   }
 
   // Primary role: prefer a workspace-scoped assignment over an org-wide one.
@@ -116,6 +161,7 @@ async function computeEffectivePermissions(
     permissions: [...permissions].sort(),
     isSuperAdmin,
     primaryRole: primary ? { id: primary.role.id, name: primary.role.name } : null,
+    detailedPermissions: [...detailedByKey.values()],
   };
 }
 
@@ -142,7 +188,11 @@ export async function resolveEffectivePermissions(
   });
   if (cached && cached.expiresAt && cached.expiresAt > now) {
     const parsed = cached.permissions as unknown as EffectivePermissions;
-    if (parsed && Array.isArray(parsed.permissions)) return parsed;
+    // Require detailedPermissions so cache rows written before this field
+    // existed are treated as stale and recomputed once (self-healing).
+    if (parsed && Array.isArray(parsed.permissions) && Array.isArray(parsed.detailedPermissions)) {
+      return parsed;
+    }
   }
 
   const resolved = await computeEffectivePermissions(userId, workspaceId, db);

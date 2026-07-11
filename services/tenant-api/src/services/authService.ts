@@ -7,6 +7,7 @@ import {
   resolveEffectivePermissions,
   type EffectivePermissions,
 } from '../utils/effectivePermissions';
+import { resolveWidestScope, type PermissionScope } from '../utils/permissionScope';
 import type {
   AuthResponse,
   AuthUser,
@@ -105,14 +106,30 @@ const EMPLOYEE_CONTEXT_SELECT = {
   avatarUrl: true,
 } as const;
 
-function toAuthUser(
+async function toAuthUser(
   user: AuthUserSource,
   workspaceId: string | null,
   employee: EmployeeContext | null,
   resolved: EffectivePermissions,
-): AuthUser {
+  db: PrismaClient,
+): Promise<AuthUser> {
   const roleName = resolved.primaryRole?.name ?? '';
   const [firstFromName, ...restName] = (user.name ?? '').trim().split(/\s+/);
+
+  // Position permissions are already merged into resolved.detailedPermissions
+  // (see effectivePermissions.ts) — same precedence the RBAC admin
+  // "Preview As" tool uses (roleService.previewEffective).
+  const permissionRules = resolved.detailedPermissions;
+
+  // Real, server-verified scope for leave approval — lets the frontend gate
+  // the two-stage (manager/HR) approve buttons without guessing from the
+  // flat `permissions` list, which doesn't carry scope.
+  const leaveApprovalScope = resolved.isSuperAdmin
+    ? 'all'
+    : workspaceId
+      ? await resolveWidestScope(user.id, workspaceId, 'leave', 'approve', db)
+      : null;
+
   return {
     id: user.id,
     email: user.email,
@@ -124,6 +141,8 @@ function toAuthUser(
     roleId: resolved.primaryRole?.id ?? '',
     isSuperAdmin: resolved.isSuperAdmin,
     permissions: resolved.permissions,
+    permissionRules,
+    leaveApprovalScope,
     avatarUrl: user.avatarUrl ?? employee?.avatarUrl ?? null,
     employeeId: employee?.id ?? null,
     departmentId: employee?.departmentId ?? null,
@@ -324,7 +343,7 @@ export class AuthService {
       workspaceId: active.workspace.id,
     });
 
-    return { user: toAuthUser(user, active.workspace.id, employee, resolved), token };
+    return { user: await toAuthUser(user, active.workspace.id, employee, resolved, db), token };
   }
 
   // ── Profile ────────────────────────────────────────────────────────────────
@@ -374,7 +393,7 @@ export class AuthService {
       }),
     ]);
 
-    const authUser = toAuthUser(user, workspaceId, employee, resolved);
+    const authUser = await toAuthUser(user, workspaceId, employee, resolved, db);
     return {
       ...authUser,
       lastLoginAt: user.lastLoginAt,

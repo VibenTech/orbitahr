@@ -181,7 +181,9 @@ enum PunchState {
 }
 
 enum LeaveStatus {
-  PENDING
+  PENDING // kept for back-compat with existing rows; new creates use PENDING_MANAGER/PENDING_HR
+  PENDING_MANAGER
+  PENDING_HR
   APPROVED
   REJECTED
   CANCELLED
@@ -769,19 +771,19 @@ model Currency {
 /// LeavePolicy. Restrict: a type in use cannot be deleted, only
 /// deactivated.
 model LeaveType {
-  id        String    @id @default(cuid())
-  code      String    @unique
-  name      String
-  isPaid    Boolean   @default(true)
+  id           String    @id @default(cuid())
+  code         String    @unique
+  name         String
+  isPaid       Boolean   @default(true)
   /// Whether unused balance of this type may be converted to a cash payout (LeaveEncashment).
-  isEncashable Boolean @default(false)
-  color     String    @default("blue")
-  icon      String?
-  isActive  Boolean   @default(true)
-  sortOrder Int       @default(0)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  deletedAt DateTime?
+  isEncashable Boolean   @default(false)
+  color        String    @default("blue")
+  icon         String?
+  isActive     Boolean   @default(true)
+  sortOrder    Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
 
   policies         LeavePolicy[]
   leaveRequests    LeaveRequest[]
@@ -931,7 +933,7 @@ model Employee {
   workspace  Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   user       User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
   membership WorkspaceMembership? @relation(fields: [membershipId], references: [id], onDelete: SetNull)
-  department Department            @relation("DepartmentEmployees", fields: [departmentId], references: [id], onDelete: Restrict)
+  department Department           @relation("DepartmentEmployees", fields: [departmentId], references: [id], onDelete: Restrict)
   position   Position?            @relation(fields: [positionId], references: [id], onDelete: SetNull)
   currency   Currency?            @relation(fields: [currencyId], references: [id], onDelete: SetNull)
   manager    Employee?            @relation("ManagerSubordinate", fields: [managerId], references: [id], onDelete: SetNull)
@@ -970,8 +972,8 @@ model Employee {
   projectMemberships     ProjectMember[]
   leaveLedgerEntries     LeaveLedgerEntry[]
   compensations          EmployeeCompensation[]
-  oneOnOnesOrganized     OneOnOneMeeting[]        @relation("OneOnOneOrganizer")
-  oneOnOnesAttended      OneOnOneMeeting[]        @relation("OneOnOneAttendee")
+  oneOnOnesOrganized     OneOnOneMeeting[]       @relation("OneOnOneOrganizer")
+  oneOnOnesAttended      OneOnOneMeeting[]       @relation("OneOnOneAttendee")
 
   @@unique([workspaceId, userId])
   @@unique([workspaceId, employeeNumber])
@@ -1227,21 +1229,29 @@ model Attendance {
 }
 
 model LeaveRequest {
-  id          String      @id @default(cuid())
-  workspaceId String
-  employeeId  String
-  leaveTypeId String
-  startDate   DateTime    @db.Date
-  endDate     DateTime    @db.Date
-  days        Decimal     @db.Decimal(5, 2)
-  halfDay     Boolean     @default(false)
-  reason      String?
-  /// Outcome mirror of the ApprovalRequest targeting this row.
-  status      LeaveStatus @default(PENDING)
-  appliedDate DateTime    @default(now())
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-  deletedAt   DateTime?
+  id                String      @id @default(cuid())
+  workspaceId       String
+  employeeId        String
+  leaveTypeId       String
+  startDate         DateTime    @db.Date
+  endDate           DateTime    @db.Date
+  days              Decimal     @db.Decimal(5, 2)
+  halfDay           Boolean     @default(false)
+  reason            String?
+  /// Two-stage approval outcome: PENDING_MANAGER → PENDING_HR → APPROVED
+  /// (no generic ApprovalWorkflow wiring — flat status field, same
+  /// convention as Expense/LeaveEncashment).
+  status            LeaveStatus @default(PENDING_MANAGER)
+  /// Employee.id of the reporting manager who cleared stage 1 (null if skipped/not yet reached).
+  managerApprovedBy String?
+  managerApprovedAt DateTime?
+  /// Employee.id of the HR/Admin user who cleared the final stage.
+  hrApprovedBy      String?
+  hrApprovedAt      DateTime?
+  appliedDate       DateTime    @default(now())
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  deletedAt         DateTime?
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
@@ -2337,11 +2347,11 @@ model AttendancePolicy {
 
   // ─── Standard workday (fallback when an employee has no ScheduleAssignment) ───
   /// Default shift start "HH:mm"; drives lateness when no schedule is assigned.
-  standardCheckIn        String   @default("09:00")
+  standardCheckIn  String  @default("09:00")
   /// Default shift end "HH:mm"; drives early-leave when no schedule is assigned.
-  standardCheckOut       String   @default("17:00")
+  standardCheckOut String  @default("17:00")
   /// When true, standardCheckIn/Out are informational only — lateness is not derived from them.
-  flexibleTimings        Boolean  @default(false)
+  flexibleTimings  Boolean @default(false)
 
   // ─── Day derivation ───
   /// Minutes after shift start before a check-in counts as late.

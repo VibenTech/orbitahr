@@ -1,6 +1,7 @@
 // Auth domain — user shape, auth request/response types, and the auth request group.
 import type { UserRole } from "@/lib/role-utils";
 import { apiRequest, type ApiResponse } from "@/lib/api/client";
+import type { Permission } from "@/lib/orbita/rbac";
 
 /** One workspace the user can operate in (from WorkspaceMembership). */
 export interface WorkspaceSummary {
@@ -25,6 +26,10 @@ export interface User {
   roleId?: string;
   employeeId?: string | null;
   permissions: string[];
+  /** Full module/action/scope/fieldMode rows (role + position merged) — feeds field-level UI visibility. */
+  permissionRules?: Permission[];
+  /** Widest scope this user holds for `leave:approve` ('team' = reporting manager, 'all' = HR/Admin) — null if they can't approve leave. */
+  leaveApprovalScope?: "own" | "team" | "department" | "all" | null;
   isSuperAdmin?: boolean;
   avatar?: string;
   avatarUrl?: string;

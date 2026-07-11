@@ -77,12 +77,31 @@ function colorTone(color: string): "default" | "destructive" | "warning" | "info
 
 const STATUS_TONE: Record<string, "success" | "warning" | "destructive" | "info"> = {
   pending: "warning",
+  pending_manager: "warning",
+  pending_hr: "info",
   approved: "success",
   rejected: "destructive",
   cancelled: "info",
 };
 
+const STATUS_LABEL: Record<string, string> = {
+  pending: "Pending",
+  pending_manager: "Awaiting Manager",
+  pending_hr: "Awaiting HR",
+  approved: "Approved",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
+};
+
 const capitalize = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+const statusLabel = (s: string) => STATUS_LABEL[s] ?? capitalize(s);
+
+/** Mirrors the backend's stage gating in leaveService.ts: 'team'/'department' clears the manager stage only, 'all' (HR/Admin) can act at either stage. */
+function canActOnLeaveRow(status: string, scope: string | null | undefined): boolean {
+  if (status === "pending_manager") return scope === "team" || scope === "department" || scope === "all";
+  if (status === "pending_hr") return scope === "all";
+  return false;
+}
 
 const fmtDate = (iso: string) => {
   try {
@@ -111,7 +130,7 @@ export function LeaveModule() {
   );
 
   // ─── KPI stats (computed from live data) ─────────────────────
-  const pendingCount = leaveRequests.filter((r) => r.status === "pending").length;
+  const pendingCount = leaveRequests.filter((r) => r.status === "pending" || r.status === "pending_manager" || r.status === "pending_hr").length;
   const approvedCount = leaveRequests.filter((r) => r.status === "approved").length;
   const rejectedCount = leaveRequests.filter((r) => r.status === "rejected").length;
   const balanceAvg =
@@ -229,7 +248,7 @@ export function LeaveModule() {
                           <p className="mt-0.5 text-[12px] text-muted-foreground">{fmtDate(l.startDate)} → {fmtDate(l.endDate)} · {l.days} day{l.days > 1 ? "s" : ""}</p>
                           {l.reason && <p className="mt-0.5 text-[12px] text-muted-foreground">Reason: {l.reason}</p>}
                         </div>
-                        <Badge variant={tone} dot size="sm">{capitalize(l.status)}</Badge>
+                        <Badge variant={tone} dot size="sm">{statusLabel(l.status)}</Badge>
                       </div>
                     );
                   })
@@ -483,6 +502,7 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 function RequestsTable({ items, isLoading }: { items: LeaveRequest[]; isLoading: boolean }) {
+  const user = useAuthStore((s) => s.user);
   const columns: Column<LeaveRequest>[] = [
     {
       key: "employeeName",
@@ -543,7 +563,7 @@ function RequestsTable({ items, isLoading }: { items: LeaveRequest[]; isLoading:
       header: "Status",
       width: "w-[120px]",
       sortValue: (r) => r.status,
-      cell: (r) => <Badge variant={STATUS_TONE[r.status] ?? "secondary"} dot size="sm">{capitalize(r.status)}</Badge>,
+      cell: (r) => <Badge variant={STATUS_TONE[r.status] ?? "secondary"} dot size="sm">{statusLabel(r.status)}</Badge>,
     },
     {
       key: "appliedDate",
@@ -558,47 +578,50 @@ function RequestsTable({ items, isLoading }: { items: LeaveRequest[]; isLoading:
       width: "w-[120px]",
       align: "right",
       hideable: false,
-      cell: (r) => (
-        <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-          {r.status === "pending" && (
-            <>
-              <Button
-                size="icon-sm"
-                variant="outline"
-                className="text-success hover:bg-success/10 hover:text-success"
-                onClick={() => performStatusChange("leave", r.id, "approved").then(() => toast.success("Approved ✓"))}
-                title="Approve"
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                size="icon-sm"
-                variant="outline"
-                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                onClick={() =>
-                  openConfirm({
-                    title: "Reject this leave request?",
-                    description: `${r.employeeName} will be notified that their ${r.type} leave was rejected.`,
-                    tone: "destructive",
-                    onConfirm: () => { void performStatusChange("leave", r.id, "rejected"); },
-                  })
-                }
-                title="Reject"
-              >
-                <XCircle className="h-3.5 w-3.5" />
-              </Button>
-            </>
-          )}
-          <EntityRowActions
-            entity="leave"
-            id={r.id}
-            name={`${r.employeeName} ${r.type} leave`}
-            editActionId="create-leave"
-            approveStatus="approved"
-            rejectStatus="rejected"
-          />
-        </div>
-      ),
+      cell: (r) => {
+        const canAct = canActOnLeaveRow(r.status, user?.leaveApprovalScope);
+        return (
+          <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+            {canAct && (
+              <>
+                <Button
+                  size="icon-sm"
+                  variant="outline"
+                  className="text-success hover:bg-success/10 hover:text-success"
+                  onClick={() => performStatusChange("leave", r.id, "approved").then(() => toast.success("Approved ✓"))}
+                  title="Approve"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  size="icon-sm"
+                  variant="outline"
+                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() =>
+                    openConfirm({
+                      title: "Reject this leave request?",
+                      description: `${r.employeeName} will be notified that their ${r.type} leave was rejected.`,
+                      tone: "destructive",
+                      onConfirm: () => { void performStatusChange("leave", r.id, "rejected"); },
+                    })
+                  }
+                  title="Reject"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                </Button>
+              </>
+            )}
+            <EntityRowActions
+              entity="leave"
+              id={r.id}
+              name={`${r.employeeName} ${r.type} leave`}
+              editActionId="create-leave"
+              approveStatus={canAct ? "approved" : undefined}
+              rejectStatus={canAct ? "rejected" : undefined}
+            />
+          </div>
+        );
+      },
     },
   ];
 
@@ -636,8 +659,11 @@ function RequestsTable({ items, isLoading }: { items: LeaveRequest[]; isLoading:
           label: "Approve",
           icon: CheckCircle2,
           onClick: async (sel) => {
-            await Promise.all(sel.map((r) => performStatusChange("leave", r.id, "approved")));
-            toast.success(`${sel.length} approved`);
+            const eligible = sel.filter((r) => canActOnLeaveRow(r.status, user?.leaveApprovalScope));
+            const skipped = sel.length - eligible.length;
+            await Promise.all(eligible.map((r) => performStatusChange("leave", r.id, "approved")));
+            if (eligible.length > 0) toast.success(`${eligible.length} approved`);
+            if (skipped > 0) toast.error(`${skipped} skipped (not in your approval stage)`);
           },
         },
         {
@@ -650,8 +676,11 @@ function RequestsTable({ items, isLoading }: { items: LeaveRequest[]; isLoading:
               description: "Employees will be notified.",
               tone: "destructive",
               onConfirm: async () => {
-                await Promise.all(sel.map((r) => performStatusChange("leave", r.id, "rejected")));
-                toast.success("Rejected");
+                const eligible = sel.filter((r) => canActOnLeaveRow(r.status, user?.leaveApprovalScope));
+                const skipped = sel.length - eligible.length;
+                await Promise.all(eligible.map((r) => performStatusChange("leave", r.id, "rejected")));
+                if (eligible.length > 0) toast.success(`${eligible.length} rejected`);
+                if (skipped > 0) toast.error(`${skipped} skipped (not in your approval stage)`);
               },
             }),
         },

@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { positionService } from '../services/positionService';
+import { validatePermissionInput, type PermissionInput } from '../services/rbacShared';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
@@ -93,6 +94,35 @@ export class PositionController {
     } catch (error) {
       logApiError(req, 'positions.bulk', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Bulk action failed')));
+    }
+  }
+
+  // GET /api/positions/:id/permissions
+  async getPermissions(req: Request, res: Response): Promise<void> {
+    try {
+      const permissions = await positionService.getPermissions(req.params.id as string, getDb(req));
+      res.json({ success: true, data: { permissions } });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to load position permissions';
+      res.status(message === 'Position not found' ? 404 : 500).json(errorResponse(message));
+    }
+  }
+
+  // PUT /api/positions/:id/permissions — body: { permissions: PermissionInput[] }
+  async setPermissions(req: Request, res: Response): Promise<void> {
+    try {
+      const body = req.body?.permissions;
+      if (!Array.isArray(body)) {
+        res.status(400).json(errorResponse('permissions must be an array'));
+        return;
+      }
+      const permissions = body as PermissionInput[];
+      permissions.forEach(validatePermissionInput);
+      const result = await positionService.setPermissions(req.params.id as string, permissions, getDb(req));
+      res.json({ success: true, message: 'Position permissions updated', data: { permissions: result } });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to update position permissions';
+      res.status(message === 'Position not found' ? 404 : 400).json(errorResponse(message));
     }
   }
 }

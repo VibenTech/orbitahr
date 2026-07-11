@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/tenant-client';
 import type { ApiResponse, PaginatedResponse, TenantContext } from '@orbitahr/shared-types';
+import type { PermissionInput } from '../services/rbacShared';
 
 export type { ApiResponse, PaginatedResponse };
 
@@ -66,6 +67,10 @@ export interface AuthUser {
   isSuperAdmin: boolean;
   /** `${module}:${action}` strings (scope resolved server-side per request). */
   permissions: string[];
+  /** Full module/action/scope/fieldMode rows (role + position merged) — feeds field-level UI visibility. */
+  permissionRules: PermissionInput[];
+  /** Widest scope this user holds for `leave:approve` ('team' = reporting manager, 'all' = HR/Admin) — null if they can't approve leave at all. */
+  leaveApprovalScope: 'own' | 'team' | 'department' | 'all' | null;
   avatarUrl?: string | null;
   employeeId?: string | null;
   departmentId?: string | null;

@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { leaveService, type LeaveViewer } from '../services/leaveService';
 import { auditService } from '../services/auditService';
-import { resolveWidestScope } from '../utils/permissionScope';
+import { resolveWidestScope, type PermissionScope } from '../utils/permissionScope';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
@@ -24,17 +24,17 @@ async function assertWriteScope(
   req: Request,
   action: string,
   targetEmployeeId: string | undefined,
-): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
+): Promise<{ ok: true; scope: PermissionScope } | { ok: false; status: number; message: string }> {
   const user = req.user!;
-  if (user.isSuperAdmin) return { ok: true };
+  if (user.isSuperAdmin) return { ok: true, scope: 'all' };
   const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'leave', action, getDb(req));
   if (!scope) return { ok: false, status: 403, message: 'Insufficient permissions' };
-  if (scope === 'all') return { ok: true };
-  if (!targetEmployeeId || targetEmployeeId === user.employeeId) return { ok: true };
+  if (scope === 'all') return { ok: true, scope };
+  if (!targetEmployeeId || targetEmployeeId === user.employeeId) return { ok: true, scope };
   if (scope === 'team' || scope === 'department') {
     const target = await getDb(req).employee.findFirst({ where: { id: targetEmployeeId, workspaceId: user.workspaceId! }, select: { managerId: true, departmentId: true } });
-    if (scope === 'team' && target?.managerId === user.employeeId) return { ok: true };
-    if (scope === 'department' && target?.departmentId && target.departmentId === user.departmentId) return { ok: true };
+    if (scope === 'team' && target?.managerId === user.employeeId) return { ok: true, scope };
+    if (scope === 'department' && target?.departmentId && target.departmentId === user.departmentId) return { ok: true, scope };
   }
   return { ok: false, status: 403, message: 'Access denied: employee out of scope' };
 }
@@ -117,7 +117,7 @@ export class LeaveController {
       const isStatusChange = typeof body.status === 'string';
       const action = isStatusChange ? 'approve' : 'edit';
 
-      const existing = await getDb(req).leaveRequest.findFirst({ where: { id, workspaceId: req.user!.workspaceId! }, select: { employeeId: true } });
+      const existing = await getDb(req).leaveRequest.findFirst({ where: { id, workspaceId: req.user!.workspaceId! }, select: { employeeId: true, status: true } });
       if (!existing) {
         res.status(404).json(errorResponse('Leave request not found'));
         return;
@@ -127,8 +127,17 @@ export class LeaveController {
         res.status(guard.status).json(errorResponse(guard.message));
         return;
       }
+      // A manager (or narrower) scope can only act while the request is still
+      // awaiting the manager stage — once it's moved to HR review, only 'all'
+      // scope (HR/Admin) may act. Block here so the client gets an explicit
+      // 403 instead of the service's generic error.
+      const targetStatus = body.status?.toLowerCase?.();
+      if (isStatusChange && guard.scope !== 'all' && existing.status === 'PENDING_HR' && (targetStatus === 'approved' || targetStatus === 'rejected')) {
+        res.status(403).json(errorResponse('This request has already moved to HR review — only HR can act on it now'));
+        return;
+      }
 
-      const row = await leaveService.update(id, body, req.user!.workspaceId!, getDb(req));
+      const row = await leaveService.update(id, body, req.user!.workspaceId!, req.user!.employeeId ?? null, guard.scope, getDb(req));
       auditService
         .log(getDb(req), auditService.fromReq(req), isStatusChange ? 'Update' : 'Update', 'LeaveRequest', id, `${row.employeeName}'s ${row.type} request → ${row.status}`)
         .catch(() => null);

@@ -1,4 +1,11 @@
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
+import { invalidateEffectivePermissions } from '../utils/effectivePermissions';
+import {
+  fromPermissionRow,
+  toPermissionCreateData,
+  validatePermissionInput,
+  type PermissionInput,
+} from './rbacShared';
 
 /* ────────────────────────────────────────────────────────────────────
    Position service — org-wide master data (job titles), orthogonal to
@@ -119,6 +126,30 @@ export class PositionService {
     }
     const res = await db.position.updateMany({ where: { id: { in: ids }, deletedAt: null }, data: { deletedAt: new Date() } });
     return res.count;
+  }
+
+  async getPermissions(id: string, db: PrismaClient): Promise<PermissionInput[]> {
+    const position = await db.position.findFirst({
+      where: { id, deletedAt: null },
+      select: { permissions: { select: { module: true, action: true, scope: true, fieldMode: true, fieldList: true } } },
+    });
+    if (!position) throw new Error('Position not found');
+    return position.permissions.map(fromPermissionRow);
+  }
+
+  async setPermissions(id: string, permissions: PermissionInput[], db: PrismaClient): Promise<PermissionInput[]> {
+    const existing = await db.position.findFirst({ where: { id, deletedAt: null }, select: { id: true } });
+    if (!existing) throw new Error('Position not found');
+    permissions.forEach(validatePermissionInput);
+
+    await db.$transaction([
+      db.positionPermission.deleteMany({ where: { positionId: id } }),
+      db.positionPermission.createMany({
+        data: permissions.map((p) => ({ positionId: id, ...toPermissionCreateData(p) })),
+      }),
+    ]);
+    await invalidateEffectivePermissions(db);
+    return this.getPermissions(id, db);
   }
 }
 

@@ -1,0 +1,244 @@
+import type { Prisma, PrismaClient } from '@prisma/tenant-client';
+import { SUPER_ADMIN_ROLE_NAME } from '@orbitahr/shared-types';
+import { invalidateEffectivePermissions } from '../utils/effectivePermissions';
+import {
+  fromPermissionRow,
+  toPermissionCreateData,
+  validatePermissionInput,
+  type PermissionInput,
+} from './rbacShared';
+
+/* ────────────────────────────────────────────────────────────────────
+   Role service — RBAC role catalog + the permission matrix attached to
+   each role. Roles are tenant-wide (not workspace-scoped) in the
+   current UI; RoleAssignment is what scopes a grant to a workspace.
+──────────────────────────────────────────────────────────────────── */
+
+const ROLE_INCLUDE = {
+  permissions: {
+    select: { module: true, action: true, scope: true, fieldMode: true, fieldList: true },
+  },
+  _count: { select: { assignments: true } },
+} satisfies Prisma.RoleInclude;
+
+type RoleWithRelations = Prisma.RoleGetPayload<{ include: typeof ROLE_INCLUDE }>;
+
+export interface RoleRow {
+  id: string;
+  name: string;
+  description: string | null;
+  color: string;
+  isSystem: boolean;
+  assignedCount: number;
+  permissions: PermissionInput[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+function toRoleRow(r: RoleWithRelations): RoleRow {
+  return {
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    color: r.color,
+    isSystem: r.isSystem,
+    assignedCount: r._count.assignments,
+    permissions: r.permissions.map(fromPermissionRow),
+    createdAt: r.createdAt.toISOString(),
+    updatedAt: r.updatedAt.toISOString(),
+  };
+}
+
+export interface RolePatch {
+  name?: string;
+  description?: string | null;
+  color?: string;
+  permissions?: PermissionInput[];
+}
+
+export interface CreateRoleInput {
+  name: string;
+  description?: string | null;
+  color?: string;
+  permissions: PermissionInput[];
+}
+
+export interface RoleActor {
+  userId: string;
+  workspaceId: string;
+  isSuperAdmin: boolean;
+}
+
+export class RoleService {
+  async list(db: PrismaClient): Promise<RoleRow[]> {
+    const roles = await db.role.findMany({
+      where: { deletedAt: null },
+      orderBy: [{ isSystem: 'desc' }, { createdAt: 'asc' }],
+      include: ROLE_INCLUDE,
+    });
+    return roles.map(toRoleRow);
+  }
+
+  async getById(id: string, db: PrismaClient): Promise<RoleRow | null> {
+    const role = await db.role.findFirst({ where: { id, deletedAt: null }, include: ROLE_INCLUDE });
+    return role ? toRoleRow(role) : null;
+  }
+
+  async create(input: CreateRoleInput, db: PrismaClient): Promise<RoleRow> {
+    if (!input.name?.trim()) throw new Error('Role name is required');
+    const existing = await db.role.findFirst({
+      where: { name: { equals: input.name.trim(), mode: 'insensitive' }, deletedAt: null },
+      select: { id: true },
+    });
+    if (existing) throw new Error('A role with this name already exists');
+    input.permissions.forEach(validatePermissionInput);
+
+    const role = await db.role.create({
+      data: {
+        name: input.name.trim(),
+        description: input.description ?? null,
+        color: input.color ?? 'from-blue-500 to-indigo-600',
+        permissions: { create: input.permissions.map(toPermissionCreateData) },
+      },
+      include: ROLE_INCLUDE,
+    });
+    return toRoleRow(role);
+  }
+
+  async update(id: string, patch: RolePatch, db: PrismaClient): Promise<RoleRow> {
+    const existing = await db.role.findFirst({ where: { id, deletedAt: null }, select: { id: true, name: true, isSystem: true } });
+    if (!existing) throw new Error('Role not found');
+
+    if (patch.name?.trim() && patch.name.trim().toLowerCase() !== existing.name.toLowerCase()) {
+      const conflict = await db.role.findFirst({
+        where: { name: { equals: patch.name.trim(), mode: 'insensitive' }, deletedAt: null, id: { not: id } },
+        select: { id: true },
+      });
+      if (conflict) throw new Error('A role with this name already exists');
+    }
+    if (patch.permissions) patch.permissions.forEach(validatePermissionInput);
+
+    const role = await db.$transaction(async (tx) => {
+      if (patch.permissions !== undefined) {
+        await tx.permission.deleteMany({ where: { roleId: id } });
+      }
+      return tx.role.update({
+        where: { id },
+        data: {
+          ...(patch.name?.trim() && { name: patch.name.trim() }),
+          ...(patch.description !== undefined && { description: patch.description }),
+          ...(patch.color !== undefined && { color: patch.color }),
+          ...(patch.permissions !== undefined && {
+            permissions: { create: patch.permissions.map(toPermissionCreateData) },
+          }),
+        },
+        include: ROLE_INCLUDE,
+      });
+    });
+
+    await invalidateEffectivePermissions(db);
+    return toRoleRow(role);
+  }
+
+  async remove(id: string, db: PrismaClient): Promise<void> {
+    const existing = await db.role.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, isSystem: true, _count: { select: { assignments: true } } },
+    });
+    if (!existing) throw new Error('Role not found');
+    if (existing.isSystem) throw new Error('System roles cannot be deleted');
+    if (existing._count.assignments > 0) {
+      throw new Error('Cannot delete a role that is assigned to users — reassign them first');
+    }
+    await db.role.update({ where: { id }, data: { deletedAt: new Date() } });
+    await invalidateEffectivePermissions(db);
+  }
+
+  async duplicate(id: string, db: PrismaClient): Promise<RoleRow> {
+    const existing = await db.role.findFirst({ where: { id, deletedAt: null }, include: ROLE_INCLUDE });
+    if (!existing) throw new Error('Role not found');
+
+    let name = `${existing.name} (Copy)`;
+    let suffix = 1;
+    // eslint-disable-next-line no-await-in-loop
+    while (await db.role.findFirst({ where: { name: { equals: name, mode: 'insensitive' }, deletedAt: null }, select: { id: true } })) {
+      suffix += 1;
+      name = `${existing.name} (Copy ${suffix})`;
+    }
+
+    const role = await db.role.create({
+      data: {
+        name,
+        description: existing.description,
+        color: existing.color,
+        isSystem: false,
+        permissions: {
+          create: existing.permissions.map((p) => ({
+            module: p.module,
+            action: p.action,
+            scope: p.scope,
+            fieldMode: p.fieldMode,
+            fieldList: p.fieldList as Prisma.InputJsonValue,
+          })),
+        },
+      },
+      include: ROLE_INCLUDE,
+    });
+    return toRoleRow(role);
+  }
+
+  async assign(input: { userId: string; roleId: string }, actor: RoleActor, db: PrismaClient): Promise<void> {
+    const role = await db.role.findFirst({ where: { id: input.roleId, deletedAt: null }, select: { id: true, name: true } });
+    if (!role) throw new Error('Role not found');
+    if (role.name === SUPER_ADMIN_ROLE_NAME && !actor.isSuperAdmin) {
+      throw new Error('Only a Super Admin can assign the Super Admin role');
+    }
+    const user = await db.user.findFirst({ where: { id: input.userId, deletedAt: null }, select: { id: true } });
+    if (!user) throw new Error('User not found');
+
+    // Single active role per user per workspace — replace any existing assignment.
+    await db.$transaction([
+      db.roleAssignment.deleteMany({ where: { userId: input.userId, workspaceId: actor.workspaceId } }),
+      db.roleAssignment.create({
+        data: {
+          userId: input.userId,
+          roleId: input.roleId,
+          workspaceId: actor.workspaceId,
+          grantedById: actor.userId,
+        },
+      }),
+    ]);
+    await invalidateEffectivePermissions(db, { userId: input.userId });
+  }
+
+  async unassign(input: { userId: string; roleId: string }, workspaceId: string, db: PrismaClient): Promise<void> {
+    await db.roleAssignment.deleteMany({ where: { userId: input.userId, roleId: input.roleId, workspaceId } });
+    await invalidateEffectivePermissions(db, { userId: input.userId });
+  }
+
+  async previewEffective(
+    roleId: string | undefined,
+    positionId: string | undefined,
+    db: PrismaClient,
+  ): Promise<PermissionInput[]> {
+    const [role, position] = await Promise.all([
+      roleId
+        ? db.role.findFirst({
+            where: { id: roleId, deletedAt: null },
+            select: { permissions: { select: { module: true, action: true, scope: true, fieldMode: true, fieldList: true } } },
+          })
+        : null,
+      positionId
+        ? db.position.findFirst({
+            where: { id: positionId, deletedAt: null },
+            select: { permissions: { select: { module: true, action: true, scope: true, fieldMode: true, fieldList: true } } },
+          })
+        : null,
+    ]);
+    const rolePerms = role?.permissions.map(fromPermissionRow) ?? [];
+    const posPerms = position?.permissions.map(fromPermissionRow) ?? [];
+    return [...rolePerms, ...posPerms];
+  }
+}
+
+export const roleService = new RoleService();

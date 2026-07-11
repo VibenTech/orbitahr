@@ -1,46 +1,49 @@
 "use client";
 
-import { useRbac, getEffectivePermissions } from "@/lib/orbita/rbac-store";
-import { resolvePermissions, type ActionId, type EffectivePermission } from "@/lib/orbita/rbac";
 import * as React from "react";
+import { useAuthStore } from "@/lib/stores/auth-store";
+import {
+  resolvePermissions,
+  getModuleFields,
+  type ActionId,
+  type EffectivePermission,
+  type Permission,
+} from "@/lib/orbita/rbac";
 
 /**
- * Check if the current user (role + position) can perform an action on a module.
- * Returns { allowed, scope, visibleFields, hiddenFields }.
+ * Check if the logged-in user (their real assigned role + position,
+ * resolved server-side into `user.permissionRules`) can perform an action
+ * on a module. Returns { allowed, scope, visibleFields, hiddenFields }.
  */
-export function usePermission(
-  moduleId: string,
-  action: ActionId,
-): EffectivePermission {
-  const { currentRoleId, currentPositionId, roles, positions } = useRbac();
-  const all = React.useMemo(
-    () => getEffectivePermissions(currentRoleId, currentPositionId, roles, positions),
-    [currentRoleId, currentPositionId, roles, positions],
-  );
-  return React.useMemo(
-    () => resolvePermissions(all, moduleId, action),
-    [all, moduleId, action],
-  );
+export function usePermission(moduleId: string, action: ActionId): EffectivePermission {
+  const isSuperAdmin = useAuthStore((s) => s.user?.isSuperAdmin ?? false);
+  const rules = useAuthStore((s) => s.user?.permissionRules) as Permission[] | undefined;
+
+  return React.useMemo(() => {
+    if (isSuperAdmin) {
+      const allFields = getModuleFields(moduleId);
+      return { allowed: true, scope: "all", visibleFields: allFields, hiddenFields: [], fieldMode: "all" };
+    }
+    return resolvePermissions(rules ?? [], moduleId, action);
+  }, [isSuperAdmin, rules, moduleId, action]);
 }
 
 /**
  * Check multiple permissions at once. Returns a map keyed by `${module}:${action}`.
  */
-export function usePermissions(
-  checks: { module: string; action: ActionId }[],
-): Record<string, EffectivePermission> {
-  const { currentRoleId, currentPositionId, roles, positions } = useRbac();
-  const all = React.useMemo(
-    () => getEffectivePermissions(currentRoleId, currentPositionId, roles, positions),
-    [currentRoleId, currentPositionId, roles, positions],
-  );
+export function usePermissions(checks: { module: string; action: ActionId }[]): Record<string, EffectivePermission> {
+  const isSuperAdmin = useAuthStore((s) => s.user?.isSuperAdmin ?? false);
+  const rules = useAuthStore((s) => s.user?.permissionRules) as Permission[] | undefined;
+
   return React.useMemo(() => {
     const map: Record<string, EffectivePermission> = {};
     for (const c of checks) {
-      map[`${c.module}:${c.action}`] = resolvePermissions(all, c.module, c.action);
+      map[`${c.module}:${c.action}`] = isSuperAdmin
+        ? { allowed: true, scope: "all", visibleFields: getModuleFields(c.module), hiddenFields: [], fieldMode: "all" }
+        : resolvePermissions(rules ?? [], c.module, c.action);
     }
     return map;
-  }, [all, checks]);
+  }, [isSuperAdmin, rules, checks]);
 }
 
 /**

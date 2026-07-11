@@ -50,6 +50,9 @@ import { toast } from "sonner";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { PanelConfigurator } from "@/features/settings/panel-configurator";
 import { RbacAdmin } from "@/features/settings/rbac-admin";
+import { usePositions, useEmployees } from "@/hooks/use-entities";
+import { useTeamMembers, useRoles, useAssignRole, useUnassignRole } from "@/hooks/use-rbac";
+import type { TeamMemberRow } from "@/lib/api/rbac";
 
 /* ----------------------------------------------------------------------------
  * Nav config
@@ -125,86 +128,6 @@ const SECTION_META: Record<SectionId, { title: string; description: string }> = 
   dashboards: { title: "Dashboard Panels", description: "Configure which panels each role sees — no code needed" },
   danger: { title: "Danger Zone", description: "Irreversible and destructive actions" },
 };
-
-/* ----------------------------------------------------------------------------
- * Roles data
- * -------------------------------------------------------------------------- */
-
-type Role = {
-  id: string;
-  name: string;
-  members: number;
-  description: string;
-  isSystem?: boolean;
-};
-
-const ROLES: Role[] = [
-  { id: "r1", name: "Owner", members: 1, description: "Full access including billing & destructive actions", isSystem: true },
-  { id: "r2", name: "Admin", members: 4, description: "Manage users, settings, and all modules", isSystem: true },
-  { id: "r3", name: "HR Manager", members: 6, description: "Manage people, payroll, and reports" },
-  { id: "r4", name: "Manager", members: 18, description: "Manage team, approve requests, view reports" },
-  { id: "r5", name: "Employee", members: 219, description: "Standard employee access", isSystem: true },
-];
-
-const PERMISSIONS = [
-  "View dashboard",
-  "Manage employees",
-  "Approve leave",
-  "Run payroll",
-  "Manage compensation",
-  "Manage settings",
-  "Manage billing",
-] as const;
-
-const ROLE_PERMS: Record<string, boolean[]> = {
-  Owner: [true, true, true, true, true, true, true],
-  Admin: [true, true, true, true, true, true, false],
-  "HR Manager": [true, true, true, true, true, false, false],
-  Manager: [true, false, true, false, false, false, false],
-  Employee: [true, false, false, false, false, false, false],
-};
-
-const roleColumns: Column<Role>[] = [
-  {
-    key: "name",
-    header: "Role",
-    sortValue: (r) => r.name,
-    cell: (r) => (
-      <div className="flex items-center gap-2">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/15">
-          <Shield className="h-4 w-4" />
-        </div>
-        <div className="min-w-0">
-          <p className="text-[13px] font-medium text-foreground">{r.name}</p>
-          <p className="text-[11px] text-muted-foreground">{r.description}</p>
-        </div>
-      </div>
-    ),
-  },
-  {
-    key: "members",
-    header: "Members",
-    align: "right",
-    sortValue: (r) => r.members,
-    cell: (r) => <span className="tabular-nums font-medium">{r.members}</span>,
-  },
-  {
-    key: "badge",
-    header: "Type",
-    cell: (r) => (r.isSystem ? <Badge variant="secondary" size="sm">System</Badge> : <Badge variant="info" size="sm">Custom</Badge>),
-  },
-  {
-    key: "actions",
-    header: "Actions",
-    align: "right",
-    hideable: false,
-    cell: (r) => (
-      <Button variant="outline" size="sm" className="gap-1.5" disabled={r.isSystem}>
-        Edit
-      </Button>
-    ),
-  },
-];
 
 /* ----------------------------------------------------------------------------
  * Integrations data
@@ -369,7 +292,7 @@ export function SettingsModule() {
 
           {active === "general" && <GeneralSection />}
           {active === "organization" && <OrganizationSection />}
-          {active === "team" && <TeamSection />}
+          {active === "team" && <TeamSection onOpenRolesPermissions={() => setActive("rbac")} />}
           {active === "rbac" && <RbacSection />}
           {active === "authentication" && <AuthenticationSection />}
           {active === "integrations" && <IntegrationsSection />}
@@ -626,76 +549,140 @@ function OrganizationSection() {
  * Section: Team & Roles
  * -------------------------------------------------------------------------- */
 
-function TeamSection() {
+function TeamSection({ onOpenRolesPermissions }: { onOpenRolesPermissions: () => void }) {
+  const { members, isLoading } = useTeamMembers();
+  const { items: positions } = usePositions();
+  const { roles } = useRoles();
+  const { update: updateEmployee } = useEmployees();
+  const assignRole = useAssignRole();
+  const unassignRole = useUnassignRole();
+
+  const columns: Column<TeamMemberRow>[] = [
+    {
+      key: "name",
+      header: "Member",
+      sortValue: (r) => r.name,
+      cell: (r) => (
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[12px] font-semibold text-primary">
+            {r.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase() || "?"}
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-[13px] font-medium text-foreground">{r.name}</p>
+            <p className="truncate text-[11px] text-muted-foreground">{r.email}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "position",
+      header: "Position",
+      cell: (r) => (
+        <Select
+          value={r.positionId ?? "none"}
+          onValueChange={(v) => {
+            updateEmployee(r.id, { positionId: v === "none" ? null : v }).catch(() => undefined);
+          }}
+        >
+          <SelectTrigger className="h-8 w-[170px] text-[13px]"><SelectValue placeholder="No position" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">No position</SelectItem>
+            {positions.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      ),
+    },
+    {
+      key: "role",
+      header: "Role",
+      cell: (r) => (
+        <Select
+          value={r.roleId ?? "none"}
+          onValueChange={(v) => {
+            if (!r.userId) return;
+            if (v === "none") {
+              if (r.roleId) unassignRole.mutate({ userId: r.userId, roleId: r.roleId });
+            } else {
+              assignRole.mutate({ roleId: v, userId: r.userId });
+            }
+          }}
+          disabled={!r.userId}
+        >
+          <SelectTrigger className="h-8 w-[170px] text-[13px]"><SelectValue placeholder="No role" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">No role</SelectItem>
+            {roles.map((role) => <SelectItem key={role.id} value={role.id}>{role.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      align: "right",
+      hideable: false,
+      cell: (r) => (
+        <Badge variant={r.status === "active" ? "success" : "secondary"} size="sm">
+          {r.status}
+        </Badge>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader className="flex-row items-center justify-between">
           <div>
-            <CardTitle>Roles</CardTitle>
-            <CardDescription>Define what users can do in your workspace</CardDescription>
+            <CardTitle>Team</CardTitle>
+            <CardDescription>Everyone in your workspace, their position, and their assigned role</CardDescription>
           </div>
-          <Button size="sm" className="gap-1.5" onClick={() => toast.success("Role created — assign permissions next")}>
-            <Plus className="h-4 w-4" /> New role
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={onOpenRolesPermissions}>
+            <ShieldCheck className="h-4 w-4" /> Manage roles & permissions
           </Button>
         </CardHeader>
         <CardContent>
-          <DataTable<Role>
-            columns={roleColumns}
-            data={ROLES}
-            getRowId={(r) => r.id}
-            searchKeys={["name"]}
-            searchPlaceholder="Search roles..."
-            pageSize={10}
-            exportable={false}
-          />
+          {isLoading ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">Loading team…</p>
+          ) : (
+            <DataTable<TeamMemberRow>
+              columns={columns}
+              data={members}
+              getRowId={(r) => r.id}
+              searchKeys={["name", "email"]}
+              searchPlaceholder="Search team..."
+              pageSize={10}
+              exportable={false}
+            />
+          )}
         </CardContent>
       </Card>
 
-      {/* Permissions matrix */}
       <Card>
         <CardHeader>
-          <CardTitle>Permissions Matrix</CardTitle>
-          <CardDescription>Capability granted to each role</CardDescription>
+          <CardTitle>Roles at a glance</CardTitle>
+          <CardDescription>Full permission matrix lives in Roles & Permissions → Permission Matrix</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto scrollbar-thin">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border bg-muted/40">
-                  <th className="sticky left-0 z-10 bg-muted/40 px-4 py-2.5 text-left text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    Capability
-                  </th>
-                  {Object.keys(ROLE_PERMS).map((role) => (
-                    <th key={role} className="px-4 py-2.5 text-center text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      {role}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {PERMISSIONS.map((perm, i) => (
-                  <tr key={perm} className={cn("border-b border-border/60", i === PERMISSIONS.length - 1 && "border-b-0")}>
-                    <td className="sticky left-0 z-10 bg-card px-4 py-3 text-[13px] font-medium text-foreground">
-                      {perm}
-                    </td>
-                    {Object.keys(ROLE_PERMS).map((role) => {
-                      const allowed = ROLE_PERMS[role][i];
-                      return (
-                        <td key={role} className="px-4 py-3 text-center">
-                          {allowed ? (
-                            <Check className="mx-auto h-4 w-4 text-success" />
-                          ) : (
-                            <span className="mx-auto block h-1 w-3 rounded-full bg-muted-foreground/30" />
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {roles.map((r) => (
+              <div key={r.id} className="rounded-xl border border-border p-3">
+                <div className="flex items-center gap-2">
+                  <div className={cn("flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br text-white", r.color)}>
+                    <Shield className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-[13px] font-medium text-foreground">{r.name}</p>
+                    <p className="text-[11px] text-muted-foreground">{r.assignedCount} assigned</p>
+                  </div>
+                  {r.isSystem && <Badge variant="secondary" size="sm" className="ml-auto">System</Badge>}
+                </div>
+              </div>
+            ))}
           </div>
+          <Button variant="ghost" size="sm" className="mt-3 gap-1.5" onClick={onOpenRolesPermissions}>
+            <ShieldCheck className="h-3.5 w-3.5" /> Open full permission matrix
+          </Button>
         </CardContent>
       </Card>
     </div>
