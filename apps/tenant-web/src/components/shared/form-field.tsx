@@ -43,7 +43,7 @@ export type FieldDef = {
   placeholder?: string;
   options?: { label: string; value: string }[];
   /** For "select" fields: load `options` live from the backend instead of the static list above. */
-  optionsSource?: "departments" | "positions" | "managers" | "currencies" | "employees" | "leaveTypes" | "schedules";
+  optionsSource?: "departments" | "positions" | "managers" | "currencies" | "employees" | "leaveTypes" | "leaveTypesEncashable" | "schedules";
   required?: boolean;
   default?: any;
   helper?: string;

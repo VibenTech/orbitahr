@@ -122,6 +122,15 @@ function normalizeEmploymentTypes(input: unknown): EmploymentType[] {
   return input.filter((v): v is EmploymentType => typeof v === 'string' && VALID_EMPLOYMENT_TYPES.includes(v));
 }
 
+/** Empty-string form fields must become null, not be forwarded to Prisma Decimal/Int columns as `""`. */
+function numOrNull(v: unknown): number | null {
+  return v === null || v === undefined || v === '' ? null : Number(v);
+}
+
+function numOrDefault(v: unknown, fallback: number): number {
+  return v === null || v === undefined || v === '' ? fallback : Number(v);
+}
+
 export class LeavePolicyService {
   async list(workspaceId: string, db: PrismaClient, filters: { leaveTypeId?: string; includeInactive?: boolean } = {}): Promise<LeavePolicyRow[]> {
     const rows = await db.leavePolicy.findMany({
@@ -151,28 +160,22 @@ export class LeavePolicyService {
     if (typeof i.accrualBasis === 'string' && VALID_ACCRUAL_BASIS.includes(i.accrualBasis)) {
       data.accrualBasis = i.accrualBasis as AccrualBasis;
     }
-    if ('accrualRate' in i) data.accrualRate = i.accrualRate === null || i.accrualRate === '' ? null : Number(i.accrualRate);
-    if ('maxBalance' in i) data.maxBalance = i.maxBalance === null || i.maxBalance === '' ? null : Number(i.maxBalance);
-    if ('carryOverLimit' in i) data.carryOverLimit = i.carryOverLimit === null || i.carryOverLimit === '' ? null : Number(i.carryOverLimit);
-    if ('carryOverExpiryMonths' in i) {
-      data.carryOverExpiryMonths = i.carryOverExpiryMonths === null || i.carryOverExpiryMonths === '' ? null : Number(i.carryOverExpiryMonths);
-    }
-    if (typeof i.paidPercent === 'number' || typeof i.paidPercent === 'string') data.paidPercent = Number(i.paidPercent);
+    if ('accrualRate' in i) data.accrualRate = numOrNull(i.accrualRate);
+    if ('maxBalance' in i) data.maxBalance = numOrNull(i.maxBalance);
+    if ('carryOverLimit' in i) data.carryOverLimit = numOrNull(i.carryOverLimit);
+    if ('carryOverExpiryMonths' in i) data.carryOverExpiryMonths = numOrNull(i.carryOverExpiryMonths);
+    if (typeof i.paidPercent === 'number' || typeof i.paidPercent === 'string') data.paidPercent = numOrDefault(i.paidPercent, 100);
     if (typeof i.waitingPeriodMonths === 'number' || typeof i.waitingPeriodMonths === 'string') {
-      data.waitingPeriodMonths = Number(i.waitingPeriodMonths);
+      data.waitingPeriodMonths = numOrDefault(i.waitingPeriodMonths, 0);
     }
     if (typeof i.requiresApproval === 'boolean') data.requiresApproval = i.requiresApproval;
-    if ('advanceNoticeDays' in i) data.advanceNoticeDays = i.advanceNoticeDays === null || i.advanceNoticeDays === '' ? null : Number(i.advanceNoticeDays);
-    if ('documentRequiredAfterDays' in i) {
-      data.documentRequiredAfterDays = i.documentRequiredAfterDays === null || i.documentRequiredAfterDays === '' ? null : Number(i.documentRequiredAfterDays);
-    }
-    if ('maxDaysPerRequest' in i) data.maxDaysPerRequest = i.maxDaysPerRequest === null || i.maxDaysPerRequest === '' ? null : Number(i.maxDaysPerRequest);
-    if ('maxConcurrentOnLeave' in i) {
-      data.maxConcurrentOnLeave = i.maxConcurrentOnLeave === null || i.maxConcurrentOnLeave === '' ? null : Number(i.maxConcurrentOnLeave);
-    }
+    if ('advanceNoticeDays' in i) data.advanceNoticeDays = numOrNull(i.advanceNoticeDays);
+    if ('documentRequiredAfterDays' in i) data.documentRequiredAfterDays = numOrNull(i.documentRequiredAfterDays);
+    if ('maxDaysPerRequest' in i) data.maxDaysPerRequest = numOrNull(i.maxDaysPerRequest);
+    if ('maxConcurrentOnLeave' in i) data.maxConcurrentOnLeave = numOrNull(i.maxConcurrentOnLeave);
     if (typeof i.appliesToAll === 'boolean') data.appliesToAll = i.appliesToAll;
     if ('employmentTypes' in i) data.employmentTypes = normalizeEmploymentTypes(i.employmentTypes);
-    if (typeof i.minTenureMonths === 'number' || typeof i.minTenureMonths === 'string') data.minTenureMonths = Number(i.minTenureMonths);
+    if (typeof i.minTenureMonths === 'number' || typeof i.minTenureMonths === 'string') data.minTenureMonths = numOrDefault(i.minTenureMonths, 0);
     if ('departmentIds' in i && Array.isArray(i.departmentIds)) {
       data.departmentIds = (i.departmentIds as unknown[]).filter((v): v is string => typeof v === 'string');
     }
@@ -227,20 +230,20 @@ export class LeavePolicyService {
         name: input.name.trim(),
         description: input.description ?? null,
         accrualBasis: VALID_ACCRUAL_BASIS.includes(input.accrualBasis ?? '') ? (input.accrualBasis as AccrualBasis) : 'MONTHLY',
-        accrualRate: input.accrualRate ?? null,
-        maxBalance: input.maxBalance ?? null,
-        carryOverLimit: input.carryOverLimit ?? null,
-        carryOverExpiryMonths: input.carryOverExpiryMonths ?? null,
-        paidPercent: input.paidPercent ?? 100,
-        waitingPeriodMonths: input.waitingPeriodMonths ?? 0,
+        accrualRate: numOrNull(input.accrualRate),
+        maxBalance: numOrNull(input.maxBalance),
+        carryOverLimit: numOrNull(input.carryOverLimit),
+        carryOverExpiryMonths: numOrNull(input.carryOverExpiryMonths),
+        paidPercent: numOrDefault(input.paidPercent, 100),
+        waitingPeriodMonths: numOrDefault(input.waitingPeriodMonths, 0),
         requiresApproval: input.requiresApproval ?? true,
-        advanceNoticeDays: input.advanceNoticeDays ?? null,
-        documentRequiredAfterDays: input.documentRequiredAfterDays ?? null,
-        maxDaysPerRequest: input.maxDaysPerRequest ?? null,
-        maxConcurrentOnLeave: input.maxConcurrentOnLeave ?? null,
+        advanceNoticeDays: numOrNull(input.advanceNoticeDays),
+        documentRequiredAfterDays: numOrNull(input.documentRequiredAfterDays),
+        maxDaysPerRequest: numOrNull(input.maxDaysPerRequest),
+        maxConcurrentOnLeave: numOrNull(input.maxConcurrentOnLeave),
         appliesToAll: input.appliesToAll ?? true,
         employmentTypes: normalizeEmploymentTypes(input.employmentTypes),
-        minTenureMonths: input.minTenureMonths ?? 0,
+        minTenureMonths: numOrDefault(input.minTenureMonths, 0),
         departmentIds: input.departmentIds ?? [],
         isActive,
         effectiveFrom,

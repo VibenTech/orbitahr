@@ -133,6 +133,7 @@ export class LeaveEncashmentService {
 
     const leaveType = await db.leaveType.findFirst({ where: { id: input.leaveTypeId, deletedAt: null } });
     if (!leaveType) throw new Error('Leave type not found');
+    if (!leaveType.isEncashable) throw new Error(`${leaveType.name} is not eligible for encashment`);
 
     const year = new Date().getUTCFullYear();
     const balance = await db.leaveBalance.findUnique({

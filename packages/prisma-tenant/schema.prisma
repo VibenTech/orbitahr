@@ -773,6 +773,8 @@ model LeaveType {
   code      String    @unique
   name      String
   isPaid    Boolean   @default(true)
+  /// Whether unused balance of this type may be converted to a cash payout (LeaveEncashment).
+  isEncashable Boolean @default(false)
   color     String    @default("blue")
   icon      String?
   isActive  Boolean   @default(true)

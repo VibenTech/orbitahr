@@ -53,7 +53,7 @@ export function ModalHost() {
   const { items: positions } = useCrud("positions", positionService, { enabled: wants("positions") });
   const { items: currencies } = useCrud("currencies", currencyService, { enabled: wants("currencies") });
   const { items: employeeCandidates } = useCrud("employees", employeeService, { enabled: wants("managers") || wants("employees") });
-  const { items: leaveTypeCandidates } = useCrud("leaveTypes", leaveTypeService, { enabled: wants("leaveTypes") });
+  const { items: leaveTypeCandidates } = useCrud("leaveTypes", leaveTypeService, { enabled: wants("leaveTypes") || wants("leaveTypesEncashable") });
   const { items: scheduleCandidates } = useCrud("schedules", scheduleService, { enabled: wants("schedules") });
 
   const liveOptions = React.useMemo(() => {
@@ -67,6 +67,7 @@ export function ModalHost() {
       employees,
       currencies: (currencies as any[]).map((c) => ({ label: `${c.code} — ${c.name}`, value: c.code })),
       leaveTypes: (leaveTypeCandidates as any[]).map((t) => ({ label: t.name, value: t.id })),
+      leaveTypesEncashable: (leaveTypeCandidates as any[]).filter((t) => t.isEncashable).map((t) => ({ label: t.name, value: t.id })),
       schedules: (scheduleCandidates as any[]).map((s) => ({ label: `${s.name} (${s.startTime}–${s.endTime})`, value: s.id })),
     };
   }, [departments, positions, currencies, employeeCandidates, leaveTypeCandidates, scheduleCandidates, action?.editId]);

@@ -201,6 +201,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Gray", value: "gray" },
       ]},
       { name: "isPaid", label: "Paid leave", type: "toggle", default: true },
+      { name: "isEncashable", label: "Encashable", type: "toggle", default: false, helper: "Employees can convert unused balance of this type to a cash payout" },
       { name: "sortOrder", label: "Display order", type: "number", default: 0, min: 0 },
     ],
     onSubmit: () => `Leave type created.`,
@@ -563,7 +564,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     iconTone: "success",
     submitLabel: "Submit request",
     fields: [
-      { name: "leaveTypeId", label: "Leave type", type: "select", optionsSource: "leaveTypes", required: true },
+      { name: "leaveTypeId", label: "Leave type", type: "select", optionsSource: "leaveTypesEncashable", required: true, helper: "Only leave types marked encashable are shown" },
       { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", helper: "Leave blank to request for yourself" },
       { name: "days", label: "Days to encash", type: "number", placeholder: "5", required: true, min: 1 },
       { name: "ratePerDay", label: "Rate per day ($)", type: "number", placeholder: "150", required: true, min: 1 },

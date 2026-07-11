@@ -297,6 +297,7 @@ export type LeaveType = BaseEntity & {
   color: string;
   icon?: string | null;
   isPaid: boolean;
+  isEncashable: boolean;
   isActive: boolean;
   sortOrder: number;
   policy: LeaveTypePolicySummary | null;

@@ -20,6 +20,7 @@ export interface LeaveTypeRow {
   code: string;
   name: string;
   isPaid: boolean;
+  isEncashable: boolean;
   color: string;
   icon: string | null;
   isActive: boolean;
@@ -33,7 +34,7 @@ export interface LeaveTypeRow {
 
 function toRow(
   t: {
-    id: string; code: string; name: string; isPaid: boolean; color: string; icon: string | null;
+    id: string; code: string; name: string; isPaid: boolean; isEncashable: boolean; color: string; icon: string | null;
     isActive: boolean; sortOrder: number; createdAt: Date; updatedAt: Date; deletedAt: Date | null;
   },
   policy: LeaveTypePolicySummary | null = null,
@@ -43,6 +44,7 @@ function toRow(
     code: t.code,
     name: t.name,
     isPaid: t.isPaid,
+    isEncashable: t.isEncashable,
     color: t.color,
     icon: t.icon,
     isActive: t.isActive,
@@ -58,6 +60,7 @@ export interface CreateLeaveTypeInput {
   code: string;
   name: string;
   isPaid?: boolean;
+  isEncashable?: boolean;
   color?: string;
   icon?: string;
   sortOrder?: number;
@@ -112,6 +115,7 @@ export class LeaveTypeService {
         code: input.code.trim().toLowerCase(),
         name: input.name.trim(),
         isPaid: input.isPaid ?? true,
+        isEncashable: input.isEncashable ?? false,
         color: input.color ?? 'blue',
         icon: input.icon,
         sortOrder: input.sortOrder ?? 0,
@@ -127,6 +131,7 @@ export class LeaveTypeService {
     const data: Prisma.LeaveTypeUpdateInput = {};
     if (typeof patch.name === 'string' && patch.name.trim()) data.name = patch.name.trim();
     if (typeof patch.isPaid === 'boolean') data.isPaid = patch.isPaid;
+    if (typeof patch.isEncashable === 'boolean') data.isEncashable = patch.isEncashable;
     if (typeof patch.color === 'string') data.color = patch.color;
     if (patch.icon !== undefined) data.icon = patch.icon as string | null;
     if (typeof patch.isActive === 'boolean') data.isActive = patch.isActive;
