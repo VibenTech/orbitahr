@@ -4,6 +4,7 @@ import type { ActionDef } from "./modal-store";
 import { openAction } from "./modal-store";
 import {
   UserPlus,
+  UserCheck,
   CalendarDays,
   Receipt,
   Briefcase,
@@ -1032,29 +1033,44 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-succession-plan": {
     id: "create-succession-plan",
-    title: "New Succession Plan",
-    description: "Define a succession plan for a key role.",
+    title: "New Key Role",
+    description: "Define a key role. Add successors afterwards from its detail view.",
     icon: GitBranch,
     iconTone: "primary",
-    submitLabel: "Create plan",
+    submitLabel: "Create key role",
     fields: [
       { name: "role", label: "Key role", type: "text", placeholder: "VP Engineering", required: true, colSpan: 2 },
-      { name: "holder", label: "Current holder", type: "select", options: [
-        { label: "Sarah Chen", value: "sarah" },
-        { label: "Diego Torres", value: "diego" },
-      ], required: true },
-      { name: "successor", label: "Identified successor", type: "select", options: [
-        { label: "Marcus Reid", value: "marcus" },
-        { label: "Priya Patel", value: "priya" },
+      { name: "departmentId", label: "Department", type: "select", optionsSource: "departments" },
+      { name: "holderEmployeeId", label: "Current holder", type: "select", optionsSource: "employees" },
+      { name: "riskLevel", label: "Risk level", type: "select", default: "LOW", options: [
+        { label: "Low", value: "LOW" },
+        { label: "Medium", value: "MEDIUM" },
+        { label: "High", value: "HIGH" },
       ]},
-      { name: "readiness", label: "Readiness", type: "select", options: [
-        { label: "Ready now", value: "now" },
-        { label: "Ready in 1-2 years", value: "1-2y" },
-        { label: "Ready in 3-5 years", value: "3-5y" },
-      ]},
+      { name: "riskReason", label: "Risk reason", type: "textarea", colSpan: 2, helper: "Why is this role at risk? Shown on the Risk tab." },
+      { name: "mitigationSteps", label: "Mitigation steps", type: "tags", colSpan: 2, helper: "Press enter after each step" },
       { name: "notes", label: "Notes", type: "textarea", colSpan: 2 },
     ],
-    onSubmit: () => `Succession plan created and linked to the key role.`,
+    onSubmit: () => `Key role created. Add successors from its detail view.`,
+  },
+
+  "add-succession-candidate": {
+    id: "add-succession-candidate",
+    title: "Add Successor",
+    description: "Identify a potential successor for this role.",
+    icon: UserCheck,
+    iconTone: "success",
+    submitLabel: "Add successor",
+    fields: [
+      { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", required: true, colSpan: 2 },
+      { name: "lane", label: "Readiness lane", type: "select", default: "READY_NOW", required: true, options: [
+        { label: "Ready Now", value: "READY_NOW" },
+        { label: "Ready in 1-2 years", value: "ONE_TO_TWO_YEARS" },
+        { label: "Ready in 3-5 years", value: "THREE_TO_FIVE_YEARS" },
+      ]},
+      { name: "readinessPct", label: "Readiness %", type: "number", default: 50, min: 0, max: 100, required: true },
+    ],
+    onSubmit: () => `Successor added to the pipeline.`,
   },
 
   "create-workforce-scenario": {
@@ -1106,34 +1122,34 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-incident": {
     id: "create-incident",
-    title: "New Disciplinary Incident",
-    description: "Record a new disciplinary incident.",
+    title: "New Disciplinary Case",
+    description: "Record a disciplinary action against an employee.",
     icon: Gavel,
     iconTone: "destructive",
     submitLabel: "Create case",
     fields: [
-      { name: "employee", label: "Employee", type: "select", options: [
-        { label: "Sarah Chen", value: "sarah" },
-        { label: "Marcus Reid", value: "marcus" },
-      ], required: true },
-      { name: "type", label: "Incident type", type: "select", options: [
-        { label: "Attendance", value: "attendance" },
-        { label: "Performance", value: "performance" },
-        { label: "Conduct", value: "conduct" },
-        { label: "Safety", value: "safety" },
-        { label: "Policy violation", value: "policy" },
+      { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", required: true },
+      { name: "type", label: "Action type", type: "select", options: [
+        { label: "Verbal warning", value: "VERBAL_WARNING" },
+        { label: "Written warning", value: "WRITTEN_WARNING" },
+        { label: "Final warning", value: "FINAL_WARNING" },
+        { label: "Suspension", value: "SUSPENSION" },
+        { label: "PIP", value: "PIP" },
+        { label: "Termination", value: "TERMINATION" },
       ], required: true },
       { name: "severity", label: "Severity", type: "select", options: [
-        { label: "Low", value: "low" },
-        { label: "Medium", value: "medium" },
-        { label: "High", value: "high" },
-        { label: "Critical", value: "critical" },
-      ], required: true },
-      { name: "date", label: "Incident date", type: "date", required: true },
-      { name: "investigator", label: "Assigned investigator", type: "text", placeholder: "Priya Patel" },
-      { name: "description", label: "Incident description", type: "textarea", placeholder: "What happened...", colSpan: 2, rows: 4 },
+        { label: "Low", value: "LOW" },
+        { label: "Medium", value: "MEDIUM" },
+        { label: "High", value: "HIGH" },
+        { label: "Critical", value: "CRITICAL" },
+      ], required: true, default: "LOW" },
+      { name: "reportedDate", label: "Reported date", type: "date", required: true },
+      { name: "actionDate", label: "Action date", type: "date" },
+      { name: "investigatorId", label: "Investigator (name or ID)", type: "text", placeholder: "e.g. HR Manager name" },
+      { name: "description", label: "Description", type: "textarea", placeholder: "What happened and what action was taken...", colSpan: 2, rows: 4 },
+      { name: "notes", label: "Internal notes (HR only)", type: "textarea", colSpan: 2, rows: 2 },
     ],
-    onSubmit: () => `Case created. Investigator notified. Case ID generated.`,
+    onSubmit: () => `Disciplinary case created. Case ID generated and employee notified.`,
   },
 
   "create-offboarding": {
@@ -1292,6 +1308,7 @@ const ACTION_ENTITY_MAP: Record<string, { entity: string; mode: "create" | "upda
   "create-biometric-device": { entity: "biometric", mode: "create" },
   "create-benefit-plan": { entity: "benefits", mode: "create" },
   "create-succession-plan": { entity: "succession", mode: "create" },
+  "add-succession-candidate": { entity: "successionCandidates", mode: "create" },
   "create-workforce-scenario": { entity: "workforce", mode: "create" },
   "create-incident": { entity: "disciplinary", mode: "create" },
   "create-offboarding": { entity: "employees", mode: "update" },

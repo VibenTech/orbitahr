@@ -320,6 +320,13 @@ enum CaseStatus {
   RESOLVED
 }
 
+enum DisciplinaryStatus {
+  ACTIVE
+  RESOLVED
+  APPEALED
+  WITHDRAWN
+}
+
 enum ProgramStatus {
   ACTIVE
   PAUSED
@@ -1043,8 +1050,9 @@ model Employee {
   awardNominationsGiven  AwardNomination[]             @relation("NominatorAwards")
   rewardRedemptions      RewardRedemption[]            @relation("EmployeeRedemptions")
   processedRedemptions   RewardRedemption[]            @relation("ProcessedRedemptions")
-  disciplinaryCases      DisciplinaryCase[]
-  wellnessParticipations WellnessParticipation[]
+  disciplinaryCases        DisciplinaryCase[]  @relation("DisciplinarySubject")
+  disciplinaryCasesIssued  DisciplinaryCase[]  @relation("DisciplinaryIssuer")
+  wellnessParticipations   WellnessParticipation[]
   interviewPanels        InterviewPanelist[]
   onboardingTasks        OnboardingTask[]
   offboardingItems       OffboardingChecklist[]
@@ -2056,27 +2064,34 @@ model RewardRedemption {
 
 /// Restrict on employee: disciplinary history is a legal record.
 model DisciplinaryCase {
-  id             String       @id @default(cuid())
-  workspaceId    String
-  /// Human-readable case id, e.g. DISC-2025-001.
-  caseId         String       @unique
-  employeeId     String
-  type           String
-  severity       CaseSeverity @default(LOW)
-  status         CaseStatus   @default(OPEN)
-  reportedDate   DateTime     @db.Date
-  investigatorId String?
-  description    String?
-  resolution     String?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  deletedAt      DateTime?
+  id                  String             @id @default(cuid())
+  workspaceId         String
+  /// Human-readable case id, e.g. DISC-2026-001.
+  caseId              String             @unique
+  employeeId          String
+  /// Action type: VERBAL_WARNING | WRITTEN_WARNING | FINAL_WARNING | SUSPENSION | PIP | TERMINATION
+  type                String
+  severity            CaseSeverity       @default(LOW)
+  status              DisciplinaryStatus @default(ACTIVE)
+  reportedDate        DateTime           @db.Date
+  actionDate          DateTime?          @db.Date
+  issuedByEmployeeId  String?
+  investigatorId      String?
+  description         String?
+  notes               String?
+  resolution          String?
+  resolvedAt          DateTime?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  deletedAt           DateTime?
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee   Employee  @relation("DisciplinarySubject", fields: [employeeId], references: [id], onDelete: Restrict)
+  issuedBy   Employee? @relation("DisciplinaryIssuer", fields: [issuedByEmployeeId], references: [id], onDelete: SetNull)
 
   @@index([workspaceId, status])
   @@index([employeeId])
+  @@index([issuedByEmployeeId])
 }
 
 model WellnessProgram {

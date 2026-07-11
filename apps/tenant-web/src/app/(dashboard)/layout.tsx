@@ -1,6 +1,6 @@
 "use client";
 
-import { Sidebar, Topbar, CommandPalette, AIAssistant, NotificationsPanel, ModalHost, EmployeeProfileSheet, EmployeeImportSheet, OneOnOneCalendarSheet, BiometricDeviceSheet, AttendanceRulesSheet } from "@/components/shell";
+import { Sidebar, Topbar, CommandPalette, AIAssistant, NotificationsPanel, ModalHost, EmployeeProfileSheet, EmployeeImportSheet, OneOnOneCalendarSheet, BiometricDeviceSheet, AttendanceRulesSheet, SuccessionPlanDetailSheet } from "@/components/shell";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -19,6 +19,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <OneOnOneCalendarSheet />
       <BiometricDeviceSheet />
       <AttendanceRulesSheet />
+      <SuccessionPlanDetailSheet />
     </div>
   );
 }

@@ -1141,20 +1141,23 @@ export type DisciplinaryAction = BaseEntity & {
   investigator?: string;
 };
 
+export type DisciplinaryStats = {
+  openCases: number;
+  resolvedLast90d: number;
+  avgResolutionDays: number;
+  byType: { type: string; rawType: string; count: number }[];
+  byMonth: { m: string; count: number }[];
+};
+
 // ─── Succession & Talent ───
 
 export type SuccessionCandidate = BaseEntity & {
-  positionId: string;
-  userId: string;
-  readiness: SuccessionReadiness;
-  notes?: string;
-  // Frontend compat
-  role?: string;
-  holder?: string;
-  successor?: string;
-  risk?: string;
-  department?: string;
-  lastReviewed?: string;
+  planId: string;
+  employeeId: string;
+  name: string;
+  department: string;
+  lane: "READY_NOW" | "ONE_TO_TWO_YEARS" | "THREE_TO_FIVE_YEARS";
+  readinessPct: number;
 };
 
 export type TalentProfile = BaseEntity & {
@@ -1426,7 +1429,25 @@ export type PerformanceReview = BaseEntity & {
   submittedAt?: string | null;
   comments?: string | null;
 };
-export type DisciplinaryCase = BaseEntity & { [key: string]: any }; // ~ DisciplinaryAction
+export type DisciplinaryCase = BaseEntity & {
+  caseId: string;
+  employeeId: string;
+  employeeName?: string | null;
+  employee?: { id: string; firstName: string; lastName: string; avatarUrl?: string | null; department?: { name: string } | null } | null;
+  type: DisciplinaryType;
+  severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  status: DisciplinaryStatus;
+  reportedDate: string;
+  actionDate?: string | null;
+  issuedById?: string | null;
+  issuedByEmployeeId?: string | null;
+  issuedBy?: { id: string; firstName: string; lastName: string; avatarUrl?: string | null } | null;
+  investigatorId?: string | null;
+  description?: string | null;
+  notes?: string | null;
+  resolution?: string | null;
+  resolvedAt?: string | null;
+};
 export type Notification = BaseEntity & { [key: string]: any }; // ~ InAppNotification
 export type Document = BaseEntity & { [key: string]: any }; // ~ EmployeeDocument
 export type Overtime = BaseEntity & {
@@ -1492,7 +1513,26 @@ export type Roster = BaseEntity & {
   lastAppliedAt?: string | null;
 };
 
-export type SuccessionPlan = BaseEntity & { [key: string]: any };
+export type SuccessionPlan = BaseEntity & {
+  code: string;
+  role: string;
+  department: string;
+  departmentId: string | null;
+  holder: string;
+  holderEmployeeId: string | null;
+  successor: string;
+  readiness: string;
+  risk: string;
+  riskLevel: "LOW" | "MEDIUM" | "HIGH";
+  riskScore: number | null;
+  riskReason: string | null;
+  mitigationSteps: string[];
+  lastReviewed: string;
+  /** Write-only on update — marks the plan as just reviewed (e.g. "Run review" / "Track mitigation"). */
+  lastReviewedAt?: string;
+  candidateCount: number;
+  notes: string | null;
+};
 
 export type AssetCategory = string;
 export type EmployeeStatus = string;

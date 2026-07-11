@@ -25,10 +25,16 @@ export interface RosterRow {
 
 type RosterWithDept = Prisma.RosterGetPayload<{ include: { department: { select: { name: true } } } }>;
 
+/** Matches the UTC-midnight convention scheduleAssignment.startDate/endDate are stored with. */
+function startOfUtcDay(input: Date | string): Date {
+  const d = new Date(input);
+  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+}
+
 async function toRow(r: RosterWithDept, workspaceId: string, db: PrismaClient): Promise<RosterRow> {
   let coveragePct = 100;
   if (r.employeeIds.length > 0 && r.scheduleIds.length > 0) {
-    const today = new Date(new Date().toDateString());
+    const today = startOfUtcDay(new Date());
     const covered = await db.scheduleAssignment.findMany({
       where: {
         scheduleId: { in: r.scheduleIds },
@@ -193,8 +199,7 @@ export class RosterService {
     if (roster.employeeIds.length === 0) throw new Error('This roster has no employees to apply');
     if (roster.scheduleIds.length === 0) throw new Error('This roster has no shifts to apply');
 
-    const d = startDate ? new Date(startDate) : new Date();
-    const startOfDay = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const startOfDay = startOfUtcDay(startDate ?? new Date());
 
     const rows = roster.employeeIds.flatMap((employeeId) =>
       roster.scheduleIds.map((scheduleId) => ({ employeeId, scheduleId, startDate: startOfDay })),

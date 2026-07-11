@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
@@ -16,8 +17,6 @@ import {
   Plus,
   UserPlus,
   Send,
-  ChevronLeft,
-  ChevronRight,
   Sun,
   Sunset,
   Moon,
@@ -29,14 +28,21 @@ import {
   AlertTriangle,
   Repeat,
   Download,
+  Settings2,
+  Trash2,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { openActionById, quickExport } from "@/lib/orbita/action-registry";
+import { openActionById } from "@/lib/orbita/action-registry";
+import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
-import { useSchedules, useScheduleAssignments } from "@/hooks/use-entities";
-import type { Schedule, ScheduleAssignment } from "@/types";
+import { exportRowsToCsv } from "@/lib/csv-export";
+import { useSchedules, useScheduleAssignments, useShiftTemplates, useRosters } from "@/hooks/use-entities";
+import { applyShiftTemplate, applyRoster, publishSchedules } from "@/services/crud";
+import type { Schedule, ScheduleAssignment, ShiftTemplate, Roster } from "@/types";
+import { TemplateFormDialog } from "./template-form-dialog";
+import { RosterFormDialog } from "./roster-form-dialog";
 
 type ShiftType = "Morning" | "Evening" | "Night" | "Off";
 
@@ -75,43 +81,18 @@ const SHIFT_META: Record<ShiftType, { label: string; bg: string; ring: string; t
   },
 };
 
-type Roster = {
-  id: string;
-  name: string;
-  team: string;
-  employees: number;
-  shifts: number;
-  lastApplied: string;
-  coverage: number;
+const TEMPLATE_ICON_MAP: Record<string, LucideIcon> = {
+  Sun, Sunset, Moon, Coffee, Repeat, CalendarRange, Users,
 };
 
-const ROSTERS: Roster[] = [
-  { id: "ro1", name: "Eng 24/7 Support", team: "Engineering", employees: 18, shifts: 4, lastApplied: "Apr 12", coverage: 100 },
-  { id: "ro2", name: "Sales APAC Coverage", team: "Sales", employees: 12, shifts: 3, lastApplied: "Apr 10", coverage: 96 },
-  { id: "ro3", name: "Ops Night Watch", team: "Operations", employees: 8, shifts: 2, lastApplied: "Apr 08", coverage: 100 },
-  { id: "ro4", name: "People Standard", team: "People", employees: 8, shifts: 1, lastApplied: "Apr 01", coverage: 100 },
-  { id: "ro5", name: "Finance Month-End", team: "Finance", employees: 15, shifts: 2, lastApplied: "Mar 28", coverage: 88 },
-];
-
-type Template = {
-  id: string;
-  name: string;
-  description: string;
-  weeks: number;
-  shifts: number;
-  employees: number;
-  tone: "primary" | "success" | "warning" | "info" | "destructive" | "emerald";
-  icon: LucideIcon;
+const TEMPLATE_TONE_CLASS: Record<string, string> = {
+  primary: "bg-primary/10 text-primary ring-primary/15",
+  destructive: "bg-destructive/10 text-destructive ring-destructive/20",
+  warning: "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning ring-warning/25",
+  info: "bg-info/10 text-info ring-info/20",
+  success: "bg-success/10 text-success ring-success/20",
+  emerald: "bg-accent text-accent-foreground ring-accent/30",
 };
-
-const TEMPLATES: Template[] = [
-  { id: "t1", name: "Standard 9-5", description: "Classic Mon-Fri 9am-5pm. Weekends off. Best for office-based teams.", weeks: 1, shifts: 1, employees: 68, tone: "primary", icon: Sun },
-  { id: "t2", name: "Rotating 3-Shift", description: "24/7 coverage with morning, evening, and night shifts rotating weekly.", weeks: 3, shifts: 3, employees: 18, tone: "warning", icon: Repeat },
-  { id: "t3", name: "4-Day Compressed", description: "10-hour days, Mon-Thu. Fridays off. Popular with engineering teams.", weeks: 1, shifts: 1, employees: 24, tone: "success", icon: CalendarRange },
-  { id: "t4", name: "Weekend Coverage", description: "Saturday & Sunday day shifts. Best for customer support and ops.", weeks: 1, shifts: 2, employees: 10, tone: "info", icon: Users },
-  { id: "t5", name: "Follow-the-Sun", description: "Global timezone coverage across APAC, EMEA, Americas.", weeks: 2, shifts: 3, employees: 22, tone: "destructive", icon: Sunset },
-  { id: "t6", name: "On-Call Rotation", description: "After-hours on-call rotation with comp-time payout. 1-week cycles.", weeks: 4, shifts: 1, employees: 6, tone: "emerald", icon: Moon },
-];
 
 /* ----------------------------------------------------------------------------
  * Display helpers — derive ShiftType from start hour
@@ -134,15 +115,34 @@ const fmtDate = (iso: string) => {
 };
 
 export function SchedulesModule() {
+  const queryClient = useQueryClient();
+
   // ─── TanStack Query data ────────────────────────────────────
   const { items: schedules, isLoading } = useSchedules();
   const { items: assignments, isLoading: assignmentsLoading } = useScheduleAssignments();
+  const { items: templates, isLoading: templatesLoading } = useShiftTemplates();
+  const { items: rosters, isLoading: rostersLoading } = useRosters();
+
+  const [publishing, setPublishing] = React.useState(false);
 
   // ─── KPI stats (computed from live data) ────────────────────
   const morningCount = schedules.filter((s: any) => deriveShiftType(s.startTime) === "Morning").length;
   const eveningCount = schedules.filter((s: any) => deriveShiftType(s.startTime) === "Evening").length;
   const nightCount = schedules.filter((s: any) => deriveShiftType(s.startTime) === "Night").length;
   const uniqueEmployees = new Set((assignments as ScheduleAssignment[]).map((a) => a.employeeId)).size;
+
+  const handlePublish = async () => {
+    setPublishing(true);
+    try {
+      const { count } = await publishSchedules();
+      queryClient.invalidateQueries({ queryKey: ["schedules"] });
+      toast.success(count > 0 ? `Published ${count} shift(s) to ${uniqueEmployees} employees` : "No staffed shifts to publish yet");
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to publish shifts");
+    } finally {
+      setPublishing(false);
+    }
+  };
 
   return (
     <ModuleScaffold>
@@ -156,8 +156,8 @@ export function SchedulesModule() {
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("assign-schedule")}>
               <UserPlus className="h-4 w-4" /> Assign
             </Button>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success(`Schedule published to ${uniqueEmployees} employees`)}>
-              <Send className="h-4 w-4" /> Publish
+            <Button variant="outline" size="sm" className="gap-1.5" disabled={publishing} onClick={handlePublish}>
+              <Send className="h-4 w-4" /> {publishing ? "Publishing…" : "Publish"}
             </Button>
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-shift")}>
               <Plus className="h-4 w-4" /> New shift
@@ -196,7 +196,12 @@ export function SchedulesModule() {
                 <CardTitle>Shift Definitions</CardTitle>
                 <CardDescription>Reusable shift templates employees are assigned to</CardDescription>
               </div>
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("shifts")}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => exportShiftsCsv(schedules as Schedule[])}
+              >
                 <Download className="h-4 w-4" /> Export
               </Button>
             </CardHeader>
@@ -220,9 +225,19 @@ export function SchedulesModule() {
                 <CardTitle>Shift Assignments</CardTitle>
                 <CardDescription>Which employee is on which shift, and when</CardDescription>
               </div>
-              <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("assign-schedule")}>
-                <UserPlus className="h-4 w-4" /> Assign shift
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => exportAssignmentsCsv(assignments as ScheduleAssignment[])}
+                >
+                  <Download className="h-4 w-4" /> Export
+                </Button>
+                <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("assign-schedule")}>
+                  <UserPlus className="h-4 w-4" /> Assign shift
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
               <AssignmentsTable assignments={assignments as ScheduleAssignment[]} isLoading={assignmentsLoading} />
@@ -230,83 +245,59 @@ export function SchedulesModule() {
           </Card>
         </TabsContent>
 
-        {/* ROSTERS — illustrative, no backing module yet */}
+        {/* ROSTERS — named groups of employees applied to shifts in one action */}
         <TabsContent value="rosters" className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {ROSTERS.map((r) => (
-              <Card key={r.id} className="flex flex-col p-5">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="text-[14px] font-semibold text-foreground">{r.name}</p>
-                    <p className="mt-0.5 text-[12px] text-muted-foreground">{r.team} team</p>
-                  </div>
-                  <Badge variant="outline" size="sm">{r.shifts} shifts</Badge>
-                </div>
-                <div className="mt-4 grid grid-cols-2 gap-3">
-                  <div className="rounded-lg border border-border bg-muted/30 p-3">
-                    <p className="text-[11px] text-muted-foreground">Employees</p>
-                    <p className="mt-0.5 text-lg font-semibold tabular-nums text-foreground">{r.employees}</p>
-                  </div>
-                  <div className="rounded-lg border border-border bg-muted/30 p-3">
-                    <p className="text-[11px] text-muted-foreground">Coverage</p>
-                    <p className={cn(
-                      "mt-0.5 text-lg font-semibold tabular-nums",
-                      r.coverage === 100 ? "text-success" : r.coverage >= 90 ? "text-warning" : "text-destructive",
-                    )}>{r.coverage}%</p>
-                  </div>
-                </div>
-                <div className="mt-3 flex items-center justify-between text-[12px]">
-                  <span className="text-muted-foreground">Last applied</span>
-                  <span className="tabular-nums text-foreground">{r.lastApplied}</span>
-                </div>
-                <div className="mt-4 flex items-center gap-2 border-t border-border pt-4">
-                  <Button variant="outline" size="sm" className="flex-1 gap-1.5" onClick={() => toast.success(`Applying ${r.name} roster…`)}>
-                    <Copy className="h-3.5 w-3.5" /> Apply
-                  </Button>
-                </div>
-              </Card>
-            ))}
-          </div>
+          <RostersPanel rosters={rosters as Roster[]} isLoading={rostersLoading} />
         </TabsContent>
 
-        {/* TEMPLATES — illustrative, no backing module yet */}
+        {/* TEMPLATES — reusable shift-pattern bundles */}
         <TabsContent value="templates" className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {TEMPLATES.map((t) => {
-              const Icon = t.icon;
-              return (
-                <Card key={t.id} interactive className="flex flex-col p-5">
-                  <div className="flex items-start justify-between">
-                    <div className={cn(
-                      "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1",
-                      t.tone === "primary" && "bg-primary/10 text-primary ring-primary/15",
-                      t.tone === "destructive" && "bg-destructive/10 text-destructive ring-destructive/20",
-                      t.tone === "warning" && "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning ring-warning/25",
-                      t.tone === "info" && "bg-info/10 text-info ring-info/20",
-                      t.tone === "success" && "bg-success/10 text-success ring-success/20",
-                      t.tone === "emerald" && "bg-accent text-accent-foreground ring-accent/30",
-                    )}>
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <Badge variant="outline" size="sm">{t.weeks}w cycle</Badge>
-                  </div>
-                  <p className="mt-3 text-[14px] font-semibold text-foreground">{t.name}</p>
-                  <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{t.description}</p>
-                  <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-[12px] text-muted-foreground">
-                    <span className="inline-flex items-center gap-1.5"><Sun className="h-3.5 w-3.5" /> {t.shifts} shifts</span>
-                    <span className="inline-flex items-center gap-1.5"><Users className="h-3.5 w-3.5" /> {t.employees} people</span>
-                  </div>
-                  <Button variant="outline" size="sm" className="mt-4 w-full gap-1.5" onClick={() => openActionById("create-shift")}>
-                    Use template <Copy className="h-3.5 w-3.5" />
-                  </Button>
-                </Card>
-              );
-            })}
-          </div>
+          <TemplatesPanel templates={templates as ShiftTemplate[]} isLoading={templatesLoading} />
         </TabsContent>
       </Tabs>
     </ModuleScaffold>
   );
+}
+
+function exportShiftsCsv(shifts: Schedule[]) {
+  if (shifts.length === 0) {
+    toast.error("No shifts to export");
+    return;
+  }
+  exportRowsToCsv(
+    "shifts",
+    [
+      { header: "Name", value: (r: Schedule) => r.name },
+      { header: "Type", value: (r: Schedule) => deriveShiftType(r.startTime) },
+      { header: "Start", value: (r: Schedule) => r.startTime },
+      { header: "End", value: (r: Schedule) => r.endTime },
+      { header: "Recurrence", value: (r: Schedule) => r.recurrence },
+      { header: "Assigned", value: (r: Schedule) => r.assignedCount },
+      { header: "Published", value: (r: Schedule) => (r.publishedAt ? "Yes" : "No") },
+    ],
+    shifts,
+  );
+  toast.success(`${shifts.length} shift(s) exported`);
+}
+
+function exportAssignmentsCsv(assignments: ScheduleAssignment[]) {
+  if (assignments.length === 0) {
+    toast.error("No assignments to export");
+    return;
+  }
+  exportRowsToCsv(
+    "shift-assignments",
+    [
+      { header: "Employee", value: (r: ScheduleAssignment) => r.employeeName },
+      { header: "Shift", value: (r: ScheduleAssignment) => r.scheduleName },
+      { header: "Start", value: (r: ScheduleAssignment) => r.startTime },
+      { header: "End", value: (r: ScheduleAssignment) => r.endTime },
+      { header: "From", value: (r: ScheduleAssignment) => r.startDate },
+      { header: "Until", value: (r: ScheduleAssignment) => r.endDate ?? "Ongoing" },
+    ],
+    assignments,
+  );
+  toast.success(`${assignments.length} assignment(s) exported`);
 }
 
 function ShiftsTable({
@@ -381,6 +372,14 @@ function ShiftsTable({
       cell: (r) => <Badge variant="secondary" size="sm">{r.assignedCount}</Badge>,
     },
     {
+      key: "publishedAt",
+      header: "Status",
+      width: "w-[100px]",
+      align: "center",
+      sortValue: (r) => r.publishedAt ?? "",
+      cell: (r) => (r.publishedAt ? <Badge variant="success" size="sm">Published</Badge> : <Badge variant="outline" size="sm">Draft</Badge>),
+    },
+    {
       key: "actions",
       header: "",
       width: "w-[56px]",
@@ -435,7 +434,7 @@ function ShiftsTable({
         defaultSort={{ key: "startTime", dir: "asc" }}
         pageSize={10}
         bulkActions={[
-          { label: "Export", icon: Download, onClick: () => quickExport("shifts"), variant: "outline" },
+          { label: "Export", icon: Download, onClick: () => exportShiftsCsv(shifts), variant: "outline" },
         ]}
       />
     </React.Fragment>
@@ -528,5 +527,286 @@ function AssignmentsTable({ assignments, isLoading }: { assignments: ScheduleAss
       defaultSort={{ key: "startDate", dir: "desc" }}
       pageSize={10}
     />
+  );
+}
+
+/* ----------------------------------------------------------------------------
+ * ROSTERS — named groups of employees applied to a set of shifts at once
+ * -------------------------------------------------------------------------- */
+
+function RostersPanel({ rosters, isLoading }: { rosters: Roster[]; isLoading: boolean }) {
+  const queryClient = useQueryClient();
+  const { remove } = useRosters();
+  const [editing, setEditing] = React.useState<Roster | null>(null);
+  const [creating, setCreating] = React.useState(false);
+  const [applyingId, setApplyingId] = React.useState<string | null>(null);
+
+  const handleApply = async (r: Roster) => {
+    setApplyingId(r.id);
+    try {
+      const { createdCount, skippedCount } = await applyRoster(r.id);
+      queryClient.invalidateQueries({ queryKey: ["scheduleAssignments"] });
+      queryClient.invalidateQueries({ queryKey: ["rosters"] });
+      toast.success(
+        createdCount > 0
+          ? `Applied ${r.name} — ${createdCount} assignment(s) created${skippedCount ? `, ${skippedCount} already existed` : ""}`
+          : `${r.name} is already fully applied`,
+      );
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to apply roster");
+    } finally {
+      setApplyingId(null);
+    }
+  };
+
+  const handleExport = () => {
+    if (rosters.length === 0) {
+      toast.error("No rosters to export");
+      return;
+    }
+    exportRowsToCsv(
+      "rosters",
+      [
+        { header: "Name", value: (r: Roster) => r.name },
+        { header: "Team", value: (r: Roster) => r.departmentName ?? "" },
+        { header: "Employees", value: (r: Roster) => r.employeeCount },
+        { header: "Shifts", value: (r: Roster) => r.shiftCount },
+        { header: "Coverage %", value: (r: Roster) => r.coveragePct },
+        { header: "Last applied", value: (r: Roster) => (r.lastAppliedAt ? fmtDate(r.lastAppliedAt) : "Never") },
+      ],
+      rosters,
+    );
+    toast.success(`${rosters.length} roster(s) exported`);
+  };
+
+  return (
+    <React.Fragment>
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-[15px] font-semibold text-foreground">Rosters</h3>
+          <p className="text-[13px] text-muted-foreground">Named groups of employees applied to a set of shifts in one action</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExport}>
+            <Download className="h-4 w-4" /> Export
+          </Button>
+          <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => setCreating(true)}>
+            <Plus className="h-4 w-4" /> New roster
+          </Button>
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="flex items-center justify-center py-16">
+          <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+        </div>
+      ) : rosters.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title="No rosters yet"
+          description="Group employees into a roster to apply them to shifts in one action."
+          primaryLabel="New roster"
+          primaryAction={() => setCreating(true)}
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {rosters.map((r) => (
+            <Card key={r.id} className="flex flex-col p-5">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-[14px] font-semibold text-foreground">{r.name}</p>
+                  <p className="mt-0.5 text-[12px] text-muted-foreground">{r.departmentName ? `${r.departmentName} team` : "No team assigned"}</p>
+                </div>
+                <Badge variant="outline" size="sm">{r.shiftCount} shifts</Badge>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="rounded-lg border border-border bg-muted/30 p-3">
+                  <p className="text-[11px] text-muted-foreground">Employees</p>
+                  <p className="mt-0.5 text-lg font-semibold tabular-nums text-foreground">{r.employeeCount}</p>
+                </div>
+                <div className="rounded-lg border border-border bg-muted/30 p-3">
+                  <p className="text-[11px] text-muted-foreground">Coverage</p>
+                  <p className={cn(
+                    "mt-0.5 text-lg font-semibold tabular-nums",
+                    r.coveragePct === 100 ? "text-success" : r.coveragePct >= 90 ? "text-warning" : "text-destructive",
+                  )}>{r.coveragePct}%</p>
+                </div>
+              </div>
+              <div className="mt-3 flex items-center justify-between text-[12px]">
+                <span className="text-muted-foreground">Last applied</span>
+                <span className="tabular-nums text-foreground">{r.lastAppliedAt ? fmtDate(r.lastAppliedAt) : "Never"}</span>
+              </div>
+              <div className="mt-4 flex items-center gap-2 border-t border-border pt-4">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="flex-1 gap-1.5"
+                  disabled={applyingId === r.id}
+                  onClick={() => handleApply(r)}
+                >
+                  <Copy className="h-3.5 w-3.5" /> {applyingId === r.id ? "Applying…" : "Apply"}
+                </Button>
+                <Button variant="ghost" size="icon-sm" onClick={() => setEditing(r)}>
+                  <Settings2 className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-destructive hover:text-destructive"
+                  onClick={() =>
+                    openConfirm({
+                      title: `Delete ${r.name}?`,
+                      description: "This can't be undone.",
+                      onConfirm: () => remove(r.id).catch(() => undefined),
+                      tone: "destructive",
+                      confirmLabel: "Delete",
+                    })
+                  }
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {(editing || creating) && (
+        <RosterFormDialog roster={editing} isNew={creating} onClose={() => { setEditing(null); setCreating(false); }} />
+      )}
+    </React.Fragment>
+  );
+}
+
+/* ----------------------------------------------------------------------------
+ * TEMPLATES — reusable shift-pattern bundles
+ * -------------------------------------------------------------------------- */
+
+function TemplatesPanel({ templates, isLoading }: { templates: ShiftTemplate[]; isLoading: boolean }) {
+  const queryClient = useQueryClient();
+  const { remove } = useShiftTemplates();
+  const [editing, setEditing] = React.useState<ShiftTemplate | null>(null);
+  const [creating, setCreating] = React.useState(false);
+  const [applyingId, setApplyingId] = React.useState<string | null>(null);
+
+  const handleUse = async (t: ShiftTemplate) => {
+    setApplyingId(t.id);
+    try {
+      const { createdCount, reusedCount } = await applyShiftTemplate(t.id);
+      queryClient.invalidateQueries({ queryKey: ["schedules"] });
+      toast.success(`Applied ${t.name} — ${createdCount} shift(s) created, ${reusedCount} reused`);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to apply template");
+    } finally {
+      setApplyingId(null);
+    }
+  };
+
+  const handleExport = () => {
+    if (templates.length === 0) {
+      toast.error("No templates to export");
+      return;
+    }
+    exportRowsToCsv(
+      "shift-templates",
+      [
+        { header: "Name", value: (t: ShiftTemplate) => t.name },
+        { header: "Description", value: (t: ShiftTemplate) => t.description ?? "" },
+        { header: "Cycle (weeks)", value: (t: ShiftTemplate) => t.cycleWeeks },
+        { header: "Shifts", value: (t: ShiftTemplate) => t.shiftsCount },
+        { header: "Suggested headcount", value: (t: ShiftTemplate) => t.employeesCount },
+      ],
+      templates,
+    );
+    toast.success(`${templates.length} template(s) exported`);
+  };
+
+  return (
+    <React.Fragment>
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-[15px] font-semibold text-foreground">Templates</h3>
+          <p className="text-[13px] text-muted-foreground">Reusable shift patterns — "Use template" creates the shifts for you</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExport}>
+            <Download className="h-4 w-4" /> Export
+          </Button>
+          <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => setCreating(true)}>
+            <Plus className="h-4 w-4" /> New template
+          </Button>
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="flex items-center justify-center py-16">
+          <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+        </div>
+      ) : templates.length === 0 ? (
+        <EmptyState
+          icon={Copy}
+          title="No templates yet"
+          description="Create a shift-pattern template to reuse across the team."
+          primaryLabel="New template"
+          primaryAction={() => setCreating(true)}
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {templates.map((t) => {
+            const Icon = TEMPLATE_ICON_MAP[t.icon] ?? Sun;
+            return (
+              <Card key={t.id} interactive className="flex flex-col p-5">
+                <div className="flex items-start justify-between">
+                  <div className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1", TEMPLATE_TONE_CLASS[t.tone] ?? TEMPLATE_TONE_CLASS.primary)}>
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Badge variant="outline" size="sm">{t.cycleWeeks}w cycle</Badge>
+                    <Button variant="ghost" size="icon-sm" onClick={() => setEditing(t)}>
+                      <Settings2 className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() =>
+                        openConfirm({
+                          title: `Delete ${t.name}?`,
+                          description: "This can't be undone.",
+                          onConfirm: () => remove(t.id).catch(() => undefined),
+                          tone: "destructive",
+                          confirmLabel: "Delete",
+                        })
+                      }
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+                <p className="mt-3 text-[14px] font-semibold text-foreground">{t.name}</p>
+                <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{t.description}</p>
+                <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-[12px] text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5"><Sun className="h-3.5 w-3.5" /> {t.shiftsCount} shifts</span>
+                  <span className="inline-flex items-center gap-1.5"><Users className="h-3.5 w-3.5" /> {t.employeesCount} people</span>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-4 w-full gap-1.5"
+                  disabled={applyingId === t.id}
+                  onClick={() => handleUse(t)}
+                >
+                  {applyingId === t.id ? "Applying…" : "Use template"} <Copy className="h-3.5 w-3.5" />
+                </Button>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {(editing || creating) && (
+        <TemplateFormDialog template={editing} isNew={creating} onClose={() => { setEditing(null); setCreating(false); }} />
+      )}
+    </React.Fragment>
   );
 }

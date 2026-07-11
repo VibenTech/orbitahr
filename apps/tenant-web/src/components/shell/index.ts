@@ -12,3 +12,4 @@ export { EmployeeImportSheet, openEmployeeImport } from "./employee-import-sheet
 export { OneOnOneCalendarSheet, openOneOnOneCalendar } from "./one-on-one-calendar-sheet";
 export { BiometricDeviceSheet, openDeviceSheet } from "./biometric-device-sheet";
 export { AttendanceRulesSheet, openAttendanceRulesSheet } from "./attendance-rules-sheet";
+export { SuccessionPlanDetailSheet, openSuccessionPlanDetail } from "./succession-plan-detail-sheet";
