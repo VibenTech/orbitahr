@@ -472,6 +472,19 @@ export class AuthService {
     return { message: 'Password updated successfully' };
   }
 
+  /** Admin/HR override — sets a user's password without knowing the current one. Revokes existing sessions, same as a self-service change. */
+  async setPasswordForUser(targetUserId: string, newPassword: string, db: PrismaClient) {
+    const user = await db.user.findUnique({ where: { id: targetUserId }, select: { id: true, deletedAt: true } });
+    if (!user || user.deletedAt) throw new Error('User not found');
+
+    await db.user.update({
+      where: { id: targetUserId },
+      data: { passwordHash: await this.hashPassword(newPassword) },
+    });
+    await this.revokeAllUserTokens(targetUserId, db);
+    return { message: 'Password updated successfully' };
+  }
+
   async verifyToken(token: string, db: PrismaClient): Promise<JWTPayload> {
     const decoded = jwt.verify(token, config.jwtSecret) as JWTPayload;
     const user = await db.user.findUnique({

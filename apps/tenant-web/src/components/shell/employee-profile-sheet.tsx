@@ -7,6 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   Mail,
@@ -29,12 +32,16 @@ import {
   Linkedin,
   Github,
   Globe,
+  KeyRound,
+  Eye,
+  EyeOff,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { openEditSheet, openActionById } from "@/lib/orbita/action-registry";
 import { useEmployees, useSalaryRevisions } from "@/hooks/use-entities";
+import { employeesApi } from "@/lib/api/employees";
 import type { SalaryRevision } from "@/types";
 
 export type EmployeeProfile = {
@@ -109,6 +116,7 @@ function formatEmploymentType(t?: string | null): string {
 
 export function EmployeeProfileSheet() {
   const { open, profile, close } = useProfileStore();
+  const [passwordDialogOpen, setPasswordDialogOpen] = React.useState(false);
   // Direct reports — computed from the already-fetched employee list rather
   // than a bespoke endpoint; also feeds the "Manager & Team" card.
   const { items: allEmployees } = useEmployees();
@@ -181,6 +189,14 @@ export function EmployeeProfileSheet() {
                 onClick={() => openActionById("create-one-on-one", { initialValues: { attendeeId: profile.id } })}
               >
                 <Calendar className="h-4 w-4" /> Schedule 1:1
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => setPasswordDialogOpen(true)}
+              >
+                <KeyRound className="h-4 w-4" /> Set Password
               </Button>
               <Button variant="ghost" size="icon-sm" onClick={() => toast("More options")}>
                 <MoreHorizontal className="h-4 w-4" />
@@ -327,7 +343,124 @@ export function EmployeeProfileSheet() {
           </div>
         </div>
       </OrbitaSheetContent>
+      <SetPasswordDialog
+        open={passwordDialogOpen}
+        onOpenChange={setPasswordDialogOpen}
+        employeeId={profile.id}
+        employeeName={profile.name}
+      />
     </OrbitaSheet>
+  );
+}
+
+const PASSWORD_MIN_LENGTH = 8;
+
+function SetPasswordDialog({
+  open,
+  onOpenChange,
+  employeeId,
+  employeeName,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  employeeId: string;
+  employeeName: string;
+}) {
+  const [password, setPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+
+  const reset = () => {
+    setPassword("");
+    setConfirmPassword("");
+    setShowPassword(false);
+    setSaving(false);
+  };
+
+  const handleOpenChange = (v: boolean) => {
+    if (!v) reset();
+    onOpenChange(v);
+  };
+
+  const error =
+    password.length > 0 && password.length < PASSWORD_MIN_LENGTH
+      ? `Password must be at least ${PASSWORD_MIN_LENGTH} characters`
+      : confirmPassword.length > 0 && confirmPassword !== password
+        ? "Passwords don't match"
+        : null;
+
+  const canSubmit = password.length >= PASSWORD_MIN_LENGTH && password === confirmPassword && !saving;
+
+  const handleSubmit = async () => {
+    if (!canSubmit) return;
+    setSaving(true);
+    try {
+      const res = await employeesApi.setPassword(employeeId, password);
+      if (!res.success) throw new Error(res.message || "Failed to set password");
+      toast.success(`Password updated for ${employeeName}`);
+      handleOpenChange(false);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to set password");
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Set Password</DialogTitle>
+          <DialogDescription>
+            Set a new login password for {employeeName}. They'll be signed out of all active sessions.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="set-password-new">New password</Label>
+            <div className="relative">
+              <Input
+                id="set-password-new"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={`At least ${PASSWORD_MIN_LENGTH} characters`}
+                autoComplete="new-password"
+                className="pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                tabIndex={-1}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="set-password-confirm">Confirm password</Label>
+            <Input
+              id="set-password-confirm"
+              type={showPassword ? "text" : "password"}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              autoComplete="new-password"
+              onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
+            />
+          </div>
+          {error && <p className="text-[13px] text-destructive">{error}</p>}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={saving}>
+            Cancel
+          </Button>
+          <Button onClick={handleSubmit} disabled={!canSubmit}>
+            {saving ? "Saving..." : "Set Password"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

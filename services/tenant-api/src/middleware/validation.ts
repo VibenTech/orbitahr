@@ -115,6 +115,20 @@ export const validateChangePassword = [
   handleValidationErrors,
 ];
 
+// Admin/HR setting or resetting another user's password — no currentPassword required.
+export const validateSetPassword = [
+  body('newPassword')
+    .trim()
+    .isLength({
+      min: PASSWORD_POLICY_MIN,
+      max: PASSWORD_POLICY_MAX,
+    })
+    .withMessage(
+      `Password must be ${PASSWORD_POLICY_MIN}–${PASSWORD_POLICY_MAX} characters`,
+    ),
+  handleValidationErrors,
+];
+
 // User validation rules
 export const validateCreateUser = [
   body('email')

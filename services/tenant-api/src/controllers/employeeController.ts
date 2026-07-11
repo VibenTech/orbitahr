@@ -1,11 +1,14 @@
 import type { Request, Response } from 'express';
 import { employeeService, type EmployeeViewer, type CreateEmployeeInput } from '../services/employeeService';
+import { AuthService } from '../services/authService';
 import { auditService } from '../services/auditService';
 import { resolveWidestScope } from '../utils/permissionScope';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
+
+const authService = new AuthService();
 
 async function viewerFor(req: Request, action: string): Promise<EmployeeViewer> {
   const user = req.user!;
@@ -177,6 +180,39 @@ export class EmployeeController {
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to update employee';
       res.status(message === 'Employee not found' ? 404 : 400).json(errorResponse(message));
+    }
+  }
+
+  // POST /api/employees/:id/set-password — admin/HR sets or resets the employee's login password
+  async setPassword(req: Request, res: Response): Promise<void> {
+    try {
+      const id = req.params.id as string;
+      const guard = await assertWriteScope(req, 'edit', id, 'all');
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
+      const employee = await getDb(req).employee.findFirst({
+        where: { id, workspaceId: req.user!.workspaceId! },
+        select: { userId: true, firstName: true, lastName: true },
+      });
+      if (!employee) {
+        res.status(404).json(errorResponse('Employee not found'));
+        return;
+      }
+      if (!employee.userId) {
+        res.status(400).json(errorResponse('This employee has no login account to set a password for'));
+        return;
+      }
+      const newPassword = req.body?.newPassword as string;
+      await authService.setPasswordForUser(employee.userId, newPassword, getDb(req));
+      auditService
+        .log(getDb(req), auditService.fromReq(req), 'Update', 'Employee', id, `Set password for ${employee.firstName} ${employee.lastName}`)
+        .catch(() => null);
+      res.json({ success: true, message: 'Password updated successfully' });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to set password';
+      res.status(message === 'User not found' ? 404 : 400).json(errorResponse(message));
     }
   }
 

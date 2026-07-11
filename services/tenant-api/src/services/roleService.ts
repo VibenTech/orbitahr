@@ -196,9 +196,13 @@ export class RoleService {
     const user = await db.user.findFirst({ where: { id: input.userId, deletedAt: null }, select: { id: true } });
     if (!user) throw new Error('User not found');
 
-    // Single active role per user per workspace — replace any existing assignment.
+    // Single active role per user — replace any existing assignment, whether
+    // it's scoped to this workspace or org-wide (workspaceId null, e.g. from
+    // seed data). Matches the same OR the effective-permission resolver uses.
     await db.$transaction([
-      db.roleAssignment.deleteMany({ where: { userId: input.userId, workspaceId: actor.workspaceId } }),
+      db.roleAssignment.deleteMany({
+        where: { userId: input.userId, OR: [{ workspaceId: null }, { workspaceId: actor.workspaceId }] },
+      }),
       db.roleAssignment.create({
         data: {
           userId: input.userId,
@@ -212,7 +216,9 @@ export class RoleService {
   }
 
   async unassign(input: { userId: string; roleId: string }, workspaceId: string, db: PrismaClient): Promise<void> {
-    await db.roleAssignment.deleteMany({ where: { userId: input.userId, roleId: input.roleId, workspaceId } });
+    await db.roleAssignment.deleteMany({
+      where: { userId: input.userId, roleId: input.roleId, OR: [{ workspaceId: null }, { workspaceId }] },
+    });
     await invalidateEffectivePermissions(db, { userId: input.userId });
   }
 

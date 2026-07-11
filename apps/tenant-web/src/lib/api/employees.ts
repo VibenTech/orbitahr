@@ -1,5 +1,6 @@
 // Employee-specific API calls that don't fit the generic CRUD service —
-// currently the bulk spreadsheet import backed by POST /api/employees/import.
+// the bulk spreadsheet import backed by POST /api/employees/import, and
+// admin/HR setting or resetting an employee's login password.
 import { apiRequest, type ApiResponse } from "@/lib/api/client";
 
 export interface ImportReport {
@@ -18,6 +19,13 @@ export const employeesApi = {
     return apiRequest<ImportReport>("/api/employees/import", {
       method: "POST",
       body: JSON.stringify({ rows, updateExisting }),
+    });
+  },
+
+  setPassword(id: string, newPassword: string): Promise<ApiResponse<{ message: string }>> {
+    return apiRequest<{ message: string }>(`/api/employees/${id}/set-password`, {
+      method: "POST",
+      body: JSON.stringify({ newPassword }),
     });
   },
 };
