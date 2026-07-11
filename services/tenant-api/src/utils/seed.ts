@@ -325,11 +325,14 @@ async function main() {
         firstName: spec.firstName,
         lastName: spec.lastName,
         email: spec.email,
+        phone: '+92 300 1234567',
         jobTitle: spec.jobTitle,
         departmentId: departmentIdsByName.get(spec.departmentName),
         managerId: managerEmployeeId,
         status: 'ACTIVE',
         startDate: new Date('2025-01-06'),
+        location: 'Karachi, Pakistan',
+        salary: 500000,
       },
     });
     employeeIdsByEmail.set(spec.email, employee.id);

@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import type { FieldDef } from "@/components/shared/form-field";
 import { useCrud } from "@/hooks/use-crud";
-import { departmentService, positionService, employeeService, currencyService, leaveTypeService, scheduleService, roleService, performanceCycleService, performanceTemplateService } from "@/services/crud";
+import { departmentService, positionService, employeeService, currencyService, leaveTypeService, scheduleService, roleService, performanceCycleService, performanceTemplateService, countryService, cityService } from "@/services/crud";
 
 const NONE_OPTION = { label: "— None —", value: "__none__" };
 
@@ -58,6 +58,8 @@ export function ModalHost() {
   const { items: roleCandidates } = useCrud("roles", roleService, { enabled: wants("roles") });
   const { items: cycleCandidates } = useCrud("performanceCycles", performanceCycleService, { enabled: wants("performanceCycles") });
   const { items: templateCandidates } = useCrud("performanceTemplates", performanceTemplateService, { enabled: wants("performanceTemplates") });
+  const { items: countryCandidates } = useCrud("countries", countryService, { enabled: wants("countries") || wants("cities") });
+  const { items: cityCandidates } = useCrud("cities", cityService, { enabled: wants("cities") });
 
   const liveOptions = React.useMemo(() => {
     const employees = (employeeCandidates as any[])
@@ -68,20 +70,36 @@ export function ModalHost() {
       positions: [...(positions as any[]).map((p) => ({ label: p.name, value: p.id })), NONE_OPTION],
       managers: [...employees, NONE_OPTION],
       employees,
-      currencies: (currencies as any[]).map((c) => ({ label: `${c.code} — ${c.name}`, value: c.code })),
+      // Only admin-enabled currencies (Settings -> Currencies) are offered here.
+      currencies: (currencies as any[]).filter((c) => c.isEnabled).map((c) => ({ label: `${c.code} — ${c.name}`, value: c.code })),
       leaveTypes: (leaveTypeCandidates as any[]).map((t) => ({ label: t.name, value: t.id })),
       leaveTypesEncashable: (leaveTypeCandidates as any[]).filter((t) => t.isEncashable).map((t) => ({ label: t.name, value: t.id })),
       schedules: (scheduleCandidates as any[]).map((s) => ({ label: `${s.name} (${s.startTime}–${s.endTime})`, value: s.id })),
       roles: [NONE_OPTION, ...(roleCandidates as any[]).map((r) => ({ label: r.name, value: r.id }))],
       performanceCycles: (cycleCandidates as any[]).map((c) => ({ label: c.name, value: c.id })),
       performanceTemplates: [NONE_OPTION, ...(templateCandidates as any[]).map((t) => ({ label: t.name, value: t.id }))],
+      countries: (countryCandidates as any[]).map((c) => ({ label: c.name, value: c.name })),
+      // Cities are cascade-filtered by the form's currently selected country below.
+      cities: (cityCandidates as any[]).map((c) => ({ label: c.name, value: c.name, countryCode: c.countryCode })),
     };
-  }, [departments, positions, currencies, employeeCandidates, leaveTypeCandidates, scheduleCandidates, roleCandidates, cycleCandidates, templateCandidates, action?.editId]);
+  }, [departments, positions, currencies, employeeCandidates, leaveTypeCandidates, scheduleCandidates, roleCandidates, cycleCandidates, templateCandidates, countryCandidates, cityCandidates, action?.editId]);
 
   const withLiveOptions = React.useCallback(
     (fields: FieldDef[]): FieldDef[] =>
-      fields.map((f) => (f.optionsSource ? { ...f, options: liveOptions[f.optionsSource] } : f)),
-    [liveOptions],
+      fields.map((f) => {
+        if (f.optionsSource === "cities") {
+          const selectedCountryName = values.country;
+          const countryCode = selectedCountryName
+            ? (countryCandidates as any[]).find((c) => c.name === selectedCountryName)?.code
+            : undefined;
+          const options = countryCode
+            ? liveOptions.cities.filter((c: any) => c.countryCode === countryCode)
+            : liveOptions.cities;
+          return { ...f, options };
+        }
+        return f.optionsSource ? { ...f, options: liveOptions[f.optionsSource] } : f;
+      }),
+    [liveOptions, values.country, countryCandidates],
   );
 
   // Reset form when action changes, prefilling from the entity record in edit mode

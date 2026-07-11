@@ -47,6 +47,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useExpenses } from "@/hooks/use-entities";
+import { useBaseCurrency } from "@/hooks/use-base-currency";
+import { formatCurrency } from "@/lib/format-currency";
 import { expensesApi, type ExpenseCategoryOption } from "@/lib/api/expenses";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import type { Expense } from "@/types";
@@ -55,8 +57,7 @@ import type { Expense } from "@/types";
 /*  Display helpers                                                     */
 /* ------------------------------------------------------------------ */
 
-const money = (n: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n % 1 === 0 ? 0 : 2 }).format(n);
+const money = (n: number, symbol = "$") => formatCurrency(n, symbol);
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -103,6 +104,7 @@ const statusVariant: Record<string, "warning" | "info" | "destructive" | "succes
 
 export function ExpensesModule() {
   const user = useAuthStore((s) => s.user);
+  const baseCurrency = useBaseCurrency();
 
   // ─── TanStack Query data ────────────────────────────────────
   const { items: expenses, isLoading } = useExpenses();
@@ -179,7 +181,7 @@ export function ExpensesModule() {
         />
         <StatCard label="Approved" value={approvedCount} icon={CheckCircle2} tone="success" />
         <StatCard label="Rejected" value={rejectedCount} icon={XCircle} tone="destructive" />
-        <StatCard label="Total spend" value={money(totalAmount)} icon={Wallet} tone="primary" />
+        <StatCard label="Total spend" value={money(totalAmount, baseCurrency.symbol)} icon={Wallet} tone="primary" />
       </div>
 
       <Tabs defaultValue="claims" className="mt-6">
@@ -215,6 +217,7 @@ export function ExpensesModule() {
 /* ------------------------------------------------------------------ */
 
 function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolean }) {
+  const baseCurrency = useBaseCurrency();
   const columns: Column<Expense>[] = [
     {
       key: "employeeName",
@@ -263,7 +266,7 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
       header: "Amount",
       align: "right",
       sortValue: (r) => r.amount,
-      cell: (r) => <span className="tabular-nums font-semibold text-foreground">{money(r.amount ?? 0)}</span>,
+      cell: (r) => <span className="tabular-nums font-semibold text-foreground">{money(r.amount ?? 0, r.currencySymbol ?? baseCurrency.symbol)}</span>,
       width: "120px",
     },
     {
@@ -330,7 +333,7 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
                 onClick={() =>
                   openConfirm({
                     title: "Reject this expense claim?",
-                    description: `${r.employeeName} will be notified. Amount: ${money(r.amount ?? 0)}.`,
+                    description: `${r.employeeName} will be notified. Amount: ${money(r.amount ?? 0, r.currencySymbol ?? baseCurrency.symbol)}.`,
                     tone: "destructive",
                     confirmLabel: "Reject",
                     onConfirm: () => performStatusChange("expenses", r.id, "rejected"),
@@ -440,6 +443,7 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
 /* ------------------------------------------------------------------ */
 
 function MyExpenses({ items, isLoading }: { items: Expense[]; isLoading: boolean }) {
+  const baseCurrency = useBaseCurrency();
   const total = items.reduce((s, c) => s + (c.amount ?? 0), 0);
   const approved = items.filter((c) => c.status === "approved" || c.status === "reimbursed").reduce((s, c) => s + (c.amount ?? 0), 0);
   const pending = items.filter((c) => c.status === "pending").reduce((s, c) => s + (c.amount ?? 0), 0);
@@ -476,9 +480,9 @@ function MyExpenses({ items, isLoading }: { items: Expense[]; isLoading: boolean
               <p className="text-sm font-semibold text-foreground">My claims · {items.length} total</p>
               <p className="text-[13px] text-muted-foreground">
                 Approved{" "}
-                <span className="tabular-nums font-medium text-success">{money(approved)}</span> · Pending{" "}
-                <span className="tabular-nums font-medium text-warning">{money(pending)}</span> · Total{" "}
-                <span className="tabular-nums font-medium text-foreground">{money(total)}</span>
+                <span className="tabular-nums font-medium text-success">{money(approved, baseCurrency.symbol)}</span> · Pending{" "}
+                <span className="tabular-nums font-medium text-warning">{money(pending, baseCurrency.symbol)}</span> · Total{" "}
+                <span className="tabular-nums font-medium text-foreground">{money(total, baseCurrency.symbol)}</span>
               </p>
             </div>
           </div>
@@ -523,7 +527,7 @@ function MyExpenses({ items, isLoading }: { items: Expense[]; isLoading: boolean
 
                 <div className="flex items-center justify-between">
                   <Badge variant={categoryVariant(c.categoryCode)} size="sm">{c.category}</Badge>
-                  <span className="tabular-nums text-lg font-semibold text-foreground">{money(c.amount ?? 0)}</span>
+                  <span className="tabular-nums text-lg font-semibold text-foreground">{money(c.amount ?? 0, c.currencySymbol ?? baseCurrency.symbol)}</span>
                 </div>
               </CardContent>
               <CardFooter className="justify-end">
@@ -544,6 +548,7 @@ function MyExpenses({ items, isLoading }: { items: Expense[]; isLoading: boolean
 /* ------------------------------------------------------------------ */
 
 function Reports({ categoryDist }: { categoryDist: { name: string; value: number; fill: string }[] }) {
+  const baseCurrency = useBaseCurrency();
   const breakdownColumns: Column<{ name: string; value: number; fill: string }>[] = [
     {
       key: "name",
@@ -563,7 +568,7 @@ function Reports({ categoryDist }: { categoryDist: { name: string; value: number
       header: "Spend",
       align: "right",
       sortValue: (r) => r.value,
-      cell: (r) => <span className="tabular-nums font-medium text-foreground">{money(r.value)}</span>,
+      cell: (r) => <span className="tabular-nums font-medium text-foreground">{money(r.value, baseCurrency.symbol)}</span>,
       width: "130px",
     },
     {
@@ -600,7 +605,7 @@ function Reports({ categoryDist }: { categoryDist: { name: string; value: number
             <CardTitle>Spend by Category</CardTitle>
             <CardDescription>Live data · all employees</CardDescription>
           </div>
-          <Badge variant="info" dot>{money(totalSpend)} total</Badge>
+          <Badge variant="info" dot>{money(totalSpend, baseCurrency.symbol)} total</Badge>
         </CardHeader>
         <CardContent>
           <div className="h-[280px] w-full">
@@ -625,7 +630,7 @@ function Reports({ categoryDist }: { categoryDist: { name: string; value: number
                     borderRadius: 12,
                     fontSize: 13,
                   }}
-                  formatter={(v: number) => [money(v), "Spend"]}
+                  formatter={(v: number) => [money(v, baseCurrency.symbol), "Spend"]}
                 />
                 <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={56}>
                   {categoryDist.map((d, i) => (

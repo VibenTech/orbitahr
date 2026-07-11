@@ -41,6 +41,8 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { openEditSheet, openActionById } from "@/lib/orbita/action-registry";
 import { useEmployees, useSalaryRevisions } from "@/hooks/use-entities";
+import { useBaseCurrency } from "@/hooks/use-base-currency";
+import { formatCurrency } from "@/lib/format-currency";
 import { employeesApi } from "@/lib/api/employees";
 import type { SalaryRevision } from "@/types";
 
@@ -57,6 +59,7 @@ export type EmployeeProfile = {
   startDate: string;
   salary?: number | null;
   currency?: string | null;
+  currencySymbol?: string | null;
   birthday?: string | null;
   avatar?: string;
   avatarUrl?: string | null;
@@ -117,6 +120,7 @@ function formatEmploymentType(t?: string | null): string {
 export function EmployeeProfileSheet() {
   const { open, profile, close } = useProfileStore();
   const [passwordDialogOpen, setPasswordDialogOpen] = React.useState(false);
+  const baseCurrency = useBaseCurrency();
   // Direct reports — computed from the already-fetched employee list rather
   // than a bespoke endpoint; also feeds the "Manager & Team" card.
   const { items: allEmployees } = useEmployees();
@@ -130,7 +134,7 @@ export function EmployeeProfileSheet() {
   const tenure = calcTenure(profile.startDate);
   const annualSalary =
     profile.salary != null
-      ? profile.salary.toLocaleString("en-US", { style: "currency", currency: profile.currency ?? "USD", maximumFractionDigits: 0 })
+      ? formatCurrency(profile.salary, profile.currencySymbol ?? baseCurrency.symbol)
       : null;
 
   return (
@@ -532,6 +536,7 @@ function CompRow({ label, value }: { label: string; value: string }) {
 
 /** Real base salary + real SalaryRevision history for this employee — no fabricated bonus/equity/review figures. */
 function CompensationCard({ profile, annualSalary }: { profile: EmployeeProfile; annualSalary: string | null }) {
+  const baseCurrency = useBaseCurrency();
   const { items } = useSalaryRevisions({ employeeId: profile.id });
   const revisions = items as SalaryRevision[];
 
@@ -549,7 +554,7 @@ function CompensationCard({ profile, annualSalary }: { profile: EmployeeProfile;
                 {formatDate(r.effectiveDate)}{r.reason ? ` · ${r.reason}` : ""}
               </span>
               <span className="font-medium tabular-nums text-foreground">
-                {r.salary.toLocaleString("en-US", { style: "currency", currency: r.currency ?? "USD", maximumFractionDigits: 0 })}
+                {formatCurrency(r.salary, r.currencySymbol ?? baseCurrency.symbol)}
                 {r.changePercent != null && (
                   <span className={cn("ml-1.5 text-xs", r.changePercent >= 0 ? "text-success" : "text-destructive")}>
                     {r.changePercent >= 0 ? "+" : ""}{r.changePercent}%

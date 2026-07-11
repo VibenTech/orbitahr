@@ -12,6 +12,7 @@ import {
   successionService, workforceService, recognitionService, leaveEncashmentService,
   channelService,
   userService, departmentService, positionService, roleService, legalEntityService, currencyService,
+  countryService, cityService,
   attendanceService, attendanceRulesService, scheduleAssignmentService, publicHolidayService,
   biometricRawAttendanceService, biometricEnrolledUserService, deviceCommandService,
   leaveTypeService, leavePolicyService, employeeLeaveBalanceService, leaveApprovalDelegationService,
@@ -43,6 +44,7 @@ import type {
   WorkforceScenario, Recognition, LeaveEncashment, Channel,
   BenefitEnrollment, PayrollComponent, SalaryStructure, EmployeeCompensation, TaxScheme,
   OneOnOne, LeavePolicy,
+  Country, City,
 } from "@/types";
 
 export function useEmployees(filters?: Record<string, unknown>): CrudHooks<Employee> {
@@ -133,6 +135,8 @@ export function usePositions(filters?: Record<string, unknown>) { return useCrud
 export function useRoles(filters?: Record<string, unknown>) { return useCrud("roles", roleService, { filters }); }
 export function useLegalEntities(filters?: Record<string, unknown>) { return useCrud("legalEntities", legalEntityService, { filters }); }
 export function useCurrencies(filters?: Record<string, unknown>) { return useCrud("currencies", currencyService, { filters }); }
+export function useCountries(filters?: Record<string, unknown>): CrudHooks<Country> { return useCrud("countries", countryService, { filters }); }
+export function useCities(filters?: Record<string, unknown>): CrudHooks<City> { return useCrud("cities", cityService, { filters }); }
 export function useAttendance(filters?: Record<string, unknown>) { return useCrud("attendance", attendanceService, { filters }); }
 export function useScheduleAssignments(filters?: Record<string, unknown>) { return useCrud("scheduleAssignments", scheduleAssignmentService, { filters }); }
 export function usePublicHolidays(filters?: Record<string, unknown>) { return useCrud("publicHolidays", publicHolidayService, { filters }); }

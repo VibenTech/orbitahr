@@ -20,7 +20,7 @@ import { performStatusChange } from "@/services/crud-dispatcher";
 import { toast } from "sonner";
 import { usePayroll, usePayrollComponents, useEmployeeCompensation, useTaxSchemes } from "@/hooks/use-entities";
 import { useBaseCurrency } from "@/hooks/use-base-currency";
-import { formatCurrency } from "@/lib/format-currency";
+import { formatCurrency, formatCurrencyCompact } from "@/lib/format-currency";
 import { payrollApi } from "@/lib/api/payroll";
 import type { PayrollRun, PayrollComponent, EmployeeCompensation, TaxScheme } from "@/types";
 import {
@@ -58,8 +58,7 @@ import {
 
 const money = (n: number, symbol = "$") => formatCurrency(n, symbol);
 
-const compact = (n: number) =>
-  new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(n);
+const compact = (n: number, symbol = "$") => formatCurrencyCompact(n, symbol);
 
 const capitalize = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
@@ -88,6 +87,7 @@ const fmtDate = (iso: string) => {
 /* ------------------------------------------------------------------ */
 
 export function PayrollModule() {
+  const baseCurrency = useBaseCurrency();
   const { items: runs, isLoading } = usePayroll();
   const rows = runs as PayrollRun[];
 
@@ -129,7 +129,7 @@ export function PayrollModule() {
             </div>
           }
         />
-        <StatCard label="Net (Active Runs)" value={compact(activeNet)} icon={DollarSign} tone="success" />
+        <StatCard label="Net (Active Runs)" value={compact(activeNet, baseCurrency.symbol)} icon={DollarSign} tone="success" />
         <StatCard label="Processed" value={processedEmployees} icon={Users} tone="info" />
         <StatCard label="Total Runs" value={rows.length} icon={TrendingUp} tone="warning" />
       </div>
@@ -211,7 +211,7 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
       header: "Gross",
       align: "right",
       sortValue: (r) => r.grossTotal ?? 0,
-      cell: (r) => <span className="tabular-nums text-[13px] text-foreground">{money(r.grossTotal ?? 0)}</span>,
+      cell: (r) => <span className="tabular-nums text-[13px] text-foreground">{money(r.grossTotal ?? 0, baseCurrency.symbol)}</span>,
       width: "130px",
     },
     {
@@ -219,7 +219,7 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
       header: "Deductions",
       align: "right",
       sortValue: (r) => r.deductionsTotal ?? 0,
-      cell: (r) => <span className="tabular-nums text-destructive">−{money(r.deductionsTotal ?? 0)}</span>,
+      cell: (r) => <span className="tabular-nums text-destructive">−{money(r.deductionsTotal ?? 0, baseCurrency.symbol)}</span>,
       width: "130px",
     },
     {
@@ -227,7 +227,7 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
       header: "Net Pay",
       align: "right",
       sortValue: (r) => r.netTotal ?? 0,
-      cell: (r) => <span className="tabular-nums font-semibold text-foreground">{money(r.netTotal ?? 0)}</span>,
+      cell: (r) => <span className="tabular-nums font-semibold text-foreground">{money(r.netTotal ?? 0, baseCurrency.symbol)}</span>,
       width: "130px",
     },
     {
@@ -370,6 +370,7 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
 /* ------------------------------------------------------------------ */
 
 function SalaryTable() {
+  const baseCurrency = useBaseCurrency();
   const { items, isLoading } = useEmployeeCompensation();
   const current = React.useMemo(
     () => (items as EmployeeCompensation[]).filter((c) => !c.effectiveTo),
@@ -410,7 +411,7 @@ function SalaryTable() {
       header: "Base Salary",
       align: "right",
       sortValue: (r) => r.baseSalary,
-      cell: (r) => <span className="tabular-nums font-semibold text-foreground">{money(r.baseSalary, r.currency ?? "USD")}</span>,
+      cell: (r) => <span className="tabular-nums font-semibold text-foreground">{money(r.baseSalary, r.currencySymbol ?? baseCurrency.symbol)}</span>,
       width: "140px",
     },
     {
@@ -497,7 +498,7 @@ function SalaryTable() {
               <p className="text-[13px] text-muted-foreground">
                 Avg base salary{" "}
                 <span className="tabular-nums font-medium text-foreground">
-                  {money(Math.round(filtered.reduce((s, r) => s + r.baseSalary, 0) / Math.max(filtered.length, 1)))}
+                  {money(Math.round(filtered.reduce((s, r) => s + r.baseSalary, 0) / Math.max(filtered.length, 1)), baseCurrency.symbol)}
                 </span>
               </p>
             </div>
@@ -543,6 +544,7 @@ const COMPONENT_ICON: Record<string, LucideIcon> = {
 };
 
 function ComponentsGrid() {
+  const baseCurrency = useBaseCurrency();
   const { items, isLoading } = usePayrollComponents();
   const components = items as PayrollComponent[];
 
@@ -570,7 +572,7 @@ function ComponentsGrid() {
       {components.map((c) => {
         const Icon = COMPONENT_ICON[c.type] ?? Wallet;
         const formula =
-          c.calcType === "FIXED" ? (c.defaultAmount ? `Fixed ${money(c.defaultAmount)}` : "Fixed (per structure)") :
+          c.calcType === "FIXED" ? (c.defaultAmount ? `Fixed ${money(c.defaultAmount, baseCurrency.symbol)}` : "Fixed (per structure)") :
           c.calcType === "PERCENT_OF_BASE" ? `${c.defaultPercent ?? 0}% of Basic` :
           c.calcType === "PROGRESSIVE" ? "Progressive (tax scheme)" :
           "Formula";
@@ -614,9 +616,11 @@ interface TaxLineRow {
   gross: number;
   tax: number;
   net: number;
+  currencySymbol: string | null;
 }
 
 function TaxView({ runs }: { runs: PayrollRun[] }) {
+  const baseCurrency = useBaseCurrency();
   const { items: schemes, isLoading } = useTaxSchemes();
   const scheme = (schemes as TaxScheme[])[0];
 
@@ -631,7 +635,7 @@ function TaxView({ runs }: { runs: PayrollRun[] }) {
       const taxAmount = (item.components ?? [])
         .filter((c: any) => c.componentType === "TAX")
         .reduce((s: number, c: any) => s + c.amount, 0);
-      return { id: item.id, employeeId: item.employeeId, name: item.employeeName, gross: item.grossPay, tax: taxAmount, net: item.netPay };
+      return { id: item.id, employeeId: item.employeeId, name: item.employeeName, gross: item.grossPay, tax: taxAmount, net: item.netPay, currencySymbol: item.currencySymbol ?? null };
     });
   }, [latestRun]);
 
@@ -654,7 +658,7 @@ function TaxView({ runs }: { runs: PayrollRun[] }) {
       header: "Gross",
       align: "right",
       sortValue: (r) => r.gross,
-      cell: (r) => <span className="tabular-nums text-foreground">{money(r.gross)}</span>,
+      cell: (r) => <span className="tabular-nums text-foreground">{money(r.gross, r.currencySymbol ?? baseCurrency.symbol)}</span>,
       width: "130px",
     },
     {
@@ -662,7 +666,7 @@ function TaxView({ runs }: { runs: PayrollRun[] }) {
       header: "Tax withheld",
       align: "right",
       sortValue: (r) => r.tax,
-      cell: (r) => <span className="tabular-nums text-destructive">−{money(r.tax)}</span>,
+      cell: (r) => <span className="tabular-nums text-destructive">−{money(r.tax, r.currencySymbol ?? baseCurrency.symbol)}</span>,
       width: "130px",
     },
     {
@@ -670,7 +674,7 @@ function TaxView({ runs }: { runs: PayrollRun[] }) {
       header: "Net Pay",
       align: "right",
       sortValue: (r) => r.net,
-      cell: (r) => <span className="tabular-nums font-semibold text-foreground">{money(r.net)}</span>,
+      cell: (r) => <span className="tabular-nums font-semibold text-foreground">{money(r.net, r.currencySymbol ?? baseCurrency.symbol)}</span>,
       width: "130px",
     },
   ];
@@ -704,7 +708,9 @@ function TaxView({ runs }: { runs: PayrollRun[] }) {
                   <div>
                     <p className="text-[13px] font-medium text-foreground">{b.ratePercent}%</p>
                     <p className="tabular-nums text-[11px] text-muted-foreground">
-                      {b.upperBound ? `$${compact(b.lowerBound)} – $${compact(b.upperBound)}` : `$${compact(b.lowerBound)}+`}
+                      {b.upperBound
+                        ? `${compact(b.lowerBound, baseCurrency.symbol)} – ${compact(b.upperBound, baseCurrency.symbol)}`
+                        : `${compact(b.lowerBound, baseCurrency.symbol)}+`}
                     </p>
                   </div>
                 </div>
@@ -741,6 +747,7 @@ function TaxView({ runs }: { runs: PayrollRun[] }) {
 const TYPE_DIST_FILLS = ["oklch(0.55 0.18 255)", "oklch(0.74 0.16 75)"];
 
 function HistoryView({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean }) {
+  const baseCurrency = useBaseCurrency();
   const paidRuns = runs.filter((r) => r.status === "paid");
 
   const runTrend = React.useMemo(() => {
@@ -789,7 +796,7 @@ function HistoryView({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boole
       header: "Net Pay",
       align: "right",
       sortValue: (r) => r.netTotal ?? 0,
-      cell: (r) => <span className="tabular-nums font-semibold text-foreground">{money(r.netTotal ?? 0)}</span>,
+      cell: (r) => <span className="tabular-nums font-semibold text-foreground">{money(r.netTotal ?? 0, baseCurrency.symbol)}</span>,
       width: "130px",
     },
     {

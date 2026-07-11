@@ -20,6 +20,7 @@ export interface SalaryRevisionRow {
   /** Major currency units (e.g. dollars). */
   salary: number;
   currency: string | null;
+  currencySymbol: string | null;
   effectiveDate: string;
   reason: string | null;
   changePercent: number | null;
@@ -35,6 +36,7 @@ function toRow(r: RevisionWithRelations): SalaryRevisionRow {
     employeeName: `${r.employee.firstName} ${r.employee.lastName}`.trim(),
     salary: r.salary / 100,
     currency: r.currency?.code ?? null,
+    currencySymbol: r.currency?.symbol ?? null,
     effectiveDate: r.effectiveDate.toISOString(),
     reason: r.reason,
     changePercent: r.changePercent !== null ? Number(r.changePercent) : null,

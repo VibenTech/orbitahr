@@ -18,7 +18,7 @@ import type {
   WellnessProgram, CompliancePolicy, PerformanceReview, BiometricDevice,
   Schedule, DisciplinaryCase, Notification, AuditLog, SuccessionPlan,
   WorkforceScenario, Recognition, LeaveEncashment, Channel,
-  User, Department, Position, Role, LegalEntity, Currency,
+  User, Department, Position, Role, LegalEntity, Currency, Country, City,
   Attendance, AttendanceRules, ScheduleAssignment, PublicHoliday,
   BiometricRawAttendance, BiometricEnrolledUser, DeviceCommand,
   LeaveType, LeavePolicy, EmployeeLeaveBalance, LeaveApprovalDelegation,
@@ -51,7 +51,7 @@ export type CrudService<T extends BaseEntity> = {
   archive: (id: string) => Promise<T>;
   restore: (id: string) => Promise<T>;
   duplicate: (id: string) => Promise<T>;
-  bulkAction: (ids: string[], action: "delete" | "archive" | "restore") => Promise<{ count: number }>;
+  bulkAction: (ids: string[], action: "delete" | "archive" | "restore" | "enable" | "disable") => Promise<{ count: number }>;
 };
 
 /** camelCase / already-kebab entity key → kebab-case REST path segment. */
@@ -189,6 +189,8 @@ export const positionService = createCrudService<Position>("positions", "p");
 export const roleService = createCrudService<Role>("roles", "r");
 export const legalEntityService = createCrudService<LegalEntity>("legalEntities", "le");
 export const currencyService = createCrudService<Currency>("currencies", "c");
+export const countryService = createCrudService<Country>("countries", "co");
+export const cityService = createCrudService<City>("cities", "ci");
 export const attendanceService = createCrudService<Attendance>("attendance", "att");
 export const attendanceRulesService = createCrudService<AttendanceRules>("attendanceRules", "ar");
 export const scheduleAssignmentService = createCrudService<ScheduleAssignment>("scheduleAssignments", "sa");

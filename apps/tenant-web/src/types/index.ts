@@ -141,6 +141,19 @@ export type Currency = BaseEntity & {
   symbol: string;
   exchangeRate: number;
   isBase: boolean;
+  isEnabled: boolean;
+};
+
+export type Country = BaseEntity & {
+  code: string;
+  name: string;
+  phoneCode: string;
+};
+
+export type City = BaseEntity & {
+  name: string;
+  countryId: string;
+  countryCode: string;
 };
 
 // ─── Attendance ───
@@ -425,6 +438,7 @@ export type SalaryRevision = BaseEntity & {
   /** Major currency units (e.g. dollars). */
   salary: number;
   currency: string | null;
+  currencySymbol?: string | null;
   effectiveDate: string;
   reason?: string | null;
   changePercent?: number | null;
