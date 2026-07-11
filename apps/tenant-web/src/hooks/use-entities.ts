@@ -5,7 +5,7 @@
 import { useCrud, type CrudHooks } from "./use-crud";
 import {
   employeeService, leaveService, expenseService, assetService,
-  jobService, announcementService, payrollService, documentService,
+  jobService, jobTemplateService, announcementService, payrollService, documentService,
   projectService, interviewService, overtimeService, benefitService,
   wellnessService, complianceService, performanceService, biometricService,
   scheduleService, shiftTemplateService, rosterService, disciplinaryService, notificationService, auditLogService,
@@ -40,7 +40,7 @@ import type {
   Employee, LeaveRequest, Expense, Asset, Job, Announcement,
   PayrollRun, Document, Project, Interview, Overtime, BenefitPlan,
   WellnessProgram, CompliancePolicy, PerformanceReview, BiometricDevice,
-  Schedule, ShiftTemplate, Roster, DisciplinaryCase, Notification, AuditLog, SuccessionPlan,
+  Schedule, ShiftTemplate, Roster, JobTemplate, DisciplinaryCase, Notification, AuditLog, SuccessionPlan,
   WorkforceScenario, Recognition, LeaveEncashment, Channel,
   BenefitEnrollment, PayrollComponent, SalaryStructure, EmployeeCompensation, TaxScheme,
   OneOnOne, LeavePolicy,
@@ -62,6 +62,9 @@ export function useAssets(filters?: Record<string, unknown>): CrudHooks<Asset> {
 }
 export function useJobs(filters?: Record<string, unknown>): CrudHooks<Job> {
   return useCrud("jobs", jobService, { filters });
+}
+export function useJobTemplates(filters?: Record<string, unknown>): CrudHooks<JobTemplate> {
+  return useCrud("jobTemplates", jobTemplateService, { filters });
 }
 export function useAnnouncements(filters?: Record<string, unknown>): CrudHooks<Announcement> {
   return useCrud("announcements", announcementService, { filters });

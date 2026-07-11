@@ -25,7 +25,7 @@ import type {
   SalaryRevision, SalaryAllowance,
   ExpenseItem, ExpensePolicy,
   AssetHistory,
-  JobApplication, Offer,
+  JobApplication, JobTemplate, Offer,
   PerformanceCycle, PerformanceObjective, PerformanceReviewTemplate,
   Task, Space, TimeEntry,
   WellnessChallenge, WellnessGoal,
@@ -160,6 +160,7 @@ export const leaveService = createCrudService<LeaveRequest>("leave", "l");
 export const expenseService = createCrudService<Expense>("expenses", "x");
 export const assetService = createCrudService<Asset>("assets", "a");
 export const jobService = createCrudService<Job>("jobs", "j");
+export const jobTemplateService = createCrudService<JobTemplate>("jobTemplates", "jt");
 export const announcementService = createCrudService<Announcement>("announcements", "an");
 export const payrollService = createCrudService<PayrollRun>("payroll", "p");
 export const documentService = createCrudService<Document>("documents", "d");
@@ -288,4 +289,10 @@ export async function applyRoster(id: string, startDate?: string): Promise<{ cre
 export async function publishSchedules(): Promise<{ count: number }> {
   const res = await apiRequest<{ count: number }>(`/api/schedules/publish`, { method: "POST" });
   return res.data ?? { count: 0 };
+}
+
+/** "Use template" — creates a real Job from a JobTemplate's fields. */
+export async function applyJobTemplate(id: string): Promise<{ jobId: string }> {
+  const res = await apiRequest<{ jobId: string }>(`/api/job-templates/${id}/apply`, { method: "POST" });
+  return res.data ?? { jobId: "" };
 }

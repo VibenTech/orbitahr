@@ -23,10 +23,10 @@ export type LeaveStatus = "pending" | "pending_manager" | "pending_hr" | "approv
 export type ExpenseStatus = "DRAFT" | "SUBMITTED" | "APPROVED" | "REJECTED" | "PAID";
 export type AssetStatus = "ASSIGNED" | "AVAILABLE" | "IN_REPAIR" | "RETIRED";
 export type AssetCondition = "NEW" | "EXCELLENT" | "GOOD" | "FAIR" | "POOR";
-export type JobStatus = "DRAFT" | "PUBLISHED" | "CLOSED" | "CANCELLED";
-export type JobTypeEnum = "FULL_TIME" | "PART_TIME" | "CONTRACT" | "INTERNSHIP" | "FREELANCE";
-export type ApplicationStatus = "APPLIED" | "REVIEWED" | "SHORTLISTED" | "INTERVIEWED" | "OFFERED" | "HIRED" | "REJECTED";
-export type InterviewType = "SCREENING" | "TECHNICAL" | "BEHAVIORAL" | "FINAL";
+export type JobStatus = "open" | "on-hold" | "filled" | "closed";
+export type JobTypeEnum = "FULL_TIME" | "PART_TIME" | "CONTRACT" | "INTERN";
+export type ApplicationStatus = "APPLIED" | "SCREENING" | "INTERVIEW" | "OFFER" | "HIRED" | "REJECTED";
+export type InterviewType = "SCREENING" | "TECHNICAL" | "SYSTEM_DESIGN" | "CULTURAL" | "PANEL";
 export type InterviewStatus = "SCHEDULED" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
 export type InterviewRecommendation = "STRONG_HIRE" | "HIRE" | "NO_HIRE" | "STRONG_NO_HIRE";
 export type ProjectStatus = "PLANNING" | "ACTIVE" | "ON_HOLD" | "COMPLETED" | "CANCELLED";
@@ -542,52 +542,60 @@ export type AssetHistory = BaseEntity & {
 
 export type Job = BaseEntity & {
   title: string;
-  description: string;
-  department: string;
+  description?: string | null;
+  departmentId?: string | null;
+  department?: string | null;
   location?: string;
   type: JobTypeEnum;
+  level?: string;
+  experienceLevel?: string;
   salaryMin?: number;
   salaryMax?: number;
-  salaryRange?: string;
   status: JobStatus;
   postedDate?: string;
-  deadline?: string;
-  requirements?: string;
-  benefits?: string;
-  experienceLevel?: string;
+  deadline?: string | null;
   isRemote: boolean;
-  isActive: boolean;
-  createdById: string;
-  // Frontend compat
+  hiringManagerId?: string | null;
+  createdById?: string;
   openings?: number;
-  level?: string;
   skills?: string[];
-  hiringManager?: string;
+  hiringManager?: string | null;
   applicants?: number;
 };
 
 export type JobApplication = BaseEntity & {
   jobId: string;
+  jobTitle?: string;
   candidateName: string;
-  candidateEmail: string;
+  candidateEmail?: string;
   candidatePhone?: string;
-  resume?: string;
+  source?: string | null;
   resumeUrl?: string;
   coverLetter?: string;
-  experience?: string;
-  status: ApplicationStatus;
+  stage: ApplicationStatus;
+  score?: number | null;
   rating?: number;
   notes?: string;
-  appliedDate: string;
-  reviewedAt?: string;
-  reviewedBy?: string;
-  shortlistedAt?: string;
-  shortlistedBy?: string;
-  rejectedAt?: string;
-  rejectedBy?: string;
   rejectionReason?: string;
-  hiredUserId?: string;
-  hiredAt?: string;
+  appliedDate: string;
+  hiredAt?: string | null;
+  rejectedAt?: string | null;
+};
+
+export type JobTemplate = BaseEntity & {
+  title: string;
+  departmentId?: string | null;
+  department?: string | null;
+  employmentType: JobTypeEnum;
+  level: string;
+  seniority: string;
+  location?: string | null;
+  salaryMin?: number | null;
+  salaryMax?: number | null;
+  skills: string[];
+  description?: string | null;
+  isRemote: boolean;
+  usageCount: number;
 };
 
 export type OneOnOneStatus = "SCHEDULED" | "COMPLETED" | "CANCELLED";

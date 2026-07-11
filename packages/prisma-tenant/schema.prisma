@@ -1041,6 +1041,7 @@ model Employee {
   leaveBalances          LeaveBalance[]
   overtimeRecords        Overtime[]
   scheduleAssignments    ScheduleAssignment[]
+  jobsAsHiringManager    Job[]                          @relation("JobHiringManager")
   payrollItems           PayrollItem[]
   expenses               Expense[]
   leaveEncashments       LeaveEncashment[]
@@ -2169,10 +2170,11 @@ model Job {
   updatedAt       DateTime       @updatedAt
   deletedAt       DateTime?
 
-  workspace    Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  department   Department?       @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  interviews   Interview[]
-  applications JobApplication[]
+  workspace     Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  department    Department?       @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  hiringManager Employee?         @relation("JobHiringManager", fields: [hiringManagerId], references: [id], onDelete: SetNull)
+  interviews    Interview[]
+  applications  JobApplication[]
 
   @@index([workspaceId, status])
   @@index([departmentId])

@@ -7,7 +7,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
   employeeService, leaveService, expenseService, assetService,
-  jobService, announcementService, payrollService, documentService,
+  jobService, jobTemplateService, announcementService, payrollService, documentService,
   projectService, interviewService, overtimeService, benefitService,
   wellnessService, complianceService, performanceService, biometricService,
   scheduleService, shiftTemplateService, rosterService, disciplinaryService, notificationService,
@@ -44,6 +44,7 @@ const ENTITY_SERVICES: Record<string, { service: CrudService<any>; queryKey: str
   expenses: { service: expenseService, queryKey: "expenses" },
   assets: { service: assetService, queryKey: "assets" },
   jobs: { service: jobService, queryKey: "jobs" },
+  jobTemplates: { service: jobTemplateService, queryKey: "jobTemplates" },
   announcements: { service: announcementService, queryKey: "announcements" },
   payroll: { service: payrollService, queryKey: "payroll" },
   documents: { service: documentService, queryKey: "documents" },

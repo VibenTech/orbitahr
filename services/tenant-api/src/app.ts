@@ -20,7 +20,7 @@ import { generalLimiter } from './middleware/rateLimiting';
 import { usageCounter } from './middleware/usageCounter';
 
 // Routes — migrated to the new tenant schema (workspaces + RBAC v2).
-// Legacy modules (projects, jobs, …) are parked until they are ported; their
+// Legacy modules (projects, …) are parked until they are ported; their
 // route files still exist but are not mounted or type-checked.
 // Phase 3: payroll (+ components/structures/compensation/tax), expenses,
 // leave-encashment, benefits.
@@ -45,6 +45,10 @@ import scheduleRoutes from './routes/schedules';
 import scheduleAssignmentRoutes from './routes/schedule-assignments';
 import shiftTemplateRoutes from './routes/shiftTemplates';
 import rosterRoutes from './routes/rosters';
+import jobRoutes from './routes/jobs';
+import jobApplicationRoutes from './routes/jobApplications';
+import jobTemplateRoutes from './routes/jobTemplates';
+import interviewRoutes from './routes/interviews';
 import biometricRoutes from './routes/biometric';
 import expenseRoutes from './routes/expenses';
 import leaveEncashmentRoutes from './routes/leave-encashment';
@@ -184,6 +188,10 @@ app.use('/api/schedules', scheduleRoutes);
 app.use('/api/schedule-assignments', scheduleAssignmentRoutes);
 app.use('/api/shift-templates', shiftTemplateRoutes);
 app.use('/api/rosters', rosterRoutes);
+app.use('/api/jobs', jobRoutes);
+app.use('/api/job-applications', jobApplicationRoutes);
+app.use('/api/job-templates', jobTemplateRoutes);
+app.use('/api/interviews', interviewRoutes);
 app.use('/api/biometric', biometricRoutes);
 app.use('/api/expenses', expenseRoutes);
 app.use('/api/leave-encashment', leaveEncashmentRoutes);
