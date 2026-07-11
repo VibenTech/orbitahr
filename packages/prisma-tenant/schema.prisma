@@ -811,6 +811,8 @@ model Country {
   id        String   @id @default(cuid())
   code      String   @unique
   name      String   @unique
+  /// ITU-T E.164 calling code, e.g. "+92" for Pakistan.
+  phoneCode String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

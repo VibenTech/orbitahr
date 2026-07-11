@@ -37,7 +37,13 @@ export class CurrencyController {
     try {
       const body = req.body ?? {};
       const row = await currencyService.create(
-        { code: body.code, name: body.name, symbol: body.symbol, exchangeRate: body.exchangeRate !== undefined ? Number(body.exchangeRate) : undefined },
+        {
+          code: body.code,
+          name: body.name,
+          symbol: body.symbol,
+          exchangeRate: body.exchangeRate !== undefined ? Number(body.exchangeRate) : undefined,
+          isEnabled: typeof body.isEnabled === 'boolean' ? body.isEnabled : undefined,
+        },
         getDb(req),
       );
       res.status(201).json({ success: true, message: 'Currency created', data: row });
@@ -78,8 +84,8 @@ export class CurrencyController {
         res.status(400).json(errorResponse('ids must be a non-empty array of strings'));
         return;
       }
-      if (!['delete', 'archive', 'restore'].includes(action)) {
-        res.status(400).json(errorResponse('action must be delete, archive or restore'));
+      if (!['delete', 'archive', 'restore', 'enable', 'disable'].includes(action)) {
+        res.status(400).json(errorResponse('action must be delete, archive, restore, enable or disable'));
         return;
       }
       const count = await currencyService.bulkAction(ids, action, getDb(req));

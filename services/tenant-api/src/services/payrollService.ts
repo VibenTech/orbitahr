@@ -18,7 +18,15 @@ import { taxSchemeService } from './taxSchemeService';
 const RUN_INCLUDE = {
   items: {
     include: {
-      employee: { select: { id: true, firstName: true, lastName: true, departmentId: true } },
+      employee: {
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          departmentId: true,
+          currency: { select: { code: true, symbol: true } },
+        },
+      },
       components: { include: { component: { select: { id: true, code: true, name: true, type: true } } } },
     },
   },
@@ -55,6 +63,8 @@ export interface PayrollItemRow {
   employeeId: string;
   employeeName: string;
   departmentId: string | null;
+  currency: string | null;
+  currencySymbol: string | null;
   /** Major currency units (e.g. dollars). */
   grossPay: number;
   /** Major currency units (e.g. dollars). */
@@ -100,6 +110,8 @@ function toRow(r: RunWithItems): PayrollRunRow {
       employeeId: i.employeeId,
       employeeName: `${i.employee.firstName} ${i.employee.lastName}`.trim(),
       departmentId: i.employee.departmentId,
+      currency: i.employee.currency?.code ?? null,
+      currencySymbol: i.employee.currency?.symbol ?? null,
       grossPay: i.grossPay / 100,
       deductionsTotal: i.deductionsTotal / 100,
       netPay: i.netPay / 100,

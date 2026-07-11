@@ -30,7 +30,7 @@ const EMPLOYEE_INCLUDE = {
   // the payroll flow writes to it once a real EmployeeCompensation exists.
   compensations: {
     where: { effectiveTo: null },
-    select: { baseSalary: true, payFrequency: true, currency: { select: { code: true } } },
+    select: { baseSalary: true, payFrequency: true, currency: { select: { code: true, symbol: true } } },
     take: 1,
   },
 } satisfies Prisma.EmployeeInclude;
@@ -109,6 +109,7 @@ export interface EmployeeRow {
   /** annual salary in major currency units */
   salary: number | null;
   currency: string;
+  currencySymbol: string;
   currencyId: string | null;
   bankAccountNumber: string | null;
   bankName: string | null;
@@ -130,14 +131,20 @@ export interface EmployeeRow {
   deletedAt: string | null;
 }
 
-function resolveAnnualSalary(e: EmployeeWithRelations): { salary: number | null; currency: string | null } {
+function resolveAnnualSalary(
+  e: EmployeeWithRelations,
+): { salary: number | null; currency: string | null; symbol: string | null } {
   const comp = e.compensations[0];
   if (comp) {
     const periods = PAY_PERIODS_PER_YEAR[comp.payFrequency] ?? 12;
-    return { salary: Math.round((comp.baseSalary * periods) / 100), currency: comp.currency?.code ?? null };
+    return {
+      salary: Math.round((comp.baseSalary * periods) / 100),
+      currency: comp.currency?.code ?? null,
+      symbol: comp.currency?.symbol ?? null,
+    };
   }
-  if (e.salary !== null) return { salary: Math.round(e.salary / 100), currency: null };
-  return { salary: null, currency: null };
+  if (e.salary !== null) return { salary: Math.round(e.salary / 100), currency: null, symbol: null };
+  return { salary: null, currency: null, symbol: null };
 }
 
 export function toEmployeeRow(e: EmployeeWithRelations): EmployeeRow {
@@ -169,6 +176,7 @@ export function toEmployeeRow(e: EmployeeWithRelations): EmployeeRow {
     birthday: e.dateOfBirth?.toISOString() ?? null,
     salary: resolvedSalary.salary,
     currency: resolvedSalary.currency ?? e.currency?.code ?? 'USD',
+    currencySymbol: resolvedSalary.symbol ?? e.currency?.symbol ?? '$',
     currencyId: e.currencyId,
     bankAccountNumber: e.bankAccountNumber,
     bankName: e.bankName,

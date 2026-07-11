@@ -11,6 +11,7 @@ export interface CurrencyRow {
   symbol: string;
   exchangeRate: number;
   isBase: boolean;
+  isEnabled: boolean;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -26,6 +27,7 @@ function toCurrencyRow(c: CurrencyModel): CurrencyRow {
     symbol: c.symbol,
     exchangeRate: Number(c.exchangeRate),
     isBase: c.isBase,
+    isEnabled: c.isEnabled,
     createdAt: c.createdAt.toISOString(),
     updatedAt: c.updatedAt.toISOString(),
     deletedAt: c.deletedAt?.toISOString() ?? null,
@@ -37,6 +39,7 @@ export interface CreateCurrencyInput {
   name: string;
   symbol?: string;
   exchangeRate?: number;
+  isEnabled?: boolean;
 }
 
 export class CurrencyService {
@@ -65,6 +68,9 @@ export class CurrencyService {
         name: input.name.trim(),
         symbol: input.symbol ?? '$',
         exchangeRate: input.exchangeRate ?? 1,
+        // Admin explicitly adding a currency implies wanting it available immediately —
+        // unlike seeded catalog rows, which default to disabled until opted into.
+        isEnabled: input.isEnabled ?? true,
       },
     });
     return toCurrencyRow(currency);
@@ -78,6 +84,7 @@ export class CurrencyService {
     if (typeof patch.name === 'string' && patch.name.trim()) data.name = patch.name.trim();
     if (typeof patch.symbol === 'string' && patch.symbol.trim()) data.symbol = patch.symbol.trim();
     if (patch.exchangeRate !== undefined) data.exchangeRate = Number(patch.exchangeRate);
+    if (typeof patch.isEnabled === 'boolean') data.isEnabled = patch.isEnabled;
     if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null;
     if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date();
 
@@ -101,9 +108,25 @@ export class CurrencyService {
     await db.currency.update({ where: { id }, data: { deletedAt: new Date() } });
   }
 
-  async bulkAction(ids: string[], action: 'delete' | 'archive' | 'restore', db: PrismaClient): Promise<number> {
+  async bulkAction(
+    ids: string[],
+    action: 'delete' | 'archive' | 'restore' | 'enable' | 'disable',
+    db: PrismaClient,
+  ): Promise<number> {
     if (action === 'restore') {
       const res = await db.currency.updateMany({ where: { id: { in: ids } }, data: { deletedAt: null } });
+      return res.count;
+    }
+    if (action === 'enable') {
+      const res = await db.currency.updateMany({ where: { id: { in: ids }, deletedAt: null }, data: { isEnabled: true } });
+      return res.count;
+    }
+    if (action === 'disable') {
+      // Never disable the base currency via bulk action — same guard as delete.
+      const res = await db.currency.updateMany({
+        where: { id: { in: ids }, deletedAt: null, isBase: false },
+        data: { isEnabled: false },
+      });
       return res.count;
     }
     const res = await db.currency.updateMany({

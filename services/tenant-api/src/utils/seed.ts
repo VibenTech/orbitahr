@@ -6,7 +6,14 @@
 // Target: DATABASE_URL (falls back to TENANT_DEV_DATABASE_URL for local dev)
 
 import { PrismaClient, type PermissionAction, type PermissionScope } from '@prisma/tenant-client';
-import { buildSystemRoles, SUPER_ADMIN_ROLE_NAME, type SeedRole } from '@orbitahr/shared-types';
+import {
+  buildSystemRoles,
+  SUPER_ADMIN_ROLE_NAME,
+  type SeedRole,
+  seedCurrencies,
+  COUNTRY_SEED,
+  CITY_SEED,
+} from '@orbitahr/shared-types';
 import bcrypt from 'bcryptjs';
 import { payrollService } from '../services/payrollService';
 
@@ -21,13 +28,6 @@ const TENANT_NAME = process.env.TENANT_NAME ?? 'OrbitaHR Dev';
 const WORKSPACE_SLUG = 'main';
 const WORKSPACE_NAME = 'Main Workspace';
 const DEMO_PASSWORD = 'password';
-
-const CURRENCIES = [
-  { code: 'USD', name: 'US Dollar', symbol: '$', isBase: true },
-  { code: 'EUR', name: 'Euro', symbol: '€', isBase: false },
-  { code: 'GBP', name: 'British Pound', symbol: '£', isBase: false },
-  { code: 'PKR', name: 'Pakistani Rupee', symbol: '₨', isBase: false },
-];
 
 // ── Catalog → schema enum mapping ─────────────────────────────────────────
 // The shared seed catalog still speaks lowercase ('view', 'own'|'team'|'all');
@@ -192,14 +192,29 @@ async function main() {
   });
 
   // ── Currencies (tenant-global master data) ────────────────────────────
-  for (const c of CURRENCIES) {
-    await prisma.currency.upsert({
+  await seedCurrencies(prisma);
+  console.log('✅ Currencies seeded');
+
+  // ── Countries & cities (tenant-global lookup data for address dropdowns)
+  const countryIdByCode = new Map<string, string>();
+  for (const c of COUNTRY_SEED) {
+    const country = await prisma.country.upsert({
       where: { code: c.code },
-      update: { name: c.name, symbol: c.symbol, isBase: c.isBase },
-      create: c,
+      update: { name: c.name, phoneCode: c.phoneCode },
+      create: { code: c.code, name: c.name, phoneCode: c.phoneCode },
+    });
+    countryIdByCode.set(c.code, country.id);
+  }
+  for (const c of CITY_SEED) {
+    const countryId = countryIdByCode.get(c.countryCode);
+    if (!countryId) continue;
+    await prisma.city.upsert({
+      where: { countryId_name: { countryId, name: c.name } },
+      update: {},
+      create: { name: c.name, countryId },
     });
   }
-  console.log('✅ Currencies seeded');
+  console.log('✅ Countries & cities seeded');
 
   // ── Leave types (master data — rules live on LeavePolicy) ─────────────
   const annualLeave = await prisma.leaveType.upsert({

@@ -38,6 +38,7 @@ export interface ExpenseRow {
   amount: number;
   currencyId: string | null;
   currency: string | null;
+  currencySymbol: string | null;
   date: string;
   merchant: string | null;
   description: string | null;
@@ -63,6 +64,7 @@ function toRow(e: ExpenseWithRelations): ExpenseRow {
     amount: e.amount / 100,
     currencyId: e.currencyId,
     currency: e.currency?.code ?? null,
+    currencySymbol: e.currency?.symbol ?? null,
     date: e.date.toISOString(),
     merchant: e.merchant,
     description: e.description,
