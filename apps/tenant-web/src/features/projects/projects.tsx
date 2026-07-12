@@ -11,14 +11,19 @@ import { FormBuilder, type FieldDef } from "@/components/shared/form-field";
 import {
   FolderKanban, Plus, LayoutGrid, List, Calendar, BarChart3, Settings2,
   Search, ChevronDown, Flag, CheckCircle2, Circle,
-  CalendarDays, MessageSquare, Filter, Star, X, Menu,
+  CalendarDays, Filter, Star, X, Menu,
   Folder, Code, Palette, Rocket, Users, Clock,
-  ChevronRight, Trash2, Pencil, GripVertical, type LucideIcon,
+  ChevronRight, Trash2, Pencil, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useProjects, useTasks, useSpaces, useEmployees } from "@/hooks/use-entities";
-import type { Project, Task, Space, User } from "@/types";
+import {
+  useCreateTask, useUpdateTask, useDeleteTask,
+  useAddComment, useDeleteComment,
+  useAddProjectMember, useRemoveProjectMember,
+} from "@/hooks/use-projects-data";
+import type { Project, Task, Space, Employee } from "@/types";
 import {
   DndContext, DragOverlay, useDraggable, useDroppable,
   PointerSensor, useSensor, useSensors, closestCorners,
@@ -43,20 +48,41 @@ const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
   CANCELLED: { label: "Cancelled", color: "bg-destructive/10 text-destructive" },
 };
 
-const SPACE_ICONS: Record<string, LucideIcon> = { code: Code, palette: Palette, rocket: Rocket };
+const SPACE_ICONS: Record<string, LucideIcon> = { code: Code, palette: Palette, rocket: Rocket, folder: Folder };
 const SPACE_COLORS: Record<string, string> = {
   blue: "from-blue-500 to-indigo-600",
   violet: "from-violet-500 to-purple-600",
   emerald: "from-emerald-500 to-teal-600",
+  amber: "from-amber-500 to-orange-600",
+  rose: "from-rose-500 to-pink-600",
 };
 
-const EMPLOYEE_NAMES: Record<string, string> = {
-  e1: "Alex Morgan", e2: "Sarah Chen", e3: "Marcus Reid", e4: "Priya Patel",
-  e5: "Diego Torres", e6: "Aisha Khan", e7: "Tom Walsh", e8: "Elena Rossi",
-  e9: "James Park", e10: "Nora Lindqvist", e11: "Omar Haddad", e12: "Lisa Chang",
+const DEFAULT_COLUMNS = [
+  { id: "col-todo", label: "To Do", color: "secondary" },
+  { id: "col-progress", label: "In Progress", color: "primary" },
+  { id: "col-review", label: "In Review", color: "warning" },
+  { id: "col-done", label: "Done", color: "success" },
+];
+
+const COLUMN_STATUS: Record<string, Task["status"]> = {
+  "col-todo": "TODO", "col-progress": "IN_PROGRESS", "col-review": "IN_REVIEW", "col-done": "COMPLETED",
 };
+
+// Employee lookup map { id: { name, avatarUrl } }
+type EmpMap = Record<string, { name: string; avatarUrl?: string }>;
+
+function empName(map: EmpMap, id: string) { return map[id]?.name ?? id; }
 
 type ViewMode = "board" | "list" | "calendar" | "workload" | "team";
+
+/** Recursively find a task by id within top-level tasks + their subtasks. */
+function findTask(tasks: Task[], id: string): Task | null {
+  for (const t of tasks) {
+    if (t.id === id) return t;
+    if (t.subtasks) { const found = findTask(t.subtasks, id); if (found) return found; }
+  }
+  return null;
+}
 
 // ─── Main Module ───
 
@@ -66,13 +92,25 @@ export function ProjectsModule() {
   const { items: tasks } = useTasks();
   const { items: employees } = useEmployees();
 
+  const empMap = React.useMemo<EmpMap>(() => {
+    const m: EmpMap = {};
+    (employees as Employee[]).forEach((e: any) => {
+      const name = `${e.firstName ?? ""} ${e.lastName ?? ""}`.trim() || e.name || e.email || e.id;
+      m[e.id] = { name, avatarUrl: e.avatarUrl };
+    });
+    return m;
+  }, [employees]);
+
   const [selectedSpaceId, setSelectedSpaceId] = React.useState<string | null>(null);
   const [selectedProjectId, setSelectedProjectId] = React.useState<string | null>(null);
   const [view, setView] = React.useState<ViewMode>("board");
   const [search, setSearch] = React.useState("");
-  const [selectedTask, setSelectedTask] = React.useState<Task | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = React.useState<string | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false);
   const [createTaskOpen, setCreateTaskOpen] = React.useState(false);
+  const [createSpaceOpen, setCreateSpaceOpen] = React.useState(false);
+  const [createProjectSpaceId, setCreateProjectSpaceId] = React.useState<string | null>(null);
+  const [editProjectOpen, setEditProjectOpen] = React.useState(false);
 
   // Auto-select first space and project
   React.useEffect(() => {
@@ -81,7 +119,7 @@ export function ProjectsModule() {
 
   React.useEffect(() => {
     if (!selectedProjectId && projects.length > 0) {
-      const firstInSpace = projects.find((p) => p.spaceId === selectedSpaceId);
+      const firstInSpace = projects.find((p) => p.spaceId === selectedSpaceId) ?? projects[0];
       if (firstInSpace) setSelectedProjectId(firstInSpace.id);
     }
   }, [projects, selectedSpaceId, selectedProjectId]);
@@ -91,6 +129,9 @@ export function ProjectsModule() {
   const filteredTasks = search
     ? projectTasks.filter((t) => t.title.toLowerCase().includes(search.toLowerCase()))
     : projectTasks;
+
+  // Keep the open task detail synced with fresh data after mutations.
+  const selectedTask = selectedTaskId ? findTask(tasks, selectedTaskId) : null;
 
   const taskStats = {
     total: projectTasks.length,
@@ -102,35 +143,34 @@ export function ProjectsModule() {
 
   return (
     <div className="flex h-full w-full overflow-hidden">
-      {/* ─── Mobile sidebar overlay ─── */}
+      {/* Mobile sidebar overlay */}
       {mobileSidebarOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-black/40" onClick={() => setMobileSidebarOpen(false)} />
           <div className="absolute left-0 top-0 h-full w-64 animate-slide-in">
             <SpaceSidebar
-              spaces={spaces}
-              projects={projects}
-              selectedSpaceId={selectedSpaceId}
-              selectedProjectId={selectedProjectId}
+              spaces={spaces} projects={projects}
+              selectedSpaceId={selectedSpaceId} selectedProjectId={selectedProjectId}
               onSelectSpace={(id) => { setSelectedSpaceId(id); setMobileSidebarOpen(false); }}
               onSelectProject={(id) => { setSelectedProjectId(id); setMobileSidebarOpen(false); }}
+              onCreateSpace={() => setCreateSpaceOpen(true)}
+              onCreateProject={(sid) => setCreateProjectSpaceId(sid)}
               mobile
             />
           </div>
         </div>
       )}
 
-      {/* ─── Desktop Space Sidebar ─── */}
+      {/* Desktop Space Sidebar */}
       <SpaceSidebar
-        spaces={spaces}
-        projects={projects}
-        selectedSpaceId={selectedSpaceId}
-        selectedProjectId={selectedProjectId}
-        onSelectSpace={setSelectedSpaceId}
-        onSelectProject={setSelectedProjectId}
+        spaces={spaces} projects={projects}
+        selectedSpaceId={selectedSpaceId} selectedProjectId={selectedProjectId}
+        onSelectSpace={setSelectedSpaceId} onSelectProject={setSelectedProjectId}
+        onCreateSpace={() => setCreateSpaceOpen(true)}
+        onCreateProject={(sid) => setCreateProjectSpaceId(sid)}
       />
 
-      {/* ─── Main Content ─── */}
+      {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {currentProject ? (
           <ProjectView
@@ -142,36 +182,67 @@ export function ProjectsModule() {
             search={search}
             onSearch={setSearch}
             taskStats={taskStats}
-            onSelectTask={setSelectedTask}
+            onSelectTask={(t) => setSelectedTaskId(t.id)}
             spaces={spaces}
-            employees={employees}
+            empMap={empMap}
+            employees={employees as Employee[]}
             onCreateTask={() => setCreateTaskOpen(true)}
+            onEditProject={() => setEditProjectOpen(true)}
             onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
           />
         ) : (
           <div className="flex flex-1 items-center justify-center">
             <div className="text-center">
               <FolderKanban className="mx-auto h-12 w-12 text-muted-foreground/40" />
-              <p className="mt-3 text-sm font-medium text-foreground">Select a project</p>
-              <p className="text-[13px] text-muted-foreground">Choose a project from the sidebar to get started</p>
+              <p className="mt-3 text-sm font-medium text-foreground">
+                {projects.length === 0 ? "No projects yet" : "Select a project"}
+              </p>
+              <p className="text-[13px] text-muted-foreground">
+                {projects.length === 0 ? "Create a space, then a project to get started" : "Choose a project from the sidebar"}
+              </p>
+              {spaces.length === 0 && (
+                <Button size="sm" className="mt-3 gap-1.5" onClick={() => setCreateSpaceOpen(true)}>
+                  <Plus className="h-4 w-4" /> New space
+                </Button>
+              )}
             </div>
           </div>
         )}
       </div>
 
-      {/* ─── Task Detail Slide-over ─── */}
+      {/* Task Detail Slide-over */}
       {selectedTask && (
-        <TaskDetail task={selectedTask} onClose={() => setSelectedTask(null)} />
+        <TaskDetail task={selectedTask} empMap={empMap} employees={employees as Employee[]} onClose={() => setSelectedTaskId(null)} />
       )}
 
-      {/* ─── Create Task Sheet ─── */}
+      {/* Create Task Sheet */}
       {createTaskOpen && currentProject && (
         <CreateTaskSheet
-          projectId={currentProject.id}
-          projectName={currentProject.name}
-          employees={employees}
+          project={currentProject}
+          employees={employees as Employee[]}
           onClose={() => setCreateTaskOpen(false)}
         />
+      )}
+
+      {/* Create Space Sheet */}
+      {createSpaceOpen && (
+        <CreateSpaceSheet onClose={() => setCreateSpaceOpen(false)} onCreated={(id) => setSelectedSpaceId(id)} />
+      )}
+
+      {/* Create Project Sheet */}
+      {createProjectSpaceId !== null && (
+        <CreateProjectSheet
+          spaceId={createProjectSpaceId}
+          spaces={spaces}
+          employees={employees as Employee[]}
+          onClose={() => setCreateProjectSpaceId(null)}
+          onCreated={(id) => setSelectedProjectId(id)}
+        />
+      )}
+
+      {/* Edit Project Sheet */}
+      {editProjectOpen && currentProject && (
+        <EditProjectSheet project={currentProject} spaces={spaces} onClose={() => setEditProjectOpen(false)} />
       )}
     </div>
   );
@@ -180,7 +251,7 @@ export function ProjectsModule() {
 /* ─── Space Sidebar ─── */
 
 function SpaceSidebar({
-  spaces, projects, selectedSpaceId, selectedProjectId, onSelectSpace, onSelectProject, mobile,
+  spaces, projects, selectedSpaceId, selectedProjectId, onSelectSpace, onSelectProject, onCreateSpace, onCreateProject, mobile,
 }: {
   spaces: Space[];
   projects: Project[];
@@ -188,6 +259,8 @@ function SpaceSidebar({
   selectedProjectId: string | null;
   onSelectSpace: (id: string) => void;
   onSelectProject: (id: string) => void;
+  onCreateSpace: () => void;
+  onCreateProject: (spaceId: string) => void;
   mobile?: boolean;
 }) {
   return (
@@ -198,12 +271,17 @@ function SpaceSidebar({
       <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4">
         <FolderKanban className="h-4 w-4 text-primary" />
         <span className="text-sm font-semibold">Projects</span>
-        <Button variant="ghost" size="icon-sm" className="ml-auto" onClick={() => toast.success("Create space — opening form")}>
+        <Button variant="ghost" size="icon-sm" className="ml-auto" onClick={onCreateSpace} title="New space">
           <Plus className="h-4 w-4" />
         </Button>
       </div>
 
       <div className="flex-1 overflow-y-auto scrollbar-thin p-2">
+        {spaces.length === 0 && (
+          <button onClick={onCreateSpace} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-muted-foreground hover:bg-muted/50">
+            <Plus className="h-4 w-4" /> Create your first space
+          </button>
+        )}
         {spaces.map((space) => {
           const spaceProjects = projects.filter((p) => p.spaceId === space.id);
           const isActive = selectedSpaceId === space.id;
@@ -214,7 +292,7 @@ function SpaceSidebar({
                 onClick={() => onSelectSpace(space.id)}
                 className={cn("flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors", isActive ? "bg-muted" : "hover:bg-muted/50")}
               >
-                <div className={cn("flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br text-white", SPACE_COLORS[space.color ?? "blue"])}>
+                <div className={cn("flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br text-white", SPACE_COLORS[space.color ?? "blue"] ?? SPACE_COLORS.blue)}>
                   <Icon className="h-3.5 w-3.5" />
                 </div>
                 <span className="flex-1 truncate text-[13px] font-medium text-foreground">{space.name}</span>
@@ -236,7 +314,7 @@ function SpaceSidebar({
                       </button>
                     );
                   })}
-                  <button onClick={() => toast.success("Create project — opening form")} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] text-muted-foreground/60 transition-colors hover:bg-muted/50">
+                  <button onClick={() => onCreateProject(space.id)} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] text-muted-foreground/60 transition-colors hover:bg-muted/50">
                     <Plus className="h-3.5 w-3.5" /> New project
                   </button>
                 </div>
@@ -252,7 +330,7 @@ function SpaceSidebar({
 /* ─── Project View ─── */
 
 function ProjectView({
-  project, tasks, allTasks, view, onViewChange, search, onSearch, taskStats, onSelectTask, spaces, employees, onCreateTask, onOpenMobileSidebar,
+  project, tasks, allTasks, view, onViewChange, search, onSearch, taskStats, onSelectTask, spaces, empMap, employees, onCreateTask, onEditProject, onOpenMobileSidebar,
 }: {
   project: Project;
   tasks: Task[];
@@ -264,8 +342,10 @@ function ProjectView({
   taskStats: { total: number; todo: number; inProgress: number; inReview: number; done: number };
   onSelectTask: (t: Task) => void;
   spaces: Space[];
-  employees: User[];
+  empMap: EmpMap;
+  employees: Employee[];
   onCreateTask: () => void;
+  onEditProject: () => void;
   onOpenMobileSidebar: () => void;
 }) {
   const space = spaces.find((s) => s.id === project.spaceId);
@@ -285,11 +365,7 @@ function ProjectView({
       <div className="shrink-0 border-b border-border bg-card px-4 py-3 lg:px-6">
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 flex-1 items-start gap-2">
-            {/* Mobile menu button — inline beside breadcrumb */}
-            <button
-              onClick={() => onOpenMobileSidebar()}
-              className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card transition-colors hover:bg-muted lg:hidden"
-            >
+            <button onClick={onOpenMobileSidebar} className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card transition-colors hover:bg-muted lg:hidden">
               <Menu className="h-4 w-4" />
             </button>
             <div className="min-w-0 flex-1">
@@ -299,11 +375,11 @@ function ProjectView({
                 <span className="truncate font-medium text-foreground">{project.name}</span>
               </div>
               <h1 className="mt-0.5 text-lg font-semibold tracking-tight lg:text-xl">{project.name}</h1>
-              <p className="mt-0.5 hidden text-[13px] text-muted-foreground sm:block">{project.description}</p>
+              {project.description && <p className="mt-0.5 hidden text-[13px] text-muted-foreground sm:block">{project.description}</p>}
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" className="hidden sm:inline-flex" onClick={() => toast.success("Project settings — opening")}>
+            <Button variant="outline" size="sm" className="hidden sm:inline-flex" onClick={onEditProject} title="Project settings">
               <Settings2 className="h-4 w-4" />
             </Button>
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={onCreateTask}>
@@ -353,19 +429,15 @@ function ProjectView({
             className="h-8 w-full rounded-lg border border-border bg-card pl-8 pr-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
-
-        <Button variant="ghost" size="icon-sm" onClick={() => toast.success("Filters — opening panel")}>
-          <Filter className="h-4 w-4 text-muted-foreground" />
-        </Button>
       </div>
 
       {/* View Content */}
       <div className="min-h-0 flex-1 overflow-hidden">
-        {view === "board" && <BoardView tasks={tasks} project={project} onSelectTask={onSelectTask} />}
-        {view === "list" && <ListView tasks={tasks} onSelectTask={onSelectTask} />}
+        {view === "board" && <BoardView tasks={tasks} project={project} empMap={empMap} onSelectTask={onSelectTask} onCreateTask={onCreateTask} />}
+        {view === "list" && <ListView tasks={tasks} empMap={empMap} onSelectTask={onSelectTask} />}
         {view === "calendar" && <CalendarView tasks={tasks} onSelectTask={onSelectTask} />}
-        {view === "workload" && <WorkloadView tasks={allTasks} />}
-        {view === "team" && <TeamView project={project} tasks={allTasks} employees={employees} />}
+        {view === "workload" && <WorkloadView tasks={allTasks} empMap={empMap} />}
+        {view === "team" && <TeamView project={project} tasks={allTasks} employees={employees} empMap={empMap} />}
       </div>
     </div>
   );
@@ -373,13 +445,9 @@ function ProjectView({
 
 /* ─── Board View (Kanban with drag & drop) ─── */
 
-function BoardView({ tasks, project, onSelectTask }: { tasks: Task[]; project: Project; onSelectTask: (t: Task) => void }) {
-  const columns = (project.kanbanColumns ?? [
-    { id: "col-todo", label: "To Do", color: "secondary" },
-    { id: "col-progress", label: "In Progress", color: "primary" },
-    { id: "col-review", label: "In Review", color: "warning" },
-    { id: "col-done", label: "Done", color: "success" },
-  ]) as { id: string; label: string; color: string }[];
+function BoardView({ tasks, project, empMap, onSelectTask, onCreateTask }: { tasks: Task[]; project: Project; empMap: EmpMap; onSelectTask: (t: Task) => void; onCreateTask: () => void }) {
+  const columns = ((project.kanbanColumns as any[]) ?? DEFAULT_COLUMNS) as { id: string; label: string; color: string }[];
+  const { mutate: updateTask } = useUpdateTask();
 
   const [activeId, setActiveId] = React.useState<string | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
@@ -394,14 +462,15 @@ function BoardView({ tasks, project, onSelectTask }: { tasks: Task[]; project: P
     if (!over) return;
     const taskId = active.id as string;
     const targetCol = over.id as string;
-    setLocalTasks((prev) => prev.map((t) => {
-      if (t.id === taskId) {
-        const statusMap: Record<string, Task["status"]> = { "col-todo": "TODO", "col-progress": "IN_PROGRESS", "col-review": "IN_REVIEW", "col-done": "COMPLETED" };
-        return { ...t, columnId: targetCol, status: statusMap[targetCol] ?? t.status };
-      }
-      return t;
-    }));
-    toast.success("Task moved");
+    const task = localTasks.find((t) => t.id === taskId);
+    if (!task || task.columnId === targetCol) return;
+    const newStatus = COLUMN_STATUS[targetCol] ?? task.status;
+    // optimistic
+    setLocalTasks((prev) => prev.map((t) => t.id === taskId ? { ...t, columnId: targetCol, status: newStatus } : t));
+    updateTask(
+      { id: taskId, patch: { columnId: targetCol, status: newStatus } },
+      { onSuccess: () => toast.success("Task moved"), onError: () => toast.error("Failed to move task") },
+    );
   };
 
   const activeTask = activeId ? localTasks.find((t) => t.id === activeId) : null;
@@ -410,18 +479,18 @@ function BoardView({ tasks, project, onSelectTask }: { tasks: Task[]; project: P
     <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
       <div className="flex h-full gap-3 overflow-x-auto scrollbar-thin p-3 lg:gap-4 lg:p-4">
         {columns.map((col) => {
-          const colTasks = localTasks.filter((t) => t.columnId === col.id);
-          return <KanbanColumn key={col.id} column={col} tasks={colTasks} onSelectTask={onSelectTask} />;
+          const colTasks = localTasks.filter((t) => (t.columnId ?? "col-todo") === col.id);
+          return <KanbanColumn key={col.id} column={col} tasks={colTasks} empMap={empMap} onSelectTask={onSelectTask} onAddTask={onCreateTask} />;
         })}
       </div>
       <DragOverlay>
-        {activeTask && <TaskCard task={activeTask} onClick={() => {}} isDragging />}
+        {activeTask && <TaskCard task={activeTask} empMap={empMap} onClick={() => {}} isDragging />}
       </DragOverlay>
     </DndContext>
   );
 }
 
-function KanbanColumn({ column, tasks, onSelectTask }: { column: { id: string; label: string; color: string }; tasks: Task[]; onSelectTask: (t: Task) => void }) {
+function KanbanColumn({ column, tasks, empMap, onSelectTask, onAddTask }: { column: { id: string; label: string; color: string }; tasks: Task[]; empMap: EmpMap; onSelectTask: (t: Task) => void; onAddTask: () => void }) {
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
   const dotColor = column.color === "primary" ? "var(--primary)" : column.color === "success" ? "var(--success)" : column.color === "warning" ? "var(--warning)" : "var(--muted-foreground)";
   return (
@@ -432,13 +501,13 @@ function KanbanColumn({ column, tasks, onSelectTask }: { column: { id: string; l
           <span className="text-[13px] font-semibold text-foreground">{column.label}</span>
           <span className="text-[12px] text-muted-foreground">{tasks.length}</span>
         </div>
-        <Button variant="ghost" size="icon-sm" onClick={() => toast.success("Add task to column")}>
+        <Button variant="ghost" size="icon-sm" onClick={onAddTask}>
           <Plus className="h-3.5 w-3.5" />
         </Button>
       </div>
       <div ref={setNodeRef} className={cn("flex-1 space-y-2 rounded-xl border border-border p-2 transition-colors", isOver && "border-primary/40 bg-primary/5")}>
         <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-          {tasks.map((task) => <SortableTaskCard key={task.id} task={task} onClick={() => onSelectTask(task)} />)}
+          {tasks.map((task) => <SortableTaskCard key={task.id} task={task} empMap={empMap} onClick={() => onSelectTask(task)} />)}
         </SortableContext>
         {tasks.length === 0 && <div className="flex items-center justify-center py-8 text-[12px] text-muted-foreground/50">Drop tasks here</div>}
       </div>
@@ -446,7 +515,7 @@ function KanbanColumn({ column, tasks, onSelectTask }: { column: { id: string; l
   );
 }
 
-function SortableTaskCard({ task, onClick }: { task: Task; onClick: () => void }) {
+function SortableTaskCard({ task, empMap, onClick }: { task: Task; empMap: EmpMap; onClick: () => void }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: task.id });
   const style = transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined;
   const [dragMoved, setDragMoved] = React.useState(false);
@@ -462,14 +531,14 @@ function SortableTaskCard({ task, onClick }: { task: Task; onClick: () => void }
       onPointerMove={() => setDragMoved(true)}
       onPointerUp={() => { if (!dragMoved) onClick(); }}
     >
-      <TaskCard task={task} onClick={() => { if (!dragMoved) onClick(); }} />
+      <TaskCard task={task} empMap={empMap} onClick={() => { if (!dragMoved) onClick(); }} />
     </div>
   );
 }
 
-function TaskCard({ task, onClick, isDragging }: { task: Task; onClick: () => void; isDragging?: boolean }) {
+function TaskCard({ task, empMap, onClick, isDragging }: { task: Task; empMap: EmpMap; onClick: () => void; isDragging?: boolean }) {
   const prio = PRIORITY_CONFIG[task.priority] ?? PRIORITY_CONFIG.MEDIUM;
-  const assignees = (task.assigneeIds ?? []).map((id) => ({ name: EMPLOYEE_NAMES[id] ?? id }));
+  const assignees = (task.assigneeIds ?? []).map((id) => ({ name: empName(empMap, id), src: empMap[id]?.avatarUrl }));
   const subtaskCount = task.subtasks?.length ?? 0;
 
   return (
@@ -500,7 +569,7 @@ function TaskCard({ task, onClick, isDragging }: { task: Task; onClick: () => vo
 
 /* ─── List View ─── */
 
-function ListView({ tasks, onSelectTask }: { tasks: Task[]; onSelectTask: (t: Task) => void }) {
+function ListView({ tasks, empMap, onSelectTask }: { tasks: Task[]; empMap: EmpMap; onSelectTask: (t: Task) => void }) {
   return (
     <div className="h-full overflow-auto scrollbar-thin">
       <table className="w-full text-sm">
@@ -531,12 +600,15 @@ function ListView({ tasks, onSelectTask }: { tasks: Task[]; onSelectTask: (t: Ta
                 </td>
                 <td className="hidden px-3 py-2.5 sm:table-cell"><span className={cn("inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium", status.color)}>{status.label}</span></td>
                 <td className="hidden px-3 py-2.5 md:table-cell"><span className={cn("inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] font-medium", prio.color)}>{prio.label}</span></td>
-                <td className="hidden px-3 py-2.5 lg:table-cell">{task.assigneeIds && task.assigneeIds.length > 0 ? <AvatarGroup names={task.assigneeIds.map((id) => ({ name: EMPLOYEE_NAMES[id] ?? id }))} max={2} size="xs" /> : <span className="text-[12px] text-muted-foreground">—</span>}</td>
+                <td className="hidden px-3 py-2.5 lg:table-cell">{task.assigneeIds && task.assigneeIds.length > 0 ? <AvatarGroup names={task.assigneeIds.map((id) => ({ name: empName(empMap, id), src: empMap[id]?.avatarUrl }))} max={2} size="xs" /> : <span className="text-[12px] text-muted-foreground">—</span>}</td>
                 <td className="px-3 py-2.5">{task.dueDate ? <span className="text-[12px] tabular-nums text-muted-foreground">{new Date(task.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span> : <span className="text-[12px] text-muted-foreground">—</span>}</td>
                 <td className="hidden px-3 py-2.5 text-right sm:table-cell">{task.storyPoints != null ? <span className="text-[12px] font-medium tabular-nums text-muted-foreground">{task.storyPoints}</span> : <span className="text-[12px] text-muted-foreground">—</span>}</td>
               </tr>
             );
           })}
+          {tasks.length === 0 && (
+            <tr><td colSpan={6} className="py-12 text-center text-[13px] text-muted-foreground">No tasks yet — create one to get started.</td></tr>
+          )}
         </tbody>
       </table>
     </div>
@@ -546,7 +618,7 @@ function ListView({ tasks, onSelectTask }: { tasks: Task[]; onSelectTask: (t: Ta
 /* ─── Calendar View ─── */
 
 function CalendarView({ tasks, onSelectTask }: { tasks: Task[]; onSelectTask: (t: Task) => void }) {
-  const [currentMonth, setCurrentMonth] = React.useState(new Date(2025, 3, 1));
+  const [currentMonth, setCurrentMonth] = React.useState(() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), 1); });
 
   const year = currentMonth.getFullYear();
   const month = currentMonth.getMonth();
@@ -571,7 +643,7 @@ function CalendarView({ tasks, onSelectTask }: { tasks: Task[]; onSelectTask: (t
         <h3 className="text-[15px] font-semibold">{currentMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</h3>
         <div className="flex items-center gap-1">
           <Button variant="outline" size="icon-sm" onClick={() => setCurrentMonth(new Date(year, month - 1, 1))}><ChevronDown className="h-4 w-4 rotate-90" /></Button>
-          <Button variant="outline" size="sm" onClick={() => setCurrentMonth(new Date(2025, 3, 1))}>Today</Button>
+          <Button variant="outline" size="sm" onClick={() => { const n = new Date(); setCurrentMonth(new Date(n.getFullYear(), n.getMonth(), 1)); }}>Today</Button>
           <Button variant="outline" size="icon-sm" onClick={() => setCurrentMonth(new Date(year, month + 1, 1))}><ChevronDown className="h-4 w-4 -rotate-90" /></Button>
         </div>
       </div>
@@ -605,18 +677,18 @@ function CalendarView({ tasks, onSelectTask }: { tasks: Task[]; onSelectTask: (t
 
 /* ─── Workload View ─── */
 
-function WorkloadView({ tasks }: { tasks: Task[] }) {
+function WorkloadView({ tasks, empMap }: { tasks: Task[]; empMap: EmpMap }) {
   const workload = React.useMemo(() => {
     const map = new Map<string, { name: string; total: number; estimate: number; spent: number; tasks: Task[] }>();
     tasks.forEach((t) => {
       (t.assigneeIds ?? []).forEach((id) => {
-        if (!map.has(id)) map.set(id, { name: EMPLOYEE_NAMES[id] ?? id, total: 0, estimate: 0, spent: 0, tasks: [] });
+        if (!map.has(id)) map.set(id, { name: empName(empMap, id), total: 0, estimate: 0, spent: 0, tasks: [] });
         const w = map.get(id)!;
         w.total++; w.estimate += t.timeEstimate ?? 0; w.spent += t.timeSpent ?? 0; w.tasks.push(t);
       });
     });
     return Array.from(map.values()).sort((a, b) => b.total - a.total);
-  }, [tasks]);
+  }, [tasks, empMap]);
 
   const maxEstimate = Math.max(...workload.map((w) => w.estimate), 1);
 
@@ -653,49 +725,52 @@ function WorkloadView({ tasks }: { tasks: Task[] }) {
 
 /* ─── Team View ─── */
 
-function TeamView({ project, tasks, employees }: { project: Project; tasks: Task[]; employees: User[] }) {
-  // Get team members from project + task assignees
-  const memberIds = new Set<string>();
-  (project.members ?? []).forEach((m) => { const eid = Object.entries(EMPLOYEE_NAMES).find(([, name]) => name === m)?.[0]; if (eid) memberIds.add(eid); });
-  tasks.forEach((t) => (t.assigneeIds ?? []).forEach((id) => memberIds.add(id)));
-  // Always include project creator
-  if (project.createdById) memberIds.add(project.createdById);
+function TeamView({ project, tasks, employees, empMap }: { project: Project; tasks: Task[]; employees: Employee[]; empMap: EmpMap }) {
+  const [inviteOpen, setInviteOpen] = React.useState(false);
+  const { mutate: removeMember } = useRemoveProjectMember();
 
-  const members = Array.from(memberIds).map((id) => {
-    const userTasks = tasks.filter((t) => (t.assigneeIds ?? []).includes(id));
+  const projMembers = (project.members as any[]) ?? [];
+
+  const members = projMembers.map((m) => {
+    const userTasks = tasks.filter((t) => (t.assigneeIds ?? []).includes(m.employeeId));
     return {
-      id,
-      name: EMPLOYEE_NAMES[id] ?? id,
-      role: employees.find((e) => e.id === id)?.role ?? "Team Member",
-      avatar: employees.find((e) => e.id === id)?.avatarUrl,
+      employeeId: m.employeeId,
+      name: m.name ?? empName(empMap, m.employeeId),
+      role: m.jobTitle ?? m.roleInProject ?? "Team Member",
+      avatar: m.avatarUrl ?? empMap[m.employeeId]?.avatarUrl,
+      isOwner: m.roleInProject === "owner",
       taskCount: userTasks.length,
       completedTasks: userTasks.filter((t) => t.status === "COMPLETED").length,
-      activeTasks: userTasks.filter((t) => t.status === "IN_PROGRESS" || t.status === "TODO").length,
       totalSP: userTasks.reduce((sum, t) => sum + (t.storyPoints ?? 0), 0),
       totalSpent: userTasks.reduce((sum, t) => sum + (t.timeSpent ?? 0), 0),
     };
-  }).filter((m) => m.name !== m.id);
+  });
 
   return (
     <div className="h-full overflow-y-auto scrollbar-thin p-3 lg:p-4">
       <div className="mb-4 flex items-center justify-between">
         <h3 className="text-[15px] font-semibold">Team Members ({members.length})</h3>
-        <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success("Invite team member — opening form")}>
+        <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setInviteOpen(true)}>
           <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Invite</span>
         </Button>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {members.map((m) => (
-          <div key={m.id} className="rounded-xl border border-border bg-card p-4">
+          <div key={m.employeeId} className="rounded-xl border border-border bg-card p-4">
             <div className="flex items-center gap-3">
               <Avatar name={m.name} size="md" src={m.avatar} status="online" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[14px] font-semibold text-foreground">{m.name}</p>
+                <div className="flex items-center gap-1.5">
+                  <p className="truncate text-[14px] font-semibold text-foreground">{m.name}</p>
+                  {m.isOwner && <Badge variant="secondary" size="sm">Owner</Badge>}
+                </div>
                 <p className="truncate text-[12px] text-muted-foreground">{m.role}</p>
               </div>
-              <Button variant="ghost" size="icon-sm" onClick={() => toast(`Options for ${m.name}`)}>
-                <ChevronDown className="h-4 w-4" />
-              </Button>
+              {!m.isOwner && (
+                <Button variant="ghost" size="icon-sm" onClick={() => removeMember({ projectId: project.id, employeeId: m.employeeId }, { onSuccess: () => toast.success(`Removed ${m.name}`) })} title="Remove from project">
+                  <X className="h-4 w-4 text-muted-foreground" />
+                </Button>
+              )}
             </div>
             <div className="mt-3 grid grid-cols-3 gap-2 text-center">
               <div className="rounded-lg bg-muted/50 p-2">
@@ -725,52 +800,68 @@ function TeamView({ project, tasks, employees }: { project: Project; tasks: Task
           </div>
         ))}
       </div>
-      {members.length === 0 && <div className="py-12 text-center text-[13px] text-muted-foreground">No team members assigned to this project yet.</div>}
+      {members.length === 0 && <div className="py-12 text-center text-[13px] text-muted-foreground">No team members yet. Invite someone to collaborate.</div>}
+
+      {inviteOpen && (
+        <InviteMemberSheet
+          project={project}
+          employees={employees}
+          existingIds={projMembers.map((m) => m.employeeId)}
+          onClose={() => setInviteOpen(false)}
+        />
+      )}
     </div>
   );
 }
 
 /* ─── Task Detail Slide-over ─── */
 
-function TaskDetail({ task, onClose, isSubtask: isSub }: { task: Task; onClose: () => void; isSubtask?: boolean }) {
+function TaskDetail({ task, empMap, employees, onClose, isSubtask: isSub }: { task: Task; empMap: EmpMap; employees: Employee[]; onClose: () => void; isSubtask?: boolean }) {
   const prio = PRIORITY_CONFIG[task.priority] ?? PRIORITY_CONFIG.MEDIUM;
   const status = STATUS_CONFIG[task.status] ?? STATUS_CONFIG.TODO;
-  const [subtasks, setSubtasks] = React.useState<Task["subtasks"]>(task.subtasks ?? []);
+  const subtasks = task.subtasks ?? [];
+  const comments = task.comments ?? [];
+
   const [newSubtaskTitle, setNewSubtaskTitle] = React.useState("");
   const [comment, setComment] = React.useState("");
-  const [comments, setComments] = React.useState<{ user: string; text: string; time: string }[]>(
-    task.comments?.map((c) => ({ user: EMPLOYEE_NAMES[c.userId] ?? "User", text: c.content, time: "earlier" })) ?? []
-  );
-  const [openSubtask, setOpenSubtask] = React.useState<Task | null>(null);
+  const [openSubtaskId, setOpenSubtaskId] = React.useState<string | null>(null);
+  const [assignOpen, setAssignOpen] = React.useState(false);
+
+  const { mutate: createTask } = useCreateTask();
+  const { mutate: updateTask } = useUpdateTask();
+  const { mutate: deleteTask } = useDeleteTask();
+  const { mutate: addComment } = useAddComment();
+  const { mutate: deleteComment } = useDeleteComment();
+
+  const openSubtask = openSubtaskId ? subtasks.find((s) => s.id === openSubtaskId) ?? null : null;
 
   const addSubtask = () => {
     if (!newSubtaskTitle.trim()) return;
-    const newSub: Task = {
-      id: `sub-${Date.now()}`, projectId: task.projectId, title: newSubtaskTitle,
-      status: "TODO", priority: "LOW", columnId: task.columnId, createdById: "e1",
-      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), deletedAt: null,
-      taskNumber: `${task.taskNumber ?? "TASK"}.${subtasks.length + 1}`,
-      description: "", assigneeIds: [], tags: [],
-    } as Task;
-    setSubtasks((s) => [...s, newSub]);
+    createTask(
+      { projectId: task.projectId, parentTaskId: task.id, title: newSubtaskTitle.trim(), status: "TODO", priority: "LOW" },
+      { onSuccess: () => toast.success("Subtask added") },
+    );
     setNewSubtaskTitle("");
-    toast.success("Subtask added");
   };
 
-  const toggleSubtask = (id: string) => {
-    setSubtasks((s) => s.map((st) => st.id === id ? { ...st, isComplete: !st.isComplete, status: !st.isComplete ? "COMPLETED" : "TODO" } : st));
+  const toggleSubtask = (st: Task) => {
+    updateTask({ id: st.id, patch: { isComplete: !st.isComplete } });
   };
 
-  const deleteSubtask = (id: string) => {
-    setSubtasks((s) => s.filter((st) => st.id !== id));
-    toast.success("Subtask removed");
+  const removeSubtask = (id: string) => {
+    deleteTask(id, { onSuccess: () => toast.success("Subtask removed") });
   };
 
-  const addComment = () => {
+  const postComment = () => {
     if (!comment.trim()) return;
-    setComments((c) => [...c, { user: "Alex Morgan", text: comment, time: "just now" }]);
+    addComment({ taskId: task.id, content: comment.trim() }, { onSuccess: () => toast.success("Comment posted") });
     setComment("");
-    toast.success("Comment posted");
+  };
+
+  const toggleAssignee = (empId: string) => {
+    const current = task.assigneeIds ?? [];
+    const next = current.includes(empId) ? current.filter((x) => x !== empId) : [...current, empId];
+    updateTask({ id: task.id, patch: { assigneeIds: next } });
   };
 
   return (
@@ -796,18 +887,18 @@ function TaskDetail({ task, onClose, isSubtask: isSub }: { task: Task; onClose: 
           <div className="mt-6 grid grid-cols-2 gap-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Priority</p>
-              <select value={task.priority} onChange={(e) => { toast.success(`Priority changed to ${e.target.value}`); }} className={cn("mt-1 h-7 rounded-md border-0 px-2 py-0 text-[12px] font-medium", prio.color)}>
+              <select value={task.priority} onChange={(e) => updateTask({ id: task.id, patch: { priority: e.target.value as Task["priority"] } }, { onSuccess: () => toast.success("Priority updated") })} className={cn("mt-1 h-7 rounded-md border-0 px-2 py-0 text-[12px] font-medium", prio.color)}>
                 <option value="URGENT">Urgent</option><option value="HIGH">High</option><option value="MEDIUM">Medium</option><option value="LOW">Low</option>
               </select>
             </div>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Status</p>
-              <select value={task.status} onChange={(e) => { toast.success(`Status changed to ${e.target.value}`); }} className="mt-1 h-7 rounded-md border border-border bg-card px-2 py-0 text-[12px] font-medium">
-                <option value="TODO">To Do</option><option value="IN_PROGRESS">In Progress</option><option value="IN_REVIEW">In Review</option><option value="COMPLETED">Done</option>
+              <select value={task.status} onChange={(e) => updateTask({ id: task.id, patch: { status: e.target.value as Task["status"] } }, { onSuccess: () => toast.success("Status updated") })} className="mt-1 h-7 rounded-md border border-border bg-card px-2 py-0 text-[12px] font-medium">
+                <option value="TODO">To Do</option><option value="IN_PROGRESS">In Progress</option><option value="IN_REVIEW">In Review</option><option value="COMPLETED">Done</option><option value="CANCELLED">Cancelled</option>
               </select>
             </div>
-            <div><p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Story Points</p><p className="mt-1 text-[13px] font-medium">{task.storyPoints ?? "\u2014"}</p></div>
-            <div><p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Due Date</p><p className="mt-1 text-[13px]">{task.dueDate ? new Date(task.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "\u2014"}</p></div>
+            <div><p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Story Points</p><p className="mt-1 text-[13px] font-medium">{task.storyPoints ?? "—"}</p></div>
+            <div><p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Due Date</p><p className="mt-1 text-[13px]">{task.dueDate ? new Date(task.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—"}</p></div>
           </div>
 
           <div className="mt-5">
@@ -815,12 +906,31 @@ function TaskDetail({ task, onClose, isSubtask: isSub }: { task: Task; onClose: 
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {(task.assigneeIds ?? []).map((id) => (
                 <div key={id} className="flex items-center gap-1.5 rounded-lg bg-muted px-2 py-1">
-                  <Avatar name={EMPLOYEE_NAMES[id] ?? id} size="xs" />
-                  <span className="text-[12px] font-medium">{EMPLOYEE_NAMES[id] ?? id}</span>
+                  <Avatar name={empName(empMap, id)} src={empMap[id]?.avatarUrl} size="xs" />
+                  <span className="text-[12px] font-medium">{empName(empMap, id)}</span>
+                  <button onClick={() => toggleAssignee(id)} className="text-muted-foreground hover:text-destructive"><X className="h-3 w-3" /></button>
                 </div>
               ))}
               {(!task.assigneeIds || task.assigneeIds.length === 0) && <span className="text-[12px] text-muted-foreground">Unassigned</span>}
-              <Button variant="ghost" size="icon-sm" onClick={() => toast.success("Assign user \u2014 opening picker")}><Plus className="h-3.5 w-3.5" /></Button>
+              <div className="relative">
+                <Button variant="ghost" size="icon-sm" onClick={() => setAssignOpen((v) => !v)}><Plus className="h-3.5 w-3.5" /></Button>
+                {assignOpen && (
+                  <div className="absolute left-0 top-8 z-50 max-h-64 w-56 overflow-y-auto rounded-lg border border-border bg-card p-1 shadow-premium-lg">
+                    {employees.map((e: any) => {
+                      const active = (task.assigneeIds ?? []).includes(e.id);
+                      const name = empName(empMap, e.id);
+                      return (
+                        <button key={e.id} onClick={() => toggleAssignee(e.id)} className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-muted/60", active && "bg-primary/5")}>
+                          <Avatar name={name} src={e.avatarUrl} size="xs" />
+                          <span className="flex-1 truncate">{name}</span>
+                          {active && <CheckCircle2 className="h-3.5 w-3.5 text-primary" />}
+                        </button>
+                      );
+                    })}
+                    {employees.length === 0 && <p className="px-2 py-3 text-center text-[12px] text-muted-foreground">No employees</p>}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
@@ -841,69 +951,75 @@ function TaskDetail({ task, onClose, isSubtask: isSub }: { task: Task; onClose: 
             </div>
           )}
 
-          <div className="mt-6">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Subtasks ({subtasks.filter((s) => s.isComplete).length}/{subtasks.length})</p>
-            <div className="mt-2 space-y-1.5">
-              {subtasks.map((st) => {
-                const stPrio = PRIORITY_CONFIG[st.priority] ?? PRIORITY_CONFIG.MEDIUM;
-                const stStatus = STATUS_CONFIG[st.status] ?? STATUS_CONFIG.TODO;
-                return (
-                  <div key={st.id} className="group flex items-center gap-2 rounded-lg border border-border p-2 transition-colors hover:border-primary/30 hover:bg-muted/30">
-                    <button onClick={() => toggleSubtask(st.id)} className="shrink-0">{st.isComplete ? <CheckCircle2 className="h-4 w-4 text-success" /> : <Circle className="h-4 w-4 text-muted-foreground" />}</button>
-                    <div className="min-w-0 flex-1 cursor-pointer" onClick={() => setOpenSubtask(st)}>
-                      <div className="flex items-center gap-2">
-                        <span className={cn("text-[13px]", st.isComplete && "line-through text-muted-foreground")}>{st.title}</span>
-                        <span className={cn("shrink-0 rounded px-1 text-[9px] font-medium", stPrio.color)}>{stPrio.label}</span>
+          {!isSub && (
+            <div className="mt-6">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Subtasks ({subtasks.filter((s) => s.isComplete).length}/{subtasks.length})</p>
+              <div className="mt-2 space-y-1.5">
+                {subtasks.map((st) => {
+                  const stPrio = PRIORITY_CONFIG[st.priority] ?? PRIORITY_CONFIG.MEDIUM;
+                  const stStatus = STATUS_CONFIG[st.status] ?? STATUS_CONFIG.TODO;
+                  return (
+                    <div key={st.id} className="group flex items-center gap-2 rounded-lg border border-border p-2 transition-colors hover:border-primary/30 hover:bg-muted/30">
+                      <button onClick={() => toggleSubtask(st)} className="shrink-0">{st.isComplete ? <CheckCircle2 className="h-4 w-4 text-success" /> : <Circle className="h-4 w-4 text-muted-foreground" />}</button>
+                      <div className="min-w-0 flex-1 cursor-pointer" onClick={() => setOpenSubtaskId(st.id)}>
+                        <div className="flex items-center gap-2">
+                          <span className={cn("text-[13px]", st.isComplete && "line-through text-muted-foreground")}>{st.title}</span>
+                          <span className={cn("shrink-0 rounded px-1 text-[9px] font-medium", stPrio.color)}>{stPrio.label}</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                          <span>{stStatus.label}</span>
+                          {st.dueDate && <span>{"·"} {new Date(st.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>}
+                          {st.assigneeIds && st.assigneeIds.length > 0 && <span>{"·"} {empName(empMap, st.assigneeIds[0])}</span>}
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
-                        <span>{stStatus.label}</span>
-                        {st.dueDate && <span>{"\u00b7"} {new Date(st.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>}
-                        {st.assigneeIds && st.assigneeIds.length > 0 && <span>{"\u00b7"} {EMPLOYEE_NAMES[st.assigneeIds[0]] ?? st.assigneeIds[0]}</span>}
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button onClick={() => setOpenSubtaskId(st.id)} className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100"><Pencil className="h-3 w-3" /></button>
+                        <button onClick={() => removeSubtask(st.id)} className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-destructive group-hover:opacity-100"><Trash2 className="h-3 w-3" /></button>
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <button onClick={() => setOpenSubtask(st)} className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100"><Pencil className="h-3 w-3" /></button>
-                      <button onClick={() => deleteSubtask(st.id)} className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-destructive group-hover:opacity-100"><Trash2 className="h-3 w-3" /></button>
-                    </div>
-                  </div>
-                );
-              })}
-              <div className="flex items-center gap-2">
-                <input value={newSubtaskTitle} onChange={(e) => setNewSubtaskTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addSubtask()} placeholder="Add a subtask..." className="h-8 flex-1 rounded-lg border border-border bg-card px-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring" />
-                <Button size="sm" onClick={addSubtask}>Add</Button>
+                  );
+                })}
+                <div className="flex items-center gap-2">
+                  <input value={newSubtaskTitle} onChange={(e) => setNewSubtaskTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addSubtask()} placeholder="Add a subtask..." className="h-8 flex-1 rounded-lg border border-border bg-card px-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring" />
+                  <Button size="sm" onClick={addSubtask}>Add</Button>
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
           <div className="mt-6">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Comments ({comments.length})</p>
             <div className="mt-2 space-y-2">
-              {comments.map((c, i) => (
-                <div key={i} className="flex gap-2.5">
-                  <Avatar name={c.user} size="xs" />
+              {comments.map((c: any) => (
+                <div key={c.id} className="group flex gap-2.5">
+                  <Avatar name={c.authorName ?? empName(empMap, c.userId)} src={c.authorAvatar} size="xs" />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2"><span className="text-[12px] font-medium text-foreground">{c.user}</span><span className="text-[11px] text-muted-foreground">{c.time}</span></div>
-                    <p className="text-[13px] text-muted-foreground">{c.text}</p>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[12px] font-medium text-foreground">{c.authorName ?? empName(empMap, c.userId)}</span>
+                      <span className="text-[11px] text-muted-foreground">{c.createdAt ? new Date(c.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}</span>
+                      <button onClick={() => deleteComment({ taskId: task.id, commentId: c.id }, { onSuccess: () => toast.success("Comment deleted") })} className="ml-auto rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"><Trash2 className="h-3 w-3" /></button>
+                    </div>
+                    <p className="text-[13px] text-muted-foreground">{c.content}</p>
                   </div>
                 </div>
               ))}
               {comments.length === 0 && <div className="rounded-lg border border-dashed border-border p-4 text-center text-[12px] text-muted-foreground">No comments yet</div>}
             </div>
             <div className="mt-3 flex items-center gap-2">
-              <input value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addComment()} placeholder="Write a comment..." className="h-9 flex-1 rounded-lg border border-border bg-card px-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring" />
-              <Button size="sm" onClick={addComment}>Send</Button>
+              <input value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => e.key === "Enter" && postComment()} placeholder="Write a comment..." className="h-9 flex-1 rounded-lg border border-border bg-card px-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring" />
+              <Button size="sm" onClick={postComment}>Send</Button>
             </div>
           </div>
         </div>
 
         <div className="flex items-center justify-between border-t border-border bg-muted/30 px-5 py-3">
-          <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => { toast.success("Task deleted"); onClose(); }}><Trash2 className="h-3.5 w-3.5" /> Delete</Button>
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success("Edit mode \u2014 opening")}><Pencil className="h-3.5 w-3.5" /> Edit Task</Button>
+          <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => deleteTask(task.id, { onSuccess: () => { toast.success("Task deleted"); onClose(); } })}><Trash2 className="h-3.5 w-3.5" /> Delete</Button>
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast("Fields are editable inline above")}><Pencil className="h-3.5 w-3.5" /> Edit</Button>
         </div>
       </aside>
 
       {openSubtask && (
-        <TaskDetail task={openSubtask} onClose={() => setOpenSubtask(null)} isSubtask />
+        <TaskDetail task={openSubtask} empMap={empMap} employees={employees} onClose={() => setOpenSubtaskId(null)} isSubtask />
       )}
     </>
   );
@@ -911,23 +1027,18 @@ function TaskDetail({ task, onClose, isSubtask: isSub }: { task: Task; onClose: 
 
 /* ─── Create Task Sheet ─── */
 
-function CreateTaskSheet({ projectId, projectName, employees, onClose }: { projectId: string; projectName: string; employees: User[]; onClose: () => void }) {
+function CreateTaskSheet({ project, employees, onClose }: { project: Project; employees: Employee[]; onClose: () => void }) {
+  const { mutate: createTask } = useCreateTask();
   const [values, setValues] = React.useState<Record<string, any>>({
-    projectId,
-    status: "TODO",
-    priority: "MEDIUM",
-    columnId: "col-todo",
-    position: 0,
-    storyPoints: 0,
-    timeEstimate: 0,
-    timeSpent: 0,
-    assigneeIds: [],
-    tags: [],
-    createdById: "e1",
-    taskNumber: `${projectName.slice(0, 2).toUpperCase()}-${Math.floor(Math.random() * 100)}`,
-    isComplete: false,
+    projectId: project.id, status: "TODO", priority: "MEDIUM",
+    assigneeIds: [], tags: [], storyPoints: 0, timeEstimate: 0,
   });
   const [loading, setLoading] = React.useState(false);
+
+  const empOptions = (employees as any[]).map((e) => ({
+    label: `${e.firstName ?? ""} ${e.lastName ?? ""}`.trim() || e.name || e.email || e.id,
+    value: e.id,
+  }));
 
   const fields: FieldDef[] = [
     { name: "title", label: "Task title", type: "text", placeholder: "e.g. Implement user authentication", required: true, colSpan: 2 },
@@ -938,7 +1049,7 @@ function CreateTaskSheet({ projectId, projectName, employees, onClose }: { proje
     { name: "priority", label: "Priority", type: "select", options: [
       { label: "Urgent", value: "URGENT" }, { label: "High", value: "HIGH" }, { label: "Medium", value: "MEDIUM" }, { label: "Low", value: "LOW" },
     ], required: true, default: "MEDIUM" },
-    { name: "assigneeIds", label: "Assignees", type: "tags", placeholder: "Add employee ID + Enter", colSpan: 2 },
+    { name: "assigneeIds", label: "Assignees", type: "multiselect", options: empOptions, colSpan: 2 },
     { name: "tags", label: "Tags", type: "tags", placeholder: "Add tag + Enter", colSpan: 2 },
     { name: "storyPoints", label: "Story Points", type: "number", default: 0, min: 0 },
     { name: "timeEstimate", label: "Time Estimate (min)", type: "number", default: 0, min: 0 },
@@ -948,21 +1059,34 @@ function CreateTaskSheet({ projectId, projectName, employees, onClose }: { proje
 
   const handleChange = (name: string, v: any) => setValues((s) => ({ ...s, [name]: v }));
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     if (!values.title?.trim()) { toast.error("Task title is required"); return; }
     setLoading(true);
-    // Simulate API call
-    await new Promise((r) => setTimeout(r, 600));
-    // In a real app, this would call performCrudAction("tasks", "create", ...)
-    toast.success(`Task "${values.title}" created in ${projectName}`);
-    setLoading(false);
-    onClose();
+    createTask(
+      {
+        projectId: project.id,
+        title: values.title.trim(),
+        description: values.description || undefined,
+        status: values.status,
+        priority: values.priority,
+        assigneeIds: values.assigneeIds ?? [],
+        tags: values.tags ?? [],
+        storyPoints: values.storyPoints ? Number(values.storyPoints) : undefined,
+        timeEstimate: values.timeEstimate ? Number(values.timeEstimate) : undefined,
+        dueDate: values.dueDate || undefined,
+        startDate: values.startDate || undefined,
+      },
+      {
+        onSuccess: () => { toast.success(`Task "${values.title}" created`); setLoading(false); onClose(); },
+        onError: () => { toast.error("Failed to create task"); setLoading(false); },
+      },
+    );
   };
 
   return (
     <OrbitaSheet open onOpenChange={(v) => !v && onClose()}>
       <OrbitaSheetContent size="lg" side="right">
-        <OrbitaSheetHeader title="Create Task" description={`Adding to ${projectName}`} icon={<Plus className="h-5 w-5" />} />
+        <OrbitaSheetHeader title="Create Task" description={`Adding to ${project.name}`} icon={<Plus className="h-5 w-5" />} />
         <OrbitaSheetBody>
           <FormBuilder fields={fields} values={values} onChange={handleChange} errors={{}} />
         </OrbitaSheetBody>
@@ -973,6 +1097,233 @@ function CreateTaskSheet({ projectId, projectName, employees, onClose }: { proje
             Create Task
           </Button>
         </OrbitaSheetFooter>
+      </OrbitaSheetContent>
+    </OrbitaSheet>
+  );
+}
+
+/* ─── Create Space Sheet ─── */
+
+function CreateSpaceSheet({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
+  const { create } = useSpaces();
+  const [name, setName] = React.useState("");
+  const [description, setDescription] = React.useState("");
+  const [icon, setIcon] = React.useState("code");
+  const [color, setColor] = React.useState("blue");
+  const [loading, setLoading] = React.useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setLoading(true);
+    try {
+      const created = await create({ name: name.trim(), description: description.trim() || undefined, icon, color } as Partial<Space>);
+      toast.success(`Space "${name}" created`);
+      if (created?.id) onCreated(created.id);
+      onClose();
+    } catch { toast.error("Failed to create space"); }
+    finally { setLoading(false); }
+  };
+
+  return (
+    <OrbitaSheet open onOpenChange={(v) => !v && onClose()}>
+      <OrbitaSheetContent size="default" side="right">
+        <OrbitaSheetHeader title="New Space" description="Group related projects together" icon={<FolderKanban className="h-5 w-5" />} />
+        <OrbitaSheetBody>
+          <form onSubmit={submit} className="space-y-4 p-4">
+            <div className="space-y-1.5">
+              <label className="text-[13px] font-medium text-foreground">Space name *</label>
+              <input value={name} onChange={(e) => setName(e.target.value)} required autoFocus placeholder="e.g. Engineering" className="h-9 w-full rounded-lg border border-border bg-card px-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-[13px] font-medium text-foreground">Description</label>
+              <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder="What is this space for?" className="w-full resize-none rounded-lg border border-border bg-card px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-[13px] font-medium text-foreground">Icon</label>
+                <select value={icon} onChange={(e) => setIcon(e.target.value)} className="h-9 w-full rounded-lg border border-border bg-card px-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring">
+                  {Object.keys(SPACE_ICONS).map((k) => <option key={k} value={k}>{k}</option>)}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-[13px] font-medium text-foreground">Color</label>
+                <select value={color} onChange={(e) => setColor(e.target.value)} className="h-9 w-full rounded-lg border border-border bg-card px-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring">
+                  {Object.keys(SPACE_COLORS).map((k) => <option key={k} value={k}>{k}</option>)}
+                </select>
+              </div>
+            </div>
+            <Button type="submit" className="w-full" disabled={loading || !name.trim()}>{loading ? "Creating…" : "Create space"}</Button>
+          </form>
+        </OrbitaSheetBody>
+      </OrbitaSheetContent>
+    </OrbitaSheet>
+  );
+}
+
+/* ─── Create / Edit Project Sheets ─── */
+
+function CreateProjectSheet({ spaceId, spaces, employees, onClose, onCreated }: { spaceId: string; spaces: Space[]; employees: Employee[]; onClose: () => void; onCreated: (id: string) => void }) {
+  const { create } = useProjects();
+  const [values, setValues] = React.useState<Record<string, any>>({ spaceId, priority: "MEDIUM", status: "ON_TRACK", memberIds: [] });
+  const [loading, setLoading] = React.useState(false);
+
+  const empOptions = (employees as any[]).map((e) => ({
+    label: `${e.firstName ?? ""} ${e.lastName ?? ""}`.trim() || e.name || e.email || e.id,
+    value: e.id,
+  }));
+
+  const fields: FieldDef[] = [
+    { name: "name", label: "Project name", type: "text", required: true, placeholder: "e.g. Mobile App v2", colSpan: 2 },
+    { name: "description", label: "Description", type: "textarea", placeholder: "What is this project about?", colSpan: 2, rows: 2 },
+    { name: "spaceId", label: "Space", type: "select", options: spaces.map((s) => ({ label: s.name, value: s.id })), required: true },
+    { name: "priority", label: "Priority", type: "select", options: [
+      { label: "Urgent", value: "URGENT" }, { label: "High", value: "HIGH" }, { label: "Medium", value: "MEDIUM" }, { label: "Low", value: "LOW" },
+    ], default: "MEDIUM" },
+    { name: "startDate", label: "Start Date", type: "date" },
+    { name: "dueDate", label: "Due Date", type: "date" },
+    { name: "memberIds", label: "Members", type: "multiselect", options: empOptions, colSpan: 2 },
+  ];
+
+  const submit = () => {
+    if (!values.name?.trim()) { toast.error("Project name is required"); return; }
+    setLoading(true);
+    create(
+      {
+        name: values.name.trim(),
+        description: values.description || undefined,
+        spaceId: values.spaceId,
+        priority: values.priority,
+        startDate: values.startDate || undefined,
+        dueDate: values.dueDate || undefined,
+        memberIds: values.memberIds ?? [],
+      } as any,
+    ).then((created: any) => {
+      toast.success(`Project "${values.name}" created`);
+      if (created?.id) onCreated(created.id);
+      onClose();
+    }).catch(() => toast.error("Failed to create project")).finally(() => setLoading(false));
+  };
+
+  return (
+    <OrbitaSheet open onOpenChange={(v) => !v && onClose()}>
+      <OrbitaSheetContent size="lg" side="right">
+        <OrbitaSheetHeader title="Create Project" description="Add a project to your space" icon={<Folder className="h-5 w-5" />} />
+        <OrbitaSheetBody>
+          <FormBuilder fields={fields} values={values} onChange={(n, v) => setValues((s) => ({ ...s, [n]: v }))} errors={{}} />
+        </OrbitaSheetBody>
+        <OrbitaSheetFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={submit} disabled={loading} className="gap-1.5">
+            {loading && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current" />}
+            Create Project
+          </Button>
+        </OrbitaSheetFooter>
+      </OrbitaSheetContent>
+    </OrbitaSheet>
+  );
+}
+
+function EditProjectSheet({ project, spaces, onClose }: { project: Project; spaces: Space[]; onClose: () => void }) {
+  const { update, remove } = useProjects();
+  const [values, setValues] = React.useState<Record<string, any>>({
+    name: project.name,
+    description: project.description ?? "",
+    spaceId: project.spaceId ?? "",
+    priority: project.priority ?? "MEDIUM",
+    dueDate: project.dueDate ?? "",
+  });
+  const [loading, setLoading] = React.useState(false);
+
+  const fields: FieldDef[] = [
+    { name: "name", label: "Project name", type: "text", required: true, colSpan: 2 },
+    { name: "description", label: "Description", type: "textarea", colSpan: 2, rows: 2 },
+    { name: "spaceId", label: "Space", type: "select", options: spaces.map((s) => ({ label: s.name, value: s.id })) },
+    { name: "priority", label: "Priority", type: "select", options: [
+      { label: "Urgent", value: "URGENT" }, { label: "High", value: "HIGH" }, { label: "Medium", value: "MEDIUM" }, { label: "Low", value: "LOW" },
+    ] },
+    { name: "dueDate", label: "Due Date", type: "date" },
+  ];
+
+  const submit = () => {
+    setLoading(true);
+    update(project.id, {
+      name: values.name?.trim(),
+      description: values.description || undefined,
+      spaceId: values.spaceId || undefined,
+      priority: values.priority,
+      dueDate: values.dueDate || undefined,
+    } as any).then(() => { toast.success("Project updated"); onClose(); })
+      .catch(() => toast.error("Failed to update project")).finally(() => setLoading(false));
+  };
+
+  const del = () => {
+    remove(project.id).then(() => { toast.success("Project deleted"); onClose(); })
+      .catch(() => toast.error("Failed to delete project"));
+  };
+
+  return (
+    <OrbitaSheet open onOpenChange={(v) => !v && onClose()}>
+      <OrbitaSheetContent size="lg" side="right">
+        <OrbitaSheetHeader title="Project Settings" description={project.name} icon={<Settings2 className="h-5 w-5" />} />
+        <OrbitaSheetBody>
+          <FormBuilder fields={fields} values={values} onChange={(n, v) => setValues((s) => ({ ...s, [n]: v }))} errors={{}} />
+        </OrbitaSheetBody>
+        <OrbitaSheetFooter>
+          <Button variant="ghost" className="gap-1.5 text-destructive hover:text-destructive" onClick={del}><Trash2 className="h-4 w-4" /> Delete</Button>
+          <div className="flex-1" />
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={submit} disabled={loading}>Save</Button>
+        </OrbitaSheetFooter>
+      </OrbitaSheetContent>
+    </OrbitaSheet>
+  );
+}
+
+/* ─── Invite Member Sheet ─── */
+
+function InviteMemberSheet({ project, employees, existingIds, onClose }: { project: Project; employees: Employee[]; existingIds: string[]; onClose: () => void }) {
+  const { mutate: addMember, isPending } = useAddProjectMember();
+  const [search, setSearch] = React.useState("");
+
+  const available = (employees as any[])
+    .filter((e) => !existingIds.includes(e.id))
+    .filter((e) => {
+      if (!search) return true;
+      const name = `${e.firstName ?? ""} ${e.lastName ?? ""}`.toLowerCase();
+      return name.includes(search.toLowerCase()) || (e.email ?? "").toLowerCase().includes(search.toLowerCase());
+    });
+
+  return (
+    <OrbitaSheet open onOpenChange={(v) => !v && onClose()}>
+      <OrbitaSheetContent size="default" side="right">
+        <OrbitaSheetHeader title="Invite Member" description={`Add someone to ${project.name}`} icon={<Users className="h-5 w-5" />} />
+        <OrbitaSheetBody className="p-0">
+          <div className="border-b border-border p-4">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} autoFocus placeholder="Search by name or email…" className="h-9 w-full rounded-lg border border-border bg-card pl-8 pr-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring" />
+            </div>
+          </div>
+          <div className="overflow-y-auto scrollbar-thin">
+            {available.map((e) => {
+              const name = `${e.firstName ?? ""} ${e.lastName ?? ""}`.trim() || e.name || e.email || e.id;
+              return (
+                <div key={e.id} className="flex items-center gap-3 p-3 hover:bg-muted/40">
+                  <Avatar name={name} src={e.avatarUrl} size="md" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[14px] font-medium text-foreground">{name}</p>
+                    <p className="truncate text-[12px] text-muted-foreground">{e.jobTitle ?? e.email ?? ""}</p>
+                  </div>
+                  <Button size="sm" variant="outline" disabled={isPending} onClick={() => addMember({ projectId: project.id, employeeId: e.id }, { onSuccess: () => toast.success(`${name} added`) })}>
+                    <Plus className="h-3.5 w-3.5" /> Add
+                  </Button>
+                </div>
+              );
+            })}
+            {available.length === 0 && <div className="py-12 text-center text-[13px] text-muted-foreground">No available employees</div>}
+          </div>
+        </OrbitaSheetBody>
       </OrbitaSheetContent>
     </OrbitaSheet>
   );

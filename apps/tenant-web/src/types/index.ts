@@ -30,7 +30,7 @@ export type InterviewType = "SCREENING" | "TECHNICAL" | "SYSTEM_DESIGN" | "CULTU
 export type InterviewStatus = "SCHEDULED" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
 export type InterviewRecommendation = "STRONG_HIRE" | "HIRE" | "NO_HIRE" | "STRONG_NO_HIRE";
 export type ProjectStatus = "PLANNING" | "ACTIVE" | "ON_HOLD" | "COMPLETED" | "CANCELLED";
-export type TaskStatus = "TODO" | "IN_PROGRESS" | "REVIEW" | "COMPLETED" | "CANCELLED";
+export type TaskStatus = "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "COMPLETED" | "CANCELLED";
 export type TaskPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
 export type PayrollStatus = "PENDING" | "PROCESSED" | "PAID";
 export type AnnouncementCategory = "news" | "policy" | "event" | "benefit" | "alert";
@@ -797,6 +797,11 @@ export type TimeEntry = BaseEntity & {
 
 // ─── Wellness ───
 
+/** Legacy — retained for compatibility with generic CRUD services. */
+export type WellnessChallenge = BaseEntity & { [key: string]: any };
+/** Legacy — retained for compatibility with generic CRUD services. */
+export type WellnessGoal = BaseEntity & { [key: string]: any };
+
 export type WellnessProgram = BaseEntity & {
   /** Primary name field from DB */
   name: string;
@@ -843,7 +848,7 @@ export type WellnessStats = {
   topStreakDept?: string | null;
 };
 
-export type LeaderboardEntry = {
+export type WellnessLeaderboardEntry = {
   rank: number;
   employeeId: string;
   name: string;

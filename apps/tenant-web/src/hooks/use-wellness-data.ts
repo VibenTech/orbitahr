@@ -5,7 +5,7 @@ import { apiRequest } from "@/lib/api/client";
 import type {
   WellnessStats,
   WellnessParticipationRow,
-  LeaderboardEntry,
+  WellnessLeaderboardEntry,
 } from "@/types";
 
 const QK = {
@@ -48,12 +48,12 @@ export function useWellnessParticipation(programId?: string) {
 // ── Leaderboard for a single program ─────────────────────────────────────────
 
 export function useWellnessLeaderboard(programId: string | null) {
-  return useQuery<LeaderboardEntry[]>({
+  return useQuery<WellnessLeaderboardEntry[]>({
     queryKey: QK.leaderboard(programId ?? ""),
     enabled: !!programId,
     queryFn: async () => {
-      const res = await apiRequest<LeaderboardEntry[]>(`/api/wellness/${programId}/leaderboard`);
-      return (res.data ?? []) as LeaderboardEntry[];
+      const res = await apiRequest<WellnessLeaderboardEntry[]>(`/api/wellness/${programId}/leaderboard`);
+      return (res.data ?? []) as WellnessLeaderboardEntry[];
     },
   });
 }
