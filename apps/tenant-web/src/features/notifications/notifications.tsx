@@ -1,111 +1,106 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
-  Bell,
-  CheckCheck,
-  Settings2,
-  Mail,
-  AtSign,
-  CheckCircle2,
-  Server,
-  Archive,
-  CalendarDays,
-  Wallet,
-  Users,
-  FileText,
-  Award,
-  AlertTriangle,
-  MessageSquare,
-  Inbox,
+  Bell, CheckCheck, Mail, AtSign, CheckCircle2, Server, Archive,
+  CalendarDays, Wallet, Users, FileText, Award, MessageSquare, Inbox,
+  Wrench, Briefcase, GraduationCap, HeartPulse, Megaphone, ClipboardList,
+  Trash2, ArchiveRestore, type LucideIcon,
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { RowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
+import {
+  useNotificationsList, useNotificationStats,
+  useMarkNotificationRead, useMarkAllRead, useArchiveNotification,
+  useArchiveAllRead, useDeleteNotification,
+  type AppNotification,
+} from "@/hooks/use-notifications-data";
+import { isPushSupported, hasActivePushSubscription, subscribeToPush, unsubscribeFromPush } from "@/lib/push";
 
 /* ----------------------------------------------------------------------------
- * Types & data
+ * Display helpers
  * -------------------------------------------------------------------------- */
 
-type Category = "Mention" | "Approval" | "System" | "Calendar" | "Payroll" | "Team" | "Document" | "Recognition";
-
-type Notif = {
-  id: string;
-  category: Category;
-  title: string;
-  body: string;
-  time: string; // "5m ago"
-  group: "Today" | "Yesterday" | "Earlier";
-  unread: boolean;
-  actor?: string;
+const CATEGORY_META: Record<string, { icon: LucideIcon; tone: string; label: string }> = {
+  attendance: { icon: CalendarDays, tone: "bg-info/10 text-info", label: "Attendance" },
+  leave: { icon: CalendarDays, tone: "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning", label: "Leave" },
+  payroll: { icon: Wallet, tone: "bg-success/10 text-success", label: "Payroll" },
+  interview: { icon: Briefcase, tone: "bg-primary/10 text-primary", label: "Interview" },
+  task: { icon: ClipboardList, tone: "bg-primary/10 text-primary", label: "Task" },
+  project: { icon: ClipboardList, tone: "bg-primary/10 text-primary", label: "Project" },
+  asset: { icon: Wrench, tone: "bg-secondary text-foreground", label: "Asset" },
+  disciplinary: { icon: Server, tone: "bg-destructive/10 text-destructive", label: "Disciplinary" },
+  offboarding: { icon: Users, tone: "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning", label: "Offboarding" },
+  onboarding: { icon: GraduationCap, tone: "bg-success/10 text-success", label: "Onboarding" },
+  recognition: { icon: Award, tone: "bg-accent text-accent-foreground", label: "Recognition" },
+  communication: { icon: AtSign, tone: "bg-primary/10 text-primary", label: "Mention" },
+  announcement: { icon: Megaphone, tone: "bg-info/10 text-info", label: "Announcement" },
+  performance: { icon: HeartPulse, tone: "bg-accent text-accent-foreground", label: "Performance" },
+  system: { icon: Server, tone: "bg-info/10 text-info", label: "System" },
+  general: { icon: Bell, tone: "bg-secondary text-foreground", label: "General" },
 };
 
-const NOTIFS: Notif[] = [
-  // Today
-  { id: "n1", category: "Approval", title: "Leave approval needed", body: "Sarah Chen requested 2 days annual leave (Apr 18–19).", time: "5m ago", group: "Today", unread: true, actor: "Sarah Chen" },
-  { id: "n2", category: "Mention", title: "You were mentioned in #engineering", body: "Diego Torres tagged you: '@alex can you review the deployment plan?'", time: "22m ago", group: "Today", unread: true, actor: "Diego Torres" },
-  { id: "n3", category: "Payroll", title: "April payroll run scheduled", body: "Payroll for 248 employees will be processed on Apr 28. Review the preview.", time: "1h ago", group: "Today", unread: true },
-  { id: "n4", category: "Document", title: "New document shared with you", body: "Priya Patel shared 'Q2 Hiring Plan v2.docx' with edit access.", time: "2h ago", group: "Today", unread: true, actor: "Priya Patel" },
-  { id: "n5", category: "Recognition", title: "You received kudos", body: "Marcus Reid gave you kudos for helping with the onboarding flow.", time: "3h ago", group: "Today", unread: true, actor: "Marcus Reid" },
-  { id: "n6", category: "System", title: "Scheduled maintenance tonight", body: "OrbitaHR will be in read-only mode from 02:00–02:30 UTC for routine maintenance.", time: "4h ago", group: "Today", unread: false },
-  { id: "n7", category: "Calendar", title: "Upcoming 1:1 reminder", body: "1:1 with Marcus Reid starts in 30 minutes.", time: "30m ago", group: "Today", unread: false },
-  { id: "n8", category: "Team", title: "New team member joined", body: "Lena Park joined the Design team. Say hello in #welcome.", time: "5h ago", group: "Today", unread: false, actor: "Lena Park" },
-  // Yesterday
-  { id: "n9", category: "Approval", title: "Expense approved", body: "Your expense report ($1,240 — Conference) was approved by Jordan Ellis.", time: "Yesterday", group: "Yesterday", unread: false, actor: "Jordan Ellis" },
-  { id: "n10", category: "Document", title: "Signature requested", body: "Felipe Costa requested your signature on 'Vendor MSA — Acme Co.pdf'.", time: "Yesterday", group: "Yesterday", unread: false, actor: "Felipe Costa" },
-  { id: "n11", category: "Mention", title: "You were mentioned in #people-ops", body: "Noah Bennett: '@alex updated handbook is ready for review.'", time: "Yesterday", group: "Yesterday", unread: false, actor: "Noah Bennett" },
-  // Earlier
-  { id: "n12", category: "System", title: "Security alert resolved", body: "Failed login attempts from 203.0.113.42 were blocked. Account is secure.", time: "2 days ago", group: "Earlier", unread: false },
-];
+const meta = (category: string) => CATEGORY_META[category] ?? CATEGORY_META.general;
 
-const CATEGORY_META: Record<Category, { icon: typeof Bell; tone: string }> = {
-  Approval: { icon: CheckCircle2, tone: "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning" },
-  Mention: { icon: AtSign, tone: "bg-primary/10 text-primary" },
-  System: { icon: Server, tone: "bg-info/10 text-info" },
-  Calendar: { icon: CalendarDays, tone: "bg-info/10 text-info" },
-  Payroll: { icon: Wallet, tone: "bg-success/10 text-success" },
-  Team: { icon: Users, tone: "bg-accent text-accent-foreground" },
-  Document: { icon: FileText, tone: "bg-secondary text-foreground" },
-  Recognition: { icon: Award, tone: "bg-accent text-accent-foreground" },
+const TYPE_DOT: Record<string, string> = {
+  info: "bg-primary", success: "bg-success", warning: "bg-warning", error: "bg-destructive",
 };
 
-const PREF_GROUPS: { title: string; items: { label: string; description: string; defaultOn: boolean }[] }[] = [
-  {
-    title: "Delivery channels",
-    items: [
-      { label: "In-app", description: "Show notifications in the bell dropdown", defaultOn: true },
-      { label: "Email digest", description: "Daily summary at 9:00 local time", defaultOn: true },
-      { label: "Mobile push", description: "Real-time push to the OrbitaHR mobile app", defaultOn: false },
-      { label: "Slack", description: "Forward critical alerts to #orbita-alerts", defaultOn: true },
-    ],
-  },
-  {
-    title: "Categories",
-    items: [
-      { label: "Approvals", description: "Leave, expense, and document approvals", defaultOn: true },
-      { label: "Mentions", description: "When someone @mentions you", defaultOn: true },
-      { label: "Payroll", description: "Pay runs, corrections, and tax updates", defaultOn: true },
-      { label: "Calendar", description: "Meetings and reminders", defaultOn: false },
-      { label: "System", description: "Maintenance and security alerts", defaultOn: true },
-      { label: "Recognition", description: "Kudos and achievements", defaultOn: false },
-    ],
-  },
-];
+const GROUP_MATCH: Record<string, (c: string) => boolean> = {
+  mentions: (c) => c === "communication",
+  approvals: (c) => ["leave", "payroll", "expense", "approval", "attendance"].includes(c),
+  system: (c) => ["system", "announcement", "asset", "disciplinary", "onboarding", "offboarding", "performance", "general", "project", "task"].includes(c),
+};
+
+function relativeTime(iso: string): string {
+  try {
+    const diff = Date.now() - new Date(iso).getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return "just now";
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    const days = Math.floor(hrs / 24);
+    if (days === 1) return "Yesterday";
+    if (days < 7) return `${days}d ago`;
+    return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  } catch { return ""; }
+}
+
+function dateGroup(iso: string): "Today" | "Yesterday" | "Earlier" {
+  const d = new Date(iso);
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startYesterday = new Date(startToday); startYesterday.setDate(startYesterday.getDate() - 1);
+  if (d >= startToday) return "Today";
+  if (d >= startYesterday) return "Yesterday";
+  return "Earlier";
+}
 
 /* ----------------------------------------------------------------------------
  * Module
  * -------------------------------------------------------------------------- */
 
 export function NotificationsModule() {
+  const { data: list, isLoading } = useNotificationsList();
+  const { data: stats } = useNotificationStats();
+  const { mutate: markAllRead } = useMarkAllRead();
+  const { mutate: archiveAllRead } = useArchiveAllRead();
+
+  const items = list?.items ?? [];
+  const active = items.filter((n) => !n.archivedAt);
+  const archived = items.filter((n) => !!n.archivedAt);
+
   return (
     <ModuleScaffold>
       <PageHeader
@@ -115,11 +110,13 @@ export function NotificationsModule() {
         breadcrumbs={[{ label: "System" }, { label: "Notifications" }]}
         actions={
           <>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success("All notifications marked as read")}>
+            <Button variant="outline" size="sm" className="gap-1.5"
+              onClick={() => markAllRead(undefined, { onSuccess: () => toast.success("All notifications marked as read") })}>
               <CheckCheck className="h-4 w-4" /> Mark all read
             </Button>
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => toast.success("Preferences — opened")}>
-              <Settings2 className="h-4 w-4" /> Preferences
+            <Button variant="gradient" size="sm" className="gap-1.5"
+              onClick={() => archiveAllRead(undefined, { onSuccess: () => toast.success("Read notifications archived") })}>
+              <Archive className="h-4 w-4" /> Archive read
             </Button>
           </>
         }
@@ -127,17 +124,10 @@ export function NotificationsModule() {
 
       {/* KPI row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Unread" value="5" change={-2} changeLabel="vs yesterday" icon={Mail} tone="primary" />
-        <StatCard label="Today" value="28" change={4} changeLabel="vs yesterday" icon={Bell} tone="info" />
-        <StatCard label="This Week" value="142" change={8} changeLabel="vs last week" icon={Inbox} tone="success" />
-        <StatCard label="Muted" value="3" icon={MessageSquare} tone="warning"
-          footer={
-            <div className="flex items-center justify-between text-[13px]">
-              <span className="text-muted-foreground">Categories muted</span>
-              <button className="font-medium text-primary hover:underline">Manage →</button>
-            </div>
-          }
-        />
+        <StatCard label="Unread" value={stats?.unread ?? 0} icon={Mail} tone="primary" />
+        <StatCard label="Today" value={stats?.today ?? 0} icon={Bell} tone="info" />
+        <StatCard label="This Week" value={stats?.week ?? 0} icon={Inbox} tone="success" />
+        <StatCard label="Archived" value={stats?.archived ?? 0} icon={Archive} tone="warning" />
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[1fr_320px]">
@@ -151,59 +141,26 @@ export function NotificationsModule() {
             <TabsTrigger value="archived"><Archive className="h-3.5 w-3.5" /> Archived</TabsTrigger>
           </TabsList>
 
-          {/* INBOX */}
           <TabsContent value="inbox" className="space-y-4">
-            <NotifList items={NOTIFS} />
+            <NotifList items={active} isLoading={isLoading} />
           </TabsContent>
-
-          {/* MENTIONS */}
           <TabsContent value="mentions" className="space-y-4">
-            <NotifList items={NOTIFS.filter((n) => n.category === "Mention")} />
+            <NotifList items={active.filter((n) => GROUP_MATCH.mentions(n.category))} isLoading={isLoading} emptyTitle="No mentions" emptyDescription="When someone @mentions you it will show here." />
           </TabsContent>
-
-          {/* APPROVALS */}
           <TabsContent value="approvals" className="space-y-4">
-            <NotifList items={NOTIFS.filter((n) => n.category === "Approval")} />
+            <NotifList items={active.filter((n) => GROUP_MATCH.approvals(n.category))} isLoading={isLoading} emptyTitle="No approvals" emptyDescription="Leave, expense and payroll alerts will show here." />
           </TabsContent>
-
-          {/* SYSTEM */}
           <TabsContent value="system" className="space-y-4">
-            <NotifList items={NOTIFS.filter((n) => n.category === "System")} />
+            <NotifList items={active.filter((n) => GROUP_MATCH.system(n.category))} isLoading={isLoading} emptyTitle="No system alerts" emptyDescription="System and operational alerts will show here." />
           </TabsContent>
-
-          {/* ARCHIVED */}
           <TabsContent value="archived" className="space-y-4">
-            <NotifList items={[]} emptyTitle="No archived notifications" emptyDescription="Archived items will appear here." />
+            <NotifList items={archived} isLoading={isLoading} archivedView emptyTitle="No archived notifications" emptyDescription="Archived items will appear here." />
           </TabsContent>
         </Tabs>
 
         {/* Right rail — preferences */}
         <div className="xl:sticky xl:top-6 xl:self-start">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-[15px]">Preferences</CardTitle>
-              <CardDescription>Control how and when you receive alerts</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6 pt-0">
-              {PREF_GROUPS.map((group) => (
-                <div key={group.title} className="space-y-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    {group.title}
-                  </p>
-                  <div className="space-y-1">
-                    {group.items.map((item) => (
-                      <PrefToggle key={item.label} label={item.label} description={item.description} defaultOn={item.defaultOn} />
-                    ))}
-                  </div>
-                </div>
-              ))}
-              <div className="border-t border-border pt-4">
-                <Button variant="outline" size="sm" className="w-full gap-1.5" onClick={() => toast.success("All notifications paused for 1 hour")}>
-                  <AlertTriangle className="h-3.5 w-3.5" /> Pause all notifications
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+          <PreferencesCard />
         </div>
       </div>
     </ModuleScaffold>
@@ -211,18 +168,31 @@ export function NotificationsModule() {
 }
 
 /* ----------------------------------------------------------------------------
- * Subcomponents
+ * Notification list
  * -------------------------------------------------------------------------- */
 
 function NotifList({
-  items,
-  emptyTitle,
-  emptyDescription,
+  items, isLoading, archivedView, emptyTitle, emptyDescription,
 }: {
-  items: Notif[];
+  items: AppNotification[];
+  isLoading?: boolean;
+  archivedView?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;
 }) {
+  const router = useRouter();
+  const { mutate: markRead } = useMarkNotificationRead();
+  const { mutate: archive } = useArchiveNotification();
+  const { mutate: del } = useDeleteNotification();
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+      </div>
+    );
+  }
+
   if (items.length === 0) {
     return (
       <Card className="border-dashed bg-muted/30">
@@ -232,66 +202,62 @@ function NotifList({
           </div>
           <div>
             <p className="text-sm font-medium text-foreground">{emptyTitle ?? "You're all caught up"}</p>
-            <p className="mt-1 text-[13px] text-muted-foreground">
-              {emptyDescription ?? "New notifications will appear here."}
-            </p>
+            <p className="mt-1 text-[13px] text-muted-foreground">{emptyDescription ?? "New notifications will appear here."}</p>
           </div>
         </CardContent>
       </Card>
     );
   }
 
+  const handleClick = (n: AppNotification) => {
+    if (!n.isRead) markRead(n.id);
+    if (n.actionUrl) router.push(n.actionUrl);
+  };
+
   const groups: ("Today" | "Yesterday" | "Earlier")[] = ["Today", "Yesterday", "Earlier"];
   return (
     <>
       {groups.map((g) => {
-        const groupItems = items.filter((n) => n.group === g);
+        const groupItems = items.filter((n) => dateGroup(n.createdAt) === g);
         if (groupItems.length === 0) return null;
         return (
           <div key={g} className="space-y-2">
-            <p className="px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              {g}
-            </p>
+            <p className="px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{g}</p>
             <Card>
               <CardContent className="p-0">
                 <ul className="divide-y divide-border">
                   {groupItems.map((n) => {
-                    const meta = CATEGORY_META[n.category];
-                    const Icon = meta.icon;
+                    const m = meta(n.category);
+                    const Icon = m.icon;
                     return (
-                      <li
-                        key={n.id}
-                        className={cn(
-                          "flex items-start gap-3 p-4 transition-colors hover:bg-muted/40",
-                          n.unread && "bg-primary/[0.03]",
-                        )}
-                      >
-                        <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", meta.tone)}>
+                      <li key={n.id} className={cn("flex items-start gap-3 p-4 transition-colors hover:bg-muted/40", !n.isRead && "bg-primary/[0.03]")}>
+                        <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", m.tone)}>
                           <Icon className="h-4 w-4" />
                         </div>
-                        <div className="min-w-0 flex-1">
+                        <button className="min-w-0 flex-1 text-left" onClick={() => handleClick(n)}>
                           <div className="flex items-start justify-between gap-2">
                             <p className="text-[13px] font-medium text-foreground">{n.title}</p>
                             <div className="flex shrink-0 items-center gap-2">
-                              <span className="text-[11px] tabular-nums text-muted-foreground">{n.time}</span>
-                              {n.unread && <span className="h-2 w-2 rounded-full bg-primary" />}
+                              <span className="text-[11px] tabular-nums text-muted-foreground">{relativeTime(n.createdAt)}</span>
+                              {!n.isRead && <span className={cn("h-2 w-2 rounded-full", TYPE_DOT[n.type] ?? "bg-primary")} />}
                             </div>
                           </div>
-                          <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">
-                            {n.body}
-                          </p>
-                          {n.actor && (
-                            <div className="mt-2 flex items-center gap-1.5">
-                              <Avatar name={n.actor} size="xs" />
-                              <span className="text-[11px] text-muted-foreground">{n.actor}</span>
-                            </div>
-                          )}
-                        </div>
-                        <RowActions items={[
-                          { label: "Mark as read", toastLabel: "Marked as read" },
-                          { label: "Mute this category", toastLabel: "Category muted" },
-                          { label: "Snooze for 1 hour", toastLabel: "Snoozed for 1 hour" },
-                        ]} triggerClassName="shrink-0" />
+                          <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">{n.message}</p>
+                          <div className="mt-1.5">
+                            <Badge variant="secondary" size="sm">{m.label}</Badge>
+                          </div>
+                        </button>
+                        <RowActions
+                          triggerClassName="shrink-0"
+                          items={archivedView ? [
+                            { label: "Unarchive", icon: ArchiveRestore, onClick: () => archive({ id: n.id, undo: true }, { onSuccess: () => toast.success("Unarchived") }) },
+                            { label: "Delete", icon: Trash2, tone: "destructive" as const, onClick: () => del(n.id, { onSuccess: () => toast.success("Deleted") }) },
+                          ] : [
+                            ...(!n.isRead ? [{ label: "Mark as read", icon: CheckCheck, onClick: () => markRead(n.id, { onSuccess: () => toast.success("Marked as read") }) }] : []),
+                            { label: "Archive", icon: Archive, onClick: () => archive({ id: n.id }, { onSuccess: () => toast.success("Archived") }) },
+                            { label: "Delete", icon: Trash2, tone: "destructive" as const, onClick: () => del(n.id, { onSuccess: () => toast.success("Deleted") }) },
+                          ]}
+                        />
                       </li>
                     );
                   })}
@@ -305,19 +271,96 @@ function NotifList({
   );
 }
 
-function PrefToggle({ label, description, defaultOn }: { label: string; description: string; defaultOn: boolean }) {
-  const storageKey = `orbitahr-notif-${label.toLowerCase().replace(/\s+/g, "-")}`;
+/* ----------------------------------------------------------------------------
+ * Preferences (push is real; category toggles persist to localStorage)
+ * -------------------------------------------------------------------------- */
+
+function PreferencesCard() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-[15px]">Preferences</CardTitle>
+        <CardDescription>Control how and when you receive alerts</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6 pt-0">
+        <div className="space-y-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Delivery channels</p>
+          <div className="space-y-1">
+            <PushToggle />
+            <PrefToggle label="In-app" description="Show notifications in the bell dropdown" defaultOn storageKey="channel-inapp" />
+            <PrefToggle label="Email digest" description="Daily summary at 9:00 local time" defaultOn storageKey="channel-email" />
+          </div>
+        </div>
+        <div className="space-y-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Categories</p>
+          <div className="space-y-1">
+            <PrefToggle label="Approvals" description="Leave, expense, and document approvals" defaultOn storageKey="cat-approvals" />
+            <PrefToggle label="Mentions" description="When someone @mentions you" defaultOn storageKey="cat-mentions" />
+            <PrefToggle label="Payroll" description="Pay runs, corrections, and tax updates" defaultOn storageKey="cat-payroll" />
+            <PrefToggle label="Calendar" description="Meetings and reminders" defaultOn={false} storageKey="cat-calendar" />
+            <PrefToggle label="System" description="Maintenance and security alerts" defaultOn storageKey="cat-system" />
+            <PrefToggle label="Recognition" description="Kudos and achievements" defaultOn={false} storageKey="cat-recognition" />
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Real browser push toggle backed by the PushManager + server subscription. */
+function PushToggle() {
+  const supported = isPushSupported();
+  const [on, setOn] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+
+  React.useEffect(() => {
+    if (supported) hasActivePushSubscription().then(setOn).catch(() => setOn(false));
+  }, [supported]);
+
+  const handleToggle = async (checked: boolean) => {
+    setBusy(true);
+    try {
+      if (checked) {
+        await subscribeToPush();
+        setOn(true);
+        toast.success("Browser push notifications enabled");
+      } else {
+        await unsubscribeFromPush();
+        setOn(false);
+        toast.success("Browser push notifications disabled");
+      }
+    } catch (e) {
+      setOn(false);
+      toast.error(e instanceof Error ? e.message : "Failed to update push notifications");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <label className={cn("flex items-center justify-between gap-3 rounded-lg p-2 transition-colors hover:bg-muted/40", !supported ? "opacity-60" : "cursor-pointer")}>
+      <div className="min-w-0">
+        <p className="text-[13px] font-medium text-foreground">Browser push</p>
+        <p className="text-[11px] text-muted-foreground">
+          {supported ? "Real-time push to this browser" : "Not supported in this browser"}
+        </p>
+      </div>
+      <Switch checked={on} onCheckedChange={handleToggle} disabled={!supported || busy} aria-label="Browser push" />
+    </label>
+  );
+}
+
+function PrefToggle({ label, description, defaultOn, storageKey }: { label: string; description: string; defaultOn: boolean; storageKey: string }) {
+  const key = `orbitahr-notif-${storageKey}`;
   const [on, setOn] = React.useState(() => {
     if (typeof window === "undefined") return defaultOn;
-    const stored = localStorage.getItem(storageKey);
+    const stored = localStorage.getItem(key);
     return stored !== null ? stored === "true" : defaultOn;
   });
 
   const handleToggle = (checked: boolean) => {
     setOn(checked);
-    if (typeof window !== "undefined") {
-      localStorage.setItem(storageKey, String(checked));
-    }
+    if (typeof window !== "undefined") localStorage.setItem(key, String(checked));
     toast.success(`${label} ${checked ? "enabled" : "disabled"}`);
   };
 

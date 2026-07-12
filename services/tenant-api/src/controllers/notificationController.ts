@@ -89,6 +89,46 @@ export class NotificationController {
     }
   };
 
+  /** GET /api/notifications/stats — KPI counts (unread / today / week / archived). */
+  stats = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = req.user?.userId;
+      if (!userId) { sendResponse(res, 401, 'Unauthorized'); return; }
+      const stats = await notificationService.stats(userId, getDb(req));
+      sendResponse(res, 200, 'Notification stats', stats);
+    } catch (error) {
+      sendResponse(res, 500, publicServerErrorMessage(error, 'Failed to get stats'));
+    }
+  };
+
+  /** PUT /api/notifications/:id/archive — archive (or unarchive with ?undo=1). */
+  archive = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = req.user?.userId;
+      const id = paramString(req.params['id']);
+      if (!userId || !id) { sendResponse(res, 400, 'Missing notification id'); return; }
+      const undo = paramString(req.query['undo'] as string | undefined) === '1';
+      await notificationService.setArchived(userId, id, !undo, getDb(req));
+      sendResponse(res, 200, undo ? 'Notification unarchived' : 'Notification archived', { id });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Failed to archive';
+      const status = msg === 'Notification not found' ? 404 : 500;
+      sendResponse(res, status, publicHttpErrorMessage(error, status, 'Failed to archive notification'));
+    }
+  };
+
+  /** PUT /api/notifications/archive-read — archive all read notifications. */
+  archiveAllRead = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = req.user?.userId;
+      if (!userId) { sendResponse(res, 401, 'Unauthorized'); return; }
+      const count = await notificationService.archiveAllRead(userId, getDb(req));
+      sendResponse(res, 200, 'Read notifications archived', { count });
+    } catch (error) {
+      sendResponse(res, 500, publicServerErrorMessage(error, 'Failed to archive'));
+    }
+  };
+
   /** GET /api/notifications/vapid-key — public VAPID key for browser push subscription. */
   vapidKey = (_req: Request, res: Response): void => {
     const key = process.env.VAPID_PUBLIC_KEY;

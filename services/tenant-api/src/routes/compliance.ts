@@ -1,232 +1,203 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
+import { body, param } from 'express-validator';
 import { authenticateToken, requirePermission } from '../middleware/auth';
-import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
-import { publicServerErrorMessage } from '../utils/publicError';
-import { complianceService } from '../services/complianceService';
-import { hasPermission } from '../utils/hasPermission';
+import { getDb } from '../utils/getDb';
+import { logApiError } from '../lib/logger';
+import { successResponse, errorResponse } from '../utils/response';
+import { complianceService, type ComplianceEntity } from '../services/complianceService';
 
-const router = Router();
-router.use(authenticateToken);
+const MODULE = 'compliance';
 
-function db(req: Request) {
-  return req.db as any;
-}
-function uid(req: Request) {
-  return req.user!.userId;
-}
-function role(req: Request): string {
-  return (req.user as any)?.role ?? 'EMPLOYEE';
+function wsId(req: Request): string {
+  return req.user!.workspaceId!;
 }
 
-// ── 1. Legal Entities & Assignment ──
+/**
+ * Build a full workspace-scoped CRUD router for one compliance sub-entity.
+ * Wired to the shared frontend CRUD client (list / :id / POST / PATCH /
+ * DELETE / bulk / duplicate).
+ */
+function crudRouter(entity: ComplianceEntity, label: string): Router {
+  const router = Router();
+  router.use(authenticateToken);
 
-router.get('/entities', async (req: Request, res: Response): Promise<void> => {
-  try {
-    const r = await complianceService.listLegalEntities(db(req));
-    res.json(r);
-  } catch (e) {
-    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to list legal entities') });
-  }
-});
+  // Bulk must be declared before the /:id routes.
+  router.post(
+    '/bulk',
+    requirePermission(`${MODULE}:edit`),
+    body('ids').isArray({ min: 1 }).withMessage('ids must be a non-empty array'),
+    body('action').isString(),
+    validateRequest,
+    async (req: Request, res: Response): Promise<void> => {
+      try {
+        const count = await complianceService.bulk(entity, wsId(req), req.body.ids, req.body.action, getDb(req));
+        res.json(successResponse({ count }, `${label} bulk ${req.body.action}`));
+      } catch (err) {
+        logApiError(req, `compliance.${entity}.bulk`, err);
+        res.status(500).json(errorResponse('Internal server error', undefined, req));
+      }
+    },
+  );
 
-router.post('/entities', requirePermission('compliance:create') as any, [
-  body('name').notEmpty().withMessage('Name is required'),
-  body('country').notEmpty().withMessage('Country is required'),
-  body('currency').notEmpty().withMessage('Currency is required'),
-  body('taxId').notEmpty().withMessage('Tax ID is required'),
-  body('registrationNumber').notEmpty().withMessage('Registration Number is required'),
-  body('address').optional().isString(),
-  validateRequest
-], async (req: Request, res: Response): Promise<void> => {
-  try {
-    const r = await complianceService.createLegalEntity(db(req), req.body);
-    res.status(201).json(r);
-  } catch (e) {
-    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to create legal entity') });
-  }
-});
+  router.get(
+    '/',
+    requirePermission(`${MODULE}:view`),
+    async (req: Request, res: Response): Promise<void> => {
+      try {
+        const rows = await complianceService.list(entity, wsId(req), getDb(req));
+        res.json(successResponse(rows, label));
+      } catch (err) {
+        logApiError(req, `compliance.${entity}.list`, err);
+        res.status(500).json(errorResponse('Internal server error', undefined, req));
+      }
+    },
+  );
 
-router.post('/employees/:userId/assign-entity', requirePermission('compliance:edit') as any, [
-  param('userId').notEmpty().withMessage('User ID is required'),
-  body('legalEntityId').optional({ nullable: true }).isString(),
-  validateRequest
-], async (req: Request, res: Response): Promise<void> => {
-  try {
-    const r = await complianceService.assignEmployeeToEntity(db(req), req.params.userId as string, req.body.legalEntityId ?? null);
-    res.json(r);
-  } catch (e) {
-    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to assign legal entity') });
-  }
-});
+  router.get(
+    '/:id',
+    requirePermission(`${MODULE}:view`),
+    param('id').notEmpty(),
+    validateRequest,
+    async (req: Request, res: Response): Promise<void> => {
+      try {
+        const row = await complianceService.getById(entity, wsId(req), String(req.params['id']), getDb(req));
+        if (!row) {
+          res.status(404).json(errorResponse(`${label} not found`));
+          return;
+        }
+        res.json(successResponse(row, label));
+      } catch (err) {
+        logApiError(req, `compliance.${entity}.get`, err);
+        res.status(500).json(errorResponse('Internal server error', undefined, req));
+      }
+    },
+  );
 
-// ── 2. Work Visas & Immigration ──
+  router.post(
+    '/',
+    requirePermission(`${MODULE}:create`),
+    async (req: Request, res: Response): Promise<void> => {
+      try {
+        const row = await complianceService.create(entity, wsId(req), req.body, getDb(req));
+        res.status(201).json(successResponse(row, `${label} created`));
+      } catch (err) {
+        logApiError(req, `compliance.${entity}.create`, err);
+        res.status(500).json(errorResponse('Internal server error', undefined, req));
+      }
+    },
+  );
 
-router.get('/visas', [
-  query('expiringSoon').optional().isBoolean(),
-  query('userId').optional().isString(),
-  validateRequest
-], async (req: Request, res: Response): Promise<void> => {
-  try {
-    const expiringSoon = req.query.expiringSoon === 'true';
-    const filterUserId = req.query.userId as string | undefined;
+  router.post(
+    '/:id/duplicate',
+    requirePermission(`${MODULE}:create`),
+    param('id').notEmpty(),
+    validateRequest,
+    async (req: Request, res: Response): Promise<void> => {
+      try {
+        const row = await complianceService.duplicate(entity, wsId(req), String(req.params['id']), getDb(req));
+        if (!row) {
+          res.status(404).json(errorResponse(`${label} not found`));
+          return;
+        }
+        res.status(201).json(successResponse(row, `${label} duplicated`));
+      } catch (err) {
+        logApiError(req, `compliance.${entity}.duplicate`, err);
+        res.status(500).json(errorResponse('Internal server error', undefined, req));
+      }
+    },
+  );
 
-    const canViewAll = hasPermission(req.user!, 'compliance:view');
-    const targetUserId = canViewAll ? filterUserId : uid(req);
+  const updateHandler = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const row = await complianceService.update(entity, wsId(req), String(req.params['id']), req.body, getDb(req));
+      if (!row) {
+        res.status(404).json(errorResponse(`${label} not found`));
+        return;
+      }
+      res.json(successResponse(row, `${label} updated`));
+    } catch (err) {
+      logApiError(req, `compliance.${entity}.update`, err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  };
+  router.patch('/:id', requirePermission(`${MODULE}:edit`), param('id').notEmpty(), validateRequest, updateHandler);
+  router.put('/:id', requirePermission(`${MODULE}:edit`), param('id').notEmpty(), validateRequest, updateHandler);
 
-    const r = await complianceService.listWorkVisas(db(req), {
-      userId: targetUserId,
-      expiringSoon
-    });
-    res.json(r);
-  } catch (e) {
-    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to list work visas') });
-  }
-});
+  router.delete(
+    '/:id',
+    requirePermission(`${MODULE}:delete`),
+    param('id').notEmpty(),
+    validateRequest,
+    async (req: Request, res: Response): Promise<void> => {
+      try {
+        const ok = await complianceService.remove(entity, wsId(req), String(req.params['id']), getDb(req));
+        if (!ok) {
+          res.status(404).json(errorResponse(`${label} not found`));
+          return;
+        }
+        res.json(successResponse(null, `${label} deleted`));
+      } catch (err) {
+        logApiError(req, `compliance.${entity}.delete`, err);
+        res.status(500).json(errorResponse('Internal server error', undefined, req));
+      }
+    },
+  );
 
-router.post('/visas', requirePermission('compliance:create') as any, [
-  body('userId').notEmpty().withMessage('User ID is required'),
-  body('visaType').notEmpty().withMessage('Visa type is required'),
-  body('visaNumber').notEmpty().withMessage('Visa number is required'),
-  body('issueDate').isISO8601().withMessage('Valid issue date is required'),
-  body('expiryDate').isISO8601().withMessage('Valid expiry date is required'),
-  body('status').notEmpty().withMessage('Status is required'),
-  body('issuingCountry').notEmpty().withMessage('Issuing country is required'),
-  body('documentUrl').optional({ nullable: true }).isString(),
-  validateRequest
-], async (req: Request, res: Response): Promise<void> => {
-  try {
-    const r = await complianceService.createWorkVisa(db(req), {
-      userId: req.body.userId,
-      visaType: req.body.visaType,
-      visaNumber: req.body.visaNumber,
-      issueDate: new Date(req.body.issueDate),
-      expiryDate: new Date(req.body.expiryDate),
-      status: req.body.status,
-      issuingCountry: req.body.issuingCountry,
-      documentUrl: req.body.documentUrl ?? null
-    });
-    res.status(201).json(r);
-  } catch (e) {
-    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to create work visa') });
-  }
-});
+  return router;
+}
 
-router.put('/visas/:id', requirePermission('compliance:edit') as any, [
-  param('id').notEmpty().withMessage('ID is required'),
-  body('visaType').optional().isString(),
-  body('visaNumber').optional().isString(),
-  body('issueDate').optional().isISO8601(),
-  body('expiryDate').optional().isISO8601(),
-  body('status').optional().isString(),
-  body('issuingCountry').optional().isString(),
-  body('documentUrl').optional({ nullable: true }).isString(),
-  validateRequest
-], async (req: Request, res: Response): Promise<void> => {
-  try {
-    const data = {
-      ...req.body,
-      ...(req.body.issueDate && { issueDate: new Date(req.body.issueDate) }),
-      ...(req.body.expiryDate && { expiryDate: new Date(req.body.expiryDate) })
-    };
-    const r = await complianceService.updateWorkVisa(db(req), req.params.id as string, data);
-    res.json(r);
-  } catch (e) {
-    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to update work visa') });
-  }
-});
+/* ----------------------------------------------------------------------------
+ * Policies router (/api/compliance) — CRUD + overview + audit action
+ * -------------------------------------------------------------------------- */
 
-// ── 3. GDPR Compliance Requests ──
+const policiesRouter = crudRouter('policies', 'Compliance policy');
 
-router.get('/gdpr', requirePermission('compliance:view') as any, async (req: Request, res: Response): Promise<void> => {
-  try {
-    const r = await complianceService.listGdprRequests(db(req));
-    res.json(r);
-  } catch (e) {
-    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to list GDPR requests') });
-  }
-});
+// GET /api/compliance/overview — dashboard aggregation. Declared on the same
+// router; Express matches this literal path before the CRUD `/:id` route only
+// if declared first, so we register it up front via a dedicated sub-router.
+const overviewRouter = Router();
+overviewRouter.use(authenticateToken);
+overviewRouter.get(
+  '/overview',
+  requirePermission(`${MODULE}:view`),
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const data = await complianceService.overview(wsId(req), getDb(req));
+      res.json(successResponse(data, 'Compliance overview'));
+    } catch (err) {
+      logApiError(req, 'compliance.overview', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+overviewRouter.post(
+  '/audit',
+  requirePermission(`${MODULE}:create`),
+  body('title').notEmpty().withMessage('title is required'),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const row = await complianceService.createFinding(wsId(req), req.body, getDb(req));
+      res.status(201).json(successResponse(row, 'Audit finding logged'));
+    } catch (err) {
+      logApiError(req, 'compliance.audit', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
 
-router.post('/gdpr', [
-  body('requestType').isIn(['DELETE', 'EXPORT', 'ACCESS']).withMessage('Invalid request type'),
-  body('notes').optional().isString(),
-  validateRequest
-], async (req: Request, res: Response): Promise<void> => {
-  try {
-    // Users can submit their own GDPR requests
-    const u = await db(req).user.findUnique({ where: { id: uid(req) } });
-    const email = u ? u.email : 'unknown@user.com';
-    const r = await complianceService.createGdprRequest(db(req), uid(req), email, req.body.requestType, req.body.notes ?? null);
-    res.status(201).json(r);
-  } catch (e) {
-    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to log GDPR request') });
-  }
-});
+// Mount overview/audit ahead of the CRUD `/:id` matcher.
+const complianceRouter = Router();
+complianceRouter.use(overviewRouter);
+complianceRouter.use(policiesRouter);
 
-router.post('/gdpr/:id/process', requirePermission('compliance:edit') as any, param('id').notEmpty(), validateRequest, async (req: Request, res: Response): Promise<void> => {
-  try {
-    const r = await complianceService.processGdprRequest(db(req), req.params.id as string);
-    res.json(r);
-  } catch (e) {
-    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to process GDPR request') });
-  }
-});
+export default complianceRouter;
 
-// ── 4. Labor Compliance Checklists ──
-
-router.get('/rules', [
-  query('country').notEmpty().withMessage('Country is required'),
-  validateRequest
-], async (req: Request, res: Response): Promise<void> => {
-  try {
-    const r = await complianceService.listComplianceRules(db(req), req.query.country as string);
-    res.json(r);
-  } catch (e) {
-    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to list compliance rules') });
-  }
-});
-
-router.post('/rules/:id/toggle', requirePermission('compliance:edit') as any, param('id').notEmpty(), validateRequest, async (req: Request, res: Response): Promise<void> => {
-  try {
-    const r = await complianceService.toggleComplianceRule(db(req), req.params.id as string);
-    res.json(r);
-  } catch (e) {
-    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to toggle compliance rule') });
-  }
-});
-
-// ── 5. International Tax Forms ──
-
-router.get('/tax-forms', async (req: Request, res: Response): Promise<void> => {
-  try {
-    const filterUserId = req.query.userId as string | undefined;
-    const targetUserId = (role(req) === 'EMPLOYEE') ? uid(req) : (filterUserId || uid(req));
-
-    const r = await complianceService.listTaxForms(db(req), targetUserId);
-    res.json(r);
-  } catch (e) {
-    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to list tax forms') });
-  }
-});
-
-router.post('/tax-forms', [
-  body('formName').notEmpty().withMessage('Form name is required'),
-  body('taxYear').isInt().withMessage('Tax year must be integer'),
-  body('fileUrl').optional({ nullable: true }).isString(),
-  validateRequest
-], async (req: Request, res: Response): Promise<void> => {
-  try {
-    const r = await complianceService.submitTaxForm(db(req), {
-      userId: uid(req),
-      formName: req.body.formName,
-      taxYear: parseInt(req.body.taxYear),
-      fileUrl: req.body.fileUrl ?? null
-    });
-    res.status(201).json(r);
-  } catch (e) {
-    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to submit tax form') });
-  }
-});
-
-export default router;
+/* Sub-entity routers mounted at their own paths in app.ts. */
+export const complianceDocumentsRouter = crudRouter('documents', 'Compliance document');
+export const complianceTrainingsRouter = crudRouter('trainings', 'Compliance training');
+export const employeeCertificationsRouter = crudRouter('certifications', 'Employee certification');
+export const auditFindingsRouter = crudRouter('findings', 'Audit finding');
+export const complianceReportsRouter = crudRouter('reports', 'Compliance report');

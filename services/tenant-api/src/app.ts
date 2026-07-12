@@ -85,6 +85,14 @@ import spaceRoutes from './routes/spaces';
 import projectRoutes from './routes/projects';
 import taskRoutes from './routes/tasks';
 import assetRoutes from './routes/assets';
+import complianceRoutes, {
+  complianceDocumentsRouter,
+  complianceTrainingsRouter,
+  employeeCertificationsRouter,
+  auditFindingsRouter,
+  complianceReportsRouter,
+} from './routes/compliance';
+import notificationRoutes from './routes/notifications';
 
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
@@ -232,6 +240,13 @@ app.use('/api/spaces', spaceRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/assets', assetRoutes);
+app.use('/api/compliance', complianceRoutes);
+app.use('/api/compliance-documents', complianceDocumentsRouter);
+app.use('/api/compliance-trainings', complianceTrainingsRouter);
+app.use('/api/employee-certifications', employeeCertificationsRouter);
+app.use('/api/audit-findings', auditFindingsRouter);
+app.use('/api/compliance-reports', complianceReportsRouter);
+app.use('/api/notifications', notificationRoutes);
 app.use('/api/succession', successionRoutes);
 
 

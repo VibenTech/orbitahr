@@ -480,6 +480,7 @@ model User {
   approvalDecisions  ApprovalDecision[]
   approvalSteps      ApprovalWorkflowStep[]
   notifications      Notification[]
+  pushSubscriptions  PushSubscription[]
   auditLogs          AuditLog[]
   activityLogs       ActivityLog[]
   /// One Employee record per workspace the user is employed in.
@@ -575,6 +576,11 @@ model Workspace {
   channels                      Channel[]
   announcements                 Announcement[]
   compliancePolicies            CompliancePolicy[]
+  complianceDocuments           ComplianceDocument[]
+  complianceTrainings           ComplianceTraining[]
+  employeeCertifications        EmployeeCertification[]
+  auditFindings                 AuditFinding[]
+  complianceReports             ComplianceReport[]
   approvalWorkflows             ApprovalWorkflow[]
   approvalRequests              ApprovalRequest[]
   auditLogs                     AuditLog[]
@@ -2779,6 +2785,13 @@ model CompliancePolicy {
   ownerId             String?
   body                String?
   requireAck          Boolean      @default(true)
+  /// Review cadence — daily | weekly | monthly | quarterly | semiannual | annual | continuous | adhoc
+  frequency           String?
+  description         String?
+  /// Free-text control requirements checked during audits.
+  requirements        String?
+  /// Last time this policy was reviewed/checked for compliance.
+  lastCheckedAt       DateTime?
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
   deletedAt           DateTime?
@@ -2787,6 +2800,105 @@ model CompliancePolicy {
 
   @@unique([workspaceId, name, version])
   @@index([workspaceId, status])
+}
+
+/// A stored compliance document/artifact (ISO cert, SOC 2 report, DPA…)
+/// tracked for expiry. File itself lives at fileUrl; row holds metadata.
+model ComplianceDocument {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  docType     String    @default("PDF")
+  category    String?
+  fileUrl     String?
+  sizeLabel   String?
+  status      String    @default("Active")
+  expiresAt   DateTime? @db.Date
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, status])
+}
+
+/// A mandatory/optional compliance training with org-wide completion.
+model ComplianceTraining {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  name           String
+  category       String?
+  mandatory      Boolean   @default(false)
+  assignedCount  Int       @default(0)
+  completedCount Int       @default(0)
+  dueDate        DateTime? @db.Date
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+}
+
+/// A professional certification held by an employee, tracked for expiry.
+model EmployeeCertification {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  userId       String?
+  employeeName String
+  name         String
+  issuer       String?
+  issuedAt     DateTime? @db.Date
+  expiresAt    DateTime? @db.Date
+  status       String    @default("Valid")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, status])
+}
+
+/// A finding raised by an internal/external compliance audit.
+model AuditFinding {
+  id          String    @id @default(cuid())
+  workspaceId String
+  title       String
+  category    String?
+  severity    String    @default("Medium")
+  status      String    @default("Open")
+  ownerId     String?
+  ownerName   String?
+  dueDate     DateTime? @db.Date
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, status])
+}
+
+/// A generated compliance report/snapshot (Q1 snapshot, GDPR audit…).
+model ComplianceReport {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  title         String
+  period        String?
+  findingsCount Int       @default(0)
+  status        String    @default("Draft")
+  fileUrl       String?
+  generatedAt   DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
 }
 
 /// Append-only security audit trail. Actor is SetNull so log rows
@@ -2848,21 +2960,40 @@ model ActivityLog {
 // ══════════════════════════════════════════════════════════
 
 model Notification {
-  id        String               @id @default(cuid())
-  userId    String
-  title     String
-  body      String
-  category  NotificationCategory @default(SYSTEM)
-  icon      String?
-  isRead    Boolean              @default(false)
-  actionUrl String?
-  createdAt DateTime             @default(now())
-  updatedAt DateTime             @updatedAt
-  deletedAt DateTime?
+  id         String    @id @default(cuid())
+  userId     String
+  title      String
+  message    String
+  /// info | success | warning | error
+  type       String    @default("info")
+  /// Free-form category (leave, payroll, communication, system, …)
+  category   String    @default("general")
+  icon       String?
+  isRead     Boolean   @default(false)
+  actionUrl  String?
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, isRead])
+  @@index([userId, archivedAt])
+}
+
+/// Browser Web Push subscription (VAPID). One row per browser/endpoint.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 /// Tenant-global key/value settings (feature toggles, appearance, …).
