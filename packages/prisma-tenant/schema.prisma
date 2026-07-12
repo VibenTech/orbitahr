@@ -2391,20 +2391,73 @@ model Asset {
   purchaseDate         DateTime?   @db.Date
   vendor               String?
   condition            String?
+  /// When the asset was assigned to the current holder.
+  assignedAt           DateTime?
+  /// Employee who performed the assignment (plain ref, no FK).
+  assignedByEmployeeId String?
+  expectedReturnDate   DateTime?   @db.Date
+  notes                String?
   createdAt            DateTime    @default(now())
   updatedAt            DateTime    @updatedAt
   deletedAt            DateTime?
 
-  workspace  Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  category   AssetCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  assignedTo Employee?     @relation(fields: [assignedToEmployeeId], references: [id], onDelete: SetNull)
-  office     Office?       @relation(fields: [officeId], references: [id], onDelete: SetNull)
+  workspace   Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  category    AssetCategory      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  assignedTo  Employee?          @relation(fields: [assignedToEmployeeId], references: [id], onDelete: SetNull)
+  office      Office?            @relation(fields: [officeId], references: [id], onDelete: SetNull)
+  history     AssetHistory[]
+  maintenance AssetMaintenance[]
 
   @@unique([workspaceId, tag])
   @@index([workspaceId, status])
   @@index([assignedToEmployeeId])
   @@index([categoryId])
   @@index([officeId])
+}
+
+/// Audit trail of asset lifecycle events (created, assigned, returned, status change).
+model AssetHistory {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  assetId        String
+  /// CREATED | ASSIGNED | RETURNED | STATUS_CHANGED | MAINTENANCE
+  action         String
+  employeeId     String?
+  byEmployeeId   String?
+  previousStatus String?
+  newStatus      String?
+  condition      String?
+  notes          String?
+  createdAt      DateTime @default(now())
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([assetId, createdAt])
+}
+
+/// Scheduled / completed maintenance events for an asset.
+model AssetMaintenance {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  assetId       String
+  /// Preventive | Repair | Inspection | Upgrade
+  type          String    @default("Repair")
+  /// Scheduled | In Progress | Completed | Overdue
+  status        String    @default("Scheduled")
+  scheduledDate DateTime? @db.Date
+  completedDate DateTime? @db.Date
+  cost          Int       @default(0)
+  vendor        String?
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([assetId])
 }
 
 model Document {

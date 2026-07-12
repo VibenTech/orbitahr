@@ -84,6 +84,7 @@ import announcementRoutes from './routes/announcements';
 import spaceRoutes from './routes/spaces';
 import projectRoutes from './routes/projects';
 import taskRoutes from './routes/tasks';
+import assetRoutes from './routes/assets';
 
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
@@ -230,6 +231,7 @@ app.use('/api/announcements', announcementRoutes);
 app.use('/api/spaces', spaceRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/tasks', taskRoutes);
+app.use('/api/assets', assetRoutes);
 app.use('/api/succession', successionRoutes);
 
 
