@@ -1,100 +1,77 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { useUiStore } from "@/lib/stores/ui-store";
 import { cn } from "@/lib/utils";
-import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
-  X,
-  Bell,
-  CheckCheck,
-  CalendarDays,
-  Wallet,
-  Users,
-  AlertTriangle,
-  Award,
-  type LucideIcon,
+  X, Bell, CheckCheck, CalendarDays, Wallet, Users, AtSign, Server,
+  Award, Wrench, Briefcase, ClipboardList, GraduationCap, HeartPulse,
+  Megaphone, type LucideIcon,
 } from "lucide-react";
+import {
+  useNotificationsList, useMarkNotificationRead, useMarkAllRead,
+  type AppNotification,
+} from "@/hooks/use-notifications-data";
 
-type Notif = {
-  id: string;
-  icon: LucideIcon;
-  tone: string;
-  title: string;
-  body: string;
-  time: string;
-  unread: boolean;
-  category: "all" | "mentions" | "approvals" | "system";
+const CATEGORY_META: Record<string, { icon: LucideIcon; tone: string }> = {
+  attendance: { icon: CalendarDays, tone: "bg-info/10 text-info" },
+  leave: { icon: CalendarDays, tone: "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning" },
+  payroll: { icon: Wallet, tone: "bg-success/10 text-success" },
+  interview: { icon: Briefcase, tone: "bg-primary/10 text-primary" },
+  task: { icon: ClipboardList, tone: "bg-primary/10 text-primary" },
+  project: { icon: ClipboardList, tone: "bg-primary/10 text-primary" },
+  asset: { icon: Wrench, tone: "bg-secondary text-foreground" },
+  disciplinary: { icon: Server, tone: "bg-destructive/10 text-destructive" },
+  offboarding: { icon: Users, tone: "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning" },
+  onboarding: { icon: GraduationCap, tone: "bg-success/10 text-success" },
+  recognition: { icon: Award, tone: "bg-accent text-accent-foreground" },
+  communication: { icon: AtSign, tone: "bg-primary/10 text-primary" },
+  announcement: { icon: Megaphone, tone: "bg-info/10 text-info" },
+  performance: { icon: HeartPulse, tone: "bg-accent text-accent-foreground" },
+  system: { icon: Server, tone: "bg-info/10 text-info" },
+  general: { icon: Bell, tone: "bg-secondary text-foreground" },
+};
+const meta = (c: string) => CATEGORY_META[c] ?? CATEGORY_META.general;
+
+const TAB_MATCH: Record<string, (n: AppNotification) => boolean> = {
+  all: () => true,
+  mentions: (n) => n.category === "communication",
+  approvals: (n) => ["leave", "payroll", "expense", "approval", "attendance"].includes(n.category),
+  system: (n) => ["system", "announcement", "asset", "disciplinary", "onboarding", "offboarding", "performance", "general", "project", "task", "interview", "recognition"].includes(n.category),
 };
 
-const NOTIFS: Notif[] = [
-  {
-    id: "1",
-    icon: CalendarDays,
-    tone: "bg-warning/15 text-[oklch(0.42_0.08_75)]",
-    title: "Leave approval needed",
-    body: "Sarah Chen requested 2 days annual leave (Apr 18–19).",
-    time: "5 min ago",
-    unread: true,
-    category: "approvals",
-  },
-  {
-    id: "2",
-    icon: Wallet,
-    tone: "bg-primary/10 text-primary",
-    title: "Payroll run scheduled",
-    body: "April payroll will process on Apr 28. Review changes by Apr 26.",
-    time: "1 hour ago",
-    unread: true,
-    category: "system",
-  },
-  {
-    id: "3",
-    icon: Users,
-    tone: "bg-success/10 text-success",
-    title: "New hire onboarding",
-    body: "Marcus Reid completes onboarding today. Assign assets.",
-    time: "3 hours ago",
-    unread: true,
-    category: "system",
-  },
-  {
-    id: "4",
-    icon: AlertTriangle,
-    tone: "bg-destructive/10 text-destructive",
-    title: "Compliance document expiring",
-    body: "3 employee work permits expire within 30 days.",
-    time: "Yesterday",
-    unread: false,
-    category: "system",
-  },
-  {
-    id: "5",
-    icon: Award,
-    tone: "bg-accent text-accent-foreground",
-    title: "Kudos received",
-    body: "Priya Patel gave you kudos for the Q1 review process.",
-    time: "Yesterday",
-    unread: false,
-    category: "mentions",
-  },
-  {
-    id: "6",
-    icon: Users,
-    tone: "bg-info/10 text-info",
-    title: "You were mentioned",
-    body: "Diego mentioned you in the Engineering channel.",
-    time: "2 days ago",
-    unread: false,
-    category: "mentions",
-  },
-];
+function relativeTime(iso: string): string {
+  try {
+    const diff = Date.now() - new Date(iso).getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return "just now";
+    if (mins < 60) return `${mins} min ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs} hour${hrs > 1 ? "s" : ""} ago`;
+    const days = Math.floor(hrs / 24);
+    if (days === 1) return "Yesterday";
+    return `${days} days ago`;
+  } catch { return ""; }
+}
 
 export function NotificationsPanel() {
   const { notifOpen, setNotifOpen } = useUiStore();
+  const router = useRouter();
+  const { data: list } = useNotificationsList();
+  const { mutate: markRead } = useMarkNotificationRead();
+  const { mutate: markAllRead } = useMarkAllRead();
+
+  const items = (list?.items ?? []).filter((n) => !n.archivedAt);
+  const unread = list?.unreadCount ?? items.filter((n) => !n.isRead).length;
+
+  const handleClick = (n: AppNotification) => {
+    if (!n.isRead) markRead(n.id);
+    if (n.actionUrl) { router.push(n.actionUrl); setNotifOpen(false); }
+  };
 
   return (
     <>
@@ -118,11 +95,11 @@ export function NotificationsPanel() {
             </div>
             <div>
               <p className="text-sm font-semibold">Notifications</p>
-              <p className="text-[11px] text-muted-foreground">3 unread</p>
+              <p className="text-[11px] text-muted-foreground">{unread} unread</p>
             </div>
           </div>
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="sm" className="gap-1.5 text-[13px]">
+            <Button variant="ghost" size="sm" className="gap-1.5 text-[13px]" disabled={unread === 0} onClick={() => markAllRead()}>
               <CheckCheck className="h-3.5 w-3.5" />
               Mark all read
             </Button>
@@ -141,42 +118,50 @@ export function NotificationsPanel() {
               <TabsTrigger value="system" className="flex-1">System</TabsTrigger>
             </TabsList>
           </div>
-          {(["all", "mentions", "approvals", "system"] as const).map((cat) => (
-            <TabsContent key={cat} value={cat} className="mt-0 flex-1 overflow-hidden">
-              <ScrollArea className="h-full">
-                <div className="flex flex-col">
-                  {NOTIFS.filter((n) => cat === "all" || n.category === cat).map((n) => (
-                    <button
-                      key={n.id}
-                      className="group flex gap-3 border-b border-border/60 p-4 text-left transition-colors hover:bg-muted/40"
-                    >
-                      <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", n.tone)}>
-                        <n.icon className="h-4 w-4" />
+          {(["all", "mentions", "approvals", "system"] as const).map((cat) => {
+            const tabItems = items.filter(TAB_MATCH[cat]);
+            return (
+              <TabsContent key={cat} value={cat} className="mt-0 flex-1 overflow-hidden">
+                <ScrollArea className="h-full">
+                  <div className="flex flex-col">
+                    {tabItems.length === 0 && (
+                      <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
+                        <Bell className="h-8 w-8 text-muted-foreground/40" />
+                        <p className="text-[13px] text-muted-foreground">No notifications</p>
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <p className="truncate text-[13px] font-semibold text-foreground">
-                            {n.title}
-                          </p>
-                          {n.unread && (
-                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
-                          )}
-                        </div>
-                        <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
-                          {n.body}
-                        </p>
-                        <p className="mt-1 text-[11px] text-muted-foreground/80">{n.time}</p>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </ScrollArea>
-            </TabsContent>
-          ))}
+                    )}
+                    {tabItems.map((n) => {
+                      const m = meta(n.category);
+                      const Icon = m.icon;
+                      return (
+                        <button
+                          key={n.id}
+                          onClick={() => handleClick(n)}
+                          className={cn("group flex gap-3 border-b border-border/60 p-4 text-left transition-colors hover:bg-muted/40", !n.isRead && "bg-primary/[0.03]")}
+                        >
+                          <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", m.tone)}>
+                            <Icon className="h-4 w-4" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <p className="truncate text-[13px] font-semibold text-foreground">{n.title}</p>
+                              {!n.isRead && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />}
+                            </div>
+                            <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">{n.message}</p>
+                            <p className="mt-1 text-[11px] text-muted-foreground/80">{relativeTime(n.createdAt)}</p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </ScrollArea>
+              </TabsContent>
+            );
+          })}
         </Tabs>
 
         <div className="shrink-0 border-t border-border p-3">
-          <Button variant="outline" size="sm" className="w-full">
+          <Button variant="outline" size="sm" className="w-full" onClick={() => { router.push("/notifications"); setNotifOpen(false); }}>
             View all notifications
           </Button>
         </div>

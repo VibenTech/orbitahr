@@ -24,6 +24,8 @@ import {
   taskService, spaceService, timeEntryService,
   wellnessChallengeService, wellnessGoalService,
   complianceRuleService, gdprRequestService, activityLogService,
+  complianceDocumentService, complianceTrainingService, employeeCertificationService,
+  auditFindingService, complianceReportService,
   onboardingProcessService, onboardingTaskService, offboardingProcessService, offboardingTaskService, exitInterviewService, employeeDocumentService,
   groupService, groupMemberService, messageService, inAppNotificationService,
   successionCandidateService, talentProfileService, developmentPlanService,
@@ -40,6 +42,7 @@ import type {
   Employee, LeaveRequest, Expense, Asset, Job, Announcement,
   PayrollRun, Document, Project, Interview, Overtime, BenefitPlan,
   WellnessProgram, CompliancePolicy, PerformanceReview, BiometricDevice,
+  ComplianceDocument, ComplianceTraining, EmployeeCertification, AuditFinding, ComplianceReport,
   Schedule, ShiftTemplate, Roster, JobTemplate, DisciplinaryCase, Notification, AuditLog, SuccessionPlan,
   WorkforceScenario, Recognition, LeaveEncashment, Channel,
   BenefitEnrollment, PayrollComponent, SalaryStructure, EmployeeCompensation, TaxScheme,
@@ -95,6 +98,21 @@ export function useWellness(filters?: Record<string, unknown>): CrudHooks<Wellne
 }
 export function useCompliance(filters?: Record<string, unknown>): CrudHooks<CompliancePolicy> {
   return useCrud("compliance", complianceService, { filters });
+}
+export function useComplianceDocuments(filters?: Record<string, unknown>): CrudHooks<ComplianceDocument> {
+  return useCrud("complianceDocuments", complianceDocumentService, { filters });
+}
+export function useComplianceTrainings(filters?: Record<string, unknown>): CrudHooks<ComplianceTraining> {
+  return useCrud("complianceTrainings", complianceTrainingService, { filters });
+}
+export function useEmployeeCertifications(filters?: Record<string, unknown>): CrudHooks<EmployeeCertification> {
+  return useCrud("employeeCertifications", employeeCertificationService, { filters });
+}
+export function useAuditFindings(filters?: Record<string, unknown>): CrudHooks<AuditFinding> {
+  return useCrud("auditFindings", auditFindingService, { filters });
+}
+export function useComplianceReports(filters?: Record<string, unknown>): CrudHooks<ComplianceReport> {
+  return useCrud("complianceReports", complianceReportService, { filters });
 }
 export function usePerformance(filters?: Record<string, unknown>): CrudHooks<PerformanceReview> {
   return useCrud("performanceReviews", performanceService, { filters });

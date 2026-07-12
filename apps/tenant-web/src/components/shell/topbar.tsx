@@ -28,6 +28,7 @@ import {
   Award,
 } from "lucide-react";
 import { openActionById } from "@/lib/orbita/action-registry";
+import { useUnreadCount } from "@/hooks/use-notifications-data";
 import { useUser, useLogout } from "@/lib/stores/auth-store";
 import { getRoleDisplayName } from "@/lib/role-utils";
 import { useTheme } from "next-themes";
@@ -53,6 +54,7 @@ export function Topbar() {
   const user = useUser();
   const logout = useLogout();
   const { theme, setTheme } = useTheme();
+  const { data: unreadCount = 0 } = useUnreadCount();
   const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => setMounted(true), []);
 
@@ -164,6 +166,11 @@ export function Topbar() {
           title="Notifications"
         >
           <Bell className="h-4 w-4" />
+          {unreadCount > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-primary-foreground">
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+          )}
         </Button>
 
         {/* Theme */}

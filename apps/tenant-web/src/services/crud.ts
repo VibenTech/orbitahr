@@ -30,6 +30,7 @@ import type {
   Task, Space, TimeEntry,
   WellnessChallenge, WellnessGoal,
   ComplianceRule, GdprRequest, ActivityLog,
+  ComplianceDocument, ComplianceTraining, EmployeeCertification, AuditFinding, ComplianceReport,
   OnboardingProcess, OnboardingTask, OffboardingProcess, OffboardingTask, ExitInterview, EmployeeDocument,
   Group, GroupMember, Message, InAppNotification,
   SuccessionCandidate, TalentProfile, DevelopmentPlan,
@@ -170,6 +171,11 @@ export const overtimeService = createCrudService<Overtime>("overtime", "ot");
 export const benefitService = createCrudService<BenefitPlan>("benefits", "b");
 export const wellnessService = createCrudService<WellnessProgram>("wellness", "w");
 export const complianceService = createCrudService<CompliancePolicy>("compliance", "c");
+export const complianceDocumentService = createCrudService<ComplianceDocument>("complianceDocuments", "cd");
+export const complianceTrainingService = createCrudService<ComplianceTraining>("complianceTrainings", "ct");
+export const employeeCertificationService = createCrudService<EmployeeCertification>("employeeCertifications", "ec");
+export const auditFindingService = createCrudService<AuditFinding>("auditFindings", "af");
+export const complianceReportService = createCrudService<ComplianceReport>("complianceReports", "cr");
 export const performanceService = createCrudService<PerformanceReview>("performanceReviews", "pf");
 export const biometricService = createCrudService<BiometricDevice>("biometric", "bd");
 export const scheduleService = createCrudService<Schedule>("schedules", "sc");

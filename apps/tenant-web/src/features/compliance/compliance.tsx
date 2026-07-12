@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
@@ -36,12 +37,29 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { cn } from "@/lib/utils";
-import { openActionById, quickExport } from "@/lib/orbita/action-registry";
+import { openActionById } from "@/lib/orbita/action-registry";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { performBulkDelete } from "@/services/crud-dispatcher";
+import { exportRowsToCsv } from "@/lib/csv-export";
+import { apiRequest } from "@/lib/api/client";
+import { useActiveWorkspaceId } from "@/lib/stores/auth-store";
 import { toast } from "sonner";
-import { useCompliance } from "@/hooks/use-entities";
-import type { CompliancePolicy } from "@/types";
+import {
+  useCompliance,
+  useComplianceDocuments,
+  useComplianceTrainings,
+  useEmployeeCertifications,
+  useAuditFindings,
+  useComplianceReports,
+} from "@/hooks/use-entities";
+import type {
+  CompliancePolicy,
+  ComplianceDocument,
+  ComplianceTraining,
+  EmployeeCertification,
+  AuditFinding,
+  ComplianceReport,
+} from "@/types";
 
 /* ----------------------------------------------------------------------------
  * Display helpers
@@ -57,149 +75,16 @@ const POLICY_CAT_TONE: Record<string, "primary" | "info" | "warning" | "success"
   it: "secondary",
 };
 
-const STATUS_TONE: Record<string, "success" | "warning" | "secondary"> = {
-  active: "success",
-  draft: "warning",
-  archived: "secondary",
-};
+const capitalize = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
-const STATUS_LABEL: Record<string, string> = {
-  active: "Active",
-  draft: "Draft",
-  archived: "Archived",
-};
-
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
-const fmtDate = (iso: string) => {
+const fmtDate = (iso?: string | null) => {
+  if (!iso) return "—";
   try {
     return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   } catch {
     return iso;
   }
 };
-
-/* ----------------------------------------------------------------------------
- * Reference data (not backed by CompliancePolicy CRUD)
- * -------------------------------------------------------------------------- */
-
-type PolicyStatus = "Active" | "Draft" | "Archived";
-
-type Training = {
-  id: string;
-  name: string;
-  category: string;
-  mandatory: boolean;
-  assigned: number;
-  completed: number;
-  due: string;
-};
-
-const TRAININGS: Training[] = [
-  { id: "t1", name: "Anti-Harassment", category: "HR", mandatory: true, assigned: 248, completed: 232, due: "Apr 30, 2025" },
-  { id: "t2", name: "Security Awareness", category: "Security", mandatory: true, assigned: 248, completed: 211, due: "May 15, 2025" },
-  { id: "t3", name: "GDPR Fundamentals", category: "Privacy", mandatory: true, assigned: 124, completed: 98, due: "May 30, 2025" },
-  { id: "t4", name: "First Aid & CPR", category: "Safety", mandatory: false, assigned: 32, completed: 28, due: "Jun 12, 2025" },
-  { id: "t5", name: "Phishing Defense", category: "Security", mandatory: true, assigned: 248, completed: 207, due: "May 20, 2025" },
-  { id: "t6", name: "Code of Conduct", category: "HR", mandatory: true, assigned: 248, completed: 244, due: "Apr 18, 2025" },
-  { id: "t7", name: "Data Handling", category: "Privacy", mandatory: true, assigned: 124, completed: 76, due: "Jun 01, 2025" },
-  { id: "t8", name: "Fire Safety", category: "Safety", mandatory: false, assigned: 48, completed: 41, due: "Jul 02, 2025" },
-];
-
-type CertStatus = "Valid" | "Expiring" | "Expired";
-
-type Cert = {
-  id: string;
-  employee: string;
-  certification: string;
-  issuer: string;
-  issued: string;
-  expiry: string;
-  status: CertStatus;
-};
-
-const CERTS: Cert[] = [
-  { id: "c1", employee: "Sarah Chen", certification: "AWS Solutions Architect", issuer: "Amazon", issued: "Mar 10, 2023", expiry: "Mar 10, 2026", status: "Valid" },
-  { id: "c2", employee: "Diego Torres", certification: "Certified Kubernetes Admin", issuer: "CNCF", issued: "Feb 04, 2023", expiry: "May 02, 2025", status: "Expiring" },
-  { id: "c3", employee: "Priya Patel", certification: "SHRM-CP", issuer: "SHRM", issued: "Jun 18, 2022", expiry: "Jun 18, 2025", status: "Expiring" },
-  { id: "c4", employee: "Marcus Reid", certification: "PMP", issuer: "PMI", issued: "Apr 22, 2021", expiry: "Apr 22, 2024", status: "Expired" },
-  { id: "c5", employee: "Aisha Khan", certification: "Certified Scrum Master", issuer: "Scrum Alliance", issued: "Sep 12, 2023", expiry: "Sep 12, 2025", status: "Valid" },
-  { id: "c6", employee: "Felipe Costa", certification: "CPA", issuer: "AICPA", issued: "Jan 30, 2024", expiry: "Jan 30, 2026", status: "Valid" },
-  { id: "c7", employee: "Hana Yamamoto", certification: "Adobe Certified Expert", issuer: "Adobe", issued: "Jul 08, 2022", expiry: "Jul 08, 2025", status: "Expiring" },
-  { id: "c8", employee: "Tom Walsh", certification: "HubSpot Sales", issuer: "HubSpot", issued: "May 14, 2024", expiry: "May 14, 2026", status: "Valid" },
-  { id: "c9", employee: "Lila Park", certification: "Figma Professional", issuer: "Figma", issued: "Oct 02, 2021", expiry: "Oct 02, 2024", status: "Expired" },
-  { id: "c10", employee: "Omar Haddad", certification: "OSHA 30", issuer: "OSHA", issued: "Nov 20, 2023", expiry: "Nov 20, 2028", status: "Valid" },
-];
-
-type Finding = {
-  id: string;
-  title: string;
-  category: string;
-  severity: "Low" | "Medium" | "High" | "Critical";
-  status: "Open" | "In Progress" | "Remediated";
-  owner: string;
-  due: string;
-};
-
-const FINDINGS: Finding[] = [
-  { id: "f1", title: "Quarterly access review overdue", category: "Access Control", severity: "High", status: "Open", owner: "Diego Torres", due: "Apr 22, 2025" },
-  { id: "f2", title: "3 PII access logs missing retention tag", category: "Data Privacy", severity: "Medium", status: "In Progress", owner: "Felipe Costa", due: "May 02, 2025" },
-  { id: "f3", title: "MFA not enforced for 4 admin accounts", category: "Authentication", severity: "Critical", status: "Open", owner: "Diego Torres", due: "Apr 18, 2025" },
-  { id: "f4", title: "Vendor BAA missing for new subprocessor", category: "Vendor Mgmt", severity: "High", status: "In Progress", owner: "Noah Bennett", due: "Apr 25, 2025" },
-  { id: "f5", title: "Security training completion < 85%", category: "Training", severity: "Medium", status: "Open", owner: "Noah Bennett", due: "May 15, 2025" },
-  { id: "f6", title: "Unencrypted backup snapshot found", category: "Data Security", severity: "Critical", status: "Remediated", owner: "Diego Torres", due: "Apr 10, 2025" },
-  { id: "f7", title: "Outdated retention policy docs", category: "Records", severity: "Low", status: "Remediated", owner: "Felipe Costa", due: "Apr 05, 2025" },
-];
-
-const EXPIRING_ITEMS = [
-  { id: "e1", name: "GDPR Data Protection", type: "Policy", days: 18, severity: "warning" as const },
-  { id: "e2", name: "Diego Torres — CKA", type: "Certification", days: 22, severity: "warning" as const },
-  { id: "e3", name: "Marcus Reid — PMP", type: "Certification", days: -3, severity: "destructive" as const },
-  { id: "e4", name: "MFA enforcement finding", type: "Audit", days: 4, severity: "destructive" as const },
-  { id: "e5", name: "Phishing Defense training", type: "Training", days: 35, severity: "warning" as const },
-  { id: "e6", name: "Hana Yamamoto — ACE", type: "Certification", days: 48, severity: "warning" as const },
-];
-
-const CATEGORY_BREAKDOWN = [
-  { name: "HR Policies", score: 96, color: "bg-primary" },
-  { name: "Security", score: 88, color: "bg-info" },
-  { name: "Privacy / GDPR", score: 79, color: "bg-warning" },
-  { name: "Finance", score: 92, color: "bg-success" },
-  { name: "Safety", score: 84, color: "bg-accent" },
-  { name: "IT Acceptable Use", score: 94, color: "bg-accent" },
-];
-
-const REPORTS = [
-  { id: "r1", title: "Q1 Compliance Snapshot", period: "Jan – Mar 2025", date: "Apr 05, 2025", findings: 12, status: "Final" as const },
-  { id: "r2", title: "GDPR Readiness Audit", period: "Q1 2025", date: "Mar 22, 2025", findings: 7, status: "Final" as const },
-  { id: "r3", title: "Security Posture Review", period: "Mar 2025", date: "Mar 14, 2025", findings: 5, status: "Final" as const },
-  { id: "r4", title: "Annual Harassment Training", period: "FY 2024", date: "Feb 28, 2025", findings: 0, status: "Final" as const },
-  { id: "r5", title: "Vendor Risk Assessment", period: "Q1 2025", date: "Mar 30, 2025", findings: 9, status: "Draft" as const },
-  { id: "r6", title: "Data Retention Review", period: "Q1 2025", date: "Apr 02, 2025", findings: 4, status: "Final" as const },
-];
-
-const COMPLIANCE_DOCS = [
-  { id: "d1", name: "ISO 27001 Certificate", type: "PDF", size: "412 KB", expires: "Dec 12, 2025", status: "Active" as const },
-  { id: "d2", name: "SOC 2 Type II Report", type: "PDF", size: "2.4 MB", expires: "Jun 30, 2025", status: "Active" as const },
-  { id: "d3", name: "DPA — Vendor X", type: "DOCX", size: "182 KB", expires: "May 18, 2025", status: "Expiring" as const },
-  { id: "d4", name: "BAA — Cloud Provider", type: "PDF", size: "320 KB", expires: "Sep 04, 2025", status: "Active" as const },
-  { id: "d5", name: "Insurance Certificate", type: "PDF", size: "1.1 MB", expires: "Mar 28, 2025", status: "Expired" as const },
-  { id: "d6", name: "Penetration Test Report", type: "PDF", size: "3.8 MB", expires: "Aug 22, 2025", status: "Active" as const },
-  { id: "d7", name: "Business Continuity Plan", type: "DOCX", size: "640 KB", expires: "—", status: "Active" as const },
-  { id: "d8", name: "Incident Response Plan", type: "PDF", size: "528 KB", expires: "—", status: "Active" as const },
-];
-
-const tooltipStyle = {
-  background: "var(--popover)",
-  border: "1px solid var(--border)",
-  borderRadius: 12,
-  fontSize: 13,
-  boxShadow: "var(--shadow-lg)",
-};
-
-/* ----------------------------------------------------------------------------
- * Helpers
- * -------------------------------------------------------------------------- */
 
 const POLICY_CAT_LABEL: Record<string, string> = {
   hr: "HR",
@@ -214,60 +99,39 @@ const POLICY_CAT_LABEL: Record<string, string> = {
 function getCatLabel(c: string) {
   return POLICY_CAT_LABEL[c?.toLowerCase()] ?? capitalize(c);
 }
-
 function getCatTone(c: string) {
   return POLICY_CAT_TONE[c?.toLowerCase()] ?? "secondary";
 }
 
-const CERT_TONE: Record<CertStatus, "success" | "warning" | "destructive"> = {
+const CERT_TONE: Record<string, "success" | "warning" | "destructive"> = {
   Valid: "success",
   Expiring: "warning",
   Expired: "destructive",
 };
 
-const SEVERITY_TONE: Record<Finding["severity"], "secondary" | "info" | "warning" | "destructive"> = {
+const SEVERITY_TONE: Record<string, "secondary" | "info" | "warning" | "destructive"> = {
   Low: "secondary",
   Medium: "info",
   High: "warning",
   Critical: "destructive",
 };
 
-const FINDING_STATUS_TONE: Record<Finding["status"], "destructive" | "warning" | "success"> = {
+const FINDING_STATUS_TONE: Record<string, "destructive" | "warning" | "success"> = {
   Open: "destructive",
   "In Progress": "warning",
   Remediated: "success",
 };
 
-/* ----------------------------------------------------------------------------
- * Columns
- * -------------------------------------------------------------------------- */
-
 const RULE_STATUS_TONE: Record<string, "success" | "warning" | "destructive" | "info" | "secondary"> = {
-  compliant: "success",
   active: "success",
-  passing: "success",
-  "in-progress": "warning",
-  pending: "warning",
-  pending_review: "warning",
-  non_compliant: "destructive",
-  "non-compliant": "destructive",
-  failed: "destructive",
-  archived: "secondary",
   draft: "secondary",
+  archived: "secondary",
 };
 
 const RULE_STATUS_LABEL: Record<string, string> = {
-  compliant: "Compliant",
   active: "Active",
-  passing: "Passing",
-  "in-progress": "In progress",
-  pending: "Pending",
-  pending_review: "Pending review",
-  non_compliant: "Non-compliant",
-  "non-compliant": "Non-compliant",
-  failed: "Failed",
-  archived: "Archived",
   draft: "Draft",
+  archived: "Archived",
 };
 
 const RULE_FREQ_LABEL: Record<string, string> = {
@@ -294,10 +158,126 @@ const FREQ_TONE: Record<string, "secondary" | "info" | "warning" | "success"> = 
   adhoc: "secondary",
 };
 
+const BREAKDOWN_COLORS = ["bg-primary", "bg-info", "bg-warning", "bg-success", "bg-accent", "bg-destructive"];
+
+const tooltipStyle = {
+  background: "var(--popover)",
+  border: "1px solid var(--border)",
+  borderRadius: 12,
+  fontSize: 13,
+  boxShadow: "var(--shadow-lg)",
+};
+void tooltipStyle;
+
+/* ----------------------------------------------------------------------------
+ * Overview data
+ * -------------------------------------------------------------------------- */
+
+type ComplianceOverview = {
+  score: number;
+  scoreLabel: string;
+  lastAudit: string;
+  nextAudit: string;
+  categoryBreakdown: { key: string; name: string; score: number }[];
+  expiringItems: { id: string; name: string; type: string; days: number; severity: "warning" | "destructive" }[];
+  stats: { policies: number; acknowledged: number; active: number; overdue: number; openCritical: number };
+};
+
+function useComplianceOverview() {
+  const workspaceId = useActiveWorkspaceId();
+  return useQuery<ComplianceOverview | null>({
+    queryKey: ["compliance-overview", workspaceId],
+    queryFn: async () => {
+      const res = await apiRequest<ComplianceOverview>("/api/compliance/overview");
+      return res.data ?? null;
+    },
+  });
+}
+
+/* ----------------------------------------------------------------------------
+ * CSV export helpers
+ * -------------------------------------------------------------------------- */
+
+function exportPolicies(rows: CompliancePolicy[]) {
+  exportRowsToCsv("compliance-policies", [
+    { header: "Name", value: (r) => r.name },
+    { header: "Category", value: (r) => getCatLabel(r.category ?? "") },
+    { header: "Version", value: (r) => (r as any).version ?? "" },
+    { header: "Status", value: (r) => RULE_STATUS_LABEL[(r.status ?? "").toLowerCase()] ?? r.status ?? "" },
+    { header: "Acknowledged %", value: (r) => (r as any).acknowledged ?? 0 },
+    { header: "Frequency", value: (r) => (r as any).frequency ?? "" },
+    { header: "Effective date", value: (r) => (r as any).effectiveDate ?? "" },
+    { header: "Last checked", value: (r) => (r as any).lastChecked ?? "" },
+  ], rows);
+  toast.success("Policies exported — check your downloads");
+}
+
+function exportTrainings(rows: ComplianceTraining[]) {
+  exportRowsToCsv("compliance-trainings", [
+    { header: "Training", value: (r) => r.name },
+    { header: "Category", value: (r) => r.category ?? "" },
+    { header: "Mandatory", value: (r) => (r.mandatory ? "Yes" : "No") },
+    { header: "Assigned", value: (r) => r.assigned },
+    { header: "Completed", value: (r) => r.completed },
+    { header: "Due", value: (r) => r.due ?? "" },
+  ], rows);
+  toast.success("Trainings exported — check your downloads");
+}
+
+function exportCerts(rows: EmployeeCertification[]) {
+  exportRowsToCsv("compliance-certifications", [
+    { header: "Employee", value: (r) => r.employee },
+    { header: "Certification", value: (r) => r.certification },
+    { header: "Issuer", value: (r) => r.issuer ?? "" },
+    { header: "Issued", value: (r) => r.issued ?? "" },
+    { header: "Expiry", value: (r) => r.expiry ?? "" },
+    { header: "Status", value: (r) => r.status },
+  ], rows);
+  toast.success("Certifications exported — check your downloads");
+}
+
+function exportFindings(rows: AuditFinding[]) {
+  exportRowsToCsv("compliance-audit-findings", [
+    { header: "Finding", value: (r) => r.title },
+    { header: "Category", value: (r) => r.category ?? "" },
+    { header: "Severity", value: (r) => r.severity },
+    { header: "Status", value: (r) => r.status },
+    { header: "Owner", value: (r) => r.owner ?? "" },
+    { header: "Due", value: (r) => r.due ?? "" },
+  ], rows);
+  toast.success("Findings exported — check your downloads");
+}
+
+function exportDocuments(rows: ComplianceDocument[]) {
+  exportRowsToCsv("compliance-documents", [
+    { header: "Name", value: (r) => r.name },
+    { header: "Type", value: (r) => r.type },
+    { header: "Size", value: (r) => r.size ?? "" },
+    { header: "Status", value: (r) => r.status },
+    { header: "Expires", value: (r) => r.expires ?? "" },
+  ], rows);
+  toast.success("Documents exported — check your downloads");
+}
+
+function exportReports(rows: ComplianceReport[]) {
+  exportRowsToCsv("compliance-reports", [
+    { header: "Title", value: (r) => r.title },
+    { header: "Period", value: (r) => r.period ?? "" },
+    { header: "Findings", value: (r) => r.findings },
+    { header: "Status", value: (r) => r.status },
+    { header: "Generated", value: (r) => r.date ?? "" },
+  ], rows);
+  toast.success("Report exported — check your downloads");
+}
+
+/* ----------------------------------------------------------------------------
+ * Columns
+ * -------------------------------------------------------------------------- */
+
 const policyColumns: Column<CompliancePolicy>[] = [
   {
     key: "name",
-    header: "Rule",
+    header: "Policy",
     sortValue: (r) => r.name,
     cell: (r) => (
       <div className="flex items-center gap-2.5">
@@ -330,54 +310,46 @@ const policyColumns: Column<CompliancePolicy>[] = [
     },
   },
   {
+    key: "acknowledged",
+    header: "Acknowledged",
+    width: "150px",
+    align: "right",
+    sortValue: (r) => (r as any).acknowledged ?? 0,
+    cell: (r) => {
+      const pct = Math.round((r as any).acknowledged ?? 0);
+      const tone = pct >= 90 ? "bg-success" : pct >= 75 ? "bg-warning" : "bg-destructive";
+      return (
+        <div className="flex items-center justify-end gap-2">
+          <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
+            <div className={cn("h-full rounded-full", tone)} style={{ width: `${pct}%` }} />
+          </div>
+          <span className="w-9 text-right tabular-nums text-[13px] font-medium">{pct}%</span>
+        </div>
+      );
+    },
+  },
+  {
     key: "lastChecked",
     header: "Last checked",
     width: "130px",
     sortValue: (r) => (r as any).lastChecked ?? "",
     cell: (r) => (
       <span className="text-[13px] tabular-nums text-muted-foreground">
-        {(r as any).lastChecked ? fmtDate((r as any).lastChecked) : "—"}
+        {fmtDate((r as any).lastChecked)}
       </span>
     ),
   },
   {
     key: "status",
     header: "Status",
-    width: "140px",
-    sortValue: (r) => r.status ?? (r as any).status ?? "",
+    width: "130px",
+    sortValue: (r) => (r.status ?? "") as string,
     cell: (r) => {
-      const s = (r.status ?? (r as any).status ?? "").toLowerCase();
+      const s = (r.status ?? "").toLowerCase();
       return (
         <Badge variant={RULE_STATUS_TONE[s] ?? "secondary"} dot>
-          {RULE_STATUS_LABEL[s] ?? r.status ?? capitalize(s || "—")}
+          {RULE_STATUS_LABEL[s] ?? capitalize(s || "—")}
         </Badge>
-      );
-    },
-  },
-  {
-    key: "description",
-    header: "Description",
-    width: "minmax(180px, 1.2fr)",
-    sortValue: (r) => (r as any).description ?? "",
-    cell: (r) => (
-      <p className="line-clamp-2 text-[12px] text-muted-foreground">
-        {(r as any).description ?? "—"}
-      </p>
-    ),
-  },
-  {
-    key: "requirements",
-    header: "Requirements",
-    width: "minmax(200px, 1.4fr)",
-    sortValue: (r) => (r as any).requirements ?? "",
-    cell: (r) => {
-      const req = (r as any).requirements ?? "";
-      if (!req) return <span className="text-[12px] text-muted-foreground">—</span>;
-      const text = typeof req === "string" ? req : JSON.stringify(req);
-      return (
-        <p className="line-clamp-2 text-[12px] text-muted-foreground" title={text}>
-          {text}
-        </p>
       );
     },
   },
@@ -400,7 +372,7 @@ const policyColumns: Column<CompliancePolicy>[] = [
   },
 ];
 
-const trainingColumns: Column<Training>[] = [
+const trainingColumns: Column<ComplianceTraining>[] = [
   {
     key: "name",
     header: "Training",
@@ -438,9 +410,9 @@ const trainingColumns: Column<Training>[] = [
     key: "completed",
     header: "Completion",
     align: "right",
-    sortValue: (r) => (r.completed / r.assigned) * 100,
+    sortValue: (r) => (r.assigned ? (r.completed / r.assigned) * 100 : 0),
     cell: (r) => {
-      const pct = Math.round((r.completed / r.assigned) * 100);
+      const pct = r.assigned ? Math.round((r.completed / r.assigned) * 100) : 0;
       const tone = pct >= 90 ? "bg-success" : pct >= 75 ? "bg-warning" : "bg-destructive";
       return (
         <div className="flex items-center justify-end gap-2">
@@ -457,11 +429,11 @@ const trainingColumns: Column<Training>[] = [
   {
     key: "due",
     header: "Due",
-    sortValue: (r) => r.due,
+    sortValue: (r) => r.due ?? "",
     cell: (r) => (
       <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
         <CalendarClock className="h-3.5 w-3.5" />
-        {r.due}
+        {fmtDate(r.due)}
       </span>
     ),
   },
@@ -471,14 +443,14 @@ const trainingColumns: Column<Training>[] = [
     align: "right",
     hideable: false,
     cell: (r) => (
-      <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success(`Viewing ${r.name} training`)}>
-        <Eye className="h-3.5 w-3.5" /> View
-      </Button>
+      <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+        <EntityRowActions entity="complianceTrainings" id={r.id} name={r.name} editActionId="create-training" />
+      </div>
     ),
   },
 ];
 
-const certColumns: Column<Cert>[] = [
+const certColumns: Column<EmployeeCertification>[] = [
   {
     key: "employee",
     header: "Employee",
@@ -504,26 +476,26 @@ const certColumns: Column<Cert>[] = [
   {
     key: "issuer",
     header: "Issuer",
-    sortValue: (r) => r.issuer,
-    cell: (r) => <span className="text-[13px] text-muted-foreground">{r.issuer}</span>,
+    sortValue: (r) => r.issuer ?? "",
+    cell: (r) => <span className="text-[13px] text-muted-foreground">{r.issuer ?? "—"}</span>,
   },
   {
     key: "issued",
     header: "Issued",
-    sortValue: (r) => r.issued,
-    cell: (r) => <span className="tabular-nums text-[13px]">{r.issued}</span>,
+    sortValue: (r) => r.issued ?? "",
+    cell: (r) => <span className="tabular-nums text-[13px]">{fmtDate(r.issued)}</span>,
   },
   {
     key: "expiry",
     header: "Expiry",
-    sortValue: (r) => r.expiry,
-    cell: (r) => <span className="tabular-nums text-[13px]">{r.expiry}</span>,
+    sortValue: (r) => r.expiry ?? "",
+    cell: (r) => <span className="tabular-nums text-[13px]">{fmtDate(r.expiry)}</span>,
   },
   {
     key: "status",
     header: "Status",
     sortValue: (r) => r.status,
-    cell: (r) => <Badge variant={CERT_TONE[r.status]} dot>{r.status}</Badge>,
+    cell: (r) => <Badge variant={CERT_TONE[r.status] ?? "secondary"} dot>{r.status}</Badge>,
   },
   {
     key: "actions",
@@ -531,9 +503,9 @@ const certColumns: Column<Cert>[] = [
     align: "right",
     hideable: false,
     cell: (r) => (
-      <Button variant="ghost" size="icon-sm" aria-label="View certificate" onClick={() => toast.success(`Viewing ${r.employee} certification`)}>
-        <Eye className="h-4 w-4" />
-      </Button>
+      <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+        <EntityRowActions entity="employeeCertifications" id={r.id} name={r.certification} editActionId="create-certification" />
+      </div>
     ),
   },
 ];
@@ -543,10 +515,22 @@ const certColumns: Column<Cert>[] = [
  * -------------------------------------------------------------------------- */
 
 export function ComplianceModule() {
-  const { items: policies, isLoading } = useCompliance();
+  const { items: policies, isLoading: policiesLoading } = useCompliance();
+  const { items: documents, isLoading: docsLoading } = useComplianceDocuments();
+  const { items: trainings } = useComplianceTrainings();
+  const { items: certifications } = useEmployeeCertifications();
+  const { items: findings } = useAuditFindings();
+  const { items: reports } = useComplianceReports();
+  const { data: overview } = useComplianceOverview();
 
-  const avgAck = policies.length > 0 ? Math.round(policies.reduce((s, p) => s + (p.acknowledged || 0), 0) / policies.length) : 0;
-  const activeCount = policies.filter((p) => p.status === "active").length;
+  const [tab, setTab] = React.useState("overview");
+
+  const avgAck = overview?.stats.acknowledged
+    ?? (policies.length > 0 ? Math.round(policies.reduce((s, p) => s + ((p as any).acknowledged || 0), 0) / policies.length) : 0);
+  const activeCount = overview?.stats.active ?? policies.filter((p) => p.status === "active").length;
+  const overdue = overview?.stats.overdue ?? 0;
+  const score = overview?.score ?? 0;
+  const scoreFill = score >= 85 ? "oklch(0.62 0.15 150)" : score >= 70 ? "oklch(0.75 0.15 75)" : "oklch(0.62 0.2 25)";
 
   return (
     <ModuleScaffold>
@@ -560,10 +544,10 @@ export function ComplianceModule() {
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-policy")}>
               <Plus className="h-4 w-4" /> New policy
             </Button>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success("Audit — opened")}>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-finding")}>
               <ClipboardCheck className="h-4 w-4" /> Audit
             </Button>
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => quickExport("compliance")}>
+            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => exportPolicies(policies)}>
               <Download className="h-4 w-4" /> Export
             </Button>
           </React.Fragment>
@@ -582,26 +566,26 @@ export function ComplianceModule() {
           footer={
             <div className="flex items-center justify-between text-[13px]">
               <span className="text-muted-foreground">In effect</span>
-              <button className="font-medium text-primary hover:underline">Review →</button>
+              <button className="font-medium text-primary hover:underline" onClick={() => setTab("policies")}>Review →</button>
             </div>
           }
         />
         <StatCard
           label="Overdue"
-          value="2"
+          value={overdue}
           icon={ShieldAlert}
           tone="destructive"
           footer={
             <div className="flex items-center justify-between text-[13px]">
               <span className="text-muted-foreground">Critical findings</span>
-              <button className="font-medium text-destructive hover:underline">Resolve →</button>
+              <button className="font-medium text-destructive hover:underline" onClick={() => setTab("audits")}>Resolve →</button>
             </div>
           }
         />
       </div>
 
       {/* Scrollable tabs */}
-      <Tabs defaultValue="overview" className="mt-6">
+      <Tabs value={tab} onValueChange={setTab} className="mt-6">
         <TabsList scrollable>
           <TabsTrigger value="overview"><ShieldCheck className="h-3.5 w-3.5" /> Overview</TabsTrigger>
           <TabsTrigger value="policies"><FileText className="h-3.5 w-3.5" /> Policies</TabsTrigger>
@@ -627,7 +611,7 @@ export function ComplianceModule() {
                     <RadialBarChart
                       innerRadius="68%"
                       outerRadius="100%"
-                      data={[{ value: 89, fill: "oklch(0.62 0.15 150)" }]}
+                      data={[{ value: score, fill: scoreFill }]}
                       startAngle={90}
                       endAngle={-270}
                     >
@@ -636,18 +620,18 @@ export function ComplianceModule() {
                     </RadialBarChart>
                   </ResponsiveContainer>
                   <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-4xl font-semibold tabular-nums text-foreground">89</span>
-                    <span className="text-[12px] text-muted-foreground">/ 100 · Healthy</span>
+                    <span className="text-4xl font-semibold tabular-nums text-foreground">{score}</span>
+                    <span className="text-[12px] text-muted-foreground">/ 100 · {overview?.scoreLabel ?? "—"}</span>
                   </div>
                 </div>
                 <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-4 text-center">
                   <div>
                     <p className="text-[12px] text-muted-foreground">Last audit</p>
-                    <p className="mt-0.5 text-sm font-semibold">Mar 14, 2025</p>
+                    <p className="mt-0.5 text-sm font-semibold">{fmtDate(overview?.lastAudit)}</p>
                   </div>
                   <div>
                     <p className="text-[12px] text-muted-foreground">Next audit</p>
-                    <p className="mt-0.5 text-sm font-semibold">Jun 14, 2025</p>
+                    <p className="mt-0.5 text-sm font-semibold">{fmtDate(overview?.nextAudit)}</p>
                   </div>
                 </div>
               </CardContent>
@@ -660,22 +644,26 @@ export function ComplianceModule() {
                 <CardDescription>Compliance score per category</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
-                  {CATEGORY_BREAKDOWN.map((c) => (
-                    <div key={c.name}>
-                      <div className="mb-1.5 flex items-center justify-between text-[13px]">
-                        <span className="text-foreground">{c.name}</span>
-                        <span className="tabular-nums font-medium text-foreground">{c.score}%</span>
+                {(overview?.categoryBreakdown?.length ?? 0) === 0 ? (
+                  <p className="py-8 text-center text-[13px] text-muted-foreground">No category data yet.</p>
+                ) : (
+                  <div className="space-y-4">
+                    {overview!.categoryBreakdown.map((c, i) => (
+                      <div key={c.key}>
+                        <div className="mb-1.5 flex items-center justify-between text-[13px]">
+                          <span className="text-foreground">{c.name}</span>
+                          <span className="tabular-nums font-medium text-foreground">{c.score}%</span>
+                        </div>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                          <div
+                            className={cn("h-full rounded-full", BREAKDOWN_COLORS[i % BREAKDOWN_COLORS.length])}
+                            style={{ width: `${c.score}%` }}
+                          />
+                        </div>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                        <div
-                          className={cn("h-full rounded-full", c.color)}
-                          style={{ width: `${c.score}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>
@@ -687,34 +675,34 @@ export function ComplianceModule() {
                 <CardTitle>Expiring Items</CardTitle>
                 <CardDescription>Policies, certifications & findings needing action</CardDescription>
               </div>
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success("Calendar — opened")}>
-                <CalendarClock className="h-4 w-4" /> View calendar
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setTab("audits")}>
+                <CalendarClock className="h-4 w-4" /> View findings
               </Button>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {EXPIRING_ITEMS.map((item) => (
-                  <div
-                    key={item.id}
-                    className={cn(
-                      "flex items-center justify-between rounded-xl border bg-card p-4",
-                      item.severity === "destructive" ? "border-destructive/30" : "border-border",
-                    )}
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] font-medium text-foreground">{item.name}</p>
-                      <p className="mt-0.5 text-[11px] uppercase tracking-wide text-muted-foreground">{item.type}</p>
-                    </div>
-                    <Badge
-                      variant={item.severity === "destructive" ? "destructive" : "warning"}
-                      size="sm"
-                      dot
+              {(overview?.expiringItems?.length ?? 0) === 0 ? (
+                <p className="py-8 text-center text-[13px] text-muted-foreground">Nothing expiring soon. 🎉</p>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {overview!.expiringItems.map((item) => (
+                    <div
+                      key={item.id}
+                      className={cn(
+                        "flex items-center justify-between rounded-xl border bg-card p-4",
+                        item.severity === "destructive" ? "border-destructive/30" : "border-border",
+                      )}
                     >
-                      {item.days < 0 ? `${Math.abs(item.days)}d overdue` : `${item.days}d`}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-[13px] font-medium text-foreground">{item.name}</p>
+                        <p className="mt-0.5 text-[11px] uppercase tracking-wide text-muted-foreground">{item.type}</p>
+                      </div>
+                      <Badge variant={item.severity === "destructive" ? "destructive" : "warning"} size="sm" dot>
+                        {item.days < 0 ? `${Math.abs(item.days)}d overdue` : `${item.days}d`}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -727,7 +715,7 @@ export function ComplianceModule() {
               <CardDescription>Company-wide policy library</CardDescription>
             </CardHeader>
             <CardContent>
-              {isLoading ? (
+              {policiesLoading ? (
                 <div className="flex items-center justify-center py-16">
                   <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
                 </div>
@@ -744,17 +732,18 @@ export function ComplianceModule() {
                   columns={policyColumns}
                   data={policies}
                   getRowId={(r) => r.id}
-                  searchKeys={["name", "owner", "category", "status"]}
+                  searchKeys={["name", "category", "status"]}
                   searchPlaceholder="Search policies..."
                   pageSize={10}
                   defaultSort={{ key: "name", dir: "asc" }}
                   bulkActions={[
                     { label: "Request acknowledgement", onClick: (sel) => toast.success(`Acknowledgement requested for ${sel.length} policies`) },
-                    { label: "Export", onClick: () => quickExport("policies") },
+                    { label: "Export", onClick: (sel) => exportPolicies(sel) },
                     {
                       label: "Archive",
                       onClick: async (sel) => {
                         await performBulkDelete("compliance", sel.map((r) => r.id));
+                        toast.success(`Archived ${sel.length} policies`);
                       },
                       variant: "destructive" as const,
                     },
@@ -766,62 +755,110 @@ export function ComplianceModule() {
         </TabsContent>
 
         {/* DOCUMENTS */}
-        <TabsContent value="documents">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {COMPLIANCE_DOCS.map((doc) => {
-              const tone =
-                doc.status === "Expired" ? "destructive" : doc.status === "Expiring" ? "warning" : "success";
-              return (
-                <Card key={doc.id} interactive>
-                  <CardContent className="flex flex-col gap-3 p-5">
-                    <div className="flex items-start justify-between">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-destructive/10 text-destructive ring-1 ring-destructive/20">
-                        <FileText className="h-5 w-5" />
-                      </div>
-                      <Badge variant={tone} size="sm" dot>{doc.status}</Badge>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-foreground" title={doc.name}>
-                        {doc.name}
-                      </p>
-                      <p className="mt-0.5 text-[12px] text-muted-foreground">{doc.type} · {doc.size}</p>
-                    </div>
-                    <div className="flex items-center justify-between border-t border-border pt-3 text-[12px]">
-                      <span className="text-muted-foreground">
-                        {doc.expires === "—" ? "No expiry" : `Expires ${doc.expires}`}
-                      </span>
-                      <Button variant="ghost" size="icon-sm" aria-label="Download" onClick={() => quickExport("compliance-doc")}>
-                        <Download className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
+        <TabsContent value="documents" className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">Compliance Documents</h3>
+              <p className="text-[12px] text-muted-foreground">Certificates, reports & agreements tracked for expiry</p>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportDocuments(documents)}>
+                <Download className="h-4 w-4" /> Export
+              </Button>
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("upload-compliance-doc")}>
+                <Plus className="h-4 w-4" /> Add document
+              </Button>
+            </div>
           </div>
+          {docsLoading ? (
+            <div className="flex items-center justify-center py-16">
+              <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+            </div>
+          ) : documents.length === 0 ? (
+            <EmptyState
+              icon={BookOpen}
+              title="No documents"
+              description="Add compliance documents like ISO certificates or SOC 2 reports to track their expiry."
+              primaryLabel="Add document"
+              primaryAction={() => openActionById("upload-compliance-doc")}
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {documents.map((doc) => {
+                const tone = doc.status === "Expired" ? "destructive" : doc.status === "Expiring" ? "warning" : "success";
+                return (
+                  <Card key={doc.id} interactive>
+                    <CardContent className="flex flex-col gap-3 p-5">
+                      <div className="flex items-start justify-between">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-destructive/10 text-destructive ring-1 ring-destructive/20">
+                          <FileText className="h-5 w-5" />
+                        </div>
+                        <Badge variant={tone} size="sm" dot>{doc.status}</Badge>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-foreground" title={doc.name}>{doc.name}</p>
+                        <p className="mt-0.5 text-[12px] text-muted-foreground">{doc.type} · {doc.size ?? "—"}</p>
+                      </div>
+                      <div className="flex items-center justify-between border-t border-border pt-3 text-[12px]">
+                        <span className="text-muted-foreground">
+                          {doc.expires ? `Expires ${fmtDate(doc.expires)}` : "No expiry"}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label="Download"
+                          onClick={() => {
+                            if (doc.fileUrl) window.open(doc.fileUrl, "_blank");
+                            else exportDocuments([doc]);
+                          }}
+                        >
+                          <Download className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
         </TabsContent>
 
         {/* TRAININGS */}
         <TabsContent value="trainings">
           <Card>
-            <CardHeader>
-              <CardTitle>Mandatory Trainings</CardTitle>
-              <CardDescription>Compliance training completion across the org</CardDescription>
+            <CardHeader className="flex-row items-center justify-between">
+              <div>
+                <CardTitle>Mandatory Trainings</CardTitle>
+                <CardDescription>Compliance training completion across the org</CardDescription>
+              </div>
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-training")}>
+                <Plus className="h-4 w-4" /> New training
+              </Button>
             </CardHeader>
             <CardContent>
-              <DataTable<Training>
-                columns={trainingColumns}
-                data={TRAININGS}
-                getRowId={(r) => r.id}
-                searchKeys={["name", "category"]}
-                searchPlaceholder="Search trainings..."
-                pageSize={8}
-                defaultSort={{ key: "completed", dir: "asc" }}
-                bulkActions={[
-                  { label: "Send reminder", onClick: (sel) => toast.success(`Reminders sent for ${sel.length} trainings`) },
-                  { label: "Export", onClick: () => quickExport("trainings") },
-                ]}
-              />
+              {trainings.length === 0 ? (
+                <EmptyState
+                  icon={GraduationCap}
+                  title="No trainings"
+                  description="Add a compliance training to track completion across the organization."
+                  primaryLabel="New training"
+                  primaryAction={() => openActionById("create-training")}
+                />
+              ) : (
+                <DataTable<ComplianceTraining>
+                  columns={trainingColumns}
+                  data={trainings}
+                  getRowId={(r) => r.id}
+                  searchKeys={["name", "category"]}
+                  searchPlaceholder="Search trainings..."
+                  pageSize={8}
+                  defaultSort={{ key: "completed", dir: "asc" }}
+                  bulkActions={[
+                    { label: "Send reminder", onClick: (sel) => toast.success(`Reminders sent for ${sel.length} trainings`) },
+                    { label: "Export", onClick: (sel) => exportTrainings(sel) },
+                  ]}
+                />
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -829,24 +866,39 @@ export function ComplianceModule() {
         {/* CERTIFICATIONS */}
         <TabsContent value="certifications">
           <Card>
-            <CardHeader>
-              <CardTitle>Certifications</CardTitle>
-              <CardDescription>Employee professional certifications & expiry tracking</CardDescription>
+            <CardHeader className="flex-row items-center justify-between">
+              <div>
+                <CardTitle>Certifications</CardTitle>
+                <CardDescription>Employee professional certifications & expiry tracking</CardDescription>
+              </div>
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-certification")}>
+                <Plus className="h-4 w-4" /> Add certification
+              </Button>
             </CardHeader>
             <CardContent>
-              <DataTable<Cert>
-                columns={certColumns}
-                data={CERTS}
-                getRowId={(r) => r.id}
-                searchKeys={["employee", "certification", "issuer"]}
-                searchPlaceholder="Search certifications..."
-                pageSize={10}
-                defaultSort={{ key: "expiry", dir: "asc" }}
-                bulkActions={[
-                  { label: "Notify employee", onClick: (sel) => toast.success(`Notified ${sel.length} employees`) },
-                  { label: "Export", onClick: () => quickExport("certifications") },
-                ]}
-              />
+              {certifications.length === 0 ? (
+                <EmptyState
+                  icon={Award}
+                  title="No certifications"
+                  description="Record employee certifications to track renewals and expiry."
+                  primaryLabel="Add certification"
+                  primaryAction={() => openActionById("create-certification")}
+                />
+              ) : (
+                <DataTable<EmployeeCertification>
+                  columns={certColumns}
+                  data={certifications}
+                  getRowId={(r) => r.id}
+                  searchKeys={["employee", "certification", "issuer"]}
+                  searchPlaceholder="Search certifications..."
+                  pageSize={10}
+                  defaultSort={{ key: "expiry", dir: "asc" }}
+                  bulkActions={[
+                    { label: "Notify employee", onClick: (sel) => toast.success(`Notified ${sel.length} employees`) },
+                    { label: "Export", onClick: (sel) => exportCerts(sel) },
+                  ]}
+                />
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -854,90 +906,133 @@ export function ComplianceModule() {
         {/* AUDITS */}
         <TabsContent value="audits">
           <Card>
-            <CardHeader>
-              <CardTitle>Audit Findings</CardTitle>
-              <CardDescription>Open and remediated findings from internal audits</CardDescription>
+            <CardHeader className="flex-row items-center justify-between">
+              <div>
+                <CardTitle>Audit Findings</CardTitle>
+                <CardDescription>Open and remediated findings from internal audits</CardDescription>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportFindings(findings)}>
+                  <Download className="h-4 w-4" /> Export
+                </Button>
+                <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-finding")}>
+                  <Plus className="h-4 w-4" /> Log finding
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
-              <div className="space-y-3">
-                {FINDINGS.map((f) => (
-                  <div
-                    key={f.id}
-                    className={cn(
-                      "flex flex-col gap-3 rounded-xl border bg-card p-4 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between",
-                      f.severity === "Critical" && f.status === "Open" ? "border-destructive/30" : "border-border",
-                    )}
-                  >
-                    <div className="flex items-start gap-3 min-w-0">
-                      <div
-                        className={cn(
-                          "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1",
-                          f.severity === "Critical" && "bg-destructive/10 text-destructive ring-destructive/20",
-                          f.severity === "High" && "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning ring-warning/25",
-                          f.severity === "Medium" && "bg-info/10 text-info ring-info/20",
-                          f.severity === "Low" && "bg-secondary text-foreground ring-border",
-                        )}
-                      >
-                        <AlertTriangle className="h-4 w-4" />
+              {findings.length === 0 ? (
+                <EmptyState
+                  icon={ClipboardCheck}
+                  title="No findings"
+                  description="Log audit findings to track remediation and ownership."
+                  primaryLabel="Log finding"
+                  primaryAction={() => openActionById("create-finding")}
+                />
+              ) : (
+                <div className="space-y-3">
+                  {findings.map((f) => (
+                    <div
+                      key={f.id}
+                      className={cn(
+                        "flex flex-col gap-3 rounded-xl border bg-card p-4 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between",
+                        f.severity === "Critical" && f.status === "Open" ? "border-destructive/30" : "border-border",
+                      )}
+                    >
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div
+                          className={cn(
+                            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1",
+                            f.severity === "Critical" && "bg-destructive/10 text-destructive ring-destructive/20",
+                            f.severity === "High" && "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning ring-warning/25",
+                            f.severity === "Medium" && "bg-info/10 text-info ring-info/20",
+                            f.severity === "Low" && "bg-secondary text-foreground ring-border",
+                          )}
+                        >
+                          <AlertTriangle className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-medium text-foreground">{f.title}</p>
+                          <p className="mt-0.5 text-[12px] text-muted-foreground">
+                            {f.category ?? "—"} · Owner {f.owner ?? "—"} · Due {fmtDate(f.due)}
+                          </p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-[13px] font-medium text-foreground">{f.title}</p>
-                        <p className="mt-0.5 text-[12px] text-muted-foreground">
-                          {f.category} · Owner {f.owner} · Due {f.due}
-                        </p>
+                      <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                        <Badge variant={SEVERITY_TONE[f.severity] ?? "secondary"} size="sm">{f.severity}</Badge>
+                        <Badge variant={FINDING_STATUS_TONE[f.status] ?? "secondary"} size="sm" dot>{f.status}</Badge>
+                        <EntityRowActions entity="auditFindings" id={f.id} name={f.title} editActionId="create-finding" />
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Badge variant={SEVERITY_TONE[f.severity]} size="sm">{f.severity}</Badge>
-                      <Badge variant={FINDING_STATUS_TONE[f.status]} size="sm" dot>{f.status}</Badge>
-                      <Button variant="ghost" size="icon-sm" aria-label="Open finding" onClick={() => toast.success(`Viewing finding: ${f.title}`)}>
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
 
         {/* REPORTS */}
-        <TabsContent value="reports">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {REPORTS.map((report) => (
-              <Card key={report.id} interactive>
-                <CardHeader>
-                  <div className="flex items-start justify-between">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15">
-                      <FileBarChart className="h-5 w-5" />
-                    </div>
-                    <Badge variant={report.status === "Final" ? "success" : "warning"} size="sm">
-                      {report.status}
-                    </Badge>
-                  </div>
-                  <CardTitle className="mt-2">{report.title}</CardTitle>
-                  <CardDescription>{report.period}</CardDescription>
-                </CardHeader>
-                <CardContent className="pt-0">
-                  <div className="flex items-center justify-between border-t border-border pt-3 text-[12px] text-muted-foreground">
-                    <span className="flex items-center gap-1.5">
-                      <ScrollText className="h-3.5 w-3.5" />
-                      {report.findings} findings
-                    </span>
-                    <span>Generated {report.date}</span>
-                  </div>
-                </CardContent>
-                <CardFooter className="gap-2">
-                  <Button variant="outline" size="sm" className="gap-1.5 flex-1" onClick={() => toast.success(`Viewing ${report.title}`)}>
-                    <Eye className="h-3.5 w-3.5" /> View
-                  </Button>
-                  <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => quickExport(`report-${report.id}`)}>
-                    <Download className="h-3.5 w-3.5" /> Export
-                  </Button>
-                </CardFooter>
-              </Card>
-            ))}
+        <TabsContent value="reports" className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">Compliance Reports</h3>
+              <p className="text-[12px] text-muted-foreground">Generated snapshots & audit reports</p>
+            </div>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportReports(reports)}>
+              <Download className="h-4 w-4" /> Export all
+            </Button>
           </div>
+          {reports.length === 0 ? (
+            <EmptyState
+              icon={FileBarChart}
+              title="No reports"
+              description="Compliance reports will appear here once generated."
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {reports.map((report) => (
+                <Card key={report.id} interactive>
+                  <CardHeader>
+                    <div className="flex items-start justify-between">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15">
+                        <FileBarChart className="h-5 w-5" />
+                      </div>
+                      <Badge variant={report.status === "Final" ? "success" : "warning"} size="sm">
+                        {report.status}
+                      </Badge>
+                    </div>
+                    <CardTitle className="mt-2">{report.title}</CardTitle>
+                    <CardDescription>{report.period}</CardDescription>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <div className="flex items-center justify-between border-t border-border pt-3 text-[12px] text-muted-foreground">
+                      <span className="flex items-center gap-1.5">
+                        <ScrollText className="h-3.5 w-3.5" />
+                        {report.findings} findings
+                      </span>
+                      <span>Generated {fmtDate(report.date)}</span>
+                    </div>
+                  </CardContent>
+                  <CardFooter className="gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5 flex-1"
+                      onClick={() => {
+                        if (report.fileUrl) window.open(report.fileUrl, "_blank");
+                        else toast.info(`${report.title} — no attached file yet`);
+                      }}
+                    >
+                      <Eye className="h-3.5 w-3.5" /> View
+                    </Button>
+                    <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => exportReports([report])}>
+                      <Download className="h-3.5 w-3.5" /> Export
+                    </Button>
+                  </CardFooter>
+                </Card>
+              ))}
+            </div>
+          )}
         </TabsContent>
       </Tabs>
     </ModuleScaffold>

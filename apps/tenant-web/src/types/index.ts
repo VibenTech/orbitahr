@@ -1446,6 +1446,47 @@ export type PayrollRun = BaseEntity & {
   items: PayrollItem[];
 };
 export type CompliancePolicy = BaseEntity & { [key: string]: any }; // ~ ComplianceRule
+export type ComplianceDocument = BaseEntity & {
+  name: string;
+  type: string;
+  category?: string | null;
+  fileUrl?: string | null;
+  size?: string;
+  status: string;
+  expires?: string | null;
+};
+export type ComplianceTraining = BaseEntity & {
+  name: string;
+  category?: string | null;
+  mandatory: boolean;
+  assigned: number;
+  completed: number;
+  due?: string | null;
+};
+export type EmployeeCertification = BaseEntity & {
+  employee: string;
+  certification: string;
+  issuer?: string | null;
+  issued?: string | null;
+  expiry?: string | null;
+  status: string;
+};
+export type AuditFinding = BaseEntity & {
+  title: string;
+  category?: string | null;
+  severity: string;
+  status: string;
+  owner?: string | null;
+  due?: string | null;
+};
+export type ComplianceReport = BaseEntity & {
+  title: string;
+  period?: string | null;
+  findings: number;
+  status: string;
+  date?: string | null;
+  fileUrl?: string | null;
+};
 export type PerformanceReview = BaseEntity & {
   employeeId: string;
   employeeName: string;

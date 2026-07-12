@@ -383,6 +383,14 @@ enum DocumentVisibility {
   ORGANIZATION
 }
 
+enum DocumentSignatureStatus {
+  NONE
+  AWAITING
+  SIGNED
+  DECLINED
+  EXPIRED
+}
+
 enum ProjectStatus {
   ON_TRACK
   AT_RISK
@@ -489,6 +497,7 @@ model User {
   messagesReceived   Message[]                  @relation("MessageReceiver")
   groupMemberships   GroupMember[]
   messageReads       MessageRead[]
+  uploadedEmployeeDocuments EmployeeDocument[]          @relation("EmployeeDocumentUploader")
 
   @@index([status])
 }
@@ -570,6 +579,9 @@ model Workspace {
   offboardingItems              OffboardingChecklist[]
   assets                        Asset[]
   documents                     Document[]
+  documentFolders               DocumentFolder[]
+  documentTemplates             DocumentTemplate[]
+  employeeDocuments             EmployeeDocument[]
   spaces                        Space[]
   projects                      Project[]
   tasks                         Task[]
@@ -1075,6 +1087,9 @@ model Employee {
   offboardingItems       OffboardingChecklist[]
   assets                 Asset[]
   documents              Document[]                    @relation("EmployeeDocuments")
+  documentsUploaded      Document[]                    @relation("DocumentUploader")
+  documentsToSign        Document[]                    @relation("DocumentSigner")
+  legalDocuments         EmployeeDocument[]             @relation("EmployeeLegalDocuments")
   projectsOwned          Project[]                     @relation("ProjectOwner")
   projectsCreated        Project[]                     @relation("ProjectCreator")
   projectMemberships     ProjectMember[]
@@ -2467,27 +2482,105 @@ model AssetMaintenance {
 }
 
 model Document {
-  id               String             @id @default(cuid())
-  workspaceId      String
-  name             String
-  folder           String             @default("General")
-  ownerEmployeeId  String?
-  visibility       DocumentVisibility @default(PRIVATE)
-  fileType         String
-  fileSize         Int                @default(0)
-  fileUrl          String?
-  tags             Json               @default("[]")
-  requireSignature Boolean            @default(false)
-  uploadedDate     DateTime           @default(now())
-  createdAt        DateTime           @default(now())
-  updatedAt        DateTime           @updatedAt
-  deletedAt        DateTime?
+  id                   String                @id @default(cuid())
+  workspaceId          String
+  name                 String
+  folder               String                @default("General")
+  ownerEmployeeId      String?
+  uploadedByEmployeeId String?
+  visibility           DocumentVisibility    @default(PRIVATE)
+  fileType             String
+  fileSize             Int                   @default(0)
+  fileUrl              String?
+  objectKey            String?
+  mimeType             String?
+  tags                 Json                  @default("[]")
+  requireSignature     Boolean               @default(false)
+  signatureStatus      DocumentSignatureStatus @default(NONE)
+  signerEmployeeId     String?
+  signerName           String?
+  sentAt               DateTime?
+  expiresAt            DateTime?
+  signedAt             DateTime?
+  uploadedDate         DateTime              @default(now())
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  deletedAt            DateTime?
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  owner     Employee? @relation("EmployeeDocuments", fields: [ownerEmployeeId], references: [id], onDelete: SetNull)
+  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner      Employee? @relation("EmployeeDocuments", fields: [ownerEmployeeId], references: [id], onDelete: SetNull)
+  uploadedBy Employee? @relation("DocumentUploader", fields: [uploadedByEmployeeId], references: [id], onDelete: SetNull)
+  signer     Employee? @relation("DocumentSigner", fields: [signerEmployeeId], references: [id], onDelete: SetNull)
 
   @@index([workspaceId, folder])
   @@index([ownerEmployeeId])
+  @@index([uploadedByEmployeeId])
+  @@index([signerEmployeeId])
+}
+
+/// Lightweight, persisted folder for the Documents module's sidebar navigation.
+/// Document.folder itself stays a denormalized string label (documents keep
+/// their folder name even if the folder row is later renamed/deleted).
+model DocumentFolder {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
+}
+
+/// A reusable document template ({{variable}} placeholders) used to generate
+/// Documents (e.g. offer letters, contracts) for a specific employee.
+model DocumentTemplate {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  category    String    @default("General")
+  body        String    @db.Text
+  usageCount  Int       @default(0)
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+}
+
+/// Per-employee legal/compliance document dossier (contracts, ID, visa, tax
+/// forms…) — distinct from the general Document repository above. Tracked
+/// for verification status and expiry (e.g. work permits).
+model EmployeeDocument {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  employeeId   String
+  category     String    @default("OTHER")
+  title        String
+  fileUrl      String
+  objectKey    String?
+  mimeType     String?
+  sizeBytes    Int?
+  expiryDate   DateTime? @db.Date
+  isVerified   Boolean   @default(false)
+  uploadedById String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee   Employee  @relation("EmployeeLegalDocuments", fields: [employeeId], references: [id], onDelete: Cascade)
+  uploadedBy User?     @relation("EmployeeDocumentUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, employeeId])
+  @@index([workspaceId, category])
 }
 
 /// CHECK project_progress_range keeps progress in [0, 100].
