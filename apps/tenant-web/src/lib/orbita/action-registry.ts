@@ -600,7 +600,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Panel", value: "PANEL" },
       ], required: true },
       { name: "date", label: "Date", type: "date", required: true },
-      { name: "time", label: "Time", type: "text", placeholder: "14:30", helper: "24-hour format" },
+      { name: "time", label: "Time", type: "text", placeholder: "14:30", default: "09:00", helper: "24-hour format" },
       { name: "interviewers", label: "Interviewers", type: "tags", placeholder: "Add name + Enter", colSpan: 2 },
       { name: "notes", label: "Agenda / notes", type: "textarea", placeholder: "Focus areas, prep...", colSpan: 2 },
     ],
