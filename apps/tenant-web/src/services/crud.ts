@@ -14,7 +14,7 @@ import { apiRequest } from "@/lib/api/client";
 import type { BaseEntity } from "@/types";
 import type {
   Employee, LeaveRequest, Expense, Asset, Job, Announcement,
-  PayrollRun, Document, Project, Interview, Overtime, BenefitPlan,
+  PayrollRun, Document, DocumentFolder, DocumentTemplate, Project, Interview, Overtime, BenefitPlan,
   WellnessProgram, CompliancePolicy, PerformanceReview, BiometricDevice,
   Schedule, ShiftTemplate, Roster, DisciplinaryCase, Notification, AuditLog, SuccessionPlan,
   WorkforceScenario, Recognition, LeaveEncashment, Channel,
@@ -165,6 +165,8 @@ export const jobTemplateService = createCrudService<JobTemplate>("jobTemplates",
 export const announcementService = createCrudService<Announcement>("announcements", "an");
 export const payrollService = createCrudService<PayrollRun>("payroll", "p");
 export const documentService = createCrudService<Document>("documents", "d");
+export const documentFolderService = createCrudService<DocumentFolder>("documentFolders", "df");
+export const documentTemplateService = createCrudService<DocumentTemplate>("documentTemplates", "dt");
 export const projectService = createCrudService<Project>("projects", "pr");
 export const interviewService = createCrudService<Interview>("interviews", "iv");
 export const overtimeService = createCrudService<Overtime>("overtime", "ot");

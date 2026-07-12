@@ -1058,24 +1058,23 @@ export type ExitInterview = BaseEntity & {
 };
 
 export type EmployeeDocument = BaseEntity & {
-  userId: string;
-  title: string;
+  employeeId: string;
+  employeeName?: string;
+  employeeAvatar?: string | null;
+  department?: string;
+  category: string;
   type?: string;
-  fileUrl?: string;
-  fileSize?: number;
-  uploadedById?: string;
-  expiryDate?: string;
-  isVerified: boolean;
-  // Frontend compat
+  title: string;
   name?: string;
-  folder?: string;
-  owner?: string;
-  visibility?: string;
-  tags?: string[];
-  uploadedDate?: string;
-  size?: string;
+  fileUrl: string;
+  objectKey?: string | null;
+  mimeType?: string | null;
+  sizeBytes?: number;
   fileType?: string;
-  requireSignature?: boolean;
+  expiryDate?: string | null;
+  isVerified: boolean;
+  uploadedById?: string;
+  uploadedByName?: string;
 };
 
 // ─── Communication ───
@@ -1523,7 +1522,45 @@ export type DisciplinaryCase = BaseEntity & {
   resolvedAt?: string | null;
 };
 export type Notification = BaseEntity & { [key: string]: any }; // ~ InAppNotification
-export type Document = BaseEntity & { [key: string]: any }; // ~ EmployeeDocument
+export type Document = BaseEntity & {
+  name: string;
+  folder: string;
+  ownerEmployeeId?: string | null;
+  owner: string;
+  uploadedByEmployeeId?: string | null;
+  uploadedBy?: string | null;
+  visibility: "private" | "team" | "company" | "organization";
+  fileType: string;
+  fileSize: number;
+  size: string;
+  fileUrl?: string | null;
+  objectKey?: string | null;
+  mimeType?: string | null;
+  tags: string[];
+  requireSignature: boolean;
+  signatureStatus: "none" | "awaiting" | "signed" | "declined" | "expired";
+  signerEmployeeId?: string | null;
+  signerName?: string | null;
+  sentAt?: string | null;
+  expiresAt?: string | null;
+  signedAt?: string | null;
+  uploadedDate: string;
+};
+
+export type DocumentFolder = BaseEntity & {
+  name: string;
+  description?: string | null;
+  count: number;
+};
+
+export type DocumentTemplate = BaseEntity & {
+  name: string;
+  category: string;
+  body: string;
+  usageCount: number;
+  uses: number;
+  isActive: boolean;
+};
 export type Overtime = BaseEntity & {
   employeeId: string;
   employeeName: string;

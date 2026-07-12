@@ -36,6 +36,8 @@ import {
   BookOpen,
   CalendarClock,
   Target,
+  FolderPlus,
+  FileType,
   type LucideIcon,
 } from "lucide-react";
 
@@ -547,22 +549,77 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     iconTone: "primary",
     submitLabel: "Upload",
     fields: [
+      { name: "objectKey", label: "File", type: "file", required: true, colSpan: 2, uploadCategory: "documents", accept: ".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp" },
       { name: "name", label: "Document name", type: "text", placeholder: "Q1 2025 Board Deck.pdf", required: true, colSpan: 2 },
-      { name: "folder", label: "Folder", type: "select", options: [
-        { label: "Finance", value: "finance" },
-        { label: "People", value: "people" },
-        { label: "Legal", value: "legal" },
-        { label: "Engineering", value: "eng" },
-      ], required: true },
+      { name: "folder", label: "Folder", type: "select", optionsSource: "documentFolders", required: true },
       { name: "visibility", label: "Visibility", type: "select", options: [
         { label: "Private", value: "private" },
         { label: "Team", value: "team" },
         { label: "Company", value: "company" },
       ]},
+      { name: "ownerEmployeeId", label: "On behalf of", type: "select", optionsSource: "employees", helper: "HR/Admin only — leave blank for yourself" },
       { name: "requireSignature", label: "Require e-signature", type: "toggle" },
+      { name: "signerEmployeeId", label: "Signer", type: "select", optionsSource: "employees", helper: "Required if e-signature is enabled" },
       { name: "tags", label: "Tags", type: "tags", placeholder: "Add tag + Enter", colSpan: 2 },
     ],
-    onSubmit: () => `Document uploaded. Indexed and ready to share.`,
+  },
+
+  "upload-employee-document": {
+    id: "upload-employee-document",
+    title: "Upload Employee Document",
+    description: "File a legal/compliance document to an employee's record.",
+    icon: FileText,
+    iconTone: "primary",
+    submitLabel: "Upload",
+    fields: [
+      { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", required: true, colSpan: 2 },
+      { name: "objectKey", label: "File", type: "file", required: true, colSpan: 2, uploadCategory: "documents", accept: ".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp" },
+      { name: "title", label: "Document title", type: "text", placeholder: "Work Visa — H1B", required: true, colSpan: 2 },
+      { name: "category", label: "Category", type: "select", options: [
+        { label: "Contract", value: "CONTRACT" },
+        { label: "ID / Proof of identity", value: "ID_PROOF" },
+        { label: "Visa / Work permit", value: "VISA" },
+        { label: "Tax form", value: "TAX_FORM" },
+        { label: "NDA", value: "NDA" },
+        { label: "Policy acknowledgment", value: "POLICY_ACK" },
+        { label: "Certificate", value: "CERTIFICATE" },
+        { label: "Other", value: "OTHER" },
+      ], default: "OTHER", required: true },
+      { name: "expiryDate", label: "Expiry date", type: "date", helper: "Optional — e.g. visa/work permit expiry" },
+    ],
+  },
+
+  "create-document-folder": {
+    id: "create-document-folder",
+    title: "New Folder",
+    description: "Create a folder to organize documents.",
+    icon: FolderPlus,
+    iconTone: "primary",
+    submitLabel: "Create folder",
+    fields: [
+      { name: "name", label: "Folder name", type: "text", placeholder: "Marketing", required: true, colSpan: 2 },
+      { name: "description", label: "Description", type: "textarea", placeholder: "Optional description...", colSpan: 2, rows: 2 },
+    ],
+  },
+
+  "create-document-template": {
+    id: "create-document-template",
+    title: "New Template",
+    description: "Create a reusable document template.",
+    icon: FileType,
+    iconTone: "primary",
+    submitLabel: "Create template",
+    fields: [
+      { name: "name", label: "Template name", type: "text", placeholder: "Offer Letter", required: true, colSpan: 2 },
+      { name: "category", label: "Category", type: "select", options: [
+        { label: "Hiring", value: "Hiring" },
+        { label: "Talent", value: "Talent" },
+        { label: "Finance", value: "Finance" },
+        { label: "Offboarding", value: "Offboarding" },
+        { label: "General", value: "General" },
+      ], default: "General" },
+      { name: "body", label: "Content", type: "textarea", placeholder: "Dear {{firstName}}...\n\nUse {{employeeName}}, {{position}}, {{department}}, {{salary}}, {{startDate}}, {{today}} as placeholders.", required: true, colSpan: 2, rows: 10 },
+    ],
   },
 
   "create-encashment": {
@@ -803,7 +860,6 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
       { name: "requirements", label: "Requirements", type: "textarea", placeholder: "Controls that must be met to be compliant…", colSpan: 2, rows: 2 },
       { name: "body", label: "Policy content", type: "textarea", placeholder: "Full policy text...", colSpan: 2, rows: 5 },
     ],
-    submitLabel: "Publish policy",
   },
 
   "create-training": {
@@ -1430,6 +1486,9 @@ const ACTION_ENTITY_MAP: Record<string, { entity: string; mode: "create" | "upda
   "create-announcement": { entity: "announcements", mode: "create" },
   "create-payroll-run": { entity: "payroll", mode: "create" },
   "upload-document": { entity: "documents", mode: "create" },
+  "create-document-folder": { entity: "documentFolders", mode: "create" },
+  "create-document-template": { entity: "documentTemplates", mode: "create" },
+  "upload-employee-document": { entity: "employeeDocuments", mode: "create" },
   "create-encashment": { entity: "leave-encashment", mode: "create" },
   "create-interview": { entity: "interviews", mode: "create" },
   "create-overtime": { entity: "overtime", mode: "create" },

@@ -1,83 +1,456 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { body, param } from 'express-validator';
-import { DocumentsController } from '../controllers/hrModulesController';
-import { authenticateToken } from '../middleware/auth';
+import path from 'path';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
+import { getDb, getTenantSlug } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
-import { getDb } from '../utils/getDb';
 import { successResponse, errorResponse } from '../utils/response';
-import { hasPermission } from '../utils/hasPermission';
+import { storageService } from '../services/storageService';
+import { NotificationService } from '../services/notificationService';
 
 const router = Router();
-const ctrl = new DocumentsController();
-
 router.use(authenticateToken);
 
-router.get('/policies', async (req: Request, res: Response): Promise<void> => {
-  try {
-    const prisma = getDb(req);
-    const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'employees:view');
-    const isManager = hasPermission(req.user!, 'team:view');
-    const uid = req.user!.userId;
+const notificationService = new NotificationService();
 
-    const select = {
-      id: true,
-      title: true,
-      category: true,
-      fileUrl: true,
-      objectKey: true,
-      mimeType: true,
-      sizeBytes: true,
-      createdAt: true,
-      uploadedBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+const employeeSelect = { id: true, firstName: true, lastName: true, avatarUrl: true };
+
+const docInclude = {
+  owner: { select: employeeSelect },
+  uploadedBy: { select: employeeSelect },
+  signer: { select: employeeSelect },
+};
+
+const VISIBILITY_TO_DB: Record<string, string> = { private: 'PRIVATE', team: 'TEAM', company: 'WORKSPACE', organization: 'ORGANIZATION' };
+const VISIBILITY_FROM_DB: Record<string, string> = { PRIVATE: 'private', TEAM: 'team', WORKSPACE: 'company', ORGANIZATION: 'organization' };
+const SIG_FROM_DB: Record<string, string> = { NONE: 'none', AWAITING: 'awaiting', SIGNED: 'signed', DECLINED: 'declined', EXPIRED: 'expired' };
+
+function employeeName(e: { firstName: string; lastName: string } | null | undefined): string | null {
+  return e ? `${e.firstName} ${e.lastName}` : null;
+}
+
+function formatSize(bytes: number): string {
+  if (!bytes) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let val = bytes;
+  let i = 0;
+  while (val >= 1024 && i < units.length - 1) {
+    val /= 1024;
+    i++;
+  }
+  return `${val.toFixed(val >= 10 || i === 0 ? 0 : 1)} ${units[i]}`;
+}
+
+function toIso(d: any) {
+  return d?.toISOString?.() ?? d ?? null;
+}
+
+function transformDocument(row: any) {
+  return {
+    id: row.id,
+    name: row.name,
+    folder: row.folder,
+    ownerEmployeeId: row.ownerEmployeeId,
+    owner: employeeName(row.owner) ?? 'Unassigned',
+    uploadedByEmployeeId: row.uploadedByEmployeeId,
+    uploadedBy: employeeName(row.uploadedBy),
+    visibility: VISIBILITY_FROM_DB[row.visibility] ?? 'private',
+    fileType: row.fileType,
+    fileSize: row.fileSize,
+    size: formatSize(row.fileSize),
+    fileUrl: row.fileUrl,
+    objectKey: row.objectKey,
+    mimeType: row.mimeType,
+    tags: Array.isArray(row.tags) ? row.tags : [],
+    requireSignature: row.requireSignature,
+    signatureStatus: SIG_FROM_DB[row.signatureStatus] ?? 'none',
+    signerEmployeeId: row.signerEmployeeId,
+    signerName: row.signerName ?? employeeName(row.signer),
+    sentAt: toIso(row.sentAt),
+    expiresAt: toIso(row.expiresAt),
+    signedAt: toIso(row.signedAt),
+    uploadedDate: toIso(row.uploadedDate),
+    createdAt: toIso(row.createdAt),
+    updatedAt: toIso(row.updatedAt),
+  };
+}
+
+/** Scope a document list query per RBAC role — mirrors the `document` module's own/team/all seed scopes. */
+function scopeWhere(req: Request): any {
+  const role = req.user!.role;
+  const employeeId = req.user!.employeeId;
+  if (role === 'ADMIN' || role === 'HR' || req.user!.isSuperAdmin) return {};
+  if (role === 'MANAGER') {
+    return {
+      OR: [
+        { ownerEmployeeId: employeeId },
+        { owner: { managerId: employeeId } },
+        { visibility: { not: 'PRIVATE' } },
+      ],
     };
+  }
+  return {
+    OR: [{ ownerEmployeeId: employeeId }, { visibility: { not: 'PRIVATE' } }],
+  };
+}
 
-    const docModel = (prisma as any).employeeDocument;
+// ── GET /api/documents ───────────────────────────────────────────────────────
+router.get('/', requirePermission('document:view'), async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const workspaceId = req.user!.workspaceId!;
+    const { folder, ownerEmployeeId, requireSignature } = req.query as Record<string, string | undefined>;
 
-    let docs;
-    if (isHr) {
-      docs = await docModel.findMany({
-        where: { category: 'POLICY' },
-        orderBy: { createdAt: 'desc' },
-        select,
-      });
-    } else if (isManager) {
-      docs = await docModel.findMany({
-        where: {
-          category: 'POLICY',
-          OR: [{ userId: uid }, { user: { managerId: uid } }],
-        },
-        orderBy: { createdAt: 'desc' },
-        select,
-      });
-    } else {
-      docs = await docModel.findMany({
-        where: { category: 'POLICY', userId: uid },
-        orderBy: { createdAt: 'desc' },
-        select,
-      });
-    }
-    res.json(successResponse(docs, 'Policy documents retrieved'));
+    const where: any = { workspaceId, deletedAt: null, ...scopeWhere(req) };
+    if (folder) where.folder = folder;
+    if (ownerEmployeeId) where.ownerEmployeeId = ownerEmployeeId;
+    if (requireSignature !== undefined) where.requireSignature = requireSignature === 'true';
+
+    const rows = await (db as any).document.findMany({ where, orderBy: { uploadedDate: 'desc' }, include: docInclude });
+    res.json(successResponse(rows.map(transformDocument), 'Documents'));
   } catch (err) {
-    logApiError(req, 'documents.GET_policies', err);
-    res.status(500).json(errorResponse('Internal server error', undefined, req));
+    logApiError(req, 'documents.GET_list', err);
+    res.status(500).json(errorResponse('Internal server error'));
   }
 });
 
-router.get('/', ctrl.list.bind(ctrl));
+// ── GET /api/documents/stats ─────────────────────────────────────────────────
+router.get('/stats', requirePermission('document:view'), async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const workspaceId = req.user!.workspaceId!;
+    const where: any = { workspaceId, deletedAt: null, ...scopeWhere(req) };
 
+    const [total, shared, pendingReview, sizeAgg] = await Promise.all([
+      (db as any).document.count({ where }),
+      (db as any).document.count({ where: { ...where, visibility: { not: 'PRIVATE' } } }),
+      (db as any).document.count({ where: { ...where, signatureStatus: 'AWAITING' } }),
+      (db as any).document.aggregate({ where, _sum: { fileSize: true } }),
+    ]);
+    const totalBytes = sizeAgg._sum?.fileSize ?? 0;
+    res.json(successResponse({
+      total, shared, pendingReview,
+      storageUsedBytes: totalBytes,
+      storageUsed: formatSize(totalBytes),
+    }, 'Document stats'));
+  } catch (err) {
+    logApiError(req, 'documents.GET_stats', err);
+    res.status(500).json(errorResponse('Internal server error'));
+  }
+});
+
+// ── GET /api/documents/:id ───────────────────────────────────────────────────
+router.get('/:id', requirePermission('document:view'), param('id').notEmpty(), validateRequest, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const workspaceId = req.user!.workspaceId!;
+    const row = await (db as any).document.findFirst({ where: { id: String(req.params['id']), workspaceId, deletedAt: null }, include: docInclude });
+    if (!row) { res.status(404).json(errorResponse('Document not found')); return; }
+    res.json(successResponse(transformDocument(row), 'Document'));
+  } catch (err) {
+    logApiError(req, 'documents.GET_one', err);
+    res.status(500).json(errorResponse('Internal server error'));
+  }
+});
+
+// ── POST /api/documents ──────────────────────────────────────────────────────
 router.post(
   '/',
-  body('userId').notEmpty(),
-  body('category').notEmpty().trim(),
-  body('title').notEmpty().trim(),
-  body('fileUrl').notEmpty().trim(),
-  body('url').optional().isURL().withMessage('url must be a valid URL'),
+  requirePermission('document:create'),
+  body('name').notEmpty().withMessage('name is required'),
+  body('objectKey').notEmpty().withMessage('objectKey is required — upload the file via /api/uploads first'),
   validateRequest,
-  ctrl.create.bind(ctrl),
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const workspaceId = req.user!.workspaceId!;
+      const tenantSlug = getTenantSlug(req);
+      const b = req.body;
+
+      const objectKey = String(b.objectKey);
+      if (!objectKey.startsWith(`tenants/${tenantSlug}/documents/`)) {
+        res.status(403).json(errorResponse('objectKey does not belong to this workspace')); return;
+      }
+
+      // Authoritative size/type come from MinIO, not the client.
+      let fileSize = 0;
+      let mimeType: string | null = null;
+      try {
+        const stat = await storageService.statObject(objectKey);
+        fileSize = stat.size;
+        mimeType = stat.metaData['content-type'] ?? stat.metaData['Content-Type'] ?? null;
+      } catch {
+        res.status(400).json(errorResponse('Uploaded file could not be found in storage')); return;
+      }
+      const fileType = (path.extname(b.name || objectKey).replace('.', '') || 'file').toLowerCase();
+
+      const ownerEmployeeId = b.ownerEmployeeId || req.user!.employeeId || null;
+      if (ownerEmployeeId !== req.user!.employeeId && req.user!.role !== 'ADMIN' && req.user!.role !== 'HR') {
+        res.status(403).json(errorResponse('Only HR/Admin can upload a document for another employee')); return;
+      }
+
+      const requireSignature = !!b.requireSignature;
+      const signerEmployeeId = b.signerEmployeeId || null;
+      const data: any = {
+        workspaceId,
+        name: b.name,
+        folder: b.folder || 'General',
+        ownerEmployeeId,
+        uploadedByEmployeeId: req.user!.employeeId ?? null,
+        visibility: VISIBILITY_TO_DB[String(b.visibility ?? 'private').toLowerCase()] ?? 'PRIVATE',
+        fileType,
+        fileSize,
+        fileUrl: b.fileUrl ?? null,
+        objectKey,
+        mimeType,
+        tags: Array.isArray(b.tags) ? b.tags : [],
+        requireSignature,
+        signatureStatus: requireSignature ? 'AWAITING' : 'NONE',
+        signerEmployeeId,
+        signerName: b.signerName || null,
+        sentAt: requireSignature ? new Date() : null,
+        expiresAt: b.expiresAt ? new Date(b.expiresAt) : null,
+      };
+
+      const row = await (db as any).document.create({ data, include: docInclude });
+
+      if (requireSignature && signerEmployeeId) {
+        const signerEmployee = await (db as any).employee.findFirst({ where: { id: signerEmployeeId, workspaceId }, select: { userId: true } });
+        if (signerEmployee?.userId) {
+          await notificationService.create(
+            signerEmployee.userId,
+            'Signature requested',
+            `${row.name} is awaiting your signature.`,
+            db,
+            { type: 'info', category: 'general' },
+          );
+        }
+      }
+
+      res.status(201).json(successResponse(transformDocument(row), 'Document uploaded'));
+    } catch (err) {
+      logApiError(req, 'documents.POST', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
 );
 
-router.delete('/:id', param('id').notEmpty(), validateRequest, ctrl.remove.bind(ctrl));
+// ── PATCH/PUT /api/documents/:id ─────────────────────────────────────────────
+const updateDocument = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const workspaceId = req.user!.workspaceId!;
+    const id = String(req.params['id']);
+    const existing = await (db as any).document.findFirst({ where: { id, workspaceId, deletedAt: null } });
+    if (!existing) { res.status(404).json(errorResponse('Document not found')); return; }
+
+    const isOwner = existing.ownerEmployeeId === req.user!.employeeId;
+    const isPrivileged = req.user!.role === 'ADMIN' || req.user!.role === 'HR';
+    if (!isOwner && !isPrivileged) { res.status(403).json(errorResponse('Not allowed to edit this document')); return; }
+
+    const b = req.body;
+    const data: any = {};
+    if (b.name !== undefined) data.name = b.name;
+    if (b.folder !== undefined) data.folder = b.folder;
+    if (b.visibility !== undefined) data.visibility = VISIBILITY_TO_DB[String(b.visibility).toLowerCase()] ?? existing.visibility;
+    if (b.tags !== undefined) data.tags = Array.isArray(b.tags) ? b.tags : existing.tags;
+    if (b.requireSignature !== undefined) data.requireSignature = !!b.requireSignature;
+    if (b.ownerEmployeeId !== undefined && isPrivileged) data.ownerEmployeeId = b.ownerEmployeeId;
+
+    // A re-upload sends a new objectKey — re-derive size/type from storage, don't trust the client.
+    if (b.objectKey !== undefined && b.objectKey !== existing.objectKey) {
+      const tenantSlug = getTenantSlug(req);
+      const objectKey = String(b.objectKey);
+      if (!objectKey.startsWith(`tenants/${tenantSlug}/documents/`)) {
+        res.status(403).json(errorResponse('objectKey does not belong to this workspace')); return;
+      }
+      try {
+        const stat = await storageService.statObject(objectKey);
+        data.objectKey = objectKey;
+        data.fileSize = stat.size;
+        data.mimeType = stat.metaData['content-type'] ?? stat.metaData['Content-Type'] ?? null;
+        data.fileType = (path.extname(b.name || existing.name || objectKey).replace('.', '') || existing.fileType).toLowerCase();
+      } catch {
+        res.status(400).json(errorResponse('Uploaded file could not be found in storage')); return;
+      }
+    }
+
+    // Row-menu "Archive"/"Restore" send {archivedAt} / {archivedAt:null, deletedAt:null}.
+    if (b.archivedAt !== undefined) {
+      data.folder = b.archivedAt ? 'Archived' : (existing.folder === 'Archived' ? 'General' : existing.folder);
+    }
+    if (b.deletedAt === null && existing.deletedAt) {
+      data.deletedAt = null;
+    }
+
+    const row = await (db as any).document.update({ where: { id }, data, include: docInclude });
+    res.json(successResponse(transformDocument(row), 'Document updated'));
+  } catch (err) {
+    logApiError(req, 'documents.UPDATE', err);
+    res.status(500).json(errorResponse('Internal server error'));
+  }
+};
+router.patch('/:id', requirePermission('document:edit'), param('id').notEmpty(), validateRequest, updateDocument);
+router.put('/:id', requirePermission('document:edit'), param('id').notEmpty(), validateRequest, updateDocument);
+
+// ── POST /api/documents/:id/duplicate ────────────────────────────────────────
+router.post('/:id/duplicate', requirePermission('document:create'), param('id').notEmpty(), validateRequest, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const workspaceId = req.user!.workspaceId!;
+    const id = String(req.params['id']);
+    const existing = await (db as any).document.findFirst({ where: { id, workspaceId, deletedAt: null } });
+    if (!existing) { res.status(404).json(errorResponse('Document not found')); return; }
+
+    const row = await (db as any).document.create({
+      data: {
+        workspaceId,
+        name: `${existing.name} (copy)`,
+        folder: existing.folder,
+        ownerEmployeeId: existing.ownerEmployeeId,
+        uploadedByEmployeeId: req.user!.employeeId ?? null,
+        visibility: existing.visibility,
+        fileType: existing.fileType,
+        fileSize: existing.fileSize,
+        fileUrl: existing.fileUrl,
+        objectKey: existing.objectKey,
+        mimeType: existing.mimeType,
+        tags: existing.tags,
+        requireSignature: false,
+        signatureStatus: 'NONE',
+      },
+      include: docInclude,
+    });
+    res.status(201).json(successResponse(transformDocument(row), 'Document duplicated'));
+  } catch (err) {
+    logApiError(req, 'documents.duplicate', err);
+    res.status(500).json(errorResponse('Internal server error'));
+  }
+});
+
+// ── POST /api/documents/:id/sign ─────────────────────────────────────────────
+router.post('/:id/sign', requirePermission('document:view'), param('id').notEmpty(), validateRequest, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const workspaceId = req.user!.workspaceId!;
+    const id = String(req.params['id']);
+    const existing = await (db as any).document.findFirst({ where: { id, workspaceId, deletedAt: null } });
+    if (!existing) { res.status(404).json(errorResponse('Document not found')); return; }
+    if (existing.signatureStatus !== 'AWAITING') { res.status(400).json(errorResponse('Document is not awaiting signature')); return; }
+
+    const isSigner = existing.signerEmployeeId === req.user!.employeeId;
+    const isPrivileged = req.user!.role === 'ADMIN' || req.user!.role === 'HR';
+    if (!isSigner && !isPrivileged) { res.status(403).json(errorResponse('You are not the assigned signer')); return; }
+
+    const row = await (db as any).document.update({
+      where: { id },
+      data: { signatureStatus: 'SIGNED', signedAt: new Date() },
+      include: docInclude,
+    });
+    res.json(successResponse(transformDocument(row), 'Document signed'));
+  } catch (err) {
+    logApiError(req, 'documents.sign', err);
+    res.status(500).json(errorResponse('Internal server error'));
+  }
+});
+
+// ── POST /api/documents/:id/decline ──────────────────────────────────────────
+router.post('/:id/decline', requirePermission('document:view'), param('id').notEmpty(), validateRequest, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const workspaceId = req.user!.workspaceId!;
+    const id = String(req.params['id']);
+    const existing = await (db as any).document.findFirst({ where: { id, workspaceId, deletedAt: null } });
+    if (!existing) { res.status(404).json(errorResponse('Document not found')); return; }
+
+    const isSigner = existing.signerEmployeeId === req.user!.employeeId;
+    const isPrivileged = req.user!.role === 'ADMIN' || req.user!.role === 'HR';
+    if (!isSigner && !isPrivileged) { res.status(403).json(errorResponse('You are not the assigned signer')); return; }
+
+    const row = await (db as any).document.update({ where: { id }, data: { signatureStatus: 'DECLINED' }, include: docInclude });
+    res.json(successResponse(transformDocument(row), 'Signature declined'));
+  } catch (err) {
+    logApiError(req, 'documents.decline', err);
+    res.status(500).json(errorResponse('Internal server error'));
+  }
+});
+
+// ── POST /api/documents/:id/remind — nudge the assigned signer ──────────────
+router.post('/:id/remind', requirePermission('document:edit'), param('id').notEmpty(), validateRequest, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const workspaceId = req.user!.workspaceId!;
+    const id = String(req.params['id']);
+    const existing = await (db as any).document.findFirst({ where: { id, workspaceId, deletedAt: null } });
+    if (!existing) { res.status(404).json(errorResponse('Document not found')); return; }
+    if (existing.signatureStatus !== 'AWAITING' || !existing.signerEmployeeId) {
+      res.status(400).json(errorResponse('Document has no pending signer to remind')); return;
+    }
+    const signerEmployee = await (db as any).employee.findFirst({ where: { id: existing.signerEmployeeId, workspaceId }, select: { userId: true } });
+    if (signerEmployee?.userId) {
+      await notificationService.create(
+        signerEmployee.userId,
+        'Signature reminder',
+        `Reminder: ${existing.name} is still awaiting your signature.`,
+        db,
+        { type: 'warning', category: 'general' },
+      );
+    }
+    res.json(successResponse(null, 'Reminder sent'));
+  } catch (err) {
+    logApiError(req, 'documents.remind', err);
+    res.status(500).json(errorResponse('Internal server error'));
+  }
+});
+
+// ── POST /api/documents/bulk ─────────────────────────────────────────────────
+router.post(
+  '/bulk',
+  requirePermission('document:delete'),
+  body('ids').isArray({ min: 1 }).withMessage('ids must be a non-empty array'),
+  body('action').isIn(['delete', 'archive', 'restore']).withMessage('Unsupported bulk action'),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const workspaceId = req.user!.workspaceId!;
+      const { ids, action } = req.body as { ids: string[]; action: string };
+
+      let data: any;
+      if (action === 'delete') data = { deletedAt: new Date() };
+      else if (action === 'archive') data = { folder: 'Archived' };
+      else data = { deletedAt: null };
+
+      const result = await (db as any).document.updateMany({ where: { id: { in: ids }, workspaceId }, data });
+      res.json(successResponse({ count: result.count }, `${result.count} document(s) updated`));
+    } catch (err) {
+      logApiError(req, 'documents.bulk', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
+);
+
+// ── DELETE /api/documents/:id ────────────────────────────────────────────────
+router.delete('/:id', requirePermission('document:delete'), param('id').notEmpty(), validateRequest, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const workspaceId = req.user!.workspaceId!;
+    const id = String(req.params['id']);
+    const existing = await (db as any).document.findFirst({ where: { id, workspaceId, deletedAt: null } });
+    if (!existing) { res.status(404).json(errorResponse('Document not found')); return; }
+
+    const isOwner = existing.ownerEmployeeId === req.user!.employeeId;
+    const isPrivileged = req.user!.role === 'ADMIN' || req.user!.role === 'HR';
+    if (!isOwner && !isPrivileged) { res.status(403).json(errorResponse('Not allowed to delete this document')); return; }
+
+    await (db as any).document.update({ where: { id }, data: { deletedAt: new Date() } });
+    res.json(successResponse(null, 'Document deleted'));
+  } catch (err) {
+    logApiError(req, 'documents.DELETE', err);
+    res.status(500).json(errorResponse('Internal server error'));
+  }
+});
 
 export default router;

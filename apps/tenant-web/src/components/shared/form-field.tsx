@@ -17,7 +17,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
-import { CalendarIcon, ChevronDown, Check, Camera, ImageIcon } from "lucide-react";
+import { CalendarIcon, ChevronDown, Check, Camera, ImageIcon, FileUp, FileText, X } from "lucide-react";
 import { format } from "date-fns";
 
 export type FieldDef = {
@@ -39,11 +39,15 @@ export type FieldDef = {
     | "checkbox"
     | "tags"
     | "avatar"
+    | "file"
     | "computed";
   placeholder?: string;
   options?: { label: string; value: string }[];
+  /** For "file" fields: MinIO upload category (default "documents") and accepted MIME types. */
+  uploadCategory?: "documents" | "resumes";
+  accept?: string;
   /** For "select" fields: load `options` live from the backend instead of the static list above. */
-  optionsSource?: "departments" | "positions" | "managers" | "currencies" | "employees" | "leaveTypes" | "leaveTypesEncashable" | "schedules" | "roles" | "performanceCycles" | "performanceTemplates" | "countries" | "cities" | "jobs";
+  optionsSource?: "departments" | "positions" | "managers" | "currencies" | "employees" | "leaveTypes" | "leaveTypesEncashable" | "schedules" | "roles" | "performanceCycles" | "performanceTemplates" | "countries" | "cities" | "jobs" | "documentFolders";
   required?: boolean;
   default?: any;
   helper?: string;
@@ -116,6 +120,16 @@ function renderControl(
       );
     case "avatar":
       return <AvatarUploadField value={value} onChange={onChange} id={id} />;
+    case "file":
+      return (
+        <FileUploadField
+          value={value}
+          onChange={onChange}
+          id={id}
+          category={field.uploadCategory ?? "documents"}
+          accept={field.accept}
+        />
+      );
     case "textarea":
       return (
         <Textarea
@@ -338,6 +352,114 @@ function AvatarUploadField({
         className="hidden"
         onChange={handleFile}
       />
+    </div>
+  );
+}
+
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+function formatFileSize(bytes: number): string {
+  if (!bytes) return "0 B";
+  const units = ["B", "KB", "MB", "GB"];
+  let val = bytes;
+  let i = 0;
+  while (val >= 1024 && i < units.length - 1) {
+    val /= 1024;
+    i++;
+  }
+  return `${val.toFixed(val >= 10 || i === 0 ? 0 : 1)} ${units[i]}`;
+}
+
+/**
+ * A "file" field's value is just the uploaded MinIO objectKey (string) —
+ * everything else (size, mime type) is re-derived server-side from storage
+ * when the record is created, so the client payload stays a single field.
+ */
+function FileUploadField({
+  value,
+  onChange,
+  id,
+  category,
+  accept,
+}: {
+  value: string | undefined;
+  onChange: (v: string) => void;
+  id: string;
+  category: "documents" | "resumes";
+  accept?: string;
+}) {
+  const [uploading, setUploading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [uploaded, setUploaded] = React.useState<{ name: string; size: number } | null>(null);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > MAX_FILE_BYTES) {
+      setError("File must be under 10 MB");
+      return;
+    }
+    setError(null);
+    setUploading(true);
+    try {
+      const { uploadsApi } = await import("@/lib/api/uploads");
+      const res = await uploadsApi.upload(file, category);
+      if (!res.success || !res.data?.objectKey) {
+        throw new Error(res.message || "Upload failed");
+      }
+      setUploaded({ name: file.name, size: file.size });
+      onChange(res.data.objectKey);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  if (value) {
+    return (
+      <div id={id} className="flex items-center gap-3 rounded-lg border border-input bg-card px-3 py-2">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/15">
+          <FileText className="h-4 w-4" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[13px] font-medium text-foreground" title={uploaded?.name ?? value}>
+            {uploaded?.name ?? "Attached file"}
+          </p>
+          {uploaded && <p className="text-[11px] text-muted-foreground">{formatFileSize(uploaded.size)}</p>}
+        </div>
+        <Button type="button" variant="ghost" size="icon-sm" onClick={() => inputRef.current?.click()} disabled={uploading} aria-label="Replace file">
+          {uploading ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current" /> : <FileUp className="h-4 w-4" />}
+        </Button>
+        <Button type="button" variant="ghost" size="icon-sm" onClick={() => { setUploaded(null); onChange(""); }} aria-label="Remove file">
+          <X className="h-4 w-4" />
+        </Button>
+        <input ref={inputRef} type="file" accept={accept} className="hidden" onChange={handleFile} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <button
+        type="button"
+        id={id}
+        onClick={() => inputRef.current?.click()}
+        disabled={uploading}
+        className="flex h-24 w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-input bg-muted/20 text-muted-foreground transition-colors hover:border-primary/40 hover:bg-muted/40 disabled:opacity-70"
+      >
+        {uploading ? (
+          <span className="h-5 w-5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+        ) : (
+          <FileUp className="h-5 w-5" />
+        )}
+        <span className="text-[12px] font-medium">{uploading ? "Uploading…" : "Click to upload a file"}</span>
+        <span className="text-[11px]">PDF, DOC, or image — up to 10 MB</span>
+      </button>
+      {error && <span className="text-[11px] font-medium text-destructive">{error}</span>}
+      <input ref={inputRef} type="file" accept={accept} className="hidden" onChange={handleFile} />
     </div>
   );
 }

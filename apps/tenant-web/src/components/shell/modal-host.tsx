@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import type { FieldDef } from "@/components/shared/form-field";
 import { useCrud } from "@/hooks/use-crud";
-import { departmentService, positionService, employeeService, currencyService, leaveTypeService, scheduleService, roleService, performanceCycleService, performanceTemplateService, countryService, cityService, jobService } from "@/services/crud";
+import { departmentService, positionService, employeeService, currencyService, leaveTypeService, scheduleService, roleService, performanceCycleService, performanceTemplateService, countryService, cityService, jobService, documentFolderService } from "@/services/crud";
 
 const NONE_OPTION = { label: "— None —", value: "__none__" };
 
@@ -61,6 +61,7 @@ export function ModalHost() {
   const { items: countryCandidates } = useCrud("countries", countryService, { enabled: wants("countries") || wants("cities") });
   const { items: cityCandidates } = useCrud("cities", cityService, { enabled: wants("cities") });
   const { items: jobCandidates } = useCrud("jobs", jobService, { enabled: wants("jobs") });
+  const { items: folderCandidates } = useCrud("documentFolders", documentFolderService, { enabled: wants("documentFolders") });
 
   const liveOptions = React.useMemo(() => {
     const employees = (employeeCandidates as any[])
@@ -83,8 +84,9 @@ export function ModalHost() {
       // Cities are cascade-filtered by the form's currently selected country below.
       cities: (cityCandidates as any[]).map((c) => ({ label: c.name, value: c.name, countryCode: c.countryCode })),
       jobs: (jobCandidates as any[]).map((j) => ({ label: j.title, value: j.id })),
+      documentFolders: (folderCandidates as any[]).map((f) => ({ label: f.name, value: f.name })),
     };
-  }, [departments, positions, currencies, employeeCandidates, leaveTypeCandidates, scheduleCandidates, roleCandidates, cycleCandidates, templateCandidates, countryCandidates, cityCandidates, jobCandidates, action?.editId]);
+  }, [departments, positions, currencies, employeeCandidates, leaveTypeCandidates, scheduleCandidates, roleCandidates, cycleCandidates, templateCandidates, countryCandidates, cityCandidates, jobCandidates, folderCandidates, action?.editId]);
 
   const withLiveOptions = React.useCallback(
     (fields: FieldDef[]): FieldDef[] =>

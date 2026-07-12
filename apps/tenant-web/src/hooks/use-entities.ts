@@ -6,6 +6,7 @@ import { useCrud, type CrudHooks } from "./use-crud";
 import {
   employeeService, leaveService, expenseService, assetService,
   jobService, jobTemplateService, announcementService, payrollService, documentService,
+  documentFolderService, documentTemplateService,
   projectService, interviewService, overtimeService, benefitService,
   wellnessService, complianceService, performanceService, biometricService,
   scheduleService, shiftTemplateService, rosterService, disciplinaryService, notificationService, auditLogService,
@@ -40,7 +41,7 @@ import {
 } from "@/services/crud";
 import type {
   Employee, LeaveRequest, Expense, Asset, Job, Announcement,
-  PayrollRun, Document, Project, Interview, Overtime, BenefitPlan,
+  PayrollRun, Document, DocumentFolder, DocumentTemplate, Project, Interview, Overtime, BenefitPlan,
   WellnessProgram, CompliancePolicy, PerformanceReview, BiometricDevice,
   ComplianceDocument, ComplianceTraining, EmployeeCertification, AuditFinding, ComplianceReport,
   Schedule, ShiftTemplate, Roster, JobTemplate, DisciplinaryCase, Notification, AuditLog, SuccessionPlan,
@@ -77,6 +78,12 @@ export function usePayroll(filters?: Record<string, unknown>): CrudHooks<Payroll
 }
 export function useDocuments(filters?: Record<string, unknown>): CrudHooks<Document> {
   return useCrud("documents", documentService, { filters });
+}
+export function useDocumentFolders(filters?: Record<string, unknown>): CrudHooks<DocumentFolder> {
+  return useCrud("documentFolders", documentFolderService, { filters });
+}
+export function useDocumentTemplates(filters?: Record<string, unknown>): CrudHooks<DocumentTemplate> {
+  return useCrud("documentTemplates", documentTemplateService, { filters });
 }
 export function useProjects(filters?: Record<string, unknown>): CrudHooks<Project> {
   return useCrud("projects", projectService, { filters });
@@ -206,7 +213,9 @@ export function useOnboardingTasks(filters?: Record<string, unknown>) { return u
 export function useOffboardingProcesses(filters?: Record<string, unknown>) { return useCrud("offboardingProcesses", offboardingProcessService, { filters }); }
 export function useOffboardingTasks(filters?: Record<string, unknown>) { return useCrud("offboardingTasks", offboardingTaskService, { filters }); }
 export function useExitInterviews(filters?: Record<string, unknown>) { return useCrud("exitInterviews", exitInterviewService, { filters }); }
-export function useEmployeeDocuments(filters?: Record<string, unknown>) { return useCrud("employeeDocuments", employeeDocumentService, { filters }); }
+export function useEmployeeDocuments(filters?: Record<string, unknown>, options?: { enabled?: boolean }) {
+  return useCrud("employeeDocuments", employeeDocumentService, { filters, enabled: options?.enabled });
+}
 export function useGroups(filters?: Record<string, unknown>) { return useCrud("groups", groupService, { filters }); }
 export function useMessages(filters?: Record<string, unknown>) { return useCrud("messages", messageService, { filters }); }
 export function useInAppNotifications(filters?: Record<string, unknown>) { return useCrud("inAppNotifications", inAppNotificationService, { filters }); }

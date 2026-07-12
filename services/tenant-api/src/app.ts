@@ -93,6 +93,10 @@ import complianceRoutes, {
   complianceReportsRouter,
 } from './routes/compliance';
 import notificationRoutes from './routes/notifications';
+import documentRoutes from './routes/documents';
+import documentFolderRoutes from './routes/documentFolders';
+import documentTemplateRoutes from './routes/documentTemplates';
+import employeeDocumentRoutes from './routes/employeeDocuments';
 
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
@@ -247,6 +251,10 @@ app.use('/api/employee-certifications', employeeCertificationsRouter);
 app.use('/api/audit-findings', auditFindingsRouter);
 app.use('/api/compliance-reports', complianceReportsRouter);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/documents', documentRoutes);
+app.use('/api/document-folders', documentFolderRoutes);
+app.use('/api/document-templates', documentTemplateRoutes);
+app.use('/api/employee-documents', employeeDocumentRoutes);
 app.use('/api/succession', successionRoutes);
 
 

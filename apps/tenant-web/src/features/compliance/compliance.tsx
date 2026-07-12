@@ -65,8 +65,8 @@ import type {
  * Display helpers
  * -------------------------------------------------------------------------- */
 
-const POLICY_CAT_TONE: Record<string, "primary" | "info" | "warning" | "success" | "destructive" | "secondary"> = {
-  hr: "primary",
+const POLICY_CAT_TONE: Record<string, "info" | "warning" | "success" | "destructive" | "secondary" | "default"> = {
+  hr: "default",
   security: "info",
   finance: "success",
   privacy: "warning",
