@@ -374,10 +374,16 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Sales", value: "sales" },
         { label: "Managers only", value: "managers" },
       ]},
-      { name: "pin", label: "Pin to top of feed", type: "toggle" },
+      { name: "status", label: "Publish action", type: "select", default: "published", options: [
+        { label: "Publish now", value: "published" },
+        { label: "Schedule for later", value: "scheduled" },
+        { label: "Save as draft", value: "draft" },
+      ], helper: "Choose 'Schedule' and set a date below to queue it" },
+      { name: "publishDate", label: "Publish date", type: "date", helper: "Used when scheduling" },
+      { name: "pinToTop", label: "Pin to top of feed", type: "toggle" },
       { name: "body", label: "Message", type: "textarea", placeholder: "Write your announcement...", colSpan: 2, rows: 5 },
     ],
-    onSubmit: () => `Announcement published to your selected audience. Tracking engagement now.`,
+    onSubmit: () => `Announcement saved. Tracking engagement now.`,
   },
 
   "create-payroll-run": {

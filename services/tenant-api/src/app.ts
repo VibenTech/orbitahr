@@ -80,6 +80,10 @@ import rewardsRoutes from './routes/rewards';
 import successionRoutes from './routes/succession';
 import successionCandidateRoutes from './routes/succession-candidates';
 import communicationRoutes from './routes/communication';
+import announcementRoutes from './routes/announcements';
+import spaceRoutes from './routes/spaces';
+import projectRoutes from './routes/projects';
+import taskRoutes from './routes/tasks';
 
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
@@ -222,6 +226,10 @@ app.use('/api/awards', awardsRoutes);
 app.use('/api/rewards', rewardsRoutes);
 app.use('/api/succession-candidates', successionCandidateRoutes);
 app.use('/api/communication', communicationRoutes);
+app.use('/api/announcements', announcementRoutes);
+app.use('/api/spaces', spaceRoutes);
+app.use('/api/projects', projectRoutes);
+app.use('/api/tasks', taskRoutes);
 app.use('/api/succession', successionRoutes);
 
 

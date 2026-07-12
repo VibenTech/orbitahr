@@ -46,7 +46,10 @@ export class InterviewController {
   async create(req: Request, res: Response): Promise<void> {
     try {
       const body = req.body ?? {};
-      const scheduledAt = body.scheduledAt ?? (body.date ? `${body.date}T${body.time ?? '09:00'}` : undefined);
+      // The date field is a full ISO datetime string (from a calendar picker's toISOString());
+      // take just its Y-M-D portion before combining with the separate free-text time field.
+      const datePart = typeof body.date === 'string' ? body.date.slice(0, 10) : undefined;
+      const scheduledAt = body.scheduledAt ?? (datePart ? `${datePart}T${body.time ?? '09:00'}` : undefined);
       const row = await interviewService.create(
         {
           jobId: body.jobId,

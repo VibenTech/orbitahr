@@ -42,7 +42,7 @@ export function JobTemplateFormDialog({
 
   const [title, setTitle] = React.useState(template?.title ?? "");
   const [departmentId, setDepartmentId] = React.useState(template?.departmentId ?? "");
-  const [employmentType, setEmploymentType] = React.useState(template?.employmentType ?? "FULL_TIME");
+  const [employmentType, setEmploymentType] = React.useState<string>(template?.employmentType ?? "FULL_TIME");
   const [level, setLevel] = React.useState(template?.level ?? "MID");
   const [location, setLocation] = React.useState(template?.location ?? "");
   const [isRemote, setIsRemote] = React.useState(template?.isRemote ?? false);
@@ -89,7 +89,7 @@ export function JobTemplateFormDialog({
       <OrbitaDialogContent size="lg">
         <OrbitaDialogHeader
           title={isNew ? "Create job template" : `Edit ${template?.title}`}
-          description="Reusable posting — \"Use template\" creates a real job from it"
+          description={'Reusable posting — "Use template" creates a real job from it'}
           icon={<LayoutTemplate className="h-5 w-5" />}
         />
         <OrbitaDialogBody>

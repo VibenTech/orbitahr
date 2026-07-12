@@ -374,7 +374,7 @@ function PipelineCard({ card, isDragging }: { card: JobApplication; isDragging?:
               description: "They'll be removed from the active pipeline.",
               tone: "destructive",
               confirmLabel: "Reject",
-              onConfirm: () => updateStatus(jobApplicationService, card.id, "REJECTED").catch(() => undefined),
+              onConfirm: async () => { await updateStatus(jobApplicationService, card.id, "REJECTED").catch(() => undefined); },
             })
           }
           className="opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive"

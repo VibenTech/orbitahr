@@ -5,87 +5,90 @@ import { body, param } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { getDb } from '../utils/getDb';
+import { announcementService, type AnnouncementActor } from '../services/announcementService';
 import { NotificationService } from '../services/notificationService';
 
 const notificationService = new NotificationService();
 
 const router = Router();
 
-function userRole(req: Request): string {
-  return (req.user as any)?.role ?? 'EMPLOYEE';
+function actorFromReq(req: Request): AnnouncementActor {
+  return {
+    userId: req.user!.userId,
+    departmentId: (req.user as any)?.departmentId ?? null,
+    workspaceId: req.user!.workspaceId!,
+  };
 }
 
 const validateAnnouncement = [
   body('title').notEmpty().trim().withMessage('Title is required'),
-  body('content').notEmpty().withMessage('Content is required'),
-  body('isPinned').optional().isBoolean(),
-  body('targetRole').optional().isIn(['ADMIN', 'HR', 'MANAGER', 'EMPLOYEE', null, '']),
-  body('expiresAt').optional().isISO8601(),
+  body('body').optional(),
+  body('content').optional(),
+  body('category').optional().isString(),
+  body('audience').optional().isString(),
+  body('pinToTop').optional().isBoolean(),
+  body('status').optional().isString(),
+  body('publishDate').optional().isISO8601(),
   validateRequest,
 ];
 
-// GET /api/announcements — all users see announcements relevant to their role
-router.get('/', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+// GET /api/announcements/analytics — engagement analytics (must precede /:id)
+router.get(
+  '/analytics',
+  authenticateToken,
+  requirePermission('announcements:view') as any,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const data = await announcementService.analytics(db);
+      res.json({ success: true, data });
+    } catch (e) {
+      res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to load announcement analytics') });
+    }
+  },
+);
+
+// GET /api/announcements — list (feed / scheduled / drafts / archived)
+router.get('/', authenticateToken, requirePermission('announcements:view') as any, async (req: Request, res: Response): Promise<void> => {
   try {
-    const db = getDb(req) as any;
-    const role = userRole(req);
-    const page = Math.max(1, parseInt(req.query.page as string) || 1);
-    const limit = Math.min(50, parseInt(req.query.limit as string) || 20);
-    const skip = (page - 1) * limit;
-
-    const where: Record<string, unknown> = {
-      AND: [
-        { OR: [{ targetRole: null }, { targetRole: '' }, { targetRole: role }] },
-        { OR: [{ expiresAt: null }, { expiresAt: { gte: new Date() } }] },
-      ],
-    };
-
-    const [items, total] = await Promise.all([
-      db.announcement.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: [{ isPinned: 'desc' }, { createdAt: 'desc' }],
-        include: { createdBy: { select: { id: true, firstName: true, lastName: true, avatarUrl: true } } },
-      }),
-      db.announcement.count({ where }),
-    ]);
-
-    res.json({ success: true, data: items, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
+    const db = getDb(req);
+    const { status, category, search } = req.query as Record<string, string | undefined>;
+    const data = await announcementService.list({ status, category, search }, db);
+    res.json({ success: true, data });
   } catch (e) {
     res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to fetch announcements') });
   }
 });
 
-// POST /api/announcements — HR/Admin only
-router.post('/', authenticateToken, requirePermission('settings:edit') as any, validateAnnouncement, async (req: Request, res: Response): Promise<void> => {
+// GET /api/announcements/:id
+router.get('/:id', authenticateToken, requirePermission('announcements:view') as any, async (req: Request, res: Response): Promise<void> => {
   try {
-    const db = getDb(req) as any;
-    const { title, content, isPinned = false, targetRole, expiresAt } = req.body;
-    const item = await db.announcement.create({
-      data: {
-        title,
-        content,
-        isPinned: !!isPinned,
-        targetRole: targetRole || null,
-        expiresAt: expiresAt ? new Date(expiresAt) : null,
-        createdById: req.user!.userId,
-      },
-      include: { createdBy: { select: { id: true, firstName: true, lastName: true } } },
-    });
+    const db = getDb(req);
+    const item = await announcementService.getById(String(req.params.id), db);
+    if (!item) { res.status(404).json({ success: false, message: 'Announcement not found' }); return; }
+    res.json({ success: true, data: item });
+  } catch (e) {
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to fetch announcement') });
+  }
+});
 
-    // Fire-and-forget: notify all matching users (exclude the creator)
-    const roleWhere = targetRole && targetRole !== 'ALL' ? { role: targetRole } : {};
-    (db.user.findMany({
-      where: { ...roleWhere, id: { not: req.user!.userId } },
-      select: { id: true },
-    }) as Promise<{ id: string }[]>)
-      .then((users) => {
-        if (users.length > 0) {
-          notificationService.announcementPublished(users.map((u) => u.id), title, db).catch(() => {});
-        }
-      })
-      .catch(() => {});
+// POST /api/announcements
+router.post('/', authenticateToken, requirePermission('announcements:create') as any, validateAnnouncement, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const actor = actorFromReq(req);
+    const item = await announcementService.create(req.body, actor, db);
+
+    // Notify everyone else, but only for announcements that are live now.
+    if (item.status === 'published') {
+      (db.user.findMany({ where: { id: { not: actor.userId } }, select: { id: true } }) as Promise<{ id: string }[]>)
+        .then((users) => {
+          if (users.length > 0) {
+            notificationService.announcementPublished(users.map((u) => u.id), item.title, db as any).catch(() => {});
+          }
+        })
+        .catch(() => {});
+    }
 
     res.status(201).json({ success: true, data: item });
   } catch (e) {
@@ -93,31 +96,85 @@ router.post('/', authenticateToken, requirePermission('settings:edit') as any, v
   }
 });
 
-// PUT /api/announcements/:id — HR/Admin only
-router.put('/:id', authenticateToken, requirePermission('settings:edit') as any, [param('id').isUUID(), ...validateAnnouncement], async (req: Request, res: Response): Promise<void> => {
+// POST /api/announcements/bulk — { ids, action }
+router.post('/bulk', authenticateToken, requirePermission('announcements:delete') as any, async (req: Request, res: Response): Promise<void> => {
   try {
-    const db = getDb(req) as any;
-    const { title, content, isPinned, targetRole, expiresAt } = req.body;
-    const item = await db.announcement.update({
-      where: { id: req.params.id },
-      data: {
-        title, content, isPinned: !!isPinned,
-        targetRole: targetRole || null,
-        expiresAt: expiresAt ? new Date(expiresAt) : null,
-      },
-      include: { createdBy: { select: { id: true, firstName: true, lastName: true } } },
-    });
+    const db = getDb(req);
+    const { ids, action } = req.body as { ids: string[]; action: string };
+    const count = await announcementService.bulk(ids, action, db);
+    res.json({ success: true, data: { count } });
+  } catch (e) {
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to perform bulk action') });
+  }
+});
+
+// POST /api/announcements/:id/duplicate
+router.post('/:id/duplicate', authenticateToken, requirePermission('announcements:create') as any, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const item = await announcementService.duplicate(String(req.params.id), actorFromReq(req), db);
+    if (!item) { res.status(404).json({ success: false, message: 'Announcement not found' }); return; }
+    res.status(201).json({ success: true, data: item });
+  } catch (e) {
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to duplicate announcement') });
+  }
+});
+
+// POST /api/announcements/:id/view — record a unique view (any authenticated user)
+router.post('/:id/view', authenticateToken, requirePermission('announcements:view') as any, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const views = await announcementService.recordView(String(req.params.id), actorFromReq(req), db);
+    if (views === null) { res.status(404).json({ success: false, message: 'Announcement not found' }); return; }
+    res.json({ success: true, data: { views } });
+  } catch (e) {
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to record view') });
+  }
+});
+
+// POST /api/announcements/:id/react — toggle a reaction (any authenticated user)
+router.post('/:id/react', authenticateToken, requirePermission('announcements:view') as any, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const emoji = String(req.body?.emoji ?? '❤️');
+    const result = await announcementService.react(String(req.params.id), emoji, actorFromReq(req), db);
+    if (result === null) { res.status(404).json({ success: false, message: 'Announcement not found' }); return; }
+    res.json({ success: true, data: result });
+  } catch (e) {
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to react to announcement') });
+  }
+});
+
+// PATCH /api/announcements/:id — update / status change / archive / restore
+router.patch('/:id', authenticateToken, requirePermission('announcements:edit') as any, [param('id').notEmpty(), validateRequest], async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const item = await announcementService.update(String(req.params.id), req.body, db);
+    if (!item) { res.status(404).json({ success: false, message: 'Announcement not found' }); return; }
     res.json({ success: true, data: item });
   } catch (e) {
     res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to update announcement') });
   }
 });
 
-// DELETE /api/announcements/:id — HR/Admin only
-router.delete('/:id', authenticateToken, requirePermission('settings:edit') as any, async (req: Request, res: Response): Promise<void> => {
+// PUT /api/announcements/:id — full update (alias of PATCH for compatibility)
+router.put('/:id', authenticateToken, requirePermission('announcements:edit') as any, [param('id').notEmpty(), ...validateAnnouncement], async (req: Request, res: Response): Promise<void> => {
   try {
-    const db = getDb(req) as any;
-    await db.announcement.delete({ where: { id: req.params.id } });
+    const db = getDb(req);
+    const item = await announcementService.update(String(req.params.id), req.body, db);
+    if (!item) { res.status(404).json({ success: false, message: 'Announcement not found' }); return; }
+    res.json({ success: true, data: item });
+  } catch (e) {
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to update announcement') });
+  }
+});
+
+// DELETE /api/announcements/:id — soft delete
+router.delete('/:id', authenticateToken, requirePermission('announcements:delete') as any, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const ok = await announcementService.remove(String(req.params.id), db);
+    if (!ok) { res.status(404).json({ success: false, message: 'Announcement not found' }); return; }
     res.json({ success: true, message: 'Announcement deleted' });
   } catch (e) {
     res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to delete announcement') });

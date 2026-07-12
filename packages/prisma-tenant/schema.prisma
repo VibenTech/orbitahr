@@ -569,7 +569,9 @@ model Workspace {
   offboardingItems              OffboardingChecklist[]
   assets                        Asset[]
   documents                     Document[]
+  spaces                        Space[]
   projects                      Project[]
+  tasks                         Task[]
   channels                      Channel[]
   announcements                 Announcement[]
   compliancePolicies            CompliancePolicy[]
@@ -1068,7 +1070,9 @@ model Employee {
   assets                 Asset[]
   documents              Document[]                    @relation("EmployeeDocuments")
   projectsOwned          Project[]                     @relation("ProjectOwner")
+  projectsCreated        Project[]                     @relation("ProjectCreator")
   projectMemberships     ProjectMember[]
+  taskComments           TaskComment[]                 @relation("TaskCommentAuthor")
   leaveLedgerEntries     LeaveLedgerEntry[]
   compensations          EmployeeCompensation[]
   oneOnOnesOrganized     OneOnOneMeeting[]             @relation("OneOnOneOrganizer")
@@ -2428,29 +2432,113 @@ model Document {
 }
 
 /// CHECK project_progress_range keeps progress in [0, 100].
+/// A Space groups related projects (ClickUp-style). Purely organizational.
+model Space {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  description String?
+  icon        String    @default("code")
+  color       String    @default("blue")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projects  Project[]
+
+  @@index([workspaceId])
+}
+
 model Project {
-  id              String        @id @default(cuid())
-  workspaceId     String
-  name            String
-  client          String?
-  ownerEmployeeId String?
-  status          ProjectStatus @default(ON_TRACK)
-  progress        Int           @default(0)
-  priority        Priority      @default(MEDIUM)
-  startDate       DateTime      @db.Date
-  dueDate         DateTime?     @db.Date
-  budget          Int?
-  description     String?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-  deletedAt       DateTime?
+  id                  String        @id @default(cuid())
+  workspaceId         String
+  spaceId             String?
+  name                String
+  client              String?
+  ownerEmployeeId     String?
+  createdByEmployeeId String?
+  status              ProjectStatus @default(ON_TRACK)
+  progress            Int           @default(0)
+  priority            Priority      @default(MEDIUM)
+  startDate           DateTime      @db.Date
+  dueDate             DateTime?     @db.Date
+  budget              Int?
+  description         String?
+  /// JSON array of kanban columns: [{ id, label, color }]
+  kanbanColumns       Json?
+  /// JSON array of custom task priorities
+  taskPriorities      Json?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  deletedAt           DateTime?
 
   workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  space     Space?          @relation(fields: [spaceId], references: [id], onDelete: SetNull)
   owner     Employee?       @relation("ProjectOwner", fields: [ownerEmployeeId], references: [id], onDelete: SetNull)
+  createdBy Employee?       @relation("ProjectCreator", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
   members   ProjectMember[]
+  tasks     Task[]
 
   @@index([workspaceId, status])
+  @@index([spaceId])
   @@index([ownerEmployeeId])
+}
+
+/// A task (or subtask when parentTaskId is set) inside a project.
+model Task {
+  id                  String    @id @default(cuid())
+  workspaceId         String
+  projectId           String
+  parentTaskId        String?
+  title               String
+  description         String?
+  /// TODO | IN_PROGRESS | IN_REVIEW | COMPLETED | CANCELLED
+  status              String    @default("TODO")
+  /// LOW | MEDIUM | HIGH | URGENT
+  priority            String    @default("MEDIUM")
+  columnId            String?
+  position            Int       @default(0)
+  taskNumber          String?
+  /// Employee IDs assigned to this task
+  assigneeIds         String[]  @default([])
+  tags                String[]  @default([])
+  storyPoints         Int?
+  timeEstimate        Int? // minutes
+  timeSpent           Int? // minutes
+  startDate           DateTime? @db.Date
+  dueDate             DateTime? @db.Date
+  isComplete          Boolean   @default(false)
+  completedAt         DateTime?
+  createdByEmployeeId String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  deletedAt           DateTime?
+
+  workspace  Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project    Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parentTask Task?         @relation("TaskSubtasks", fields: [parentTaskId], references: [id], onDelete: Cascade)
+  subtasks   Task[]        @relation("TaskSubtasks")
+  comments   TaskComment[]
+
+  @@index([workspaceId])
+  @@index([projectId, status])
+  @@index([parentTaskId])
+}
+
+model TaskComment {
+  id               String    @id @default(cuid())
+  taskId           String
+  authorEmployeeId String?
+  content          String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+
+  task   Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author Employee? @relation("TaskCommentAuthor", fields: [authorEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([taskId])
 }
 
 /// Explicit join table so membership is queryable, indexed, and
@@ -2583,8 +2671,43 @@ model Announcement {
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
+  reactionEvents AnnouncementReaction[]
+  viewEvents     AnnouncementView[]
+
   @@index([workspaceId, status])
   @@index([publishDate])
+}
+
+// One row per user reaction to an announcement (powers reaction breakdown analytics)
+model AnnouncementReaction {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  announcementId String
+  userId         String
+  emoji          String
+  createdAt      DateTime @default(now())
+
+  announcement Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+
+  @@unique([announcementId, userId, emoji])
+  @@index([announcementId])
+  @@index([workspaceId])
+}
+
+// One row per unique user view of an announcement (powers views-over-time + reach-by-department)
+model AnnouncementView {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  announcementId String
+  userId         String
+  departmentId   String?
+  createdAt      DateTime @default(now())
+
+  announcement Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+
+  @@unique([announcementId, userId])
+  @@index([announcementId])
+  @@index([workspaceId, createdAt])
 }
 
 // ══════════════════════════════════════════════════════════

@@ -1,107 +1,324 @@
 import { Router } from 'express';
+import type { Request, Response } from 'express';
 import { body, param } from 'express-validator';
-import { TaskController } from '../controllers/taskController';
-import { authenticateToken } from '../middleware/auth';
-import { requireProjectAccess } from '../middleware/projectAuth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
+import { getDb } from '../utils/getDb';
+import { logApiError } from '../lib/logger';
+import { successResponse, errorResponse } from '../utils/response';
 
 const router = Router();
-const taskController = new TaskController();
+router.use(authenticateToken);
 
-const validateTaskId = [
-  param('id').isUUID().withMessage('Valid task ID is required'),
-  validateRequest,
-];
+const STATUS_TO_COLUMN: Record<string, string> = {
+  TODO: 'col-todo',
+  IN_PROGRESS: 'col-progress',
+  IN_REVIEW: 'col-review',
+  COMPLETED: 'col-done',
+  CANCELLED: 'col-done',
+};
+const COLUMN_TO_STATUS: Record<string, string> = {
+  'col-todo': 'TODO',
+  'col-progress': 'IN_PROGRESS',
+  'col-review': 'IN_REVIEW',
+  'col-done': 'COMPLETED',
+};
 
-const validateCreate = [
-  body('title').trim().notEmpty().isLength({ max: 200 }).withMessage('Title is required'),
-  body('description').optional().trim().isLength({ max: 2000 }),
-  body('status').optional().isString().trim().isLength({ max: 50 }),
-  body('priority').optional().isString().trim().isLength({ max: 50 }),
-  body('tags').optional().isArray(),
-  body('subtasks').optional().isArray(),
-  body('dueDate').optional().isISO8601(),
-  body('projectId').isUUID().withMessage('Valid project ID is required'),
-  body('assignedUserIds').optional().isArray(),
-  validateRequest,
-];
+function commentShape(c: any) {
+  return {
+    id: c.id,
+    taskId: c.taskId,
+    userId: c.authorEmployeeId,
+    authorName: c.author ? `${c.author.firstName} ${c.author.lastName}` : null,
+    authorAvatar: c.author?.avatarUrl ?? null,
+    content: c.content,
+    createdAt: c.createdAt?.toISOString?.() ?? c.createdAt,
+  };
+}
 
-const validateUpdate = [
-  body('title').optional().trim().notEmpty().isLength({ max: 200 }),
-  body('description').optional().trim().isLength({ max: 2000 }),
-  body('status').optional().isString().trim().isLength({ max: 50 }),
-  body('priority').optional().isString().trim().isLength({ max: 50 }),
-  body('tags').optional().isArray(),
-  body('subtasks').optional().isArray(),
-  body('dueDate').optional(),
-  body('assignedUserIds').optional().isArray(),
-  validateRequest,
-];
+function transformTask(row: any): any {
+  return {
+    id: row.id,
+    projectId: row.projectId,
+    parentTaskId: row.parentTaskId,
+    title: row.title,
+    description: row.description,
+    status: row.status,
+    priority: row.priority,
+    columnId: row.columnId ?? STATUS_TO_COLUMN[row.status] ?? 'col-todo',
+    position: row.position,
+    taskNumber: row.taskNumber,
+    assigneeIds: row.assigneeIds ?? [],
+    tags: row.tags ?? [],
+    storyPoints: row.storyPoints,
+    timeEstimate: row.timeEstimate,
+    timeSpent: row.timeSpent,
+    startDate: row.startDate?.toISOString?.()?.slice(0, 10) ?? null,
+    dueDate: row.dueDate?.toISOString?.()?.slice(0, 10) ?? null,
+    isComplete: row.isComplete,
+    completedAt: row.completedAt?.toISOString?.() ?? null,
+    createdById: row.createdByEmployeeId,
+    subtasks: (row.subtasks ?? []).map(transformTask),
+    comments: (row.comments ?? []).map(commentShape),
+    createdAt: row.createdAt?.toISOString?.() ?? row.createdAt,
+    updatedAt: row.updatedAt?.toISOString?.() ?? row.updatedAt,
+    deletedAt: row.deletedAt?.toISOString?.() ?? null,
+  };
+}
 
-// Bulk operations — must be before /:id routes
-router.put(
-  '/bulk/status',
-  authenticateToken,
-  [
-    body('ids').isArray({ min: 1 }).withMessage('ids must be a non-empty array'),
-    body('status').trim().notEmpty().withMessage('status is required'),
-    validateRequest,
-  ],
-  taskController.bulkUpdateStatus,
+const commentInclude = {
+  author: { select: { id: true, firstName: true, lastName: true, avatarUrl: true } },
+};
+const taskInclude = {
+  subtasks: {
+    where: { deletedAt: null },
+    orderBy: { position: 'asc' as const },
+    include: { comments: { where: { deletedAt: null }, include: commentInclude } },
+  },
+  comments: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' as const }, include: commentInclude },
+};
+
+/** Generate a per-project task number like PR-12. */
+async function generateTaskNumber(db: any, workspaceId: string, projectId: string): Promise<string> {
+  const project = await db.project.findFirst({ where: { id: projectId }, select: { name: true } });
+  const prefix = (project?.name ?? 'TSK').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || 'TS';
+  const count = await db.task.count({ where: { workspaceId, projectId } });
+  return `${prefix}-${count + 1}`;
+}
+
+// GET /api/tasks — flat list of top-level tasks (subtasks nested)
+router.get(
+  '/',
+  requirePermission('projects:view'),
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const { projectId, status } = req.query as Record<string, string | undefined>;
+      const where: any = { deletedAt: null, parentTaskId: null };
+      if (projectId) where.projectId = projectId;
+      if (status) where.status = status;
+      const rows = await (db as any).task.findMany({
+        where,
+        orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+        include: taskInclude,
+      });
+      res.json(successResponse(rows.map(transformTask), 'Tasks'));
+    } catch (err) {
+      logApiError(req, 'tasks.GET_list', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
 );
 
-router.delete(
-  '/bulk',
-  authenticateToken,
-  [
-    body('ids').isArray({ min: 1 }).withMessage('ids must be a non-empty array'),
-    validateRequest,
-  ],
-  taskController.bulkDelete,
+// GET /api/tasks/:id
+router.get(
+  '/:id',
+  requirePermission('projects:view'),
+  param('id').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const row = await (db as any).task.findFirst({
+        where: { id: String(req.params['id']), deletedAt: null },
+        include: taskInclude,
+      });
+      if (!row) { res.status(404).json(errorResponse('Task not found')); return; }
+      res.json(successResponse(transformTask(row), 'Task'));
+    } catch (err) {
+      logApiError(req, 'tasks.GET_one', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
 );
 
+// POST /api/tasks
 router.post(
-  '/bulk/move',
-  authenticateToken,
-  [
-    body('ids').isArray({ min: 1 }).withMessage('ids must be a non-empty array'),
-    body('targetProjectId').isUUID().withMessage('targetProjectId is required'),
-    validateRequest,
-  ],
-  taskController.bulkMoveTasks,
+  '/',
+  requirePermission('projects:edit'),
+  body('title').notEmpty().withMessage('title is required'),
+  body('projectId').notEmpty().withMessage('projectId is required'),
+  body('assigneeIds').optional().isArray(),
+  body('tags').optional().isArray(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const workspaceId = req.user!.workspaceId!;
+      const createdByEmployeeId = req.user!.employeeId ?? null;
+      const {
+        title, description, projectId, parentTaskId, status = 'TODO', priority = 'MEDIUM',
+        columnId, position, assigneeIds = [], tags = [], storyPoints, timeEstimate,
+        timeSpent, startDate, dueDate, taskNumber,
+      } = req.body;
+
+      const project = await (db as any).project.findFirst({ where: { id: projectId, workspaceId, deletedAt: null }, select: { id: true } });
+      if (!project) { res.status(404).json(errorResponse('Project not found')); return; }
+
+      const resolvedColumn = columnId ?? STATUS_TO_COLUMN[status] ?? 'col-todo';
+      const num = taskNumber ?? await generateTaskNumber(db, workspaceId, projectId);
+
+      const row = await (db as any).task.create({
+        data: {
+          workspaceId,
+          projectId,
+          parentTaskId: parentTaskId ?? null,
+          title,
+          description: description ?? null,
+          status,
+          priority,
+          columnId: resolvedColumn,
+          position: position != null ? Number(position) : 0,
+          taskNumber: num,
+          assigneeIds: Array.isArray(assigneeIds) ? assigneeIds : [],
+          tags: Array.isArray(tags) ? tags : [],
+          storyPoints: storyPoints != null ? Number(storyPoints) : null,
+          timeEstimate: timeEstimate != null ? Number(timeEstimate) : null,
+          timeSpent: timeSpent != null ? Number(timeSpent) : null,
+          startDate: startDate ? new Date(startDate) : null,
+          dueDate: dueDate ? new Date(dueDate) : null,
+          isComplete: status === 'COMPLETED',
+          completedAt: status === 'COMPLETED' ? new Date() : null,
+          createdByEmployeeId,
+        },
+        include: taskInclude,
+      });
+      res.status(201).json(successResponse(transformTask(row), 'Task created'));
+    } catch (err) {
+      logApiError(req, 'tasks.POST', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
 );
 
-const validateProjectId = [param('projectId').isUUID().withMessage('projectId must be a valid UUID'), validateRequest];
+// PATCH/PUT /api/tasks/:id
+const updateTask = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const id = String(req.params['id']);
+    const existing = await (db as any).task.findFirst({ where: { id, deletedAt: null } });
+    if (!existing) { res.status(404).json(errorResponse('Task not found')); return; }
 
-// SSE stream — must be before /:id routes
-router.get('/project/:projectId/stream', authenticateToken, validateProjectId, requireProjectAccess('VIEWER'), taskController.streamProjectTasks);
+    const {
+      title, description, status, priority, columnId, position, assigneeIds, tags,
+      storyPoints, timeEstimate, timeSpent, startDate, dueDate, isComplete,
+    } = req.body;
+    const data: any = {};
+    if (title !== undefined) data.title = title;
+    if (description !== undefined) data.description = description;
+    if (priority !== undefined) data.priority = priority;
+    if (assigneeIds !== undefined) data.assigneeIds = Array.isArray(assigneeIds) ? assigneeIds : [];
+    if (tags !== undefined) data.tags = Array.isArray(tags) ? tags : [];
+    if (storyPoints !== undefined) data.storyPoints = storyPoints != null ? Number(storyPoints) : null;
+    if (timeEstimate !== undefined) data.timeEstimate = timeEstimate != null ? Number(timeEstimate) : null;
+    if (timeSpent !== undefined) data.timeSpent = timeSpent != null ? Number(timeSpent) : null;
+    if (startDate !== undefined) data.startDate = startDate ? new Date(startDate) : null;
+    if (dueDate !== undefined) data.dueDate = dueDate ? new Date(dueDate) : null;
+    if (position !== undefined) data.position = Number(position);
 
-// Task CRUD
-router.get('/project/:projectId', authenticateToken, validateProjectId, requireProjectAccess('VIEWER'), taskController.getTasksByProject);
-router.get('/:id', authenticateToken, validateTaskId, requireProjectAccess('VIEWER'), taskController.getTaskById);
-router.post('/', authenticateToken, validateCreate, requireProjectAccess('COLLABORATOR'), taskController.createTask);
-router.put('/:id', authenticateToken, validateTaskId, requireProjectAccess('COLLABORATOR'), validateUpdate, taskController.updateTask);
-router.delete('/:id', authenticateToken, validateTaskId, requireProjectAccess('COLLABORATOR'), taskController.deleteTask);
+    // Column move implies status change (and vice versa)
+    if (columnId !== undefined) {
+      data.columnId = columnId;
+      if (status === undefined && COLUMN_TO_STATUS[columnId]) data.status = COLUMN_TO_STATUS[columnId];
+    }
+    if (status !== undefined) {
+      data.status = status;
+      if (columnId === undefined && STATUS_TO_COLUMN[status]) data.columnId = STATUS_TO_COLUMN[status];
+    }
 
-// Comments
+    const effectiveStatus = data.status ?? existing.status;
+    if (isComplete !== undefined) {
+      data.isComplete = Boolean(isComplete);
+      data.completedAt = isComplete ? new Date() : null;
+      if (isComplete && data.status === undefined) { data.status = 'COMPLETED'; data.columnId = 'col-done'; }
+    } else if (effectiveStatus === 'COMPLETED' && !existing.isComplete) {
+      data.isComplete = true;
+      data.completedAt = new Date();
+    } else if (effectiveStatus !== 'COMPLETED' && existing.isComplete) {
+      data.isComplete = false;
+      data.completedAt = null;
+    }
+
+    const row = await (db as any).task.update({ where: { id }, data, include: taskInclude });
+    res.json(successResponse(transformTask(row), 'Task updated'));
+  } catch (err) {
+    logApiError(req, 'tasks.UPDATE', err);
+    res.status(500).json(errorResponse('Internal server error'));
+  }
+};
+router.patch('/:id', requirePermission('projects:edit'), param('id').notEmpty(), validateRequest, updateTask);
+router.put('/:id', requirePermission('projects:edit'), param('id').notEmpty(), validateRequest, updateTask);
+
+// DELETE /api/tasks/:id — soft delete (cascade subtasks)
+router.delete(
+  '/:id',
+  requirePermission('projects:edit'),
+  param('id').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const id = String(req.params['id']);
+      const existing = await (db as any).task.findFirst({ where: { id, deletedAt: null } });
+      if (!existing) { res.status(404).json(errorResponse('Task not found')); return; }
+      const now = new Date();
+      await (db as any).task.updateMany({
+        where: { OR: [{ id }, { parentTaskId: id }] },
+        data: { deletedAt: now },
+      });
+      res.json(successResponse(null, 'Task deleted'));
+    } catch (err) {
+      logApiError(req, 'tasks.DELETE', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
+);
+
+// POST /api/tasks/:id/comments
 router.post(
   '/:id/comments',
-  authenticateToken,
-  [
-    param('id').isUUID(),
-    body('content').trim().notEmpty().isLength({ max: 2000 }),
-    validateRequest,
-  ],
-  requireProjectAccess('COMMENTER'),
-  taskController.addComment,
+  requirePermission('projects:view'),
+  param('id').notEmpty(),
+  body('content').notEmpty().withMessage('content is required'),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const taskId = String(req.params['id']);
+      const authorEmployeeId = req.user!.employeeId ?? null;
+      const task = await (db as any).task.findFirst({ where: { id: taskId, deletedAt: null }, select: { id: true } });
+      if (!task) { res.status(404).json(errorResponse('Task not found')); return; }
+      const c = await (db as any).taskComment.create({
+        data: { taskId, authorEmployeeId, content: req.body.content },
+        include: commentInclude,
+      });
+      res.status(201).json(successResponse(commentShape(c), 'Comment added'));
+    } catch (err) {
+      logApiError(req, 'tasks.addComment', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
 );
+
+// DELETE /api/tasks/:id/comments/:commentId
 router.delete(
   '/:id/comments/:commentId',
-  authenticateToken,
-  param('commentId').isUUID().withMessage('commentId must be a valid UUID'),
+  requirePermission('projects:view'),
+  param('commentId').notEmpty(),
   validateRequest,
-  requireProjectAccess('COMMENTER'),
-  taskController.deleteComment,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const commentId = String(req.params['commentId']);
+      const existing = await (db as any).taskComment.findFirst({ where: { id: commentId, deletedAt: null } });
+      if (!existing) { res.status(404).json(errorResponse('Comment not found')); return; }
+      await (db as any).taskComment.update({ where: { id: commentId }, data: { deletedAt: new Date() } });
+      res.json(successResponse(null, 'Comment deleted'));
+    } catch (err) {
+      logApiError(req, 'tasks.deleteComment', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
 );
 
 export default router;
