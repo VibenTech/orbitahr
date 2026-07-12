@@ -183,6 +183,10 @@ export const MODULES: ModuleDef[] = [
       { id: "tags", label: "Tags" },
       { id: "uploaded_date", label: "Uploaded Date" },
       { id: "content", label: "Content", sensitive: true },
+      { id: "signature_status", label: "Signature Status" },
+      { id: "category", label: "Category", sensitive: true },
+      { id: "expiry_date", label: "Expiry Date", sensitive: true },
+      { id: "is_verified", label: "Verification Status", sensitive: true },
     ],
   },
   {

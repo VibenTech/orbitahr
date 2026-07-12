@@ -62,7 +62,7 @@ async function buildVariableMap(db: any, employeeId: string): Promise<Record<str
     select: {
       firstName: true, lastName: true, email: true, startDate: true, salary: true,
       department: { select: { name: true } },
-      position: { select: { title: true } },
+      position: { select: { name: true } },
     },
   });
   if (!employee) return null;
@@ -73,7 +73,7 @@ async function buildVariableMap(db: any, employeeId: string): Promise<Record<str
     firstName: employee.firstName ?? '',
     lastName: employee.lastName ?? '',
     email: employee.email ?? '',
-    position: employee.position?.title ?? '',
+    position: employee.position?.name ?? '',
     department: employee.department?.name ?? '',
     salary: employee.salary != null ? String(employee.salary) : '',
     startDate,
