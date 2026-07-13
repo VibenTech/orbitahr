@@ -14,7 +14,7 @@ const BENEFITS_READ_FIELD_MAP: Record<string, readonly string[]> = {
   tier: ['tier'],
   premium: ['premium'],
   coverage: ['coverage'],
-  enrolled: ['enrollments'],
+  enrolled: ['enrolledCount'],
 };
 
 const BENEFITS_WRITE_FIELD_MAP: Record<string, readonly string[]> = {
@@ -23,7 +23,7 @@ const BENEFITS_WRITE_FIELD_MAP: Record<string, readonly string[]> = {
   tier: ['tier'],
   premium: ['premium'],
   coverage: ['coverage'],
-  enrolled: ['enrollments'],
+  enrolled: ['enrolledCount'],
 };
 
 const BENEFITS_READ_ALWAYS_KEEP = ['id', 'workspaceId', 'createdAt', 'updatedAt', 'isActive'];

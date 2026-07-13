@@ -1,32 +1,26 @@
 import type { Request, Response } from 'express';
-import { payrollService } from '../services/payrollService';
+import { payrollService, type PayrollRunRow, type PayrollItemRow, type PayrollItemComponentRow } from '../services/payrollService';
 import { auditService } from '../services/auditService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
-import { disallowedWriteFields, expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+import { disallowedWriteFields, expandFieldRule, filterFields, getFieldRule, type FieldRule } from '../utils/fieldAccess';
 
 const PAYROLL_READ_FIELD_MAP: Record<string, readonly string[]> = {
   base_salary: ['grossTotal', 'grossPay'],
-  allowances: ['allowances'],
-  bonus: ['bonus'],
   deductions: ['deductionsTotal'],
   net_pay: ['netTotal', 'netPay'],
   bank_account: ['bankAccount'],
-  tax_id: ['taxId'],
   period: ['period'],
   status: ['status'],
 };
 
 const PAYROLL_WRITE_FIELD_MAP: Record<string, readonly string[]> = {
   base_salary: ['grossTotal', 'grossPay'],
-  allowances: ['allowances'],
-  bonus: ['bonus'],
   deductions: ['deductionsTotal'],
   net_pay: ['netTotal', 'netPay'],
   bank_account: ['bankAccount'],
-  tax_id: ['taxId'],
   period: ['period'],
   status: ['status'],
 };
@@ -40,7 +34,27 @@ const PAYROLL_WRITE_ALWAYS_ALLOW = [
   'period', 'type', 'runDate', 'status'
 ];
 
-function filterPayroll(data: any, rule: any): any {
+function isConcreteFieldVisible(field: string, rule: FieldRule): boolean {
+  if (rule.mode === 'all') return true;
+  if ((rule.mode as string) === 'none') return false;
+  if (rule.mode === 'include') {
+    return rule.list.includes(field);
+  }
+  // exclude
+  return !rule.list.includes(field);
+}
+
+function shouldKeepComponentAmount(componentType: string, rule: FieldRule): boolean {
+  if (!isConcreteFieldVisible('netPay', rule)) return false;
+  if (componentType === 'EARNING') {
+    return isConcreteFieldVisible('grossPay', rule);
+  }
+  return isConcreteFieldVisible('deductionsTotal', rule);
+}
+
+function filterPayroll(data: PayrollRunRow[], rule: FieldRule): any[];
+function filterPayroll(data: PayrollRunRow, rule: FieldRule): any;
+function filterPayroll(data: PayrollRunRow | PayrollRunRow[], rule: FieldRule): any {
   if (!data) return data;
   if (Array.isArray(data)) {
     return data.map((d) => filterPayrollOne(d, rule));
@@ -48,15 +62,20 @@ function filterPayroll(data: any, rule: any): any {
   return filterPayrollOne(data, rule);
 }
 
-function filterPayrollOne(run: any, rule: any): any {
+function filterPayrollOne(run: PayrollRunRow, rule: FieldRule): any {
   const filtered = filterFields(run, rule, PAYROLL_READ_ALWAYS_KEEP) as any;
   if (run.items && Array.isArray(run.items)) {
-    filtered.items = run.items.map((item: any) => {
+    filtered.items = run.items.map((item: PayrollItemRow) => {
       const filteredItem = filterFields(item, rule, PAYROLL_READ_ALWAYS_KEEP) as any;
       if (item.components && Array.isArray(item.components)) {
-        filteredItem.components = item.components.map((c: any) =>
-          filterFields(c, rule, [...PAYROLL_READ_ALWAYS_KEEP, 'componentId', 'amount', 'name', 'code', 'component'])
-        );
+        filteredItem.components = item.components.map((c: PayrollItemComponentRow) => {
+          const keepAmount = shouldKeepComponentAmount(c.componentType, rule);
+          const alwaysKeepKeys = [...PAYROLL_READ_ALWAYS_KEEP, 'componentId', 'componentName', 'componentCode', 'componentType'];
+          if (keepAmount) {
+            alwaysKeepKeys.push('amount');
+          }
+          return filterFields(c, rule, alwaysKeepKeys);
+        });
       }
       return filteredItem;
     });

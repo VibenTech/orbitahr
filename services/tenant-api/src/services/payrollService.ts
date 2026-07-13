@@ -71,6 +71,7 @@ export interface PayrollItemRow {
   deductionsTotal: number;
   /** Major currency units (e.g. dollars). */
   netPay: number;
+  bankAccount: string | null;
   components: PayrollItemComponentRow[];
 }
 
@@ -115,6 +116,7 @@ function toRow(r: RunWithItems): PayrollRunRow {
       grossPay: i.grossPay / 100,
       deductionsTotal: i.deductionsTotal / 100,
       netPay: i.netPay / 100,
+      bankAccount: i.bankAccount,
       components: i.components.map((c) => ({
         id: c.id,
         componentId: c.componentId,

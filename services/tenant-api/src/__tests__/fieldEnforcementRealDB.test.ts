@@ -15,6 +15,8 @@ describe('E2E Field Enforcement Integration Test', () => {
   let assignmentId: string;
   let departmentId: string;
   let payrollRunId: string;
+  let payrollItemId: string;
+  let componentId: string;
   let disciplinaryCaseId: string;
   let benefitPlanId: string;
 
@@ -111,6 +113,16 @@ describe('E2E Field Enforcement Integration Test', () => {
     });
     employeeId = emp.id;
 
+    // Create a payroll component
+    const comp = await db.payrollComponent.create({
+      data: {
+        code: 'BASIC_E2E_' + Date.now(),
+        name: 'Basic Salary E2E',
+        type: 'EARNING',
+      }
+    });
+    componentId = comp.id;
+
     // Create a payroll run
     const run = await db.payrollRun.create({
       data: {
@@ -126,6 +138,28 @@ describe('E2E Field Enforcement Integration Test', () => {
       }
     });
     payrollRunId = run.id;
+
+    // Create a payroll item
+    const item = await db.payrollItem.create({
+      data: {
+        payrollRunId,
+        employeeId,
+        grossPay: 100000,
+        deductionsTotal: 20000,
+        netPay: 80000,
+        bankAccount: '123-456-7890',
+      }
+    });
+    payrollItemId = item.id;
+
+    // Create a payroll item component amount
+    await db.payrollItemComponent.create({
+      data: {
+        payrollItemId,
+        componentId,
+        amount: 100000,
+      }
+    });
 
     // Create a disciplinary case
     const disc = await db.disciplinaryCase.create({
@@ -163,6 +197,13 @@ describe('E2E Field Enforcement Integration Test', () => {
     }
     if (benefitPlanId) {
       await db.benefitPlan.delete({ where: { id: benefitPlanId } }).catch(() => null);
+    }
+    if (payrollItemId) {
+      await db.payrollItemComponent.deleteMany({ where: { payrollItemId } }).catch(() => null);
+      await db.payrollItem.delete({ where: { id: payrollItemId } }).catch(() => null);
+    }
+    if (componentId) {
+      await db.payrollComponent.delete({ where: { id: componentId } }).catch(() => null);
     }
     if (payrollRunId) {
       await db.payrollRun.delete({ where: { id: payrollRunId } }).catch(() => null);
@@ -277,7 +318,7 @@ describe('E2E Field Enforcement Integration Test', () => {
   });
 
   // ─── Payroll Module Tests ───
-  it('restricts Payroll module list/detail responses to only include period, status, and always-visible fields', async () => {
+  it('restricts Payroll module list/detail responses and strips nested component amounts when base_salary/net_pay is restricted', async () => {
     const req = {
       db,
       user: {
@@ -289,7 +330,7 @@ describe('E2E Field Enforcement Integration Test', () => {
             module: 'payroll',
             action: 'view',
             scope: 'all',
-            fields: { mode: 'include', list: ['period', 'status'] } // restricted net_pay and base_salary
+            fields: { mode: 'include', list: ['period', 'status'] } // restricted net_pay, base_salary, deductions, bank_account
           }
         ]
       },
@@ -319,6 +360,71 @@ describe('E2E Field Enforcement Integration Test', () => {
     expect(payrollRun.status.toLowerCase()).toBe('draft');
     expect(payrollRun.netTotal).toBeUndefined();
     expect(payrollRun.grossTotal).toBeUndefined();
+    
+    // Check that nested item's bankAccount and grossPay/netPay are stripped
+    expect(payrollRun.items).toBeArray();
+    const item = payrollRun.items[0];
+    expect(item).toBeDefined();
+    expect(item.grossPay).toBeUndefined();
+    expect(item.netPay).toBeUndefined();
+    expect(item.bankAccount).toBeUndefined();
+    
+    // Check that component amount is stripped
+    expect(item.components).toBeArray();
+    const component = item.components[0];
+    expect(component).toBeDefined();
+    expect(component.amount).toBeUndefined();
+  });
+
+  it('keeps component amounts and bankAccount in Payroll when base_salary, net_pay, and bank_account are permitted', async () => {
+    const req = {
+      db,
+      user: {
+        userId,
+        workspaceId,
+        isSuperAdmin: false,
+        detailedPermissions: [
+          {
+            module: 'payroll',
+            action: 'view',
+            scope: 'all',
+            fields: { mode: 'include', list: ['period', 'status', 'base_salary', 'net_pay', 'bank_account'] }
+          }
+        ]
+      },
+      query: {}
+    } as unknown as Request;
+
+    let resJsonData: any = null;
+    const res = {
+      json: (body: any) => {
+        resJsonData = body;
+        return res;
+      },
+      status: (code: number) => {
+        return res;
+      }
+    } as unknown as Response;
+
+    await payrollController.list(req, res);
+
+    expect(resJsonData).not.toBeNull();
+    expect(resJsonData.success).toBe(true);
+    expect(resJsonData.data).toBeArray();
+
+    const payrollRun = resJsonData.data.find((p: any) => p.id === payrollRunId);
+    expect(payrollRun).toBeDefined();
+    expect(payrollRun.grossTotal).toBe(1000);
+    expect(payrollRun.netTotal).toBe(800);
+    
+    const item = payrollRun.items[0];
+    expect(item).toBeDefined();
+    expect(item.grossPay).toBe(1000);
+    expect(item.netPay).toBe(800);
+    expect(item.bankAccount).toBe('123-456-7890');
+    
+    // Amount should be visible!
+    expect(item.components[0].amount).toBe(1000);
   });
 
   it('blocks attempts to edit Payroll fields not permitted in write rule (returns 403)', async () => {
@@ -334,12 +440,12 @@ describe('E2E Field Enforcement Integration Test', () => {
             module: 'payroll',
             action: 'edit',
             scope: 'all',
-            fields: { mode: 'include', list: ['period', 'status'] } // net_pay and base_salary restricted from editing
+            fields: { mode: 'include', list: ['period', 'status'] }
           }
         ]
       },
       body: {
-        netTotal: 90000 // editing restricted field
+        netTotal: 90000
       }
     } as unknown as Request;
 
@@ -376,7 +482,7 @@ describe('E2E Field Enforcement Integration Test', () => {
             module: 'disciplinary',
             action: 'view',
             scope: 'all',
-            fields: { mode: 'include', list: ['case_id', 'status'] } // restricted type and severity
+            fields: { mode: 'include', list: ['case_id', 'status', 'employee'] }
           }
         ]
       },
@@ -403,8 +509,54 @@ describe('E2E Field Enforcement Integration Test', () => {
     expect(caseItem).toBeDefined();
     expect(caseItem.caseId).toBeDefined();
     expect(caseItem.status).toBe('ACTIVE');
+    expect(caseItem.employeeId).toBe(employeeId);
+    expect(caseItem.employee).toBeDefined();
+    expect(caseItem.employee.firstName).toBe('Alice');
     expect(caseItem.type).toBeUndefined();
     expect(caseItem.severity).toBeUndefined();
+  });
+
+  it('removes employee nested object from Disciplinary when employee is excluded', async () => {
+    const req = {
+      db,
+      user: {
+        userId,
+        workspaceId,
+        isSuperAdmin: false,
+        detailedPermissions: [
+          {
+            module: 'disciplinary',
+            action: 'view',
+            scope: 'all',
+            fields: { mode: 'include', list: ['case_id', 'status'] } // employee is excluded
+          }
+        ]
+      },
+      query: {}
+    } as unknown as Request;
+
+    let resJsonData: any = null;
+    const res = {
+      json: (body: any) => {
+        resJsonData = body;
+        return res;
+      },
+      status: (code: number) => {
+        return res;
+      }
+    } as unknown as Response;
+
+    await disciplinaryController.listActions(req, res);
+
+    expect(resJsonData).not.toBeNull();
+    expect(resJsonData).toBeArray();
+
+    const caseItem = resJsonData.find((c: any) => c.id === disciplinaryCaseId);
+    expect(caseItem).toBeDefined();
+    expect(caseItem.caseId).toBeDefined();
+    expect(caseItem.status).toBe('ACTIVE');
+    expect(caseItem.employeeId).toBe(employeeId); // kept as structural id
+    expect(caseItem.employee).toBeUndefined(); // employee display object stripped!
   });
 
   it('blocks attempts to edit Disciplinary fields not permitted in write rule (returns 403)', async () => {
@@ -420,7 +572,7 @@ describe('E2E Field Enforcement Integration Test', () => {
             module: 'disciplinary',
             action: 'edit',
             scope: 'all',
-            fields: { mode: 'include', list: ['case_id', 'status'] } // severity is restricted from editing
+            fields: { mode: 'include', list: ['case_id', 'status'] }
           }
         ]
       },
@@ -462,7 +614,7 @@ describe('E2E Field Enforcement Integration Test', () => {
             module: 'benefits',
             action: 'view',
             scope: 'all',
-            fields: { mode: 'include', list: ['plan_name', 'provider'] } // restricted premium and coverage
+            fields: { mode: 'include', list: ['plan_name', 'provider'] }
           }
         ]
       },
@@ -507,7 +659,7 @@ describe('E2E Field Enforcement Integration Test', () => {
             module: 'benefits',
             action: 'edit',
             scope: 'all',
-            fields: { mode: 'include', list: ['plan_name', 'provider'] } // premium is restricted from editing
+            fields: { mode: 'include', list: ['plan_name', 'provider'] }
           }
         ]
       },

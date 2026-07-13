@@ -3,8 +3,6 @@ import { NotificationService } from './notificationService';
 
 const notificationService = new NotificationService();
 
-function xdb(prisma: PrismaClient): any { return prisma; }
-
 const EMPLOYEE_SELECT = { id: true, firstName: true, lastName: true, email: true };
 
 export const disciplinaryService = {
@@ -20,9 +18,20 @@ export const disciplinaryService = {
     },
     db: PrismaClient,
   ) {
+    const emp = await db.employee.findUnique({
+      where: { id: data.userId },
+      select: { workspaceId: true }
+    });
+    if (!emp) {
+      const err = new Error('Employee not found');
+      (err as any).statusCode = 400;
+      throw err;
+    }
+    const workspaceId = emp.workspaceId;
+
     const year = new Date().getFullYear();
     const prefix = `DISC-${year}-`;
-    const last = await xdb(db).disciplinaryCase.findFirst({
+    const last = await db.disciplinaryCase.findFirst({
       where: { caseId: { startsWith: prefix } },
       orderBy: { caseId: 'desc' },
       select: { caseId: true },
@@ -30,13 +39,7 @@ export const disciplinaryService = {
     const seq = last ? parseInt(last.caseId.slice(prefix.length), 10) + 1 : 1;
     const caseId = `${prefix}${String(seq).padStart(3, '0')}`;
 
-    const emp = await db.employee.findUnique({
-      where: { id: data.userId },
-      select: { workspaceId: true }
-    });
-    const workspaceId = emp?.workspaceId || '';
-
-    const action = await xdb(db).disciplinaryCase.create({
+    const action = await db.disciplinaryCase.create({
       data: {
         workspaceId,
         caseId,
@@ -70,7 +73,7 @@ export const disciplinaryService = {
     if (filters.status) where.status = filters.status;
     if (filters.type) where.type = filters.type;
 
-    const actions = await xdb(db).disciplinaryCase.findMany({
+    const actions = await db.disciplinaryCase.findMany({
       where,
       orderBy: { createdAt: 'desc' },
       include: {
@@ -82,7 +85,7 @@ export const disciplinaryService = {
   },
 
   async getById(id: string, db: PrismaClient) {
-    const action = await xdb(db).disciplinaryCase.findFirst({
+    const action = await db.disciplinaryCase.findFirst({
       where: { id, deletedAt: null },
       include: {
         employee: { select: EMPLOYEE_SELECT },
@@ -106,7 +109,7 @@ export const disciplinaryService = {
       updateData.resolvedAt = new Date(data.resolvedAt);
     }
 
-    const action = await xdb(db).disciplinaryCase.update({
+    const action = await db.disciplinaryCase.update({
       where: { id },
       data: updateData,
       include: {
@@ -118,7 +121,7 @@ export const disciplinaryService = {
   },
 
   async delete(id: string, db: PrismaClient) {
-    await xdb(db).disciplinaryCase.update({
+    await db.disciplinaryCase.update({
       where: { id },
       data: { deletedAt: new Date() }
     });

@@ -12,6 +12,7 @@ import {
   useSwitchWorkspace,
 } from "@/lib/stores/auth-store";
 import { NAV_GROUPS, ALL_NAV_ITEMS, NAV_ITEM_MAP } from "@/config/nav-config";
+import { usePermissions } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -95,13 +96,42 @@ export function Sidebar() {
     return pathname.startsWith(href);
   };
 
+  const getModuleForNavItem = React.useCallback((id: string) => {
+    if (id === "assets") return "asset";
+    if (id === "employees") return "employee";
+    if (id === "expenses") return "expense";
+    if (id === "documents") return "document";
+    if (id === "jobs") return "job";
+    return id;
+  }, []);
+
+  const checks = React.useMemo(
+    () =>
+      ALL_NAV_ITEMS.map((item) => ({
+        module: getModuleForNavItem(item.id),
+        action: "view" as const,
+      })),
+    [getModuleForNavItem],
+  );
+  const permissionsMap = usePermissions(checks);
+
   const favoriteItems = favorites
     .map((id) => NAV_ITEM_MAP[id])
-    .filter(Boolean);
+    .filter(Boolean)
+    .filter((item) => permissionsMap[`${getModuleForNavItem(item.id)}:view`]?.allowed);
+
   const recentItems = recent
     .map((id) => NAV_ITEM_MAP[id])
     .filter(Boolean)
-    .filter((i) => !favorites.includes(i.id));
+    .filter((i) => !favorites.includes(i.id))
+    .filter((item) => permissionsMap[`${getModuleForNavItem(item.id)}:view`]?.allowed);
+
+  const filteredNavGroups = React.useMemo(() => {
+    return NAV_GROUPS.map((group) => ({
+      ...group,
+      items: group.items.filter((item) => permissionsMap[`${getModuleForNavItem(item.id)}:view`]?.allowed),
+    })).filter((group) => group.items.length > 0);
+  }, [permissionsMap, getModuleForNavItem]);
 
   const content = (
     <div className="flex h-full flex-col">
@@ -251,7 +281,7 @@ export function Sidebar() {
             </SidebarSection>
           )}
 
-          {NAV_GROUPS.map((group) => (
+          {filteredNavGroups.map((group) => (
             <SidebarSection key={group.label} label={group.label} collapsed={sidebarCollapsed}>
               {group.items.map((item) => (
                 <SidebarLink
