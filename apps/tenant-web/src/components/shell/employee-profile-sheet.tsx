@@ -42,6 +42,7 @@ import { toast } from "sonner";
 import { openEditSheet, openActionById } from "@/lib/orbita/action-registry";
 import { useEmployees, useSalaryRevisions } from "@/hooks/use-entities";
 import { useBaseCurrency } from "@/hooks/use-base-currency";
+import { usePermission } from "@/hooks/use-permission";
 import { formatCurrency } from "@/lib/format-currency";
 import { employeesApi } from "@/lib/api/employees";
 import type { SalaryRevision } from "@/types";
@@ -121,6 +122,11 @@ export function EmployeeProfileSheet() {
   const { open, profile, close } = useProfileStore();
   const [passwordDialogOpen, setPasswordDialogOpen] = React.useState(false);
   const baseCurrency = useBaseCurrency();
+  // Field-level read gating (Phase 7, Task 2): the backend already strips
+  // fields this user can't read, but we must HIDE the row rather than render a
+  // label next to a dash. visibleFields holds the catalog field ids allowed.
+  const { visibleFields: employeeFields } = usePermission("employee", "view");
+  const canSee = React.useCallback((field: string) => employeeFields.includes(field), [employeeFields]);
   // Direct reports — computed from the already-fetched employee list rather
   // than a bespoke endpoint; also feeds the "Manager & Team" card.
   const { items: allEmployees } = useEmployees();
@@ -223,16 +229,16 @@ export function EmployeeProfileSheet() {
 
               <TabsContent value="overview" className="mt-0 overflow-y-auto scrollbar-thin p-6">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <InfoRow icon={Mail} label="Email" value={profile.email} />
-                  <InfoRow icon={Phone} label="Phone" value={profile.phone ?? "—"} />
-                  <InfoRow icon={MapPin} label="Location" value={profile.location ?? "—"} />
-                  <InfoRow icon={Building2} label="Department" value={profile.department} />
-                  <InfoRow icon={Briefcase} label="Role" value={profile.role} />
-                  <InfoRow icon={UserCircle} label="Reports to" value={profile.manager ?? "—"} />
-                  <InfoRow icon={Calendar} label="Start date" value={formatDate(profile.startDate)} />
+                  {canSee("email") && <InfoRow icon={Mail} label="Email" value={profile.email} />}
+                  {canSee("phone") && <InfoRow icon={Phone} label="Phone" value={profile.phone ?? "—"} />}
+                  {canSee("location") && <InfoRow icon={MapPin} label="Location" value={profile.location ?? "—"} />}
+                  {canSee("department") && <InfoRow icon={Building2} label="Department" value={profile.department} />}
+                  {canSee("role") && <InfoRow icon={Briefcase} label="Role" value={profile.role} />}
+                  {canSee("manager") && <InfoRow icon={UserCircle} label="Reports to" value={profile.manager ?? "—"} />}
+                  {canSee("start_date") && <InfoRow icon={Calendar} label="Start date" value={formatDate(profile.startDate)} />}
                   <InfoRow icon={Clock} label="Tenure" value={tenure} />
-                  {profile.birthday && <InfoRow icon={Cake} label="Birthday" value={profile.birthday} />}
-                  <InfoRow icon={DollarSign} label="Annual salary" value={annualSalary ?? "—"} />
+                  {canSee("birthday") && profile.birthday && <InfoRow icon={Cake} label="Birthday" value={profile.birthday} />}
+                  {canSee("salary") && <InfoRow icon={DollarSign} label="Annual salary" value={annualSalary ?? "—"} />}
                 </div>
 
                 {profile.bio && (
@@ -277,12 +283,14 @@ export function EmployeeProfileSheet() {
                       <TimelineItem date={formatDate(profile.startDate)} title={`Joined as ${profile.role}`} org={profile.department} current />
                     </CardContent>
                   </Card>
-                  <Card>
-                    <CardHeader><CardTitle className="text-sm">Compensation</CardTitle></CardHeader>
-                    <CardContent className="space-y-2 pt-0">
-                      <CompensationCard profile={profile} annualSalary={annualSalary} />
-                    </CardContent>
-                  </Card>
+                  {canSee("salary") && (
+                    <Card>
+                      <CardHeader><CardTitle className="text-sm">Compensation</CardTitle></CardHeader>
+                      <CardContent className="space-y-2 pt-0">
+                        <CompensationCard profile={profile} annualSalary={annualSalary} />
+                      </CardContent>
+                    </Card>
+                  )}
                   <Card>
                     <CardHeader><CardTitle className="text-sm">Manager & Team</CardTitle></CardHeader>
                     <CardContent className="space-y-3 pt-0">

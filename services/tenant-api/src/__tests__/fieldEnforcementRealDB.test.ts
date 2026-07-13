@@ -4,6 +4,9 @@ import employeeController from '../controllers/employeeController';
 import payrollController from '../controllers/payrollController';
 import * as disciplinaryController from '../controllers/disciplinaryController';
 import benefitController from '../controllers/benefitController';
+import * as assetController from '../controllers/assetController';
+import { FIELD_POLICY_REGISTRY } from '../utils/fieldPolicyMaps';
+import { expandFieldRule, filterFields, type FieldRule } from '../utils/fieldAccess';
 import type { Request, Response } from 'express';
 
 describe('E2E Field Enforcement Integration Test', () => {
@@ -19,6 +22,8 @@ describe('E2E Field Enforcement Integration Test', () => {
   let componentId: string;
   let disciplinaryCaseId: string;
   let benefitPlanId: string;
+  let assetCategoryId: string;
+  let assetId: string;
 
   beforeAll(async () => {
     db = new PrismaClient({
@@ -188,10 +193,39 @@ describe('E2E Field Enforcement Integration Test', () => {
       }
     });
     benefitPlanId = plan.id;
+
+    // Create an asset category + asset (real column names — the asset service's
+    // list/get read path has a pre-existing bug, so asset read enforcement is
+    // exercised at the enforcement-logic level, asset write through the controller).
+    const cat = await (db as any).assetCategory.create({
+      data: { name: 'Laptops E2E', code: 'LAP_E2E_' + Date.now() },
+    });
+    assetCategoryId = cat.id;
+    const asset = await (db as any).asset.create({
+      data: {
+        workspaceId,
+        tag: 'AST-E2E-' + Date.now(),
+        name: 'MacBook Pro E2E',
+        categoryId: assetCategoryId,
+        serial: 'SN-E2E-123',
+        value: 250000,
+        purchaseCost: 300000,
+        vendor: 'Apple',
+        condition: 'GOOD',
+        location: 'HQ',
+      },
+    });
+    assetId = asset.id;
   });
 
   afterAll(async () => {
     // Delete in reverse order of foreign keys
+    if (assetId) {
+      await (db as any).asset.delete({ where: { id: assetId } }).catch(() => null);
+    }
+    if (assetCategoryId) {
+      await (db as any).assetCategory.delete({ where: { id: assetCategoryId } }).catch(() => null);
+    }
     if (disciplinaryCaseId) {
       await db.disciplinaryCase.delete({ where: { id: disciplinaryCaseId } }).catch(() => null);
     }
@@ -736,5 +770,103 @@ describe('E2E Field Enforcement Integration Test', () => {
     expect(statusCalledWith).toBe(403);
     expect(resJsonData.success).toBe(false);
     expect(resJsonData.message).toContain('Not permitted to edit: premium');
+  });
+
+  // ─── Asset Module Tests ───
+  it('strips restricted Asset display fields (value, purchase_cost, vendor, serial) via the asset read field policy', () => {
+    // The asset list/get service has a pre-existing bug (bad relation include),
+    // so asset read enforcement is verified at the enforcement-logic level using
+    // the same read field map the controller applies.
+    const assetRow = {
+      id: assetId,
+      name: 'MacBook Pro E2E',
+      serial: 'SN-E2E-123',
+      value: 250000,
+      purchaseCost: 300000,
+      vendor: 'Apple',
+      categoryId: assetCategoryId,
+      tag: 'AST-E2E',
+      status: 'AVAILABLE',
+    };
+
+    const restricted = expandFieldRule(
+      { mode: 'include', list: ['name'] } as FieldRule,
+      FIELD_POLICY_REGISTRY.asset.read,
+    );
+    const filtered = filterFields(assetRow, restricted, ['id', 'tag', 'status']) as any;
+    expect(filtered.name).toBe('MacBook Pro E2E');
+    expect(filtered.value).toBeUndefined();
+    expect(filtered.purchaseCost).toBeUndefined();
+    expect(filtered.vendor).toBeUndefined();
+    expect(filtered.serial).toBeUndefined();
+    // structural keys survive
+    expect(filtered.id).toBe(assetId);
+    expect(filtered.status).toBe('AVAILABLE');
+
+    const permitted = expandFieldRule(
+      { mode: 'include', list: ['name', 'value', 'purchase_cost', 'vendor'] } as FieldRule,
+      FIELD_POLICY_REGISTRY.asset.read,
+    );
+    const full = filterFields(assetRow, permitted, ['id', 'tag', 'status']) as any;
+    expect(full.value).toBe(250000);
+    expect(full.purchaseCost).toBe(300000);
+    expect(full.vendor).toBe('Apple');
+  });
+
+  it('blocks creating an Asset with fields not permitted in write rule (returns 403)', async () => {
+    const req = {
+      db,
+      user: {
+        userId,
+        workspaceId,
+        isSuperAdmin: false,
+        detailedPermissions: [
+          { module: 'asset', action: 'create', scope: 'all', fields: { mode: 'include', list: ['name'] } },
+        ],
+      },
+      body: { name: 'New Laptop', value: 999999 },
+    } as unknown as Request;
+
+    let statusCalledWith = 200;
+    let resJsonData: any = null;
+    const res = {
+      json: (body: any) => { resJsonData = body; return res; },
+      status: (code: number) => { statusCalledWith = code; return res; },
+    } as unknown as Response;
+
+    await assetController.createAsset(req, res);
+
+    expect(statusCalledWith).toBe(403);
+    expect(resJsonData.success).toBe(false);
+    expect(resJsonData.message).toContain('Not permitted to edit: value');
+  });
+
+  it('blocks editing Asset fields not permitted in write rule (returns 403)', async () => {
+    const req = {
+      db,
+      params: { id: assetId },
+      user: {
+        userId,
+        workspaceId,
+        isSuperAdmin: false,
+        detailedPermissions: [
+          { module: 'asset', action: 'edit', scope: 'all', fields: { mode: 'include', list: ['name'] } },
+        ],
+      },
+      body: { vendor: 'Dell' },
+    } as unknown as Request;
+
+    let statusCalledWith = 200;
+    let resJsonData: any = null;
+    const res = {
+      json: (body: any) => { resJsonData = body; return res; },
+      status: (code: number) => { statusCalledWith = code; return res; },
+    } as unknown as Response;
+
+    await assetController.updateAsset(req, res);
+
+    expect(statusCalledWith).toBe(403);
+    expect(resJsonData.success).toBe(false);
+    expect(resJsonData.message).toContain('Not permitted to edit: vendor');
   });
 });
