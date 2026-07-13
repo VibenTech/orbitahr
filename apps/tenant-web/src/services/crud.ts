@@ -14,7 +14,7 @@ import { apiRequest } from "@/lib/api/client";
 import type { BaseEntity } from "@/types";
 import type {
   Employee, LeaveRequest, Expense, Asset, Job, Announcement,
-  PayrollRun, Document, DocumentFolder, DocumentTemplate, Project, Interview, Overtime, BenefitPlan,
+  PayrollRun, Document, DocumentFolder, DocumentTemplate, Project, Interview, InterviewPanel, InterviewTemplate, Overtime, BenefitPlan,
   WellnessProgram, CompliancePolicy, PerformanceReview, BiometricDevice,
   Schedule, ShiftTemplate, Roster, DisciplinaryCase, Notification, AuditLog, SuccessionPlan,
   WorkforceScenario, Recognition, LeaveEncashment, Channel,

@@ -283,12 +283,13 @@ export function EmployeesModule() {
         }
       />
 
-      {/* The server caps a single page at 500 rows. Say so rather than quietly
-          dropping everyone past the cap off the end of the alphabet. */}
+      {/* The directory loads every page, so this only fires for workspaces past
+          the 10,000-employee safety ceiling — but when it does, say so rather
+          than quietly dropping the tail of the alphabet. */}
       {truncated && (
         <div className="mt-4 flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-[13px] text-foreground">
           <Info className="h-4 w-4 shrink-0 text-warning" />
-          Showing the first {employees.length} of {total} employees. Use search or the department filter to narrow the list.
+          Showing {employees.length.toLocaleString()} of {total.toLocaleString()} employees. Use search or the department filter to narrow the list.
         </div>
       )}
 

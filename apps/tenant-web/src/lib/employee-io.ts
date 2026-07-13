@@ -38,7 +38,7 @@ export const IMPORT_FIELDS: ImportField[] = [
   { key: "phone", label: "Phone", type: "text", aliases: ["phone", "mobile", "phone number", "contact"], example: "+1 415 555 0100" },
   { key: "department", label: "Department", type: "text", aliases: ["department", "dept", "team"], example: "Engineering" },
   { key: "employmentType", label: "Employment type", type: "enum", enumValues: ["FULL_TIME", "PART_TIME", "CONTRACT", "INTERN"], aliases: ["employment type", "type", "contract type"], example: "FULL_TIME" },
-  { key: "status", label: "Status", type: "enum", enumValues: ["ACTIVE", "ON_LEAVE", "NOTICE", "OFFBOARDING", "TERMINATED"], aliases: ["status", "employee status"], example: "ACTIVE" },
+  { key: "status", label: "Status", type: "enum", enumValues: ["ONBOARDING", "ACTIVE", "ON_LEAVE", "NOTICE", "OFFBOARDING", "TERMINATED"], aliases: ["status", "employee status"], example: "ACTIVE" },
   { key: "location", label: "Location", type: "text", aliases: ["location", "office", "city", "site"], example: "San Francisco" },
   { key: "address", label: "Address", type: "text", aliases: ["address", "home address"], example: "742 Evergreen Terrace" },
   { key: "salary", label: "Annual salary", type: "number", aliases: ["salary", "annual salary", "compensation", "ctc", "pay"], example: "95000" },

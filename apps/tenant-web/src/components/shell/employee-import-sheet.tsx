@@ -62,6 +62,9 @@ export function openEmployeeImport() {
 
 const STEPS = ["Upload", "Map columns", "Preview", "Result"];
 
+/** Must match the server-side cap in employeeController.import. */
+const MAX_IMPORT_ROWS = 2000;
+
 export function EmployeeImportSheet() {
   const { open, close } = useImportStore();
   const [step, setStep] = React.useState(0);
@@ -103,6 +106,16 @@ export function EmployeeImportSheet() {
         setParsed(null);
         return;
       }
+      // The API rejects anything over MAX_IMPORT_ROWS. Say so now, rather than
+      // letting the user map columns and review a preview for a file that was
+      // always going to be refused at submit.
+      if (result.rows.length > MAX_IMPORT_ROWS) {
+        setParseError(
+          `That file has ${result.rows.length.toLocaleString()} rows — the limit is ${MAX_IMPORT_ROWS.toLocaleString()} per import. Split it into smaller files and import them one at a time.`,
+        );
+        setParsed(null);
+        return;
+      }
       setParsed(result);
       setMapping(autoMap(result.headers));
       setStep(1);
@@ -128,6 +141,8 @@ export function EmployeeImportSheet() {
 
   const validCount = mappedRows.filter((r) => r.valid).length;
   const invalidCount = mappedRows.length - validCount;
+  /** Rows that will actually be sent, given the "skip invalid rows" toggle. */
+  const sendCount = skipInvalid ? validCount : mappedRows.length;
 
   const requiredUnmapped = IMPORT_FIELDS.filter(
     (f) => f.required && (!mapping[f.key] || mapping[f.key] === SKIP),
@@ -264,10 +279,20 @@ export function EmployeeImportSheet() {
                 </Button>
               )}
               {step === 2 && (
-                <Button onClick={handleImport} disabled={importing || (skipInvalid ? validCount === 0 : mappedRows.length === 0)} className="gap-1.5">
-                  {importing && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current" />}
-                  Import {skipInvalid ? validCount : mappedRows.length} row{(skipInvalid ? validCount : mappedRows.length) === 1 ? "" : "s"}
-                </Button>
+                <div className="flex items-center gap-3">
+                  {/* The API imports rows sequentially and returns one report at
+                      the end, so there is no true per-row progress to show —
+                      set the expectation instead of implying a stalled button. */}
+                  {importing && sendCount > 50 && (
+                    <span className="text-[12px] text-muted-foreground">
+                      Importing {sendCount.toLocaleString()} rows — this can take a minute…
+                    </span>
+                  )}
+                  <Button onClick={handleImport} disabled={importing || sendCount === 0} className="gap-1.5">
+                    {importing && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current" />}
+                    {importing ? "Importing…" : `Import ${sendCount} row${sendCount === 1 ? "" : "s"}`}
+                  </Button>
+                </div>
               )}
             </>
           )}

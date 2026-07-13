@@ -639,6 +639,25 @@ export type Interview = BaseEntity & {
   notes?: string;
 };
 
+export type InterviewPanel = BaseEntity & {
+  name: string;
+  stage: string;
+  members: string[];
+  rubric?: string;
+  tone: "primary" | "info" | "success" | "warning" | "destructive";
+  scheduledCount?: number;
+};
+
+export type InterviewTemplate = BaseEntity & {
+  name: string;
+  type: string;
+  stages: number;
+  criteria: string[];
+  tone: "primary" | "info" | "success" | "warning" | "destructive";
+  usesCount?: number;
+  lastUsedAt?: string;
+};
+
 export type Offer = BaseEntity & {
   applicationId: string;
   jobId: string;

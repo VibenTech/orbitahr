@@ -43,8 +43,12 @@ const EMPLOYEE_READ_ALWAYS_KEEP = [
 const EMPLOYEE_WRITE_ALWAYS_ALLOW = [
   'positionId', 'employmentType', 'workingHours', 'endDate', 'avatarUrl', 'bio',
   'linkedinUrl', 'githubUrl', 'websiteUrl', 'biometricId', 'createLogin',
-  'roleId', 'password',
+  'roleId', 'password', 'expectedUpdatedAt',
 ];
+
+/** Thrown by employeeService.update() when the caller's `expectedUpdatedAt`
+ *  is older than the stored row — a concurrent edit, which is a 409. */
+const CONFLICT_MESSAGE = 'This employee was changed by someone else — reload and try again';
 
 /**
  * Assigns a role to the employee's linked login as part of a create/update
@@ -166,7 +170,9 @@ function toEmployeeInput(body: Record<string, any>): CreateEmployeeInput {
     country: body.country,
     address: body.address,
     bio: body.bio,
-    managerId: body.managerId ?? body.manager,
+    // `manager` on an EmployeeRow is a display name, not an id — never treat it
+    // as one. Only an explicit managerId assigns a manager.
+    managerId: body.managerId,
     startDate: body.startDate ?? body.hireDate,
     dateOfBirth: body.dateOfBirth ?? body.birthday,
     endDate: body.endDate,
@@ -315,7 +321,8 @@ export class EmployeeController {
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to update employee';
-      res.status(message === 'Employee not found' ? 404 : 400).json(errorResponse(message));
+      const status = message === 'Employee not found' ? 404 : message === CONFLICT_MESSAGE ? 409 : 400;
+      res.status(status).json(errorResponse(message));
     }
   }
 

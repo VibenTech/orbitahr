@@ -75,6 +75,9 @@ enum EmploymentType {
 }
 
 enum EmployeeStatus {
+  /// Hired, but still working through onboarding — the tenant-web
+  /// Employees page has always had an "Onboarding" tab/KPI for this.
+  ONBOARDING
   ACTIVE
   ON_LEAVE
   NOTICE
@@ -421,6 +424,13 @@ enum InterviewStatus {
   NO_SHOW
 }
 
+enum InterviewRecommendation {
+  STRONG_HIRE
+  HIRE
+  NO_HIRE
+  STRONG_NO_HIRE
+}
+
 enum OneOnOneStatus {
   SCHEDULED
   COMPLETED
@@ -650,6 +660,8 @@ model Workspace {
   wellnessPrograms              WellnessProgram[]
   jobs                          Job[]
   interviews                    Interview[]
+  interviewPanels               InterviewPanel[]
+  interviewTemplates            InterviewTemplate[]
   jobApplications                JobApplication[]
   jobTemplates                   JobTemplate[]
   oneOnOnes                     OneOnOneMeeting[]
@@ -2343,7 +2355,7 @@ model Job {
 }
 
 model Interview {
-  id              String          @id @default(cuid())
+  id              String                   @id @default(cuid())
   workspaceId     String
   jobId           String?
   applicationId   String?
@@ -2352,15 +2364,20 @@ model Interview {
   role            String
   type            InterviewType
   scheduledDate   DateTime
-  durationMinutes Int             @default(60)
-  status          InterviewStatus @default(SCHEDULED)
+  durationMinutes Int                      @default(60)
+  status          InterviewStatus          @default(SCHEDULED)
   /// 1–5 overall rating.
   rating          Int?
   notes           String?
+  location        String?
+  meetingUrl      String?
+  feedback        String?
+  recommendation  InterviewRecommendation?
+  interviewerId   String?
   /// Free-text interviewer names — panel picking is by name, not employee record.
-  interviewerNames String[]       @default([])
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  interviewerNames String[]                @default([])
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
   deletedAt       DateTime?
 
   workspace   Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
@@ -2371,6 +2388,43 @@ model Interview {
   @@index([workspaceId, scheduledDate])
   @@index([jobId])
   @@index([status])
+}
+
+model InterviewPanel {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  name           String
+  stage          String
+  members        String[]  @default([])
+  rubric         String?
+  tone           String    @default("primary")
+  scheduledCount Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+}
+
+model InterviewTemplate {
+  id          String        @id @default(cuid())
+  workspaceId String
+  name        String
+  type        InterviewType
+  stages      Int           @default(1)
+  criteria    Json          @default("[]")
+  tone        String        @default("primary")
+  usesCount   Int           @default(0)
+  lastUsedAt  DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
 }
 
 enum ApplicationStage {

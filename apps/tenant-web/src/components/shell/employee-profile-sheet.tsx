@@ -38,12 +38,12 @@ import {
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { openEditSheet, openActionById } from "@/lib/orbita/action-registry";
-import { useEmployees, useSalaryRevisions, useEmployeeDocuments, useAuditLogs } from "@/hooks/use-entities";
+import { useEmployees, useSalaryRevisions, useEmployeeDocuments, useAuditLogs, usePerformance } from "@/hooks/use-entities";
 import { useBaseCurrency } from "@/hooks/use-base-currency";
 import { usePermission, useCan } from "@/hooks/use-permission";
 import { formatCurrency } from "@/lib/format-currency";
 import { employeesApi } from "@/lib/api/employees";
-import type { SalaryRevision, EmployeeDocument, AuditLog } from "@/types";
+import type { SalaryRevision, EmployeeDocument, AuditLog, PerformanceReview } from "@/types";
 
 export type EmployeeProfile = {
   id: string;
@@ -335,11 +335,7 @@ export function EmployeeProfileSheet() {
               </TabsContent>
 
               <TabsContent value="performance" className="mt-0 overflow-y-auto scrollbar-thin p-6">
-                <EmptyState
-                  icon={TrendingUp}
-                  title="No performance data yet"
-                  description="Performance reviews and goals for this employee will appear here once the performance module is wired up."
-                />
+                <PerformanceTab employeeId={profile.id} open={open} />
               </TabsContent>
 
               <TabsContent value="documents" className="mt-0 overflow-y-auto scrollbar-thin p-6">
@@ -523,6 +519,52 @@ function DocumentsTab({ employeeId, open }: { employeeId: string; open: boolean 
           </div>
           {d.isVerified && <Badge variant="success" size="sm">Verified</Badge>}
         </a>
+      ))}
+    </div>
+  );
+}
+
+/** Real performance reviews for this employee (GET /api/performance-reviews?employeeId=…). */
+function PerformanceTab({ employeeId, open }: { employeeId: string; open: boolean }) {
+  const { items, isLoading } = usePerformance({ employeeId });
+  const reviews = items as PerformanceReview[];
+
+  if (!open) return null;
+  if (isLoading) return <TabSpinner />;
+  if (reviews.length === 0) {
+    return (
+      <EmptyState
+        icon={TrendingUp}
+        title="No performance reviews yet"
+        description="Reviews raised for this employee in a performance cycle will appear here."
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      {reviews.map((r) => (
+        <div key={r.id} className="rounded-lg border border-border bg-card p-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-foreground">{r.cycleName}</p>
+              <p className="truncate text-[11px] text-muted-foreground">
+                {r.type?.replace(/_/g, " ").toLowerCase()}
+                {r.reviewerName ? ` · reviewed by ${r.reviewerName}` : ""}
+                {r.dueDate ? ` · due ${formatDate(r.dueDate)}` : ""}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {r.score != null && (
+                <span className="tabular-nums text-sm font-semibold text-foreground">{r.score}</span>
+              )}
+              <Badge variant="secondary" size="sm">
+                {String(r.status).replace(/_/g, " ").toLowerCase()}
+              </Badge>
+            </div>
+          </div>
+          {r.comments && <p className="mt-2 text-[12px] text-muted-foreground">{r.comments}</p>}
+        </div>
       ))}
     </div>
   );

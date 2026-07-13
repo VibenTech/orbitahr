@@ -211,7 +211,15 @@ export function EntityRowActions({
     setLoading(true);
     try {
       await performDuplicate(entity, id);
-      toast.success(`${name} duplicated`);
+      // An employee copy carries a placeholder email and no login — saying just
+      // "duplicated" would leave the user thinking the record is ready to use.
+      if (entity === "employees") {
+        toast.success(`${name} duplicated`, {
+          description: "The copy has a placeholder email — edit it to set a real address before they can sign in.",
+        });
+      } else {
+        toast.success(`${name} duplicated`);
+      }
     } catch {
       toast.error("Failed to duplicate");
     } finally {

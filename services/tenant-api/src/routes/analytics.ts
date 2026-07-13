@@ -1,18 +1,12 @@
 import { Router } from 'express';
-import type { RequestHandler } from 'express';
-import { requireFeature } from '@orbitahr/shared-middleware';
-import { AnalyticsController } from '../controllers/analyticsController';
+import { analyticsController } from '../controllers/analyticsController';
 import { authenticateToken, requirePermission } from '../middleware/auth';
 
 const router = Router();
-const ctrl = new AnalyticsController();
 
 router.use(authenticateToken);
-router.use(requireFeature('analytics') as unknown as RequestHandler);
-router.use(requirePermission('analytics:view') as unknown as RequestHandler);
 
-router.get('/summary', ctrl.summary.bind(ctrl));
-router.get('/workforce', ctrl.workforceUtilization.bind(ctrl));
-router.get('/export', ctrl.exportReport.bind(ctrl));
+router.get('/summary', requirePermission('analytics:view'), analyticsController.summary);
+router.get('/export', requirePermission('analytics:export'), analyticsController.exportReport);
 
 export default router;

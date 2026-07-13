@@ -209,16 +209,19 @@ export function useEmployeeDocuments(filters?: Record<string, unknown>, options?
 }
 
 /**
- * Employee directory listing that keeps the server's pagination metadata, so
- * the Employees page can tell the user when the list it's showing is not the
- * whole workspace. Keyed under ["employees", …] so every useCrud("employees")
- * mutation invalidates it too.
+ * Full employee directory — follows the server's pagination so the table gets
+ * every row (its search/sort/paging are client-side and would otherwise operate
+ * on a truncated set). `truncated` is only true past the 10,000-employee safety
+ * ceiling, in which case the page says so rather than lying by omission.
+ *
+ * Keyed under ["employees", …] so every useCrud("employees") mutation
+ * invalidates it too.
  */
 export function useEmployeeDirectory() {
   const workspaceId = useActiveWorkspaceId();
   const query = useQuery({
     queryKey: ["employees", workspaceId, "directory"],
-    queryFn: () => employeesApi.listPage(),
+    queryFn: () => employeesApi.listAll(),
   });
   return {
     items: query.data?.rows ?? [],

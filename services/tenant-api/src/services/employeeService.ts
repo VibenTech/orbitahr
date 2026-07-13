@@ -50,6 +50,7 @@ type EmployeeWithRelations = Prisma.EmployeeGetPayload<{ include: typeof EMPLOYE
 
 /** DB enum → UI token (matches the tenant-web STATUS_TONE/STATUS_LABEL keys). */
 const STATUS_TO_ROW: Record<EmployeeStatus, string> = {
+  ONBOARDING: 'onboarding',
   ACTIVE: 'active',
   ON_LEAVE: 'on-leave',
   NOTICE: 'notice',
@@ -57,6 +58,7 @@ const STATUS_TO_ROW: Record<EmployeeStatus, string> = {
   TERMINATED: 'terminated',
 };
 const ROW_TO_STATUS: Record<string, EmployeeStatus> = {
+  onboarding: 'ONBOARDING',
   active: 'ACTIVE',
   'on-leave': 'ON_LEAVE',
   on_leave: 'ON_LEAVE',
@@ -65,10 +67,14 @@ const ROW_TO_STATUS: Record<string, EmployeeStatus> = {
   terminated: 'TERMINATED',
 };
 
+const EMPLOYEE_STATUSES: EmployeeStatus[] = [
+  'ONBOARDING', 'ACTIVE', 'ON_LEAVE', 'NOTICE', 'OFFBOARDING', 'TERMINATED',
+];
+
 function normalizeStatus(input: unknown): EmployeeStatus {
   if (typeof input !== 'string' || !input.trim()) return 'ACTIVE';
   const upper = input.trim().toUpperCase().replace(/-/g, '_');
-  if (['ACTIVE', 'ON_LEAVE', 'NOTICE', 'OFFBOARDING', 'TERMINATED'].includes(upper)) {
+  if ((EMPLOYEE_STATUSES as string[]).includes(upper)) {
     return upper as EmployeeStatus;
   }
   return ROW_TO_STATUS[input.trim().toLowerCase()] ?? 'ACTIVE';
@@ -477,7 +483,12 @@ export class EmployeeService {
     return null;
   }
 
-  /** Resolves a manager id to a real, in-workspace employee — returns null (silently) when invalid. */
+  /**
+   * Resolves a manager id to a real, in-workspace employee.
+   * An absent id means "no manager" (null). An id that doesn't resolve is an
+   * error, not a silent no-op — quietly dropping it left the caller believing
+   * they had assigned a manager when they hadn't.
+   */
   private async resolveManager(
     workspaceId: string,
     managerId: string | undefined,
@@ -488,7 +499,8 @@ export class EmployeeService {
       where: { id: managerId, workspaceId, deletedAt: null },
       select: { id: true },
     });
-    return manager?.id ?? null;
+    if (!manager) throw new Error('Manager not found');
+    return manager.id;
   }
 
   private async nextEmployeeNumber(workspaceId: string, db: PrismaClient): Promise<string> {
@@ -498,6 +510,57 @@ export class EmployeeService {
 
   private hashPassword(password: string): Promise<string> {
     return bcrypt.hash(password, 12);
+  }
+
+  /**
+   * Keeps the employee's open EmployeeCompensation row in step with the annual
+   * salary on the Employee record.
+   *
+   * Payroll reads EmployeeCompensation, never Employee.salary — so without this,
+   * a salary edit made through the employee form would be visible in the HR UI
+   * while payroll quietly kept paying the old figure.
+   *
+   * The existing row's payFrequency is preserved (an employee paid biweekly
+   * stays biweekly); only a brand-new row defaults to MONTHLY.
+   */
+  private async syncOpenCompensation(
+    tx: Prisma.TransactionClient,
+    employeeId: string,
+    workspaceId: string,
+    annualSalaryCents: number,
+    currencyId: string | null,
+    effectiveFrom: Date,
+    reason: string,
+  ): Promise<void> {
+    const open = await tx.employeeCompensation.findFirst({
+      where: { employeeId, workspaceId, effectiveTo: null },
+      select: { id: true, payFrequency: true },
+      orderBy: { effectiveFrom: 'desc' },
+    });
+
+    const frequency = open?.payFrequency ?? DEFAULT_PAY_FREQUENCY;
+    const periods = PAY_PERIODS_PER_YEAR[frequency] ?? 12;
+    const baseSalary = Math.round(annualSalaryCents / periods);
+
+    if (open) {
+      await tx.employeeCompensation.update({
+        where: { id: open.id },
+        data: { baseSalary, currencyId },
+      });
+      return;
+    }
+
+    await tx.employeeCompensation.create({
+      data: {
+        workspaceId,
+        employeeId,
+        baseSalary,
+        payFrequency: DEFAULT_PAY_FREQUENCY,
+        currencyId,
+        effectiveFrom,
+        reason,
+      },
+    });
   }
 
   /**
@@ -664,17 +727,9 @@ export class EmployeeService {
         include: EMPLOYEE_INCLUDE,
       });
 
-      await tx.employeeCompensation.create({
-        data: {
-          workspaceId,
-          employeeId: created.id,
-          baseSalary: Math.round(salaryCents / PAY_PERIODS_PER_YEAR[DEFAULT_PAY_FREQUENCY]!),
-          payFrequency: DEFAULT_PAY_FREQUENCY,
-          currencyId,
-          effectiveFrom: startDate,
-          reason: 'Initial compensation on hire',
-        },
-      });
+      await this.syncOpenCompensation(
+        tx, created.id, workspaceId, salaryCents, currencyId, startDate, 'Initial compensation on hire',
+      );
 
       // Re-read so the returned row carries the compensation we just wrote
       // (EMPLOYEE_INCLUDE resolves salary from it, not from the legacy column).
@@ -692,9 +747,20 @@ export class EmployeeService {
   ): Promise<EmployeeRow> {
     const existing = await db.employee.findFirst({
       where: { id, workspaceId },
-      select: { id: true, deletedAt: true, email: true, userId: true },
+      select: { id: true, deletedAt: true, email: true, userId: true, updatedAt: true },
     });
     if (!existing) throw new Error('Employee not found');
+
+    // Optimistic concurrency: a client that read the record and sends back the
+    // updatedAt it saw gets a conflict instead of silently clobbering an edit
+    // someone else made in between. Clients that omit it keep the old
+    // last-write-wins behaviour.
+    if (typeof patch.expectedUpdatedAt === 'string') {
+      const seen = new Date(patch.expectedUpdatedAt).getTime();
+      if (!Number.isNaN(seen) && seen < existing.updatedAt.getTime()) {
+        throw new Error('This employee was changed by someone else — reload and try again');
+      }
+    }
 
     if ('phone' in patch && !String(patch.phone ?? '').trim()) throw new Error('Phone is required');
     if ('location' in patch && !String(patch.location ?? '').trim()) throw new Error('Location is required');
@@ -747,11 +813,13 @@ export class EmployeeService {
     }
     if (typeof patch.dateOfBirth === 'string') data.dateOfBirth = patch.dateOfBirth ? parseDate(patch.dateOfBirth, 'Date of birth') : null;
     else if (typeof patch.birthday === 'string') data.dateOfBirth = patch.birthday ? parseDate(patch.birthday, 'Birthday') : null;
+    let newSalaryCents: number | null = null;
     if (patch.salary !== undefined) {
       const salary = Number(patch.salary);
       if (patch.salary === null || Number.isNaN(salary)) throw new Error('Salary is required');
       if (salary < 0) throw new Error('Salary cannot be negative');
-      data.salary = Math.round(salary * 100);
+      newSalaryCents = Math.round(salary * 100);
+      data.salary = newSalaryCents;
     }
     if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null; // restore
     if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date(); // archive alias
@@ -769,12 +837,13 @@ export class EmployeeService {
       const positionId = await this.resolvePosition(patch.positionId as string | undefined, db);
       data.position = positionId ? { connect: { id: positionId } } : { disconnect: true };
     }
+    let newCurrencyId: string | null | undefined;
     if (patch.currencyId !== undefined || patch.currency !== undefined) {
-      const currencyId = await this.resolveCurrency(
+      newCurrencyId = await this.resolveCurrency(
         { currencyId: patch.currencyId as string | undefined, currency: patch.currency as string | undefined },
         db,
       );
-      data.currency = currencyId ? { connect: { id: currencyId } } : { disconnect: true };
+      data.currency = newCurrencyId ? { connect: { id: newCurrencyId } } : { disconnect: true };
     }
     if (patch.managerId !== undefined) {
       if (patch.managerId === id) throw new Error('An employee cannot be their own manager');
@@ -782,13 +851,29 @@ export class EmployeeService {
       data.manager = managerId ? { connect: { id: managerId } } : { disconnect: true };
     }
 
-    // The linked User row is the actual login identity — leaving it behind
-    // means the employee keeps signing in (and receiving password resets and
-    // notifications) at their old address while HR sees the new one.
     const employee = await db.$transaction(async (tx) => {
       const updated = await tx.employee.update({ where: { id }, data, include: EMPLOYEE_INCLUDE });
+
+      // The linked User row is the actual login identity — leaving it behind
+      // means the employee keeps signing in (and receiving password resets and
+      // notifications) at their old address while HR sees the new one.
       if (emailChanged && existing.userId) {
         await tx.user.update({ where: { id: existing.userId }, data: { email: newEmail! } });
+      }
+
+      // A salary (or currency) edit must reach payroll, which reads
+      // EmployeeCompensation and never Employee.salary.
+      if (newSalaryCents !== null || newCurrencyId !== undefined) {
+        const salaryCents = newSalaryCents ?? updated.salary;
+        const currencyId = newCurrencyId !== undefined ? newCurrencyId : updated.currencyId;
+        await this.syncOpenCompensation(
+          tx, id, workspaceId, salaryCents, currencyId, updated.startDate, 'Salary updated',
+        );
+      }
+
+      if (newSalaryCents !== null || newCurrencyId !== undefined) {
+        // Re-read so the returned row reflects the compensation we just synced.
+        return tx.employee.findUniqueOrThrow({ where: { id }, include: EMPLOYEE_INCLUDE });
       }
       return updated;
     });
@@ -816,32 +901,45 @@ export class EmployeeService {
     const [local, domain] = src.email.split('@');
     const suffix = String(Date.now()).slice(-6);
     const copyEmail = domain ? `${local}+copy${suffix}@${domain}` : `copy${suffix}.${src.email}`;
+    const employeeNumber = await this.nextEmployeeNumber(workspaceId, db);
+    const startDate = new Date();
 
-    const copy = await db.employee.create({
-      data: {
-        workspaceId,
-        employeeNumber: await this.nextEmployeeNumber(workspaceId, db),
-        firstName: src.firstName,
-        lastName: `${src.lastName} (copy)`,
-        email: copyEmail,
-        phone: src.phone,
-        departmentId: src.departmentId,
-        positionId: src.positionId,
-        jobTitle: src.jobTitle,
-        employmentType: src.employmentType,
-        jobType: src.jobType,
-        status: 'ACTIVE',
-        workingHours: src.workingHours,
-        location: src.location,
-        city: src.city,
-        country: src.country,
-        managerId: src.managerId,
-        startDate: new Date(),
-        salary: src.salary,
-        currencyId: src.currencyId,
-      },
-      include: EMPLOYEE_INCLUDE,
+    const copy = await db.$transaction(async (tx) => {
+      const created = await tx.employee.create({
+        data: {
+          workspaceId,
+          employeeNumber,
+          firstName: src.firstName,
+          lastName: `${src.lastName} (copy)`,
+          email: copyEmail,
+          phone: src.phone,
+          departmentId: src.departmentId,
+          positionId: src.positionId,
+          jobTitle: src.jobTitle,
+          employmentType: src.employmentType,
+          jobType: src.jobType,
+          status: 'ACTIVE',
+          workingHours: src.workingHours,
+          location: src.location,
+          city: src.city,
+          country: src.country,
+          managerId: src.managerId,
+          startDate,
+          salary: src.salary,
+          currencyId: src.currencyId,
+        },
+        include: EMPLOYEE_INCLUDE,
+      });
+
+      // Same contract as create(): payroll reads EmployeeCompensation, so a copy
+      // without one would be a salaried employee payroll cannot see.
+      await this.syncOpenCompensation(
+        tx, created.id, workspaceId, src.salary, src.currencyId, startDate, 'Duplicated from existing employee',
+      );
+
+      return tx.employee.findUniqueOrThrow({ where: { id: created.id }, include: EMPLOYEE_INCLUDE });
     });
+
     return toEmployeeRow(copy);
   }
 

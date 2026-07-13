@@ -1,15 +1,17 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar } from "@/components/ui/avatar";
+import { FilterPopover } from "@/components/shared/filter-popover";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   BarChart3,
   Plus,
@@ -19,10 +21,11 @@ import {
   TrendingDown,
   Clock,
   DollarSign,
-  ChevronDown,
   ArrowUpRight,
   ArrowDownRight,
   Building2,
+  Briefcase,
+  Loader2,
 } from "lucide-react";
 import {
   Area,
@@ -30,7 +33,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   ComposedChart,
   Legend,
   Line,
@@ -41,93 +43,16 @@ import {
   YAxis,
 } from "recharts";
 import { cn } from "@/lib/utils";
-import { openActionById, quickExport } from "@/lib/orbita/action-registry";
-import { RowActions, RowActionPresets } from "@/components/shared/row-actions";
+import { openActionById } from "@/lib/orbita/action-registry";
+import { RowActions } from "@/components/shared/row-actions";
+import { exportRowsToCsv } from "@/lib/csv-export";
 import { toast } from "sonner";
+import { analyticsApi, type AnalyticsFilters, type AnalyticsSummary } from "@/lib/api/analytics";
+import { useDepartments } from "@/hooks/use-entities";
 
 /* ----------------------------------------------------------------------------
- * Dummy data
+ * Helpers
  * -------------------------------------------------------------------------- */
-
-const HEADCOUNT_TREND = [
-  { m: "Oct", total: 218 },
-  { m: "Nov", total: 224 },
-  { m: "Dec", total: 231 },
-  { m: "Jan", total: 238 },
-  { m: "Feb", total: 243 },
-  { m: "Mar", total: 248 },
-];
-
-const HIRES_EXITS = [
-  { m: "Oct", hires: 6, exits: 2 },
-  { m: "Nov", hires: 8, exits: 2 },
-  { m: "Dec", hires: 9, exits: 3 },
-  { m: "Jan", hires: 10, exits: 3 },
-  { m: "Feb", hires: 7, exits: 2 },
-  { m: "Mar", hires: 8, exits: 3 },
-];
-
-const ATTRITION_TREND = [
-  { m: "Oct", rate: 7.4 },
-  { m: "Nov", rate: 7.1 },
-  { m: "Dec", rate: 6.8 },
-  { m: "Jan", rate: 6.6 },
-  { m: "Feb", rate: 6.4 },
-  { m: "Mar", rate: 6.2 },
-];
-
-const COST_BREAKDOWN = [
-  { m: "Oct", agency: 2200, referrals: 900, internal: 1400, tools: 480 },
-  { m: "Nov", agency: 2600, referrals: 1100, internal: 1200, tools: 520 },
-  { m: "Dec", agency: 1800, referrals: 700, internal: 1500, tools: 460 },
-  { m: "Jan", agency: 3200, referrals: 1300, internal: 1700, tools: 540 },
-  { m: "Feb", agency: 2400, referrals: 1000, internal: 1300, tools: 500 },
-  { m: "Mar", agency: 2800, referrals: 1200, internal: 1500, tools: 520 },
-];
-
-type DeptAnalytics = {
-  id: string;
-  dept: string;
-  headcount: number;
-  growth: number; // % change
-  attrition: number; // %
-  avgTenure: number; // years
-  diversity: number; // %
-  openRoles: number;
-  budget: number; // USD
-  spent: number; // USD
-};
-
-const DEPARTMENTS: DeptAnalytics[] = [
-  { id: "d1", dept: "Engineering", headcount: 66, growth: 12, attrition: 5.1, avgTenure: 2.6, diversity: 41, openRoles: 5, budget: 9_800_000, spent: 7_240_000 },
-  { id: "d2", dept: "Sales", headcount: 25, growth: 8, attrition: 9.4, avgTenure: 1.8, diversity: 48, openRoles: 3, budget: 2_400_000, spent: 1_980_000 },
-  { id: "d3", dept: "Design", headcount: 12, growth: 4, attrition: 4.2, avgTenure: 3.1, diversity: 55, openRoles: 1, budget: 1_350_000, spent: 1_120_000 },
-  { id: "d4", dept: "Operations", headcount: 22, growth: 6, attrition: 7.2, avgTenure: 2.2, diversity: 44, openRoles: 2, budget: 1_780_000, spent: 1_510_000 },
-  { id: "d5", dept: "People", headcount: 8, growth: 0, attrition: 3.8, avgTenure: 3.4, diversity: 62, openRoles: 0, budget: 980_000, spent: 820_000 },
-  { id: "d6", dept: "Finance", headcount: 15, growth: 3, attrition: 6.5, avgTenure: 2.9, diversity: 47, openRoles: 1, budget: 1_650_000, spent: 1_410_000 },
-  { id: "d7", dept: "Marketing", headcount: 18, growth: 11, attrition: 8.1, avgTenure: 2.0, diversity: 53, openRoles: 2, budget: 1_520_000, spent: 1_280_000 },
-  { id: "d8", dept: "Customer Success", headcount: 32, growth: 9, attrition: 11.2, avgTenure: 1.6, diversity: 50, openRoles: 4, budget: 2_240_000, spent: 1_870_000 },
-  { id: "d9", dept: "Legal", headcount: 6, growth: 2, attrition: 4.8, avgTenure: 3.8, diversity: 49, openRoles: 0, budget: 1_180_000, spent: 1_060_000 },
-  { id: "d10", dept: "IT", headcount: 14, growth: 5, attrition: 6.0, avgTenure: 2.7, diversity: 38, openRoles: 1, budget: 1_420_000, spent: 1_180_000 },
-  { id: "d11", dept: "Product", headcount: 20, growth: 14, attrition: 4.4, avgTenure: 2.4, diversity: 46, openRoles: 2, budget: 2_120_000, spent: 1_680_000 },
-  { id: "d12", dept: "Data & Analytics", headcount: 10, growth: 7, attrition: 5.5, avgTenure: 2.5, diversity: 42, openRoles: 1, budget: 1_580_000, spent: 1_290_000 },
-];
-
-const TOP_MOVERS = [
-  { label: "Engineering headcount", value: "+8", delta: 12.1, up: true },
-  { label: "Customer Success attrition", value: "11.2%", delta: 1.8, up: false },
-  { label: "Avg tenure — Design", value: "3.1y", delta: 0.3, up: true },
-  { label: "Diversity — People", value: "62%", delta: 4.0, up: true },
-  { label: "Cost per hire — Sales", value: "$5,210", delta: -2.4, up: false },
-  { label: "Open roles — Engineering", value: "5", delta: -1, up: false },
-];
-
-const FILTER_CHIPS = [
-  { label: "Date range", value: "Last 6 months" },
-  { label: "Department", value: "All" },
-  { label: "Employment type", value: "All" },
-  { label: "Compare to", value: "Previous period" },
-];
 
 const tooltipStyle = {
   background: "var(--popover)",
@@ -137,145 +62,28 @@ const tooltipStyle = {
   boxShadow: "var(--shadow-lg)",
 };
 
-const currency = (n: number) =>
-  n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+function formatCurrency(n: number, code: string): string {
+  try {
+    return n.toLocaleString("en-US", { style: "currency", currency: code, maximumFractionDigits: 0 });
+  } catch {
+    return `$${n.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+  }
+}
 
-/* ----------------------------------------------------------------------------
- * Columns
- * -------------------------------------------------------------------------- */
+type DeptRow = AnalyticsSummary["departments"][number];
 
-const columns: Column<DeptAnalytics>[] = [
-  {
-    key: "dept",
-    header: "Department",
-    sortValue: (r) => r.dept,
-    cell: (r) => (
-      <div className="flex items-center gap-2.5">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/15">
-          <Building2 className="h-4 w-4" />
-        </div>
-        <span className="font-medium text-foreground">{r.dept}</span>
-      </div>
-    ),
-  },
-  {
-    key: "headcount",
-    header: "Headcount",
-    align: "right",
-    sortValue: (r) => r.headcount,
-    cell: (r) => <span className="tabular-nums font-medium">{r.headcount}</span>,
-  },
-  {
-    key: "growth",
-    header: "Growth",
-    align: "right",
-    sortValue: (r) => r.growth,
-    cell: (r) => (
-      <span
-        className={cn(
-          "inline-flex items-center gap-0.5 tabular-nums text-[13px] font-medium",
-          r.growth >= 0 ? "text-success" : "text-destructive",
-        )}
-      >
-        {r.growth >= 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
-        {Math.abs(r.growth)}%
-      </span>
-    ),
-  },
-  {
-    key: "attrition",
-    header: "Attrition",
-    align: "right",
-    sortValue: (r) => r.attrition,
-    cell: (r) => (
-      <span
-        className={cn(
-          "tabular-nums font-medium",
-          r.attrition >= 9 ? "text-destructive" : r.attrition >= 7 ? "text-[oklch(0.42_0.08_75)] dark:text-warning" : "text-foreground",
-        )}
-      >
-        {r.attrition.toFixed(1)}%
-      </span>
-    ),
-  },
-  {
-    key: "avgTenure",
-    header: "Avg Tenure",
-    align: "right",
-    sortValue: (r) => r.avgTenure,
-    cell: (r) => <span className="tabular-nums">{r.avgTenure.toFixed(1)}y</span>,
-  },
-  {
-    key: "diversity",
-    header: "Diversity",
-    align: "right",
-    sortValue: (r) => r.diversity,
-    cell: (r) => (
-      <div className="flex items-center justify-end gap-2">
-        <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
-          <div
-            className="h-full rounded-full bg-info"
-            style={{ width: `${r.diversity}%` }}
-          />
-        </div>
-        <span className="tabular-nums text-[13px]">{r.diversity}%</span>
-      </div>
-    ),
-  },
-  {
-    key: "openRoles",
-    header: "Open Roles",
-    align: "right",
-    sortValue: (r) => r.openRoles,
-    cell: (r) =>
-      r.openRoles > 0 ? (
-        <Badge variant="warning" size="sm">{r.openRoles} open</Badge>
-      ) : (
-        <span className="text-muted-foreground">—</span>
-      ),
-  },
-  {
-    key: "budget",
-    header: "Budget",
-    align: "right",
-    sortValue: (r) => r.budget,
-    cell: (r) => <span className="tabular-nums">{currency(r.budget)}</span>,
-  },
-  {
-    key: "spent",
-    header: "Spent (YTD)",
-    align: "right",
-    sortValue: (r) => r.spent,
-    cell: (r) => {
-      const pct = Math.round((r.spent / r.budget) * 100);
-      return (
-        <div className="flex flex-col items-end gap-1">
-          <span className="tabular-nums text-[13px] font-medium">{currency(r.spent)}</span>
-          <div className="h-1 w-20 overflow-hidden rounded-full bg-muted">
-            <div
-              className={cn(
-                "h-full rounded-full",
-                pct >= 90 ? "bg-destructive" : pct >= 75 ? "bg-warning" : "bg-success",
-              )}
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-        </div>
-      );
-    },
-  },
-  {
-    key: "actions",
-    header: "",
-    width: "60px",
-    align: "center",
-    hideable: false,
-    cell: (r) => (
-      <div className="flex items-center justify-end">
-        <RowActions items={RowActionPresets.generic(r.dept)} />
-      </div>
-    ),
-  },
+const RANGE_OPTIONS = [
+  { label: "Last 3 months", value: "3" },
+  { label: "Last 6 months", value: "6" },
+  { label: "Last 12 months", value: "12" },
+  { label: "Last 24 months", value: "24" },
+];
+
+const EMPLOYMENT_TYPE_OPTIONS = [
+  { label: "Full-time", value: "full-time" },
+  { label: "Part-time", value: "part-time" },
+  { label: "Contract", value: "contract" },
+  { label: "Intern", value: "intern" },
 ];
 
 /* ----------------------------------------------------------------------------
@@ -283,6 +91,178 @@ const columns: Column<DeptAnalytics>[] = [
  * -------------------------------------------------------------------------- */
 
 export function AnalyticsModule() {
+  const [months, setMonths] = React.useState("6");
+  const [departmentSel, setDepartmentSel] = React.useState<string[]>([]);
+  const [employmentTypeSel, setEmploymentTypeSel] = React.useState<string[]>([]);
+  const [exporting, setExporting] = React.useState(false);
+
+  const { items: departments } = useDepartments();
+
+  const filters: AnalyticsFilters = {
+    months: parseInt(months, 10),
+    departmentId: departmentSel[0],
+    employmentType: employmentTypeSel[0],
+  };
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["analytics", "summary", filters],
+    queryFn: async () => {
+      const res = await analyticsApi.getSummary(filters);
+      if (!res.success || !res.data) throw new Error(res.message || "Failed to load analytics");
+      return res.data;
+    },
+    staleTime: 30_000,
+  });
+
+  const currencyCode = data?.compensation.currencyCode ?? "USD";
+  const currency = React.useCallback((n: number) => formatCurrency(n, currencyCode), [currencyCode]);
+
+  const departmentOptions = React.useMemo(
+    () => departments.map((d) => ({ label: d.name, value: d.id })),
+    [departments],
+  );
+
+  const resetFilters = () => {
+    setMonths("6");
+    setDepartmentSel([]);
+    setEmploymentTypeSel([]);
+  };
+
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      await analyticsApi.downloadExport(filters);
+      toast.success("Analytics exported — check your downloads");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Export failed");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const exportDepartments = (rows: DeptRow[]) => {
+    exportRowsToCsv(
+      "department-analytics",
+      [
+        { header: "Department", value: (r: DeptRow) => r.name },
+        { header: "Headcount", value: (r: DeptRow) => r.headcount },
+        { header: "Growth %", value: (r: DeptRow) => r.growthPct },
+        { header: "Attrition %", value: (r: DeptRow) => r.attritionPct },
+        { header: "Avg Tenure (y)", value: (r: DeptRow) => r.avgTenureYears },
+        { header: "Open Roles", value: (r: DeptRow) => r.openRoles },
+        { header: "Avg Compensation", value: (r: DeptRow) => r.avgCompensation },
+        { header: "Payroll Cost (period)", value: (r: DeptRow) => r.payrollCostPeriod },
+      ],
+      rows,
+    );
+    toast.success(`Exported ${rows.length} department${rows.length === 1 ? "" : "s"}`);
+  };
+
+  const columns: Column<DeptRow>[] = [
+    {
+      key: "name",
+      header: "Department",
+      sortValue: (r) => r.name,
+      cell: (r) => (
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/15">
+            <Building2 className="h-4 w-4" />
+          </div>
+          <span className="font-medium text-foreground">{r.name}</span>
+        </div>
+      ),
+    },
+    {
+      key: "headcount",
+      header: "Headcount",
+      align: "right",
+      sortValue: (r) => r.headcount,
+      cell: (r) => <span className="tabular-nums font-medium">{r.headcount}</span>,
+    },
+    {
+      key: "growthPct",
+      header: "Growth",
+      align: "right",
+      sortValue: (r) => r.growthPct,
+      cell: (r) => (
+        <span
+          className={cn(
+            "inline-flex items-center gap-0.5 tabular-nums text-[13px] font-medium",
+            r.growthPct >= 0 ? "text-success" : "text-destructive",
+          )}
+        >
+          {r.growthPct >= 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
+          {Math.abs(r.growthPct)}%
+        </span>
+      ),
+    },
+    {
+      key: "attritionPct",
+      header: "Attrition",
+      align: "right",
+      sortValue: (r) => r.attritionPct,
+      cell: (r) => (
+        <span
+          className={cn(
+            "tabular-nums font-medium",
+            r.attritionPct >= 9 ? "text-destructive" : r.attritionPct >= 7 ? "text-[oklch(0.42_0.08_75)] dark:text-warning" : "text-foreground",
+          )}
+        >
+          {r.attritionPct.toFixed(1)}%
+        </span>
+      ),
+    },
+    {
+      key: "avgTenureYears",
+      header: "Avg Tenure",
+      align: "right",
+      sortValue: (r) => r.avgTenureYears,
+      cell: (r) => <span className="tabular-nums">{r.avgTenureYears.toFixed(1)}y</span>,
+    },
+    {
+      key: "openRoles",
+      header: "Open Roles",
+      align: "right",
+      sortValue: (r) => r.openRoles,
+      cell: (r) =>
+        r.openRoles > 0 ? (
+          <Badge variant="warning" size="sm">{r.openRoles} open</Badge>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
+    },
+    {
+      key: "avgCompensation",
+      header: "Avg Compensation",
+      align: "right",
+      sortValue: (r) => r.avgCompensation,
+      cell: (r) => <span className="tabular-nums">{currency(r.avgCompensation)}</span>,
+    },
+    {
+      key: "payrollCostPeriod",
+      header: "Payroll Cost (period)",
+      align: "right",
+      sortValue: (r) => r.payrollCostPeriod,
+      cell: (r) => <span className="tabular-nums text-[13px] font-medium">{currency(r.payrollCostPeriod)}</span>,
+    },
+    {
+      key: "actions",
+      header: "",
+      width: "60px",
+      align: "center",
+      hideable: false,
+      cell: (r) => (
+        <div className="flex items-center justify-end">
+          <RowActions
+            items={[
+              { label: "Export CSV", icon: Download, onClick: () => exportDepartments([r]) },
+            ]}
+          />
+        </div>
+      ),
+    },
+  ];
+
   return (
     <ModuleScaffold>
       <PageHeader
@@ -295,90 +275,149 @@ export function AnalyticsModule() {
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-report")}>
               <Plus className="h-4 w-4" /> New report
             </Button>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("analytics")}>
-              <Download className="h-4 w-4" /> Export
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExport} disabled={exporting}>
+              {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export
             </Button>
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => toast.success("Schedule report — opened")}>
+            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-report")}>
               <CalendarClock className="h-4 w-4" /> Schedule
             </Button>
           </>
         }
       />
 
+      {/* Filter bar */}
+      <div className="mt-6 flex flex-wrap items-center gap-2">
+        <Select value={months} onValueChange={setMonths}>
+          <SelectTrigger size="sm" className="w-[160px]">
+            <SelectValue placeholder="Date range" />
+          </SelectTrigger>
+          <SelectContent>
+            {RANGE_OPTIONS.map((o) => (
+              <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <FilterPopover label="Department" options={departmentOptions} selected={departmentSel} onChange={setDepartmentSel} multi={false} />
+        <FilterPopover label="Employment type" options={EMPLOYMENT_TYPE_OPTIONS} selected={employmentTypeSel} onChange={setEmploymentTypeSel} multi={false} />
+        {(departmentSel.length > 0 || employmentTypeSel.length > 0 || months !== "6") && (
+          <Button variant="ghost" size="sm" className="text-[13px] text-muted-foreground" onClick={resetFilters}>
+            Reset
+          </Button>
+        )}
+      </div>
+
+      <Tabs defaultValue="overview" className="mt-6">
+        <TabsList>
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="departments">Departments</TabsTrigger>
+          <TabsTrigger value="recruiting">Recruiting</TabsTrigger>
+          <TabsTrigger value="compensation">Compensation</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="overview" className="mt-6 space-y-6">
+          <OverviewTab data={data} isLoading={isLoading} />
+        </TabsContent>
+
+        <TabsContent value="departments" className="mt-6">
+          <Card>
+            <CardHeader className="flex-row items-center justify-between">
+              <div>
+                <CardTitle>Department Analytics</CardTitle>
+                <CardDescription>Headcount, attrition, tenure, open roles & compensation by department</CardDescription>
+              </div>
+              <Badge variant="secondary">{data?.departments.length ?? 0} departments</Badge>
+            </CardHeader>
+            <CardContent>
+              <DataTable<DeptRow>
+                columns={columns}
+                data={data?.departments ?? []}
+                getRowId={(r) => r.id}
+                searchKeys={["name"]}
+                searchPlaceholder="Search departments..."
+                pageSize={8}
+                defaultSort={{ key: "headcount", dir: "desc" }}
+                exportable
+                onExport={() => exportDepartments(data?.departments ?? [])}
+                bulkActions={[
+                  { label: "Export", icon: Download, onClick: exportDepartments },
+                ]}
+                stickyFirstColumn
+              />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="recruiting" className="mt-6 space-y-6">
+          <RecruitingTab data={data} isLoading={isLoading} />
+        </TabsContent>
+
+        <TabsContent value="compensation" className="mt-6 space-y-6">
+          <CompensationTab data={data} isLoading={isLoading} currency={currency} />
+        </TabsContent>
+      </Tabs>
+    </ModuleScaffold>
+  );
+}
+
+/* ----------------------------------------------------------------------------
+ * Overview tab
+ * -------------------------------------------------------------------------- */
+
+function OverviewTab({ data, isLoading }: { data: AnalyticsSummary | undefined; isLoading: boolean }) {
+  const currencyCode = data?.compensation.currencyCode ?? "USD";
+  return (
+    <>
       {/* KPI row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Headcount"
-          value="248"
-          change={3.4}
+          value={isLoading ? "—" : data?.kpis.headcount.value ?? 0}
+          change={data?.kpis.headcount.changePct ?? undefined}
           changeLabel="vs last month"
           icon={Users}
           tone="primary"
-          trend={[218, 224, 231, 238, 243, 248]}
+          trend={data?.kpis.headcount.trend}
         />
         <StatCard
           label="Attrition"
-          value="6.2%"
-          change={-2.4}
+          value={isLoading ? "—" : `${data?.kpis.attritionRate.value ?? 0}%`}
+          change={data?.kpis.attritionRate.changePct ?? undefined}
           changeLabel="vs last month"
           icon={TrendingDown}
           tone="success"
-          trend={[7.4, 7.1, 6.8, 6.6, 6.4, 6.2]}
+          trend={data?.kpis.attritionRate.trend}
         />
         <StatCard
           label="Avg Tenure"
-          value="2.4y"
-          change={1.2}
-          changeLabel="vs last quarter"
+          value={isLoading ? "—" : `${data?.kpis.avgTenureYears.value ?? 0}y`}
+          change={data?.kpis.avgTenureYears.changePct ?? undefined}
+          changeLabel="vs last month"
           icon={Clock}
           tone="info"
-          trend={[2.1, 2.2, 2.2, 2.3, 2.3, 2.4]}
+          trend={data?.kpis.avgTenureYears.trend}
         />
         <StatCard
-          label="Cost per Hire"
-          value="$4,820"
-          change={-1.8}
-          changeLabel="vs last month"
+          label="Payroll Cost"
+          value={isLoading ? "—" : formatCurrency(data?.kpis.payrollCost.value ?? 0, currencyCode)}
+          change={data?.kpis.payrollCost.changePct ?? undefined}
+          changeLabel="vs last run"
           icon={DollarSign}
           tone="warning"
-          trend={[5_240, 5_180, 5_060, 4_980, 4_910, 4_820]}
+          trend={data?.kpis.payrollCost.trend}
         />
       </div>
 
-      {/* Filter chips */}
-      <div className="mt-6 flex flex-wrap items-center gap-2">
-        {FILTER_CHIPS.map((chip) => (
-          <button
-            key={chip.label}
-            type="button"
-            onClick={() => toast.success(`Filtering by ${chip.label}`)}
-            className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-[13px] shadow-premium transition-colors hover:border-primary/30 hover:bg-primary/5"
-          >
-            <span className="text-muted-foreground">{chip.label}</span>
-            <span className="font-medium text-foreground">{chip.value}</span>
-            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-          </button>
-        ))}
-        <Button variant="ghost" size="sm" className="text-[13px] text-muted-foreground" onClick={() => toast.success("Filters reset")}>
-          Reset
-        </Button>
-      </div>
-
-      {/* Charts grid — fixed heights, min-w-0 to prevent overflow */}
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Headcount area chart */}
+      {/* Charts grid */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card className="min-w-0">
-          <CardHeader className="flex-row items-start justify-between">
-            <div className="min-w-0">
-              <CardTitle>Headcount Trend</CardTitle>
-              <CardDescription>Total active employees over the last 6 months</CardDescription>
-            </div>
-            <Badge variant="success" dot>+30 in 6mo</Badge>
+          <CardHeader>
+            <CardTitle>Headcount Trend</CardTitle>
+            <CardDescription>Total employed over the selected period</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-[280px] w-full overflow-hidden">
+            <div className="h-[260px] w-full overflow-hidden">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={HEADCOUNT_TREND} margin={{ left: -16, right: 8, top: 8, bottom: 0 }}>
+                <AreaChart data={data?.headcountTrend ?? []} margin={{ left: -16, right: 8, top: 8, bottom: 0 }}>
                   <defs>
                     <linearGradient id="hcArea" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="oklch(0.55 0.18 255)" stopOpacity={0.32} />
@@ -386,8 +425,8 @@ export function AnalyticsModule() {
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                  <XAxis dataKey="m" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                  <YAxis domain={[200, 260]} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                  <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                  <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
                   <Tooltip contentStyle={tooltipStyle} />
                   <Area type="monotone" dataKey="total" stroke="oklch(0.55 0.18 255)" strokeWidth={2.5} fill="url(#hcArea)" dot={{ r: 3, fill: "oklch(0.55 0.18 255)" }} activeDot={{ r: 5 }} />
                 </AreaChart>
@@ -396,7 +435,6 @@ export function AnalyticsModule() {
           </CardContent>
         </Card>
 
-        {/* Hires vs exits */}
         <Card className="min-w-0">
           <CardHeader className="flex-row items-start justify-between">
             <div className="min-w-0">
@@ -415,11 +453,11 @@ export function AnalyticsModule() {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="h-[280px] w-full overflow-hidden">
+            <div className="h-[260px] w-full overflow-hidden">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={HIRES_EXITS} margin={{ left: -16, right: 8, top: 8, bottom: 0 }} barGap={4}>
+                <BarChart data={data?.hiresVsExits ?? []} margin={{ left: -16, right: 8, top: 8, bottom: 0 }} barGap={4}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                  <XAxis dataKey="m" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                  <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
                   <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
                   <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "var(--muted)", opacity: 0.4 }} />
                   <Bar dataKey="hires" fill="oklch(0.62 0.15 150)" radius={[4, 4, 0, 0]} maxBarSize={28} />
@@ -430,22 +468,18 @@ export function AnalyticsModule() {
           </CardContent>
         </Card>
 
-        {/* Attrition trend */}
         <Card className="min-w-0">
-          <CardHeader className="flex-row items-start justify-between">
-            <div className="min-w-0">
-              <CardTitle>Attrition Trend</CardTitle>
-              <CardDescription>Rolling 6-month attrition rate</CardDescription>
-            </div>
-            <Badge variant="success" dot>−1.2pp</Badge>
+          <CardHeader>
+            <CardTitle>Attrition Trend</CardTitle>
+            <CardDescription>Monthly attrition rate</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-[280px] w-full overflow-hidden">
+            <div className="h-[260px] w-full overflow-hidden">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={ATTRITION_TREND} margin={{ left: -16, right: 8, top: 8, bottom: 0 }}>
+                <LineChart data={data?.attritionTrend ?? []} margin={{ left: -16, right: 8, top: 8, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                  <XAxis dataKey="m" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                  <YAxis domain={[5, 8]} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} tickFormatter={(v) => `${v}%`} />
+                  <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                  <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} tickFormatter={(v) => `${v}%`} />
                   <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => `${v}%`} />
                   <Line type="monotone" dataKey="rate" stroke="oklch(0.74 0.16 75)" strokeWidth={2.5} dot={{ r: 3, fill: "oklch(0.74 0.16 75)" }} activeDot={{ r: 5 }} />
                 </LineChart>
@@ -454,156 +488,241 @@ export function AnalyticsModule() {
           </CardContent>
         </Card>
 
-        {/* Cost breakdown */}
         <Card className="min-w-0">
-          <CardHeader className="flex-row items-start justify-between">
-            <div className="min-w-0">
-              <CardTitle>Cost Breakdown</CardTitle>
-              <CardDescription>Hiring cost composition over time</CardDescription>
-            </div>
-            <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-[12px]">
-              <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: "oklch(0.55 0.18 255)" }} /><span className="text-muted-foreground">Agency</span></span>
-              <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: "oklch(0.62 0.15 150)" }} /><span className="text-muted-foreground">Referrals</span></span>
-              <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: "oklch(0.74 0.16 75)" }} /><span className="text-muted-foreground">Internal</span></span>
-              <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: "oklch(0.6 0.14 280)" }} /><span className="text-muted-foreground">Tools</span></span>
-            </div>
+          <CardHeader>
+            <CardTitle>Workforce Composition</CardTitle>
+            <CardDescription>Currently employed, by employment type</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-[280px] w-full overflow-hidden">
+            <div className="h-[260px] w-full overflow-hidden">
               <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={COST_BREAKDOWN} margin={{ left: -16, right: 8, top: 8, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                  <XAxis dataKey="m" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                  <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
+                <BarChart
+                  layout="vertical"
+                  data={data?.workforceComposition ?? []}
+                  margin={{ left: 0, right: 16, top: 0, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
+                  <XAxis type="number" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                  <YAxis type="category" dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} width={80} />
                   <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "var(--muted)", opacity: 0.4 }} />
-                  <Legend wrapperStyle={{ display: "none" }} />
-                  <Bar dataKey="agency" stackId="c" fill="oklch(0.55 0.18 255)" maxBarSize={32} />
-                  <Bar dataKey="referrals" stackId="c" fill="oklch(0.62 0.15 150)" maxBarSize={32} />
-                  <Bar dataKey="internal" stackId="c" fill="oklch(0.74 0.16 75)" maxBarSize={32} />
-                  <Bar dataKey="tools" stackId="c" fill="oklch(0.6 0.14 280)" radius={[4, 4, 0, 0]} maxBarSize={32} />
-                </ComposedChart>
+                  <Bar dataKey="count" fill="oklch(0.55 0.18 255)" radius={[0, 4, 4, 0]} maxBarSize={24} />
+                </BarChart>
               </ResponsiveContainer>
             </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Top movers + diversity card */}
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader className="flex-row items-center justify-between">
-            <div>
-              <CardTitle>Top Movers</CardTitle>
-              <CardDescription>Metrics with notable week-over-week change</CardDescription>
-            </div>
-            <Button variant="ghost" size="sm" className="text-[13px]" onClick={() => toast.success("Viewing all movers")}>View all</Button>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {TOP_MOVERS.map((m, i) => (
-                <div
-                  key={i}
-                  className="flex items-center justify-between rounded-xl border border-border bg-card p-4 transition-colors hover:bg-muted/40"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-[13px] text-muted-foreground">{m.label}</p>
-                    <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">{m.value}</p>
-                  </div>
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-0.5 rounded-md px-2 py-1 text-[12px] font-medium tabular-nums",
-                      m.up ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive",
-                    )}
-                  >
-                    {m.up ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
-                    {Math.abs(m.delta)}
-                    {typeof m.delta === "number" && Number.isInteger(m.delta) ? "" : "%"}
-                  </span>
+            <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3 text-[13px]">
+              {(data?.workforceComposition ?? []).map((c) => (
+                <div key={c.type} className="flex items-center justify-between">
+                  <span className="text-muted-foreground">{c.label}</span>
+                  <span className="tabular-nums font-medium">{c.pct}%</span>
                 </div>
               ))}
             </div>
           </CardContent>
         </Card>
+      </div>
 
-        {/* Mini workforce composition */}
-        <Card>
+      {/* Top movers */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Top Movers</CardTitle>
+          <CardDescription>Metrics with the most notable change this period</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {(data?.topMovers ?? []).length === 0 && !isLoading && (
+              <p className="text-[13px] text-muted-foreground">Not enough data yet to surface notable changes.</p>
+            )}
+            {(data?.topMovers ?? []).map((m, i) => (
+              <div
+                key={i}
+                className="flex items-center justify-between rounded-xl border border-border bg-card p-4 transition-colors hover:bg-muted/40"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] text-muted-foreground">{m.label}</p>
+                  <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">{m.value}</p>
+                </div>
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-0.5 rounded-md px-2 py-1 text-[12px] font-medium tabular-nums",
+                    m.up ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive",
+                  )}
+                >
+                  {m.up ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
+                  {Math.abs(m.delta)}
+                  {Number.isInteger(m.delta) ? "" : "%"}
+                </span>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </>
+  );
+}
+
+/* ----------------------------------------------------------------------------
+ * Recruiting tab
+ * -------------------------------------------------------------------------- */
+
+function RecruitingTab({ data, isLoading }: { data: AnalyticsSummary | undefined; isLoading: boolean }) {
+  const r = data?.recruiting;
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard
+          label="Avg Time to Hire"
+          value={isLoading ? "—" : r?.avgTimeToHireDays !== null && r?.avgTimeToHireDays !== undefined ? `${r.avgTimeToHireDays}d` : "n/a"}
+          icon={Clock}
+          tone="info"
+        />
+        <StatCard
+          label="Open Roles"
+          value={isLoading ? "—" : (r?.openRolesByDepartment ?? []).reduce((s, d) => s + d.openRoles, 0)}
+          icon={Briefcase}
+          tone="primary"
+        />
+        <StatCard
+          label="Applications (period)"
+          value={isLoading ? "—" : (r?.pipeline ?? []).reduce((s, p) => s + p.count, 0)}
+          icon={Users}
+          tone="success"
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Card className="min-w-0">
           <CardHeader>
-            <CardTitle>Workforce Composition</CardTitle>
-            <CardDescription>By employment type</CardDescription>
+            <CardTitle>Open Roles by Department</CardTitle>
+            <CardDescription>Openings from active job postings</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-[200px] w-full overflow-hidden">
+            <div className="h-[280px] w-full overflow-hidden">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  layout="vertical"
-                  data={[
-                    { name: "Full-time", value: 196, fill: "oklch(0.55 0.18 255)" },
-                    { name: "Part-time", value: 22, fill: "oklch(0.62 0.15 150)" },
-                    { name: "Contract", value: 18, fill: "oklch(0.74 0.16 75)" },
-                    { name: "Intern", value: 12, fill: "oklch(0.6 0.14 280)" },
-                  ]}
-                  margin={{ left: 0, right: 16, top: 0, bottom: 0 }}
-                >
+                <BarChart layout="vertical" data={r?.openRolesByDepartment ?? []} margin={{ left: 0, right: 16, top: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
-                  <XAxis type="number" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                  <YAxis type="category" dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} width={72} />
+                  <XAxis type="number" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} allowDecimals={false} />
+                  <YAxis type="category" dataKey="department" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} width={100} />
                   <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "var(--muted)", opacity: 0.4 }} />
-                  <Bar dataKey="value" radius={[0, 4, 4, 0]} maxBarSize={24}>
-                    {[0, 1, 2, 3].map((i) => (
-                      <Cell key={i} />
-                    ))}
-                  </Bar>
+                  <Bar dataKey="openRoles" fill="oklch(0.74 0.16 75)" radius={[0, 4, 4, 0]} maxBarSize={22} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3 text-[13px]">
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Full-time</span>
-                <span className="tabular-nums font-medium">79%</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Part-time</span>
-                <span className="tabular-nums font-medium">9%</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Contract</span>
-                <span className="tabular-nums font-medium">7%</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Intern</span>
-                <span className="tabular-nums font-medium">5%</span>
-              </div>
+          </CardContent>
+        </Card>
+
+        <Card className="min-w-0">
+          <CardHeader>
+            <CardTitle>Hiring Pipeline</CardTitle>
+            <CardDescription>Applications by stage, selected period</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[280px] w-full overflow-hidden">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart layout="vertical" data={r?.pipeline ?? []} margin={{ left: 0, right: 16, top: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
+                  <XAxis type="number" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} allowDecimals={false} />
+                  <YAxis type="category" dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} width={80} />
+                  <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "var(--muted)", opacity: 0.4 }} />
+                  <Bar dataKey="count" fill="oklch(0.55 0.18 255)" radius={[0, 4, 4, 0]} maxBarSize={22} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Department analytics table */}
-      <Card className="mt-6">
-        <CardHeader className="flex-row items-center justify-between">
-          <div>
-            <CardTitle>Department Analytics</CardTitle>
-            <CardDescription>Headcount, attrition, diversity & budget by department</CardDescription>
-          </div>
-          <Badge variant="secondary">{DEPARTMENTS.length} departments</Badge>
+      <Card>
+        <CardHeader>
+          <CardTitle>Top Application Sources</CardTitle>
+          <CardDescription>Where candidates in this period came from</CardDescription>
         </CardHeader>
         <CardContent>
-          <DataTable<DeptAnalytics>
-            columns={columns}
-            data={DEPARTMENTS}
-            getRowId={(r) => r.id}
-            searchKeys={["dept"]}
-            searchPlaceholder="Search departments..."
-            pageSize={8}
-            defaultSort={{ key: "headcount", dir: "desc" }}
-            bulkActions={[
-              { label: "Export", onClick: () => quickExport("department-analytics") },
-              { label: "Compare", onClick: (sel) => toast.success(`Comparing ${sel.length} departments`) },
-            ]}
-            stickyFirstColumn
-          />
+          {(r?.topSources ?? []).length === 0 ? (
+            <p className="text-[13px] text-muted-foreground">No sourced applications in this period.</p>
+          ) : (
+            <div className="space-y-2">
+              {(r?.topSources ?? []).map((s) => (
+                <div key={s.source} className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-[13px]">
+                  <span className="text-foreground">{s.source}</span>
+                  <span className="tabular-nums font-medium text-muted-foreground">{s.count}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
-    </ModuleScaffold>
+    </>
+  );
+}
+
+/* ----------------------------------------------------------------------------
+ * Compensation tab
+ * -------------------------------------------------------------------------- */
+
+function CompensationTab({
+  data,
+  isLoading,
+  currency,
+}: {
+  data: AnalyticsSummary | undefined;
+  isLoading: boolean;
+  currency: (n: number) => string;
+}) {
+  const c = data?.compensation;
+  return (
+    <>
+      <Card className="min-w-0">
+        <CardHeader className="flex-row items-start justify-between">
+          <div className="min-w-0">
+            <CardTitle>Payroll Cost Trend</CardTitle>
+            <CardDescription>Gross, deductions & net across the most recent payroll runs</CardDescription>
+          </div>
+          <div className="flex items-center gap-3 text-[12px]">
+            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: "oklch(0.55 0.18 255)" }} /><span className="text-muted-foreground">Gross</span></span>
+            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: "oklch(0.58 0.21 27)" }} /><span className="text-muted-foreground">Deductions</span></span>
+            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: "oklch(0.62 0.15 150)" }} /><span className="text-muted-foreground">Net</span></span>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="h-[280px] w-full overflow-hidden">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={c?.payrollCostTrend ?? []} margin={{ left: 8, right: 8, top: 8, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="period" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "var(--muted)", opacity: 0.4 }} formatter={(v: number) => currency(v)} />
+                <Legend wrapperStyle={{ display: "none" }} />
+                <Bar dataKey="gross" fill="oklch(0.55 0.18 255)" maxBarSize={32} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="deductions" fill="oklch(0.58 0.21 27)" maxBarSize={32} radius={[4, 4, 0, 0]} />
+                <Line type="monotone" dataKey="net" stroke="oklch(0.62 0.15 150)" strokeWidth={2.5} dot={{ r: 3 }} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+          {!isLoading && (c?.payrollCostTrend ?? []).length === 0 && (
+            <p className="mt-2 text-[13px] text-muted-foreground">No processed payroll runs yet.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="min-w-0">
+        <CardHeader>
+          <CardTitle>Avg Compensation by Department</CardTitle>
+          <CardDescription>Currently employed, base salary</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="h-[300px] w-full overflow-hidden">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart layout="vertical" data={c?.avgCompensationByDepartment ?? []} margin={{ left: 0, right: 16, top: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
+                <XAxis type="number" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} tickFormatter={(v) => currency(v)} />
+                <YAxis type="category" dataKey="department" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} width={100} />
+                <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "var(--muted)", opacity: 0.4 }} formatter={(v: number) => currency(v)} />
+                <Bar dataKey="avgCompensation" fill="oklch(0.6 0.14 280)" radius={[0, 4, 4, 0]} maxBarSize={22} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </CardContent>
+      </Card>
+    </>
   );
 }
