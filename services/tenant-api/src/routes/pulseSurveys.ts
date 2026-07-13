@@ -12,11 +12,11 @@ router.get('/summary', controller.getSummary);
 router.get('/', controller.list);
 router.get('/:id', controller.getById);
 
-router.post('/', requirePermission('employees:edit') as any, controller.create);
-router.post('/bulk', requirePermission('employees:edit') as any, controller.bulk);
-router.post('/:id/duplicate', requirePermission('employees:edit') as any, controller.duplicate);
-router.patch('/:id', requirePermission('employees:edit') as any, controller.update);
-router.put('/:id', requirePermission('employees:edit') as any, controller.update);
-router.delete('/:id', requirePermission('employees:edit') as any, controller.remove);
+router.post('/', requirePermission('team-pulse:create'), controller.create);
+router.post('/bulk', requirePermission('team-pulse:delete'), controller.bulk);
+router.post('/:id/duplicate', requirePermission('team-pulse:create'), controller.duplicate);
+router.patch('/:id', requirePermission('team-pulse:edit'), controller.update);
+router.put('/:id', requirePermission('team-pulse:edit'), controller.update);
+router.delete('/:id', requirePermission('team-pulse:delete'), controller.remove);
 
 export default router;
