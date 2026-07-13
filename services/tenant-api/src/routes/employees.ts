@@ -1,25 +1,79 @@
 import { Router } from 'express';
+import { body } from 'express-validator';
 import { EmployeeController } from '../controllers/employeeController';
 import { authenticateToken, requirePermission, requireAnyPermission } from '../middleware/auth';
-import { validateSetPassword } from '../middleware/validation';
+import { validateRequest, validateSetPassword } from '../middleware/validation';
 
 const router = Router();
 const controller = new EmployeeController();
 
 router.use(authenticateToken);
 
+/* Body rules. Create requires the core identity fields; update patches a subset,
+   so the same rules are re-built as optional there. Each rule is produced by a
+   factory rather than shared — an express-validator chain is a mutable object,
+   so a single `.optional()` on a shared chain would relax create as well.
+
+   Format is enforced on both paths, so an API caller bypassing the wizard can't
+   store a garbage email, an unparseable date, or a negative salary. */
+const PHONE_RE = /^[+()\-.\s\d]{7,20}$/;
+
+const nameRule = (field: 'firstName' | 'lastName', label: string) =>
+  body(field).isString().bail().trim().notEmpty().withMessage(`${label} is required`);
+const emailRule = () => body('email').isEmail().withMessage('A valid email address is required');
+const phoneRule = () =>
+  body('phone').isString().bail().trim().matches(PHONE_RE)
+    .withMessage('Phone must be 7–20 characters using digits, spaces, and + ( ) - .');
+const salaryRule = () =>
+  body('salary').isFloat({ min: 0 }).withMessage('Salary must be a number and cannot be negative');
+
+const DATE_FIELDS: [string, string][] = [
+  ['startDate', 'Start date'],
+  ['hireDate', 'Hire date'],
+  ['endDate', 'End date'],
+  ['dateOfBirth', 'Date of birth'],
+  ['probationEndDate', 'Probation end date'],
+  ['contractEndDate', 'Contract end date'],
+];
+const dateRules = () =>
+  DATE_FIELDS.map(([field, label]) =>
+    body(field).optional({ values: 'falsy' }).isISO8601().withMessage(`${label} must be a valid date`),
+  );
+
+const validateCreateEmployee = [
+  nameRule('firstName', 'First name'),
+  nameRule('lastName', 'Last name'),
+  emailRule(),
+  phoneRule(),
+  salaryRule(),
+  ...dateRules(),
+  validateRequest,
+];
+
+const validateUpdateEmployee = [
+  nameRule('firstName', 'First name').optional(),
+  nameRule('lastName', 'Last name').optional(),
+  emailRule().optional(),
+  phoneRule().optional(),
+  salaryRule().optional(),
+  ...dateRules(),
+  validateRequest,
+];
+
 // Read — row visibility is additionally scoped (all/team/own) in the service.
 router.get('/', requireAnyPermission(['employee:view', 'org-chart:view']), controller.list);
 router.get('/:id', requireAnyPermission(['employee:view', 'org-chart:view']), controller.getById);
 
 // Write
-router.post('/', requirePermission('employee:create'), controller.create);
+router.post('/', requirePermission('employee:create'), validateCreateEmployee, controller.create);
 router.post('/import', requirePermission('employee:create'), controller.import);
-router.post('/bulk', requirePermission('employee:delete'), controller.bulk);
+// delete | archive | restore — the controller re-checks the specific permission
+// per action (archive/restore need employee:edit, delete needs employee:delete).
+router.post('/bulk', requireAnyPermission(['employee:edit', 'employee:delete']), controller.bulk);
 router.post('/:id/duplicate', requirePermission('employee:create'), controller.duplicate);
 router.post('/:id/set-password', requirePermission('employee:edit'), validateSetPassword, controller.setPassword);
-router.patch('/:id', requirePermission('employee:edit'), controller.update);
-router.put('/:id', requirePermission('employee:edit'), controller.update);
+router.patch('/:id', requirePermission('employee:edit'), validateUpdateEmployee, controller.update);
+router.put('/:id', requirePermission('employee:edit'), validateUpdateEmployee, controller.update);
 router.delete('/:id', requirePermission('employee:delete'), controller.remove);
 
 export default router;

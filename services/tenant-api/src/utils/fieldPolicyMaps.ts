@@ -21,34 +21,41 @@ export interface ModuleFieldPolicy {
   write: FieldWireMap;
 }
 
+/* `location` is the directory-visible work location (city/country level);
+   `address` is the employee's private home address. They are separate catalog
+   fields on purpose — restricting one must not be assumed to cover the other. */
 const EMPLOYEE: ModuleFieldPolicy = {
   read: {
     name: ['name'],
     email: ['email'],
     department: ['department'],
-    role: ['role', 'jobTitle'],
+    role: ['role', 'jobTitle', 'jobType'],
     status: ['status'],
-    location: ['location'],
+    location: ['location', 'city', 'country'],
     manager: ['manager'],
-    start_date: ['startDate', 'hireDate'],
-    salary: ['salary', 'currency', 'currencySymbol', 'bankAccountNumber', 'bankName', 'bankBranchCode'],
+    start_date: ['startDate', 'hireDate', 'probationEndDate', 'contractEndDate'],
+    salary: ['salary', 'currency', 'currencySymbol'],
+    bank_details: ['bankAccountNumber', 'bankName', 'bankBranchCode'],
     birthday: ['birthday'],
     phone: ['phone'],
     address: ['address'],
+    emergency_contact: ['emergencyContactName', 'emergencyContactPhone', 'emergencyContactRelation'],
   },
   write: {
     name: ['firstName', 'lastName'],
     email: ['email'],
     department: ['departmentId', 'department'],
-    role: ['jobTitle', 'role', 'positionId'],
+    role: ['jobTitle', 'role', 'positionId', 'jobType'],
     status: ['status'],
     location: ['location', 'city', 'country'],
     manager: ['managerId', 'manager'],
-    start_date: ['startDate', 'hireDate'],
-    salary: ['salary', 'currencyId', 'currency', 'bankAccountNumber', 'bankName', 'bankBranchCode'],
+    start_date: ['startDate', 'hireDate', 'probationEndDate', 'contractEndDate'],
+    salary: ['salary', 'basicSalary', 'currencyId', 'currency'],
+    bank_details: ['bankAccountNumber', 'bankName', 'bankBranchCode'],
     birthday: ['dateOfBirth', 'birthday'],
     phone: ['phone'],
     address: ['address'],
+    emergency_contact: ['emergencyContactName', 'emergencyContactPhone', 'emergencyContactRelation'],
   },
 };
 

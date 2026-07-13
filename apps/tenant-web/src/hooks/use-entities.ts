@@ -5,6 +5,8 @@
 import { useCrud, type CrudHooks } from "./use-crud";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api/client";
+import { employeesApi } from "@/lib/api/employees";
+import { useActiveWorkspaceId } from "@/lib/stores/auth-store";
 import {
   employeeService, leaveService, expenseService, assetService,
   jobService, jobTemplateService, announcementService, payrollService, documentService,
@@ -204,6 +206,26 @@ export function useOffboardingProcesses(filters?: Record<string, unknown>) { ret
 export function useOffboardingTasks(filters?: Record<string, unknown>) { return useCrud("offboardingTasks", offboardingTaskService, { filters }); }
 export function useEmployeeDocuments(filters?: Record<string, unknown>, options?: { enabled?: boolean }) {
   return useCrud("employeeDocuments", employeeDocumentService, { filters, enabled: options?.enabled });
+}
+
+/**
+ * Employee directory listing that keeps the server's pagination metadata, so
+ * the Employees page can tell the user when the list it's showing is not the
+ * whole workspace. Keyed under ["employees", …] so every useCrud("employees")
+ * mutation invalidates it too.
+ */
+export function useEmployeeDirectory() {
+  const workspaceId = useActiveWorkspaceId();
+  const query = useQuery({
+    queryKey: ["employees", workspaceId, "directory"],
+    queryFn: () => employeesApi.listPage(),
+  });
+  return {
+    items: query.data?.rows ?? [],
+    total: query.data?.total ?? 0,
+    truncated: query.data?.truncated ?? false,
+    isLoading: query.isLoading,
+  };
 }
 export function useMessages(filters?: Record<string, unknown>) { return useCrud("messages", messageService, { filters }); }
 export function useInAppNotifications(filters?: Record<string, unknown>) { return useCrud("inAppNotifications", inAppNotificationService, { filters }); }

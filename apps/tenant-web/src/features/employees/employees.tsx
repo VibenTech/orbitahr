@@ -16,9 +16,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   Users, UserPlus, UserCheck, Plane, Cake, Upload, Download,
-  FileSpreadsheet, FileText, ChevronDown,
-  Mail, MessageSquare, Briefcase, MapPin, Building2, Sparkles,
-  type LucideIcon,
+  FileSpreadsheet, FileText, ChevronDown, Info,
+  Mail, MapPin, Building2, Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { openActionById, openEditSheet } from "@/lib/orbita/action-registry";
@@ -29,7 +28,7 @@ import { EntityRowActions, RowActions, type RowMenuItem } from "@/components/sha
 import { FilterPopover } from "@/components/shared/filter-popover";
 import { openEmployeeProfile } from "@/components/shell/employee-profile-sheet";
 import { toast } from "sonner";
-import { useEmployees } from "@/hooks/use-entities";
+import { useEmployeeDirectory } from "@/hooks/use-entities";
 import { useBaseCurrency } from "@/hooks/use-base-currency";
 import { formatCurrency } from "@/lib/format-currency";
 import type { Employee, EmployeeStatus } from "@/types";
@@ -65,8 +64,9 @@ const STATUS_LABEL: Record<EmployeeStatus, string> = {
 
 export function EmployeesModule() {
   // ─── TanStack Query data ────────────────────────────────────
-  const { items: employees, isLoading, create, update, remove } = useEmployees();
+  const { items: employees, total, truncated, isLoading } = useEmployeeDirectory();
   const baseCurrency = useBaseCurrency();
+  const canCreateEmployees = useCan("employee", "create");
   const canDeleteEmployees = useCan("employee", "delete");
   const [deptFilter, setDeptFilter] = React.useState<string[]>([]);
 
@@ -236,7 +236,6 @@ export function EmployeesModule() {
 
   const bulkActions = [
     { label: "Export", onClick: (rows: any[]) => { exportEmployees(rows, "xlsx"); toast.success(`Exported ${rows.length} employee${rows.length === 1 ? "" : "s"}`); } },
-    { label: "Message", onClick: (rows: any[]) => toast.success(`Messaging ${rows.length} employees`) },
     ...(canDeleteEmployees ? [{
       label: "Delete",
       variant: "destructive" as const,
@@ -250,14 +249,16 @@ export function EmployeesModule() {
     <ModuleScaffold>
       <PageHeader
         title="Employees"
-        description={`${employees.length} employees across ${deptOptions.length} ${deptOptions.length === 1 ? "department" : "departments"}`}
+        description={`${total || employees.length} employees across ${deptOptions.length} ${deptOptions.length === 1 ? "department" : "departments"}`}
         icon={<Users className="h-5 w-5" />}
         breadcrumbs={[{ label: "People" }, { label: "Employees" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openEmployeeImport()}>
-              <Upload className="h-4 w-4" /> Import
-            </Button>
+            {canCreateEmployees && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openEmployeeImport()}>
+                <Upload className="h-4 w-4" /> Import
+              </Button>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm" className="gap-1.5">
@@ -273,12 +274,23 @@ export function EmployeesModule() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-employee")}>
-              <UserPlus className="h-4 w-4" /> Add employee
-            </Button>
+            {canCreateEmployees && (
+              <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-employee")}>
+                <UserPlus className="h-4 w-4" /> Add employee
+              </Button>
+            )}
           </React.Fragment>
         }
       />
+
+      {/* The server caps a single page at 500 rows. Say so rather than quietly
+          dropping everyone past the cap off the end of the alphabet. */}
+      {truncated && (
+        <div className="mt-4 flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-[13px] text-foreground">
+          <Info className="h-4 w-4 shrink-0 text-warning" />
+          Showing the first {employees.length} of {total} employees. Use search or the department filter to narrow the list.
+        </div>
+      )}
 
       {/* KPI row — computed from live data */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -306,9 +318,14 @@ export function EmployeesModule() {
             <EmptyState
               icon={Users}
               title="No employees found"
-              description="Try adjusting your filters or add a new employee to get started."
-              primaryLabel="Add employee"
-              primaryAction={() => openActionById("create-employee")}
+              description={
+                canCreateEmployees
+                  ? "Try adjusting your filters or add a new employee to get started."
+                  : "Try adjusting your filters — no employees match."
+              }
+              {...(canCreateEmployees
+                ? { primaryLabel: "Add employee", primaryAction: () => openActionById("create-employee") }
+                : {})}
             />
           ) : (
             <DataTable

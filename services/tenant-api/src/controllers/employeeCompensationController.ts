@@ -6,6 +6,7 @@ import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { getFieldRule, canSeeField } from '../utils/fieldAccess';
+import { resolveEmployeeScope, isEmployeeInScope } from '../utils/employeeScope';
 
 /* RBAC-B3: EmployeeCompensation carries per-employee pay figures but is
    gated only by payroll:view/edit, which the Role Builder can scope down
@@ -29,13 +30,27 @@ function applyCompensationFieldRule(req: Request, row: EmployeeCompensationRow):
   } as EmployeeCompensationRow;
 }
 
+const OUT_OF_SCOPE = 'Access denied: employee out of scope';
+
 export class EmployeeCompensationController {
   // GET /api/employee-compensation
   async list(req: Request, res: Response): Promise<void> {
     try {
+      const scope = await resolveEmployeeScope(req, 'payroll', 'view');
+      if (!scope) {
+        res.status(403).json(errorResponse('Insufficient permissions'));
+        return;
+      }
       const employeeId = typeof req.query.employeeId === 'string' ? req.query.employeeId : undefined;
+      if (employeeId && !isEmployeeInScope(scope, employeeId)) {
+        res.status(403).json(errorResponse(OUT_OF_SCOPE));
+        return;
+      }
       const rows = await employeeCompensationService.list(req.user!.workspaceId!, getDb(req), employeeId);
-      res.json({ success: true, data: rows.map((r) => applyCompensationFieldRule(req, r)) });
+      // A 'team'/'department'/'own' payroll viewer sees only the pay records of
+      // employees inside their scope — the module gate alone would expose all.
+      const visible = rows.filter((r) => isEmployeeInScope(scope, r.employeeId));
+      res.json({ success: true, data: visible.map((r) => applyCompensationFieldRule(req, r)) });
     } catch (error) {
       logApiError(req, 'employee-compensation.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load compensation records')));
@@ -45,8 +60,18 @@ export class EmployeeCompensationController {
   // GET /api/employee-compensation/:id
   async getById(req: Request, res: Response): Promise<void> {
     try {
+      const scope = await resolveEmployeeScope(req, 'payroll', 'view');
+      if (!scope) {
+        res.status(403).json(errorResponse('Insufficient permissions'));
+        return;
+      }
       const row = await employeeCompensationService.getById(req.params.id as string, req.user!.workspaceId!, getDb(req));
       if (!row) {
+        res.status(404).json(errorResponse('Compensation record not found'));
+        return;
+      }
+      // 404, not 403 — an out-of-scope record's existence isn't the caller's business.
+      if (!isEmployeeInScope(scope, row.employeeId)) {
         res.status(404).json(errorResponse('Compensation record not found'));
         return;
       }
@@ -61,6 +86,15 @@ export class EmployeeCompensationController {
   async create(req: Request, res: Response): Promise<void> {
     try {
       const body = req.body ?? {};
+      const scope = await resolveEmployeeScope(req, 'payroll', 'edit');
+      if (!scope) {
+        res.status(403).json(errorResponse('Insufficient permissions'));
+        return;
+      }
+      if (!isEmployeeInScope(scope, body.employeeId)) {
+        res.status(403).json(errorResponse(OUT_OF_SCOPE));
+        return;
+      }
       const row = await employeeCompensationService.create(
         {
           employeeId: body.employeeId,
@@ -88,6 +122,20 @@ export class EmployeeCompensationController {
     try {
       const id = req.params.id as string;
       const body = req.body ?? {};
+      const scope = await resolveEmployeeScope(req, 'payroll', 'edit');
+      if (!scope) {
+        res.status(403).json(errorResponse('Insufficient permissions'));
+        return;
+      }
+      const target = await employeeCompensationService.getById(id, req.user!.workspaceId!, getDb(req));
+      if (!target) {
+        res.status(404).json(errorResponse('Compensation record not found'));
+        return;
+      }
+      if (!isEmployeeInScope(scope, target.employeeId)) {
+        res.status(403).json(errorResponse(OUT_OF_SCOPE));
+        return;
+      }
       if (Array.isArray(body.overrides)) {
         const row = await employeeCompensationService.setOverrides(id, body.overrides, req.user!.workspaceId!, getDb(req));
         res.json({ success: true, message: 'Compensation overrides updated', data: applyCompensationFieldRule(req, row) });

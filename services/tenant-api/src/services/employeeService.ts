@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient, EmployeeStatus, EmploymentType } from '@prisma/tenant-client';
+import type { Prisma, PrismaClient, EmployeeStatus, EmploymentType, JobType } from '@prisma/tenant-client';
 import bcrypt from 'bcryptjs';
 import type { PermissionScope } from '../utils/permissionScope';
 
@@ -34,6 +34,10 @@ const EMPLOYEE_INCLUDE = {
     take: 1,
   },
 } satisfies Prisma.EmployeeInclude;
+
+/** Deliberately permissive — a format sanity check, not an RFC 5322 parser.
+ *  Its job is to stop "not-an-email" reaching the User login record. */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const PAY_PERIODS_PER_YEAR: Record<string, number> = {
   MONTHLY: 12,
@@ -79,6 +83,21 @@ function normalizeEmploymentType(input: unknown): EmploymentType {
   return 'FULL_TIME';
 }
 
+/** Work mode (onsite/remote/hybrid). Unlike status/employmentType this has no
+ *  sensible default — an unset value stays null rather than guessing "onsite". */
+function normalizeJobType(input: unknown): JobType | null {
+  if (typeof input !== 'string' || !input.trim()) return null;
+  const upper = input.trim().toUpperCase().replace(/-/g, '_');
+  return ['ONSITE', 'REMOTE', 'HYBRID'].includes(upper) ? (upper as JobType) : null;
+}
+
+/** Parses a date-ish input, rejecting garbage rather than storing `Invalid Date`. */
+function parseDate(input: unknown, field: string): Date {
+  const d = new Date(input as string);
+  if (Number.isNaN(d.getTime())) throw new Error(`${field} is not a valid date`);
+  return d;
+}
+
 export interface EmployeeRow {
   id: string;
   employeeNumber: string | null;
@@ -97,14 +116,21 @@ export interface EmployeeRow {
   role: string;
   jobTitle: string;
   employmentType: EmploymentType;
+  /** work mode — ONSITE | REMOTE | HYBRID */
+  jobType: JobType | null;
   status: string;
   workingHours: number;
+  /** work location shown in the directory — NOT the home address */
   location: string | null;
+  city: string | null;
+  country: string | null;
   manager: string | null;
   managerId: string | null;
   startDate: string;
   hireDate: string;
   endDate: string | null;
+  probationEndDate: string | null;
+  contractEndDate: string | null;
   birthday: string | null;
   /** annual salary in major currency units */
   salary: number | null;
@@ -118,7 +144,9 @@ export interface EmployeeRow {
   linkedinUrl: string | null;
   githubUrl: string | null;
   websiteUrl: string | null;
+  /** private home address — governed by the sensitive "address" catalog field */
   address: string | null;
+  biometricId: string | null;
   emergencyContactName: string | null;
   emergencyContactPhone: string | null;
   emergencyContactRelation: string | null;
@@ -165,14 +193,19 @@ export function toEmployeeRow(e: EmployeeWithRelations): EmployeeRow {
     role: e.jobTitle,
     jobTitle: e.jobTitle,
     employmentType: e.employmentType,
+    jobType: e.jobType,
     status: STATUS_TO_ROW[e.status],
     workingHours: e.workingHours,
     location: e.location,
+    city: e.city,
+    country: e.country,
     manager: e.manager ? `${e.manager.firstName} ${e.manager.lastName}`.trim() : null,
     managerId: e.managerId,
     startDate: e.startDate.toISOString(),
     hireDate: e.startDate.toISOString(),
     endDate: e.endDate?.toISOString() ?? null,
+    probationEndDate: e.probationEndDate?.toISOString() ?? null,
+    contractEndDate: e.contractEndDate?.toISOString() ?? null,
     birthday: e.dateOfBirth?.toISOString() ?? null,
     salary: resolvedSalary.salary,
     currency: resolvedSalary.currency ?? e.currency?.code ?? 'USD',
@@ -186,6 +219,7 @@ export function toEmployeeRow(e: EmployeeWithRelations): EmployeeRow {
     githubUrl: e.githubUrl,
     websiteUrl: e.websiteUrl,
     address: e.address,
+    biometricId: e.biometricId,
     emergencyContactName: e.emergencyContactName,
     emergencyContactPhone: e.emergencyContactPhone,
     emergencyContactRelation: e.emergencyContactRelation,
@@ -214,7 +248,30 @@ export interface EmployeeListFilters {
   employmentType?: string;
   /** direct reports of the given employee — powers the "My Team" view */
   managerId?: string;
+  /** 1-based page number */
+  page?: number;
+  /** rows per page (clamped to MAX_PAGE_SIZE) */
+  limit?: number;
 }
+
+export interface Pagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface EmployeeListResult {
+  rows: EmployeeRow[];
+  pagination: Pagination;
+}
+
+/** Unchanged from the pre-pagination behaviour, so callers that don't pass
+ *  page/limit (org chart, manager pickers, direct reports) keep the same rows.
+ *  The difference is that `pagination.total` now tells the caller when the
+ *  page it got is not the whole set, instead of truncating silently. */
+const DEFAULT_PAGE_SIZE = 500;
+const MAX_PAGE_SIZE = 500;
 
 export interface EmployeeViewer {
   employeeId: string | null;
@@ -233,15 +290,23 @@ export interface CreateEmployeeInput {
   department?: string;
   positionId?: string;
   employmentType?: string;
+  /** work mode — ONSITE | REMOTE | HYBRID */
+  jobType?: string;
   status?: string;
   workingHours?: number;
+  /** work location shown in the directory (e.g. "San Francisco, US") */
   location: string;
+  city?: string;
+  country?: string;
+  /** private home address */
   address?: string;
   bio?: string;
   managerId?: string;
   startDate?: string;
   dateOfBirth?: string;
   endDate?: string;
+  probationEndDate?: string;
+  contractEndDate?: string;
   /** annual salary in major currency units */
   salary: number;
   currencyId?: string;
@@ -254,6 +319,7 @@ export interface CreateEmployeeInput {
   linkedinUrl?: string;
   githubUrl?: string;
   websiteUrl?: string;
+  biometricId?: string;
   emergencyContactName?: string;
   emergencyContactPhone?: string;
   emergencyContactRelation?: string;
@@ -267,11 +333,15 @@ export interface CreateEmployeeInput {
 
 const UPDATABLE_FIELDS = [
   'firstName', 'lastName', 'email', 'phone', 'jobTitle', 'workingHours',
-  'location', 'address', 'bio', 'linkedinUrl', 'githubUrl',
+  'location', 'city', 'country', 'address', 'bio', 'linkedinUrl', 'githubUrl',
   'websiteUrl', 'avatarUrl', 'employeeNumber', 'bankAccountNumber',
-  'bankName', 'bankBranchCode', 'emergencyContactName',
+  'bankName', 'bankBranchCode', 'biometricId', 'emergencyContactName',
   'emergencyContactPhone', 'emergencyContactRelation',
 ] as const;
+
+/** Pay frequency the wizard's monthly "basic salary" implies, and the divisor
+ *  used to derive it back out of the annual figure the form submits. */
+const DEFAULT_PAY_FREQUENCY = 'MONTHLY';
 
 export class EmployeeService {
   async list(
@@ -279,7 +349,7 @@ export class EmployeeService {
     viewer: EmployeeViewer,
     workspaceId: string,
     db: PrismaClient,
-  ): Promise<EmployeeRow[]> {
+  ): Promise<EmployeeListResult> {
     const where: Prisma.EmployeeWhereInput = { workspaceId, deletedAt: null };
 
     if (viewer.scope === 'own') {
@@ -318,13 +388,24 @@ export class EmployeeService {
       }];
     }
 
-    const employees = await db.employee.findMany({
-      where,
-      include: EMPLOYEE_INCLUDE,
-      orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
-      take: 500,
-    });
-    return employees.map(toEmployeeRow);
+    const limit = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.trunc(filters.limit ?? DEFAULT_PAGE_SIZE)));
+    const page = Math.max(1, Math.trunc(filters.page ?? 1));
+
+    const [total, employees] = await Promise.all([
+      db.employee.count({ where }),
+      db.employee.findMany({
+        where,
+        include: EMPLOYEE_INCLUDE,
+        orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+    ]);
+
+    return {
+      rows: employees.map(toEmployeeRow),
+      pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
+    };
   }
 
   async getById(
@@ -499,13 +580,16 @@ export class EmployeeService {
   async create(input: CreateEmployeeInput, workspaceId: string, db: PrismaClient): Promise<EmployeeRow> {
     if (!input.firstName?.trim() || !input.lastName?.trim()) throw new Error('First and last name are required');
     if (!input.email?.trim()) throw new Error('Email is required');
+    if (!EMAIL_RE.test(input.email.trim())) throw new Error('Email is not a valid address');
     if (!input.jobTitle?.trim()) throw new Error('Job title is required');
     if (!input.phone?.trim()) throw new Error('Phone is required');
     if (!input.location?.trim()) throw new Error('Location is required');
     if (!input.departmentId && !input.department) throw new Error('Department is required');
-    if (input.salary === undefined || input.salary === null || Number.isNaN(Number(input.salary))) {
+    const annualSalary = Number(input.salary);
+    if (input.salary === undefined || input.salary === null || Number.isNaN(annualSalary)) {
       throw new Error('Salary is required');
     }
+    if (annualSalary < 0) throw new Error('Salary cannot be negative');
 
     const existing = await db.employee.findFirst({
       where: { workspaceId, email: { equals: input.email.trim(), mode: 'insensitive' }, deletedAt: null },
@@ -527,44 +611,76 @@ export class EmployeeService {
       ? null
       : await this.resolveOrCreateUser(input.email, input.firstName, input.lastName, workspaceId, input.password, db);
 
-    const employee = await db.employee.create({
-      data: {
-        workspaceId,
-        userId: login?.userId ?? input.userId,
-        membershipId: login?.membershipId ?? input.membershipId,
-        employeeNumber: await this.nextEmployeeNumber(workspaceId, db),
-        firstName: input.firstName.trim(),
-        lastName: input.lastName.trim(),
-        email: input.email.trim(),
-        phone: input.phone.trim(),
-        departmentId,
-        positionId,
-        jobTitle: input.jobTitle.trim(),
-        employmentType: normalizeEmploymentType(input.employmentType),
-        status: normalizeStatus(input.status),
-        workingHours: input.workingHours ?? 40,
-        location: input.location.trim(),
-        address: input.address,
-        bio: input.bio,
-        managerId,
-        startDate: input.startDate ? new Date(input.startDate) : new Date(),
-        endDate: input.endDate ? new Date(input.endDate) : undefined,
-        dateOfBirth: input.dateOfBirth ? new Date(input.dateOfBirth) : undefined,
-        salary: Math.round(Number(input.salary) * 100),
-        currencyId,
-        bankAccountNumber: input.bankAccountNumber,
-        bankName: input.bankName,
-        bankBranchCode: input.bankBranchCode,
-        avatarUrl: input.avatarUrl,
-        linkedinUrl: input.linkedinUrl,
-        githubUrl: input.githubUrl,
-        websiteUrl: input.websiteUrl,
-        emergencyContactName: input.emergencyContactName,
-        emergencyContactPhone: input.emergencyContactPhone,
-        emergencyContactRelation: input.emergencyContactRelation,
-      },
-      include: EMPLOYEE_INCLUDE,
+    const employeeNumber = await this.nextEmployeeNumber(workspaceId, db);
+    const startDate = input.startDate ? parseDate(input.startDate, 'Start date') : new Date();
+    const salaryCents = Math.round(annualSalary * 100);
+
+    // The employee record and its opening compensation row are written
+    // together: payroll reads EmployeeCompensation, so a new hire that got one
+    // without the other would be invisible to (or double-counted by) payroll.
+    const employee = await db.$transaction(async (tx) => {
+      const created = await tx.employee.create({
+        data: {
+          workspaceId,
+          userId: login?.userId ?? input.userId,
+          membershipId: login?.membershipId ?? input.membershipId,
+          employeeNumber,
+          firstName: input.firstName.trim(),
+          lastName: input.lastName.trim(),
+          email: input.email.trim(),
+          phone: input.phone.trim(),
+          departmentId,
+          positionId,
+          jobTitle: input.jobTitle.trim(),
+          employmentType: normalizeEmploymentType(input.employmentType),
+          jobType: normalizeJobType(input.jobType),
+          status: normalizeStatus(input.status),
+          workingHours: input.workingHours ?? 40,
+          location: input.location.trim(),
+          city: input.city,
+          country: input.country,
+          address: input.address,
+          bio: input.bio,
+          managerId,
+          startDate,
+          endDate: input.endDate ? parseDate(input.endDate, 'End date') : undefined,
+          probationEndDate: input.probationEndDate ? parseDate(input.probationEndDate, 'Probation end date') : undefined,
+          contractEndDate: input.contractEndDate ? parseDate(input.contractEndDate, 'Contract end date') : undefined,
+          dateOfBirth: input.dateOfBirth ? parseDate(input.dateOfBirth, 'Date of birth') : undefined,
+          salary: salaryCents,
+          currencyId,
+          bankAccountNumber: input.bankAccountNumber,
+          bankName: input.bankName,
+          bankBranchCode: input.bankBranchCode,
+          avatarUrl: input.avatarUrl,
+          linkedinUrl: input.linkedinUrl,
+          githubUrl: input.githubUrl,
+          websiteUrl: input.websiteUrl,
+          biometricId: input.biometricId,
+          emergencyContactName: input.emergencyContactName,
+          emergencyContactPhone: input.emergencyContactPhone,
+          emergencyContactRelation: input.emergencyContactRelation,
+        },
+        include: EMPLOYEE_INCLUDE,
+      });
+
+      await tx.employeeCompensation.create({
+        data: {
+          workspaceId,
+          employeeId: created.id,
+          baseSalary: Math.round(salaryCents / PAY_PERIODS_PER_YEAR[DEFAULT_PAY_FREQUENCY]!),
+          payFrequency: DEFAULT_PAY_FREQUENCY,
+          currencyId,
+          effectiveFrom: startDate,
+          reason: 'Initial compensation on hire',
+        },
+      });
+
+      // Re-read so the returned row carries the compensation we just wrote
+      // (EMPLOYEE_INCLUDE resolves salary from it, not from the legacy column).
+      return tx.employee.findUniqueOrThrow({ where: { id: created.id }, include: EMPLOYEE_INCLUDE });
     });
+
     return toEmployeeRow(employee);
   }
 
@@ -576,29 +692,66 @@ export class EmployeeService {
   ): Promise<EmployeeRow> {
     const existing = await db.employee.findFirst({
       where: { id, workspaceId },
-      select: { id: true, deletedAt: true },
+      select: { id: true, deletedAt: true, email: true, userId: true },
     });
     if (!existing) throw new Error('Employee not found');
 
     if ('phone' in patch && !String(patch.phone ?? '').trim()) throw new Error('Phone is required');
     if ('location' in patch && !String(patch.location ?? '').trim()) throw new Error('Location is required');
 
+    // Email changes: validate, then reject collisions with a readable message
+    // rather than letting Prisma's unique-constraint error surface raw.
+    const newEmail = typeof patch.email === 'string' ? patch.email.trim() : null;
+    const emailChanged = !!newEmail && newEmail.toLowerCase() !== existing.email.toLowerCase();
+    if (newEmail !== null) {
+      if (!newEmail) throw new Error('Email is required');
+      if (!EMAIL_RE.test(newEmail)) throw new Error('Email is not a valid address');
+      if (emailChanged) {
+        const clash = await db.employee.findFirst({
+          where: { workspaceId, email: { equals: newEmail, mode: 'insensitive' }, deletedAt: null, id: { not: id } },
+          select: { id: true },
+        });
+        if (clash) throw new Error('An employee with this email already exists');
+
+        // User.email is unique tenant-wide, so a login owned by someone in
+        // another workspace also blocks the change — fail before writing the
+        // employee row rather than leaving login and profile out of sync.
+        if (existing.userId) {
+          const loginClash = await db.user.findFirst({
+            where: { email: { equals: newEmail, mode: 'insensitive' }, id: { not: existing.userId } },
+            select: { id: true },
+          });
+          if (loginClash) throw new Error('Another login account already uses this email');
+        }
+      }
+    }
+
     const data: Prisma.EmployeeUpdateInput = {};
     for (const field of UPDATABLE_FIELDS) {
       if (field in patch) (data as Record<string, unknown>)[field] = patch[field];
     }
+    if (newEmail) data.email = newEmail;
     // Frontend column alias: role → jobTitle
     if (typeof patch.role === 'string' && patch.role.trim()) data.jobTitle = patch.role.trim();
     if (patch.status !== undefined) data.status = normalizeStatus(patch.status);
     if (patch.employmentType !== undefined) data.employmentType = normalizeEmploymentType(patch.employmentType);
-    if (typeof patch.startDate === 'string') data.startDate = patch.startDate ? new Date(patch.startDate) : undefined;
-    if (typeof patch.hireDate === 'string') data.startDate = patch.hireDate ? new Date(patch.hireDate) : undefined;
-    if (patch.endDate !== undefined) data.endDate = patch.endDate ? new Date(patch.endDate as string) : null;
-    if (typeof patch.dateOfBirth === 'string') data.dateOfBirth = patch.dateOfBirth ? new Date(patch.dateOfBirth) : null;
-    else if (typeof patch.birthday === 'string') data.dateOfBirth = patch.birthday ? new Date(patch.birthday) : null;
+    if (patch.jobType !== undefined) data.jobType = normalizeJobType(patch.jobType);
+    if (typeof patch.startDate === 'string' && patch.startDate) data.startDate = parseDate(patch.startDate, 'Start date');
+    else if (typeof patch.hireDate === 'string' && patch.hireDate) data.startDate = parseDate(patch.hireDate, 'Hire date');
+    if (patch.endDate !== undefined) data.endDate = patch.endDate ? parseDate(patch.endDate, 'End date') : null;
+    if (patch.probationEndDate !== undefined) {
+      data.probationEndDate = patch.probationEndDate ? parseDate(patch.probationEndDate, 'Probation end date') : null;
+    }
+    if (patch.contractEndDate !== undefined) {
+      data.contractEndDate = patch.contractEndDate ? parseDate(patch.contractEndDate, 'Contract end date') : null;
+    }
+    if (typeof patch.dateOfBirth === 'string') data.dateOfBirth = patch.dateOfBirth ? parseDate(patch.dateOfBirth, 'Date of birth') : null;
+    else if (typeof patch.birthday === 'string') data.dateOfBirth = patch.birthday ? parseDate(patch.birthday, 'Birthday') : null;
     if (patch.salary !== undefined) {
-      if (patch.salary === null || Number.isNaN(Number(patch.salary))) throw new Error('Salary is required');
-      data.salary = Math.round(Number(patch.salary) * 100);
+      const salary = Number(patch.salary);
+      if (patch.salary === null || Number.isNaN(salary)) throw new Error('Salary is required');
+      if (salary < 0) throw new Error('Salary cannot be negative');
+      data.salary = Math.round(salary * 100);
     }
     if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null; // restore
     if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date(); // archive alias
@@ -629,7 +782,17 @@ export class EmployeeService {
       data.manager = managerId ? { connect: { id: managerId } } : { disconnect: true };
     }
 
-    const employee = await db.employee.update({ where: { id }, data, include: EMPLOYEE_INCLUDE });
+    // The linked User row is the actual login identity — leaving it behind
+    // means the employee keeps signing in (and receiving password resets and
+    // notifications) at their old address while HR sees the new one.
+    const employee = await db.$transaction(async (tx) => {
+      const updated = await tx.employee.update({ where: { id }, data, include: EMPLOYEE_INCLUDE });
+      if (emailChanged && existing.userId) {
+        await tx.user.update({ where: { id: existing.userId }, data: { email: newEmail! } });
+      }
+      return updated;
+    });
+
     return toEmployeeRow(employee);
   }
 
@@ -639,24 +802,39 @@ export class EmployeeService {
     await db.employee.update({ where: { id }, data: { deletedAt: new Date() } });
   }
 
+  /**
+   * Copies an employee as a draft for a similar hire. The copy gets a
+   * plus-addressed placeholder email (deliverable, and unique per workspace)
+   * and no login account — the caller is expected to send the user straight to
+   * the edit form to set a real email. Sensitive fields (bank details,
+   * emergency contact, home address, biometric id) are deliberately not copied.
+   */
   async duplicate(id: string, workspaceId: string, db: PrismaClient): Promise<EmployeeRow> {
     const src = await db.employee.findFirst({ where: { id, workspaceId, deletedAt: null } });
     if (!src) throw new Error('Employee not found');
+
+    const [local, domain] = src.email.split('@');
+    const suffix = String(Date.now()).slice(-6);
+    const copyEmail = domain ? `${local}+copy${suffix}@${domain}` : `copy${suffix}.${src.email}`;
+
     const copy = await db.employee.create({
       data: {
         workspaceId,
         employeeNumber: await this.nextEmployeeNumber(workspaceId, db),
         firstName: src.firstName,
         lastName: `${src.lastName} (copy)`,
-        email: `copy+${Date.now()}.${src.email}`,
+        email: copyEmail,
         phone: src.phone,
         departmentId: src.departmentId,
         positionId: src.positionId,
         jobTitle: src.jobTitle,
         employmentType: src.employmentType,
+        jobType: src.jobType,
         status: 'ACTIVE',
         workingHours: src.workingHours,
         location: src.location,
+        city: src.city,
+        country: src.country,
         managerId: src.managerId,
         startDate: new Date(),
         salary: src.salary,

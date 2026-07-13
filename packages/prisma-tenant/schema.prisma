@@ -82,6 +82,14 @@ enum EmployeeStatus {
   TERMINATED
 }
 
+/// Where an employee works from — distinct from EmploymentType
+/// (which is the contract shape, not the work location model).
+enum JobType {
+  ONSITE
+  REMOTE
+  HYBRID
+}
+
 /// Org-global vs workspace-contextual roles.
 /// CHECK role_kind_workspace enforces workspaceId presence.
 enum RoleKind {
@@ -1113,15 +1121,22 @@ model Employee {
   positionId     String?
   jobTitle       String
   employmentType EmploymentType @default(FULL_TIME)
+  jobType        JobType?
   status         EmployeeStatus @default(ACTIVE)
   workingHours   Int            @default(40)
+  /// Work location shown in the company directory (e.g. "San Francisco, US").
+  /// The employee's private home address lives in `address`, not here.
   location       String
+  city           String?
+  country        String?
   officeId       String?
   nationalityCountryCode String?
   isExpat        Boolean        @default(false)
   managerId      String?
   startDate      DateTime       @db.Date
   endDate        DateTime?      @db.Date
+  probationEndDate DateTime?    @db.Date
+  contractEndDate  DateTime?    @db.Date
   dateOfBirth    DateTime?      @db.Date
 
   // ─── Compensation (cents) ───
@@ -1137,7 +1152,11 @@ model Employee {
   linkedinUrl String?
   githubUrl   String?
   websiteUrl  String?
+  /// Private home address. Governed by the "address" catalog field
+  /// (sensitive) — never surfaced in the directory list.
   address     String?
+  /// Enrollment id on the biometric/attendance device.
+  biometricId String?
 
   // ─── Emergency contact ───
   emergencyContactName     String?

@@ -26,8 +26,6 @@ import {
   Activity,
   X,
   Pencil,
-  MessageSquare,
-  MoreHorizontal,
   Cake,
   Linkedin,
   Github,
@@ -40,12 +38,12 @@ import {
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { openEditSheet, openActionById } from "@/lib/orbita/action-registry";
-import { useEmployees, useSalaryRevisions } from "@/hooks/use-entities";
+import { useEmployees, useSalaryRevisions, useEmployeeDocuments, useAuditLogs } from "@/hooks/use-entities";
 import { useBaseCurrency } from "@/hooks/use-base-currency";
-import { usePermission } from "@/hooks/use-permission";
+import { usePermission, useCan } from "@/hooks/use-permission";
 import { formatCurrency } from "@/lib/format-currency";
 import { employeesApi } from "@/lib/api/employees";
-import type { SalaryRevision } from "@/types";
+import type { SalaryRevision, EmployeeDocument, AuditLog } from "@/types";
 
 export type EmployeeProfile = {
   id: string;
@@ -127,6 +125,9 @@ export function EmployeeProfileSheet() {
   // label next to a dash. visibleFields holds the catalog field ids allowed.
   const { visibleFields: employeeFields } = usePermission("employee", "view");
   const canSee = React.useCallback((field: string) => employeeFields.includes(field), [employeeFields]);
+  // The backend rejects an unpermitted edit anyway; hiding the affordance stops
+  // a viewer from filling out the whole wizard only to be 403'd at submit.
+  const canEdit = useCan("employee", "edit");
   // Direct reports — computed from the already-fetched employee list rather
   // than a bespoke endpoint; also feeds the "Manager & Team" card.
   const { items: allEmployees } = useEmployees();
@@ -178,20 +179,26 @@ export function EmployeeProfileSheet() {
               </div>
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              <Button size="sm" className="gap-1.5" onClick={() => { toast.success("Message sent"); }}>
-                <MessageSquare className="h-4 w-4" /> Message
-              </Button>
               <Button
-                variant="outline"
                 size="sm"
                 className="gap-1.5"
-                onClick={() => {
-                  close();
-                  openEditSheet("create-employee", profile.id, "employees", { title: `Edit ${profile.name}` });
-                }}
+                onClick={() => window.open(`mailto:${profile.email}`, "_self")}
               >
-                <Pencil className="h-4 w-4" /> Edit
+                <Mail className="h-4 w-4" /> Email
               </Button>
+              {canEdit && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => {
+                    close();
+                    openEditSheet("create-employee", profile.id, "employees", { title: `Edit ${profile.name}` });
+                  }}
+                >
+                  <Pencil className="h-4 w-4" /> Edit
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"
@@ -200,17 +207,16 @@ export function EmployeeProfileSheet() {
               >
                 <Calendar className="h-4 w-4" /> Schedule 1:1
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-1.5"
-                onClick={() => setPasswordDialogOpen(true)}
-              >
-                <KeyRound className="h-4 w-4" /> Set Password
-              </Button>
-              <Button variant="ghost" size="icon-sm" onClick={() => toast("More options")}>
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
+              {canEdit && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => setPasswordDialogOpen(true)}
+                >
+                  <KeyRound className="h-4 w-4" /> Set Password
+                </Button>
+              )}
             </div>
           </div>
         </div>
@@ -337,19 +343,11 @@ export function EmployeeProfileSheet() {
               </TabsContent>
 
               <TabsContent value="documents" className="mt-0 overflow-y-auto scrollbar-thin p-6">
-                <EmptyState
-                  icon={FileText}
-                  title="No documents yet"
-                  description="Contracts, offer letters, and other files uploaded for this employee will appear here."
-                />
+                <DocumentsTab employeeId={profile.id} open={open} />
               </TabsContent>
 
               <TabsContent value="activity" className="mt-0 overflow-y-auto scrollbar-thin p-6">
-                <EmptyState
-                  icon={Activity}
-                  title="No activity yet"
-                  description="A timeline of changes and events for this employee will appear here."
-                />
+                <ActivityTab employeeId={profile.id} open={open} />
               </TabsContent>
             </Tabs>
           </div>
@@ -476,6 +474,95 @@ function SetPasswordDialog({
   );
 }
 
+/* ---------- tabs backed by real APIs ---------- */
+
+function TabSpinner() {
+  return (
+    <div className="flex items-center justify-center py-12">
+      <span className="h-6 w-6 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+    </div>
+  );
+}
+
+/** Files uploaded for this employee (GET /api/employee-documents?employeeId=…).
+ *  Only fetched while the sheet is open — the sheet stays mounted app-wide. */
+function DocumentsTab({ employeeId, open }: { employeeId: string; open: boolean }) {
+  const { items, isLoading } = useEmployeeDocuments({ employeeId }, { enabled: open });
+  const docs = items as EmployeeDocument[];
+
+  if (isLoading) return <TabSpinner />;
+  if (docs.length === 0) {
+    return (
+      <EmptyState
+        icon={FileText}
+        title="No documents yet"
+        description="Contracts, offer letters, and other files uploaded for this employee will appear here."
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      {docs.map((d) => (
+        <a
+          key={d.id}
+          href={d.fileUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 transition-colors hover:bg-accent"
+        >
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+            <FileText className="h-4 w-4" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium text-foreground">{d.title}</p>
+            <p className="truncate text-[11px] text-muted-foreground">
+              {d.category}
+              {d.expiryDate ? ` · expires ${formatDate(d.expiryDate)}` : ""}
+            </p>
+          </div>
+          {d.isVerified && <Badge variant="success" size="sm">Verified</Badge>}
+        </a>
+      ))}
+    </div>
+  );
+}
+
+/** Audit trail for this employee record (GET /api/audit-logs?resource=Employee&resourceId=…). */
+function ActivityTab({ employeeId, open }: { employeeId: string; open: boolean }) {
+  const { items, isLoading } = useAuditLogs({ resource: "Employee", resourceId: employeeId });
+  const logs = items as AuditLog[];
+
+  if (!open) return null;
+  if (isLoading) return <TabSpinner />;
+  if (logs.length === 0) {
+    return (
+      <EmptyState
+        icon={Activity}
+        title="No activity yet"
+        description="A timeline of changes and events for this employee will appear here."
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {logs.map((log) => (
+        <div key={log.id} className="flex gap-3">
+          <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm text-foreground">{log.summary ?? log.action}</p>
+            <p className="text-[11px] text-muted-foreground">
+              {log.actor ?? "System"}
+              {log.timestamp ? ` · ${formatDateTime(log.timestamp)}` : ""}
+            </p>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /* ---------- helpers ---------- */
 
 function calcTenure(iso: string): string {
@@ -492,6 +579,12 @@ function calcTenure(iso: string): string {
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString("en-US", {
+    month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
+  });
 }
 
 function InfoRow({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {

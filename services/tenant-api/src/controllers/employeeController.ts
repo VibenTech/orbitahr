@@ -25,29 +25,38 @@ const authService = new AuthService();
    alias map.
 ──────────────────────────────────────────────────────────────────── */
 
-/** Structural/relational keys not yet exposed in the field catalog — always
+/** Structural/relational keys not exposed in the field catalog — always
  *  visible/writable regardless of field-level restriction, so restricting
  *  catalog fields can't silently break profile pictures, edit-form
- *  prefills, or other UI chrome the Role Builder has no control over yet. */
+ *  prefills, or other UI chrome the Role Builder has no control over.
+ *  Anything a customer might reasonably want to restrict belongs in the
+ *  catalog (rbac.ts MODULES + fieldPolicyMaps.ts) instead of here —
+ *  emergency contact and bank details were moved out for exactly that reason. */
 const EMPLOYEE_READ_ALWAYS_KEEP = [
   'id', 'employeeNumber', 'firstName', 'lastName', 'avatarUrl', 'departmentId', 'positionId', 'managerId',
   'employmentType', 'workingHours', 'endDate', 'bio', 'linkedinUrl', 'githubUrl', 'websiteUrl',
-  'currencyId', 'emergencyContactName', 'emergencyContactPhone', 'emergencyContactRelation',
+  'currencyId', 'biometricId',
   'userId', 'membershipId', 'roleId', 'createdAt', 'updatedAt', 'deletedAt',
 ];
+/** `password` is create-only (employeeService.create → resolveOrCreateUser);
+ *  update() ignores it, and password changes go through /set-password. */
 const EMPLOYEE_WRITE_ALWAYS_ALLOW = [
   'positionId', 'employmentType', 'workingHours', 'endDate', 'avatarUrl', 'bio',
-  'linkedinUrl', 'githubUrl', 'websiteUrl', 'emergencyContactName', 'emergencyContactPhone',
-  'emergencyContactRelation', 'roleId', 'password',
+  'linkedinUrl', 'githubUrl', 'websiteUrl', 'biometricId', 'createLogin',
+  'roleId', 'password',
 ];
 
 /**
  * Assigns a role to the employee's linked login as part of a create/update
  * request — mirrors what Team & Roles' role picker does, but inline in the
  * employee wizard. Requires settings:edit (role assignment is a permissions
- * action, not an employee-record edit) — silently skipped otherwise so an
+ * action, not an employee-record edit) — skipped otherwise so an
  * employee:create/edit-only actor can't grant roles through this side door.
  * Auto-creates a login for the employee if they don't have one yet.
+ *
+ * Returns 'skipped' when the actor lacks settings:edit so the caller can say so
+ * in the response — the rest of the save succeeded, but the role did not stick,
+ * and reporting a bare "Updated successfully" would be a lie.
  */
 async function applyRoleAssignment(
   req: Request,
@@ -55,10 +64,10 @@ async function applyRoleAssignment(
   userId: string | null,
   roleIdRaw: unknown,
   db: PrismaClient,
-): Promise<void> {
-  if (typeof roleIdRaw !== 'string' || !roleIdRaw.trim() || roleIdRaw === '__none__') return;
+): Promise<'assigned' | 'skipped' | 'noop'> {
+  if (typeof roleIdRaw !== 'string' || !roleIdRaw.trim() || roleIdRaw === '__none__') return 'noop';
   const user = req.user!;
-  if (!user.isSuperAdmin && !user.permissions.includes('settings:edit')) return;
+  if (!user.isSuperAdmin && !user.permissions.includes('settings:edit')) return 'skipped';
 
   let uid = userId;
   if (!uid) {
@@ -70,7 +79,10 @@ async function applyRoleAssignment(
     { userId: user.userId, workspaceId: user.workspaceId!, isSuperAdmin: !!user.isSuperAdmin },
     db,
   );
+  return 'assigned';
 }
+
+const ROLE_SKIPPED_NOTE = 'the role was not changed (requires Settings: edit permission)';
 
 async function viewerFor(req: Request, action: string): Promise<EmployeeViewer> {
   const user = req.user!;
@@ -83,6 +95,13 @@ function firstString(v: unknown): string | undefined {
   if (typeof v === 'string' && v.trim()) return v;
   if (Array.isArray(v) && typeof v[0] === 'string') return v[0];
   return undefined;
+}
+
+function firstNumber(v: unknown): number | undefined {
+  const raw = firstString(v);
+  if (raw === undefined) return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : undefined;
 }
 
 /**
@@ -122,7 +141,9 @@ async function assertWriteScope(
   return { ok: false, status: 403, message: 'Access denied: employee out of scope' };
 }
 
-/** Maps a raw request/import body to the CreateEmployeeInput shape. */
+/** Maps a raw request/import body to the CreateEmployeeInput shape.
+ *  Every key the Add/Edit Employee wizard submits must be represented here —
+ *  a key that isn't read is silently dropped, which is worse than rejecting it. */
 function toEmployeeInput(body: Record<string, any>): CreateEmployeeInput {
   const hasSalary = body.salary !== undefined && body.salary !== null && body.salary !== '';
   const hasWorkingHours = body.workingHours !== undefined && body.workingHours !== null && body.workingHours !== '';
@@ -136,14 +157,21 @@ function toEmployeeInput(body: Record<string, any>): CreateEmployeeInput {
     department: body.department,
     positionId: body.positionId,
     employmentType: body.employmentType,
+    jobType: body.jobType,
     status: body.status,
+    // Work location for the directory. Spreadsheet imports often carry only
+    // city/country columns, so compose one when no explicit location is given.
     location: body.location ?? (body.city && body.country ? `${body.city}, ${body.country}` : undefined),
+    city: body.city,
+    country: body.country,
     address: body.address,
     bio: body.bio,
     managerId: body.managerId ?? body.manager,
     startDate: body.startDate ?? body.hireDate,
     dateOfBirth: body.dateOfBirth ?? body.birthday,
     endDate: body.endDate,
+    probationEndDate: body.probationEndDate,
+    contractEndDate: body.contractEndDate,
     currencyId: body.currencyId,
     currency: body.currency,
     bankAccountNumber: body.bankAccountNumber,
@@ -153,6 +181,7 @@ function toEmployeeInput(body: Record<string, any>): CreateEmployeeInput {
     linkedinUrl: body.linkedinUrl ?? body.linkedin,
     githubUrl: body.githubUrl ?? body.github,
     websiteUrl: body.websiteUrl ?? body.website,
+    biometricId: body.biometricId,
     emergencyContactName: body.emergencyContactName,
     emergencyContactPhone: body.emergencyContactPhone,
     emergencyContactRelation: body.emergencyContactRelation,
@@ -167,7 +196,7 @@ export class EmployeeController {
   async list(req: Request, res: Response): Promise<void> {
     try {
       const viewer = await viewerFor(req, 'view');
-      const rows = await employeeService.list(
+      const { rows, pagination } = await employeeService.list(
         {
           search: firstString(req.query.search),
           status: firstString(req.query.status),
@@ -175,6 +204,8 @@ export class EmployeeController {
           department: firstString(req.query.department),
           employmentType: firstString(req.query.employmentType),
           managerId: firstString(req.query.managerId),
+          page: firstNumber(req.query.page),
+          limit: firstNumber(req.query.limit),
         },
         viewer,
         req.user!.workspaceId!,
@@ -182,7 +213,7 @@ export class EmployeeController {
       );
       const { read } = await loadModulePolicy(getTenantSlug(req), 'employee', getDb(req));
       const rule = expandFieldRule(getFieldRule(req, 'employee', 'view'), read);
-      res.json({ success: true, data: filterFields(rows, rule, EMPLOYEE_READ_ALWAYS_KEEP) });
+      res.json({ success: true, data: filterFields(rows, rule, EMPLOYEE_READ_ALWAYS_KEEP), pagination });
     } catch (error) {
       logApiError(req, 'employees.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load employees')));
@@ -228,14 +259,22 @@ export class EmployeeController {
         req.user!.workspaceId!,
         getDb(req),
       );
+      let roleOutcome: 'assigned' | 'skipped' | 'noop' = 'noop';
       if (body.roleId) {
-        await applyRoleAssignment(req, row.id, row.userId, body.roleId, getDb(req))
-          .catch((err) => logApiError(req, 'employees.create.assignRole', err));
+        roleOutcome = await applyRoleAssignment(req, row.id, row.userId, body.roleId, getDb(req))
+          .catch((err) => {
+            logApiError(req, 'employees.create.assignRole', err);
+            return 'skipped' as const;
+          });
       }
       auditService
         .log(getDb(req), auditService.fromReq(req), 'Create', 'Employee', row.id, `Created employee ${row.name}`)
         .catch(() => null);
-      res.status(201).json({ success: true, message: 'Employee created', data: row });
+      res.status(201).json({
+        success: true,
+        message: roleOutcome === 'skipped' ? `Employee created — ${ROLE_SKIPPED_NOTE}` : 'Employee created',
+        data: row,
+      });
     } catch (error) {
       res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create employee'));
     }
@@ -258,14 +297,22 @@ export class EmployeeController {
         return;
       }
       const row = await employeeService.update(id, req.body ?? {}, req.user!.workspaceId!, getDb(req));
+      let roleOutcome: 'assigned' | 'skipped' | 'noop' = 'noop';
       if (req.body?.roleId) {
-        await applyRoleAssignment(req, id, row.userId, req.body.roleId, getDb(req))
-          .catch((err) => logApiError(req, 'employees.update.assignRole', err));
+        roleOutcome = await applyRoleAssignment(req, id, row.userId, req.body.roleId, getDb(req))
+          .catch((err) => {
+            logApiError(req, 'employees.update.assignRole', err);
+            return 'skipped' as const;
+          });
       }
       auditService
         .log(getDb(req), auditService.fromReq(req), 'Update', 'Employee', id, `Updated employee ${row.name}`)
         .catch(() => null);
-      res.json({ success: true, message: 'Employee updated', data: row });
+      res.json({
+        success: true,
+        message: roleOutcome === 'skipped' ? `Employee updated — ${ROLE_SKIPPED_NOTE}` : 'Employee updated',
+        data: row,
+      });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to update employee';
       res.status(message === 'Employee not found' ? 404 : 400).json(errorResponse(message));
@@ -378,11 +425,6 @@ export class EmployeeController {
   // POST /api/employees/bulk — { ids, action }
   async bulk(req: Request, res: Response): Promise<void> {
     try {
-      const guard = await assertWriteScope(req, 'delete', undefined, 'all');
-      if (!guard.ok) {
-        res.status(guard.status).json(errorResponse(guard.message));
-        return;
-      }
       const ids = req.body?.ids;
       const action = req.body?.action;
       if (!Array.isArray(ids) || ids.length === 0 || ids.some((i: unknown) => typeof i !== 'string')) {
@@ -391,6 +433,19 @@ export class EmployeeController {
       }
       if (!['delete', 'archive', 'restore'].includes(action)) {
         res.status(400).json(errorResponse('action must be delete, archive or restore'));
+        return;
+      }
+      // Archiving/restoring is a lesser act than deleting and is gated on `edit`
+      // here, matching the single-record row-menu path (row-actions.tsx). Only a
+      // real bulk delete demands `employee:delete`.
+      const requiredAction = action === 'delete' ? 'delete' : 'edit';
+      if (!req.user!.isSuperAdmin && !req.user!.permissions.includes(`employee:${requiredAction}`)) {
+        res.status(403).json(errorResponse('Insufficient permissions'));
+        return;
+      }
+      const guard = await assertWriteScope(req, requiredAction, undefined, 'all');
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
         return;
       }
       const count = await employeeService.bulkAction(ids, action, req.user!.workspaceId!, getDb(req));

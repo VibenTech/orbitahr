@@ -97,7 +97,10 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
           { name: "email", label: "Work email", type: "email", placeholder: "sarah.chen@orbitahr.com", required: true, colSpan: 2 },
           { name: "phone", label: "Phone", type: "tel", placeholder: "+1 (415) 555-0100", required: true },
           { name: "dateOfBirth", label: "Date of birth", type: "date" },
-          { name: "location", label: "Home address", type: "text", placeholder: "742 Evergreen Terrace, San Francisco, US", colSpan: 2, required: true, catalogField: "address" },
+          // Private home address — governed by the sensitive "Home Address"
+          // catalog field. Distinct from `location` (Employment step), which is
+          // the work location shown in the company directory.
+          { name: "address", label: "Home address", type: "text", placeholder: "742 Evergreen Terrace", colSpan: 2, catalogField: "address", helper: "Private — only roles granted the Home Address field can see this" },
           { name: "country", label: "Country", type: "select", optionsSource: "countries", placeholder: "Select country" },
           { name: "city", label: "City", type: "select", optionsSource: "cities", placeholder: "Select country first", helper: "Choose a country to see its cities" },
           { name: "bio", label: "Bio", type: "textarea", placeholder: "Short bio...", colSpan: 2, rows: 2 },
@@ -123,7 +126,9 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
             { label: "Hybrid", value: "HYBRID" },
           ], default: "HYBRID" },
           { name: "workingHours", label: "Working hours/week", type: "number", default: 40, min: 1, max: 60 },
-          { name: "hireDate", label: "Hire date", type: "date", required: true },
+          // Work location — this is what the directory shows. The home address
+          // lives on the Personal Information step.
+          { name: "location", label: "Work location", type: "text", placeholder: "San Francisco, US", required: true, catalogField: "location", helper: "Shown in the company directory" },
           { name: "startDate", label: "Start date", type: "date", required: true },
           { name: "probationEndDate", label: "Probation end date", type: "date" },
           { name: "contractEndDate", label: "Contract end date", type: "date" },
@@ -146,34 +151,29 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
             compute: (monthly) => (monthly === "" || monthly === undefined || monthly === null ? undefined : Number(monthly) * 12),
             helper: "Auto-calculated" },
           { name: "currency", label: "Currency", type: "select", optionsSource: "currencies", default: "USD" },
-          { name: "bankName", label: "Bank name", type: "text", placeholder: "Chase" },
-          { name: "bankAccountNumber", label: "Bank account number", type: "text", placeholder: "****4521" },
-          { name: "bankBranchCode", label: "Bank branch code", type: "text", placeholder: "SF-001" },
-          { name: "legalEntityId", label: "Legal entity", type: "select", options: [
-            { label: "OrbitaHR Inc. (US)", value: "le1" },
-            { label: "OrbitaHR Ltd (UK)", value: "le2" },
-          ]},
+          { name: "bankName", label: "Bank name", type: "text", placeholder: "Chase", catalogField: "bank_details" },
+          { name: "bankAccountNumber", label: "Bank account number", type: "text", placeholder: "****4521", catalogField: "bank_details" },
+          { name: "bankBranchCode", label: "Bank branch code", type: "text", placeholder: "SF-001", catalogField: "bank_details" },
         ],
       },
       {
         title: "Emergency & Biometric",
         description: "Emergency contact and biometric enrollment",
         fields: [
-          { name: "emergencyContactName", label: "Emergency contact name", type: "text", placeholder: "Jane Doe" },
-          { name: "emergencyContactPhone", label: "Emergency contact phone", type: "tel", placeholder: "+1 (415) 555-0100" },
-          { name: "emergencyContactRelation", label: "Relationship", type: "select", options: [
+          { name: "emergencyContactName", label: "Emergency contact name", type: "text", placeholder: "Jane Doe", catalogField: "emergency_contact" },
+          { name: "emergencyContactPhone", label: "Emergency contact phone", type: "tel", placeholder: "+1 (415) 555-0100", catalogField: "emergency_contact" },
+          { name: "emergencyContactRelation", label: "Relationship", type: "select", catalogField: "emergency_contact", options: [
             { label: "Spouse", value: "spouse" },
             { label: "Parent", value: "parent" },
             { label: "Sibling", value: "sibling" },
             { label: "Friend", value: "friend" },
             { label: "Other", value: "other" },
           ]},
-          { name: "biometricId", label: "Biometric ID", type: "text", placeholder: "1001" },
+          { name: "biometricId", label: "Biometric ID", type: "text", placeholder: "1001", helper: "Enrollment id on the attendance device" },
           { name: "avatarUrl", label: "Profile photo", type: "avatar", colSpan: 2 },
         ],
       },
     ],
-    onSubmit: (v) => `${v.firstName} ${v.lastName} added. Onboarding kicked off.`,
   },
 
   "create-leave": {
