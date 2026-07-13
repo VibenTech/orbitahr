@@ -3,12 +3,12 @@ import type { Request, Response } from 'express';
 import { body, param } from 'express-validator';
 import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
-import { getDb } from '../utils/getDb';
+import { getDb, getTenantSlug } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { resolveWidestScope, type PermissionScope } from '../utils/permissionScope';
 import { getFieldRule, expandFieldRule, filterFields, disallowedWriteFields, canSeeField } from '../utils/fieldAccess';
-import { loadFieldMap } from '../utils/fieldPolicyLoader';
+import { loadModulePolicy } from '../utils/fieldPolicyLoader';
 
 const router = Router();
 router.use(authenticateToken);
@@ -177,7 +177,7 @@ router.get(
       if (status) where.status = status.toUpperCase();
       if (category) where.category = { code: category.toLowerCase() };
       const rows = await (db as any).asset.findMany({ where, orderBy: { tag: 'asc' }, include: assetInclude });
-      const readMap = await loadFieldMap('asset', 'read', db);
+      const { read: readMap } = await loadModulePolicy(getTenantSlug(req), 'asset', db);
       const rule = expandFieldRule(getFieldRule(req, 'asset', 'view'), readMap);
       res.json(successResponse(filterFields(rows.map(transformAsset), rule, ASSET_READ_ALWAYS_KEEP), 'Assets'));
     } catch (err) {
@@ -429,7 +429,7 @@ router.get(
       const viewer = await viewerFor(req, 'view');
       const row = await (db as any).asset.findFirst({ where: { id: String(req.params['id']), deletedAt: null, ...scopeWhere(viewer) }, include: assetInclude });
       if (!row) { res.status(404).json(errorResponse('Asset not found')); return; }
-      const readMap = await loadFieldMap('asset', 'read', db);
+      const { read: readMap } = await loadModulePolicy(getTenantSlug(req), 'asset', db);
       const rule = expandFieldRule(getFieldRule(req, 'asset', 'view'), readMap);
       res.json(successResponse(filterFields(transformAsset(row), rule, ASSET_READ_ALWAYS_KEEP), 'Asset'));
     } catch (err) {
@@ -486,7 +486,7 @@ router.post(
       const workspaceId = req.user!.workspaceId!;
       const b = req.body;
 
-      const writeMap = await loadFieldMap('asset', 'write', db);
+      const { write: writeMap } = await loadModulePolicy(getTenantSlug(req), 'asset', db);
       const createRule = expandFieldRule(getFieldRule(req, 'asset', 'create'), writeMap);
       const violations = disallowedWriteFields(b ?? {}, createRule, ASSET_WRITE_ALWAYS_ALLOW);
       if (violations.length > 0) { res.status(403).json(errorResponse(`Not permitted to edit: ${violations.join(', ')}`)); return; }
@@ -510,7 +510,7 @@ router.post(
         include: assetInclude,
       });
       await logHistory(db, workspaceId, row.id, 'CREATED', { newStatus: 'AVAILABLE', byEmployeeId: req.user!.employeeId ?? null, notes: 'Asset created' });
-      const readMap = await loadFieldMap('asset', 'read', db);
+      const { read: readMap } = await loadModulePolicy(getTenantSlug(req), 'asset', db);
       const readRule = expandFieldRule(getFieldRule(req, 'asset', 'view'), readMap);
       res.status(201).json(successResponse(filterFields(transformAsset(row), readRule, ASSET_READ_ALWAYS_KEEP), 'Asset created'));
     } catch (err) {
@@ -533,7 +533,7 @@ const updateAsset = async (req: Request, res: Response): Promise<void> => {
     if (!writeScope.ok) { res.status(writeScope.status).json(errorResponse(writeScope.message)); return; }
 
     const b = req.body;
-    const writeMap = await loadFieldMap('asset', 'write', db);
+    const { write: writeMap } = await loadModulePolicy(getTenantSlug(req), 'asset', db);
     const editRule = expandFieldRule(getFieldRule(req, 'asset', 'edit'), writeMap);
     const violations = disallowedWriteFields(b ?? {}, editRule, ASSET_WRITE_ALWAYS_ALLOW);
     if (violations.length > 0) { res.status(403).json(errorResponse(`Not permitted to edit: ${violations.join(', ')}`)); return; }
@@ -556,7 +556,7 @@ const updateAsset = async (req: Request, res: Response): Promise<void> => {
     if (data.status && data.status !== existing.status) {
       await logHistory(db, workspaceId, id, 'STATUS_CHANGED', { previousStatus: existing.status, newStatus: data.status, byEmployeeId: req.user!.employeeId ?? null });
     }
-    const readMap = await loadFieldMap('asset', 'read', db);
+    const { read: readMap } = await loadModulePolicy(getTenantSlug(req), 'asset', db);
     const readRule = expandFieldRule(getFieldRule(req, 'asset', 'view'), readMap);
     res.json(successResponse(filterFields(transformAsset(row), readRule, ASSET_READ_ALWAYS_KEEP), 'Asset updated'));
   } catch (err) {

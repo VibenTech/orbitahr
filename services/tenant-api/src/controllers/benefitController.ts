@@ -2,29 +2,12 @@ import type { Request, Response } from 'express';
 import { benefitService, type EnrollmentViewer } from '../services/benefitService';
 import { auditService } from '../services/auditService';
 import { resolveWidestScope } from '../utils/permissionScope';
-import { getDb } from '../utils/getDb';
+import { getDb, getTenantSlug } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { disallowedWriteFields, expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
-
-const BENEFITS_READ_FIELD_MAP: Record<string, readonly string[]> = {
-  plan_name: ['name', 'planName'],
-  provider: ['provider'],
-  tier: ['tier'],
-  premium: ['premium'],
-  coverage: ['coverage'],
-  enrolled: ['enrolledCount'],
-};
-
-const BENEFITS_WRITE_FIELD_MAP: Record<string, readonly string[]> = {
-  plan_name: ['name', 'planName'],
-  provider: ['provider'],
-  tier: ['tier'],
-  premium: ['premium'],
-  coverage: ['coverage'],
-  enrolled: ['enrolledCount'],
-};
+import { loadModulePolicy } from '../utils/fieldPolicyLoader';
 
 const BENEFITS_READ_ALWAYS_KEEP = ['id', 'workspaceId', 'createdAt', 'updatedAt', 'isActive'];
 const BENEFITS_WRITE_ALWAYS_ALLOW = ['id', 'workspaceId', 'isActive', 'description'];
@@ -41,7 +24,8 @@ export class BenefitController {
   async listPlans(req: Request, res: Response): Promise<void> {
     try {
       const rows = await benefitService.listPlans(req.user!.workspaceId!, getDb(req));
-      const rule = expandFieldRule(getFieldRule(req, 'benefits', 'view'), BENEFITS_READ_FIELD_MAP);
+      const { read } = await loadModulePolicy(getTenantSlug(req), 'benefits', getDb(req));
+      const rule = expandFieldRule(getFieldRule(req, 'benefits', 'view'), read);
       res.json({ success: true, data: filterFields(rows, rule, BENEFITS_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'benefits.plans.list', error);
@@ -57,7 +41,8 @@ export class BenefitController {
         res.status(404).json(errorResponse('Benefit plan not found'));
         return;
       }
-      const rule = expandFieldRule(getFieldRule(req, 'benefits', 'view'), BENEFITS_READ_FIELD_MAP);
+      const { read } = await loadModulePolicy(getTenantSlug(req), 'benefits', getDb(req));
+      const rule = expandFieldRule(getFieldRule(req, 'benefits', 'view'), read);
       res.json({ success: true, data: filterFields(row, rule, BENEFITS_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'benefits.plans.get', error);
@@ -69,7 +54,8 @@ export class BenefitController {
   async createPlan(req: Request, res: Response): Promise<void> {
     try {
       const body = req.body ?? {};
-      const createRule = expandFieldRule(getFieldRule(req, 'benefits', 'create'), BENEFITS_WRITE_FIELD_MAP);
+      const { read, write } = await loadModulePolicy(getTenantSlug(req), 'benefits', getDb(req));
+      const createRule = expandFieldRule(getFieldRule(req, 'benefits', 'create'), write);
       const violations = disallowedWriteFields(body, createRule, BENEFITS_WRITE_ALWAYS_ALLOW);
       if (violations.length > 0) {
         res.status(403).json(errorResponse(`Not permitted to edit: ${violations.join(', ')}`));
@@ -89,7 +75,7 @@ export class BenefitController {
         getDb(req),
       );
       auditService.log(getDb(req), auditService.fromReq(req), 'Create', 'BenefitPlan', row.id, `Created benefit plan ${row.name}`).catch(() => null);
-      const rule = expandFieldRule(getFieldRule(req, 'benefits', 'view'), BENEFITS_READ_FIELD_MAP);
+      const rule = expandFieldRule(getFieldRule(req, 'benefits', 'view'), read);
       res.status(201).json({ success: true, message: 'Benefit plan created', data: filterFields(row, rule, BENEFITS_READ_ALWAYS_KEEP) });
     } catch (error) {
       res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create benefit plan'));
@@ -100,7 +86,8 @@ export class BenefitController {
   async updatePlan(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id as string;
-      const editRule = expandFieldRule(getFieldRule(req, 'benefits', 'edit'), BENEFITS_WRITE_FIELD_MAP);
+      const { read, write } = await loadModulePolicy(getTenantSlug(req), 'benefits', getDb(req));
+      const editRule = expandFieldRule(getFieldRule(req, 'benefits', 'edit'), write);
       const violations = disallowedWriteFields(req.body ?? {}, editRule, BENEFITS_WRITE_ALWAYS_ALLOW);
       if (violations.length > 0) {
         res.status(403).json(errorResponse(`Not permitted to edit: ${violations.join(', ')}`));
@@ -108,7 +95,7 @@ export class BenefitController {
       }
       const row = await benefitService.updatePlan(id, req.body ?? {}, req.user!.workspaceId!, getDb(req));
       auditService.log(getDb(req), auditService.fromReq(req), 'Update', 'BenefitPlan', id, `Updated benefit plan ${row.name}`).catch(() => null);
-      const rule = expandFieldRule(getFieldRule(req, 'benefits', 'view'), BENEFITS_READ_FIELD_MAP);
+      const rule = expandFieldRule(getFieldRule(req, 'benefits', 'view'), read);
       res.json({ success: true, message: 'Benefit plan updated', data: filterFields(row, rule, BENEFITS_READ_ALWAYS_KEEP) });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to update benefit plan';

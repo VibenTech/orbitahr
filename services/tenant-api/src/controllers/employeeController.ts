@@ -5,50 +5,25 @@ import { AuthService } from '../services/authService';
 import { roleService } from '../services/roleService';
 import { auditService } from '../services/auditService';
 import { resolveWidestScope } from '../utils/permissionScope';
-import { getDb } from '../utils/getDb';
+import { getDb, getTenantSlug } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { disallowedWriteFields, expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+import { loadModulePolicy } from '../utils/fieldPolicyLoader';
 
 const authService = new AuthService();
 
 /* ────────────────────────────────────────────────────────────────────
    Field-level enforcement for the employee module — reference wiring
-   for the fieldAccess.ts engine. Catalog ids (MODULES["employee"].fields
-   in tenant-web's rbac.ts, what the Role Builder's field picker uses)
-   don't line up 1:1 with EmployeeRow's DTO keys or the request body's
-   accepted keys, so each direction gets its own alias map.
+   for the fieldAccess.ts engine. The field→wire-key maps now come from
+   the field_policies table via loadModulePolicy (falling back to
+   FIELD_POLICY_REGISTRY in fieldPolicyMaps.ts); catalog ids
+   (MODULES["employee"].fields in tenant-web's rbac.ts, what the Role
+   Builder's field picker uses) don't line up 1:1 with EmployeeRow's DTO
+   keys or the request body's accepted keys, so each direction has its own
+   alias map.
 ──────────────────────────────────────────────────────────────────── */
-const EMPLOYEE_READ_FIELD_MAP: Record<string, readonly string[]> = {
-  name: ['name'],
-  email: ['email'],
-  department: ['department'],
-  role: ['role', 'jobTitle'],
-  status: ['status'],
-  location: ['location'],
-  manager: ['manager'],
-  start_date: ['startDate', 'hireDate'],
-  salary: ['salary', 'currency', 'currencySymbol', 'bankAccountNumber', 'bankName', 'bankBranchCode'],
-  birthday: ['birthday'],
-  phone: ['phone'],
-  address: ['address'],
-};
-
-const EMPLOYEE_WRITE_FIELD_MAP: Record<string, readonly string[]> = {
-  name: ['firstName', 'lastName'],
-  email: ['email'],
-  department: ['departmentId', 'department'],
-  role: ['jobTitle', 'role', 'positionId'],
-  status: ['status'],
-  location: ['location', 'city', 'country'],
-  manager: ['managerId', 'manager'],
-  start_date: ['startDate', 'hireDate'],
-  salary: ['salary', 'currencyId', 'currency', 'bankAccountNumber', 'bankName', 'bankBranchCode'],
-  birthday: ['dateOfBirth', 'birthday'],
-  phone: ['phone'],
-  address: ['address'],
-};
 
 /** Structural/relational keys not yet exposed in the field catalog — always
  *  visible/writable regardless of field-level restriction, so restricting
@@ -205,7 +180,8 @@ export class EmployeeController {
         req.user!.workspaceId!,
         getDb(req),
       );
-      const rule = expandFieldRule(getFieldRule(req, 'employee', 'view'), EMPLOYEE_READ_FIELD_MAP);
+      const { read } = await loadModulePolicy(getTenantSlug(req), 'employee', getDb(req));
+      const rule = expandFieldRule(getFieldRule(req, 'employee', 'view'), read);
       res.json({ success: true, data: filterFields(rows, rule, EMPLOYEE_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'employees.list', error);
@@ -222,7 +198,8 @@ export class EmployeeController {
         res.status(404).json(errorResponse('Employee not found'));
         return;
       }
-      const rule = expandFieldRule(getFieldRule(req, 'employee', 'view'), EMPLOYEE_READ_FIELD_MAP);
+      const { read } = await loadModulePolicy(getTenantSlug(req), 'employee', getDb(req));
+      const rule = expandFieldRule(getFieldRule(req, 'employee', 'view'), read);
       res.json({ success: true, data: filterFields(row, rule, EMPLOYEE_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'employees.get', error);
@@ -239,7 +216,8 @@ export class EmployeeController {
         return;
       }
       const body = req.body ?? {};
-      const createRule = expandFieldRule(getFieldRule(req, 'employee', 'create'), EMPLOYEE_WRITE_FIELD_MAP);
+      const { write } = await loadModulePolicy(getTenantSlug(req), 'employee', getDb(req));
+      const createRule = expandFieldRule(getFieldRule(req, 'employee', 'create'), write);
       const createViolations = disallowedWriteFields(body, createRule, EMPLOYEE_WRITE_ALWAYS_ALLOW);
       if (createViolations.length > 0) {
         res.status(403).json(errorResponse(`Not permitted to set: ${createViolations.join(', ')}`));
@@ -272,7 +250,8 @@ export class EmployeeController {
         res.status(guard.status).json(errorResponse(guard.message));
         return;
       }
-      const editRule = expandFieldRule(getFieldRule(req, 'employee', 'edit'), EMPLOYEE_WRITE_FIELD_MAP);
+      const { write } = await loadModulePolicy(getTenantSlug(req), 'employee', getDb(req));
+      const editRule = expandFieldRule(getFieldRule(req, 'employee', 'edit'), write);
       const editViolations = disallowedWriteFields(req.body ?? {}, editRule, EMPLOYEE_WRITE_ALWAYS_ALLOW);
       if (editViolations.length > 0) {
         res.status(403).json(errorResponse(`Not permitted to edit: ${editViolations.join(', ')}`));

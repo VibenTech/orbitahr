@@ -3,27 +3,22 @@ import type { Request, Response } from 'express';
 import { body, param } from 'express-validator';
 import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
-import { getDb } from '../utils/getDb';
+import { getDb, getTenantSlug } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { NotificationService } from '../services/notificationService';
 import { disallowedWriteFields, expandFieldRule, getFieldRule } from '../utils/fieldAccess';
+import { loadModulePolicy } from '../utils/fieldPolicyLoader';
 
 const router = Router();
 const notificationService = new NotificationService();
 
 /* Field-level WRITE enforcement for the live disciplinary surface (Phase 7).
-   The catalog groups the narrative fields (description/notes/resolution) under
-   the "type" id, matching the read-side mapping. Structural date fields the
-   form always submits are always allowed. */
-const DISCIPLINARY_WRITE_FIELD_MAP: Record<string, readonly string[]> = {
-  case_id: ['caseId'],
-  employee: ['employeeId'],
-  type: ['type', 'description', 'notes', 'resolution'],
-  severity: ['severity'],
-  status: ['status'],
-  investigator: ['investigatorId', 'investigator'],
-};
+   The field→wire-key map now comes from the field_policies table via
+   loadModulePolicy (falling back to FIELD_POLICY_REGISTRY). The catalog groups
+   the narrative fields (description/notes/resolution) under the "type" id,
+   matching the read-side mapping. Structural date fields the form always
+   submits are always allowed. */
 const DISCIPLINARY_WRITE_ALWAYS_ALLOW = ['reportedDate', 'actionDate'];
 
 const VALID_TYPES = ['VERBAL_WARNING', 'WRITTEN_WARNING', 'FINAL_WARNING', 'SUSPENSION', 'PIP', 'TERMINATION'];
