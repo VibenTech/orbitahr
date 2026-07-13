@@ -17,10 +17,10 @@ router.use(authenticateToken);
 // List: HR/Admin — all; Manager — direct reports; Employee — own process(es).
 router.get(
   '/',
-  requirePermission('workspace:member'),
+  requirePermission('offboarding:view'),
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'offboarding:process');
+      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'offboarding:edit');
       const isManager = hasPermission(req.user!, 'team:view');
       const limitRaw = parseInt(String(req.query['limit'] ?? ''), 10);
       const take = Number.isFinite(limitRaw) ? Math.min(100, limitRaw) : undefined;
@@ -37,6 +37,26 @@ router.get(
   },
 );
 
+router.get('/exit-interviews', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const r = await svc.listExitInterviews(getDb(req));
+    res.json(successResponse(r.data, r.message));
+  } catch (err) {
+    logApiError(req, 'offboarding.GET_exit_interviews', err);
+    res.status(500).json(errorResponse('Internal server error', undefined, req));
+  }
+});
+
+router.get('/retention-risk', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const r = await svc.getRetentionRisk(getDb(req));
+    res.json(successResponse(r.data, r.message));
+  } catch (err) {
+    logApiError(req, 'offboarding.GET_retention_risk', err);
+    res.status(500).json(errorResponse('Internal server error', undefined, req));
+  }
+});
+
 router.get(
   '/:id',
   param('id').notEmpty(),
@@ -49,7 +69,7 @@ router.get(
         return;
       }
       const row = r.data as { userId: string; employee: { managerId: string | null } };
-      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'offboarding:process');
+      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'offboarding:edit');
       const isSelf = row.userId === req.user!.userId;
       const isManager = row.employee?.managerId === req.user!.userId;
       if (!isHr && !isSelf && !isManager) {
@@ -88,7 +108,7 @@ router.post(
 
 router.patch(
   '/:id/status',
-  requirePermission('offboarding:process'),
+  requirePermission('offboarding:edit'),
   param('id').notEmpty(),
   body('status').isIn(['IN_PROGRESS', 'COMPLETED', 'CANCELLED']),
   validateRequest,
@@ -135,7 +155,7 @@ router.post(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const { responses, rating } = req.body;
-      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'offboarding:process');
+      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'offboarding:edit');
       const r = await svc.submitExitInterview(
         req.params['id'] as string,
         { responses, rating, conductedById: isHr ? req.user!.userId : undefined },

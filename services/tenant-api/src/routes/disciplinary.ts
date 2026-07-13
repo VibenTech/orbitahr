@@ -246,7 +246,8 @@ router.post(
       const db = getDb(req);
       const workspaceId = req.user!.workspaceId!;
 
-      const createRule = expandFieldRule(getFieldRule(req, 'disciplinary', 'create'), DISCIPLINARY_WRITE_FIELD_MAP);
+      const { write: writeMap } = await loadModulePolicy(getTenantSlug(req), 'disciplinary', db);
+      const createRule = expandFieldRule(getFieldRule(req, 'disciplinary', 'create'), writeMap);
       const createViolations = disallowedWriteFields(req.body ?? {}, createRule, DISCIPLINARY_WRITE_ALWAYS_ALLOW);
       if (createViolations.length > 0) {
         res.status(403).json(errorResponse(`Not permitted to edit: ${createViolations.join(', ')}`));
@@ -339,7 +340,8 @@ router.put(
         return;
       }
 
-      const editRule = expandFieldRule(getFieldRule(req, 'disciplinary', 'edit'), DISCIPLINARY_WRITE_FIELD_MAP);
+      const { write: writeMap } = await loadModulePolicy(getTenantSlug(req), 'disciplinary', db);
+      const editRule = expandFieldRule(getFieldRule(req, 'disciplinary', 'edit'), writeMap);
       const editViolations = disallowedWriteFields(req.body ?? {}, editRule, DISCIPLINARY_WRITE_ALWAYS_ALLOW);
       if (editViolations.length > 0) {
         res.status(403).json(errorResponse(`Not permitted to edit: ${editViolations.join(', ')}`));

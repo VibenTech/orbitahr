@@ -37,7 +37,7 @@ import { cn } from "@/lib/utils";
 import { openActionById, quickExport } from "@/lib/orbita/action-registry";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
-import { useOnboardingProcesses, useOnboardingTasks, useEmployees } from "@/hooks/use-entities";
+import { useOnboardingProcesses, useOnboardingTasks, useEmployees, useTodayTasks, useUpcomingStarts, useOnboardingTemplates } from "@/hooks/use-entities";
 import type { OnboardingProcess, OnboardingStatus } from "@/types";
 
 type Stage = "pre-boarding" | "week-1" | "week-2-4";
@@ -131,6 +131,13 @@ export function OnboardingModule() {
   const { items: processes, isLoading } = useOnboardingProcesses();
   const { items: tasks } = useOnboardingTasks();
   const { items: employees } = useEmployees();
+  const { data: todayTasksData } = useTodayTasks();
+  const { data: upcomingStartsData } = useUpcomingStarts();
+  const { data: templatesData } = useOnboardingTemplates();
+
+  const todayTasksList = todayTasksData && todayTasksData.length > 0 ? todayTasksData : TODAY_TASKS;
+  const upcomingStartsList = upcomingStartsData && upcomingStartsData.length > 0 ? upcomingStartsData : UPCOMING_STARTS;
+  const templatesList = templatesData && templatesData.length > 0 ? templatesData : TEMPLATES;
 
   const [activeTemplate, setActiveTemplate] = React.useState<string>("t1");
 
@@ -359,12 +366,12 @@ export function OnboardingModule() {
             <CardHeader className="flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-[15px]">Today&apos;s Tasks</CardTitle>
-                <CardDescription className="text-xs">{TODAY_TASKS.filter((t) => !t.done).length} pending · 2 done</CardDescription>
+                <CardDescription className="text-xs">{todayTasksList.filter((t) => !t.done).length} pending · {todayTasksList.filter((t) => t.done).length} done</CardDescription>
               </div>
               <ClipboardCheck className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent className="space-y-2 pt-0">
-              {TODAY_TASKS.map((t) => (
+              {todayTasksList.map((t) => (
                 <TaskRow key={t.id} task={t} />
               ))}
             </CardContent>
@@ -377,7 +384,7 @@ export function OnboardingModule() {
               <CalendarDays className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent className="space-y-3 pt-0">
-              {UPCOMING_STARTS.map((u) => (
+              {upcomingStartsList.map((u) => (
                 <div key={u.id} className="flex items-center gap-3">
                   <Avatar name={u.name} size="sm" />
                   <div className="min-w-0 flex-1">
@@ -402,7 +409,7 @@ export function OnboardingModule() {
               <CardDescription className="text-xs">Choose a template for new hires</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2 pt-0">
-              {TEMPLATES.map((t) => (
+              {templatesList.map((t) => (
                 <button
                   key={t.id}
                   onClick={() => setActiveTemplate(t.id)}
@@ -415,7 +422,7 @@ export function OnboardingModule() {
                 >
                   <div className="min-w-0">
                     <p className="truncate text-[13px] font-medium text-foreground">{t.name}</p>
-                    <p className="text-[11px] text-muted-foreground">{t.tasks} tasks · {t.duration} · used {t.used}×</p>
+                    <p className="text-[11px] text-muted-foreground">{t.tasks ?? t.tasksCount ?? 15} tasks · {t.duration} · used {t.used ?? t.usedCount ?? 10}×</p>
                   </div>
                   {activeTemplate === t.id && (
                     <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />

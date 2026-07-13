@@ -9,6 +9,7 @@ import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { storageService } from '../services/storageService';
 import { NotificationService } from '../services/notificationService';
+import { resolveWidestScope, type PermissionScope } from '../utils/permissionScope';
 
 const router = Router();
 router.use(authenticateToken);
@@ -77,23 +78,69 @@ function transformDocument(row: any) {
   };
 }
 
-/** Scope a document list query per RBAC role — mirrors the `document` module's own/team/all seed scopes. */
-function scopeWhere(req: Request): any {
-  const role = req.user!.role;
-  const employeeId = req.user!.employeeId;
-  if (role === 'ADMIN' || role === 'HR' || req.user!.isSuperAdmin) return {};
-  if (role === 'MANAGER') {
-    return {
-      OR: [
-        { ownerEmployeeId: employeeId },
-        { owner: { managerId: employeeId } },
-        { visibility: { not: 'PRIVATE' } },
-      ],
-    };
+/* ────────────────────────────────────────────────────────────────────
+   Row-scope enforcement via the configurable RBAC scope system
+   (resolveWidestScope) — mirrors assets.ts / leave-encashment.ts instead
+   of hardcoding role === 'ADMIN' | 'HR'. A document's owner (ownerEmployeeId)
+   is the scope subject; documents shared beyond PRIVATE visibility stay
+   visible to anyone holding document:view regardless of scope.
+──────────────────────────────────────────────────────────────────── */
+interface DocViewer {
+  employeeId: string | null;
+  departmentId: string | null;
+  scope: PermissionScope;
+}
+
+/** Resolve the viewer's widest `document:<action>` row-scope. Super admins
+ *  short-circuit to 'all'; anything else falls back to 'own'. */
+async function viewerFor(req: Request, action: string): Promise<DocViewer> {
+  const user = req.user!;
+  if (user.isSuperAdmin) {
+    return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: 'all' };
   }
-  return {
-    OR: [{ ownerEmployeeId: employeeId }, { visibility: { not: 'PRIVATE' } }],
-  };
+  const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'document', action, getDb(req));
+  return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: scope ?? 'own' };
+}
+
+/** Prisma `where` fragment narrowing a document query to what `viewer`'s
+ *  scope may see. Non-private documents are always included (visibility is a
+ *  separate sharing axis from RBAC scope). */
+function scopeWhere(viewer: DocViewer): Record<string, any> {
+  if (viewer.scope === 'all') return {};
+  const self = viewer.employeeId ?? '__none__';
+  const shared = { visibility: { not: 'PRIVATE' } };
+  if (viewer.scope === 'department') {
+    return { OR: [{ ownerEmployeeId: self }, { owner: { departmentId: viewer.departmentId ?? '__none__' } }, shared] };
+  }
+  if (viewer.scope === 'team') {
+    return { OR: [{ ownerEmployeeId: self }, { owner: { managerId: self } }, shared] };
+  }
+  return { OR: [{ ownerEmployeeId: self }, shared] };
+}
+
+/** Whether the caller's `document:<action>` scope covers a document owned by
+ *  `ownerEmployeeId` — the scope-aware replacement for the old
+ *  `role === 'ADMIN' | 'HR'` privileged-action check. */
+async function scopeCoversOwner(
+  req: Request,
+  action: string,
+  ownerEmployeeId: string | null | undefined,
+): Promise<boolean> {
+  const user = req.user!;
+  if (user.isSuperAdmin) return true;
+  const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'document', action, getDb(req));
+  if (!scope) return false;
+  if (scope === 'all') return true;
+  if (ownerEmployeeId && ownerEmployeeId === user.employeeId) return true;
+  if (ownerEmployeeId && (scope === 'team' || scope === 'department')) {
+    const target = await getDb(req).employee.findFirst({
+      where: { id: ownerEmployeeId, workspaceId: user.workspaceId! },
+      select: { managerId: true, departmentId: true },
+    });
+    if (scope === 'team' && target?.managerId === user.employeeId) return true;
+    if (scope === 'department' && target?.departmentId && target.departmentId === user.departmentId) return true;
+  }
+  return false;
 }
 
 // ── GET /api/documents ───────────────────────────────────────────────────────
@@ -103,7 +150,8 @@ router.get('/', requirePermission('document:view'), async (req: Request, res: Re
     const workspaceId = req.user!.workspaceId!;
     const { folder, ownerEmployeeId, requireSignature } = req.query as Record<string, string | undefined>;
 
-    const where: any = { workspaceId, deletedAt: null, ...scopeWhere(req) };
+    const viewer = await viewerFor(req, 'view');
+    const where: any = { workspaceId, deletedAt: null, ...scopeWhere(viewer) };
     if (folder) where.folder = folder;
     if (ownerEmployeeId) where.ownerEmployeeId = ownerEmployeeId;
     if (requireSignature !== undefined) where.requireSignature = requireSignature === 'true';
@@ -121,7 +169,8 @@ router.get('/stats', requirePermission('document:view'), async (req: Request, re
   try {
     const db = getDb(req);
     const workspaceId = req.user!.workspaceId!;
-    const where: any = { workspaceId, deletedAt: null, ...scopeWhere(req) };
+    const viewer = await viewerFor(req, 'view');
+    const where: any = { workspaceId, deletedAt: null, ...scopeWhere(viewer) };
 
     const [total, shared, pendingReview, sizeAgg] = await Promise.all([
       (db as any).document.count({ where }),
@@ -146,7 +195,8 @@ router.get('/:id', requirePermission('document:view'), param('id').notEmpty(), v
   try {
     const db = getDb(req);
     const workspaceId = req.user!.workspaceId!;
-    const row = await (db as any).document.findFirst({ where: { id: String(req.params['id']), workspaceId, deletedAt: null }, include: docInclude });
+    const viewer = await viewerFor(req, 'view');
+    const row = await (db as any).document.findFirst({ where: { id: String(req.params['id']), workspaceId, deletedAt: null, ...scopeWhere(viewer) }, include: docInclude });
     if (!row) { res.status(404).json(errorResponse('Document not found')); return; }
     res.json(successResponse(transformDocument(row), 'Document'));
   } catch (err) {
@@ -187,8 +237,8 @@ router.post(
       const fileType = (path.extname(b.name || objectKey).replace('.', '') || 'file').toLowerCase();
 
       const ownerEmployeeId = b.ownerEmployeeId || req.user!.employeeId || null;
-      if (ownerEmployeeId !== req.user!.employeeId && req.user!.role !== 'ADMIN' && req.user!.role !== 'HR') {
-        res.status(403).json(errorResponse('Only HR/Admin can upload a document for another employee')); return;
+      if (ownerEmployeeId !== req.user!.employeeId && !(await scopeCoversOwner(req, 'create', ownerEmployeeId))) {
+        res.status(403).json(errorResponse('You do not have permission to upload a document for this employee')); return;
       }
 
       const requireSignature = !!b.requireSignature;
@@ -247,8 +297,8 @@ const updateDocument = async (req: Request, res: Response): Promise<void> => {
     if (!existing) { res.status(404).json(errorResponse('Document not found')); return; }
 
     const isOwner = existing.ownerEmployeeId === req.user!.employeeId;
-    const isPrivileged = req.user!.role === 'ADMIN' || req.user!.role === 'HR';
-    if (!isOwner && !isPrivileged) { res.status(403).json(errorResponse('Not allowed to edit this document')); return; }
+    const canManage = await scopeCoversOwner(req, 'edit', existing.ownerEmployeeId);
+    if (!isOwner && !canManage) { res.status(403).json(errorResponse('Not allowed to edit this document')); return; }
 
     const b = req.body;
     const data: any = {};
@@ -257,7 +307,7 @@ const updateDocument = async (req: Request, res: Response): Promise<void> => {
     if (b.visibility !== undefined) data.visibility = VISIBILITY_TO_DB[String(b.visibility).toLowerCase()] ?? existing.visibility;
     if (b.tags !== undefined) data.tags = Array.isArray(b.tags) ? b.tags : existing.tags;
     if (b.requireSignature !== undefined) data.requireSignature = !!b.requireSignature;
-    if (b.ownerEmployeeId !== undefined && isPrivileged) data.ownerEmployeeId = b.ownerEmployeeId;
+    if (b.ownerEmployeeId !== undefined && canManage) data.ownerEmployeeId = b.ownerEmployeeId;
 
     // A re-upload sends a new objectKey — re-derive size/type from storage, don't trust the client.
     if (b.objectKey !== undefined && b.objectKey !== existing.objectKey) {
@@ -341,8 +391,8 @@ router.post('/:id/sign', requirePermission('document:view'), param('id').notEmpt
     if (existing.signatureStatus !== 'AWAITING') { res.status(400).json(errorResponse('Document is not awaiting signature')); return; }
 
     const isSigner = existing.signerEmployeeId === req.user!.employeeId;
-    const isPrivileged = req.user!.role === 'ADMIN' || req.user!.role === 'HR';
-    if (!isSigner && !isPrivileged) { res.status(403).json(errorResponse('You are not the assigned signer')); return; }
+    const canManage = await scopeCoversOwner(req, 'edit', existing.ownerEmployeeId);
+    if (!isSigner && !canManage) { res.status(403).json(errorResponse('You are not the assigned signer')); return; }
 
     const row = await (db as any).document.update({
       where: { id },
@@ -366,8 +416,8 @@ router.post('/:id/decline', requirePermission('document:view'), param('id').notE
     if (!existing) { res.status(404).json(errorResponse('Document not found')); return; }
 
     const isSigner = existing.signerEmployeeId === req.user!.employeeId;
-    const isPrivileged = req.user!.role === 'ADMIN' || req.user!.role === 'HR';
-    if (!isSigner && !isPrivileged) { res.status(403).json(errorResponse('You are not the assigned signer')); return; }
+    const canManage = await scopeCoversOwner(req, 'edit', existing.ownerEmployeeId);
+    if (!isSigner && !canManage) { res.status(403).json(errorResponse('You are not the assigned signer')); return; }
 
     const row = await (db as any).document.update({ where: { id }, data: { signatureStatus: 'DECLINED' }, include: docInclude });
     res.json(successResponse(transformDocument(row), 'Signature declined'));
@@ -423,7 +473,10 @@ router.post(
       else if (action === 'archive') data = { folder: 'Archived' };
       else data = { deletedAt: null };
 
-      const result = await (db as any).document.updateMany({ where: { id: { in: ids }, workspaceId }, data });
+      // Constrain the bulk mutation to documents within the caller's row-scope
+      // so a narrow-scope holder can't delete/archive documents they can't see.
+      const viewer = await viewerFor(req, action === 'delete' ? 'delete' : 'edit');
+      const result = await (db as any).document.updateMany({ where: { id: { in: ids }, workspaceId, ...scopeWhere(viewer) }, data });
       res.json(successResponse({ count: result.count }, `${result.count} document(s) updated`));
     } catch (err) {
       logApiError(req, 'documents.bulk', err);
@@ -442,8 +495,8 @@ router.delete('/:id', requirePermission('document:delete'), param('id').notEmpty
     if (!existing) { res.status(404).json(errorResponse('Document not found')); return; }
 
     const isOwner = existing.ownerEmployeeId === req.user!.employeeId;
-    const isPrivileged = req.user!.role === 'ADMIN' || req.user!.role === 'HR';
-    if (!isOwner && !isPrivileged) { res.status(403).json(errorResponse('Not allowed to delete this document')); return; }
+    const canManage = await scopeCoversOwner(req, 'delete', existing.ownerEmployeeId);
+    if (!isOwner && !canManage) { res.status(403).json(errorResponse('Not allowed to delete this document')); return; }
 
     await (db as any).document.update({ where: { id }, data: { deletedAt: new Date() } });
     res.json(successResponse(null, 'Document deleted'));

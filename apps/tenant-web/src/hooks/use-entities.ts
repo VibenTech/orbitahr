@@ -3,6 +3,8 @@
  * Import these in module components: `const { items, create, update, remove } = useEmployees();`
  */
 import { useCrud, type CrudHooks } from "./use-crud";
+import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/api/client";
 import {
   employeeService, leaveService, expenseService, assetService,
   jobService, jobTemplateService, announcementService, payrollService, documentService,
@@ -231,3 +233,53 @@ export function useCorporateCards(filters?: Record<string, unknown>) { return us
 export function useSkills(filters?: Record<string, unknown>) { return useCrud("skills", skillService, { filters }); }
 export function useEmployeeSkills(filters?: Record<string, unknown>) { return useCrud("employeeSkills", employeeSkillService, { filters }); }
 export function useHeadcountRequests(filters?: Record<string, unknown>) { return useCrud("headcountRequests", headcountRequestService, { filters }); }
+
+export function useTodayTasks() {
+  return useQuery({
+    queryKey: ["onboarding", "today-tasks"],
+    queryFn: async () => {
+      const res = await apiRequest<any[]>("/api/onboarding/today-tasks");
+      return res.data ?? [];
+    },
+  });
+}
+
+export function useUpcomingStarts() {
+  return useQuery({
+    queryKey: ["onboarding", "upcoming-starts"],
+    queryFn: async () => {
+      const res = await apiRequest<any[]>("/api/onboarding/upcoming-starts");
+      return res.data ?? [];
+    },
+  });
+}
+
+export function useOnboardingTemplates() {
+  return useQuery({
+    queryKey: ["onboarding", "templates"],
+    queryFn: async () => {
+      const res = await apiRequest<any[]>("/api/onboarding/templates");
+      return res.data ?? [];
+    },
+  });
+}
+
+export function useExitInterviewsList() {
+  return useQuery({
+    queryKey: ["offboarding", "exit-interviews"],
+    queryFn: async () => {
+      const res = await apiRequest<any[]>("/api/offboarding/exit-interviews");
+      return res.data ?? [];
+    },
+  });
+}
+
+export function useRetentionRisk() {
+  return useQuery({
+    queryKey: ["offboarding", "retention-risk"],
+    queryFn: async () => {
+      const res = await apiRequest<any[]>("/api/offboarding/retention-risk");
+      return res.data ?? [];
+    },
+  });
+}

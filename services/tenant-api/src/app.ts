@@ -97,6 +97,8 @@ import documentRoutes from './routes/documents';
 import documentFolderRoutes from './routes/documentFolders';
 import documentTemplateRoutes from './routes/documentTemplates';
 import employeeDocumentRoutes from './routes/employeeDocuments';
+import onboardingRoutes from './routes/onboarding';
+import offboardingRoutes from './routes/offboarding';
 
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
@@ -256,6 +258,10 @@ app.use('/api/document-folders', documentFolderRoutes);
 app.use('/api/document-templates', documentTemplateRoutes);
 app.use('/api/employee-documents', employeeDocumentRoutes);
 app.use('/api/succession', successionRoutes);
+app.use('/api/onboarding', onboardingRoutes);
+app.use('/api/onboarding-processes', onboardingRoutes);
+app.use('/api/offboarding', offboardingRoutes);
+app.use('/api/offboarding-processes', offboardingRoutes);
 
 
 // ── 404 ───────────────────────────────────────────────────────────────────────

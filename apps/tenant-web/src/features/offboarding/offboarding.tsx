@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 import { openActionById } from "@/lib/orbita/action-registry";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
-import { useOffboardingProcesses, useOffboardingTasks, useEmployees } from "@/hooks/use-entities";
+import { useOffboardingProcesses, useOffboardingTasks, useEmployees, useExitInterviewsList, useRetentionRisk } from "@/hooks/use-entities";
 import type { OffboardingProcess, OffboardingReason, OffboardingStatus } from "@/types";
 
 /* ----------------------------------------------------------------------------
@@ -551,50 +551,7 @@ export function OffboardingModule() {
           </Card>
 
           {/* Retention risk widget */}
-          <Card className="border-warning/20 bg-gradient-to-br from-warning/5 via-card to-card">
-            <CardHeader className="flex-row items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-warning/15 text-warning">
-                <Shield className="h-4 w-4" />
-              </div>
-              <div>
-                <CardTitle className="text-[15px]">Retention Risk</CardTitle>
-                <CardDescription className="text-xs">AI-flagged flight risks · {RETENTION_RISK.length} watched</CardDescription>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3 pt-0">
-              {RETENTION_RISK.map((r) => (
-                <div key={r.id} className="rounded-lg border border-border/60 bg-card p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <Avatar name={r.name} size="xs" />
-                      <div className="min-w-0">
-                        <p className="truncate text-[13px] font-medium text-foreground">{r.name}</p>
-                        <p className="truncate text-[11px] text-muted-foreground">{r.role}</p>
-                      </div>
-                    </div>
-                    <Badge
-                      variant={r.tone === "destructive" ? "destructive" : r.tone === "warning" ? "warning" : "success"}
-                      size="sm"
-                    >
-                      {r.risk}%
-                    </Badge>
-                  </div>
-                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                    <div
-                      className={cn(
-                        "h-full rounded-full",
-                        r.tone === "destructive" && "bg-destructive",
-                        r.tone === "warning" && "bg-warning",
-                        r.tone === "success" && "bg-success",
-                      )}
-                      style={{ width: `${r.risk}%` }}
-                    />
-                  </div>
-                  <p className="mt-1.5 text-[11px] text-muted-foreground">{r.reason}</p>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+          <RetentionRiskWidget />
         </div>
       </div>
     </ModuleScaffold>
@@ -657,18 +614,73 @@ function ScheduledList({ employees }: { employees: { id: string; name: string; r
   );
 }
 
+function RetentionRiskWidget() {
+  const { data: riskData } = useRetentionRisk();
+  const list = riskData && riskData.length > 0 ? riskData : RETENTION_RISK;
+  return (
+    <Card className="border-warning/20 bg-gradient-to-br from-warning/5 via-card to-card">
+      <CardHeader className="flex-row items-center gap-2">
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-warning/15 text-warning">
+          <Shield className="h-4 w-4" />
+        </div>
+        <div>
+          <CardTitle className="text-[15px]">Retention Risk</CardTitle>
+          <CardDescription className="text-xs">AI-flagged flight risks · {list.length} watched</CardDescription>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-3 pt-0">
+        {list.map((r: any) => (
+          <div key={r.id} className="rounded-lg border border-border/60 bg-card p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <Avatar name={r.name} size="xs" />
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-medium text-foreground">{r.name}</p>
+                  <p className="truncate text-[11px] text-muted-foreground">{r.role}</p>
+                </div>
+              </div>
+              <Badge
+                variant={r.tone === "destructive" ? "destructive" : r.tone === "warning" ? "warning" : "success"}
+                size="sm"
+              >
+                {r.risk}%
+              </Badge>
+            </div>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className={cn(
+                  "h-full rounded-full",
+                  r.tone === "destructive" && "bg-destructive",
+                  r.tone === "warning" && "bg-warning",
+                  r.tone === "success" && "bg-success",
+                )}
+                style={{ width: `${r.risk}%` }}
+              />
+            </div>
+            <p className="mt-1.5 text-[11px] text-muted-foreground">{r.reason}</p>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
 /* ---------------- Exit interviews ---------------- */
 
 function ExitInterviewsList() {
+  const { data: interviewData } = useExitInterviewsList();
+  const interviewsList = interviewData && interviewData.length > 0 ? interviewData : EXIT_INTERVIEWS;
+
   const sentimentMap: Record<string, { tone: "success" | "warning" | "destructive"; label: string }> = {
     positive: { tone: "success", label: "Positive" },
     neutral: { tone: "warning", label: "Neutral" },
     negative: { tone: "destructive", label: "Negative" },
   };
+
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-      {EXIT_INTERVIEWS.map((iv) => {
-        const s = sentimentMap[iv.sentiment];
+      {interviewsList.map((iv: any) => {
+        const s = sentimentMap[iv.sentiment] ?? { tone: "warning", label: iv.sentiment || "Neutral" };
         return (
           <Card key={iv.id} className="p-5">
             <div className="flex items-start justify-between gap-3">

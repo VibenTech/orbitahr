@@ -77,7 +77,7 @@ router.post(
 
 router.post(
   '/surveys',
-  requirePermission('employees:edit') as any,
+  requirePermission('employee:edit') as any,
   [
     body('title').notEmpty().isString().isLength({ max: 200 }),
     body('prompt').optional().isString().isLength({ max: 2000 }),
@@ -105,7 +105,7 @@ router.post(
 
 router.get(
   '/stats',
-  requirePermission('employees:edit') as any,
+  requirePermission('employee:edit') as any,
   [query('surveyId').optional().isString(), validateRequest],
   async (req: Request, res: Response): Promise<void> => {
     try {

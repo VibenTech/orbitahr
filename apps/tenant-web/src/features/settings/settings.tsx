@@ -758,35 +758,41 @@ function TeamSection({ onOpenRolesPermissions }: { onOpenRolesPermissions: () =>
 function AuthenticationSection() {
   return (
     <div className="space-y-6">
+      <div className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[oklch(0.42_0.08_75)] dark:text-warning" />
+        <div className="min-w-0 text-[12px] leading-relaxed text-muted-foreground">
+          <p className="text-[13px] font-medium text-foreground">Authentication policies are not enforced yet</p>
+          <p className="mt-0.5">
+            SSO, multi-factor authentication, and session/IP restrictions are planned but not yet wired
+            to sign-in enforcement. The controls below are shown for reference only — enabling them has
+            no effect on how users actually authenticate. Do not treat them as an active security boundary.
+          </p>
+        </div>
+      </div>
+
       <Card>
         <CardHeader>
           <CardTitle>Single Sign-On (SSO)</CardTitle>
           <CardDescription>Allow users to sign in with an identity provider</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <ToggleRow
+          <SecurityControlRow
             icon={KeyRound}
             tone="bg-info/10 text-info"
             title="Google Workspace"
             description="Users sign in with their Google account"
-            defaultOn
-          settingKey="google-workspace"
           />
-          <ToggleRow
+          <SecurityControlRow
             icon={Shield}
             tone="bg-primary/10 text-primary"
             title="Microsoft Entra ID"
             description="SAML 2.0 federation with Azure AD"
-            defaultOn={false}
-          settingKey="microsoft-entra-id"
           />
-          <ToggleRow
+          <SecurityControlRow
             icon={Link2}
             tone="bg-secondary text-foreground"
             title="Okta"
             description="SAML 2.0 federation with Okta"
-            defaultOn={false}
-          settingKey="okta"
           />
         </CardContent>
       </Card>
@@ -797,25 +803,21 @@ function AuthenticationSection() {
           <CardDescription>Require a second factor for sign-in</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <ToggleRow
+          <SecurityControlRow
             icon={Fingerprint}
             tone="bg-success/10 text-success"
             title="Require MFA for all users"
             description="Users must set up TOTP or WebAuthn on next sign-in"
-            defaultOn
-          settingKey="require-mfa-for-all-users"
           />
-          <ToggleRow
+          <SecurityControlRow
             icon={ShieldCheck}
             tone="bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning"
             title="Require MFA for admins"
             description="Mandatory hardware key (WebAuthn) for admin accounts"
-            defaultOn
-          settingKey="require-mfa-for-admins"
           />
           <div className="grid grid-cols-1 gap-4 border-t border-border pt-4 sm:grid-cols-2">
             <Field label="Session timeout" description="Sign out after this period of inactivity">
-              <Select defaultValue="60">
+              <Select defaultValue="60" disabled>
                 <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="15">15 minutes</SelectItem>
@@ -827,7 +829,7 @@ function AuthenticationSection() {
               </Select>
             </Field>
             <Field label="Password rotation" description="Force password change every N days">
-              <Select defaultValue="90">
+              <Select defaultValue="90" disabled>
                 <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="30">30 days</SelectItem>
@@ -847,32 +849,19 @@ function AuthenticationSection() {
           <CardDescription>Active sessions and device policy</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <ToggleRow
+          <SecurityControlRow
             icon={Monitor}
             tone="bg-info/10 text-info"
             title="Restrict to corporate devices"
             description="Only allow sign-in from managed devices"
-            defaultOn={false}
-          settingKey="restrict-to-corporate-devices"
           />
-          <ToggleRow
+          <SecurityControlRow
             icon={Shield}
             tone="bg-primary/10 text-primary"
             title="IP allowlist"
             description="Restrict access to specific IP ranges"
-            defaultOn={false}
-          settingKey="ip-allowlist"
           />
         </CardContent>
-      </Card>
-
-      <Card>
-        <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30 p-4">
-          <Button variant="ghost" size="sm" onClick={() => toast("Changes discarded")}>Cancel</Button>
-          <Button size="sm" className="gap-1.5" onClick={() => toast.success("Settings saved")}>
-            <Check className="h-4 w-4" /> Save changes
-          </Button>
-        </CardFooter>
       </Card>
     </div>
   );
@@ -1434,6 +1423,41 @@ function ToggleRow({
         </div>
       </div>
       <Switch checked={on} onCheckedChange={handleToggle} aria-label={title} />
+    </div>
+  );
+}
+
+/** Read-only security control shown in the Authentication section. Unlike
+ *  ToggleRow it deliberately has NO interactive/persisted state: SSO/MFA/IP
+ *  policies are not wired to sign-in enforcement, so an enabled-looking toggle
+ *  would create a false sense of security. The disabled switch + "Not available
+ *  yet" badge make the roadmap status honest. */
+function SecurityControlRow({
+  icon: Icon,
+  tone,
+  title,
+  description,
+}: {
+  icon: LucideIcon;
+  tone: string;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-card p-4">
+      <div className="flex items-start gap-3 min-w-0">
+        <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", tone)}>
+          <Icon className="h-4 w-4" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-[13px] font-medium text-foreground">{title}</p>
+          <p className="text-[12px] text-muted-foreground">{description}</p>
+        </div>
+      </div>
+      <div className="flex items-center gap-3 shrink-0">
+        <Badge variant="secondary" size="sm">Not available yet</Badge>
+        <Switch checked={false} disabled aria-label={`${title} (not available yet)`} />
+      </div>
     </div>
   );
 }

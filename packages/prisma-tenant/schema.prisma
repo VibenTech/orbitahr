@@ -455,6 +455,26 @@ enum Priority {
   URGENT
 }
 
+enum OnboardingStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum OffboardingStatus {
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum OffboardingReason {
+  RESIGNATION
+  TERMINATION
+  CONTRACT_END
+  RETIREMENT
+}
+
 enum ChannelType {
   PUBLIC
   PRIVATE
@@ -625,8 +645,10 @@ model Workspace {
   jobApplications                JobApplication[]
   jobTemplates                   JobTemplate[]
   oneOnOnes                     OneOnOneMeeting[]
-  onboardingTasks               OnboardingTask[]
-  offboardingItems              OffboardingChecklist[]
+  onboardingProcesses           OnboardingProcess[]
+  offboardingProcesses          OffboardingProcess[]
+  onboardingTemplates           OnboardingTemplate[]
+  offboardingTemplates          OffboardingTemplate[]
   assets                        Asset[]
   documents                     Document[]
   documentFolders               DocumentFolder[]
@@ -1163,8 +1185,13 @@ model Employee {
   disciplinaryCasesIssued  DisciplinaryCase[]  @relation("DisciplinaryIssuer")
   wellnessParticipations   WellnessParticipation[]
   interviewPanels        InterviewPanelist[]
-  onboardingTasks        OnboardingTask[]
-  offboardingItems       OffboardingChecklist[]
+  onboardingProcess      OnboardingProcess?            @relation("OnboardingEmployee")
+  onboardingInitiated    OnboardingProcess[]           @relation("OnboardingInitiator")
+  onboardingTasksAssigned OnboardingTask[]             @relation("OnboardingTaskAssignee")
+  offboardingProcess     OffboardingProcess?           @relation("OffboardingEmployee")
+  offboardingInitiated   OffboardingProcess[]          @relation("OffboardingInitiator")
+  offboardingTasksAssigned OffboardingTask[]            @relation("OffboardingTaskAssignee")
+  exitInterviewsConducted ExitInterview[]              @relation("ExitInterviewConductor")
   assets                 Asset[]
   documents              Document[]                    @relation("EmployeeDocuments")
   documentsUploaded      Document[]                    @relation("DocumentUploader")
@@ -2431,44 +2458,145 @@ model OneOnOneMeeting {
   @@index([status])
 }
 
-model OnboardingTask {
-  id            String    @id @default(cuid())
-  workspaceId   String
-  employeeId    String
-  taskName      String
-  assignee      String
-  dueOffsetDays Int       @default(1)
-  priority      Priority  @default(MEDIUM)
-  isCompleted   Boolean   @default(false)
-  completedAt   DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+model OnboardingProcess {
+  id            String           @id @default(cuid())
+  workspaceId   String?
+  userId        String           @unique
+  initiatedById String?
+  startDate     DateTime
+  targetDate    DateTime?
+  status        OnboardingStatus @default(IN_PROGRESS)
+  notes         String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
   deletedAt     DateTime?
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  workspace   Workspace?       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee    Employee         @relation("OnboardingEmployee", fields: [userId], references: [id], onDelete: Cascade)
+  initiatedBy Employee?        @relation("OnboardingInitiator", fields: [initiatedById], references: [id], onDelete: SetNull)
+  tasks       OnboardingTask[]
 
-  @@index([workspaceId])
-  @@index([employeeId, isCompleted])
+  @@index([workspaceId, status])
+  @@index([userId])
 }
 
-model OffboardingChecklist {
-  id          String    @id @default(cuid())
-  workspaceId String
-  employeeId  String
-  itemName    String
-  isCompleted Boolean   @default(false)
-  completedAt DateTime?
-  notes       String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  deletedAt   DateTime?
+model OnboardingTask {
+  id           String            @id @default(cuid())
+  processId    String
+  title        String
+  category     String?
+  dueDate      DateTime?
+  completedAt  DateTime?
+  notes        String?
+  assignedToId String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  deletedAt    DateTime?
+
+  process    OnboardingProcess @relation(fields: [processId], references: [id], onDelete: Cascade)
+  assignedTo Employee?         @relation("OnboardingTaskAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  @@index([processId, completedAt])
+  @@index([assignedToId])
+}
+
+model OffboardingProcess {
+  id              String            @id @default(cuid())
+  workspaceId     String?
+  userId          String            @unique
+  initiatedById   String?
+  reason          OffboardingReason @default(RESIGNATION)
+  lastWorkingDate DateTime
+  status          OffboardingStatus @default(IN_PROGRESS)
+  notes           String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  deletedAt       DateTime?
+
+  workspace     Workspace?        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee      Employee          @relation("OffboardingEmployee", fields: [userId], references: [id], onDelete: Cascade)
+  initiatedBy   Employee?         @relation("OffboardingInitiator", fields: [initiatedById], references: [id], onDelete: SetNull)
+  tasks         OffboardingTask[]
+  exitInterview ExitInterview?
+
+  @@index([workspaceId, status])
+  @@index([userId])
+}
+
+model OffboardingTask {
+  id           String             @id @default(cuid())
+  processId    String
+  title        String
+  category     String?
+  dueDate      DateTime?
+  completedAt  DateTime?
+  assignedToId String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  deletedAt    DateTime?
+
+  process    OffboardingProcess @relation(fields: [processId], references: [id], onDelete: Cascade)
+  assignedTo Employee?          @relation("OffboardingTaskAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  @@index([processId, completedAt])
+  @@index([assignedToId])
+}
+
+model ExitInterview {
+  id            String             @id @default(cuid())
+  processId     String             @unique
+  responses     Json               @default("{}")
+  rating        Int?
+  conductedById String?
+  conductedAt   DateTime           @default(now())
+  summary       String?
+  sentiment     String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  deletedAt     DateTime?
+
+  process     OffboardingProcess @relation(fields: [processId], references: [id], onDelete: Cascade)
+  conductedBy Employee?          @relation("ExitInterviewConductor", fields: [conductedById], references: [id], onDelete: SetNull)
+}
+
+model OnboardingTemplate {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  name         String
+  description  String?
+  stagesCount  Int       @default(3)
+  duration     String    @default("4 weeks")
+  tasksCount   Int       @default(0)
+  usedCount    Int       @default(0)
+  defaultTasks Json      @default("[]")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
 
+  @@unique([workspaceId, name])
   @@index([workspaceId])
-  @@index([employeeId, isCompleted])
+}
+
+model OffboardingTemplate {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  name         String
+  description  String?
+  stagesCount  Int       @default(2)
+  duration     String    @default("2 weeks")
+  tasksCount   Int       @default(0)
+  usedCount    Int       @default(0)
+  defaultTasks Json      @default("[]")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
 }
 
 // ══════════════════════════════════════════════════════════

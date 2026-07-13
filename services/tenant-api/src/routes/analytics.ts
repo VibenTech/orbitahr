@@ -9,7 +9,7 @@ const ctrl = new AnalyticsController();
 
 router.use(authenticateToken);
 router.use(requireFeature('analytics') as unknown as RequestHandler);
-router.use(requirePermission('employees:view_details') as unknown as RequestHandler);
+router.use(requirePermission('analytics:view') as unknown as RequestHandler);
 
 router.get('/summary', ctrl.summary.bind(ctrl));
 router.get('/workforce', ctrl.workforceUtilization.bind(ctrl));

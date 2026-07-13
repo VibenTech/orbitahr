@@ -9,9 +9,20 @@ import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { storageService } from '../services/storageService';
 import { employeeDocumentService } from '../services/hrExtendedService';
+import { resolveWidestScope } from '../utils/permissionScope';
 
 const router = Router();
 router.use(authenticateToken);
+
+/** True when the caller holds `document:<action>` at workspace-wide ('all')
+ *  scope — the scope-aware replacement for the old `role === 'ADMIN' | 'HR'`
+ *  privileged check, so the Role Builder's configured scope is honored. */
+async function hasAllScope(req: Request, action: string): Promise<boolean> {
+  const user = req.user!;
+  if (user.isSuperAdmin) return true;
+  const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'document', action, getDb(req));
+  return scope === 'all';
+}
 
 function toIso(d: any) {
   return d?.toISOString?.() ?? d ?? null;
@@ -53,8 +64,7 @@ router.get('/', requirePermission('document:view'), async (req: Request, res: Re
     const { employeeId, all } = req.query as Record<string, string | undefined>;
 
     if (all === 'true') {
-      const isPrivileged = req.user!.role === 'ADMIN' || req.user!.role === 'HR' || req.user!.isSuperAdmin;
-      if (!isPrivileged) { res.status(403).json(errorResponse('Only HR/Admin can view all employees’ documents')); return; }
+      if (!(await hasAllScope(req, 'view'))) { res.status(403).json(errorResponse('You do not have permission to view all employees’ documents')); return; }
       const result = await employeeDocumentService.listAll(workspaceId, db);
       res.json(successResponse((result.data as any[]).map(transform), result.message));
       return;
@@ -73,8 +83,7 @@ router.get('/', requirePermission('document:view'), async (req: Request, res: Re
 // ── GET /api/employee-documents/stats — HR/Admin compliance overview ────────
 router.get('/stats', requirePermission('document:view'), async (req: Request, res: Response): Promise<void> => {
   try {
-    const isPrivileged = req.user!.role === 'ADMIN' || req.user!.role === 'HR' || req.user!.isSuperAdmin;
-    if (!isPrivileged) { res.status(403).json(errorResponse('Only HR/Admin can view this')); return; }
+    if (!(await hasAllScope(req, 'view'))) { res.status(403).json(errorResponse('You do not have permission to view this')); return; }
     const db = getDb(req);
     const workspaceId = req.user!.workspaceId!;
 

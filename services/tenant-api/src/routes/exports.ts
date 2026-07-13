@@ -13,7 +13,7 @@ function getFormat(req: Request): 'csv' | 'pdf' {
 }
 
 
-router.get('/employees', authenticateToken, requirePermission('employees:export') as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/employees', authenticateToken, requirePermission('employee:export') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     await exportService.exportEmployees(getFormat(req), res, getDb(req));
   } catch (err) {
