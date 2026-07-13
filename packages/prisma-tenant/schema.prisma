@@ -849,6 +849,37 @@ model FieldPermission {
   @@index([module, action])
 }
 
+/// Field-policy catalog (Phase 7). DB-driven source of truth for how a
+/// module's catalog field id (e.g. "base_salary", the id the Role Builder's
+/// field picker uses) maps to the concrete response/body wire keys the
+/// controller reads/writes (e.g. ["grossTotal","grossPay"]), plus whether the
+/// field participates in read-path filtering and write-path enforcement.
+/// Replaces the per-controller hardcoded FIELD_MAPs; the loader
+/// (utils/fieldPolicyLoader.ts) reads these rows and falls back to the
+/// hardcoded maps when a module has no rows yet. The admin management UI lands
+/// in Phase 8 — for now the table is seeded to parity with the hardcoded maps.
+model FieldPolicy {
+  id        String           @id @default(cuid())
+  module    RbacModule
+  /// Catalog field id (matches MODULES[module].fields[].id in rbac.ts).
+  field     String
+  /// JSON array of response wire keys for read-path filtering. [] = the field
+  /// is not read-enforced (never stripped from responses on its account).
+  readKeys  Json             @default("[]")
+  /// JSON array of request-body wire keys for write-path enforcement. [] = the
+  /// field is not write-enforced (writing it is never blocked on its account).
+  writeKeys Json             @default("[]")
+  /// Minimum permission action a subject needs for this field — reserved for
+  /// future min-permission gating (Phase 8). Defaults to VIEW.
+  minAction PermissionAction @default(VIEW)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([module, field])
+  @@index([module])
+  @@map("field_policies")
+}
+
 /// Per-role dashboard layout configuration.
 model DashboardPanelConfig {
   id            String    @id @default(cuid())
