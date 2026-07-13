@@ -50,6 +50,7 @@ import jobApplicationRoutes from './routes/jobApplications';
 import jobTemplateRoutes from './routes/jobTemplates';
 import interviewRoutes from './routes/interviews';
 import biometricRoutes from './routes/biometric';
+import iclockDeviceRoutes from './routes/iclockDevice';
 import expenseRoutes from './routes/expenses';
 import leaveEncashmentRoutes from './routes/leave-encashment';
 import benefitRoutes from './routes/benefits';
@@ -215,6 +216,11 @@ app.use('/api/jobs', jobRoutes);
 app.use('/api/job-applications', jobApplicationRoutes);
 app.use('/api/job-templates', jobTemplateRoutes);
 app.use('/api/interviews', interviewRoutes);
+// MUST precede /api/biometric: that router applies authenticateToken to
+// everything under it, and ZKTeco devices authenticate with SN + CommKey
+// (deviceAuth), not a user JWT. Mounted the other way round, every device
+// would get a 401.
+app.use('/api/biometric/iclock', iclockDeviceRoutes);
 app.use('/api/biometric', biometricRoutes);
 app.use('/api/expenses', expenseRoutes);
 app.use('/api/leave-encashment', leaveEncashmentRoutes);

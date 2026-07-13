@@ -655,6 +655,14 @@ function MyRequestsPanel() {
 
 export const PANEL_REGISTRY: PanelDef[] = [
   { id: "greeting", title: "Greeting Header", description: "Personalized good-morning banner with date and quick CTAs", icon: Sun, category: "header", span: "full", locked: true, render: GreetingPanel },
+
+  // Self-scoped — the signed-in employee's own records only.
+  { id: "punch-clock", title: "Clock In / Out", description: "Punch in, take a break and clock out for the day", icon: LogIn, category: "action", span: "full", render: PunchClockPanel },
+  { id: "my-attendance", title: "My Attendance", description: "Your own present/late/absent days this month", icon: CalendarClock, category: "kpi", span: "1col", render: MyAttendancePanel },
+  { id: "my-leave-balance", title: "My Leave Balance", description: "Your remaining days per leave type", icon: Plane, category: "list", span: "1col", render: MyLeaveBalancePanel },
+  { id: "my-requests", title: "My Pending Requests", description: "Your leave, expense and overtime requests awaiting a decision", icon: Inbox, category: "kpi", span: "1col", render: MyRequestsPanel },
+
+  // Org-scoped — the payload behind these is filtered to the viewer's scope.
   { id: "kpi-org-health", title: "Org Health Score", description: "Attendance + engagement composite score", icon: Heart, category: "kpi", span: "1col", render: KpiOrgHealth },
   { id: "kpi-attendance", title: "Attendance Today", description: "KPI card with attendance %", icon: Clock, category: "kpi", span: "1col", render: KpiAttendance },
   { id: "kpi-payroll", title: "Payroll Status", description: "KPI card with the latest payroll run", icon: Wallet, category: "kpi", span: "1col", render: KpiPayroll },

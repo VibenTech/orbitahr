@@ -6,8 +6,12 @@
 
 export type CanonicalRole = "ADMIN" | "HR" | "MANAGER" | "EMPLOYEE" | "GUEST";
 
+// Every role gets the punch clock directly under the greeting — clocking in is a
+// self-service action an admin needs just as much as an employee, and the
+// dashboard is where people look for it.
 const ADMIN_PANELS = [
   "greeting",
+  "punch-clock",
   "kpi-org-health", "kpi-attendance", "kpi-payroll", "kpi-approvals",
   "headcount-trend", "attendance-today",
   "department-overview", "birthdays",
@@ -17,14 +21,18 @@ const ADMIN_PANELS = [
 
 const MANAGER_PANELS = [
   "greeting",
-  "kpi-attendance", "kpi-approvals",
+  "punch-clock",
+  "kpi-attendance", "kpi-approvals", "my-attendance",
   "attendance-today", "birthdays",
   "announcement", "quick-actions",
 ];
 
+// Entirely self-scoped: an employee's dashboard is about their own records, not
+// a thinned-out copy of the admin one.
 const EMPLOYEE_PANELS = [
   "greeting",
-  "kpi-attendance",
+  "punch-clock",
+  "my-attendance", "my-requests", "my-leave-balance",
   "birthdays", "announcement",
   "quick-actions",
 ];

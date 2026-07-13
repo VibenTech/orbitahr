@@ -67,7 +67,12 @@ export async function resolveWidestScope(
   db: PrismaClient,
 ): Promise<PermissionScope | null> {
   const now = new Date();
-  const dbModule = module as RbacModule;
+  // RbacModule members with a dash in their id are declared with an @map
+  // (org_chart @map("org-chart"), leave_encashment, team_pulse, audit_logs).
+  // Prisma expects the CLIENT name (org_chart), not the mapped DB value, so a
+  // raw cast of "org-chart" throws PrismaClientValidationError and takes the
+  // whole request down with a 500.
+  const dbModule = module.replace(/-/g, '_') as RbacModule;
   const dbAction = action.toUpperCase() as PermissionAction;
 
   const assignments = await db.roleAssignment.findMany({

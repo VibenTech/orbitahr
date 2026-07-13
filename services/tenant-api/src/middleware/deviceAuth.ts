@@ -31,8 +31,11 @@ export const deviceAuth = async (
   try {
     const db = getDb(req);
 
-    const device = await db.biometricDevice.findUnique({
-      where: { serialNumber: sn },
+    // serialNumber is unique per WORKSPACE, not per tenant DB, so this is a
+    // findFirst rather than a findUnique. The device's own row carries the
+    // workspaceId that its punches get scoped to — the device never sends one.
+    const device = await db.biometricDevice.findFirst({
+      where: { serialNumber: sn, deletedAt: null },
     });
 
     if (!device || !device.isActive) {

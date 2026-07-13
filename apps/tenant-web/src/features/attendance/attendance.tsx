@@ -50,6 +50,7 @@ import { performStatusChange } from "@/services/crud-dispatcher";
 import { toast } from "sonner";
 import { useAttendanceFeed, useEmployees } from "@/hooks/use-entities";
 import { openAttendanceRulesSheet } from "@/components/shell/attendance-rules-sheet";
+import { useCan } from "@/hooks/use-permission";
 import {
   openAttendanceExport,
   exportAttendanceRowsCsv,
@@ -149,6 +150,13 @@ export function AttendanceModule() {
   const { items: attendance, total, truncated, isLoading } = useAttendanceFeed();
   const { items: employees } = useEmployees();
 
+  // PUT /api/attendance/policy requires attendance:edit or settings:edit — without
+  // this gate a self-service employee sees the button and gets a 403 on open.
+  // Both hooks must run unconditionally, so don't short-circuit the calls themselves.
+  const canEditAttendance = useCan("attendance", "edit");
+  const canEditSettings = useCan("settings", "edit");
+  const canEditRules = canEditAttendance || canEditSettings;
+
   // Map userId → employee name for display
   const nameMap = React.useMemo(() => {
     const m = new Map<string, { name: string; department: string }>();
@@ -237,9 +245,11 @@ export function AttendanceModule() {
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openAttendanceExport()}>
               <Download className="h-4 w-4" /> Export
             </Button>
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openAttendanceRulesSheet()}>
-              <Settings2 className="h-4 w-4" /> Clock-in rules
-            </Button>
+            {canEditRules && (
+              <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openAttendanceRulesSheet()}>
+                <Settings2 className="h-4 w-4" /> Clock-in rules
+              </Button>
+            )}
           </React.Fragment>
         }
       />
@@ -418,8 +428,8 @@ export function AttendanceModule() {
               icon={Wifi}
               title="No live check-ins"
               description="No attendance records for today yet. Check back once employees clock in."
-              primaryLabel="Clock-in rules"
-              primaryAction={() => openAttendanceRulesSheet()}
+              primaryLabel={canEditRules ? "Clock-in rules" : undefined}
+              primaryAction={canEditRules ? () => openAttendanceRulesSheet() : undefined}
             />
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -605,6 +615,10 @@ function TodayCheckInsTable({
   displayName: (id: string) => string;
   displayDept: (id: string) => string;
 }) {
+  const canEditAttendance = useCan("attendance", "edit");
+  const canEditSettings = useCan("settings", "edit");
+  const canEditRules = canEditAttendance || canEditSettings;
+
   const columns: Column<Attendance>[] = [
     {
       key: "name",
@@ -754,8 +768,8 @@ function TodayCheckInsTable({
         icon={Clock}
         title="No check-ins today"
         description="Once employees start clocking in, their attendance records will appear here."
-        primaryLabel="Clock-in rules"
-        primaryAction={() => openAttendanceRulesSheet()}
+        primaryLabel={canEditRules ? "Clock-in rules" : undefined}
+        primaryAction={canEditRules ? () => openAttendanceRulesSheet() : undefined}
       />
     );
   }

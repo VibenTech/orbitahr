@@ -88,11 +88,23 @@ async function applyRoleAssignment(
 
 const ROLE_SKIPPED_NOTE = 'the role was not changed (requires Settings: edit permission)';
 
-async function viewerFor(req: Request, action: string): Promise<EmployeeViewer> {
+const SCOPE_RANK: Record<string, number> = { own: 1, team: 2, department: 3, all: 4 };
+
+async function viewerFor(req: Request, action: string, modules: string[] = ['employee']): Promise<EmployeeViewer> {
   const user = req.user!;
   if (user.isSuperAdmin) return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: 'all' };
-  const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'employee', action, getDb(req));
-  return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: scope ?? 'own' };
+  const db = getDb(req);
+  let maxRank = 0;
+  let widestScope: 'own' | 'team' | 'department' | 'all' = 'own';
+  for (const mod of modules) {
+    const s = await resolveWidestScope(user.userId, user.workspaceId!, mod, action, db);
+    const rank = s ? (SCOPE_RANK[s] ?? 0) : 0;
+    if (rank > maxRank) {
+      maxRank = rank;
+      widestScope = s as 'own' | 'team' | 'department' | 'all';
+    }
+  }
+  return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: widestScope };
 }
 
 function firstString(v: unknown): string | undefined {
@@ -128,21 +140,21 @@ async function assertWriteScope(
   if (scope === 'all') return { ok: true };
 
   if (!targetId) {
-    // create / bulk — no specific target to compare against
-    if ((scope === 'team' || scope === 'department') && minScopeForNewRecords === 'team') return { ok: true };
-    return { ok: false, status: 403, message: 'Insufficient permissions' };
+    return { ok: false, status: 403, message: `Creating records requires ${minScopeForNewRecords} scope or higher` };
   }
 
-  if (targetId === user.employeeId) return { ok: true };
-  if (scope === 'team' || scope === 'department') {
-    const target = await getDb(req).employee.findFirst({
-      where: { id: targetId, workspaceId: user.workspaceId! },
-      select: { managerId: true, departmentId: true },
-    });
-    if (scope === 'team' && target?.managerId === user.employeeId) return { ok: true };
-    if (scope === 'department' && target?.departmentId && target.departmentId === user.departmentId) return { ok: true };
-  }
-  return { ok: false, status: 403, message: 'Access denied: employee out of scope' };
+  const target = await getDb(req).employee.findFirst({
+    where: { id: targetId, workspaceId: user.workspaceId!, deletedAt: null },
+    select: { id: true, managerId: true, departmentId: true },
+  });
+  if (!target) return { ok: false, status: 404, message: 'Employee not found' };
+
+  if (target.id === user.employeeId) return { ok: true };
+
+  if (scope === 'team' && target.managerId === user.employeeId) return { ok: true };
+  if (scope === 'department' && user.departmentId && target.departmentId === user.departmentId) return { ok: true };
+
+  return { ok: false, status: 403, message: `Access denied (${scope}-scoped write attempt outside scope)` };
 }
 
 /** Maps a raw request/import body to the CreateEmployeeInput shape.
@@ -201,7 +213,7 @@ export class EmployeeController {
   // GET /api/employees
   async list(req: Request, res: Response): Promise<void> {
     try {
-      const viewer = await viewerFor(req, 'view');
+      const viewer = await viewerFor(req, 'view', ['employee', 'org-chart']);
       const { rows, pagination } = await employeeService.list(
         {
           search: firstString(req.query.search),

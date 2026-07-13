@@ -63,6 +63,9 @@ export class BiometricController {
           status: body.status,
           ipAddress: body.ipAddress,
           officeId: body.officeId,
+          // ADMS communication key — hashed by the service, never read back.
+          commKey: body.commKey,
+          isActive: body.isActive,
         },
         req.user!.workspaceId!,
         getDb(req),

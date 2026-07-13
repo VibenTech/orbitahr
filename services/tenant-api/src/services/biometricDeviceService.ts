@@ -1,13 +1,17 @@
 import type { Prisma, PrismaClient, PunchMethod, DeviceStatus } from '@prisma/tenant-client';
+import bcrypt from 'bcryptjs';
 
 /* ────────────────────────────────────────────────────────────────────
    Biometric device service — enterprise (workspace-scoped) schema.
-   Device-management CRUD only. The old ZKTeco/iClock protocol layer
-   (raw log parsing, device commands, enrolled-user sync) depended on
-   models that don't exist in this schema (BiometricRawAttendance,
-   BiometricEnrolledUser, DeviceCommand, BiometricDeviceLog) and on
-   physical hardware to integrate against — that's a separate,
-   hardware-integration-shaped piece of work, not part of this port.
+
+   Device-management CRUD. The ZKTeco/iClock ADMS protocol layer lives in
+   iclockService.ts + iclockController.ts (mounted at
+   /api/biometric/iclock) — devices authenticate there with SN + CommKey
+   rather than a user JWT. Raw punches land in PunchEvent, which
+   /api/biometric/logs already reads.
+
+   The CommKey set here is what the device must present to authenticate. It
+   is stored as a bcrypt hash and never returned to the client.
 ──────────────────────────────────────────────────────────────────── */
 
 const DEVICE_INCLUDE = {
@@ -27,6 +31,10 @@ export interface BiometricDeviceRow {
   officeId: string | null;
   officeName: string | null;
   lastSyncAt: string | null;
+  lastSeen: string | null;
+  isActive: boolean;
+  /** Whether a CommKey is configured. The key itself is never returned. */
+  hasCommKey: boolean;
   enrolledCount: number;
   createdAt: string;
   updatedAt: string;
@@ -45,6 +53,10 @@ function toRow(d: DeviceWithRelations): BiometricDeviceRow {
     officeId: d.officeId,
     officeName: d.office?.name ?? null,
     lastSyncAt: d.lastSyncAt?.toISOString() ?? null,
+    lastSeen: d.lastSeen?.toISOString() ?? null,
+    isActive: d.isActive,
+    // Never expose commKeyHash — only whether one is set.
+    hasCommKey: !!d.commKeyHash,
     enrolledCount: d.enrolledCount,
     createdAt: d.createdAt.toISOString(),
     updatedAt: d.updatedAt.toISOString(),
@@ -75,6 +87,16 @@ export interface CreateDeviceInput {
   status?: string;
   ipAddress?: string;
   officeId?: string;
+  /** ADMS communication key the device must present. Stored hashed. */
+  commKey?: string;
+  isActive?: boolean;
+}
+
+/** Hash a CommKey for storage, or clear it when the admin blanks the field. */
+async function resolveCommKeyHash(commKey: unknown): Promise<string | null | undefined> {
+  if (commKey === undefined) return undefined; // not being changed
+  if (commKey === null || String(commKey).trim() === '') return null; // cleared
+  return bcrypt.hash(String(commKey).trim(), 12);
 }
 
 export interface SyncLogRow {
@@ -131,6 +153,8 @@ export class BiometricDeviceService {
         ipAddress: input.ipAddress,
         officeId,
         status: normalizeStatus(input.status) ?? 'OFFLINE',
+        commKeyHash: (await resolveCommKeyHash(input.commKey)) ?? null,
+        isActive: input.isActive ?? true,
       },
       include: DEVICE_INCLUDE,
     });
@@ -159,6 +183,11 @@ export class BiometricDeviceService {
     if (patch.model !== undefined) data.model = patch.model as string | null;
     if (patch.type !== undefined) data.type = normalizeType(patch.type);
     if (patch.ipAddress !== undefined) data.ipAddress = patch.ipAddress as string | null;
+    if (typeof patch.isActive === 'boolean') data.isActive = patch.isActive;
+    if ('commKey' in patch) {
+      const hash = await resolveCommKeyHash(patch.commKey);
+      if (hash !== undefined) data.commKeyHash = hash;
+    }
     if (patch.status !== undefined) {
       const status = normalizeStatus(patch.status);
       if (!status) throw new Error('Invalid device status');
