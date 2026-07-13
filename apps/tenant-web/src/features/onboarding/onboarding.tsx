@@ -37,7 +37,7 @@ import { cn } from "@/lib/utils";
 import { openActionById, quickExport } from "@/lib/orbita/action-registry";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
-import { useOnboardingProcesses, useOnboardingTasks, useEmployees, useTodayTasks, useUpcomingStarts, useOnboardingTemplates } from "@/hooks/use-entities";
+import { useOnboardingProcesses, useEmployees, useTodayTasks, useUpcomingStarts, useOnboardingTemplates } from "@/hooks/use-entities";
 import type { OnboardingProcess, OnboardingStatus } from "@/types";
 
 type Stage = "pre-boarding" | "week-1" | "week-2-4";
@@ -129,7 +129,6 @@ function deriveProgress(p: OnboardingProcess, taskCount: number, completedCount:
 export function OnboardingModule() {
   // ─── TanStack Query data ────────────────────────────────────
   const { items: processes, isLoading } = useOnboardingProcesses();
-  const { items: tasks } = useOnboardingTasks();
   const { items: employees } = useEmployees();
   const { data: todayTasksData } = useTodayTasks();
   const { data: upcomingStartsData } = useUpcomingStarts();
@@ -155,23 +154,30 @@ export function OnboardingModule() {
   const displayDept = (userId: string) => nameMap.get(userId)?.department ?? "—";
   const displayManager = (userId: string) => nameMap.get(userId)?.manager ?? "—";
 
-  // Tasks per process
+  // Tasks per process — the process list endpoint embeds each process's tasks
+  // (see onboardingService.processListInclude), so we derive counts from there
+  // rather than a separate task-list call.
   const tasksByProcess = React.useMemo(() => {
     const m = new Map<string, { total: number; done: number }>();
-    for (const t of tasks) {
-      const entry = m.get(t.processId) ?? { total: 0, done: 0 };
-      entry.total += 1;
-      if (t.completedAt) entry.done += 1;
-      m.set(t.processId, entry);
+    for (const p of processes) {
+      const pTasks: Array<{ completedAt?: string | null }> = (p as any).tasks ?? [];
+      m.set(p.id, { total: pTasks.length, done: pTasks.filter((t) => !!t.completedAt).length });
     }
     return m;
-  }, [tasks]);
+  }, [processes]);
 
   // ─── KPI stats (computed from live data) ────────────────────
   const inProgress = processes.filter((p) => p.status === "IN_PROGRESS").length;
   const completed = processes.filter((p) => p.status === "COMPLETED").length;
   const pending = processes.filter((p) => p.status === "PENDING").length;
-  const tasksPending = tasks.filter((t) => !t.completedAt).length;
+  const tasksPending = React.useMemo(
+    () =>
+      processes.reduce((sum, p) => {
+        const pTasks: Array<{ completedAt?: string | null }> = (p as any).tasks ?? [];
+        return sum + pTasks.filter((t) => !t.completedAt).length;
+      }, 0),
+    [processes],
+  );
 
   // Compute a display row from each process
   const hires = processes.map((p) => {
@@ -278,7 +284,7 @@ export function OnboardingModule() {
       cell: (r) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
           <EntityRowActions
-            entity="onboardingProcesses"
+            entity="onboardingProcesses" module="onboarding"
             id={r.id}
             name={r.name}
             editActionId="create-onboarding-task"

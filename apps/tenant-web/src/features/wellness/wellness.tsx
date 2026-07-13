@@ -339,7 +339,7 @@ function ProgramsGrid({ programs }: { programs: WellnessProgram[] }) {
       cell: (r) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
           <EntityRowActions
-            entity="wellness"
+            entity="wellness" module="wellness"
             id={r.id}
             name={r.title ?? r.name ?? r.id}
             editActionId="create-wellness"

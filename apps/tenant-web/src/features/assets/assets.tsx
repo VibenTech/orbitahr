@@ -539,7 +539,7 @@ function useInventoryColumns(onAssign: (id: string) => void, canEdit: boolean): 
               <UserCheck className="h-4 w-4" />
             </Button>
           ) : null}
-          {canEdit && <EntityRowActions entity="assets" id={r.id} name={r.name} editActionId="create-asset" />}
+          {canEdit && <EntityRowActions entity="assets" module="asset" id={r.id} name={r.name} editActionId="create-asset" />}
         </div>
       ),
     },
@@ -666,17 +666,17 @@ function MaintenanceTab({ onSchedule, canEdit }: { onSchedule: () => void; canEd
       key: "actions", header: "Actions", align: "right" as const, hideable: false,
       cell: (r: AssetMaintenance) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
-          <RowActions items={[
+          <RowActions module="asset" items={[
             ...(r.status !== "Completed" ? [{
-              label: "Mark completed", icon: ClipboardCheck,
+              label: "Mark completed", icon: ClipboardCheck, permissionAction: "edit" as const,
               onClick: () => updateMaint({ id: r.id, patch: { status: "Completed" } }, { onSuccess: () => toast.success("Maintenance completed") }),
             }] : []),
             ...(r.status === "Scheduled" ? [{
-              label: "Start work", icon: Wrench,
+              label: "Start work", icon: Wrench, permissionAction: "edit" as const,
               onClick: () => updateMaint({ id: r.id, patch: { status: "In Progress" } }, { onSuccess: () => toast.success("Maintenance started") }),
             }] : []),
             {
-              label: "Delete", icon: Trash2, tone: "destructive" as const,
+              label: "Delete", icon: Trash2, tone: "destructive" as const, permissionAction: "delete" as const,
               confirm: {
                 title: `Delete maintenance record?`, description: `This will remove the ${r.type.toLowerCase()} record for ${r.asset}.`,
                 tone: "destructive" as const,

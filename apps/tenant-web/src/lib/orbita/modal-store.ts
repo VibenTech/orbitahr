@@ -40,6 +40,8 @@ export type ActionDef = {
   fieldMap?: Record<string, string>;
   /** Seed values for a create form (e.g. prefill the attendee/manager). Merged over field defaults. */
   initialValues?: Record<string, any>;
+  /** RBAC module id (from lib/orbita/rbac.ts MODULES) this form belongs to — enables field-level write-gating in ModalHost */
+  module?: string;
 };
 
 type ModalState = {

@@ -505,7 +505,7 @@ function FeaturedCard({ announcement: a, onOpen }: { announcement: Announcement;
         </div>
         <div onClick={(e) => e.stopPropagation()}>
           <EntityRowActions
-            entity="announcements"
+            entity="announcements" module="announcements"
             id={a.id}
             name={a.title}
             editActionId="create-announcement"
@@ -565,7 +565,7 @@ function FeedCard({ announcement: a, onOpen }: { announcement: Announcement; onO
         </div>
         <div onClick={(e) => e.stopPropagation()}>
           <EntityRowActions
-            entity="announcements"
+            entity="announcements" module="announcements"
             id={a.id}
             name={a.title}
             editActionId="create-announcement"
@@ -678,7 +678,7 @@ function ScheduledView({ items, isLoading }: { items: Announcement[]; isLoading:
                     </Button>
                     <div onClick={(e) => e.stopPropagation()}>
                       <EntityRowActions
-                        entity="announcements"
+                        entity="announcements" module="announcements"
                         id={a.id}
                         name={a.title}
                         editActionId="create-announcement"
@@ -733,7 +733,7 @@ function DraftsView({ items, isLoading }: { items: Announcement[]; isLoading: bo
                   </div>
                   <div onClick={(e) => e.stopPropagation()}>
                     <EntityRowActions
-                      entity="announcements"
+                      entity="announcements" module="announcements"
                       id={d.id}
                       name={d.title || "Untitled draft"}
                       editActionId="create-announcement"
@@ -844,7 +844,7 @@ function ArchivedView({ items, isLoading }: { items: Announcement[]; isLoading: 
                       <RotateCcw className="h-3.5 w-3.5" /> Restore
                     </Button>
                     <div onClick={(e) => e.stopPropagation()}>
-                      <EntityRowActions entity="announcements" id={a.id} name={a.title} editActionId="create-announcement" />
+                      <EntityRowActions entity="announcements" module="announcements" id={a.id} name={a.title} editActionId="create-announcement" />
                     </div>
                   </div>
                 </div>

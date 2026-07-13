@@ -53,6 +53,14 @@ export type FieldDef = {
   helper?: string;
   /** Marks fields containing sensitive data (e.g. compensation) for RBAC-aware rendering */
   sensitive?: boolean;
+  /**
+   * RBAC field-catalog id (from lib/orbita/rbac.ts MODULES[module].fields) this
+   * form field corresponds to, when it differs from `name` — e.g. the
+   * "basicSalary" form field maps to the employee module's "salary" catalog
+   * field. Defaults to `name` when unset. Used by ModalHost to hide fields the
+   * signed-in user's role has excluded for the action's module.
+   */
+  catalogField?: string;
   colSpan?: 1 | 2;
   min?: number;
   max?: number;

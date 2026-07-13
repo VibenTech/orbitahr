@@ -362,7 +362,7 @@ const policyColumns: Column<CompliancePolicy>[] = [
     cell: (r) => (
       <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
         <EntityRowActions
-          entity="compliance"
+          entity="compliance" module="compliance"
           id={r.id}
           name={r.name}
           editActionId="create-policy"
@@ -444,7 +444,7 @@ const trainingColumns: Column<ComplianceTraining>[] = [
     hideable: false,
     cell: (r) => (
       <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-        <EntityRowActions entity="complianceTrainings" id={r.id} name={r.name} editActionId="create-training" />
+        <EntityRowActions entity="complianceTrainings" module="compliance" id={r.id} name={r.name} editActionId="create-training" />
       </div>
     ),
   },
@@ -504,7 +504,7 @@ const certColumns: Column<EmployeeCertification>[] = [
     hideable: false,
     cell: (r) => (
       <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-        <EntityRowActions entity="employeeCertifications" id={r.id} name={r.certification} editActionId="create-certification" />
+        <EntityRowActions entity="employeeCertifications" module="compliance" id={r.id} name={r.certification} editActionId="create-certification" />
       </div>
     ),
   },
@@ -961,7 +961,7 @@ export function ComplianceModule() {
                       <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                         <Badge variant={SEVERITY_TONE[f.severity] ?? "secondary"} size="sm">{f.severity}</Badge>
                         <Badge variant={FINDING_STATUS_TONE[f.status] ?? "secondary"} size="sm" dot>{f.status}</Badge>
-                        <EntityRowActions entity="auditFindings" id={f.id} name={f.title} editActionId="create-finding" />
+                        <EntityRowActions entity="auditFindings" module="compliance" id={f.id} name={f.title} editActionId="create-finding" />
                       </div>
                     </div>
                   ))}

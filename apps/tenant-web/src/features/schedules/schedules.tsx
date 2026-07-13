@@ -388,7 +388,7 @@ function ShiftsTable({
       cell: (r) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
           <EntityRowActions
-            entity="schedules"
+            entity="schedules" module="schedules"
             id={r.id}
             name={r.name}
             editActionId="create-shift"
@@ -491,7 +491,7 @@ function AssignmentsTable({ assignments, isLoading }: { assignments: ScheduleAss
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
-          <EntityRowActions entity="scheduleAssignments" id={r.id} name={`${r.employeeName} · ${r.scheduleName}`} />
+          <EntityRowActions entity="scheduleAssignments" module="schedules" id={r.id} name={`${r.employeeName} · ${r.scheduleName}`} />
         </div>
       ),
     },

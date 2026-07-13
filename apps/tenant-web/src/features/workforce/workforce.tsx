@@ -826,7 +826,7 @@ function ScenariosTab({ scenarios, isLoading, currentHeadcount }: { scenarios: W
                   <CardDescription className="mt-0.5 text-[12px]">{s.timeframe} · 3-year HC projection</CardDescription>
                 </div>
                 <EntityRowActions
-                  entity="workforce"
+                  entity="workforce" module="workforce"
                   id={s.id}
                   name={s.name}
                   editActionId="create-workforce-scenario"

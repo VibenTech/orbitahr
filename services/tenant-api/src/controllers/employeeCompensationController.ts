@@ -1,10 +1,33 @@
 import type { Request, Response } from 'express';
-import { employeeCompensationService } from '../services/employeeCompensationService';
+import { employeeCompensationService, type EmployeeCompensationRow } from '../services/employeeCompensationService';
 import { auditService } from '../services/auditService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { getFieldRule, canSeeField } from '../utils/fieldAccess';
+
+/* RBAC-B3: EmployeeCompensation carries per-employee pay figures but is
+   gated only by payroll:view/edit, which the Role Builder can scope down
+   (e.g. to 'team'). Reuse the payroll module's field catalog (base_salary,
+   deductions) to strip amounts a scoped viewer isn't permitted to see —
+   the same catalog ids PayrollRun already enforces via PAYROLL_READ_FIELD_MAP. */
+function applyCompensationFieldRule(req: Request, row: EmployeeCompensationRow): EmployeeCompensationRow {
+  const rule = getFieldRule(req, 'payroll', 'view');
+  const canSeeBase = canSeeField(rule, 'base_salary');
+  const canSeeDeductions = canSeeField(rule, 'deductions');
+  if (canSeeBase && canSeeDeductions) return row;
+  return {
+    ...row,
+    baseSalary: canSeeBase ? row.baseSalary : null,
+    currency: canSeeBase ? row.currency : null,
+    currencyId: canSeeBase ? row.currencyId : null,
+    currencySymbol: canSeeBase ? row.currencySymbol : null,
+    overrides: canSeeDeductions
+      ? row.overrides
+      : row.overrides.map((o) => ({ ...o, amount: null, percentOfBase: null })),
+  } as EmployeeCompensationRow;
+}
 
 export class EmployeeCompensationController {
   // GET /api/employee-compensation
@@ -12,7 +35,7 @@ export class EmployeeCompensationController {
     try {
       const employeeId = typeof req.query.employeeId === 'string' ? req.query.employeeId : undefined;
       const rows = await employeeCompensationService.list(req.user!.workspaceId!, getDb(req), employeeId);
-      res.json({ success: true, data: rows });
+      res.json({ success: true, data: rows.map((r) => applyCompensationFieldRule(req, r)) });
     } catch (error) {
       logApiError(req, 'employee-compensation.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load compensation records')));
@@ -27,7 +50,7 @@ export class EmployeeCompensationController {
         res.status(404).json(errorResponse('Compensation record not found'));
         return;
       }
-      res.json({ success: true, data: row });
+      res.json({ success: true, data: applyCompensationFieldRule(req, row) });
     } catch (error) {
       logApiError(req, 'employee-compensation.get', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load compensation record')));
@@ -54,7 +77,7 @@ export class EmployeeCompensationController {
       auditService
         .log(getDb(req), auditService.fromReq(req), 'Create', 'EmployeeCompensation', row.id, `Set compensation for ${row.employeeName}`)
         .catch(() => null);
-      res.status(201).json({ success: true, message: 'Compensation record created', data: row });
+      res.status(201).json({ success: true, message: 'Compensation record created', data: applyCompensationFieldRule(req, row) });
     } catch (error) {
       res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create compensation record'));
     }
@@ -67,14 +90,14 @@ export class EmployeeCompensationController {
       const body = req.body ?? {};
       if (Array.isArray(body.overrides)) {
         const row = await employeeCompensationService.setOverrides(id, body.overrides, req.user!.workspaceId!, getDb(req));
-        res.json({ success: true, message: 'Compensation overrides updated', data: row });
+        res.json({ success: true, message: 'Compensation overrides updated', data: applyCompensationFieldRule(req, row) });
         return;
       }
       const row = await employeeCompensationService.update(id, body, req.user!.workspaceId!, getDb(req));
       auditService
         .log(getDb(req), auditService.fromReq(req), 'Update', 'EmployeeCompensation', id, `Updated compensation for ${row.employeeName}`)
         .catch(() => null);
-      res.json({ success: true, message: 'Compensation record updated', data: row });
+      res.json({ success: true, message: 'Compensation record updated', data: applyCompensationFieldRule(req, row) });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to update compensation record';
       res.status(message === 'Compensation record not found' ? 404 : 400).json(errorResponse(message));

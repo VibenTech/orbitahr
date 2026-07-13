@@ -34,6 +34,7 @@ import { useBaseCurrency } from "@/hooks/use-base-currency";
 import { formatCurrency } from "@/lib/format-currency";
 import type { Employee, EmployeeStatus } from "@/types";
 import { performBulkDelete, performStatusChange } from "@/services/crud-dispatcher";
+import { useCan } from "@/hooks/use-permission";
 
 const DEPT_TONE: Record<string, string> = {
   Engineering: "bg-primary/10 text-primary",
@@ -66,6 +67,7 @@ export function EmployeesModule() {
   // ─── TanStack Query data ────────────────────────────────────
   const { items: employees, isLoading, create, update, remove } = useEmployees();
   const baseCurrency = useBaseCurrency();
+  const canDeleteEmployees = useCan("employee", "delete");
   const [deptFilter, setDeptFilter] = React.useState<string[]>([]);
 
   const filtered = React.useMemo(
@@ -212,7 +214,7 @@ export function EmployeesModule() {
       cell: (r) => (
         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
           <EntityRowActions
-            entity="employees"
+            entity="employees" module="employee"
             id={r.id}
             name={r.name}
             editActionId="create-employee"
@@ -235,13 +237,13 @@ export function EmployeesModule() {
   const bulkActions = [
     { label: "Export", onClick: (rows: any[]) => { exportEmployees(rows, "xlsx"); toast.success(`Exported ${rows.length} employee${rows.length === 1 ? "" : "s"}`); } },
     { label: "Message", onClick: (rows: any[]) => toast.success(`Messaging ${rows.length} employees`) },
-    {
+    ...(canDeleteEmployees ? [{
       label: "Delete",
       variant: "destructive" as const,
       onClick: async (rows: any[]) => {
         await performBulkDelete("employees", rows.map((r) => r.id));
       },
-    },
+    }] : []),
   ];
 
   return (

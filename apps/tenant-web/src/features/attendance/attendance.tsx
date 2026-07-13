@@ -710,7 +710,7 @@ function TodayCheckInsTable({
       cell: (r) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
           <EntityRowActions
-            entity="attendance"
+            entity="attendance" module="attendance"
             id={r.id}
             name={displayName(r.userId)}
             editActionId="create-attendance"
@@ -846,7 +846,7 @@ function TimesheetsTable({
       cell: (r) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
           <EntityRowActions
-            entity="attendance"
+            entity="attendance" module="attendance"
             id={r.id}
             name={displayName(r.userId)}
             editActionId="create-attendance"
@@ -994,7 +994,7 @@ function ExceptionsTable({
       cell: (r) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
           <EntityRowActions
-            entity="attendance"
+            entity="attendance" module="attendance"
             id={r.id}
             name={displayName(r.userId)}
             editActionId="create-attendance"

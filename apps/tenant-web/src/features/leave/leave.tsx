@@ -42,6 +42,7 @@ import { performBulkDelete, performDelete, performStatusChange } from "@/service
 import { toast } from "sonner";
 import { useLeave, useLeaveTypes, useLeavePolicies, useEmployeeLeaveBalances, usePublicHolidays } from "@/hooks/use-entities";
 import { useAuthStore } from "@/lib/stores/auth-store";
+import { useCan } from "@/hooks/use-permission";
 import type { LeaveRequest, LeaveType, LeavePolicy, EmployeeLeaveBalance, PublicHoliday } from "@/types";
 
 /* ------------------------------------------------------------------ */
@@ -116,6 +117,8 @@ export function LeaveModule() {
   const employeeId = user?.employeeId ?? undefined;
 
   const [tab, setTab] = React.useState("requests");
+  const canEditLeaveTypes = useCan("leave", "edit");
+  const canDeleteLeaveTypes = useCan("leave", "delete");
 
   // ─── TanStack Query data ────────────────────────────────────
   const { items: leaveRequests, isLoading } = useLeave();
@@ -356,35 +359,39 @@ export function LeaveModule() {
                             </div>
                           </div>
                           <div className="flex shrink-0 items-center gap-0.5">
-                            <button
-                              className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                              title="Edit leave type"
-                              onClick={() => openEditSheet("create-leave-type", t.id, "leaveTypes", { title: `Edit ${t.name}` })}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                              title="Delete leave type"
-                              onClick={() =>
-                                openConfirm({
-                                  title: `Delete ${t.name}?`,
-                                  description: "Leave types already in use are deactivated instead of deleted.",
-                                  tone: "destructive",
-                                  confirmLabel: "Delete",
-                                  onConfirm: async () => {
-                                    try {
-                                      await performDelete("leaveTypes", t.id);
-                                      toast.success(`${t.name} removed`);
-                                    } catch {
-                                      toast.error("Failed to delete leave type");
-                                    }
-                                  },
-                                })
-                              }
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                            {canEditLeaveTypes && (
+                              <button
+                                className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                title="Edit leave type"
+                                onClick={() => openEditSheet("create-leave-type", t.id, "leaveTypes", { title: `Edit ${t.name}` })}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                            {canDeleteLeaveTypes && (
+                              <button
+                                className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                                title="Delete leave type"
+                                onClick={() =>
+                                  openConfirm({
+                                    title: `Delete ${t.name}?`,
+                                    description: "Leave types already in use are deactivated instead of deleted.",
+                                    tone: "destructive",
+                                    confirmLabel: "Delete",
+                                    onConfirm: async () => {
+                                      try {
+                                        await performDelete("leaveTypes", t.id);
+                                        toast.success(`${t.name} removed`);
+                                      } catch {
+                                        toast.error("Failed to delete leave type");
+                                      }
+                                    },
+                                  })
+                                }
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                           </div>
                         </div>
                         {p ? (
@@ -612,7 +619,7 @@ function RequestsTable({ items, isLoading }: { items: LeaveRequest[]; isLoading:
               </>
             )}
             <EntityRowActions
-              entity="leave"
+              entity="leave" module="leave"
               id={r.id}
               name={`${r.employeeName} ${r.type} leave`}
               editActionId="create-leave"
@@ -876,7 +883,7 @@ function PoliciesTable({ policies, isLoading }: { policies: LeavePolicy[]; isLoa
       hideable: false,
       cell: (p) => (
         <div onClick={(e) => e.stopPropagation()}>
-          <EntityRowActions entity="leavePolicies" id={p.id} name={p.name} editActionId="create-leave-policy" />
+          <EntityRowActions entity="leavePolicies" module="leave" id={p.id} name={p.name} editActionId="create-leave-policy" />
         </div>
       ),
     },

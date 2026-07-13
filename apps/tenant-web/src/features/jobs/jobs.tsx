@@ -533,7 +533,7 @@ function OpenRolesTable({ jobs, isLoading }: { jobs: Job[]; isLoading: boolean }
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-          <EntityRowActions entity="jobs" id={r.id} name={r.title} editActionId="create-job" />
+          <EntityRowActions entity="jobs" module="job" id={r.id} name={r.title} editActionId="create-job" />
         </div>
       ),
     },
@@ -660,7 +660,7 @@ function CandidatesTable({ applications, isLoading }: { applications: JobApplica
           >
             <Clock className="h-4 w-4" />
           </Button>
-          <EntityRowActions entity="jobApplications" id={r.id} name={r.candidateName} approveStatus="HIRED" rejectStatus="REJECTED" />
+          <EntityRowActions entity="jobApplications" module="job" id={r.id} name={r.candidateName} approveStatus="HIRED" rejectStatus="REJECTED" />
         </div>
       ),
     },

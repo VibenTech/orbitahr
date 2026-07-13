@@ -99,6 +99,7 @@ import documentTemplateRoutes from './routes/documentTemplates';
 import employeeDocumentRoutes from './routes/employeeDocuments';
 import onboardingRoutes from './routes/onboarding';
 import offboardingRoutes from './routes/offboarding';
+import auditLogRoutes from './routes/audit-logs';
 
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
@@ -262,6 +263,7 @@ app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/onboarding-processes', onboardingRoutes);
 app.use('/api/offboarding', offboardingRoutes);
 app.use('/api/offboarding-processes', offboardingRoutes);
+app.use('/api/audit-logs', auditLogRoutes);
 
 
 // ── 404 ───────────────────────────────────────────────────────────────────────

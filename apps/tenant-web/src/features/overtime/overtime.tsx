@@ -464,7 +464,7 @@ function RequestsTable({ items, isLoading }: { items: Overtime[]; isLoading: boo
             </>
           )}
           <EntityRowActions
-            entity="overtime"
+            entity="overtime" module="overtime"
             id={r.id}
             name={`${r.employeeName} overtime`}
             editActionId="create-overtime"

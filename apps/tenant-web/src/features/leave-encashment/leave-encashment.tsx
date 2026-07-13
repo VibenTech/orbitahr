@@ -277,7 +277,7 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
             </>
           )}
           <EntityRowActions
-            entity="leave-encashment"
+            entity="leave-encashment" module="leave-encashment"
             id={r.id}
             name={`${r.employeeName} encashment`}
             editActionId="create-encashment"
@@ -431,7 +431,7 @@ function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadin
       cell: (r) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
           <EntityRowActions
-            entity="leave-encashment"
+            entity="leave-encashment" module="leave-encashment"
             id={r.id}
             name={`${r.employeeName} encashment`}
             editActionId="create-encashment"

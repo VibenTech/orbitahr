@@ -7,7 +7,7 @@ import { getDb, getTenantSlug } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { NotificationService } from '../services/notificationService';
-import { disallowedWriteFields, expandFieldRule, getFieldRule } from '../utils/fieldAccess';
+import { disallowedWriteFields, expandFieldRule, filterFields, getFieldRule, canSeeField } from '../utils/fieldAccess';
 import { loadModulePolicy } from '../utils/fieldPolicyLoader';
 
 const router = Router();
@@ -20,6 +20,14 @@ const notificationService = new NotificationService();
    matching the read-side mapping. Structural date fields the form always
    submits are always allowed. */
 const DISCIPLINARY_WRITE_ALWAYS_ALLOW = ['reportedDate', 'actionDate'];
+
+/* Field-level READ filtering (RBAC-B2). Structural/relational keys the field
+   picker doesn't govern — always kept so restricting a catalog field can't
+   break the list's chrome (id, employee identity, dates, audit trail). */
+const DISCIPLINARY_READ_ALWAYS_KEEP = [
+  'id', 'employeeId', 'employeeName', 'reportedDate', 'actionDate',
+  'issuedById', 'issuedByEmployeeId', 'issuedBy', 'resolvedAt', 'createdAt', 'updatedAt',
+];
 
 const VALID_TYPES = ['VERBAL_WARNING', 'WRITTEN_WARNING', 'FINAL_WARNING', 'SUSPENSION', 'PIP', 'TERMINATION'];
 const VALID_SEVERITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
@@ -114,7 +122,9 @@ router.get(
         },
       });
 
-      res.json(successResponse(rows.map(transformRow), 'Disciplinary cases'));
+      const { read: readMap } = await loadModulePolicy(getTenantSlug(req), 'disciplinary', db);
+      const rule = expandFieldRule(getFieldRule(req, 'disciplinary', 'view'), readMap);
+      res.json(successResponse(filterFields(rows.map(transformRow), rule, DISCIPLINARY_READ_ALWAYS_KEEP), 'Disciplinary cases'));
     } catch (err) {
       logApiError(req, 'disciplinary.GET_list', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
@@ -187,11 +197,13 @@ router.get(
         count: g._count.id,
       }));
 
+      const rule = getFieldRule(req, 'disciplinary', 'view');
+
       res.json(successResponse({
         openCases: open,
         resolvedLast90d: resolved90,
         avgResolutionDays,
-        byType: incidentsByType,
+        byType: canSeeField(rule, 'type') ? incidentsByType : [],
         byMonth: monthlyCounts,
       }, 'Disciplinary stats'));
     } catch (err) {
@@ -221,7 +233,9 @@ router.get(
         res.status(404).json(errorResponse('Case not found'));
         return;
       }
-      res.json(successResponse(transformRow(row), 'Disciplinary case'));
+      const { read: readMap } = await loadModulePolicy(getTenantSlug(req), 'disciplinary', db);
+      const rule = expandFieldRule(getFieldRule(req, 'disciplinary', 'view'), readMap);
+      res.json(successResponse(filterFields(transformRow(row), rule, DISCIPLINARY_READ_ALWAYS_KEEP), 'Disciplinary case'));
     } catch (err) {
       logApiError(req, 'disciplinary.GET_one', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));

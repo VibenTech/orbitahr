@@ -561,7 +561,7 @@ function SurveysTab({ surveys, isLoading, onExport }: { surveys: PulseSurvey[]; 
       cell: (r) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
           <EntityRowActions
-            entity="pulseSurveys"
+            entity="pulseSurveys" module="team-pulse"
             id={r.id}
             name={r.title || r.name || ""}
             editActionId="create-survey"

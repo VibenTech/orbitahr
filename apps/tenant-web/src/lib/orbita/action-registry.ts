@@ -80,6 +80,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
   // ─── People ────────────────────────────────────────────────
   "create-employee": {
     id: "create-employee",
+    module: "employee",
     title: "Add New Employee",
     description: "Create a new employee record and start onboarding.",
     icon: UserPlus,
@@ -96,7 +97,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
           { name: "email", label: "Work email", type: "email", placeholder: "sarah.chen@orbitahr.com", required: true, colSpan: 2 },
           { name: "phone", label: "Phone", type: "tel", placeholder: "+1 (415) 555-0100", required: true },
           { name: "dateOfBirth", label: "Date of birth", type: "date" },
-          { name: "location", label: "Home address", type: "text", placeholder: "742 Evergreen Terrace, San Francisco, US", colSpan: 2, required: true },
+          { name: "location", label: "Home address", type: "text", placeholder: "742 Evergreen Terrace, San Francisco, US", colSpan: 2, required: true, catalogField: "address" },
           { name: "country", label: "Country", type: "select", optionsSource: "countries", placeholder: "Select country" },
           { name: "city", label: "City", type: "select", optionsSource: "cities", placeholder: "Select country first", helper: "Choose a country to see its cities" },
           { name: "bio", label: "Bio", type: "textarea", placeholder: "Short bio...", colSpan: 2, rows: 2 },
@@ -140,7 +141,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         title: "Compensation",
         description: "Salary, currency, and banking details",
         fields: [
-          { name: "basicSalary", label: "Monthly base salary", type: "number", placeholder: "7916", required: true },
+          { name: "basicSalary", label: "Monthly base salary", type: "number", placeholder: "7916", required: true, catalogField: "salary" },
           { name: "salary", label: "Annual salary", type: "computed", computeFrom: "basicSalary",
             compute: (monthly) => (monthly === "" || monthly === undefined || monthly === null ? undefined : Number(monthly) * 12),
             helper: "Auto-calculated" },
@@ -177,6 +178,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-leave": {
     id: "create-leave",
+    module: "leave",
     title: "Request Leave",
     description: "Submit a new leave request for approval.",
     icon: CalendarDays,
@@ -195,6 +197,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-leave-type": {
     id: "create-leave-type",
+    module: "leave",
     title: "New Leave Type",
     description: "Add a leave category employees can request against.",
     icon: Tag,
@@ -222,6 +225,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-leave-policy": {
     id: "create-leave-policy",
+    module: "leave",
     title: "New Leave Policy",
     description: "Define accrual, carryover and eligibility rules for a leave type.",
     icon: BookOpen,
@@ -287,6 +291,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-expense": {
     id: "create-expense",
+    module: "expense",
     title: "Submit Expense Claim",
     description: "File a new expense for reimbursement.",
     icon: Receipt,
@@ -295,7 +300,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     fields: [
       { name: "title", label: "Claim title", type: "text", placeholder: "e.g. NYC Client Meeting Travel", required: true, colSpan: 2 },
       { name: "category", label: "Category", type: "select", options: EXPENSE_CATS, required: true },
-      { name: "totalAmount", label: "Total amount", type: "number", placeholder: "0.00", required: true },
+      { name: "totalAmount", label: "Total amount", type: "number", placeholder: "0.00", required: true, catalogField: "amount" },
       { name: "currency", label: "Currency", type: "select", options: [
         { label: "USD ($)", value: "USD" },
         { label: "EUR (€)", value: "EUR" },
@@ -318,6 +323,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-job": {
     id: "create-job",
+    module: "job",
     title: "Post a New Job",
     description: "Create a new job posting and open the hiring pipeline.",
     icon: Briefcase,
@@ -343,8 +349,8 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Lead", value: "LEAD" },
         { label: "Manager", value: "MANAGER" },
       ]},
-      { name: "salaryMin", label: "Salary min (USD)", type: "number", placeholder: "80000" },
-      { name: "salaryMax", label: "Salary max (USD)", type: "number", placeholder: "120000" },
+      { name: "salaryMin", label: "Salary min (USD)", type: "number", placeholder: "80000", catalogField: "salary_range" },
+      { name: "salaryMax", label: "Salary max (USD)", type: "number", placeholder: "120000", catalogField: "salary_range" },
       { name: "deadline", label: "Application deadline", type: "date" },
       { name: "hiringManagerId", label: "Hiring manager", type: "select", optionsSource: "employees" },
       { name: "description", label: "Job description", type: "textarea", placeholder: "Describe the role, responsibilities, and requirements...", colSpan: 2, rows: 4 },
@@ -355,6 +361,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-announcement": {
     id: "create-announcement",
+    module: "announcements",
     title: "New Announcement",
     description: "Broadcast a company-wide announcement.",
     icon: Megaphone,
@@ -390,6 +397,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-payroll-run": {
     id: "create-payroll-run",
+    module: "payroll",
     title: "Run Payroll",
     description: "Start a new payroll cycle for a period.",
     icon: Wallet,
@@ -419,10 +427,10 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "December", value: "12" },
       ], required: true },
       { name: "year", label: "Year", type: "number", placeholder: "2025", required: true },
-      { name: "baseSalary", label: "Base salary", type: "number", placeholder: "18166", required: true },
+      { name: "baseSalary", label: "Base salary", type: "number", placeholder: "18166", required: true, catalogField: "base_salary" },
       { name: "allowances", label: "Allowances", type: "number", placeholder: "2000", default: 0 },
       { name: "deductions", label: "Deductions", type: "number", placeholder: "5000", default: 0 },
-      { name: "netSalary", label: "Net salary (computed)", type: "number", placeholder: "15166", helper: "base + allowances − deductions" },
+      { name: "netSalary", label: "Net salary (computed)", type: "number", placeholder: "15166", helper: "base + allowances − deductions", catalogField: "net_pay" },
       { name: "currency", label: "Currency", type: "select", options: [
         { label: "USD ($)", value: "USD" },
         { label: "EUR (€)", value: "EUR" },
@@ -454,6 +462,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-asset": {
     id: "create-asset",
+    module: "asset",
     title: "Add Asset",
     description: "Register a new equipment or inventory item.",
     icon: Boxes,
@@ -476,8 +485,8 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Fair", value: "FAIR" },
         { label: "Poor", value: "POOR" },
       ], default: "GOOD", required: true },
-      { name: "purchasePrice", label: "Purchase price (USD)", type: "number", placeholder: "2400" },
-      { name: "currentValue", label: "Current value (USD)", type: "number", placeholder: "2400" },
+      { name: "purchasePrice", label: "Purchase price (USD)", type: "number", placeholder: "2400", catalogField: "purchase_cost" },
+      { name: "currentValue", label: "Current value (USD)", type: "number", placeholder: "2400", catalogField: "value" },
       { name: "purchaseDate", label: "Purchase date", type: "date" },
       { name: "location", label: "Storage location", type: "text", placeholder: "SF Office · Cabinet B" },
       { name: "vendor", label: "Vendor", type: "text", placeholder: "Apple" },
@@ -488,6 +497,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-attendance": {
     id: "create-attendance",
+    module: "attendance",
     title: "Log Attendance",
     description: "Manually record a check-in / check-out for an employee.",
     icon: Clock,
@@ -519,6 +529,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "assign-asset": {
     id: "assign-asset",
+    module: "asset",
     title: "Assign Asset",
     description: "Allocate an asset to an employee.",
     icon: Boxes,
@@ -543,6 +554,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "upload-document": {
     id: "upload-document",
+    module: "document",
     title: "Upload Document",
     description: "Add a document to the repository.",
     icon: Upload,
@@ -566,6 +578,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "upload-employee-document": {
     id: "upload-employee-document",
+    module: "document",
     title: "Upload Employee Document",
     description: "File a legal/compliance document to an employee's record.",
     icon: FileText,
@@ -585,12 +598,13 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Certificate", value: "CERTIFICATE" },
         { label: "Other", value: "OTHER" },
       ], default: "OTHER", required: true },
-      { name: "expiryDate", label: "Expiry date", type: "date", helper: "Optional — e.g. visa/work permit expiry" },
+      { name: "expiryDate", label: "Expiry date", type: "date", helper: "Optional — e.g. visa/work permit expiry", catalogField: "expiry_date" },
     ],
   },
 
   "create-document-folder": {
     id: "create-document-folder",
+    module: "document",
     title: "New Folder",
     description: "Create a folder to organize documents.",
     icon: FolderPlus,
@@ -604,6 +618,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-document-template": {
     id: "create-document-template",
+    module: "document",
     title: "New Template",
     description: "Create a reusable document template.",
     icon: FileType,
@@ -624,6 +639,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-encashment": {
     id: "create-encashment",
+    module: "leave-encashment",
     title: "Leave Encashment Request",
     description: "Convert unused leave balance to payout.",
     icon: Banknote,
@@ -633,13 +649,14 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
       { name: "leaveTypeId", label: "Leave type", type: "select", optionsSource: "leaveTypesEncashable", required: true, helper: "Only leave types marked encashable are shown" },
       { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", helper: "Leave blank to request for yourself" },
       { name: "days", label: "Days to encash", type: "number", placeholder: "5", required: true, min: 1 },
-      { name: "ratePerDay", label: "Rate per day ($)", type: "number", placeholder: "150", required: true, min: 1 },
+      { name: "ratePerDay", label: "Rate per day ($)", type: "number", placeholder: "150", required: true, min: 1, catalogField: "rate" },
     ],
     onSubmit: (v) => `Encashment request for ${v.days} day(s) submitted. Estimated payout: $${(v.days * v.ratePerDay).toLocaleString()}.`,
   },
 
   "create-interview": {
     id: "create-interview",
+    module: "interviews",
     title: "Schedule Interview",
     description: "Book an interview with a candidate.",
     icon: Video,
@@ -666,6 +683,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-job-application": {
     id: "create-job-application",
+    module: "job",
     title: "Add Candidate",
     description: "Add a candidate to a job's hiring pipeline.",
     icon: UserPlus,
@@ -699,6 +717,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-overtime": {
     id: "create-overtime",
+    module: "overtime",
     title: "Overtime Request",
     description: "Log overtime hours for approval.",
     icon: Clock,
@@ -720,6 +739,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-project": {
     id: "create-project",
+    module: "projects",
     title: "New Project",
     description: "Create a new project workspace.",
     icon: FolderKanban,
@@ -739,6 +759,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-shift": {
     id: "create-shift",
+    module: "schedules",
     title: "Create Shift",
     description: "Define a new shift pattern.",
     icon: Clock,
@@ -765,6 +786,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "assign-schedule": {
     id: "assign-schedule",
+    module: "schedules",
     title: "Assign Shift",
     description: "Assign an employee to a shift for a date range.",
     icon: CalendarDays,
@@ -801,6 +823,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-wellness": {
     id: "create-wellness",
+    module: "wellness",
     title: "New Wellness Program",
     description: "Launch a wellness initiative.",
     icon: HeartPulse,
@@ -823,6 +846,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-policy": {
     id: "create-policy",
+    module: "compliance",
     title: "New Policy",
     description: "Create a compliance policy document.",
     icon: ShieldCheck,
@@ -864,6 +888,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-training": {
     id: "create-training",
+    module: "compliance",
     title: "New Training",
     description: "Add a compliance training and track completion.",
     icon: BookOpen,
@@ -887,6 +912,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-certification": {
     id: "create-certification",
+    module: "compliance",
     title: "New Certification",
     description: "Record an employee's professional certification.",
     icon: Award,
@@ -903,6 +929,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-finding": {
     id: "create-finding",
+    module: "compliance",
     title: "Log Audit Finding",
     description: "Record a finding from an internal or external audit.",
     icon: Gavel,
@@ -916,7 +943,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Medium", value: "Medium" },
         { label: "High", value: "High" },
         { label: "Critical", value: "Critical" },
-      ], default: "Medium", required: true },
+      ], default: "Medium", required: true, catalogField: "findings" },
       { name: "status", label: "Status", type: "select", options: [
         { label: "Open", value: "Open" },
         { label: "In Progress", value: "In Progress" },
@@ -929,6 +956,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "upload-compliance-doc": {
     id: "upload-compliance-doc",
+    module: "compliance",
     title: "Add Document",
     description: "Register a compliance document and track its expiry.",
     icon: Upload,
@@ -949,6 +977,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-review": {
     id: "create-review",
+    module: "performance",
     title: "Start Performance Review",
     description: "Initiate a review for an employee within a cycle.",
     icon: TrendingUp,
@@ -973,12 +1002,13 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Completed", value: "COMPLETED" },
       ], default: "NOT_STARTED" },
       { name: "score", label: "Score (0–5)", type: "number", min: 0, max: 5 },
-      { name: "comments", label: "Notes", type: "textarea", placeholder: "Context for the reviewer…", colSpan: 2, rows: 3 },
+      { name: "comments", label: "Notes", type: "textarea", placeholder: "Context for the reviewer…", colSpan: 2, rows: 3, catalogField: "feedback" },
     ],
   },
 
   "create-cycle": {
     id: "create-cycle",
+    module: "performance",
     title: "New Review Cycle",
     description: "Open a review period that reviews, OKRs and calibration attach to.",
     icon: CalendarClock,
@@ -1004,6 +1034,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-announcement-quick": {
     id: "create-announcement-quick",
+    module: "announcements",
     title: "Send Quick Update",
     description: "Post a short update to your team.",
     icon: Bell,
@@ -1022,6 +1053,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-award": {
     id: "create-award",
+    module: "recognition",
     title: "Create Award",
     description: "Define a new recognition award program.",
     icon: Award,
@@ -1053,6 +1085,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-kudos": {
     id: "create-kudos",
+    module: "recognition",
     title: "Give Kudos",
     description: "Recognize a colleague's great work.",
     icon: Award,
@@ -1076,6 +1109,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-one-on-one": {
     id: "create-one-on-one",
+    module: "team",
     title: "Schedule 1:1",
     description: "Book a one-on-one with a team member.",
     icon: CalendarDays,
@@ -1144,6 +1178,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
   },
   "create-biometric-device": {
     id: "create-biometric-device",
+    module: "biometric",
     title: "Add Biometric Device",
     description: "Register a new fingerprint or face-recognition device.",
     icon: Fingerprint,
@@ -1171,6 +1206,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-benefit-plan": {
     id: "create-benefit-plan",
+    module: "benefits",
     title: "Add Benefit Plan",
     description: "Create a new benefit plan for enrollment.",
     icon: HeartHandshake,
@@ -1200,6 +1236,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "enroll-benefit": {
     id: "enroll-benefit",
+    module: "benefits",
     title: "Enroll in Benefit",
     description: "Enroll an employee in a benefit plan.",
     icon: HeartHandshake,
@@ -1224,6 +1261,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-succession-plan": {
     id: "create-succession-plan",
+    module: "succession",
     title: "New Key Role",
     description: "Define a key role. Add successors afterwards from its detail view.",
     icon: GitBranch,
@@ -1237,7 +1275,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Low", value: "LOW" },
         { label: "Medium", value: "MEDIUM" },
         { label: "High", value: "HIGH" },
-      ]},
+      ], catalogField: "risk" },
       { name: "riskReason", label: "Risk reason", type: "textarea", colSpan: 2, helper: "Why is this role at risk? Shown on the Risk tab." },
       { name: "mitigationSteps", label: "Mitigation steps", type: "tags", colSpan: 2, helper: "Press enter after each step" },
       { name: "notes", label: "Notes", type: "textarea", colSpan: 2 },
@@ -1247,6 +1285,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "add-succession-candidate": {
     id: "add-succession-candidate",
+    module: "succession",
     title: "Add Successor",
     description: "Identify a potential successor for this role.",
     icon: UserCheck,
@@ -1266,6 +1305,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-workforce-scenario": {
     id: "create-workforce-scenario",
+    module: "workforce",
     title: "New Workforce Scenario",
     description: "Create a headcount planning scenario.",
     icon: LineChart,
@@ -1292,6 +1332,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-survey": {
     id: "create-survey",
+    module: "team-pulse",
     title: "New Pulse Survey",
     description: "Launch an engagement survey.",
     icon: Activity,
@@ -1313,6 +1354,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-incident": {
     id: "create-incident",
+    module: "disciplinary",
     title: "New Disciplinary Case",
     description: "Record a disciplinary action against an employee.",
     icon: Gavel,
@@ -1345,6 +1387,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-offboarding": {
     id: "create-offboarding",
+    module: "offboarding",
     title: "Start Offboarding",
     description: "Initiate the exit process for an employee.",
     icon: LogOut,
@@ -1371,6 +1414,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-onboarding-task": {
     id: "create-onboarding-task",
+    module: "onboarding",
     title: "Add Onboarding Task",
     description: "Create a task in the onboarding checklist.",
     icon: LogIn,
@@ -1428,6 +1472,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-channel": {
     id: "create-channel",
+    module: "communication",
     title: "New Channel",
     description: "Create a communication channel.",
     icon: MessageSquare,
@@ -1448,6 +1493,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-disciplinary-action": {
     id: "create-disciplinary-action",
+    module: "disciplinary",
     title: "Record Disciplinary Action",
     description: "Log an action taken on a disciplinary case.",
     icon: Gavel,

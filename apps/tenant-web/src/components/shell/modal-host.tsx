@@ -14,10 +14,13 @@ import {
 import { ConfirmDialogRenderer } from "@/components/shared/confirm-dialog";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, ShieldCheck } from "lucide-react";
 import type { FieldDef } from "@/components/shared/form-field";
 import { useCrud } from "@/hooks/use-crud";
 import { departmentService, positionService, employeeService, currencyService, leaveTypeService, scheduleService, roleService, performanceCycleService, performanceTemplateService, countryService, cityService, jobService, documentFolderService } from "@/services/crud";
+import { usePermission } from "@/hooks/use-permission";
+import { isFieldSensitive } from "@/lib/orbita/rbac";
+import type { ActionId } from "@/lib/orbita/rbac";
 
 const NONE_OPTION = { label: "— None —", value: "__none__" };
 
@@ -37,12 +40,49 @@ export function ModalHost() {
   const [loading, setLoading] = React.useState(false);
   const [currentStep, setCurrentStep] = React.useState(0);
 
+  // Field-level write-gating: a field marked `sensitive` OR whose catalog id
+  // (`catalogField ?? name`) the RBAC field catalog marks sensitive is hidden
+  // unless the signed-in user's permissions for this action's module include
+  // it. Fields with no module or no catalog match are always shown — this
+  // only restricts fields the RBAC catalog actually models, never structural
+  // ones the catalog doesn't know about.
+  const permAction: ActionId = action?.crudMode === "update" ? "edit" : "create";
+  const modulePerm = usePermission(action?.module ?? "", permAction);
+  const filterFields = React.useCallback(
+    (fields: FieldDef[]): FieldDef[] => {
+      if (!action?.module) return fields;
+      return fields.filter((f) => {
+        const catalogId = f.catalogField ?? f.name;
+        const gated = f.sensitive || isFieldSensitive(action.module!, catalogId);
+        if (!gated) return true;
+        return modulePerm.visibleFields.includes(catalogId);
+      });
+    },
+    [action?.module, modulePerm],
+  );
+
+  // Steps (if any) with hidden fields removed; steps left with no visible
+  // fields are dropped entirely so the stepper never shows an empty page.
+  const steps = React.useMemo(() => {
+    if (!action?.steps) return undefined;
+    return action.steps
+      .map((s) => ({ ...s, fields: filterFields(s.fields) }))
+      .filter((s) => s.fields.length > 0);
+  }, [action, filterFields]);
+
+  const hiddenFieldCount = React.useMemo(() => {
+    if (!action) return 0;
+    const raw = action.steps ? action.steps.flatMap((s) => s.fields) : action.fields ?? [];
+    const visible = steps ? steps.flatMap((s) => s.fields) : filterFields(action.fields ?? []);
+    return raw.length - visible.length;
+  }, [action, steps, filterFields]);
+
   // Determine all fields (from steps or flat fields)
   const allFields: FieldDef[] = React.useMemo(() => {
     if (!action) return [];
-    if (action.steps) return action.steps.flatMap((s) => s.fields);
-    return action.fields ?? [];
-  }, [action]);
+    if (steps) return steps.flatMap((s) => s.fields);
+    return filterFields(action.fields ?? []);
+  }, [action, steps, filterFields]);
 
   // Live option sources for "select" fields that opt in via optionsSource —
   // replaces hardcoded mock lists (department/position/manager/currency) with
@@ -179,8 +219,8 @@ export function ModalHost() {
   // Validate only the fields in the current step (for multi-step) or all fields.
   // Runs before every step advance and before final submit, in both create and edit mode.
   const validateStep = (stepIndex?: number): boolean => {
-    const fieldsToValidate = stepIndex !== undefined && action?.steps
-      ? action.steps[stepIndex].fields
+    const fieldsToValidate = stepIndex !== undefined && steps
+      ? steps[stepIndex].fields
       : allFields;
     const errs: Record<string, string> = {};
     fieldsToValidate.forEach((f) => {
@@ -213,8 +253,8 @@ export function ModalHost() {
     return Object.keys(errs).length === 0;
   };
 
-  const isMultiStep = !!action?.steps && action.steps.length > 0;
-  const totalSteps = action?.steps?.length ?? 0;
+  const isMultiStep = !!steps && steps.length > 0;
+  const totalSteps = steps?.length ?? 0;
 
   const handleNext = () => {
     if (!validateStep(currentStep)) return;
@@ -292,13 +332,13 @@ export function ModalHost() {
 
   // Render form content (single or multi-step)
   let formContent: React.ReactNode;
-  if (isMultiStep && action.steps) {
-    const step = action.steps[currentStep];
+  if (isMultiStep && steps) {
+    const step = steps[Math.min(currentStep, steps.length - 1)];
     formContent = (
       <div>
         {/* Step progress indicator */}
         <div className="mb-6 flex items-center gap-2">
-          {action.steps.map((s, i) => (
+          {steps.map((s, i) => (
             <React.Fragment key={i}>
               <button
                 onClick={() => i < currentStep && setCurrentStep(i)}
@@ -397,7 +437,18 @@ export function ModalHost() {
             description={isMultiStep ? `${action.description} · Step ${currentStep + 1} of ${totalSteps}` : action.description}
             icon={headerIcon}
           />
-          <OrbitaSheetBody>{formContent}</OrbitaSheetBody>
+          <OrbitaSheetBody>
+            {hiddenFieldCount > 0 && (
+              <div className="mb-4 flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
+                <p className="text-[13px] text-muted-foreground">
+                  <span className="font-medium text-foreground">Field-level restrictions active:</span>{" "}
+                  {hiddenFieldCount} field(s) hidden by your role&apos;s permissions.
+                </p>
+              </div>
+            )}
+            {formContent}
+          </OrbitaSheetBody>
           <OrbitaSheetFooter>{footer}</OrbitaSheetFooter>
         </OrbitaSheetContent>
       </OrbitaSheet>

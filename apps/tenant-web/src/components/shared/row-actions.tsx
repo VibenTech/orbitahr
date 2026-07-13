@@ -20,16 +20,46 @@ import {
   performDelete, performArchive, performRestore, performDuplicate,
   performStatusChange, performBulkDelete,
 } from "@/services/crud-dispatcher";
+import { usePermissions } from "@/hooks/use-permission";
+import type { ActionId } from "@/lib/orbita/rbac";
 import type { RowMenuItem } from "@/components/shared/action-button";
 export type { RowMenuItem } from "@/components/shared/action-button";
+
+/**
+ * Filters out menu items the signed-in user's role/position isn't permitted
+ * to perform. An item is only gated when it (or the `fallbackModule` prop)
+ * carries a `module` + `permissionAction` — items that opt out of both are
+ * always shown, so existing callers keep working while they're migrated.
+ */
+function useVisibleMenuItems(items: RowMenuItem[], fallbackModule?: string): RowMenuItem[] {
+  const checks = React.useMemo(
+    () =>
+      items
+        .filter((i) => !i.divider && (i.module ?? fallbackModule) && i.permissionAction)
+        .map((i) => ({ module: (i.module ?? fallbackModule)!, action: i.permissionAction! })),
+    [items, fallbackModule],
+  );
+  const perms = usePermissions(checks);
+  return items.filter((i) => {
+    if (i.divider) return true;
+    const module = i.module ?? fallbackModule;
+    if (!module || !i.permissionAction) return true;
+    return perms[`${module}:${i.permissionAction}`]?.allowed ?? true;
+  });
+}
 
 export function RowActions({
   items,
   triggerClassName,
+  module,
 }: {
   items: RowMenuItem[];
   triggerClassName?: string;
+  /** Fallback RBAC module for items that don't set their own `module` */
+  module?: string;
 }) {
+  const visibleItems = useVisibleMenuItems(items, module);
+
   const handle = (item: RowMenuItem) => {
     if (item.confirm) {
       openConfirm({
@@ -58,6 +88,9 @@ export function RowActions({
     item.onClick?.();
   };
 
+  // Nothing left to show (every real action was permission-filtered out) — don't render an empty menu trigger.
+  if (visibleItems.every((i) => i.divider)) return null;
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -72,7 +105,7 @@ export function RowActions({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
-        {items.map((item, i) =>
+        {visibleItems.map((item, i) =>
           item.divider ? (
             <DropdownMenuSeparator key={i} />
           ) : (
@@ -102,6 +135,8 @@ export type EntityRowActionsOptions = {
   entity: string;
   id: string;
   name: string;
+  /** RBAC module id (from lib/orbita/rbac.ts MODULES) gating this row's actions */
+  module: string;
   /** For edit: the action ID that has the form fields */
   editActionId?: string;
   /** For view: custom view handler */
@@ -111,17 +146,26 @@ export type EntityRowActionsOptions = {
   rejectStatus?: string;
 };
 
-/** Row actions that perform real CRUD via the service layer */
+/** Row actions that perform real CRUD via the service layer, gated per-item by the module's RBAC permissions */
 export function EntityRowActions({
   entity,
   id,
   name,
+  module,
   editActionId,
   onView,
   approveStatus,
   rejectStatus,
 }: EntityRowActionsOptions) {
   const [loading, setLoading] = React.useState(false);
+  const perms = usePermissions([
+    { module, action: "edit" },
+    { module, action: "delete" },
+    { module, action: "approve" },
+  ]);
+  const canEdit = perms[`${module}:edit`]?.allowed ?? false;
+  const canDelete = perms[`${module}:delete`]?.allowed ?? false;
+  const canApprove = perms[`${module}:approve`]?.allowed ?? false;
 
   const handleDelete = () => {
     openConfirm({
@@ -218,14 +262,22 @@ export function EntityRowActions({
 
   const items: RowMenuItem[] = [];
   if (onView) items.push({ label: "View", icon: Eye, onClick: onView });
-  if (approveStatus) items.push({ label: "Approve", icon: CheckCircle2, onClick: handleApprove });
-  if (rejectStatus) items.push({ label: "Reject", icon: XCircle, tone: "destructive" as const, onClick: handleReject });
-  if (approveStatus || rejectStatus) items.push({ divider: true, label: "" });
-  items.push({ label: "Edit", icon: Pencil, onClick: handleEdit });
-  items.push({ label: "Duplicate", icon: Copy, onClick: handleDuplicate });
-  items.push({ divider: true, label: "" });
-  items.push({ label: "Archive", icon: Archive, onClick: handleArchive });
-  items.push({ label: "Delete", icon: Trash2, tone: "destructive" as const, onClick: handleDelete });
+  if (approveStatus && canApprove) items.push({ label: "Approve", icon: CheckCircle2, onClick: handleApprove });
+  if (rejectStatus && canApprove) items.push({ label: "Reject", icon: XCircle, tone: "destructive" as const, onClick: handleReject });
+  if ((approveStatus || rejectStatus) && canApprove) items.push({ divider: true, label: "" });
+  if (canEdit) {
+    items.push({ label: "Edit", icon: Pencil, onClick: handleEdit });
+    items.push({ label: "Duplicate", icon: Copy, onClick: handleDuplicate });
+  }
+  if (canEdit && canDelete) items.push({ divider: true, label: "" });
+  if (canEdit) items.push({ label: "Archive", icon: Archive, onClick: handleArchive });
+  if (canDelete) items.push({ label: "Delete", icon: Trash2, tone: "destructive" as const, onClick: handleDelete });
+
+  if (items.length === 0 || items.every((i) => i.divider)) {
+    return loading ? (
+      <span className="mr-1 h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+    ) : null;
+  }
 
   return (
     <>

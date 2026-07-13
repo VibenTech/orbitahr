@@ -475,7 +475,7 @@ function ScheduleView({ interviews, isLoading }: { interviews: Interview[]; isLo
                       )}
                       <div onClick={(e) => e.stopPropagation()}>
                         <EntityRowActions
-                          entity="interviews"
+                          entity="interviews" module="interviews"
                           id={iv.id}
                           name={candidateName}
                           editActionId="create-interview"
@@ -785,7 +785,7 @@ function FeedbackTable({ interviews, isLoading }: { interviews: Interview[]; isL
             <Eye className="h-3.5 w-3.5" /> View
           </Button>
           <EntityRowActions
-            entity="interviews"
+            entity="interviews" module="interviews"
             id={r.id}
             name={r.candidateName ?? r.candidate ?? r.id}
             editActionId="create-interview"

@@ -17,6 +17,7 @@ import { openActionById, quickExport } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { performStatusChange } from "@/services/crud-dispatcher";
+import { useCan } from "@/hooks/use-permission";
 import { toast } from "sonner";
 import { usePayroll, usePayrollComponents, useEmployeeCompensation, useTaxSchemes } from "@/hooks/use-entities";
 import { useBaseCurrency } from "@/hooks/use-base-currency";
@@ -169,6 +170,8 @@ export function PayrollModule() {
 
 function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean }) {
   const baseCurrency = useBaseCurrency();
+  const canEditPayroll = useCan("payroll", "edit");
+  const canApprovePayroll = useCan("payroll", "approve");
   const generate = async (id: string, period: string) => {
     try {
       await payrollApi.generate(id);
@@ -251,7 +254,7 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-          {r.status === "draft" && (
+          {r.status === "draft" && canEditPayroll && (
             <Button
               variant="ghost"
               size="icon-sm"
@@ -264,49 +267,53 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
           )}
           {r.status === "processing" && (
             <>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Approve run"
-                className="text-success hover:text-success hover:bg-success/10"
-                onClick={async () => {
-                  try {
-                    await performStatusChange("payroll", r.id, "approved");
-                    toast.success(`${r.period} approved ✓`);
-                  } catch {
-                    toast.error("Failed to approve");
+              {canApprovePayroll && (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Approve run"
+                  className="text-success hover:text-success hover:bg-success/10"
+                  onClick={async () => {
+                    try {
+                      await performStatusChange("payroll", r.id, "approved");
+                      toast.success(`${r.period} approved ✓`);
+                    } catch {
+                      toast.error("Failed to approve");
+                    }
+                  }}
+                >
+                  <Check className="h-4 w-4" />
+                </Button>
+              )}
+              {canEditPayroll && (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Reopen run"
+                  className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                  onClick={() =>
+                    openConfirm({
+                      title: `Reopen ${r.period} for edits?`,
+                      description: "This reverts the run to draft, discarding generated payslips on next regeneration.",
+                      tone: "destructive",
+                      confirmLabel: "Reopen",
+                      onConfirm: async () => {
+                        try {
+                          await performStatusChange("payroll", r.id, "draft");
+                          toast.success(`${r.period} reopened`);
+                        } catch {
+                          toast.error("Failed to reopen run");
+                        }
+                      },
+                    })
                   }
-                }}
-              >
-                <Check className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Reopen run"
-                className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                onClick={() =>
-                  openConfirm({
-                    title: `Reopen ${r.period} for edits?`,
-                    description: "This reverts the run to draft, discarding generated payslips on next regeneration.",
-                    tone: "destructive",
-                    confirmLabel: "Reopen",
-                    onConfirm: async () => {
-                      try {
-                        await performStatusChange("payroll", r.id, "draft");
-                        toast.success(`${r.period} reopened`);
-                      } catch {
-                        toast.error("Failed to reopen run");
-                      }
-                    },
-                  })
-                }
-              >
-                <XCircle className="h-4 w-4" />
-              </Button>
+                >
+                  <XCircle className="h-4 w-4" />
+                </Button>
+              )}
             </>
           )}
-          {r.status === "approved" && (
+          {r.status === "approved" && canApprovePayroll && (
             <Button
               variant="ghost"
               size="icon-sm"
@@ -324,7 +331,7 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
               <Banknote className="h-4 w-4" />
             </Button>
           )}
-          <EntityRowActions entity="payroll" id={r.id} name={r.period ?? r.id} editActionId="create-payroll-run" />
+          <EntityRowActions entity="payroll" module="payroll" id={r.id} name={r.period ?? r.id} editActionId="create-payroll-run" />
         </div>
       ),
       width: "120px",
@@ -442,7 +449,7 @@ function SalaryTable() {
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
-          <EntityRowActions entity="employeeCompensation" id={r.id} name={r.employeeName} editActionId="create-employee-compensation" />
+          <EntityRowActions entity="employeeCompensation" module="payroll" id={r.id} name={r.employeeName} editActionId="create-employee-compensation" />
         </div>
       ),
       width: "72px",
@@ -820,7 +827,7 @@ function HistoryView({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boole
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
-          <EntityRowActions entity="payroll" id={r.id} name={r.period} editActionId="create-payroll-run" />
+          <EntityRowActions entity="payroll" module="payroll" id={r.id} name={r.period} editActionId="create-payroll-run" />
         </div>
       ),
       width: "60px",

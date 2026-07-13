@@ -16,6 +16,7 @@ import { openActionById, quickExport } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { performBulkDelete, performStatusChange } from "@/services/crud-dispatcher";
+import { useCan } from "@/hooks/use-permission";
 import { toast } from "sonner";
 import {
   Bar,
@@ -218,6 +219,8 @@ export function ExpensesModule() {
 
 function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolean }) {
   const baseCurrency = useBaseCurrency();
+  const canApproveExpense = useCan("expense", "approve");
+  const canEditExpense = useCan("expense", "edit");
   const columns: Column<Expense>[] = [
     {
       key: "employeeName",
@@ -314,7 +317,7 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-          {r.status === "pending" && (
+          {r.status === "pending" && canApproveExpense && (
             <>
               <Button
                 variant="ghost"
@@ -344,7 +347,7 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
               </Button>
             </>
           )}
-          {r.status === "approved" && (
+          {r.status === "approved" && canEditExpense && (
             <Button
               variant="ghost"
               size="icon-sm"
@@ -356,7 +359,7 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
             </Button>
           )}
           <EntityRowActions
-            entity="expenses"
+            entity="expenses" module="expense"
             id={r.id}
             name={`${r.employeeName} ${r.category} claim`}
             editActionId="create-expense"

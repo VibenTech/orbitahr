@@ -18,8 +18,6 @@ import {
   AlertTriangle,
   Lock,
   Search,
-  Calendar,
-  ChevronDown,
   Server,
   Monitor,
   Eye,
@@ -38,17 +36,19 @@ import { cn } from "@/lib/utils";
 import { quickExport } from "@/lib/orbita/action-registry";
 import { RowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
+import { useAuditLogs } from "@/hooks/use-entities";
+import type { AuditLog } from "@/types";
 
 /* ----------------------------------------------------------------------------
  * Types & data
  * -------------------------------------------------------------------------- */
 
-type Action = "Create" | "Update" | "Delete" | "Login" | "Export" | "Login Failed";
+type Action = string;
 type Severity = "Info" | "Warning" | "Critical";
 
 type AuditEvent = {
   id: string;
-  timestamp: string; // "Apr 16, 2025 14:32:08"
+  timestamp: string;
   actor: string;
   action: Action;
   resource: string;
@@ -58,25 +58,56 @@ type AuditEvent = {
   summary: string;
 };
 
-const EVENTS: AuditEvent[] = [
-  { id: "ev1", timestamp: "Apr 16, 2025 14:32:08", actor: "Sarah Chen", action: "Login", resource: "Auth", resourceId: "session_8f2a1", ip: "10.0.42.18", severity: "Info", summary: "User signed in via SSO (Google Workspace) from Chrome on macOS." },
-  { id: "ev2", timestamp: "Apr 16, 2025 14:28:51", actor: "Diego Torres", action: "Update", resource: "Employee", resourceId: "emp_2418", ip: "10.0.42.42", severity: "Info", summary: "Updated salary field for Marcus Reid — base 142,000 → 148,000 USD, effective May 1." },
-  { id: "ev3", timestamp: "Apr 16, 2025 14:21:34", actor: "System", action: "Export", resource: "Payroll", resourceId: "run_2504", ip: "10.0.0.4", severity: "Warning", summary: "Payroll register exported to CSV by scheduled job — 248 records, included PII fields." },
-  { id: "ev4", timestamp: "Apr 16, 2025 14:15:02", actor: "Priya Patel", action: "Create", resource: "JobPosting", resourceId: "job_8821", ip: "10.0.42.71", severity: "Info", summary: "Created new job posting: Senior Product Designer (San Francisco / Remote)." },
-  { id: "ev5", timestamp: "Apr 16, 2025 14:02:18", actor: "unknown", action: "Login Failed", resource: "Auth", resourceId: "—", ip: "203.0.113.42", severity: "Critical", summary: "5 failed login attempts for account felipe.costa@orbitahr.com from unknown IP, account temporarily locked." },
-  { id: "ev6", timestamp: "Apr 16, 2025 13:58:44", actor: "Marcus Reid", action: "Delete", resource: "Document", resourceId: "doc_3217", ip: "10.0.42.88", severity: "Warning", summary: "Deleted document 'Q1 Budget Draft v3.xlsx' — moved to recycle bin, retention 30 days." },
-  { id: "ev7", timestamp: "Apr 16, 2025 13:51:09", actor: "Aisha Khan", action: "Update", resource: "Role", resourceId: "role_admin", ip: "10.0.42.19", severity: "Critical", summary: "Modified admin role permissions: granted 'manage_billing' scope to 3 users (Diego, Priya, Marcus)." },
-  { id: "ev8", timestamp: "Apr 16, 2025 13:42:55", actor: "Tom Walsh", action: "Login", resource: "Auth", resourceId: "session_8f2a2", ip: "10.0.42.62", severity: "Info", summary: "User signed in via password + MFA (TOTP) from Safari on iOS." },
-  { id: "ev9", timestamp: "Apr 16, 2025 13:38:12", actor: "Hana Yamamoto", action: "Create", resource: "LeaveRequest", resourceId: "lv_4412", ip: "10.0.42.51", severity: "Info", summary: "Submitted leave request: Annual leave May 12 – May 26 (11 working days)." },
-  { id: "ev10", timestamp: "Apr 16, 2025 13:24:31", actor: "System", action: "Export", resource: "AuditLog", resourceId: "audit_q1", ip: "10.0.0.4", severity: "Warning", summary: "Q1 audit log archive generated and shipped to long-term storage bucket orbita-audit-archive." },
-  { id: "ev11", timestamp: "Apr 16, 2025 13:11:08", actor: "Lila Park", action: "Update", resource: "Profile", resourceId: "usr_4421", ip: "10.0.42.77", severity: "Info", summary: "Updated personal profile: changed emergency contact and home address fields." },
-  { id: "ev12", timestamp: "Apr 16, 2025 12:58:22", actor: "Omar Haddad", action: "Create", resource: "Asset", resourceId: "asset_8812", ip: "10.0.42.65", severity: "Info", summary: "Registered new asset: MacBook Pro 16\" M3 Max, serial C02XK1AAJGH7, assigned to Ravi Deshpande." },
-  { id: "ev13", timestamp: "Apr 16, 2025 12:42:18", actor: "unknown", action: "Login Failed", resource: "Auth", resourceId: "—", ip: "198.51.100.7", severity: "Warning", summary: "Failed login attempt for account admin@orbitahr.com — incorrect password (attempt 2 of 5)." },
-  { id: "ev14", timestamp: "Apr 16, 2025 12:31:09", actor: "Felipe Costa", action: "Update", resource: "Vendor", resourceId: "vendor_221", ip: "10.0.42.33", severity: "Info", summary: "Updated vendor record: Acme Co — renewed MSA, added DPA, expiry Dec 31 2025." },
-  { id: "ev15", timestamp: "Apr 16, 2025 12:18:44", actor: "Maya Cohen", action: "Delete", resource: "BenefitPlan", resourceId: "plan_old_medical", ip: "10.0.42.41", severity: "Critical", summary: "Permanently deleted legacy medical plan record — irreversible action, 14 enrolled employees affected, rollback required." },
-];
+/** Normalize a backend LogSeverity (INFO/WARNING/CRITICAL) to the UI label. */
+function normalizeSeverity(s: string | undefined): Severity {
+  switch ((s ?? "").toUpperCase()) {
+    case "CRITICAL":
+      return "Critical";
+    case "WARNING":
+      return "Warning";
+    default:
+      return "Info";
+  }
+}
 
-const ACTION_TONE: Record<Action, "success" | "info" | "warning" | "destructive" | "secondary" | "default"> = {
+/** Title-case a raw action string ("login_failed" → "Login Failed"). */
+function formatAction(a: string | undefined): string {
+  const raw = (a ?? "").replace(/[_-]+/g, " ").trim();
+  if (!raw) return "—";
+  return raw.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function formatTimestamp(ts: string | undefined): string {
+  if (!ts) return "—";
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return ts;
+  return d.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
+}
+
+/** Map an API AuditLog row (see routes/audit-logs.ts transformAuditLog) to the table shape. */
+function toEvent(row: AuditLog): AuditEvent {
+  return {
+    id: row.id,
+    timestamp: formatTimestamp(row.timestamp),
+    actor: row.actor || "System",
+    action: formatAction(row.action),
+    resource: row.resource || "—",
+    resourceId: row.resourceId || "—",
+    ip: row.ipAddress || "—",
+    severity: normalizeSeverity(row.severity),
+    summary: row.summary || "",
+  };
+}
+
+const ACTION_TONE: Record<string, "success" | "info" | "warning" | "destructive" | "secondary" | "default"> = {
   Create: "success",
   Update: "info",
   Delete: "destructive",
@@ -122,7 +153,7 @@ const columns: Column<AuditEvent>[] = [
     key: "action",
     header: "Action",
     sortValue: (r) => r.action,
-    cell: (r) => <Badge variant={ACTION_TONE[r.action]} size="sm">{r.action}</Badge>,
+    cell: (r) => <Badge variant={ACTION_TONE[r.action] ?? "default"} size="sm">{r.action}</Badge>,
   },
   {
     key: "resource",
@@ -193,7 +224,45 @@ const columns: Column<AuditEvent>[] = [
  * -------------------------------------------------------------------------- */
 
 export function AuditLogsModule() {
-  const [selected, setSelected] = React.useState<AuditEvent>(EVENTS[6]);
+  const { items, isLoading } = useAuditLogs();
+  const events = React.useMemo(() => (items ?? []).map(toEvent), [items]);
+
+  const [search, setSearch] = React.useState("");
+  const [action, setAction] = React.useState("all");
+  const [resource, setResource] = React.useState("all");
+  const [severity, setSeverity] = React.useState("all");
+  const [selected, setSelected] = React.useState<AuditEvent | null>(null);
+
+  const filtered = React.useMemo(
+    () =>
+      events.filter((e) => {
+        if (action !== "all" && e.action.toLowerCase() !== action.toLowerCase()) return false;
+        if (resource !== "all" && e.resource.toLowerCase() !== resource.toLowerCase()) return false;
+        if (severity !== "all" && e.severity.toLowerCase() !== severity.toLowerCase()) return false;
+        if (search.trim()) {
+          const q = search.toLowerCase();
+          if (
+            !e.actor.toLowerCase().includes(q) &&
+            !e.summary.toLowerCase().includes(q) &&
+            !e.resource.toLowerCase().includes(q)
+          )
+            return false;
+        }
+        return true;
+      }),
+    [events, action, resource, severity, search],
+  );
+
+  const criticalCount = React.useMemo(() => events.filter((e) => e.severity === "Critical").length, [events]);
+  const failedLogins = React.useMemo(() => events.filter((e) => /fail/i.test(e.action)).length, [events]);
+  const activeActors = React.useMemo(() => new Set(events.map((e) => e.actor)).size, [events]);
+
+  const resetFilters = () => {
+    setSearch("");
+    setAction("all");
+    setResource("all");
+    setSeverity("all");
+  };
 
   return (
     <ModuleScaffold>
@@ -214,38 +283,37 @@ export function AuditLogsModule() {
         }
       />
 
-      {/* KPI row */}
+      {/* KPI row — derived from the loaded events */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Events Today" value="1,284" change={8} changeLabel="vs yesterday" icon={Activity} tone="primary" />
-        <StatCard label="Users Active" value="86" change={4} changeLabel="vs yesterday" icon={Users} tone="info" />
-        <StatCard label="Critical Events" value="4" icon={AlertTriangle} tone="destructive"
+        <StatCard label="Events Loaded" value={String(events.length)} icon={Activity} tone="primary" />
+        <StatCard label="Active Actors" value={String(activeActors)} icon={Users} tone="info" />
+        <StatCard
+          label="Critical Events"
+          value={String(criticalCount)}
+          icon={AlertTriangle}
+          tone="destructive"
           footer={
             <div className="flex items-center justify-between text-[13px]">
               <span className="text-muted-foreground">Require review</span>
-              <button className="font-medium text-destructive hover:underline">Triage →</button>
             </div>
           }
         />
-        <StatCard label="Failed Logins" value="12" change={-3} changeLabel="vs yesterday" icon={Lock} tone="warning" />
+        <StatCard label="Failed Logins" value={String(failedLogins)} icon={Lock} tone="warning" />
       </div>
 
       {/* Filter bar */}
       <Card className="mt-6">
         <CardContent className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:flex-wrap">
           <div className="relative min-w-[200px] flex-1">
-            <Calendar className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Date range: Apr 16, 2025 — Today"
-              className="h-9 cursor-pointer pl-9"
-              readOnly
-            />
-            <ChevronDown className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          </div>
-          <div className="relative min-w-[200px] flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input placeholder="Search actor..." className="h-9 pl-9" />
+            <Input
+              placeholder="Search actor, resource or summary..."
+              className="h-9 pl-9"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
           </div>
-          <Select defaultValue="all">
+          <Select value={action} onValueChange={setAction}>
             <SelectTrigger className="h-9 w-full lg:w-[160px]">
               <SelectValue placeholder="Action type" />
             </SelectTrigger>
@@ -258,20 +326,7 @@ export function AuditLogsModule() {
               <SelectItem value="export">Export</SelectItem>
             </SelectContent>
           </Select>
-          <Select defaultValue="all">
-            <SelectTrigger className="h-9 w-full lg:w-[160px]">
-              <SelectValue placeholder="Resource" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All resources</SelectItem>
-              <SelectItem value="auth">Auth</SelectItem>
-              <SelectItem value="employee">Employee</SelectItem>
-              <SelectItem value="payroll">Payroll</SelectItem>
-              <SelectItem value="document">Document</SelectItem>
-              <SelectItem value="role">Role</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select defaultValue="all">
+          <Select value={severity} onValueChange={setSeverity}>
             <SelectTrigger className="h-9 w-full lg:w-[150px]">
               <SelectValue placeholder="Severity" />
             </SelectTrigger>
@@ -282,7 +337,7 @@ export function AuditLogsModule() {
               <SelectItem value="critical">Critical</SelectItem>
             </SelectContent>
           </Select>
-          <Button variant="ghost" size="sm" className="text-[13px] text-muted-foreground" onClick={() => toast.success("Filters reset")}>
+          <Button variant="ghost" size="sm" className="text-[13px] text-muted-foreground" onClick={resetFilters}>
             Reset
           </Button>
         </CardContent>
@@ -294,24 +349,25 @@ export function AuditLogsModule() {
           <CardHeader className="flex-row items-center justify-between">
             <div>
               <CardTitle>Event Stream</CardTitle>
-              <CardDescription>Most recent first · {EVENTS.length} events shown</CardDescription>
+              <CardDescription>
+                {isLoading ? "Loading events…" : `Most recent first · ${filtered.length} events shown`}
+              </CardDescription>
             </div>
             <Badge variant="secondary" dot>Live</Badge>
           </CardHeader>
           <CardContent>
             <DataTable<AuditEvent>
               columns={columns}
-              data={EVENTS}
+              data={filtered}
               getRowId={(r) => r.id}
               searchKeys={["actor", "resource", "resourceId", "ip", "summary"]}
               searchPlaceholder="Search events by actor, resource, IP..."
               pageSize={10}
               defaultSort={{ key: "timestamp", dir: "desc" }}
               onRowClick={(row) => setSelected(row)}
-              bulkActions={[
-                { label: "Export", onClick: () => quickExport("audit-logs") },
-                { label: "Flag", onClick: (sel) => toast.success(`Flagged ${sel.length} events`), variant: "destructive" },
-              ]}
+              emptyTitle="No audit events"
+              emptyDescription="No activity has been recorded for this workspace yet, or none match your filters."
+              emptyIcon={ScrollText}
               stickyFirstColumn
             />
           </CardContent>
@@ -323,53 +379,53 @@ export function AuditLogsModule() {
             <CardHeader>
               <CardTitle className="text-[15px]">Event Details</CardTitle>
               <CardDescription className="text-[12px]">
-                ID <code className="rounded bg-muted px-1 py-0.5 text-[11px]">{selected.id}</code>
+                {selected ? (
+                  <>
+                    ID <code className="rounded bg-muted px-1 py-0.5 text-[11px]">{selected.id}</code>
+                  </>
+                ) : (
+                  "Select an event to inspect"
+                )}
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4 pt-0">
-              <div className="flex items-center gap-2">
-                <Badge variant={ACTION_TONE[selected.action]}>{selected.action}</Badge>
-                <Badge variant={SEVERITY_TONE[selected.severity]} dot>{selected.severity}</Badge>
-              </div>
+            {selected ? (
+              <CardContent className="space-y-4 pt-0">
+                <div className="flex items-center gap-2">
+                  <Badge variant={ACTION_TONE[selected.action] ?? "default"}>{selected.action}</Badge>
+                  <Badge variant={SEVERITY_TONE[selected.severity]} dot>{selected.severity}</Badge>
+                </div>
 
-              <div className="space-y-3 text-[13px]">
-                <DetailRow label="Timestamp" value={<span className="tabular-nums">{selected.timestamp}</span>} />
-                <DetailRow
-                  label="Actor"
-                  value={
-                    <div className="flex items-center gap-2">
-                      <Avatar name={selected.actor} size="xs" />
-                      <span className="font-medium">{selected.actor}</span>
-                    </div>
-                  }
-                />
-                <DetailRow label="Resource" value={selected.resource} />
-                <DetailRow
-                  label="Resource ID"
-                  value={
-                    <code className="rounded bg-muted px-1.5 py-0.5 text-[12px]">{selected.resourceId}</code>
-                  }
-                />
-                <DetailRow label="IP Address" value={<span className="tabular-nums">{selected.ip}</span>} />
-              </div>
+                <div className="space-y-3 text-[13px]">
+                  <DetailRow label="Timestamp" value={<span className="tabular-nums">{selected.timestamp}</span>} />
+                  <DetailRow
+                    label="Actor"
+                    value={
+                      <div className="flex items-center gap-2">
+                        <Avatar name={selected.actor} size="xs" />
+                        <span className="font-medium">{selected.actor}</span>
+                      </div>
+                    }
+                  />
+                  <DetailRow label="Resource" value={selected.resource} />
+                  <DetailRow
+                    label="Resource ID"
+                    value={<code className="rounded bg-muted px-1.5 py-0.5 text-[12px]">{selected.resourceId}</code>}
+                  />
+                  <DetailRow label="IP Address" value={<span className="tabular-nums">{selected.ip}</span>} />
+                </div>
 
-              <div className="rounded-lg border border-border bg-muted/30 p-3">
-                <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Summary</p>
-                <p className="mt-1 text-[13px] leading-snug text-foreground">{selected.summary}</p>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success("Opening full record")}>
-                  <Eye className="h-3.5 w-3.5" /> View full record
-                </Button>
-                <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => toast.success("Event JSON copied")}>
-                  <Clipboard className="h-3.5 w-3.5" /> Copy event JSON
-                </Button>
-                <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground" onClick={() => toast.success("Viewing related events")}>
-                  View related events <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            </CardContent>
+                <div className="rounded-lg border border-border bg-muted/30 p-3">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Summary</p>
+                  <p className="mt-1 text-[13px] leading-snug text-foreground">{selected.summary}</p>
+                </div>
+              </CardContent>
+            ) : (
+              <CardContent className="pt-0">
+                <p className="text-[13px] text-muted-foreground">
+                  Click any row in the event stream to see its full details here.
+                </p>
+              </CardContent>
+            )}
           </Card>
         </div>
       </div>

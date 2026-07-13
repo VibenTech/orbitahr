@@ -399,7 +399,7 @@ function DocGrid({ docs }: { docs: Document[] }) {
               <div className="flex items-center gap-0.5">
                 {doc.requireSignature && <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />}
                 <div onClick={(e) => e.stopPropagation()}>
-                  <EntityRowActions entity="documents" id={doc.id} name={doc.name} editActionId="upload-document" />
+                  <EntityRowActions entity="documents" module="document" id={doc.id} name={doc.name} editActionId="upload-document" />
                 </div>
               </div>
             </div>
@@ -483,7 +483,7 @@ function DocList({ docs }: { docs: Document[] }) {
                       </a>
                     </Button>
                     <div onClick={(e) => e.stopPropagation()}>
-                      <EntityRowActions entity="documents" id={doc.id} name={doc.name} editActionId="upload-document" />
+                      <EntityRowActions entity="documents" module="document" id={doc.id} name={doc.name} editActionId="upload-document" />
                     </div>
                   </div>
                 </td>
@@ -698,7 +698,7 @@ function ESignTab({ docs, currentEmployeeId }: { docs: Document[]; currentEmploy
             <Button variant="ghost" size="icon-sm" aria-label="View" onClick={() => window.open(r.fileUrl ?? "#", "_blank")}>
               <Eye className="h-4 w-4" />
             </Button>
-            <EntityRowActions entity="documents" id={r.id} name={r.name} editActionId="upload-document" />
+            <EntityRowActions entity="documents" module="document" id={r.id} name={r.name} editActionId="upload-document" />
           </div>
         );
       },

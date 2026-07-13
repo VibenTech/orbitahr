@@ -319,7 +319,7 @@ function ReviewsTable({ reviews, isLoading }: { reviews: PerformanceReview[]; is
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
-          <EntityRowActions entity="performanceReviews" id={r.id} name={r.employeeName ?? r.id} editActionId="create-review" />
+          <EntityRowActions entity="performanceReviews" module="performance" id={r.id} name={r.employeeName ?? r.id} editActionId="create-review" />
         </div>
       ),
     },
@@ -423,7 +423,7 @@ function CyclesList() {
               </div>
               <div className="flex items-center gap-2">
                 <Badge variant="default">{CYCLE_TYPE_LABEL[c.type] ?? c.type}</Badge>
-                <EntityRowActions entity="performanceCycles" id={c.id} name={c.name} editActionId="create-cycle" />
+                <EntityRowActions entity="performanceCycles" module="performance" id={c.id} name={c.name} editActionId="create-cycle" />
               </div>
             </CardHeader>
             <CardContent>

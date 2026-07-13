@@ -5,6 +5,8 @@ import { Button, type ButtonProps } from "@/components/ui/button";
 import { openActionById, quickExport } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { toast } from "sonner";
+import { useCan } from "@/hooks/use-permission";
+import type { ActionId } from "@/lib/orbita/rbac";
 import type { LucideIcon } from "lucide-react";
 
 type ActionButtonProps = Omit<ButtonProps, "onClick"> & {
@@ -23,6 +25,9 @@ type ActionButtonProps = Omit<ButtonProps, "onClick"> & {
     confirmLabel?: string;
   };
   onClick?: () => void;
+  /** RBAC module id — when set together with `permissionAction`, the button is hidden unless the signed-in user is permitted */
+  module?: string;
+  permissionAction?: ActionId;
 };
 
 export function ActionButton({
@@ -31,9 +36,14 @@ export function ActionButton({
   toastLabel,
   confirm,
   onClick,
+  module,
+  permissionAction,
   children,
   ...props
 }: ActionButtonProps) {
+  const canPerform = useCan(module ?? "", permissionAction ?? "view");
+  if (module && permissionAction && !canPerform) return null;
+
   const handleClick = () => {
     if (confirm) {
       openConfirm({
@@ -91,4 +101,8 @@ export type RowMenuItem = {
   };
   onClick?: () => void;
   divider?: boolean;
+  /** RBAC module id gating this item (falls back to the RowActions `module` prop) */
+  module?: string;
+  /** Action to check against `module` — item is hidden unless the user is permitted */
+  permissionAction?: ActionId;
 };

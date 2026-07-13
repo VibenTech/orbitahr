@@ -425,13 +425,14 @@ function CasesTable({ data }: { data: DisciplinaryCase[] }) {
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
-          <RowActions items={[
-            { label: "Edit", icon: AlertOctagon, onClick: () => openEditSheet("create-incident", r.id, "disciplinary") },
+          <RowActions module="disciplinary" items={[
+            { label: "Edit", icon: AlertOctagon, permissionAction: "edit", onClick: () => openEditSheet("create-incident", r.id, "disciplinary") },
             { divider: true, label: "" },
             ...(r.status === "ACTIVE" ? [
               {
                 label: "Mark resolved",
                 icon: CheckCircle2,
+                permissionAction: "edit" as const,
                 onClick: () => updateCase({ id: r.id, data: { status: "RESOLVED" } })
                   .then(() => toast.success(`Case ${r.caseId} resolved`))
                   .catch(() => toast.error("Failed to update case")),
@@ -439,6 +440,7 @@ function CasesTable({ data }: { data: DisciplinaryCase[] }) {
               {
                 label: "Mark appealed",
                 icon: AlertOctagon,
+                permissionAction: "edit" as const,
                 onClick: () => updateCase({ id: r.id, data: { status: "APPEALED" } })
                   .then(() => toast.success(`Case ${r.caseId} appealed`))
                   .catch(() => toast.error("Failed to update case")),
@@ -449,6 +451,7 @@ function CasesTable({ data }: { data: DisciplinaryCase[] }) {
               label: "Delete",
               icon: AlertTriangle,
               tone: "destructive",
+              permissionAction: "delete",
               confirm: {
                 title: `Delete case ${r.caseId}?`,
                 description: "This will soft-delete the case. It can be restored later.",

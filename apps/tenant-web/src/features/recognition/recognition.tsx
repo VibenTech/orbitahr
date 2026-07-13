@@ -331,7 +331,7 @@ function FeedTab({ kudos, isLoading }: { kudos: Recognition[]; isLoading: boolea
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
-          <EntityRowActions entity="recognition" id={r.id} name={`kudos to ${r.recipient ?? r.toUserId ?? ""}`} editActionId="create-kudos" />
+          <EntityRowActions entity="recognition" module="recognition" id={r.id} name={`kudos to ${r.recipient ?? r.toUserId ?? ""}`} editActionId="create-kudos" />
         </div>
       ),
     },
@@ -728,10 +728,10 @@ function RewardsTab() {
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end">
-          <RowActions items={[
-            { label: "Approve", onClick: () => updateRedemption.mutate({ id: r.id, status: "APPROVED" }, { onSuccess: () => toast.success("Approved") }) },
-            { label: "Mark Redeemed", onClick: () => updateRedemption.mutate({ id: r.id, status: "REDEEMED" }, { onSuccess: () => toast.success("Marked as redeemed") }) },
-            { label: "Reject", onClick: () => updateRedemption.mutate({ id: r.id, status: "REJECTED" }, { onSuccess: () => toast.error("Rejected") }), tone: "destructive" },
+          <RowActions module="recognition" items={[
+            { label: "Approve", permissionAction: "approve", onClick: () => updateRedemption.mutate({ id: r.id, status: "APPROVED" }, { onSuccess: () => toast.success("Approved") }) },
+            { label: "Mark Redeemed", permissionAction: "edit", onClick: () => updateRedemption.mutate({ id: r.id, status: "REDEEMED" }, { onSuccess: () => toast.success("Marked as redeemed") }) },
+            { label: "Reject", permissionAction: "approve", onClick: () => updateRedemption.mutate({ id: r.id, status: "REJECTED" }, { onSuccess: () => toast.error("Rejected") }), tone: "destructive" },
           ]} />
         </div>
       ),

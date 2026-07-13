@@ -362,7 +362,7 @@ function PlanGrid({ plans, isLoading, icon: Icon, emptyLabel }: { plans: Benefit
               <Button variant="ghost" size="sm" className="gap-1 text-[13px]" onClick={() => openActionById("create-benefit-plan")}>
                 <Eye className="h-3.5 w-3.5" /> Details
               </Button>
-              <EntityRowActions entity="benefits" id={p.id} name={p.name} editActionId="create-benefit-plan" />
+              <EntityRowActions entity="benefits" module="benefits" id={p.id} name={p.name} editActionId="create-benefit-plan" />
             </CardFooter>
           </Card>
         );

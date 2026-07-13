@@ -368,7 +368,7 @@ function KeyRolesTable({
             <ChevronRight className="h-4 w-4" />
           </Button>
           <EntityRowActions
-            entity="succession"
+            entity="succession" module="succession"
             id={r.id}
             name={r.role}
             editActionId="create-succession-plan"

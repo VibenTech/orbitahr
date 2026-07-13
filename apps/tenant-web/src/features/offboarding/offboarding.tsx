@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 import { openActionById } from "@/lib/orbita/action-registry";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
-import { useOffboardingProcesses, useOffboardingTasks, useEmployees, useExitInterviewsList, useRetentionRisk } from "@/hooks/use-entities";
+import { useOffboardingProcesses, useEmployees, useExitInterviewsList, useRetentionRisk } from "@/hooks/use-entities";
 import type { OffboardingProcess, OffboardingReason, OffboardingStatus } from "@/types";
 
 /* ----------------------------------------------------------------------------
@@ -109,7 +109,6 @@ const RETENTION_RISK = [
 export function OffboardingModule() {
   // ─── TanStack Query data ────────────────────────────────────
   const { items: processes, isLoading } = useOffboardingProcesses();
-  const { items: tasks } = useOffboardingTasks();
   const { items: employees } = useEmployees();
 
   // Map userId → employee details
@@ -126,18 +125,21 @@ export function OffboardingModule() {
   const displayDept = (userId: string) => nameMap.get(userId)?.department ?? "—";
   const displayManager = (userId: string) => nameMap.get(userId)?.manager ?? "—";
 
-  // Tasks per process
+  // Tasks per process — the process list endpoint embeds each process's tasks
+  // (see offboardingService.processListInclude), so counts/checklist come from
+  // there rather than a separate task-list call.
   const tasksByProcess = React.useMemo(() => {
     const m = new Map<string, { total: number; done: number; items: { label: string; done: boolean }[] }>();
-    for (const t of tasks) {
-      const entry = m.get(t.processId) ?? { total: 0, done: 0, items: [] };
-      entry.total += 1;
-      if (t.completedAt) entry.done += 1;
-      entry.items.push({ label: t.title, done: !!t.completedAt });
-      m.set(t.processId, entry);
+    for (const p of processes) {
+      const pTasks: Array<{ title: string; completedAt?: string | null }> = (p as any).tasks ?? [];
+      m.set(p.id, {
+        total: pTasks.length,
+        done: pTasks.filter((t) => !!t.completedAt).length,
+        items: pTasks.map((t) => ({ label: t.title, done: !!t.completedAt })),
+      });
     }
     return m;
-  }, [tasks]);
+  }, [processes]);
 
   // Default checklist when no tasks exist (preserves the 4-step canonical list)
   const DEFAULT_CHECKLIST = [
@@ -276,7 +278,7 @@ export function OffboardingModule() {
             {selected?.id === r.id ? "Selected" : "View"}
           </Button>
           <EntityRowActions
-            entity="offboardingProcesses"
+            entity="offboardingProcesses" module="offboarding"
             id={r.id}
             name={r.name}
             editActionId="create-offboarding"
@@ -351,7 +353,7 @@ export function OffboardingModule() {
       cell: (r) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
           <EntityRowActions
-            entity="offboardingProcesses"
+            entity="offboardingProcesses" module="offboarding"
             id={r.id}
             name={r.name}
             editActionId="create-offboarding"
