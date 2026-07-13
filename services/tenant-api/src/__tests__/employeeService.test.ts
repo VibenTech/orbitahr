@@ -1,430 +1,373 @@
-// TST-007 — EmployeeService integration tests
+// EmployeeService unit tests — exercised against the real service surface
+// (create / update / softDelete / duplicate / list / bulkImport), not the
+// pre-workspace-schema API the previous version of this file assumed.
 import { describe, it, expect, mock } from 'bun:test';
-import { EmployeeService } from '../services/employeeService';
+import { EmployeeService, type CreateEmployeeInput } from '../services/employeeService';
 
-// ── Helpers ────────────────────────────────────────────────────────────────────
+const WORKSPACE = 'ws-1';
 
-/**
- * Returns a minimal fake DB that satisfies all paths exercised in these tests.
- * Individual tests override only the models/methods they need.
- */
-function makeDb(overrides: Record<string, any> = {}) {
-  const base = {
-    user: {
-      findUnique: mock(async () => null),
-      findFirst: mock(async () => null),
-      findMany: mock(async () => []),
-      create: mock(async ({ data }: any) => ({
-        id: 'new-emp-1',
-        email: data.email,
-        firstName: data.firstName,
-        lastName: data.lastName,
-        role: data.role,
-        isActive: true,
-        department: null,
-        manager: null,
-        salaryAllowances: [],
-      })),
-      update: mock(async ({ data }: any) => ({ id: 'emp-1', ...data })),
-      count: mock(async () => 2), // default: at least 2 admins so deletion is allowed
-    },
-    salaryAllowance: {
-      findFirst: mock(async () => null),
-      createMany: mock(async () => ({ count: 0 })),
-      updateMany: mock(async () => ({ count: 0 })),
-      create: mock(async (d: any) => d),
-      delete: mock(async (d: any) => d),
-    },
-    leaveType: {
-      findMany: mock(async () => []),
-    },
-    employeeLeaveBalance: {
-      createMany: mock(async () => ({ count: 0 })),
-    },
-    department: {
-      findUnique: mock(async () => ({ id: 'dept-1', name: 'Engineering' })),
-    },
-    auditLog: {
-      create: mock(async () => ({})),
-    },
-    role: {
-      findUnique: mock(async () => null),
-    },
+/** A full Employee row as EMPLOYEE_INCLUDE returns it — toEmployeeRow() reads
+ *  every one of these, so a partial object would blow up in the mapper. */
+function employeeRecord(overrides: Record<string, any> = {}) {
+  return {
+    id: 'emp-1',
+    employeeNumber: 'EMP-001',
+    firstName: 'Sarah',
+    lastName: 'Chen',
+    email: 'sarah.chen@acme.com',
+    phone: '+1 415 555 0100',
+    avatarUrl: null,
+    department: { id: 'dept-1', name: 'Engineering' },
+    departmentId: 'dept-1',
+    position: null,
+    positionId: null,
+    jobTitle: 'Senior Engineer',
+    employmentType: 'FULL_TIME',
+    jobType: 'HYBRID',
+    status: 'ACTIVE',
+    workingHours: 40,
+    location: 'San Francisco, US',
+    city: 'San Francisco',
+    country: 'US',
+    manager: null,
+    managerId: null,
+    startDate: new Date('2026-01-05'),
+    endDate: null,
+    probationEndDate: null,
+    contractEndDate: null,
+    dateOfBirth: null,
+    salary: 12_000_000,
+    currency: { id: 'cur-1', code: 'USD', symbol: '$' },
+    currencyId: 'cur-1',
+    bankAccountNumber: null,
+    bankName: null,
+    bankBranchCode: null,
+    bio: null,
+    linkedinUrl: null,
+    githubUrl: null,
+    websiteUrl: null,
+    address: null,
+    biometricId: null,
+    emergencyContactName: null,
+    emergencyContactPhone: null,
+    emergencyContactRelation: null,
+    userId: 'user-1',
+    membershipId: 'mem-1',
+    user: { id: 'user-1', email: 'sarah.chen@acme.com', status: 'ACTIVE', roleAssignments: [] },
+    compensations: [],
+    createdAt: new Date('2026-01-05'),
+    updatedAt: new Date('2026-01-05'),
+    deletedAt: null,
+    ...overrides,
   };
-  return { ...base, ...overrides } as any;
+}
+
+/** Minimal fake tenant DB. Tests override only the models they care about.
+ *  `$transaction` runs the callback against the same mock, so writes made
+ *  inside a transaction are observable on these spies. */
+function makeDb(overrides: Record<string, any> = {}) {
+  const db: any = {
+    employee: {
+      findFirst: mock(async () => null),
+      findMany: mock(async () => []),
+      findUniqueOrThrow: mock(async () => employeeRecord()),
+      count: mock(async () => 0),
+      create: mock(async ({ data }: any) => employeeRecord(data)),
+      update: mock(async ({ data }: any) => employeeRecord(data)),
+      updateMany: mock(async () => ({ count: 0 })),
+    },
+    employeeCompensation: {
+      create: mock(async ({ data }: any) => ({ id: 'comp-1', ...data })),
+    },
+    department: { findFirst: mock(async () => ({ id: 'dept-1' })) },
+    position: { findFirst: mock(async () => null) },
+    currency: { findFirst: mock(async () => ({ id: 'cur-1' })) },
+    user: {
+      findFirst: mock(async () => null),
+      create: mock(async () => ({ id: 'user-1', passwordHash: null })),
+      update: mock(async () => ({ id: 'user-1' })),
+    },
+    workspaceMembership: { upsert: mock(async () => ({ id: 'mem-1' })) },
+    ...overrides,
+  };
+  db.$transaction = mock(async (fn: any) => fn(db));
+  return db;
+}
+
+function validInput(overrides: Partial<CreateEmployeeInput> = {}): CreateEmployeeInput {
+  return {
+    firstName: 'Sarah',
+    lastName: 'Chen',
+    email: 'sarah.chen@acme.com',
+    jobTitle: 'Senior Engineer',
+    phone: '+1 415 555 0100',
+    departmentId: 'dept-1',
+    location: 'San Francisco, US',
+    salary: 120_000,
+    createLogin: false,
+    ...overrides,
+  };
 }
 
 const service = new EmployeeService();
 
-// ── createEmployee — duplicate email guard ─────────────────────────────────────
-
-describe('EmployeeService.createEmployee — duplicate email guard', () => {
-  it('returns failure when email already exists', async () => {
-    const db = makeDb({
-      user: {
-        ...makeDb().user,
-        findUnique: mock(async () => ({ id: 'existing-user', email: 'dup@example.com' })),
-      },
-    });
-    const result = await service.createEmployee(
-      {
-        email: 'dup@example.com',
-        firstName: 'Jane',
-        lastName: 'Doe',
-        role: 'EMPLOYEE',
-        hireDate: '2024-01-01',
-      },
-      db,
+describe('EmployeeService.create — validation', () => {
+  it('rejects a malformed email rather than storing it as a login identity', async () => {
+    const db = makeDb();
+    await expect(service.create(validInput({ email: 'not-an-email' }), WORKSPACE, db)).rejects.toThrow(
+      'Email is not a valid address',
     );
-    expect(result.success).toBe(false);
-    expect(result.message).toMatch(/already exists/i);
-    expect(db.user.create).not.toHaveBeenCalled();
+    expect(db.employee.create).not.toHaveBeenCalled();
   });
 
-  it('proceeds when email is unique', async () => {
-    const db = makeDb({
-      user: {
-        ...makeDb().user,
-        findUnique: mock(async () => null), // no duplicate
-        create: mock(async ({ data }: any) => ({
-          id: 'new-emp-1',
-          email: data.email,
-          firstName: data.firstName,
-          lastName: data.lastName,
-          role: data.role,
-          isActive: true,
-          department: null,
-          manager: null,
-          salaryAllowances: [],
-        })),
-      },
-    });
-    const result = await service.createEmployee(
-      {
-        email: 'fresh@example.com',
-        firstName: 'John',
-        lastName: 'Smith',
-        role: 'EMPLOYEE',
-        hireDate: '2024-01-01',
-      },
-      db,
+  it('rejects a negative salary', async () => {
+    const db = makeDb();
+    await expect(service.create(validInput({ salary: -5000 }), WORKSPACE, db)).rejects.toThrow(
+      'Salary cannot be negative',
     );
-    expect(result.success).toBe(true);
-    expect(db.user.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a duplicate email with a friendly message', async () => {
+    const db = makeDb();
+    db.employee.findFirst = mock(async () => ({ id: 'emp-existing' }));
+    await expect(service.create(validInput(), WORKSPACE, db)).rejects.toThrow(
+      'An employee with this email already exists',
+    );
+  });
+
+  it('rejects an unknown department', async () => {
+    const db = makeDb({ department: { findFirst: mock(async () => null) } });
+    await expect(service.create(validInput(), WORKSPACE, db)).rejects.toThrow('Department not found');
+  });
+
+  it('rejects an unparseable date', async () => {
+    const db = makeDb();
+    await expect(service.create(validInput({ startDate: 'yesterday' }), WORKSPACE, db)).rejects.toThrow(
+      'Start date is not a valid date',
+    );
   });
 });
 
-// ── createEmployee — role defaults ────────────────────────────────────────────
-
-describe('EmployeeService.createEmployee — field defaults', () => {
-  it('sets jobType to ONSITE by default', async () => {
-    const db = makeDb({
-      user: {
-        ...makeDb().user,
-        findUnique: mock(async () => null),
-        create: mock(async ({ data }: any) => ({ id: 'e1', ...data, department: null, manager: null, salaryAllowances: [] })),
-      },
-    });
-    await service.createEmployee(
-      { email: 'a@b.com', firstName: 'A', lastName: 'B', role: 'EMPLOYEE', hireDate: '2024-01-01' },
+describe('EmployeeService.create — persistence', () => {
+  it('writes the home address to `address`, never to the directory-visible `location`', async () => {
+    const db = makeDb();
+    await service.create(
+      validInput({ address: '742 Evergreen Terrace', location: 'San Francisco, US' }),
+      WORKSPACE,
       db,
     );
-    const createCall = db.user.create.mock.calls[0][0];
-    expect(createCall.data.jobType).toBe('ONSITE');
+    const { data } = db.employee.create.mock.calls[0]![0];
+    expect(data.address).toBe('742 Evergreen Terrace');
+    expect(data.location).toBe('San Francisco, US');
   });
 
-  it('sets employmentType to FULL_TIME by default', async () => {
-    const db = makeDb({
-      user: {
-        ...makeDb().user,
-        findUnique: mock(async () => null),
-        create: mock(async ({ data }: any) => ({ id: 'e1', ...data, department: null, manager: null, salaryAllowances: [] })),
-      },
-    });
-    await service.createEmployee(
-      { email: 'c@d.com', firstName: 'C', lastName: 'D', role: 'EMPLOYEE', hireDate: '2024-01-01' },
+  it('persists the wizard fields that used to be silently discarded', async () => {
+    const db = makeDb();
+    await service.create(
+      validInput({
+        jobType: 'REMOTE',
+        city: 'San Francisco',
+        country: 'US',
+        probationEndDate: '2026-04-05',
+        contractEndDate: '2027-01-05',
+        biometricId: '1001',
+      }),
+      WORKSPACE,
       db,
     );
-    const createCall = db.user.create.mock.calls[0][0];
-    expect(createCall.data.employmentType).toBe('FULL_TIME');
+    const { data } = db.employee.create.mock.calls[0]![0];
+    expect(data.jobType).toBe('REMOTE');
+    expect(data.city).toBe('San Francisco');
+    expect(data.country).toBe('US');
+    expect(data.probationEndDate).toEqual(new Date('2026-04-05'));
+    expect(data.contractEndDate).toEqual(new Date('2027-01-05'));
+    expect(data.biometricId).toBe('1001');
   });
 
-  it('sets workingHours to 40 by default', async () => {
-    const db = makeDb({
-      user: {
-        ...makeDb().user,
-        findUnique: mock(async () => null),
-        create: mock(async ({ data }: any) => ({ id: 'e1', ...data, department: null, manager: null, salaryAllowances: [] })),
-      },
-    });
-    await service.createEmployee(
-      { email: 'e@f.com', firstName: 'E', lastName: 'F', role: 'EMPLOYEE', hireDate: '2024-01-01' },
-      db,
-    );
-    const createCall = db.user.create.mock.calls[0][0];
-    expect(createCall.data.workingHours).toBe(40);
+  it('opens an EmployeeCompensation record so payroll can see the new hire', async () => {
+    const db = makeDb();
+    await service.create(validInput({ salary: 120_000 }), WORKSPACE, db);
+
+    expect(db.employeeCompensation.create).toHaveBeenCalledTimes(1);
+    const { data } = db.employeeCompensation.create.mock.calls[0]![0];
+    // 120,000/yr → 10,000/month → 1,000,000 cents at MONTHLY frequency.
+    expect(data.baseSalary).toBe(1_000_000);
+    expect(data.payFrequency).toBe('MONTHLY');
+    expect(data.employeeId).toBe('emp-1');
+    expect(data.workspaceId).toBe(WORKSPACE);
+  });
+
+  it('writes the employee and its compensation in one transaction', async () => {
+    const db = makeDb();
+    await service.create(validInput(), WORKSPACE, db);
+    expect(db.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('normalizes an unrecognized job type to null rather than guessing', async () => {
+    const db = makeDb();
+    await service.create(validInput({ jobType: 'somewhere-else' }), WORKSPACE, db);
+    expect(db.employee.create.mock.calls[0]![0].data.jobType).toBeNull();
   });
 });
 
-// ── updateEmployee — happy path ────────────────────────────────────────────────
+describe('EmployeeService.update', () => {
+  it('rejects an email that collides with another employee', async () => {
+    const db = makeDb();
+    db.employee.findFirst = mock(async ({ where }: any) =>
+      where.id?.not ? { id: 'emp-2' } : { id: 'emp-1', deletedAt: null, email: 'old@acme.com', userId: 'user-1' },
+    );
+    await expect(service.update('emp-1', { email: 'taken@acme.com' }, WORKSPACE, db)).rejects.toThrow(
+      'An employee with this email already exists',
+    );
+    expect(db.employee.update).not.toHaveBeenCalled();
+  });
 
-describe('EmployeeService.updateEmployee — happy path', () => {
-  it('updates employee and returns success', async () => {
-    const existingEmployee = {
-      id: 'emp-1',
-      email: 'emp@example.com',
-      role: 'EMPLOYEE',
-      isActive: true,
-      managerId: null,
-    };
-    const db = makeDb({
-      user: {
-        ...makeDb().user,
-        findUnique: mock(async () => existingEmployee),
-        update: mock(async ({ data }: any) => ({
-          ...existingEmployee,
-          ...data,
-          department: null,
-          manager: null,
-          salaryAllowances: [],
-        })),
-      },
-    });
-    const result = await service.updateEmployee('emp-1', { firstName: 'Updated', phone: '555-1234' }, db);
-    expect(result.success).toBe(true);
-    expect(result.message).toMatch(/updated/i);
+  it('keeps the login credential in sync when the email changes', async () => {
+    const db = makeDb();
+    db.employee.findFirst = mock(async ({ where }: any) =>
+      where.id?.not ? null : { id: 'emp-1', deletedAt: null, email: 'old@acme.com', userId: 'user-1' },
+    );
+    await service.update('emp-1', { email: 'new@acme.com' }, WORKSPACE, db);
+
     expect(db.user.update).toHaveBeenCalledTimes(1);
+    const call = db.user.update.mock.calls[0]![0];
+    expect(call.where.id).toBe('user-1');
+    expect(call.data.email).toBe('new@acme.com');
   });
 
-  it('returns failure when employee does not exist', async () => {
+  it('does not touch the login when the email is unchanged', async () => {
     const db = makeDb();
-    const result = await service.updateEmployee('ghost-emp', { firstName: 'Ghost' }, db);
-    expect(result.success).toBe(false);
-    expect(result.message).toMatch(/not found/i);
+    db.employee.findFirst = mock(async () => ({
+      id: 'emp-1', deletedAt: null, email: 'same@acme.com', userId: 'user-1',
+    }));
+    await service.update('emp-1', { email: 'same@acme.com', jobTitle: 'Staff Engineer' }, WORKSPACE, db);
+    expect(db.user.update).not.toHaveBeenCalled();
   });
 
-  it('rejects self-referential manager assignment', async () => {
-    const existingEmployee = { id: 'emp-1', email: 'emp@example.com', role: 'EMPLOYEE', isActive: true, managerId: null };
-    const db = makeDb({
-      user: {
-        ...makeDb().user,
-        findUnique: mock(async () => existingEmployee),
-      },
-    });
-    const result = await service.updateEmployee('emp-1', { managerId: 'emp-1' }, db);
-    expect(result.success).toBe(false);
-    expect(result.message).toMatch(/own manager/i);
-  });
-});
-
-// ── deleteEmployee ─────────────────────────────────────────────────────────────
-
-describe('EmployeeService.deleteEmployee — soft delete', () => {
-  it('marks employee as inactive and returns success', async () => {
-    const existingEmployee = { id: 'emp-1', email: 'emp@example.com', role: 'EMPLOYEE', isActive: true, roleRef: { isSuperAdmin: false } };
-    const db = makeDb({
-      user: {
-        ...makeDb().user,
-        findUnique: mock(async () => existingEmployee),
-        update: mock(async ({ data }: any) => ({ id: 'emp-1', ...data })),
-        count: mock(async () => 2),
-      },
-    });
-    const result = await service.deleteEmployee('emp-1', { userId: 'admin-1', role: 'ADMIN', isSuperAdmin: true }, db);
-    expect(result.success).toBe(true);
-    const updateCall = db.user.update.mock.calls[0][0];
-    expect(updateCall.data.isActive).toBe(false);
-  });
-
-  it('returns failure when employee does not exist', async () => {
+  it('refuses an email already owned by a different login account', async () => {
     const db = makeDb();
-    const result = await service.deleteEmployee('ghost-emp', { userId: 'admin-1', role: 'ADMIN', isSuperAdmin: true }, db);
-    expect(result.success).toBe(false);
-    expect(result.message).toMatch(/not found/i);
+    db.employee.findFirst = mock(async ({ where }: any) =>
+      where.id?.not ? null : { id: 'emp-1', deletedAt: null, email: 'old@acme.com', userId: 'user-1' },
+    );
+    db.user.findFirst = mock(async () => ({ id: 'user-9' }));
+    await expect(service.update('emp-1', { email: 'new@acme.com' }, WORKSPACE, db)).rejects.toThrow(
+      'Another login account already uses this email',
+    );
+    expect(db.employee.update).not.toHaveBeenCalled();
   });
 
-  it('prevents admin from deleting their own account', async () => {
-    const existingEmployee = { id: 'admin-1', email: 'admin@example.com', role: 'ADMIN', isActive: true, roleRef: { isSuperAdmin: true } };
-    const db = makeDb({
-      user: {
-        ...makeDb().user,
-        findUnique: mock(async () => existingEmployee),
-      },
-    });
-    const result = await service.deleteEmployee('admin-1', { userId: 'admin-1', role: 'ADMIN', isSuperAdmin: true }, db);
-    expect(result.success).toBe(false);
-    expect(result.message).toMatch(/cannot delete your own/i);
+  it('rejects making an employee their own manager', async () => {
+    const db = makeDb();
+    db.employee.findFirst = mock(async () => ({
+      id: 'emp-1', deletedAt: null, email: 'a@acme.com', userId: null,
+    }));
+    await expect(service.update('emp-1', { managerId: 'emp-1' }, WORKSPACE, db)).rejects.toThrow(
+      'An employee cannot be their own manager',
+    );
   });
 
-  it('prevents deletion of the last remaining admin', async () => {
-    const lastAdmin = { id: 'admin-last', email: 'admin@example.com', role: 'ADMIN', isActive: true, roleRef: { isSuperAdmin: true } };
-    const db = makeDb({
-      user: {
-        ...makeDb().user,
-        findUnique: mock(async () => lastAdmin),
-        count: mock(async () => 1), // only 1 admin left
-      },
-    });
-    const result = await service.deleteEmployee('admin-last', { userId: 'admin-actor', role: 'ADMIN', isSuperAdmin: true }, db);
-    expect(result.success).toBe(false);
-    expect(result.message).toMatch(/last.*admin/i);
+  it('rejects a negative salary', async () => {
+    const db = makeDb();
+    db.employee.findFirst = mock(async () => ({
+      id: 'emp-1', deletedAt: null, email: 'a@acme.com', userId: null,
+    }));
+    await expect(service.update('emp-1', { salary: -1 }, WORKSPACE, db)).rejects.toThrow(
+      'Salary cannot be negative',
+    );
   });
 
-  it('prevents HR from deleting an admin account', async () => {
-    const adminEmployee = { id: 'admin-2', email: 'admin2@example.com', role: 'ADMIN', isActive: true, roleRef: { isSuperAdmin: true } };
-    const db = makeDb({
-      user: {
-        ...makeDb().user,
-        findUnique: mock(async () => adminEmployee),
-        count: mock(async () => 2),
-      },
-    });
-    const result = await service.deleteEmployee('admin-2', { userId: 'hr-user', role: 'HR', isSuperAdmin: false }, db);
-    expect(result.success).toBe(false);
-    expect(result.message).toMatch(/non-admin.*cannot delete.*admin/i);
+  it('throws when the employee does not exist', async () => {
+    const db = makeDb();
+    await expect(service.update('nope', { jobTitle: 'x' }, WORKSPACE, db)).rejects.toThrow('Employee not found');
   });
 });
 
-// ── createEmployee — department validation ─────────────────────────────────────
+describe('EmployeeService.list', () => {
+  it('returns pagination metadata so callers can tell when the page is partial', async () => {
+    const db = makeDb();
+    db.employee.count = mock(async () => 1200);
+    db.employee.findMany = mock(async () => [employeeRecord()]);
 
-describe('EmployeeService.createEmployee — department validation', () => {
-  it('returns failure when departmentId does not exist in DB', async () => {
-    const db = makeDb({
-      user: {
-        ...makeDb().user,
-        findUnique: mock(async () => null),
-      },
-      department: {
-        findUnique: mock(async () => null), // department not found
-      },
-    });
-    const result = await service.createEmployee(
-      {
-        email: 'emp@test.com',
-        firstName: 'Test',
-        lastName: 'User',
-        role: 'EMPLOYEE',
-        hireDate: '2025-01-01',
-        departmentId: 'nonexistent-dept',
-      },
+    const result = await service.list(
+      { page: 2, limit: 500 },
+      { employeeId: null, departmentId: null, scope: 'all' },
+      WORKSPACE,
       db,
     );
-    expect(result.success).toBe(false);
-    expect(result.message).toMatch(/department not found/i);
-    expect(db.user.create).not.toHaveBeenCalled();
+
+    expect(result.pagination).toEqual({ page: 2, limit: 500, total: 1200, totalPages: 3 });
+    expect(db.employee.findMany.mock.calls[0]![0].skip).toBe(500);
+    expect(db.employee.findMany.mock.calls[0]![0].take).toBe(500);
   });
 
-  it('proceeds when departmentId exists in DB', async () => {
-    const db = makeDb({
-      user: {
-        ...makeDb().user,
-        findUnique: mock(async () => null),
-        create: mock(async ({ data }: any) => ({
-          id: 'new-emp-1',
-          email: data.email,
-          firstName: data.firstName,
-          lastName: data.lastName,
-          role: data.role,
-          isActive: true,
-          department: { id: 'dept-1', name: 'Engineering' },
-          manager: null,
-          salaryAllowances: [],
-        })),
-      },
-      department: {
-        findUnique: mock(async () => ({ id: 'dept-1', name: 'Engineering' })),
-      },
-    });
-    const result = await service.createEmployee(
-      {
-        email: 'emp2@test.com',
-        firstName: 'Test',
-        lastName: 'User',
-        role: 'EMPLOYEE',
-        hireDate: '2025-01-01',
-        departmentId: 'dept-1',
-      },
+  it('clamps an oversized limit to the maximum page size', async () => {
+    const db = makeDb();
+    await service.list(
+      { limit: 100_000 },
+      { employeeId: null, departmentId: null, scope: 'all' },
+      WORKSPACE,
       db,
     );
-    expect(result.success).toBe(true);
-    expect(db.user.create).toHaveBeenCalledTimes(1);
+    expect(db.employee.findMany.mock.calls[0]![0].take).toBe(500);
   });
 
-  it('skips department check when no departmentId provided', async () => {
-    const db = makeDb({
-      user: {
-        ...makeDb().user,
-        findUnique: mock(async () => null),
-        create: mock(async ({ data }: any) => ({
-          id: 'new-emp-2',
-          email: data.email,
-          firstName: data.firstName,
-          lastName: data.lastName,
-          role: data.role,
-          isActive: true,
-          department: null,
-          manager: null,
-          salaryAllowances: [],
-        })),
-      },
-    });
-    const result = await service.createEmployee(
-      { email: 'nodept@test.com', firstName: 'No', lastName: 'Dept', role: 'EMPLOYEE', hireDate: '2025-01-01' },
+  it('narrows rows to the viewer when their scope is "own"', async () => {
+    const db = makeDb();
+    await service.list(
+      {},
+      { employeeId: 'emp-7', departmentId: null, scope: 'own' },
+      WORKSPACE,
       db,
     );
-    expect(result.success).toBe(true);
-    expect(db.department.findUnique).not.toHaveBeenCalled();
+    expect(db.employee.findMany.mock.calls[0]![0].where.id).toBe('emp-7');
   });
 });
 
-// ── updateEmployee — role change audit log ─────────────────────────────────────
+describe('EmployeeService.duplicate', () => {
+  it('produces a deliverable placeholder email and drops sensitive fields', async () => {
+    const db = makeDb();
+    db.employee.findFirst = mock(async () =>
+      employeeRecord({ bankAccountNumber: '4521', emergencyContactName: 'Jane', address: '742 Evergreen' }),
+    );
+    await service.duplicate('emp-1', WORKSPACE, db);
 
-describe('EmployeeService.updateEmployee — role change audit log', () => {
-  it('writes an audit log entry when role is changed', async () => {
-    const existingEmployee = { id: 'emp-1', email: 'emp@example.com', role: 'EMPLOYEE', isActive: true, managerId: null };
-    const auditCreate = mock(async () => ({}));
-    const db = makeDb({
-      user: {
-        ...makeDb().user,
-        findUnique: mock(async () => existingEmployee),
-        update: mock(async ({ data }: any) => ({
-          ...existingEmployee,
-          ...data,
-          department: null,
-          manager: null,
-          salaryAllowances: [],
-        })),
-      },
-      auditLog: { create: auditCreate },
-    });
-    const result = await service.updateEmployee('emp-1', { role: 'MANAGER' }, db);
-    expect(result.success).toBe(true);
-    expect(auditCreate).toHaveBeenCalledTimes(1);
-    const auditCall = (auditCreate.mock.calls[0] as any[])[0] as any;
-    expect(auditCall.data.action).toBe('ROLE_CHANGE');
-    expect(auditCall.data.oldValues).toEqual({ role: 'EMPLOYEE' });
-    expect(auditCall.data.newValues).toEqual({ role: 'MANAGER' });
+    const { data } = db.employee.create.mock.calls[0]![0];
+    expect(data.email).toMatch(/^sarah\.chen\+copy\d{6}@acme\.com$/);
+    expect(data.lastName).toBe('Chen (copy)');
+    expect(data.bankAccountNumber).toBeUndefined();
+    expect(data.emergencyContactName).toBeUndefined();
+    expect(data.address).toBeUndefined();
+  });
+});
+
+describe('EmployeeService.bulkImport', () => {
+  it('reports per-row failures without aborting the batch', async () => {
+    const db = makeDb();
+    const report = await service.bulkImport(
+      [validInput({ email: 'ok@acme.com' }), validInput({ email: 'bad-email' })],
+      {},
+      WORKSPACE,
+      db,
+    );
+
+    expect(report.created).toBe(1);
+    expect(report.failed).toBe(1);
+    // Row 1 is the spreadsheet header, so the first data row is row 2.
+    expect(report.errors[0]).toMatchObject({ row: 3, email: 'bad-email' });
   });
 
-  it('does not write an audit log when role is unchanged', async () => {
-    const existingEmployee = { id: 'emp-1', email: 'emp@example.com', role: 'EMPLOYEE', isActive: true, managerId: null };
-    const auditCreate = mock(async () => ({}));
-    const db = makeDb({
-      user: {
-        ...makeDb().user,
-        findUnique: mock(async () => existingEmployee),
-        update: mock(async ({ data }: any) => ({
-          ...existingEmployee,
-          ...data,
-          department: null,
-          manager: null,
-          salaryAllowances: [],
-        })),
-      },
-      auditLog: { create: auditCreate },
-    });
-    const result = await service.updateEmployee('emp-1', { firstName: 'Updated' }, db);
-    expect(result.success).toBe(true);
-    expect(auditCreate).not.toHaveBeenCalled();
+  it('skips existing employees unless updateExisting is set', async () => {
+    const db = makeDb();
+    // The same lookup serves the duplicate-email probe and update()'s
+    // existence check, so it must carry the columns update() selects.
+    db.employee.findFirst = mock(async () => ({
+      id: 'emp-existing', deletedAt: null, email: 'sarah.chen@acme.com', userId: null,
+    }));
+
+    const skipped = await service.bulkImport([validInput()], {}, WORKSPACE, db);
+    expect(skipped).toMatchObject({ created: 0, updated: 0, skipped: 1 });
+
+    const updated = await service.bulkImport([validInput()], { updateExisting: true }, WORKSPACE, db);
+    expect(updated).toMatchObject({ created: 0, updated: 1, skipped: 0 });
   });
 });

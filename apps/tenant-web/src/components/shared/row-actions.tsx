@@ -294,14 +294,8 @@ export function EntityRowActions({
 /* ------------------------------------------------------------------ */
 
 export const RowActionPresets = {
-  employee: (name: string): RowMenuItem[] => [
-    { label: "View profile", icon: Eye, toastLabel: `Opening ${name}'s profile...` },
-    { label: "Edit", icon: Pencil, actionId: "create-employee" },
-    { label: "Copy email", icon: Copy, toastLabel: "Email copied to clipboard" },
-    { divider: true, label: "" },
-    { label: "Archive", icon: Archive, confirm: { title: `Archive ${name}?`, description: "They'll be marked inactive but records are kept.", onConfirm: () => {}, tone: "primary" } },
-    { label: "Delete", icon: Trash2, tone: "destructive", confirm: { title: `Delete ${name}?`, description: "This permanently removes the employee record.", onConfirm: () => {}, tone: "destructive", confirmLabel: "Delete" } },
-  ],
+  // The employee module uses <EntityRowActions entity="employees" …>, which
+  // computes its own permission-aware menu — there is no employee preset here.
   leave: (): RowMenuItem[] => [
     { label: "Approve", icon: CheckCircle2, toastLabel: "Leave approved ✓" },
     { label: "Reject", icon: XCircle, tone: "destructive", confirm: { title: "Reject this leave request?", description: "The employee will be notified.", onConfirm: () => {}, tone: "destructive", confirmLabel: "Reject" } },
