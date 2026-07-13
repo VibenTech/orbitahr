@@ -36,7 +36,6 @@ const PAYROLL_WRITE_ALWAYS_ALLOW = [
 
 function isConcreteFieldVisible(field: string, rule: FieldRule): boolean {
   if (rule.mode === 'all') return true;
-  if ((rule.mode as string) === 'none') return false;
   if (rule.mode === 'include') {
     return rule.list.includes(field);
   }
@@ -45,7 +44,6 @@ function isConcreteFieldVisible(field: string, rule: FieldRule): boolean {
 }
 
 function shouldKeepComponentAmount(componentType: string, rule: FieldRule): boolean {
-  if (!isConcreteFieldVisible('netPay', rule)) return false;
   if (componentType === 'EARNING') {
     return isConcreteFieldVisible('grossPay', rule);
   }

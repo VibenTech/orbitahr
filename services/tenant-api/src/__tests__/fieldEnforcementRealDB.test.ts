@@ -427,6 +427,56 @@ describe('E2E Field Enforcement Integration Test', () => {
     expect(item.components[0].amount).toBe(1000);
   });
 
+  it('keeps earning component amounts even when net_pay is restricted, if base_salary is permitted', async () => {
+    const req = {
+      db,
+      user: {
+        userId,
+        workspaceId,
+        isSuperAdmin: false,
+        detailedPermissions: [
+          {
+            module: 'payroll',
+            action: 'view',
+            scope: 'all',
+            fields: { mode: 'include', list: ['period', 'status', 'base_salary'] }
+          }
+        ]
+      },
+      query: {}
+    } as unknown as Request;
+
+    let resJsonData: any = null;
+    const res = {
+      json: (body: any) => {
+        resJsonData = body;
+        return res;
+      },
+      status: (code: number) => {
+        return res;
+      }
+    } as unknown as Response;
+
+    await payrollController.list(req, res);
+
+    expect(resJsonData).not.toBeNull();
+    expect(resJsonData.success).toBe(true);
+    expect(resJsonData.data).toBeArray();
+
+    const payrollRun = resJsonData.data.find((p: any) => p.id === payrollRunId);
+    expect(payrollRun).toBeDefined();
+    expect(payrollRun.grossTotal).toBe(1000);
+    expect(payrollRun.netTotal).toBeUndefined();
+
+    const item = payrollRun.items[0];
+    expect(item).toBeDefined();
+    expect(item.grossPay).toBe(1000);
+    expect(item.netPay).toBeUndefined();
+
+    // Earning component amount should still be visible because base_salary is permitted!
+    expect(item.components[0].amount).toBe(1000);
+  });
+
   it('blocks attempts to edit Payroll fields not permitted in write rule (returns 403)', async () => {
     const req = {
       db,
