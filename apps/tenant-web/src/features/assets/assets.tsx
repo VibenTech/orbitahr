@@ -14,7 +14,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   OrbitaSheet, OrbitaSheetContent, OrbitaSheetHeader, OrbitaSheetBody,
 } from "@/components/ui/orbita-sheet";
-import { usePermission } from "@/hooks/use-permission";
+import { usePermission, useCan } from "@/hooks/use-permission";
 import { ShieldCheck, Lock, RotateCcw } from "lucide-react";
 import {
   Boxes, Plus, UserCheck, ClipboardCheck, Monitor, Armchair, Car, Wrench, Package,
@@ -112,6 +112,9 @@ export function AssetsModule() {
   const { data: stats } = useAssetStats();
 
   const perm = usePermission("asset", "view");
+  const canCreate = useCan("asset", "create");
+  const canEdit = useCan("asset", "edit");
+  const canDelete = useCan("asset", "delete");
 
   const [assignSheetOpen, setAssignSheetOpen] = React.useState(false);
   const [assignTargetId, setAssignTargetId] = React.useState<string | null>(null);
@@ -119,7 +122,7 @@ export function AssetsModule() {
   const [categoryFilter, setCategoryFilter] = React.useState<string | null>(null);
   const [activeTab, setActiveTab] = React.useState("inventory");
 
-  const inventoryColumns = useInventoryColumns((id) => { setAssignTargetId(id); setAssignSheetOpen(true); });
+  const inventoryColumns = useInventoryColumns((id) => { setAssignTargetId(id); setAssignSheetOpen(true); }, canEdit);
 
   const COL_FIELD_MAP: Record<string, string> = {
     assetTag: "name", category: "category", serialNumber: "serial_no", assignedToId: "assigned_date",
@@ -188,15 +191,19 @@ export function AssetsModule() {
         breadcrumbs={[{ label: "Resources" }, { label: "Assets" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => { setAssignTargetId(null); setAssignSheetOpen(true); }}>
-              <UserCheck className="h-4 w-4" /> Assign
-            </Button>
+            {canEdit && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => { setAssignTargetId(null); setAssignSheetOpen(true); }}>
+                <UserCheck className="h-4 w-4" /> Assign
+              </Button>
+            )}
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("assets")}>
               <ClipboardCheck className="h-4 w-4" /> Export audit
             </Button>
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-asset")}>
-              <Plus className="h-4 w-4" /> Add asset
-            </Button>
+            {canCreate && (
+              <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-asset")}>
+                <Plus className="h-4 w-4" /> Add asset
+              </Button>
+            )}
           </React.Fragment>
         }
       />
@@ -267,8 +274,8 @@ export function AssetsModule() {
                   icon={Boxes}
                   title="No assets yet"
                   description="Add your first asset to start tracking inventory."
-                  primaryLabel="Add asset"
-                  primaryAction={() => openActionById("create-asset")}
+                  primaryLabel={canCreate ? "Add asset" : undefined}
+                  primaryAction={canCreate ? () => openActionById("create-asset") : undefined}
                 />
               ) : (
                 <DataTable<Asset>
@@ -281,11 +288,11 @@ export function AssetsModule() {
                   defaultSort={{ key: "assetTag", dir: "asc" }}
                   bulkActions={[
                     { label: "Export", onClick: () => quickExport("assets") },
-                    {
+                    ...(canDelete ? [{
                       label: "Delete",
-                      onClick: async (sel) => { await performBulkDelete("assets", sel.map((r) => r.id)); },
-                      variant: "destructive",
-                    },
+                      onClick: async (sel: Asset[]) => { await performBulkDelete("assets", sel.map((r) => r.id)); },
+                      variant: "destructive" as const,
+                    }] : []),
                   ]}
                 />
               )}
@@ -295,7 +302,7 @@ export function AssetsModule() {
 
         {/* ASSIGNMENTS */}
         <TabsContent value="assignments">
-          <AssignmentsTab />
+          <AssignmentsTab canEdit={canEdit} />
         </TabsContent>
 
         {/* CATEGORIES */}
@@ -336,7 +343,7 @@ export function AssetsModule() {
 
         {/* MAINTENANCE */}
         <TabsContent value="maintenance">
-          <MaintenanceTab onSchedule={() => setMaintSheetOpen(true)} />
+          <MaintenanceTab onSchedule={() => setMaintSheetOpen(true)} canEdit={canEdit} />
         </TabsContent>
 
         {/* REPORTS */}
@@ -444,7 +451,7 @@ export function AssetsModule() {
  * Inventory columns
  * -------------------------------------------------------------------------- */
 
-function useInventoryColumns(onAssign: (id: string) => void): Column<Asset>[] {
+function useInventoryColumns(onAssign: (id: string) => void, canEdit: boolean): Column<Asset>[] {
   const { mutate: unassign } = useUnassignAsset();
   return React.useMemo(() => [
     {
@@ -517,7 +524,7 @@ function useInventoryColumns(onAssign: (id: string) => void): Column<Asset>[] {
       key: "actions", header: "Actions", align: "right", hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-          {r.status === "ASSIGNED" ? (
+          {canEdit && r.status === "ASSIGNED" ? (
             <Button variant="ghost" size="icon-sm" aria-label="Return" title="Return asset"
               onClick={() => openConfirm({
                 title: `Return ${r.name}?`,
@@ -527,23 +534,23 @@ function useInventoryColumns(onAssign: (id: string) => void): Column<Asset>[] {
               })}>
               <RotateCcw className="h-4 w-4" />
             </Button>
-          ) : r.status === "AVAILABLE" ? (
+          ) : canEdit && r.status === "AVAILABLE" ? (
             <Button variant="ghost" size="icon-sm" aria-label="Assign" title="Assign asset" onClick={() => onAssign(r.id)}>
               <UserCheck className="h-4 w-4" />
             </Button>
           ) : null}
-          <EntityRowActions entity="assets" id={r.id} name={r.name} editActionId="create-asset" />
+          {canEdit && <EntityRowActions entity="assets" id={r.id} name={r.name} editActionId="create-asset" />}
         </div>
       ),
     },
-  ], [onAssign, unassign]);
+  ], [onAssign, unassign, canEdit]);
 }
 
 /* ----------------------------------------------------------------------------
  * Assignments tab
  * -------------------------------------------------------------------------- */
 
-function AssignmentsTab() {
+function AssignmentsTab({ canEdit }: { canEdit: boolean }) {
   const { data: assignments = [], isLoading } = useAssetAssignments();
   const { mutate: unassign } = useUnassignAsset();
 
@@ -583,9 +590,9 @@ function AssignmentsTab() {
       cell: (r) => r.expectedReturn ? <span className="tabular-nums text-[13px] text-muted-foreground">{fmtDate(r.expectedReturn)}</span> : <span className="text-[12px] text-muted-foreground">— Indefinite —</span>,
     },
     { key: "condition", header: "Condition", sortValue: (r) => r.condition, cell: (r) => <Badge variant={COND_TONE_PROD[condUpper(r.condition)] ?? "secondary"} size="sm">{condLabel(r.condition)}</Badge> },
-    {
-      key: "actions", header: "Actions", align: "right", hideable: false,
-      cell: (r) => (
+    ...(canEdit ? [{
+      key: "actions", header: "Actions", align: "right" as const, hideable: false,
+      cell: (r: AssetAssignment) => (
         <Button variant="outline" size="sm" className="gap-1.5"
           onClick={() => openConfirm({
             title: `Request return of ${r.asset}?`,
@@ -596,7 +603,7 @@ function AssignmentsTab() {
           <UserCheck className="h-3.5 w-3.5" /> Return
         </Button>
       ),
-    },
+    }] : []),
   ];
 
   return (
@@ -627,7 +634,7 @@ function AssignmentsTab() {
  * Maintenance tab
  * -------------------------------------------------------------------------- */
 
-function MaintenanceTab({ onSchedule }: { onSchedule: () => void }) {
+function MaintenanceTab({ onSchedule, canEdit }: { onSchedule: () => void; canEdit: boolean }) {
   const { data: records = [], isLoading } = useAssetMaintenance();
   const { mutate: updateMaint } = useUpdateMaintenance();
   const { mutate: deleteMaint } = useDeleteMaintenance();
@@ -655,9 +662,9 @@ function MaintenanceTab({ onSchedule }: { onSchedule: () => void }) {
     { key: "status", header: "Status", sortValue: (r) => r.status, cell: (r) => <Badge variant={MAINT_TONE[r.status] ?? "secondary"} dot>{r.status}</Badge> },
     { key: "vendor", header: "Vendor", sortValue: (r) => r.vendor ?? "", cell: (r) => <span className="text-[13px] text-muted-foreground">{r.vendor ?? "—"}</span> },
     { key: "cost", header: "Cost", align: "right", sortValue: (r) => r.cost, cell: (r) => <span className="tabular-nums font-medium">{currency(r.cost)}</span> },
-    {
-      key: "actions", header: "Actions", align: "right", hideable: false,
-      cell: (r) => (
+    ...(canEdit ? [{
+      key: "actions", header: "Actions", align: "right" as const, hideable: false,
+      cell: (r: AssetMaintenance) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
           <RowActions items={[
             ...(r.status !== "Completed" ? [{
@@ -679,7 +686,7 @@ function MaintenanceTab({ onSchedule }: { onSchedule: () => void }) {
           ]} />
         </div>
       ),
-    },
+    }] : []),
   ];
 
   return (
@@ -690,16 +697,18 @@ function MaintenanceTab({ onSchedule }: { onSchedule: () => void }) {
             <CardTitle>Maintenance Schedule</CardTitle>
             <CardDescription>Upcoming and completed maintenance events</CardDescription>
           </div>
-          <Button variant="gradient" size="sm" className="gap-1.5" onClick={onSchedule}>
-            <Plus className="h-4 w-4" /> Schedule
-          </Button>
+          {canEdit && (
+            <Button variant="gradient" size="sm" className="gap-1.5" onClick={onSchedule}>
+              <Plus className="h-4 w-4" /> Schedule
+            </Button>
+          )}
         </div>
       </CardHeader>
       <CardContent>
         {isLoading ? (
           <div className="flex items-center justify-center py-16"><span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" /></div>
         ) : records.length === 0 ? (
-          <EmptyState icon={Wrench} title="No maintenance scheduled" description="Schedule maintenance to track repairs and inspections." primaryLabel="Schedule maintenance" primaryAction={onSchedule} />
+          <EmptyState icon={Wrench} title="No maintenance scheduled" description="Schedule maintenance to track repairs and inspections." primaryLabel={canEdit ? "Schedule maintenance" : undefined} primaryAction={canEdit ? onSchedule : undefined} />
         ) : (
           <DataTable<AssetMaintenance>
             columns={columns} data={records} getRowId={(r) => r.id}

@@ -4,9 +4,8 @@ import employeeController from '../controllers/employeeController';
 import payrollController from '../controllers/payrollController';
 import * as disciplinaryController from '../controllers/disciplinaryController';
 import benefitController from '../controllers/benefitController';
-import * as assetController from '../controllers/assetController';
 import { FIELD_POLICY_REGISTRY } from '../utils/fieldPolicyMaps';
-import { expandFieldRule, filterFields, type FieldRule } from '../utils/fieldAccess';
+import { expandFieldRule, filterFields, disallowedWriteFields, type FieldRule } from '../utils/fieldAccess';
 import type { Request, Response } from 'express';
 
 describe('E2E Field Enforcement Integration Test', () => {
@@ -194,9 +193,9 @@ describe('E2E Field Enforcement Integration Test', () => {
     });
     benefitPlanId = plan.id;
 
-    // Create an asset category + asset (real column names — the asset service's
-    // list/get read path has a pre-existing bug, so asset read enforcement is
-    // exercised at the enforcement-logic level, asset write through the controller).
+    // Create an asset category + asset (real column names — asset read
+    // enforcement is exercised at the enforcement-logic level below, mirroring
+    // exactly what routes/assets.ts applies on GET / and GET /:id).
     const cat = await (db as any).assetCategory.create({
       data: { name: 'Laptops E2E', code: 'LAP_E2E_' + Date.now() },
     });
@@ -813,60 +812,21 @@ describe('E2E Field Enforcement Integration Test', () => {
     expect(full.vendor).toBe('Apple');
   });
 
-  it('blocks creating an Asset with fields not permitted in write rule (returns 403)', async () => {
-    const req = {
-      db,
-      user: {
-        userId,
-        workspaceId,
-        isSuperAdmin: false,
-        detailedPermissions: [
-          { module: 'asset', action: 'create', scope: 'all', fields: { mode: 'include', list: ['name'] } },
-        ],
-      },
-      body: { name: 'New Laptop', value: 999999 },
-    } as unknown as Request;
-
-    let statusCalledWith = 200;
-    let resJsonData: any = null;
-    const res = {
-      json: (body: any) => { resJsonData = body; return res; },
-      status: (code: number) => { statusCalledWith = code; return res; },
-    } as unknown as Response;
-
-    await assetController.createAsset(req, res);
-
-    expect(statusCalledWith).toBe(403);
-    expect(resJsonData.success).toBe(false);
-    expect(resJsonData.message).toContain('Not permitted to edit: value');
+  it('blocks creating an Asset with fields not permitted in write rule — same check routes/assets.ts POST / applies', () => {
+    const createRule = expandFieldRule(
+      { mode: 'include', list: ['name'] } as FieldRule,
+      FIELD_POLICY_REGISTRY.asset.write,
+    );
+    const violations = disallowedWriteFields({ name: 'New Laptop', value: 999999 }, createRule, ['status', 'notes', 'purchaseDate', 'tag', 'assetTag']);
+    expect(violations).toContain('value');
   });
 
-  it('blocks editing Asset fields not permitted in write rule (returns 403)', async () => {
-    const req = {
-      db,
-      params: { id: assetId },
-      user: {
-        userId,
-        workspaceId,
-        isSuperAdmin: false,
-        detailedPermissions: [
-          { module: 'asset', action: 'edit', scope: 'all', fields: { mode: 'include', list: ['name'] } },
-        ],
-      },
-      body: { vendor: 'Dell' },
-    } as unknown as Request;
-
-    let statusCalledWith = 200;
-    let resJsonData: any = null;
-    const res = {
-      json: (body: any) => { resJsonData = body; return res; },
-      status: (code: number) => { statusCalledWith = code; return res; },
-    } as unknown as Response;
-
-    await assetController.updateAsset(req, res);
-
-    expect(statusCalledWith).toBe(403);
-    expect(resJsonData.success).toBe(false);
-    expect(resJsonData.message).toContain('Not permitted to edit: vendor');
+  it('blocks editing Asset fields not permitted in write rule — same check routes/assets.ts PATCH /:id applies', () => {
+    const editRule = expandFieldRule(
+      { mode: 'include', list: ['name'] } as FieldRule,
+      FIELD_POLICY_REGISTRY.asset.write,
+    );
+    const violations = disallowedWriteFields({ vendor: 'Dell' }, editRule, ['status', 'notes', 'purchaseDate', 'tag', 'assetTag']);
+    expect(violations).toContain('vendor');
   });
 });

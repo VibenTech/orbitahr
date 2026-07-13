@@ -132,7 +132,7 @@ const ASSET_READ_ALWAYS_KEEP = [
   'expectedReturnDate', 'purchaseDate', 'notes',
   'createdAt', 'updatedAt', 'deletedAt',
 ];
-const ASSET_WRITE_ALWAYS_ALLOW = ['status', 'notes', 'purchaseDate'];
+const ASSET_WRITE_ALWAYS_ALLOW = ['status', 'notes', 'purchaseDate', 'tag', 'assetTag'];
 
 /** Find or create an AssetCategory by lowercase code. */
 async function ensureCategory(db: any, code: string): Promise<string> {
@@ -426,9 +426,12 @@ router.get(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const row = await (db as any).asset.findFirst({ where: { id: String(req.params['id']), deletedAt: null }, include: assetInclude });
+      const viewer = await viewerFor(req, 'view');
+      const row = await (db as any).asset.findFirst({ where: { id: String(req.params['id']), deletedAt: null, ...scopeWhere(viewer) }, include: assetInclude });
       if (!row) { res.status(404).json(errorResponse('Asset not found')); return; }
-      res.json(successResponse(transformAsset(row), 'Asset'));
+      const readMap = await loadFieldMap('asset', 'read', db);
+      const rule = expandFieldRule(getFieldRule(req, 'asset', 'view'), readMap);
+      res.json(successResponse(filterFields(transformAsset(row), rule, ASSET_READ_ALWAYS_KEEP), 'Asset'));
     } catch (err) {
       logApiError(req, 'assets.GET_one', err);
       res.status(500).json(errorResponse('Internal server error'));
@@ -445,7 +448,10 @@ router.get(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
+      const viewer = await viewerFor(req, 'view');
       const assetId = String(req.params['id']);
+      const owned = await (db as any).asset.findFirst({ where: { id: assetId, deletedAt: null, ...scopeWhere(viewer) }, select: { id: true } });
+      if (!owned) { res.status(404).json(errorResponse('Asset not found')); return; }
       const rows = await (db as any).assetHistory.findMany({ where: { assetId }, orderBy: { createdAt: 'desc' }, take: 100 });
       // Resolve employee names
       const empIds = [...new Set(rows.flatMap((r: any) => [r.employeeId, r.byEmployeeId]).filter(Boolean))] as string[];
@@ -479,6 +485,12 @@ router.post(
       const db = getDb(req);
       const workspaceId = req.user!.workspaceId!;
       const b = req.body;
+
+      const writeMap = await loadFieldMap('asset', 'write', db);
+      const createRule = expandFieldRule(getFieldRule(req, 'asset', 'create'), writeMap);
+      const violations = disallowedWriteFields(b ?? {}, createRule, ASSET_WRITE_ALWAYS_ALLOW);
+      if (violations.length > 0) { res.status(403).json(errorResponse(`Not permitted to edit: ${violations.join(', ')}`)); return; }
+
       const tag = b.assetTag || b.tag || await generateTag(db, workspaceId);
       const categoryId = await ensureCategory(db, b.category ?? 'other');
 
@@ -498,7 +510,9 @@ router.post(
         include: assetInclude,
       });
       await logHistory(db, workspaceId, row.id, 'CREATED', { newStatus: 'AVAILABLE', byEmployeeId: req.user!.employeeId ?? null, notes: 'Asset created' });
-      res.status(201).json(successResponse(transformAsset(row), 'Asset created'));
+      const readMap = await loadFieldMap('asset', 'read', db);
+      const readRule = expandFieldRule(getFieldRule(req, 'asset', 'view'), readMap);
+      res.status(201).json(successResponse(filterFields(transformAsset(row), readRule, ASSET_READ_ALWAYS_KEEP), 'Asset created'));
     } catch (err) {
       logApiError(req, 'assets.POST', err);
       res.status(500).json(errorResponse('Internal server error'));
@@ -514,7 +528,16 @@ const updateAsset = async (req: Request, res: Response): Promise<void> => {
     const id = String(req.params['id']);
     const existing = await (db as any).asset.findFirst({ where: { id, deletedAt: null } });
     if (!existing) { res.status(404).json(errorResponse('Asset not found')); return; }
+
+    const writeScope = await assertWriteScope(req, 'edit', existing.assignedToEmployeeId);
+    if (!writeScope.ok) { res.status(writeScope.status).json(errorResponse(writeScope.message)); return; }
+
     const b = req.body;
+    const writeMap = await loadFieldMap('asset', 'write', db);
+    const editRule = expandFieldRule(getFieldRule(req, 'asset', 'edit'), writeMap);
+    const violations = disallowedWriteFields(b ?? {}, editRule, ASSET_WRITE_ALWAYS_ALLOW);
+    if (violations.length > 0) { res.status(403).json(errorResponse(`Not permitted to edit: ${violations.join(', ')}`)); return; }
+
     const data: any = {};
     if (b.name !== undefined) data.name = b.name;
     if (b.assetTag !== undefined || b.tag !== undefined) data.tag = b.assetTag ?? b.tag;
@@ -533,7 +556,9 @@ const updateAsset = async (req: Request, res: Response): Promise<void> => {
     if (data.status && data.status !== existing.status) {
       await logHistory(db, workspaceId, id, 'STATUS_CHANGED', { previousStatus: existing.status, newStatus: data.status, byEmployeeId: req.user!.employeeId ?? null });
     }
-    res.json(successResponse(transformAsset(row), 'Asset updated'));
+    const readMap = await loadFieldMap('asset', 'read', db);
+    const readRule = expandFieldRule(getFieldRule(req, 'asset', 'view'), readMap);
+    res.json(successResponse(filterFields(transformAsset(row), readRule, ASSET_READ_ALWAYS_KEEP), 'Asset updated'));
   } catch (err) {
     logApiError(req, 'assets.UPDATE', err);
     res.status(500).json(errorResponse('Internal server error'));
@@ -562,6 +587,12 @@ router.post(
 
       const employee = await (db as any).employee.findFirst({ where: { id: employeeId, workspaceId, deletedAt: null }, select: { id: true } });
       if (!employee) { res.status(404).json(errorResponse('Employee not found')); return; }
+
+      // Scope check runs against the assignment target, not the asset's
+      // current (possibly unassigned) holder — an own/team-scope holder may
+      // only hand an asset to themselves or someone in their scope.
+      const writeScope = await assertWriteScope(req, 'edit', employeeId);
+      if (!writeScope.ok) { res.status(writeScope.status).json(errorResponse(writeScope.message)); return; }
 
       const row = await (db as any).asset.update({
         where: { id },
@@ -599,6 +630,9 @@ router.post(
       if (!existing) { res.status(404).json(errorResponse('Asset not found')); return; }
       if (!existing.assignedToEmployeeId) { res.status(400).json(errorResponse('Asset is not assigned')); return; }
 
+      const writeScope = await assertWriteScope(req, 'edit', existing.assignedToEmployeeId);
+      if (!writeScope.ok) { res.status(writeScope.status).json(errorResponse(writeScope.message)); return; }
+
       const row = await (db as any).asset.update({
         where: { id },
         data: { assignedToEmployeeId: null, assignedByEmployeeId: null, assignedAt: null, expectedReturnDate: null, status: 'AVAILABLE' },
@@ -625,6 +659,8 @@ router.delete(
       const id = String(req.params['id']);
       const existing = await (db as any).asset.findFirst({ where: { id, deletedAt: null } });
       if (!existing) { res.status(404).json(errorResponse('Asset not found')); return; }
+      const writeScope = await assertWriteScope(req, 'delete', existing.assignedToEmployeeId);
+      if (!writeScope.ok) { res.status(writeScope.status).json(errorResponse(writeScope.message)); return; }
       await (db as any).asset.update({ where: { id }, data: { deletedAt: new Date(), status: existing.status } });
       res.json(successResponse(null, 'Asset deleted'));
     } catch (err) {
