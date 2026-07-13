@@ -1,29 +1,12 @@
 import type { Request, Response } from 'express';
 import { payrollService, type PayrollRunRow, type PayrollItemRow, type PayrollItemComponentRow } from '../services/payrollService';
 import { auditService } from '../services/auditService';
-import { getDb } from '../utils/getDb';
+import { getDb, getTenantSlug } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { disallowedWriteFields, expandFieldRule, filterFields, getFieldRule, type FieldRule } from '../utils/fieldAccess';
-
-const PAYROLL_READ_FIELD_MAP: Record<string, readonly string[]> = {
-  base_salary: ['grossTotal', 'grossPay'],
-  deductions: ['deductionsTotal'],
-  net_pay: ['netTotal', 'netPay'],
-  bank_account: ['bankAccount'],
-  period: ['period'],
-  status: ['status'],
-};
-
-const PAYROLL_WRITE_FIELD_MAP: Record<string, readonly string[]> = {
-  base_salary: ['grossTotal', 'grossPay'],
-  deductions: ['deductionsTotal'],
-  net_pay: ['netTotal', 'netPay'],
-  bank_account: ['bankAccount'],
-  period: ['period'],
-  status: ['status'],
-};
+import { loadModulePolicy } from '../utils/fieldPolicyLoader';
 
 const PAYROLL_READ_ALWAYS_KEEP = [
   'id', 'workspaceId', 'period', 'type', 'status', 'runDate', 'employeeCount',
@@ -86,7 +69,8 @@ export class PayrollController {
   async list(req: Request, res: Response): Promise<void> {
     try {
       const rows = await payrollService.list(req.user!.workspaceId!, getDb(req));
-      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), PAYROLL_READ_FIELD_MAP);
+      const { read } = await loadModulePolicy(getTenantSlug(req), 'payroll', getDb(req));
+      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
       res.json({ success: true, data: filterPayroll(rows, rule) });
     } catch (error) {
       logApiError(req, 'payroll.list', error);
@@ -102,7 +86,8 @@ export class PayrollController {
         res.status(404).json(errorResponse('Payroll run not found'));
         return;
       }
-      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), PAYROLL_READ_FIELD_MAP);
+      const { read } = await loadModulePolicy(getTenantSlug(req), 'payroll', getDb(req));
+      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
       res.json({ success: true, data: filterPayroll(row, rule) });
     } catch (error) {
       logApiError(req, 'payroll.get', error);
@@ -114,7 +99,8 @@ export class PayrollController {
   async create(req: Request, res: Response): Promise<void> {
     try {
       const body = req.body ?? {};
-      const createRule = expandFieldRule(getFieldRule(req, 'payroll', 'create'), PAYROLL_WRITE_FIELD_MAP);
+      const { read, write } = await loadModulePolicy(getTenantSlug(req), 'payroll', getDb(req));
+      const createRule = expandFieldRule(getFieldRule(req, 'payroll', 'create'), write);
       const violations = disallowedWriteFields(body, createRule, PAYROLL_WRITE_ALWAYS_ALLOW);
       if (violations.length > 0) {
         res.status(403).json(errorResponse(`Not permitted to edit: ${violations.join(', ')}`));
@@ -126,7 +112,7 @@ export class PayrollController {
         getDb(req),
       );
       auditService.log(getDb(req), auditService.fromReq(req), 'Create', 'PayrollRun', row.id, `Created payroll run ${row.period}`).catch(() => null);
-      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), PAYROLL_READ_FIELD_MAP);
+      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
       res.status(201).json({ success: true, message: 'Payroll run created', data: filterPayroll(row, rule) });
     } catch (error) {
       res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create payroll run'));
@@ -149,7 +135,8 @@ export class PayrollController {
   async update(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id as string;
-      const editRule = expandFieldRule(getFieldRule(req, 'payroll', 'edit'), PAYROLL_WRITE_FIELD_MAP);
+      const { read, write } = await loadModulePolicy(getTenantSlug(req), 'payroll', getDb(req));
+      const editRule = expandFieldRule(getFieldRule(req, 'payroll', 'edit'), write);
       const violations = disallowedWriteFields(req.body ?? {}, editRule, PAYROLL_WRITE_ALWAYS_ALLOW);
       if (violations.length > 0) {
         res.status(403).json(errorResponse(`Not permitted to edit: ${violations.join(', ')}`));
@@ -158,7 +145,7 @@ export class PayrollController {
       const db = getDb(req);
       const row = await payrollService.update(id, req.body ?? {}, req.user!.workspaceId!, db);
       auditService.log(db, auditService.fromReq(req), 'Update', 'PayrollRun', id, `Payroll run set to ${row.status}`).catch(() => null);
-      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), PAYROLL_READ_FIELD_MAP);
+      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
       res.json({ success: true, message: 'Payroll run updated', data: filterPayroll(row, rule) });
     } catch (error) {
       res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update payroll run'));
@@ -172,7 +159,8 @@ export class PayrollController {
       const db = getDb(req);
       const row = await payrollService.generate(id, req.user!.workspaceId!, db);
       auditService.log(db, auditService.fromReq(req), 'Update', 'PayrollRun', id, `Generated ${row.employeeCount} payslip(s)`).catch(() => null);
-      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), PAYROLL_READ_FIELD_MAP);
+      const { read } = await loadModulePolicy(getTenantSlug(req), 'payroll', db);
+      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
       res.json({ success: true, message: 'Payroll run generated', data: filterPayroll(row, rule) });
     } catch (error) {
       res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to generate payroll run'));
@@ -186,7 +174,8 @@ export class PayrollController {
       const db = getDb(req);
       const row = await payrollService.transitionStatus(id, next, req.user!.workspaceId!, db);
       auditService.log(db, auditService.fromReq(req), 'Update', 'PayrollRun', id, `Payroll run set to ${next}`).catch(() => null);
-      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), PAYROLL_READ_FIELD_MAP);
+      const { read } = await loadModulePolicy(getTenantSlug(req), 'payroll', db);
+      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
       res.json({ success: true, message: `Payroll run set to ${next.toLowerCase()}`, data: filterPayroll(row, rule) });
     } catch (error) {
       res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update payroll run status'));
