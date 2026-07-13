@@ -11,7 +11,7 @@ import {
   employeeService, leaveService, expenseService, assetService,
   jobService, jobTemplateService, announcementService, payrollService, documentService,
   documentFolderService, documentTemplateService,
-  projectService, interviewService, overtimeService, benefitService,
+  projectService, interviewService, interviewPanelService, interviewTemplateService, overtimeService, benefitService,
   wellnessService, complianceService, performanceService, biometricService,
   scheduleService, shiftTemplateService, rosterService, disciplinaryService, notificationService, auditLogService,
   successionService, workforceService, recognitionService, leaveEncashmentService,
@@ -45,7 +45,7 @@ import {
 } from "@/services/crud";
 import type {
   Employee, LeaveRequest, Expense, Asset, Job, Announcement,
-  PayrollRun, Document, DocumentFolder, DocumentTemplate, Project, Interview, Overtime, BenefitPlan,
+  PayrollRun, Document, DocumentFolder, DocumentTemplate, Project, Interview, InterviewPanel, InterviewTemplate, Overtime, BenefitPlan,
   WellnessProgram, CompliancePolicy, PerformanceReview, BiometricDevice,
   ComplianceDocument, ComplianceTraining, EmployeeCertification, AuditFinding, ComplianceReport,
   Schedule, ShiftTemplate, Roster, JobTemplate, DisciplinaryCase, Notification, AuditLog, SuccessionPlan,
@@ -94,6 +94,12 @@ export function useProjects(filters?: Record<string, unknown>): CrudHooks<Projec
 }
 export function useInterviews(filters?: Record<string, unknown>): CrudHooks<Interview> {
   return useCrud("interviews", interviewService, { filters });
+}
+export function useInterviewPanels(filters?: Record<string, unknown>): CrudHooks<InterviewPanel> {
+  return useCrud("interviewPanels", interviewPanelService, { filters });
+}
+export function useInterviewTemplates(filters?: Record<string, unknown>): CrudHooks<InterviewTemplate> {
+  return useCrud("interviewTemplates", interviewTemplateService, { filters });
 }
 export function useOneOnOnes(filters?: Record<string, unknown>): CrudHooks<OneOnOne> {
   return useCrud("oneOnOnes", oneOnOneService, { filters });

@@ -272,6 +272,8 @@ export function getEntityForAction(actionId: string): string | undefined {
     "create-leave-type": "leaveTypes",
     "create-leave-policy": "leavePolicies",
     "create-interview": "interviews",
+    "create-interview-panel": "interviewPanels",
+    "create-interview-template": "interviewTemplates",
     "create-overtime": "overtime",
     "create-project": "projects",
     "create-shift": "schedules",
