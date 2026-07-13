@@ -115,9 +115,12 @@ router.delete(
   communicationController.removeGroupMember.bind(communicationController),
 );
 
+// Deletes only the caller's own conversation with :peerId (self-scoped in
+// the service) — no elevated permission needed, matching the rest of the
+// self-service DM routes. Was previously gated on the malformed permission
+// string 'communication:chat:delete', which made this Super-Admin-only.
 router.delete(
   '/messages/direct/:peerId',
-  requirePermission('communication:chat:delete') as any,
   param('peerId').notEmpty().withMessage('Peer user ID is required'),
   validateRequest,
   communicationController.deleteDirectChat.bind(communicationController),

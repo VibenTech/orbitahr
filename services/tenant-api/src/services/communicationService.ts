@@ -627,14 +627,20 @@ export class CommunicationService {
     });
     if (!dept) return { success: false, message: 'Department not found' };
 
+    const memberIds = new Set<string>((dept.employees ?? []).map((e: any) => e.userId).filter(Boolean));
+    if (dept.headEmployeeId) memberIds.add(dept.headEmployeeId);
+
+    // The actor must actually belong to this department — without this check
+    // any authenticated user could join (and, if the channel doesn't exist
+    // yet, become admin of) an arbitrary department's internal channel.
+    if (!memberIds.has(actorId)) {
+      return { success: false, message: 'You are not a member of this department' };
+    }
+
     let group: Db = await (db as Db).group.findFirst({
       where: { departmentId, channelType: 'DEPARTMENT' },
       include: { members: true },
     });
-
-    const memberIds = new Set<string>((dept.employees ?? []).map((e: any) => e.userId).filter(Boolean));
-    if (dept.headEmployeeId) memberIds.add(dept.headEmployeeId);
-    memberIds.add(actorId);
 
     if (!group) {
       group = await (db as Db).group.create({
@@ -678,18 +684,23 @@ export class CommunicationService {
     });
     if (!project) return { success: false, message: 'Project not found' };
 
-    let group: Db = await (db as Db).group.findFirst({
-      where: { projectId, channelType: 'PROJECT' },
-      include: { members: true },
-    });
-
     const memberIds = new Set<string>(
       (project.members ?? [])
         .filter((pu: any) => pu.employee?.status === 'ACTIVE' && pu.employee?.userId)
         .map((pu: any) => pu.employee.userId as string),
     );
-    memberIds.add(actorId);
-    memberIds.add(actorId);
+
+    // The actor must actually be a project member — without this check any
+    // authenticated user could join (and, if the channel doesn't exist yet,
+    // become admin of) an arbitrary project's internal channel.
+    if (!memberIds.has(actorId)) {
+      return { success: false, message: 'You are not a member of this project' };
+    }
+
+    let group: Db = await (db as Db).group.findFirst({
+      where: { projectId, channelType: 'PROJECT' },
+      include: { members: true },
+    });
 
     if (!group) {
       group = await (db as Db).group.create({

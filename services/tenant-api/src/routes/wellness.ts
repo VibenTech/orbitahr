@@ -351,7 +351,7 @@ router.delete(
 
 router.post(
   '/:id/enroll',
-  requirePermission('wellness:view'),
+  requirePermission('wellness:create'),
   param('id').notEmpty(),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
@@ -396,7 +396,7 @@ router.post(
 
 router.put(
   '/participation/:participationId',
-  requirePermission('wellness:view'),
+  requirePermission('wellness:edit'),
   param('participationId').notEmpty(),
   body('participationStatus').optional().isIn(VALID_PARTICIPATION_STATUSES),
   body('score').optional().isFloat({ min: 0, max: 10 }),
