@@ -40,6 +40,7 @@ export const RBAC_MODULE_IDS = [
   'notifications',
   'audit-logs',
   'settings',
+  'workspace',
 ] as const;
 
 export type RbacModuleId = (typeof RBAC_MODULE_IDS)[number];
@@ -82,6 +83,13 @@ function perms(
   return modules.flatMap((module) => actions.map((action) => ({ module, action, scope })));
 }
 
+// Tenant-wide structural modules excluded from the HR Manager's blanket
+// grant below — `workspace` (RBAC-B7) is Super-Admin-only by default; a
+// tenant can still delegate it explicitly via a custom role in Roles &
+// Permissions, but the default seed shouldn't hand it to HR Manager for free
+// the moment the module becomes enforceable.
+const HR_MANAGER_EXCLUDED_MODULES = ['workspace'] as const;
+
 // Modules where an employee can create their own records (requests).
 // `employee` is intentionally NOT here — employees can view their own record
 // but never create employee records.
@@ -113,7 +121,11 @@ export function buildSystemRoles(): SeedRole[] {
       color: 'from-violet-500 to-purple-600',
       isSystem: true,
       canonicalRole: 'HR',
-      permissions: perms(RBAC_MODULE_IDS, ['view', 'create', 'edit', 'approve', 'export'], 'all'),
+      permissions: perms(
+        RBAC_MODULE_IDS.filter((m) => !(HR_MANAGER_EXCLUDED_MODULES as readonly string[]).includes(m)),
+        ['view', 'create', 'edit', 'approve', 'export'],
+        'all',
+      ),
     },
     {
       name: 'People Manager',

@@ -127,12 +127,20 @@ export class OneOnOneService {
     return rows.map(toRow);
   }
 
-  async getById(id: string, workspaceId: string, db: PrismaClient): Promise<OneOnOneRow | null> {
+  async getById(
+    id: string,
+    workspaceId: string,
+    viewerEmployeeId: string | null,
+    canSeeAll: boolean,
+    db: PrismaClient,
+  ): Promise<OneOnOneRow | null> {
     const m = await db.oneOnOneMeeting.findFirst({
       where: { id, workspaceId, deletedAt: null },
       include: ONE_ON_ONE_INCLUDE,
     });
-    return m ? toRow(m) : null;
+    if (!m) return null;
+    if (!canSeeAll && m.organizerId !== viewerEmployeeId && m.attendeeId !== viewerEmployeeId) return null;
+    return toRow(m);
   }
 
   async create(
@@ -172,9 +180,22 @@ export class OneOnOneService {
     return toRow(m);
   }
 
-  async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<OneOnOneRow> {
-    const existing = await db.oneOnOneMeeting.findFirst({ where: { id, workspaceId }, select: { id: true } });
+  async update(
+    id: string,
+    patch: Record<string, unknown>,
+    workspaceId: string,
+    viewerEmployeeId: string | null,
+    canSeeAll: boolean,
+    db: PrismaClient,
+  ): Promise<OneOnOneRow> {
+    const existing = await db.oneOnOneMeeting.findFirst({
+      where: { id, workspaceId },
+      select: { id: true, organizerId: true, attendeeId: true },
+    });
     if (!existing) throw new Error('Meeting not found');
+    if (!canSeeAll && existing.organizerId !== viewerEmployeeId && existing.attendeeId !== viewerEmployeeId) {
+      throw new Error('Not permitted to modify this meeting');
+    }
 
     const data: Prisma.OneOnOneMeetingUpdateInput = {};
     const scheduledAt = resolveScheduledAt({
@@ -195,19 +216,45 @@ export class OneOnOneService {
     return toRow(m);
   }
 
-  async softDelete(id: string, workspaceId: string, db: PrismaClient): Promise<void> {
-    const existing = await db.oneOnOneMeeting.findFirst({ where: { id, workspaceId, deletedAt: null }, select: { id: true } });
+  async softDelete(
+    id: string,
+    workspaceId: string,
+    viewerEmployeeId: string | null,
+    canSeeAll: boolean,
+    db: PrismaClient,
+  ): Promise<void> {
+    const existing = await db.oneOnOneMeeting.findFirst({
+      where: { id, workspaceId, deletedAt: null },
+      select: { id: true, organizerId: true, attendeeId: true },
+    });
     if (!existing) throw new Error('Meeting not found');
+    if (!canSeeAll && existing.organizerId !== viewerEmployeeId && existing.attendeeId !== viewerEmployeeId) {
+      throw new Error('Not permitted to cancel this meeting');
+    }
     await db.oneOnOneMeeting.update({ where: { id }, data: { deletedAt: new Date(), status: 'CANCELLED' } });
   }
 
-  async bulkAction(ids: string[], action: 'delete' | 'archive' | 'restore', workspaceId: string, db: PrismaClient): Promise<number> {
+  async bulkAction(
+    ids: string[],
+    action: 'delete' | 'archive' | 'restore',
+    workspaceId: string,
+    viewerEmployeeId: string | null,
+    canSeeAll: boolean,
+    db: PrismaClient,
+  ): Promise<number> {
+    const ownershipFilter: Prisma.OneOnOneMeetingWhereInput = canSeeAll
+      ? {}
+      : { OR: [{ organizerId: viewerEmployeeId ?? '__none__' }, { attendeeId: viewerEmployeeId ?? '__none__' }] };
+
     if (action === 'restore') {
-      const res = await db.oneOnOneMeeting.updateMany({ where: { id: { in: ids }, workspaceId }, data: { deletedAt: null } });
+      const res = await db.oneOnOneMeeting.updateMany({
+        where: { id: { in: ids }, workspaceId, ...ownershipFilter },
+        data: { deletedAt: null },
+      });
       return res.count;
     }
     const res = await db.oneOnOneMeeting.updateMany({
-      where: { id: { in: ids }, workspaceId, deletedAt: null },
+      where: { id: { in: ids }, workspaceId, deletedAt: null, ...ownershipFilter },
       data: { deletedAt: new Date(), status: 'CANCELLED' },
     });
     return res.count;

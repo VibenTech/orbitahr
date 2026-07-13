@@ -107,6 +107,7 @@ export class RoleService {
       },
       include: ROLE_INCLUDE,
     });
+    await invalidateEffectivePermissions(db);
     return toRoleRow(role);
   }
 
@@ -190,6 +191,7 @@ export class RoleService {
       },
       include: ROLE_INCLUDE,
     });
+    await invalidateEffectivePermissions(db);
     return toRoleRow(role);
   }
 

@@ -100,6 +100,7 @@ import employeeDocumentRoutes from './routes/employeeDocuments';
 import onboardingRoutes from './routes/onboarding';
 import offboardingRoutes from './routes/offboarding';
 import auditLogRoutes from './routes/audit-logs';
+import countryComplianceRoutes from './routes/countryComplianceRoutes';
 
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
@@ -248,6 +249,7 @@ app.use('/api/projects', projectRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/assets', assetRoutes);
 app.use('/api/compliance', complianceRoutes);
+app.use('/api/country-compliance', countryComplianceRoutes);
 app.use('/api/compliance-documents', complianceDocumentsRouter);
 app.use('/api/compliance-trainings', complianceTrainingsRouter);
 app.use('/api/employee-certifications', employeeCertificationsRouter);

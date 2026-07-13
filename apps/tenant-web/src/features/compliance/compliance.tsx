@@ -12,6 +12,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   ShieldCheck,
   ShieldAlert,
@@ -29,6 +32,10 @@ import {
   CheckCircle2,
   Eye,
   FileText,
+  Globe,
+  Building2,
+  Trash2,
+  Filter,
 } from "lucide-react";
 import {
   PolarAngleAxis,
@@ -511,6 +518,370 @@ const certColumns: Column<EmployeeCertification>[] = [
 ];
 
 /* ----------------------------------------------------------------------------
+ * Multi-Country & Location Compliance View Component
+ * -------------------------------------------------------------------------- */
+
+const COUNTRY_FLAGS: Record<string, { flag: string; label: string }> = {
+  UK: { flag: "🇬🇧", label: "United Kingdom" },
+  AE: { flag: "🇦🇪", label: "Dubai / UAE" },
+  SA: { flag: "🇸🇦", label: "Saudi Arabia" },
+  PK: { flag: "🇵🇰", label: "Pakistan" },
+};
+
+export function CountryComplianceView() {
+  const workspaceId = useActiveWorkspaceId();
+  const [selectedCountry, setSelectedCountry] = React.useState<string>("ALL");
+  const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);
+
+  // New requirement form state
+  const [reqCountry, setReqCountry] = React.useState("UK");
+  const [reqName, setReqName] = React.useState("");
+  const [reqCategory, setReqCategory] = React.useState("IDENTITY");
+  const [reqDescription, setReqDescription] = React.useState("");
+  const [reqMandatory, setReqMandatory] = React.useState(true);
+  const [reqExpatOnly, setReqExpatOnly] = React.useState(false);
+  const [reqRequiresExpiry, setReqRequiresExpiry] = React.useState(true);
+  const [reqNoticeDays, setReqNoticeDays] = React.useState(60);
+
+  // Fetch requirements
+  const { data: requirements = [], refetch } = useQuery<any[]>({
+    queryKey: ["country-requirements", workspaceId, selectedCountry],
+    queryFn: async () => {
+      const url =
+        selectedCountry === "ALL"
+          ? "/api/country-compliance/requirements"
+          : `/api/country-compliance/requirements?countryCode=${selectedCountry}`;
+      const res = await apiRequest<any[]>(url);
+      return res.data ?? [];
+    },
+  });
+
+  // Fetch overview stats
+  const { data: overview } = useQuery<any>({
+    queryKey: ["country-compliance-overview", workspaceId, selectedCountry],
+    queryFn: async () => {
+      const url =
+        selectedCountry === "ALL"
+          ? "/api/country-compliance/overview"
+          : `/api/country-compliance/overview?countryCode=${selectedCountry}`;
+      const res = await apiRequest<any>(url);
+      return res.data ?? null;
+    },
+  });
+
+  const handleAddRequirement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reqName.trim()) {
+      toast.error("Document requirement name is required");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await apiRequest("/api/country-compliance/requirements", {
+        method: "POST",
+        body: JSON.stringify({
+          countryCode: reqCountry,
+          name: reqName,
+          category: reqCategory,
+          description: reqDescription,
+          isMandatory: reqMandatory,
+          isExpatOnly: reqExpatOnly,
+          requiresExpiry: reqRequiresExpiry,
+          expiryNoticeDays: Number(reqNoticeDays),
+        }),
+      });
+      toast.success(`Custom document requirement added for ${COUNTRY_FLAGS[reqCountry]?.label || reqCountry}`);
+      setDialogOpen(false);
+      setReqName("");
+      setReqDescription("");
+      refetch();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to create requirement");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteRequirement = async (id: string, name: string) => {
+    if (!confirm(`Are you sure you want to delete custom rule "${name}"?`)) return;
+    try {
+      await apiRequest(`/api/country-compliance/requirements/${id}`, { method: "DELETE" });
+      toast.success("Requirement deleted");
+      refetch();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to delete requirement");
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Location Filter Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <Card
+          className={cn(
+            "cursor-pointer transition-all hover:border-primary/50",
+            selectedCountry === "ALL" ? "border-primary bg-primary/5 ring-1 ring-primary/20" : "",
+          )}
+          onClick={() => setSelectedCountry("ALL")}
+        >
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xl">🌐</span>
+              <Badge variant="outline" size="sm">Global</Badge>
+            </div>
+            <p className="mt-2 text-sm font-semibold text-foreground">All Offices</p>
+            <p className="text-[12px] text-muted-foreground">UK, UAE, KSA, PK</p>
+          </CardContent>
+        </Card>
+
+        {Object.entries(COUNTRY_FLAGS).map(([code, meta]) => (
+          <Card
+            key={code}
+            className={cn(
+              "cursor-pointer transition-all hover:border-primary/50",
+              selectedCountry === code ? "border-primary bg-primary/5 ring-1 ring-primary/20" : "",
+            )}
+            onClick={() => setSelectedCountry(code)}
+          >
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-2xl">{meta.flag}</span>
+                <Badge variant="secondary" size="sm">{code}</Badge>
+              </div>
+              <p className="mt-2 text-sm font-semibold text-foreground">{meta.label}</p>
+              <p className="text-[12px] font-medium text-primary">Active Rules</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Overview Stats Bar */}
+      {overview && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            label="Compliance Rate"
+            value={`${overview.complianceRate ?? 100}%`}
+            icon={CheckCircle2}
+            tone="success"
+          />
+          <StatCard
+            label="Employees Monitored"
+            value={overview.totalEmployees ?? 0}
+            icon={Building2}
+            tone="primary"
+          />
+          <StatCard
+            label="Pending Verification"
+            value={overview.pendingVerificationCount ?? 0}
+            icon={ShieldAlert}
+            tone="warning"
+          />
+          <StatCard
+            label="Expired Items"
+            value={overview.expiredDocsCount ?? 0}
+            icon={AlertTriangle}
+            tone="destructive"
+          />
+        </div>
+      )}
+
+      {/* Header bar for requirements table */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-border pb-4">
+        <div>
+          <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
+            <Globe className="h-4 w-4 text-primary" />
+            Country Document Requirements ({selectedCountry === "ALL" ? "Global" : COUNTRY_FLAGS[selectedCountry]?.label})
+          </h3>
+          <p className="text-[13px] text-muted-foreground">
+            Standard regulatory requirements pre-configured by location + custom admin rules.
+          </p>
+        </div>
+
+        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+          <DialogTrigger asChild>
+            <Button variant="outline" size="sm" className="gap-1.5 border-primary/30 text-primary hover:bg-primary/5">
+              <Plus className="h-4 w-4" /> Add Custom Requirement
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-[500px]">
+            <form onSubmit={handleAddRequirement}>
+              <DialogHeader>
+                <DialogTitle>Add Custom Document Requirement</DialogTitle>
+                <DialogDescription>
+                  Specify a new mandatory or optional required document for employees based on country/office.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4 py-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="reqCountry">Target Country / Jurisdiction</Label>
+                  <select
+                    id="reqCountry"
+                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    value={reqCountry}
+                    onChange={(e) => setReqCountry(e.target.value)}
+                  >
+                    <option value="UK">🇬🇧 United Kingdom</option>
+                    <option value="AE">🇦🇪 Dubai / UAE</option>
+                    <option value="SA">🇸🇦 Saudi Arabia</option>
+                    <option value="PK">🇵🇰 Pakistan</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="reqName">Document Name *</Label>
+                  <Input
+                    id="reqName"
+                    placeholder="e.g. Health Clearance, DPA Consent, Tax Form"
+                    value={reqName}
+                    onChange={(e) => setReqName(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="reqCategory">Category</Label>
+                    <select
+                      id="reqCategory"
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+                      value={reqCategory}
+                      onChange={(e) => setReqCategory(e.target.value)}
+                    >
+                      <option value="IDENTITY">Identity</option>
+                      <option value="VISA">Visa / Residency</option>
+                      <option value="WORK_PERMIT">Work Permit</option>
+                      <option value="TAX">Tax & Financial</option>
+                      <option value="MEDICAL">Medical</option>
+                      <option value="QUALIFICATION">Education / Degree</option>
+                      <option value="OTHER">Other</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="reqNotice">Expiry Warning (Days)</Label>
+                    <Input
+                      id="reqNotice"
+                      type="number"
+                      value={reqNoticeDays}
+                      onChange={(e) => setReqNoticeDays(Number(e.target.value))}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="reqDescription">Instructions / Details</Label>
+                  <Input
+                    id="reqDescription"
+                    placeholder="Brief description for HR & employees"
+                    value={reqDescription}
+                    onChange={(e) => setReqDescription(e.target.value)}
+                  />
+                </div>
+
+                <div className="flex flex-col gap-2 pt-2">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={reqMandatory}
+                      onChange={(e) => setReqMandatory(e.target.checked)}
+                      className="rounded border-input text-primary focus:ring-primary"
+                    />
+                    <span>Mandatory document (Required for 100% compliance)</span>
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={reqExpatOnly}
+                      onChange={(e) => setReqExpatOnly(e.target.checked)}
+                      className="rounded border-input text-primary focus:ring-primary"
+                    />
+                    <span>Applies to Expats / Foreign Nationals only</span>
+                  </label>
+                </div>
+              </div>
+
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={submitting}>
+                  {submitting ? "Saving..." : "Add Requirement"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {/* Requirements List Cards */}
+      {requirements.length === 0 ? (
+        <EmptyState
+          icon={Globe}
+          title="No document rules found"
+          description="Click 'Add Custom Requirement' above to create custom document rules for this location."
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {requirements.map((req: any) => (
+            <Card key={req.id} className="relative transition-all hover:shadow-md">
+              <CardHeader className="p-4 pb-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xl">{COUNTRY_FLAGS[req.countryCode]?.flag || "🌐"}</span>
+                    <div>
+                      <CardTitle className="text-sm font-semibold">{req.name}</CardTitle>
+                      <CardDescription className="text-[11px]">{req.category}</CardDescription>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {req.isMandatory ? (
+                      <Badge variant="destructive" size="sm">Mandatory</Badge>
+                    ) : (
+                      <Badge variant="secondary" size="sm">Optional</Badge>
+                    )}
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="p-4 pt-2 text-[12px] space-y-2">
+                {req.description && <p className="text-muted-foreground line-clamp-2">{req.description}</p>}
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {req.isExpatOnly && <Badge variant="warning" size="sm">Expat Only</Badge>}
+                  {req.requiresExpiry && (
+                    <Badge variant="outline" size="sm" className="text-[11px]">
+                      Notice: {req.expiryNoticeDays}d
+                    </Badge>
+                  )}
+                  {req.isCustomByAdmin ? (
+                    <Badge variant="info" size="sm">Custom Rule</Badge>
+                  ) : (
+                    <Badge variant="outline" size="sm">System Preset</Badge>
+                  )}
+                </div>
+
+                {req.isCustomByAdmin && (
+                  <div className="pt-2 flex justify-end">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      onClick={() => handleDeleteRequirement(req.id, req.name)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------------------------
  * Module
  * -------------------------------------------------------------------------- */
 
@@ -588,6 +959,7 @@ export function ComplianceModule() {
       <Tabs value={tab} onValueChange={setTab} className="mt-6">
         <TabsList scrollable>
           <TabsTrigger value="overview"><ShieldCheck className="h-3.5 w-3.5" /> Overview</TabsTrigger>
+          <TabsTrigger value="country-compliance"><Globe className="h-3.5 w-3.5" /> Location & Visas</TabsTrigger>
           <TabsTrigger value="policies"><FileText className="h-3.5 w-3.5" /> Policies</TabsTrigger>
           <TabsTrigger value="documents"><BookOpen className="h-3.5 w-3.5" /> Documents</TabsTrigger>
           <TabsTrigger value="trainings"><GraduationCap className="h-3.5 w-3.5" /> Trainings</TabsTrigger>
@@ -595,6 +967,11 @@ export function ComplianceModule() {
           <TabsTrigger value="audits"><ClipboardCheck className="h-3.5 w-3.5" /> Audits</TabsTrigger>
           <TabsTrigger value="reports"><FileBarChart className="h-3.5 w-3.5" /> Reports</TabsTrigger>
         </TabsList>
+
+        {/* COUNTRY COMPLIANCE & VISAS */}
+        <TabsContent value="country-compliance" className="space-y-6">
+          <CountryComplianceView />
+        </TabsContent>
 
         {/* OVERVIEW */}
         <TabsContent value="overview" className="space-y-6">

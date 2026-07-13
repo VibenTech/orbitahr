@@ -5,14 +5,10 @@ import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 
 export class WorkspaceController {
-  // POST /api/workspaces — Super Admin only; no dedicated RBAC module exists
-  // for tenant-wide structural actions like this one.
+  // POST /api/workspaces — gated by workspace:create (requirePermission on
+  // the route); Super Admins bypass automatically.
   async create(req: Request, res: Response): Promise<void> {
     try {
-      if (!req.user!.isSuperAdmin) {
-        res.status(403).json(errorResponse('Only a Super Admin can create workspaces'));
-        return;
-      }
       const body = req.body ?? {};
       const row = await workspaceService.create(
         { name: body.name, description: body.description, timezone: body.timezone },

@@ -663,6 +663,9 @@ model Workspace {
   complianceDocuments           ComplianceDocument[]
   complianceTrainings           ComplianceTraining[]
   employeeCertifications        EmployeeCertification[]
+  documentRequirements          DocumentRequirement[]
+  employeeComplianceDocs        EmployeeComplianceDoc[]
+  employeeVisaRecords           EmployeeVisaRecord[]
   auditFindings                 AuditFinding[]
   complianceReports             ComplianceReport[]
   approvalWorkflows             ApprovalWorkflow[]
@@ -1080,6 +1083,7 @@ model Office {
 
   assets           Asset[]
   biometricDevices BiometricDevice[]
+  employees        Employee[]
 
   @@unique([workspaceId, name])
   @@index([workspaceId])
@@ -1112,6 +1116,9 @@ model Employee {
   status         EmployeeStatus @default(ACTIVE)
   workingHours   Int            @default(40)
   location       String
+  officeId       String?
+  nationalityCountryCode String?
+  isExpat        Boolean        @default(false)
   managerId      String?
   startDate      DateTime       @db.Date
   endDate        DateTime?      @db.Date
@@ -1148,8 +1155,12 @@ model Employee {
   membership WorkspaceMembership? @relation(fields: [membershipId], references: [id], onDelete: SetNull)
   department Department           @relation("DepartmentEmployees", fields: [departmentId], references: [id], onDelete: Restrict)
   position   Position?            @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  office     Office?              @relation(fields: [officeId], references: [id], onDelete: SetNull)
   currency   Currency?            @relation(fields: [currencyId], references: [id], onDelete: SetNull)
   manager    Employee?            @relation("ManagerSubordinate", fields: [managerId], references: [id], onDelete: SetNull)
+
+  complianceDocs EmployeeComplianceDoc[]
+  visaRecords    EmployeeVisaRecord[]
 
   subordinates Employee[]   @relation("ManagerSubordinate")
   headOf       Department[] @relation("DepartmentHead")
@@ -3161,6 +3172,80 @@ model EmployeeCertification {
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId, status])
+}
+
+/// Country & Office specific document rules configured by defaults or admins.
+model DocumentRequirement {
+  id               String    @id @default(cuid())
+  workspaceId      String
+  countryCode      String    /// e.g. "UK", "AE", "SA", "PK"
+  officeId         String?   /// Optional override for a specific office location
+  name             String    /// e.g. "Emirates ID", "Iqama", "Right to Work"
+  category         String    @default("IDENTITY") /// IDENTITY, VISA, WORK_PERMIT, TAX, MEDICAL, QUALIFICATION, OTHER
+  description      String?
+  isMandatory      Boolean   @default(true)
+  isExpatOnly      Boolean   @default(false)
+  requiresExpiry   Boolean   @default(true)
+  expiryNoticeDays Int       @default(60)
+  isCustomByAdmin  Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+
+  workspace      Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  complianceDocs EmployeeComplianceDoc[]
+
+  @@index([workspaceId, countryCode])
+  @@index([officeId])
+}
+
+/// Employee document uploaded or recorded to satisfy a requirement.
+model EmployeeComplianceDoc {
+  id                 String               @id @default(cuid())
+  workspaceId        String
+  employeeId         String
+  requirementId      String?
+  name               String
+  category           String               @default("IDENTITY")
+  documentNumber     String?
+  issueDate          DateTime?            @db.Date
+  expiryDate         DateTime?            @db.Date
+  verificationStatus String               @default("PENDING") /// PENDING, VERIFIED, REJECTED, EXPIRED
+  fileUrl            String?
+  notes              String?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  deletedAt          DateTime?
+
+  workspace   Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee    Employee             @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  requirement DocumentRequirement? @relation(fields: [requirementId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, employeeId])
+  @@index([expiryDate])
+}
+
+/// Detailed visa and sponsorship tracking for an employee.
+model EmployeeVisaRecord {
+  id          String    @id @default(cuid())
+  workspaceId String
+  employeeId  String
+  visaType    String    /// EMPLOYMENT_VISA, RESIDENCE_PERMIT, WORK_PERMIT, DEPENDENT_VISA, RIGHT_TO_WORK
+  visaNumber  String?
+  sponsorName String?
+  issueDate   DateTime? @db.Date
+  expiryDate  DateTime? @db.Date
+  status      String    @default("ACTIVE") /// ACTIVE, PENDING_RENEWAL, EXPIRED, CANCELLED
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, employeeId])
+  @@index([expiryDate])
 }
 
 /// A finding raised by an internal/external compliance audit.

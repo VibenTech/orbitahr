@@ -6,6 +6,7 @@ import { validateRequest } from '../middleware/validation';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
+import { hasPermission } from '../utils/hasPermission';
 
 const router = Router();
 router.use(authenticateToken);
@@ -277,7 +278,7 @@ router.delete(
 // POST /api/tasks/:id/comments
 router.post(
   '/:id/comments',
-  requirePermission('projects:view'),
+  requirePermission('projects:edit'),
   param('id').notEmpty(),
   body('content').notEmpty().withMessage('content is required'),
   validateRequest,
@@ -303,7 +304,7 @@ router.post(
 // DELETE /api/tasks/:id/comments/:commentId
 router.delete(
   '/:id/comments/:commentId',
-  requirePermission('projects:view'),
+  requirePermission('projects:edit'),
   param('commentId').notEmpty(),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
@@ -312,6 +313,12 @@ router.delete(
       const commentId = String(req.params['commentId']);
       const existing = await (db as any).taskComment.findFirst({ where: { id: commentId, deletedAt: null } });
       if (!existing) { res.status(404).json(errorResponse('Comment not found')); return; }
+      const isOwner = existing.authorEmployeeId != null && existing.authorEmployeeId === req.user!.employeeId;
+      const canModerate = req.user!.isSuperAdmin || hasPermission(req.user!, 'projects:delete');
+      if (!isOwner && !canModerate) {
+        res.status(403).json(errorResponse('Not permitted to delete this comment'));
+        return;
+      }
       await (db as any).taskComment.update({ where: { id: commentId }, data: { deletedAt: new Date() } });
       res.json(successResponse(null, 'Comment deleted'));
     } catch (err) {

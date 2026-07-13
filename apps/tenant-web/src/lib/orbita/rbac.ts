@@ -518,6 +518,16 @@ export const MODULES: ModuleDef[] = [
       { id: "value", label: "Setting Value", sensitive: true },
     ],
   },
+  {
+    id: "workspace",
+    label: "Workspace",
+    icon: "Building2",
+    fields: [
+      { id: "name", label: "Name" },
+      { id: "description", label: "Description" },
+      { id: "timezone", label: "Timezone" },
+    ],
+  },
 ];
 
 export const MODULE_MAP: Record<string, ModuleDef> = Object.fromEntries(

@@ -6,11 +6,11 @@ const router = Router();
 router.use(authenticateToken);
 
 // Summary statistics endpoint (must be declared before :id parameter)
-router.get('/summary', controller.getSummary);
+router.get('/summary', requirePermission('team-pulse:view'), controller.getSummary);
 
 // Standard CRUD routes
-router.get('/', controller.list);
-router.get('/:id', controller.getById);
+router.get('/', requirePermission('team-pulse:view'), controller.list);
+router.get('/:id', requirePermission('team-pulse:view'), controller.getById);
 
 router.post('/', requirePermission('team-pulse:create'), controller.create);
 router.post('/bulk', requirePermission('team-pulse:delete'), controller.bulk);

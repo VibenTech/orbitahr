@@ -35,7 +35,13 @@ export class OneOnOneController {
   // GET /api/one-on-ones/:id
   async getById(req: Request, res: Response): Promise<void> {
     try {
-      const row = await oneOnOneService.getById(req.params.id as string, req.user!.workspaceId!, getDb(req));
+      const row = await oneOnOneService.getById(
+        req.params.id as string,
+        req.user!.workspaceId!,
+        req.user!.employeeId ?? null,
+        canSeeAll(req),
+        getDb(req),
+      );
       if (!row) {
         res.status(404).json(errorResponse('Meeting not found'));
         return;
@@ -76,22 +82,37 @@ export class OneOnOneController {
   // PATCH/PUT /api/one-on-ones/:id
   async update(req: Request, res: Response): Promise<void> {
     try {
-      const row = await oneOnOneService.update(req.params.id as string, req.body ?? {}, req.user!.workspaceId!, getDb(req));
+      const row = await oneOnOneService.update(
+        req.params.id as string,
+        req.body ?? {},
+        req.user!.workspaceId!,
+        req.user!.employeeId ?? null,
+        canSeeAll(req),
+        getDb(req),
+      );
       res.json({ success: true, message: 'Meeting updated', data: row });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to update meeting';
-      res.status(message === 'Meeting not found' ? 404 : 400).json(errorResponse(message));
+      const status = message === 'Meeting not found' ? 404 : message === 'Not permitted to modify this meeting' ? 403 : 400;
+      res.status(status).json(errorResponse(message));
     }
   }
 
   // DELETE /api/one-on-ones/:id — cancel
   async remove(req: Request, res: Response): Promise<void> {
     try {
-      await oneOnOneService.softDelete(req.params.id as string, req.user!.workspaceId!, getDb(req));
+      await oneOnOneService.softDelete(
+        req.params.id as string,
+        req.user!.workspaceId!,
+        req.user!.employeeId ?? null,
+        canSeeAll(req),
+        getDb(req),
+      );
       res.json({ success: true, message: 'Meeting cancelled', data: { id: req.params.id } });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to cancel meeting';
-      res.status(message === 'Meeting not found' ? 404 : 400).json(errorResponse(message));
+      const status = message === 'Meeting not found' ? 404 : message === 'Not permitted to cancel this meeting' ? 403 : 400;
+      res.status(status).json(errorResponse(message));
     }
   }
 
@@ -108,7 +129,14 @@ export class OneOnOneController {
         res.status(400).json(errorResponse('action must be delete, archive or restore'));
         return;
       }
-      const count = await oneOnOneService.bulkAction(ids, action, req.user!.workspaceId!, getDb(req));
+      const count = await oneOnOneService.bulkAction(
+        ids,
+        action,
+        req.user!.workspaceId!,
+        req.user!.employeeId ?? null,
+        canSeeAll(req),
+        getDb(req),
+      );
       res.json({ success: true, message: `Bulk ${action} complete`, data: { count } });
     } catch (error) {
       logApiError(req, 'oneOnOnes.bulk', error);

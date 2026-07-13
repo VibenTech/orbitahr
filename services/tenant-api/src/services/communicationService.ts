@@ -767,7 +767,7 @@ export class CommunicationService {
     const membership = await db.groupMember.findUnique({
       where: { groupId_userId: { groupId, userId: actorId } },
     });
-    const isAdmin = membership?.role === 'admin' || userPermissions.includes('communication:channel:edit');
+    const isAdmin = membership?.role === 'admin' || userPermissions.includes('communication:edit');
     if (!isAdmin) {
       return { success: false, message: 'Only channel admins can edit channel settings' };
     }
@@ -800,7 +800,7 @@ export class CommunicationService {
     const membership = await db.groupMember.findUnique({
       where: { groupId_userId: { groupId, userId: actorId } },
     });
-    const isAdmin = membership?.role === 'admin' || userPermissions.includes('communication:channel:delete');
+    const isAdmin = membership?.role === 'admin' || userPermissions.includes('communication:delete');
     if (!isAdmin) {
       return { success: false, message: 'Only channel admins can delete this channel' };
     }
