@@ -107,6 +107,7 @@ enum PermissionAction {
   DELETE
   APPROVE
   EXPORT
+  IMPORT
   MANAGE
 }
 
@@ -119,6 +120,55 @@ enum FieldMode {
   ALL
   INCLUDE
   EXCLUDE
+}
+
+/// Canonical module catalog — DB-level validation for Permission /
+/// PositionPermission / FieldPermission.module, replacing a free-text
+/// String that previously let typo'd module names (e.g. "employees" vs
+/// "employee") silently lock every non-Super-Admin role out of a route.
+/// Mirrors RBAC_MODULE_IDS in packages/shared-types/src/rbacSeed.ts —
+/// keep the two in sync. @map preserves the original hyphenated string
+/// value on the wire/DB so no existing "module:action" permission string
+/// changes.
+enum RbacModule {
+  asset
+  employee
+  payroll
+  leave
+  expense
+  attendance
+  performance
+  document
+  compliance
+  job
+  dashboard
+  team
+  org_chart        @map("org-chart")
+  onboarding
+  offboarding
+  biometric
+  overtime
+  schedules
+  leave_encashment @map("leave-encashment")
+  benefits
+  wellness
+  succession
+  workforce
+  team_pulse       @map("team-pulse")
+  recognition
+  disciplinary
+  interviews
+  projects
+  communication
+  announcements
+  analytics
+  notifications
+  audit_logs       @map("audit-logs")
+  settings
+  /// New — closes the workspaces.ts gap where workspace creation was
+  /// gated by a raw isSuperAdmin check with no permission module to
+  /// route through.
+  workspace
 }
 
 enum ApprovalStatus {
@@ -677,8 +727,7 @@ model Role {
 model Permission {
   id        String           @id @default(cuid())
   roleId    String
-  /// Feature module key, e.g. "employee", "payroll", "asset".
-  module    String
+  module    RbacModule
   action    PermissionAction
   scope     PermissionScope  @default(WORKSPACE)
   effect    PermissionEffect @default(ALLOW)
@@ -758,7 +807,7 @@ model Position {
 model PositionPermission {
   id         String           @id @default(cuid())
   positionId String
-  module     String
+  module     RbacModule
   action     PermissionAction
   scope      PermissionScope  @default(WORKSPACE)
   effect     PermissionEffect @default(ALLOW)
@@ -781,7 +830,7 @@ model FieldPermission {
   roleId     String?
   positionId String?
   userId     String?
-  module     String
+  module     RbacModule
   action     PermissionAction @default(VIEW)
   scope      PermissionScope  @default(WORKSPACE)
   fieldMode  FieldMode        @default(ALL)

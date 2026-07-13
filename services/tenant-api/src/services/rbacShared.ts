@@ -1,4 +1,4 @@
-import type { FieldMode as PrismaFieldMode, PermissionAction, PermissionScope } from '@prisma/tenant-client';
+import type { FieldMode as PrismaFieldMode, PermissionAction, PermissionScope, RbacModule } from '@prisma/tenant-client';
 import { RBAC_ACTIONS, RBAC_MODULE_IDS, type RbacAction } from '@orbitahr/shared-types';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -107,7 +107,9 @@ export function validatePermissionInput(p: PermissionInput): void {
 
 export function toPermissionCreateData(p: PermissionInput) {
   return {
-    module: p.module,
+    // Safe to cast: every caller runs validatePermissionInput() (which
+    // checks p.module against RBAC_MODULE_IDS) before this is called.
+    module: p.module as RbacModule,
     action: toDbAction(p.action),
     scope: toDbScope(p.scope),
     fieldMode: toDbFieldMode(p.fields.mode),

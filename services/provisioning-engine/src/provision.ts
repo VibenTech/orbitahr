@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { Client as PgClient } from 'pg';
 import { PrismaClient } from '@prisma/master-client';
-import { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
+import { PrismaClient as TenantPrismaClient, type RbacModule } from '@prisma/tenant-client';
 import { buildSystemRoles, SUPER_ADMIN_ROLE_NAME } from '@orbitahr/shared-types';
 import bcrypt from 'bcryptjs';
 
@@ -313,7 +313,9 @@ async function seedTenant(
     await prisma.permission.createMany({
       data: roleDef.permissions.map((p) => ({
         roleId: role.id,
-        module: p.module,
+        // Safe: RBAC_MODULE_IDS (source of roleDef.permissions) matches the
+        // RbacModule enum values 1:1.
+        module: p.module as RbacModule,
         action: p.action,
         scope: p.scope,
       })),

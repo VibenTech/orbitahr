@@ -1,4 +1,4 @@
-import type { PermissionAction, PrismaClient } from '@prisma/tenant-client';
+import type { PermissionAction, PrismaClient, RbacModule } from '@prisma/tenant-client';
 
 /** App-level row-visibility scope, ranked narrowest → widest. */
 export type PermissionScope = 'own' | 'team' | 'department' | 'all';
@@ -34,7 +34,7 @@ export async function resolveWidestScope(
   const now = new Date();
   const rows = await db.permission.findMany({
     where: {
-      module,
+      module: module as RbacModule,
       action: action.toUpperCase() as PermissionAction,
       effect: 'ALLOW',
       role: {

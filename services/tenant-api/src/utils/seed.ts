@@ -5,7 +5,7 @@
 // Usage:  cd services/tenant-api && bun run db:seed
 // Target: DATABASE_URL (falls back to TENANT_DEV_DATABASE_URL for local dev)
 
-import { PrismaClient, type PermissionAction, type PermissionScope } from '@prisma/tenant-client';
+import { PrismaClient, type PermissionAction, type PermissionScope, type RbacModule } from '@prisma/tenant-client';
 import {
   buildSystemRoles,
   SUPER_ADMIN_ROLE_NAME,
@@ -65,11 +65,11 @@ async function upsertRole(roleDef: SeedRole): Promise<string> {
   for (const p of roleDef.permissions) {
     const action = toAction(p.action);
     await prisma.permission.upsert({
-      where: { roleId_module_action: { roleId: role.id, module: p.module, action } },
+      where: { roleId_module_action: { roleId: role.id, module: p.module as RbacModule, action } },
       update: { scope: toScope(p.scope, roleDef.name) },
       create: {
         roleId: role.id,
-        module: p.module,
+        module: p.module as RbacModule,
         action,
         scope: toScope(p.scope, roleDef.name),
       },
@@ -80,7 +80,7 @@ async function upsertRole(roleDef: SeedRole): Promise<string> {
     where: {
       roleId: role.id,
       NOT: {
-        OR: roleDef.permissions.map((p) => ({ module: p.module, action: toAction(p.action) })),
+        OR: roleDef.permissions.map((p) => ({ module: p.module as RbacModule, action: toAction(p.action) })),
       },
     },
   });
