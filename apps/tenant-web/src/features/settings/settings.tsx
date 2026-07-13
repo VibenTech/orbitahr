@@ -627,7 +627,9 @@ function TeamSection({ onOpenRolesPermissions }: { onOpenRolesPermissions: () =>
         <Select
           value={r.positionId ?? "none"}
           onValueChange={(v) => {
-            updateEmployee(r.id, { positionId: v === "none" ? null : v }).catch(() => undefined);
+            updateEmployee(r.id, { positionId: v === "none" ? null : v }).catch((err) =>
+              toast.error(err.message || "Failed to update position")
+            );
           }}
         >
           <SelectTrigger className="h-8 w-[170px] text-[13px]"><SelectValue placeholder="No position" /></SelectTrigger>

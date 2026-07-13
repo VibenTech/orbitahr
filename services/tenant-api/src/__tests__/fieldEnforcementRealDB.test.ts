@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
 import { PrismaClient } from '@prisma/tenant-client';
 import employeeController from '../controllers/employeeController';
+import payrollController from '../controllers/payrollController';
+import * as disciplinaryController from '../controllers/disciplinaryController';
+import benefitController from '../controllers/benefitController';
 import type { Request, Response } from 'express';
 
 describe('E2E Field Enforcement Integration Test', () => {
@@ -11,6 +14,9 @@ describe('E2E Field Enforcement Integration Test', () => {
   let roleId: string;
   let assignmentId: string;
   let departmentId: string;
+  let payrollRunId: string;
+  let disciplinaryCaseId: string;
+  let benefitPlanId: string;
 
   beforeAll(async () => {
     db = new PrismaClient({
@@ -104,10 +110,63 @@ describe('E2E Field Enforcement Integration Test', () => {
       }
     });
     employeeId = emp.id;
+
+    // Create a payroll run
+    const run = await db.payrollRun.create({
+      data: {
+        workspaceId,
+        period: '2026-07',
+        type: 'MONTHLY',
+        status: 'DRAFT',
+        runDate: new Date(),
+        employeeCount: 1,
+        grossTotal: 100000,
+        netTotal: 80000,
+        deductionsTotal: 20000,
+      }
+    });
+    payrollRunId = run.id;
+
+    // Create a disciplinary case
+    const disc = await db.disciplinaryCase.create({
+      data: {
+        workspaceId,
+        caseId: 'DISC-2026-001-' + Date.now(),
+        employeeId,
+        type: 'WRITTEN_WARNING',
+        severity: 'MEDIUM',
+        status: 'ACTIVE',
+        reportedDate: new Date(),
+      }
+    });
+    disciplinaryCaseId = disc.id;
+
+    // Create a benefit plan
+    const plan = await db.benefitPlan.create({
+      data: {
+        workspaceId,
+        name: 'Platinum Health Care-' + Date.now(),
+        type: 'MEDICAL',
+        provider: 'Aetna',
+        tier: 'platinum',
+        premium: 50000,
+        coverage: 1000000,
+      }
+    });
+    benefitPlanId = plan.id;
   });
 
   afterAll(async () => {
     // Delete in reverse order of foreign keys
+    if (disciplinaryCaseId) {
+      await db.disciplinaryCase.delete({ where: { id: disciplinaryCaseId } }).catch(() => null);
+    }
+    if (benefitPlanId) {
+      await db.benefitPlan.delete({ where: { id: benefitPlanId } }).catch(() => null);
+    }
+    if (payrollRunId) {
+      await db.payrollRun.delete({ where: { id: payrollRunId } }).catch(() => null);
+    }
     if (employeeId) {
       await db.employee.delete({ where: { id: employeeId } }).catch(() => null);
     }
@@ -115,7 +174,6 @@ describe('E2E Field Enforcement Integration Test', () => {
       await db.roleAssignment.delete({ where: { id: assignmentId } }).catch(() => null);
     }
     if (roleId) {
-      // Permission rows are automatically cascade deleted when role is deleted
       await db.role.delete({ where: { id: roleId } }).catch(() => null);
     }
     if (userId) {
@@ -130,6 +188,7 @@ describe('E2E Field Enforcement Integration Test', () => {
     await db.$disconnect();
   });
 
+  // ─── Employee Module Tests ───
   it('restricts the Employee module list/detail responses to only include name, email, and always-visible fields', async () => {
     const req = {
       db,
@@ -160,28 +219,22 @@ describe('E2E Field Enforcement Integration Test', () => {
       }
     } as unknown as Response;
 
-    // Call list
     await employeeController.list(req, res);
 
     expect(resJsonData).not.toBeNull();
     expect(resJsonData.success).toBe(true);
     expect(resJsonData.data).toBeArray();
     
-    // Find Alice in the response
     const alice = resJsonData.data.find((e: any) => e.id === employeeId);
     expect(alice).toBeDefined();
-    
-    // Check that permitted fields are present
     expect(alice.firstName).toBe('Alice');
     expect(alice.lastName).toBe('Smith');
     expect(alice.email).toBe('alice@example.com');
-    
-    // Check that restricted fields (like salary, address) are NOT present
     expect(alice.salary).toBeUndefined();
     expect(alice.address).toBeUndefined();
   });
 
-  it('blocks attempts to edit fields not permitted in write rule (returns 403)', async () => {
+  it('blocks attempts to edit Employee fields not permitted in write rule (returns 403)', async () => {
     const req = {
       db,
       params: { id: employeeId },
@@ -199,7 +252,7 @@ describe('E2E Field Enforcement Integration Test', () => {
         ]
       },
       body: {
-        salary: 12000000 // editing salary which is disallowed
+        salary: 12000000
       }
     } as unknown as Request;
 
@@ -216,11 +269,270 @@ describe('E2E Field Enforcement Integration Test', () => {
       }
     } as unknown as Response;
 
-    // Call update
     await employeeController.update(req, res);
 
     expect(statusCalledWith).toBe(403);
     expect(resJsonData.success).toBe(false);
     expect(resJsonData.message).toContain('Not permitted to edit: salary');
+  });
+
+  // ─── Payroll Module Tests ───
+  it('restricts Payroll module list/detail responses to only include period, status, and always-visible fields', async () => {
+    const req = {
+      db,
+      user: {
+        userId,
+        workspaceId,
+        isSuperAdmin: false,
+        detailedPermissions: [
+          {
+            module: 'payroll',
+            action: 'view',
+            scope: 'all',
+            fields: { mode: 'include', list: ['period', 'status'] } // restricted net_pay and base_salary
+          }
+        ]
+      },
+      query: {}
+    } as unknown as Request;
+
+    let resJsonData: any = null;
+    const res = {
+      json: (body: any) => {
+        resJsonData = body;
+        return res;
+      },
+      status: (code: number) => {
+        return res;
+      }
+    } as unknown as Response;
+
+    await payrollController.list(req, res);
+
+    expect(resJsonData).not.toBeNull();
+    expect(resJsonData.success).toBe(true);
+    expect(resJsonData.data).toBeArray();
+
+    const payrollRun = resJsonData.data.find((p: any) => p.id === payrollRunId);
+    expect(payrollRun).toBeDefined();
+    expect(payrollRun.period).toBe('2026-07');
+    expect(payrollRun.status.toLowerCase()).toBe('draft');
+    expect(payrollRun.netTotal).toBeUndefined();
+    expect(payrollRun.grossTotal).toBeUndefined();
+  });
+
+  it('blocks attempts to edit Payroll fields not permitted in write rule (returns 403)', async () => {
+    const req = {
+      db,
+      params: { id: payrollRunId },
+      user: {
+        userId,
+        workspaceId,
+        isSuperAdmin: false,
+        detailedPermissions: [
+          {
+            module: 'payroll',
+            action: 'edit',
+            scope: 'all',
+            fields: { mode: 'include', list: ['period', 'status'] } // net_pay and base_salary restricted from editing
+          }
+        ]
+      },
+      body: {
+        netTotal: 90000 // editing restricted field
+      }
+    } as unknown as Request;
+
+    let statusCalledWith: number = 200;
+    let resJsonData: any = null;
+    const res = {
+      json: (body: any) => {
+        resJsonData = body;
+        return res;
+      },
+      status: (code: number) => {
+        statusCalledWith = code;
+        return res;
+      }
+    } as unknown as Response;
+
+    await payrollController.update(req, res);
+
+    expect(statusCalledWith).toBe(403);
+    expect(resJsonData.success).toBe(false);
+    expect(resJsonData.message).toContain('Not permitted to edit: netTotal');
+  });
+
+  // ─── Disciplinary Module Tests ───
+  it('restricts Disciplinary module list/detail responses to only include case_id, status, and always-visible fields', async () => {
+    const req = {
+      db,
+      user: {
+        userId,
+        workspaceId,
+        isSuperAdmin: false,
+        detailedPermissions: [
+          {
+            module: 'disciplinary',
+            action: 'view',
+            scope: 'all',
+            fields: { mode: 'include', list: ['case_id', 'status'] } // restricted type and severity
+          }
+        ]
+      },
+      query: {}
+    } as unknown as Request;
+
+    let resJsonData: any = null;
+    const res = {
+      json: (body: any) => {
+        resJsonData = body;
+        return res;
+      },
+      status: (code: number) => {
+        return res;
+      }
+    } as unknown as Response;
+
+    await disciplinaryController.listActions(req, res);
+
+    expect(resJsonData).not.toBeNull();
+    expect(resJsonData).toBeArray();
+
+    const caseItem = resJsonData.find((c: any) => c.id === disciplinaryCaseId);
+    expect(caseItem).toBeDefined();
+    expect(caseItem.caseId).toBeDefined();
+    expect(caseItem.status).toBe('ACTIVE');
+    expect(caseItem.type).toBeUndefined();
+    expect(caseItem.severity).toBeUndefined();
+  });
+
+  it('blocks attempts to edit Disciplinary fields not permitted in write rule (returns 403)', async () => {
+    const req = {
+      db,
+      params: { id: disciplinaryCaseId },
+      user: {
+        userId,
+        workspaceId,
+        isSuperAdmin: false,
+        detailedPermissions: [
+          {
+            module: 'disciplinary',
+            action: 'edit',
+            scope: 'all',
+            fields: { mode: 'include', list: ['case_id', 'status'] } // severity is restricted from editing
+          }
+        ]
+      },
+      body: {
+        severity: 'HIGH'
+      }
+    } as unknown as Request;
+
+    let statusCalledWith: number = 200;
+    let resJsonData: any = null;
+    const res = {
+      json: (body: any) => {
+        resJsonData = body;
+        return res;
+      },
+      status: (code: number) => {
+        statusCalledWith = code;
+        return res;
+      }
+    } as unknown as Response;
+
+    await disciplinaryController.updateAction(req, res);
+
+    expect(statusCalledWith).toBe(403);
+    expect(resJsonData.success).toBe(false);
+    expect(resJsonData.message).toContain('Not permitted to edit: severity');
+  });
+
+  // ─── Benefits Module Tests ───
+  it('restricts Benefits module list/detail responses to only include plan_name, provider, and always-visible fields', async () => {
+    const req = {
+      db,
+      user: {
+        userId,
+        workspaceId,
+        isSuperAdmin: false,
+        detailedPermissions: [
+          {
+            module: 'benefits',
+            action: 'view',
+            scope: 'all',
+            fields: { mode: 'include', list: ['plan_name', 'provider'] } // restricted premium and coverage
+          }
+        ]
+      },
+      query: {}
+    } as unknown as Request;
+
+    let resJsonData: any = null;
+    const res = {
+      json: (body: any) => {
+        resJsonData = body;
+        return res;
+      },
+      status: (code: number) => {
+        return res;
+      }
+    } as unknown as Response;
+
+    await benefitController.listPlans(req, res);
+
+    expect(resJsonData).not.toBeNull();
+    expect(resJsonData.success).toBe(true);
+    expect(resJsonData.data).toBeArray();
+
+    const planItem = resJsonData.data.find((p: any) => p.id === benefitPlanId);
+    expect(planItem).toBeDefined();
+    expect(planItem.name).toBeDefined();
+    expect(planItem.provider).toBe('Aetna');
+    expect(planItem.premium).toBeUndefined();
+    expect(planItem.coverage).toBeUndefined();
+  });
+
+  it('blocks attempts to edit Benefits fields not permitted in write rule (returns 403)', async () => {
+    const req = {
+      db,
+      params: { id: benefitPlanId },
+      user: {
+        userId,
+        workspaceId,
+        isSuperAdmin: false,
+        detailedPermissions: [
+          {
+            module: 'benefits',
+            action: 'edit',
+            scope: 'all',
+            fields: { mode: 'include', list: ['plan_name', 'provider'] } // premium is restricted from editing
+          }
+        ]
+      },
+      body: {
+        premium: 60000
+      }
+    } as unknown as Request;
+
+    let statusCalledWith: number = 200;
+    let resJsonData: any = null;
+    const res = {
+      json: (body: any) => {
+        resJsonData = body;
+        return res;
+      },
+      status: (code: number) => {
+        statusCalledWith = code;
+        return res;
+      }
+    } as unknown as Response;
+
+    await benefitController.updatePlan(req, res);
+
+    expect(statusCalledWith).toBe(403);
+    expect(resJsonData.success).toBe(false);
+    expect(resJsonData.message).toContain('Not permitted to edit: premium');
   });
 });

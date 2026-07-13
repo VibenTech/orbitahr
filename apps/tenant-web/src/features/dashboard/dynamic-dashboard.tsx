@@ -10,6 +10,7 @@ import { defaultPanelsForRole } from "@/lib/orbita/panel-config";
 import { dashboardApi } from "@/lib/api/dashboard";
 import { DashboardDataProvider } from "@/features/dashboard/dashboard-data";
 import { useUser } from "@/lib/stores/auth-store";
+import { useCan } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
 import { LayoutDashboard, SlidersHorizontal } from "lucide-react";
 
@@ -33,9 +34,7 @@ export function DynamicDashboard() {
     return ids.includes("greeting") ? ids : ["greeting", ...ids];
   }, [savedPanels, user?.role]);
 
-  const canConfigure = Boolean(
-    user?.isSuperAdmin || user?.permissions?.includes("settings:edit"),
-  );
+  const canConfigure = useCan("settings", "edit");
 
   return (
     <ModuleScaffold>

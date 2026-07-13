@@ -3,6 +3,28 @@ import { getDb } from '../utils/getDb';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { disciplinaryService } from '../services/disciplinaryService';
 import { errorResponse } from '../utils/response';
+import { disallowedWriteFields, expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+
+const DISCIPLINARY_READ_FIELD_MAP: Record<string, readonly string[]> = {
+  case_id: ['caseId'],
+  employee: ['employeeId', 'employee'],
+  type: ['type', 'description', 'notes', 'resolution'],
+  severity: ['severity'],
+  status: ['status'],
+  investigator: ['investigatorId', 'investigator'],
+};
+
+const DISCIPLINARY_WRITE_FIELD_MAP: Record<string, readonly string[]> = {
+  case_id: ['caseId'],
+  employee: ['employeeId'],
+  type: ['type', 'description', 'notes', 'resolution'],
+  severity: ['severity'],
+  status: ['status'],
+  investigator: ['investigatorId', 'investigator'],
+};
+
+const DISCIPLINARY_READ_ALWAYS_KEEP = ['id', 'workspaceId', 'createdAt', 'updatedAt', 'employee', 'issuedBy', 'issuedByEmployeeId'];
+const DISCIPLINARY_WRITE_ALWAYS_ALLOW = ['id', 'workspaceId', 'issuedByEmployeeId', 'userId', 'actionDate'];
 
 export const createAction = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -13,11 +35,18 @@ export const createAction = async (req: Request, res: Response): Promise<void> =
       res.status(400).json(errorResponse('userId, type, description, and actionDate are required'));
       return;
     }
+    const createRule = expandFieldRule(getFieldRule(req, 'disciplinary', 'create'), DISCIPLINARY_WRITE_FIELD_MAP);
+    const violations = disallowedWriteFields(req.body ?? {}, createRule, DISCIPLINARY_WRITE_ALWAYS_ALLOW);
+    if (violations.length > 0) {
+      res.status(403).json(errorResponse(`Not permitted to edit: ${violations.join(', ')}`));
+      return;
+    }
     const result = await disciplinaryService.create(
       { userId, type, description, actionDate, status, issuedById, notes },
       db,
     );
-    res.status(201).json(result);
+    const rule = expandFieldRule(getFieldRule(req, 'disciplinary', 'view'), DISCIPLINARY_READ_FIELD_MAP);
+    res.status(201).json(filterFields(result.data, rule, DISCIPLINARY_READ_ALWAYS_KEEP));
   } catch (err: unknown) {
     res.status(500).json(errorResponse(publicServerErrorMessage(err, 'Failed to create disciplinary action')));
   }
@@ -32,7 +61,8 @@ export const listActions = async (req: Request, res: Response): Promise<void> =>
       type?: string;
     };
     const result = await disciplinaryService.listAll({ userId, status, type }, db);
-    res.json(result);
+    const rule = expandFieldRule(getFieldRule(req, 'disciplinary', 'view'), DISCIPLINARY_READ_FIELD_MAP);
+    res.json(filterFields(result.data, rule, DISCIPLINARY_READ_ALWAYS_KEEP));
   } catch (err: unknown) {
     res.status(500).json(errorResponse(publicServerErrorMessage(err, 'Failed to list disciplinary actions')));
   }
@@ -46,7 +76,8 @@ export const getAction = async (req: Request, res: Response): Promise<void> => {
       res.status(404).json(errorResponse('Disciplinary action not found'));
       return;
     }
-    res.json(result);
+    const rule = expandFieldRule(getFieldRule(req, 'disciplinary', 'view'), DISCIPLINARY_READ_FIELD_MAP);
+    res.json(filterFields(result.data, rule, DISCIPLINARY_READ_ALWAYS_KEEP));
   } catch (err: unknown) {
     res.status(500).json(errorResponse(publicServerErrorMessage(err, 'Failed to fetch disciplinary action')));
   }
@@ -55,9 +86,16 @@ export const getAction = async (req: Request, res: Response): Promise<void> => {
 export const updateAction = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
+    const editRule = expandFieldRule(getFieldRule(req, 'disciplinary', 'edit'), DISCIPLINARY_WRITE_FIELD_MAP);
+    const violations = disallowedWriteFields(req.body ?? {}, editRule, DISCIPLINARY_WRITE_ALWAYS_ALLOW);
+    if (violations.length > 0) {
+      res.status(403).json(errorResponse(`Not permitted to edit: ${violations.join(', ')}`));
+      return;
+    }
     const { status, notes, resolvedAt } = req.body;
     const result = await disciplinaryService.update(req.params.id as string, { status, notes, resolvedAt }, db);
-    res.json(result);
+    const rule = expandFieldRule(getFieldRule(req, 'disciplinary', 'view'), DISCIPLINARY_READ_FIELD_MAP);
+    res.json(filterFields(result.data, rule, DISCIPLINARY_READ_ALWAYS_KEEP));
   } catch (err: unknown) {
     res.status(500).json(errorResponse(publicServerErrorMessage(err, 'Failed to update disciplinary action')));
   }
