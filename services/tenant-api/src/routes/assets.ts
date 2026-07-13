@@ -6,6 +6,9 @@ import { validateRequest } from '../middleware/validation';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
+import { resolveWidestScope, type PermissionScope } from '../utils/permissionScope';
+import { getFieldRule, expandFieldRule, filterFields, disallowedWriteFields, canSeeField } from '../utils/fieldAccess';
+import { loadFieldMap } from '../utils/fieldPolicyLoader';
 
 const router = Router();
 router.use(authenticateToken);
@@ -61,6 +64,76 @@ const assetInclude = {
   assignedTo: { select: employeeSelect },
 };
 
+/* ────────────────────────────────────────────────────────────────────
+   Row-scope + field-policy enforcement (Phase 7 parity for the live
+   route). Mirrors the pattern used by attendanceController.ts /
+   employeeController.ts (own/team/all row scope via resolveWidestScope)
+   and the field-level enforcement primitives in utils/fieldAccess.ts,
+   keyed off the shared registry in utils/fieldPolicyMaps.ts so the wire
+   keys stay in one place instead of duplicated per controller.
+──────────────────────────────────────────────────────────────────── */
+
+interface AssetViewer {
+  employeeId: string | null;
+  departmentId: string | null;
+  scope: PermissionScope;
+}
+
+async function viewerFor(req: Request, action: string): Promise<AssetViewer> {
+  const user = req.user!;
+  if (user.isSuperAdmin) return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: 'all' };
+  const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'asset', action, getDb(req));
+  return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: scope ?? 'own' };
+}
+
+/** Prisma `where` fragment narrowing an Asset (or a relation to one) query
+ *  to what `viewer`'s scope may see. 'own' = assigned to them; 'team' /
+ *  'department' = assigned to them or someone under their management. */
+function scopeWhere(viewer: AssetViewer): Record<string, any> {
+  if (viewer.scope === 'own') return { assignedToEmployeeId: viewer.employeeId ?? '__none__' };
+  if (viewer.scope === 'team') {
+    return { assignedTo: { OR: [{ id: viewer.employeeId ?? '__none__' }, { managerId: viewer.employeeId ?? '__none__' }] } };
+  }
+  if (viewer.scope === 'department') {
+    return { assignedTo: { OR: [{ id: viewer.employeeId ?? '__none__' }, { departmentId: viewer.departmentId ?? '__none__' }] } };
+  }
+  return {};
+}
+
+/** Write guard for assign/unassign/update/delete: own/team/department-scope
+ *  holders may only touch assets whose holder (`targetEmployeeId`) falls
+ *  within their scope. An unassigned asset (`targetEmployeeId` null) has no
+ *  owner to match against, so it requires 'all' scope. */
+async function assertWriteScope(
+  req: Request,
+  action: string,
+  targetEmployeeId: string | null | undefined,
+): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
+  const user = req.user!;
+  if (user.isSuperAdmin) return { ok: true };
+  const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'asset', action, getDb(req));
+  if (!scope) return { ok: false, status: 403, message: 'Insufficient permissions' };
+  if (scope === 'all') return { ok: true };
+  if (targetEmployeeId && targetEmployeeId === user.employeeId) return { ok: true };
+  if (targetEmployeeId && (scope === 'team' || scope === 'department')) {
+    const target = await getDb(req).employee.findFirst({ where: { id: targetEmployeeId, workspaceId: user.workspaceId! }, select: { managerId: true, departmentId: true } });
+    if (scope === 'team' && target?.managerId === user.employeeId) return { ok: true };
+    if (scope === 'department' && target?.departmentId && target.departmentId === user.departmentId) return { ok: true };
+  }
+  return { ok: false, status: 403, message: 'Access denied: asset out of scope' };
+}
+
+/** Structural/relational keys the field picker doesn't govern — always kept
+ *  on reads so restricting a catalog field can't break the table's chrome or
+ *  the assign/status flows. */
+const ASSET_READ_ALWAYS_KEEP = [
+  'id', 'tag', 'assetTag', 'status', 'categoryId', 'categoryName',
+  'assignedToId', 'assignedTo', 'assignedEmployee',
+  'expectedReturnDate', 'purchaseDate', 'notes',
+  'createdAt', 'updatedAt', 'deletedAt',
+];
+const ASSET_WRITE_ALWAYS_ALLOW = ['status', 'notes', 'purchaseDate'];
+
 /** Find or create an AssetCategory by lowercase code. */
 async function ensureCategory(db: any, code: string): Promise<string> {
   const normalized = (code || 'other').toLowerCase();
@@ -98,12 +171,15 @@ router.get(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
+      const viewer = await viewerFor(req, 'view');
       const { status, category } = req.query as Record<string, string | undefined>;
-      const where: any = { deletedAt: null };
+      const where: any = { deletedAt: null, ...scopeWhere(viewer) };
       if (status) where.status = status.toUpperCase();
       if (category) where.category = { code: category.toLowerCase() };
       const rows = await (db as any).asset.findMany({ where, orderBy: { tag: 'asc' }, include: assetInclude });
-      res.json(successResponse(rows.map(transformAsset), 'Assets'));
+      const readMap = await loadFieldMap('asset', 'read', db);
+      const rule = expandFieldRule(getFieldRule(req, 'asset', 'view'), readMap);
+      res.json(successResponse(filterFields(rows.map(transformAsset), rule, ASSET_READ_ALWAYS_KEEP), 'Assets'));
     } catch (err) {
       logApiError(req, 'assets.GET_list', err);
       res.status(500).json(errorResponse('Internal server error'));
@@ -118,21 +194,24 @@ router.get(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
+      const viewer = await viewerFor(req, 'view');
+      const where = { deletedAt: null, ...scopeWhere(viewer) };
       const [total, byStatus, valueAgg] = await Promise.all([
-        (db as any).asset.count({ where: { deletedAt: null } }),
-        (db as any).asset.groupBy({ by: ['status'], where: { deletedAt: null }, _count: { id: true } }),
-        (db as any).asset.aggregate({ where: { deletedAt: null }, _sum: { value: true, purchaseCost: true } }),
+        (db as any).asset.count({ where }),
+        (db as any).asset.groupBy({ by: ['status'], where, _count: { id: true } }),
+        (db as any).asset.aggregate({ where, _sum: { value: true, purchaseCost: true } }),
       ]);
       const map: Record<string, number> = {};
       for (const r of byStatus as any[]) map[r.status] = r._count.id;
+      const rule = getFieldRule(req, 'asset', 'view');
       res.json(successResponse({
         total,
         available: map['AVAILABLE'] ?? 0,
         assigned: map['ASSIGNED'] ?? 0,
         inRepair: map['IN_REPAIR'] ?? 0,
         retired: map['RETIRED'] ?? 0,
-        totalValue: (valueAgg._sum?.value ?? 0),
-        totalPurchaseCost: (valueAgg._sum?.purchaseCost ?? 0),
+        ...(canSeeField(rule, 'value') ? { totalValue: valueAgg._sum?.value ?? 0 } : {}),
+        ...(canSeeField(rule, 'purchase_cost') ? { totalPurchaseCost: valueAgg._sum?.purchaseCost ?? 0 } : {}),
       }, 'Asset stats'));
     } catch (err) {
       logApiError(req, 'assets.GET_stats', err);
@@ -168,8 +247,9 @@ router.get(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
+      const viewer = await viewerFor(req, 'view');
       const rows = await (db as any).asset.findMany({
-        where: { deletedAt: null, status: 'ASSIGNED', assignedToEmployeeId: { not: null } },
+        where: { deletedAt: null, status: 'ASSIGNED', assignedToEmployeeId: { not: null }, ...scopeWhere(viewer) },
         orderBy: { assignedAt: 'desc' },
         include: assetInclude,
       });
@@ -225,8 +305,10 @@ router.get(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
+      const viewer = await viewerFor(req, 'view');
+      const assetScope = scopeWhere(viewer);
       const rows = await (db as any).assetMaintenance.findMany({
-        where: { deletedAt: null },
+        where: { deletedAt: null, ...(Object.keys(assetScope).length ? { asset: assetScope } : {}) },
         orderBy: { scheduledDate: 'asc' },
         include: { asset: { select: { name: true, tag: true } } },
       });

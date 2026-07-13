@@ -49,10 +49,16 @@ export type RbacAction = (typeof RBAC_ACTIONS)[number];
 
 export type RbacScope = 'own' | 'team' | 'all';
 
+export type RbacFieldMode = 'all' | 'include' | 'exclude';
+
 export interface SeedPermission {
   module: string;
   action: RbacAction;
   scope: RbacScope;
+  /** Defaults to 'all' (no field restriction) when omitted. */
+  fieldMode?: RbacFieldMode;
+  /** Catalog field ids (MODULES[module].fields[].id in rbac.ts), meaningful when fieldMode != 'all'. */
+  fieldList?: string[];
 }
 
 export interface SeedRole {
@@ -84,6 +90,11 @@ const SELF_SERVICE_MODULES = ['leave', 'attendance', 'expense', 'document', 'ove
 // benefit enrollment) — enrollment/requests go through their own endpoints,
 // not a generic "create" grant.
 const READ_ONLY_MODULES = ['employee', 'dashboard', 'announcements', 'notifications', 'payroll', 'benefits'] as const;
+
+// Asset catalog fields marked `sensitive: true` in rbac.ts (value, purchase
+// cost, vendor, depreciation) — hidden by default from the plain Employee
+// role so an employee sees their assigned equipment without its price.
+const ASSET_SENSITIVE_FIELDS = ['value', 'purchase_cost', 'vendor', 'depreciation'];
 
 /** Default system roles seeded into every tenant. */
 export function buildSystemRoles(): SeedRole[] {
@@ -118,6 +129,9 @@ export function buildSystemRoles(): SeedRole[] {
         ),
         ...perms(['recognition'], ['view', 'create'], 'all'),
         ...perms(READ_ONLY_MODULES, ['view'], 'own'),
+        // Team-scope asset visibility (equipment assigned to the manager or
+        // their direct reports) — full field detail, no default restriction.
+        { module: 'asset', action: 'view', scope: 'team' },
       ],
     },
     {
@@ -129,6 +143,9 @@ export function buildSystemRoles(): SeedRole[] {
       permissions: [
         ...perms(SELF_SERVICE_MODULES, ['view', 'create'], 'own'),
         ...perms(READ_ONLY_MODULES, ['view'], 'own'),
+        // Own-scope asset visibility (equipment currently assigned to them),
+        // with price/vendor/depreciation hidden by default.
+        { module: 'asset', action: 'view', scope: 'own', fieldMode: 'exclude', fieldList: ASSET_SENSITIVE_FIELDS },
       ],
     },
   ];

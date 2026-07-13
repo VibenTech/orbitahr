@@ -48,6 +48,12 @@ function toScope(scope: string, roleName: string): PermissionScope {
   return roleName === SUPER_ADMIN_ROLE_NAME ? 'ALL' : 'WORKSPACE';
 }
 
+function toFieldMode(mode: SeedRole['permissions'][number]['fieldMode']): 'ALL' | 'INCLUDE' | 'EXCLUDE' {
+  if (mode === 'include') return 'INCLUDE';
+  if (mode === 'exclude') return 'EXCLUDE';
+  return 'ALL';
+}
+
 async function upsertRole(roleDef: SeedRole): Promise<string> {
   // System roles are ORGANIZATION-kind (workspaceId null → org-wide).
   let role = await prisma.role.findFirst({
@@ -69,14 +75,18 @@ async function upsertRole(roleDef: SeedRole): Promise<string> {
   for (const p of roleDef.permissions) {
     const action = toAction(p.action);
     const module = toModule(p.module);
+    const fieldMode = toFieldMode(p.fieldMode);
+    const fieldList = p.fieldList ?? [];
     await prisma.permission.upsert({
       where: { roleId_module_action: { roleId: role.id, module, action } },
-      update: { scope: toScope(p.scope, roleDef.name) },
+      update: { scope: toScope(p.scope, roleDef.name), fieldMode, fieldList },
       create: {
         roleId: role.id,
         module,
         action,
         scope: toScope(p.scope, roleDef.name),
+        fieldMode,
+        fieldList,
       },
     });
   }

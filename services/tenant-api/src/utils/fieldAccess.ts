@@ -62,6 +62,15 @@ export function filterFields<T extends object>(
   return filterFieldsOne(data, rule, alwaysKeep);
 }
 
+/** Whether a single catalog field id is visible under a resolved rule —
+ *  for callers that need to gate one scalar (e.g. an aggregate stat) rather
+ *  than filter a whole response object. */
+export function canSeeField(rule: FieldRule, fieldId: string): boolean {
+  if (rule.mode === 'all') return true;
+  if (rule.mode === 'include') return rule.list.includes(fieldId);
+  return !rule.list.includes(fieldId);
+}
+
 /** Expands a rule's catalog field ids (the ids the Role Builder UI's field
  *  picker uses, e.g. "start_date") into the concrete response/body keys a
  *  given module's controller actually reads/writes (e.g. "startDate",
