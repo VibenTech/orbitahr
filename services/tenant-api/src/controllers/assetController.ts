@@ -3,7 +3,54 @@ import * as assetService from '../services/assetService';
 import { auditService } from '../services/auditService';
 import { getDb } from '../utils/getDb';
 import { publicHttpErrorMessage, publicServerErrorMessage } from '../utils/publicError';
+import { errorResponse } from '../utils/response';
 import { hasPermission } from '../utils/hasPermission';
+import { disallowedWriteFields, expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+
+/* ────────────────────────────────────────────────────────────────────
+   Field-level enforcement for the asset module (Phase 7). Catalog ids
+   (MODULES["asset"].fields in tenant-web's rbac.ts) map to the response
+   DTO keys on the read side and the accepted request-body keys on the
+   write side. The asset service spells some columns two ways (the raw
+   Prisma column vs. the DTO alias) so each id maps to both spellings —
+   filterFields keeps whichever is present.
+──────────────────────────────────────────────────────────────────── */
+const ASSET_READ_FIELD_MAP: Record<string, readonly string[]> = {
+  name: ['name'],
+  serial_no: ['serial', 'serialNumber'],
+  assigned_date: ['assignedAt'],
+  condition: ['condition'],
+  value: ['value', 'currentValue'],
+  purchase_cost: ['purchaseCost', 'purchasePrice'],
+  vendor: ['vendor'],
+  depreciation: ['depreciation'],
+  location: ['location'],
+  category: ['category', 'categoryId'],
+};
+
+const ASSET_WRITE_FIELD_MAP: Record<string, readonly string[]> = {
+  name: ['name'],
+  serial_no: ['serialNumber', 'serial'],
+  assigned_date: ['assignedAt'],
+  condition: ['condition'],
+  value: ['currentValue', 'value'],
+  purchase_cost: ['purchasePrice', 'purchaseCost'],
+  vendor: ['vendor'],
+  depreciation: ['depreciation'],
+  location: ['location'],
+  category: ['category', 'categoryId'],
+};
+
+/** Structural/relational keys and non-catalog descriptive fields the field
+ *  picker doesn't govern — always visible/writable so restricting a catalog
+ *  field can't break the asset table's chrome or the assign/status flows. */
+const ASSET_READ_ALWAYS_KEEP = [
+  'id', 'workspaceId', 'tag', 'assetTag', 'status', 'officeId', 'description', 'notes',
+  'assignedToId', 'assignedToEmployeeId', 'assignedByEmployeeId', 'assignedTo', 'assignedBy',
+  'office', 'history', 'maintenance', 'purchaseDate', 'expectedReturnDate',
+  'createdAt', 'updatedAt', 'deletedAt',
+];
+const ASSET_WRITE_ALWAYS_ALLOW = ['status', 'description', 'notes', 'purchaseDate'];
 
 export const listAssets = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -23,7 +70,8 @@ export const listAssets = async (req: Request, res: Response): Promise<void> => 
     }
 
     const result = await assetService.listAssets(filters, db);
-    res.json({ success: true, ...result });
+    const rule = expandFieldRule(getFieldRule(req, 'asset', 'view'), ASSET_READ_FIELD_MAP);
+    res.json({ success: true, data: filterFields(result.data, rule, ASSET_READ_ALWAYS_KEEP), pagination: result.pagination });
   } catch (err) {
     res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Internal server error') });
   }
@@ -40,7 +88,8 @@ export const getAsset = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    res.json({ success: true, data: asset });
+    const rule = expandFieldRule(getFieldRule(req, 'asset', 'view'), ASSET_READ_FIELD_MAP);
+    res.json({ success: true, data: filterFields(asset, rule, ASSET_READ_ALWAYS_KEEP) });
   } catch (err) {
     const status = err instanceof Error && err.message === 'Asset not found' ? 404 : 500;
     res.status(status).json({
@@ -53,8 +102,15 @@ export const getAsset = async (req: Request, res: Response): Promise<void> => {
 export const createAsset = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
+    const createRule = expandFieldRule(getFieldRule(req, 'asset', 'create'), ASSET_WRITE_FIELD_MAP);
+    const violations = disallowedWriteFields(req.body ?? {}, createRule, ASSET_WRITE_ALWAYS_ALLOW);
+    if (violations.length > 0) {
+      res.status(403).json(errorResponse(`Not permitted to edit: ${violations.join(', ')}`));
+      return;
+    }
     const asset = await assetService.createAsset(req.body, req.user!.userId, db);
-    res.status(201).json({ success: true, data: asset, message: 'Asset created successfully' });
+    const rule = expandFieldRule(getFieldRule(req, 'asset', 'view'), ASSET_READ_FIELD_MAP);
+    res.status(201).json({ success: true, data: filterFields(asset, rule, ASSET_READ_ALWAYS_KEEP), message: 'Asset created successfully' });
   } catch (err) {
     res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Internal server error') });
   }
@@ -63,8 +119,15 @@ export const createAsset = async (req: Request, res: Response): Promise<void> =>
 export const updateAsset = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
+    const editRule = expandFieldRule(getFieldRule(req, 'asset', 'edit'), ASSET_WRITE_FIELD_MAP);
+    const violations = disallowedWriteFields(req.body ?? {}, editRule, ASSET_WRITE_ALWAYS_ALLOW);
+    if (violations.length > 0) {
+      res.status(403).json(errorResponse(`Not permitted to edit: ${violations.join(', ')}`));
+      return;
+    }
     const asset = await assetService.updateAsset(req.params['id'] as string, req.body, req.user!.userId, db);
-    res.json({ success: true, data: asset, message: 'Asset updated successfully' });
+    const rule = expandFieldRule(getFieldRule(req, 'asset', 'view'), ASSET_READ_FIELD_MAP);
+    res.json({ success: true, data: filterFields(asset, rule, ASSET_READ_ALWAYS_KEEP), message: 'Asset updated successfully' });
   } catch (err) {
     const status = err instanceof Error && err.message === 'Asset not found' ? 404 : 500;
     res.status(status).json({

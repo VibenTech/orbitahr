@@ -7,9 +7,24 @@ import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { NotificationService } from '../services/notificationService';
+import { disallowedWriteFields, expandFieldRule, getFieldRule } from '../utils/fieldAccess';
 
 const router = Router();
 const notificationService = new NotificationService();
+
+/* Field-level WRITE enforcement for the live disciplinary surface (Phase 7).
+   The catalog groups the narrative fields (description/notes/resolution) under
+   the "type" id, matching the read-side mapping. Structural date fields the
+   form always submits are always allowed. */
+const DISCIPLINARY_WRITE_FIELD_MAP: Record<string, readonly string[]> = {
+  case_id: ['caseId'],
+  employee: ['employeeId'],
+  type: ['type', 'description', 'notes', 'resolution'],
+  severity: ['severity'],
+  status: ['status'],
+  investigator: ['investigatorId', 'investigator'],
+};
+const DISCIPLINARY_WRITE_ALWAYS_ALLOW = ['reportedDate', 'actionDate'];
 
 const VALID_TYPES = ['VERBAL_WARNING', 'WRITTEN_WARNING', 'FINAL_WARNING', 'SUSPENSION', 'PIP', 'TERMINATION'];
 const VALID_SEVERITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
@@ -235,6 +250,14 @@ router.post(
     try {
       const db = getDb(req);
       const workspaceId = req.user!.workspaceId!;
+
+      const createRule = expandFieldRule(getFieldRule(req, 'disciplinary', 'create'), DISCIPLINARY_WRITE_FIELD_MAP);
+      const createViolations = disallowedWriteFields(req.body ?? {}, createRule, DISCIPLINARY_WRITE_ALWAYS_ALLOW);
+      if (createViolations.length > 0) {
+        res.status(403).json(errorResponse(`Not permitted to edit: ${createViolations.join(', ')}`));
+        return;
+      }
+
       const {
         employeeId,
         type,
@@ -318,6 +341,13 @@ router.put(
       });
       if (!existing) {
         res.status(404).json(errorResponse('Case not found'));
+        return;
+      }
+
+      const editRule = expandFieldRule(getFieldRule(req, 'disciplinary', 'edit'), DISCIPLINARY_WRITE_FIELD_MAP);
+      const editViolations = disallowedWriteFields(req.body ?? {}, editRule, DISCIPLINARY_WRITE_ALWAYS_ALLOW);
+      if (editViolations.length > 0) {
+        res.status(403).json(errorResponse(`Not permitted to edit: ${editViolations.join(', ')}`));
         return;
       }
 

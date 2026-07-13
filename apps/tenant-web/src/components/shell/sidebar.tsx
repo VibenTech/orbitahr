@@ -13,6 +13,7 @@ import {
 } from "@/lib/stores/auth-store";
 import { NAV_GROUPS, ALL_NAV_ITEMS, NAV_ITEM_MAP } from "@/config/nav-config";
 import { usePermissions } from "@/hooks/use-permission";
+import { getModuleForNavItem } from "@/lib/orbita/nav-access";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -96,22 +97,13 @@ export function Sidebar() {
     return pathname.startsWith(href);
   };
 
-  const getModuleForNavItem = React.useCallback((id: string) => {
-    if (id === "assets") return "asset";
-    if (id === "employees") return "employee";
-    if (id === "expenses") return "expense";
-    if (id === "documents") return "document";
-    if (id === "jobs") return "job";
-    return id;
-  }, []);
-
   const checks = React.useMemo(
     () =>
       ALL_NAV_ITEMS.map((item) => ({
         module: getModuleForNavItem(item.id),
         action: "view" as const,
       })),
-    [getModuleForNavItem],
+    [],
   );
   const permissionsMap = usePermissions(checks);
 
@@ -131,7 +123,7 @@ export function Sidebar() {
       ...group,
       items: group.items.filter((item) => permissionsMap[`${getModuleForNavItem(item.id)}:view`]?.allowed),
     })).filter((group) => group.items.length > 0);
-  }, [permissionsMap, getModuleForNavItem]);
+  }, [permissionsMap]);
 
   const content = (
     <div className="flex h-full flex-col">
