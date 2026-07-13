@@ -44,7 +44,7 @@ export const RBAC_MODULE_IDS = [
 
 export type RbacModuleId = (typeof RBAC_MODULE_IDS)[number];
 
-export const RBAC_ACTIONS = ['view', 'create', 'edit', 'delete', 'approve', 'export'] as const;
+export const RBAC_ACTIONS = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import'] as const;
 export type RbacAction = (typeof RBAC_ACTIONS)[number];
 
 export type RbacScope = 'own' | 'team' | 'all';

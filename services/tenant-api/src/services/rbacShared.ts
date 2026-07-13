@@ -33,6 +33,7 @@ const ACTION_TO_DB: Record<RbacAction, PermissionAction> = {
   delete: 'DELETE',
   approve: 'APPROVE',
   export: 'EXPORT',
+  import: 'IMPORT',
 };
 
 const ACTION_FROM_DB: Record<string, RbacAction> = {
@@ -42,6 +43,7 @@ const ACTION_FROM_DB: Record<string, RbacAction> = {
   DELETE: 'delete',
   APPROVE: 'approve',
   EXPORT: 'export',
+  IMPORT: 'import',
   // MANAGE exists in the Prisma enum but isn't exposed by the RBAC admin UI yet.
   MANAGE: 'edit',
 };

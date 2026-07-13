@@ -53,6 +53,21 @@ export interface TenantContext {
   trialEndsAt: Date | null;
 }
 
+/** Row-visibility scope as exposed to the UI/permission-input layer. */
+export type RbacScope = 'own' | 'team' | 'all';
+/** Field-level visibility mode for a single module:action grant. */
+export type RbacFieldMode = 'all' | 'include' | 'exclude';
+
+/** One resolved module/action/scope/field grant — role + position merged,
+ *  DENY-aware. Feeds server-side field filtering and the frontend's
+ *  field-level visibility resolution (resolvePermissions() in rbac.ts). */
+export interface DetailedPermission {
+  module: string;
+  action: string;
+  scope: RbacScope;
+  fields: { mode: RbacFieldMode; list: string[] };
+}
+
 // Authenticated tenant user attached to req.user (loaded fresh from the tenant
 // DB by tenant-api's authenticateToken middleware — not decoded blindly from JWT)
 export interface JwtPayload {
@@ -67,6 +82,9 @@ export interface JwtPayload {
   /** Active workspace context — every tenant request is scoped to one workspace. */
   workspaceId?: string;
   permissions: string[];
+  /** Full module/action/scope/field rows — used by fieldAccess.ts to filter
+   *  responses and reject writes to non-editable fields server-side. */
+  detailedPermissions?: DetailedPermission[];
   tenantSlug: string;
   isSuperAdmin?: boolean;
 }

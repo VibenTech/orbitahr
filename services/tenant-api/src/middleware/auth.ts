@@ -5,6 +5,7 @@ import type { JWTPayload } from '../types';
 import { canonicalRole } from '../services/authService';
 import { resolveEffectivePermissions } from '../utils/effectivePermissions';
 import { getDb } from '../utils/getDb';
+import { auditService } from '../services/auditService';
 
 // Extend Express Request to carry permissions
 declare global {
@@ -115,6 +116,7 @@ export const authenticateToken = async (
       departmentId: employee?.departmentId ?? null,
       workspaceId: decoded.workspaceId,
       permissions: resolved.permissions,
+      detailedPermissions: resolved.detailedPermissions,
       tenantSlug: decoded.tenantSlug,
       isSuperAdmin: resolved.isSuperAdmin,
     };
@@ -130,6 +132,23 @@ export const authenticateToken = async (
   }
 };
 
+/** Fire-and-forget audit entry for a permission denial. Module is taken from
+ *  the first `module:action` string so the log is filterable by resource. */
+function logDenial(req: Request, permissions: string[]): void {
+  const resource = permissions[0]?.split(':')[0] ?? 'unknown';
+  auditService
+    .log(
+      getDb(req),
+      auditService.fromReq(req),
+      'PermissionDenied',
+      resource,
+      undefined,
+      `Denied [${permissions.join(', ')}] on ${req.method} ${req.originalUrl}`,
+      'WARNING',
+    )
+    .catch(() => null);
+}
+
 /** Require a single `${module}:${action}` permission. Super admins bypass. */
 export const requirePermission = (permission: string) =>
   (req: Request, res: Response, next: NextFunction): void => {
@@ -142,6 +161,7 @@ export const requirePermission = (permission: string) =>
       return;
     }
     if (!req.userPermissions?.includes(permission)) {
+      logDenial(req, [permission]);
       res.status(403).json({ success: false, message: 'Insufficient permissions' });
       return;
     }
@@ -161,6 +181,7 @@ export const requireAnyPermission = (permissions: string[]) =>
     }
     const hasAny = permissions.some((p) => req.userPermissions?.includes(p));
     if (!hasAny) {
+      logDenial(req, permissions);
       res.status(403).json({ success: false, message: 'Insufficient permissions' });
       return;
     }

@@ -1,9 +1,10 @@
-import type { PrismaClient } from '@prisma/tenant-client';
+import type { LogSeverity, PrismaClient } from '@prisma/tenant-client';
 import type { Request } from 'express';
 
 export type AuditAction =
   | 'Login' | 'Logout' | 'PasswordChange' | 'AdminPasswordReset'
-  | 'Create' | 'Update' | 'Delete' | 'Archive' | 'Restore' | 'Export';
+  | 'Create' | 'Update' | 'Delete' | 'Archive' | 'Restore' | 'Export'
+  | 'PermissionDenied';
 
 export interface AuditContext {
   actorId?: string;
@@ -26,6 +27,7 @@ async function log(
   resource: string,
   resourceId?: string,
   summary?: string,
+  severity: LogSeverity = 'INFO',
 ): Promise<void> {
   try {
     await db.auditLog.create({
@@ -39,6 +41,7 @@ async function log(
         ipAddress: ctx.ipAddress ?? null,
         userAgent: ctx.userAgent ?? null,
         summary: summary ?? `${action} ${resource}`,
+        severity,
       },
     });
   } catch (err) {
