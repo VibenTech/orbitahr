@@ -272,6 +272,7 @@ function PermissionEditor({
   const isRole = target.type === "role";
   const entity = target.entity;
 
+  const { roles } = useRoles();
   const createRole = useCreateRole();
   const updateRole = useUpdateRole();
   const { create: createPosition, update: updatePosition } = usePositions();
@@ -281,6 +282,7 @@ function PermissionEditor({
   const [name, setName] = React.useState(entity?.name ?? "");
   const [description, setDescription] = React.useState(entity?.description ?? "");
   const [color, setColor] = React.useState(isRole ? ((entity as RoleRow | null)?.color ?? "from-blue-500 to-indigo-600") : "");
+  const [parentRoleId, setParentRoleId] = React.useState<string | null>(isRole ? ((entity as RoleRow | null)?.parentRoleId ?? null) : null);
   const [fieldModal, setFieldModal] = React.useState<{ module: string; action: ActionId } | null>(null);
 
   const [perms, setPerms] = React.useState<Permission[]>(
@@ -335,7 +337,7 @@ function PermissionEditor({
     }
     try {
       if (isRole) {
-        const data: RoleWriteInput = { name, description, color, permissions: perms };
+        const data: RoleWriteInput = { name, description, color, parentRoleId, permissions: perms };
         if (isNew) {
           await createRole.mutateAsync(data);
         } else if (entity) {
@@ -386,18 +388,42 @@ function PermissionEditor({
               />
             </div>
             {isRole && (
-              <div className="flex flex-col gap-1.5 sm:col-span-2">
-                <label className="text-[13px] font-medium">Color</label>
-                <div className="flex flex-wrap gap-2">
-                  {["from-blue-500 to-indigo-600", "from-emerald-500 to-teal-600", "from-amber-500 to-orange-600", "from-violet-500 to-purple-600", "from-rose-500 to-red-600", "from-cyan-500 to-blue-600"].map((c) => (
-                    <button
-                      key={c}
-                      onClick={() => setColor(c)}
-                      className={cn("h-8 w-8 rounded-lg bg-gradient-to-br", c, color === c && "ring-2 ring-offset-2 ring-ring")}
-                    />
-                  ))}
+              <>
+                <div className="flex flex-col gap-1.5 sm:col-span-2">
+                  <label className="text-[13px] font-medium">Color</label>
+                  <div className="flex flex-wrap gap-2">
+                    {["from-blue-500 to-indigo-600", "from-emerald-500 to-teal-600", "from-amber-500 to-orange-600", "from-violet-500 to-purple-600", "from-rose-500 to-red-600", "from-cyan-500 to-blue-600"].map((c) => (
+                      <button
+                        key={c}
+                        onClick={() => setColor(c)}
+                        className={cn("h-8 w-8 rounded-lg bg-gradient-to-br", c, color === c && "ring-2 ring-offset-2 ring-ring")}
+                      />
+                    ))}
+                  </div>
                 </div>
-              </div>
+                {(!entity || !(entity as RoleRow).isSystem) && (
+                  <div className="flex flex-col gap-1.5 sm:col-span-2">
+                    <label className="text-[13px] font-medium">Inherit Permissions From (Parent Role)</label>
+                    <select
+                      value={parentRoleId ?? "none"}
+                      onChange={(e) => setParentRoleId(e.target.value === "none" ? null : e.target.value)}
+                      className="h-9 rounded-lg border border-input bg-card px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                    >
+                      <option value="none">None — No inheritance</option>
+                      {roles
+                        .filter((r) => r.id !== entity?.id) // Prevent self-inheritance
+                        .map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.name} {r.isSystem ? "(System)" : ""}
+                          </option>
+                        ))}
+                    </select>
+                    <p className="text-[11px] text-muted-foreground">
+                      Inherits all permission rules from the parent role. You can still add additional grants or overrides.
+                    </p>
+                  </div>
+                )}
+              </>
             )}
           </div>
 

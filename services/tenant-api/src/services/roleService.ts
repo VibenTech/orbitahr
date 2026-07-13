@@ -31,6 +31,7 @@ export interface RoleRow {
   isSystem: boolean;
   assignedCount: number;
   permissions: PermissionInput[];
+  parentRoleId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -44,6 +45,7 @@ function toRoleRow(r: RoleWithRelations): RoleRow {
     isSystem: r.isSystem,
     assignedCount: r._count.assignments,
     permissions: r.permissions.map(fromPermissionRow),
+    parentRoleId: r.parentRoleId,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
   };
@@ -54,6 +56,7 @@ export interface RolePatch {
   description?: string | null;
   color?: string;
   permissions?: PermissionInput[];
+  parentRoleId?: string | null;
 }
 
 export interface CreateRoleInput {
@@ -61,6 +64,7 @@ export interface CreateRoleInput {
   description?: string | null;
   color?: string;
   permissions: PermissionInput[];
+  parentRoleId?: string | null;
 }
 
 export interface RoleActor {
@@ -99,6 +103,7 @@ export class RoleService {
         description: input.description ?? null,
         color: input.color ?? 'from-blue-500 to-indigo-600',
         permissions: { create: input.permissions.map(toPermissionCreateData) },
+        parentRoleId: input.parentRoleId ?? null,
       },
       include: ROLE_INCLUDE,
     });
@@ -131,6 +136,7 @@ export class RoleService {
           ...(patch.permissions !== undefined && {
             permissions: { create: patch.permissions.map(toPermissionCreateData) },
           }),
+          ...(patch.parentRoleId !== undefined && { parentRoleId: patch.parentRoleId }),
         },
         include: ROLE_INCLUDE,
       });
@@ -187,7 +193,7 @@ export class RoleService {
     return toRoleRow(role);
   }
 
-  async assign(input: { userId: string; roleId: string }, actor: RoleActor, db: PrismaClient): Promise<void> {
+  async assign(input: { userId: string; roleId: string; workspaceId?: string | null }, actor: RoleActor, db: PrismaClient): Promise<void> {
     const role = await db.role.findFirst({ where: { id: input.roleId, deletedAt: null }, select: { id: true, name: true } });
     if (!role) throw new Error('Role not found');
     if (role.name === SUPER_ADMIN_ROLE_NAME && !actor.isSuperAdmin) {
@@ -196,18 +202,20 @@ export class RoleService {
     const user = await db.user.findFirst({ where: { id: input.userId, deletedAt: null }, select: { id: true } });
     if (!user) throw new Error('User not found');
 
+    const workspaceId = input.workspaceId !== undefined ? input.workspaceId : actor.workspaceId;
+
     // Single active role per user — replace any existing assignment, whether
     // it's scoped to this workspace or org-wide (workspaceId null, e.g. from
     // seed data). Matches the same OR the effective-permission resolver uses.
     await db.$transaction([
       db.roleAssignment.deleteMany({
-        where: { userId: input.userId, OR: [{ workspaceId: null }, { workspaceId: actor.workspaceId }] },
+        where: { userId: input.userId, OR: [{ workspaceId: null }, { workspaceId: actor.workspaceId }, ...(workspaceId ? [{ workspaceId }] : [])] },
       }),
       db.roleAssignment.create({
         data: {
           userId: input.userId,
           roleId: input.roleId,
-          workspaceId: actor.workspaceId,
+          workspaceId,
           grantedById: actor.userId,
         },
       }),

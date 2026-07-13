@@ -66,7 +66,13 @@ export class RoleController {
       const body = req.body ?? {};
       const permissions = parsePermissions(body.permissions) ?? [];
       const row = await roleService.create(
-        { name: body.name, description: body.description, color: body.color, permissions },
+        {
+          name: body.name,
+          description: body.description,
+          color: body.color,
+          permissions,
+          parentRoleId: body.parentRoleId !== undefined ? body.parentRoleId : undefined,
+        },
         getDb(req),
       );
       res.status(201).json({ success: true, message: 'Role created', data: row });
@@ -82,7 +88,13 @@ export class RoleController {
       const permissions = parsePermissions(body.permissions);
       const row = await roleService.update(
         req.params.id as string,
-        { name: body.name, description: body.description, color: body.color, permissions },
+        {
+          name: body.name,
+          description: body.description,
+          color: body.color,
+          permissions,
+          parentRoleId: body.parentRoleId !== undefined ? body.parentRoleId : undefined,
+        },
         getDb(req),
       );
       res.json({ success: true, message: 'Role updated', data: row });
@@ -123,8 +135,10 @@ export class RoleController {
         res.status(400).json(errorResponse('userId is required'));
         return;
       }
+      // Accept workspaceId from body (which could be explicitly null for org-wide)
+      const workspaceId = req.body?.workspaceId !== undefined ? req.body.workspaceId : req.user!.workspaceId!;
       await roleService.assign(
-        { userId, roleId: req.params.id as string },
+        { userId, roleId: req.params.id as string, workspaceId },
         { userId: req.user!.userId, workspaceId: req.user!.workspaceId!, isSuperAdmin: !!req.user!.isSuperAdmin },
         getDb(req),
       );

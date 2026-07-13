@@ -26,6 +26,7 @@ export interface TeamMemberRow {
   roleId: string | null;
   roleName: string | null;
   roleColor: string | null;
+  isOrgWide: boolean;
   status: string;
 }
 
@@ -49,11 +50,18 @@ export class TeamService {
         })
       : [];
 
-    const roleByUser = new Map<string, { id: string; name: string; color: string }>();
+    const roleByUser = new Map<string, { id: string; name: string; color: string; isOrgWide: boolean }>();
     for (const a of assignments) {
       const existing = roleByUser.get(a.userId);
       // Workspace-scoped assignment always wins over an org-wide one.
-      if (!existing || a.workspaceId === workspaceId) roleByUser.set(a.userId, a.role);
+      if (!existing || a.workspaceId === workspaceId) {
+        roleByUser.set(a.userId, {
+          id: a.role.id,
+          name: a.role.name,
+          color: a.role.color,
+          isOrgWide: a.workspaceId === null,
+        });
+      }
     }
 
     return employees.map((e) => {
@@ -70,6 +78,7 @@ export class TeamService {
         roleId: role?.id ?? null,
         roleName: role?.name ?? null,
         roleColor: role?.color ?? null,
+        isOrgWide: role?.isOrgWide ?? false,
         status: toStatusToken(e.status),
       };
     });

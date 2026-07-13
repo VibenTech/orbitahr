@@ -6,7 +6,7 @@
 
 export type Scope = "own" | "team" | "all";
 export type FieldMode = "include" | "exclude" | "all";
-export type ActionId = "view" | "create" | "edit" | "delete" | "approve" | "export";
+export type ActionId = "view" | "create" | "edit" | "delete" | "approve" | "export" | "import";
 
 export type FieldRule = {
   mode: FieldMode;
@@ -54,6 +54,7 @@ export const ACTIONS: { id: ActionId; label: string; description: string }[] = [
   { id: "delete", label: "Delete", description: "Remove records" },
   { id: "approve", label: "Approve", description: "Approve requests/workflows" },
   { id: "export", label: "Export", description: "Download data" },
+  { id: "import", label: "Import", description: "Upload/import data" },
 ];
 
 export const ACTION_MAP: Record<ActionId, string> = Object.fromEntries(

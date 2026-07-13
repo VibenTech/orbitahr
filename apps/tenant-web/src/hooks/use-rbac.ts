@@ -72,7 +72,8 @@ export function useDuplicateRole() {
 export function useAssignRole() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ roleId, userId }: { roleId: string; userId: string }) => rbacApi.assignRole(roleId, userId),
+    mutationFn: ({ roleId, userId, workspaceId }: { roleId: string; userId: string; workspaceId?: string | null }) =>
+      rbacApi.assignRole(roleId, userId, workspaceId),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: TEAM_MEMBERS_KEY });
       qc.invalidateQueries({ queryKey: ROLES_KEY });

@@ -45,7 +45,8 @@ ALTER TABLE "PunchEvent" DROP CONSTRAINT "punch_event_employee_ws_fkey";
 ALTER TABLE "SalaryRevision" DROP CONSTRAINT "salary_revision_employee_ws_fkey";
 
 -- DropIndex
-DROP INDEX "employee_workspace_id_uq";
+ALTER TABLE "Employee" DROP CONSTRAINT IF EXISTS "employee_workspace_id_uq" CASCADE;
+DROP INDEX IF EXISTS "employee_workspace_id_uq";
 
 -- DropIndex
 DROP INDEX "Interview_applicationId_idx";

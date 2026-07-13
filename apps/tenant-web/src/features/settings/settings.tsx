@@ -60,6 +60,7 @@ import { CurrencyAdmin } from "@/features/settings/currency-admin";
 import { usePositions, useEmployees } from "@/hooks/use-entities";
 import { useTeamMembers, useRoles, useAssignRole, useUnassignRole } from "@/hooks/use-rbac";
 import type { TeamMemberRow } from "@/lib/api/rbac";
+import { useActiveWorkspaceId } from "@/lib/stores/auth-store";
 
 /* ----------------------------------------------------------------------------
  * Nav config
@@ -600,6 +601,7 @@ function TeamSection({ onOpenRolesPermissions }: { onOpenRolesPermissions: () =>
   const { update: updateEmployee } = useEmployees();
   const assignRole = useAssignRole();
   const unassignRole = useUnassignRole();
+  const activeWorkspaceId = useActiveWorkspaceId();
 
   const columns: Column<TeamMemberRow>[] = [
     {
@@ -639,26 +641,40 @@ function TeamSection({ onOpenRolesPermissions }: { onOpenRolesPermissions: () =>
     {
       key: "role",
       header: "Role",
-      cell: (r) => (
-        <Select
-          value={r.roleId ?? "none"}
-          onValueChange={(v) => {
-            if (!r.userId) return;
-            if (v === "none") {
-              if (r.roleId) unassignRole.mutate({ userId: r.userId, roleId: r.roleId });
-            } else {
-              assignRole.mutate({ roleId: v, userId: r.userId });
-            }
-          }}
-          disabled={!r.userId}
-        >
-          <SelectTrigger className="h-8 w-[170px] text-[13px]"><SelectValue placeholder="No role" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">No role</SelectItem>
-            {roles.map((role) => <SelectItem key={role.id} value={role.id}>{role.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      ),
+      cell: (r) => {
+        const val = r.roleId ? `${r.roleId}:${r.isOrgWide ? "org" : "workspace"}` : "none";
+        return (
+          <Select
+            value={val}
+            onValueChange={(v) => {
+              if (!r.userId) return;
+              if (v === "none") {
+                if (r.roleId) unassignRole.mutate({ userId: r.userId, roleId: r.roleId });
+              } else {
+                const [roleId, scope] = v.split(":");
+                assignRole.mutate({
+                  roleId,
+                  userId: r.userId,
+                  workspaceId: scope === "org" ? null : activeWorkspaceId,
+                });
+              }
+            }}
+            disabled={!r.userId}
+          >
+            <SelectTrigger className="h-8 w-[190px] text-[13px]"><SelectValue placeholder="No role" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">No role</SelectItem>
+              {roles.map((role) => (
+                <SelectGroup key={role.id}>
+                  <SelectLabel className="text-[10px] font-semibold text-muted-foreground uppercase">{role.name}</SelectLabel>
+                  <SelectItem value={`${role.id}:workspace`} className="pl-4">Assign (Workspace only)</SelectItem>
+                  <SelectItem value={`${role.id}:org`} className="pl-4">Assign (Org-wide)</SelectItem>
+                </SelectGroup>
+              ))}
+            </SelectContent>
+          </Select>
+        );
+      },
     },
     {
       key: "status",
