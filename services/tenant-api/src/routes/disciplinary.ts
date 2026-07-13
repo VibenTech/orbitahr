@@ -99,37 +99,39 @@ async function generateCaseId(db: any, workspaceId: string): Promise<string> {
 
 router.use(authenticateToken);
 
+export async function listActions(req: Request, res: Response): Promise<void> {
+  try {
+    const db = getDb(req);
+    const { status, type, employeeId } = req.query as Record<string, string | undefined>;
+
+    const where: any = { deletedAt: null };
+    if (status) where.status = status;
+    if (type) where.type = type;
+    if (employeeId) where.employeeId = employeeId;
+
+    const rows = await (db as any).disciplinaryCase.findMany({
+      where,
+      orderBy: { reportedDate: 'desc' },
+      include: {
+        employee: { select: employeeSelect },
+        issuedBy: { select: employeeSelect },
+      },
+    });
+
+    const { read: readMap } = await loadModulePolicy(getTenantSlug(req), 'disciplinary', db);
+    const rule = expandFieldRule(getFieldRule(req, 'disciplinary', 'view'), readMap);
+    res.json(successResponse(filterFields(rows.map(transformRow), rule, DISCIPLINARY_READ_ALWAYS_KEEP), 'Disciplinary cases'));
+  } catch (err) {
+    logApiError(req, 'disciplinary.GET_list', err);
+    res.status(500).json(errorResponse('Internal server error', undefined, req));
+  }
+}
+
 // GET /api/disciplinary — flat list of all cases (open + history)
 router.get(
   '/',
   requirePermission('disciplinary:view'),
-  async (req: Request, res: Response): Promise<void> => {
-    try {
-      const db = getDb(req);
-      const { status, type, employeeId } = req.query as Record<string, string | undefined>;
-
-      const where: any = { deletedAt: null };
-      if (status) where.status = status;
-      if (type) where.type = type;
-      if (employeeId) where.employeeId = employeeId;
-
-      const rows = await (db as any).disciplinaryCase.findMany({
-        where,
-        orderBy: { reportedDate: 'desc' },
-        include: {
-          employee: { select: employeeSelect },
-          issuedBy: { select: employeeSelect },
-        },
-      });
-
-      const { read: readMap } = await loadModulePolicy(getTenantSlug(req), 'disciplinary', db);
-      const rule = expandFieldRule(getFieldRule(req, 'disciplinary', 'view'), readMap);
-      res.json(successResponse(filterFields(rows.map(transformRow), rule, DISCIPLINARY_READ_ALWAYS_KEEP), 'Disciplinary cases'));
-    } catch (err) {
-      logApiError(req, 'disciplinary.GET_list', err);
-      res.status(500).json(errorResponse('Internal server error', undefined, req));
-    }
-  },
+  listActions,
 );
 
 // GET /api/disciplinary/stats — aggregate stats for dashboard
@@ -331,6 +333,56 @@ router.post(
   },
 );
 
+export async function updateAction(req: Request, res: Response): Promise<void> {
+  try {
+    const db = getDb(req);
+    const id = String(req.params['id']);
+    const existing = await (db as any).disciplinaryCase.findFirst({
+      where: { id, deletedAt: null },
+    });
+    if (!existing) {
+      res.status(404).json(errorResponse('Case not found'));
+      return;
+    }
+
+    const { write: writeMap } = await loadModulePolicy(getTenantSlug(req), 'disciplinary', db);
+    const editRule = expandFieldRule(getFieldRule(req, 'disciplinary', 'edit'), writeMap);
+    const editViolations = disallowedWriteFields(req.body ?? {}, editRule, DISCIPLINARY_WRITE_ALWAYS_ALLOW);
+    if (editViolations.length > 0) {
+      res.status(403).json(errorResponse(`Not permitted to edit: ${editViolations.join(', ')}`));
+      return;
+    }
+
+    const { status, type, severity, notes, resolution, actionDate } = req.body;
+    const updateData: any = {};
+    if (status !== undefined) {
+      updateData.status = status;
+      if (status === 'RESOLVED' && !existing.resolvedAt) {
+        updateData.resolvedAt = new Date();
+      }
+    }
+    if (type !== undefined) updateData.type = type;
+    if (severity !== undefined) updateData.severity = severity;
+    if (notes !== undefined) updateData.notes = notes;
+    if (resolution !== undefined) updateData.resolution = resolution;
+    if (actionDate !== undefined) updateData.actionDate = new Date(actionDate);
+
+    const row = await (db as any).disciplinaryCase.update({
+      where: { id },
+      data: updateData,
+      include: {
+        employee: { select: employeeSelect },
+        issuedBy: { select: employeeSelect },
+      },
+    });
+
+    res.json(successResponse(transformRow(row), 'Case updated'));
+  } catch (err) {
+    logApiError(req, 'disciplinary.PUT_update', err);
+    res.status(500).json(errorResponse('Internal server error', undefined, req));
+  }
+}
+
 // PUT /api/disciplinary/:id — update case (status, notes, resolution)
 router.put(
   '/:id',
@@ -342,55 +394,7 @@ router.put(
   body('notes').optional().trim(),
   body('resolution').optional().trim(),
   validateRequest,
-  async (req: Request, res: Response): Promise<void> => {
-    try {
-      const db = getDb(req);
-      const id = String(req.params['id']);
-      const existing = await (db as any).disciplinaryCase.findFirst({
-        where: { id, deletedAt: null },
-      });
-      if (!existing) {
-        res.status(404).json(errorResponse('Case not found'));
-        return;
-      }
-
-      const { write: writeMap } = await loadModulePolicy(getTenantSlug(req), 'disciplinary', db);
-      const editRule = expandFieldRule(getFieldRule(req, 'disciplinary', 'edit'), writeMap);
-      const editViolations = disallowedWriteFields(req.body ?? {}, editRule, DISCIPLINARY_WRITE_ALWAYS_ALLOW);
-      if (editViolations.length > 0) {
-        res.status(403).json(errorResponse(`Not permitted to edit: ${editViolations.join(', ')}`));
-        return;
-      }
-
-      const { status, type, severity, notes, resolution, actionDate } = req.body;
-      const updateData: any = {};
-      if (status !== undefined) {
-        updateData.status = status;
-        if (status === 'RESOLVED' && !existing.resolvedAt) {
-          updateData.resolvedAt = new Date();
-        }
-      }
-      if (type !== undefined) updateData.type = type;
-      if (severity !== undefined) updateData.severity = severity;
-      if (notes !== undefined) updateData.notes = notes;
-      if (resolution !== undefined) updateData.resolution = resolution;
-      if (actionDate !== undefined) updateData.actionDate = new Date(actionDate);
-
-      const row = await (db as any).disciplinaryCase.update({
-        where: { id },
-        data: updateData,
-        include: {
-          employee: { select: employeeSelect },
-          issuedBy: { select: employeeSelect },
-        },
-      });
-
-      res.json(successResponse(transformRow(row), 'Case updated'));
-    } catch (err) {
-      logApiError(req, 'disciplinary.PUT_update', err);
-      res.status(500).json(errorResponse('Internal server error', undefined, req));
-    }
-  },
+  updateAction,
 );
 
 // DELETE /api/disciplinary/:id — soft delete

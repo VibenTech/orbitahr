@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
 import { PrismaClient } from '@prisma/tenant-client';
 import employeeController from '../controllers/employeeController';
 import payrollController from '../controllers/payrollController';
-import * as disciplinaryController from '../controllers/disciplinaryController';
+import * as disciplinaryController from '../routes/disciplinary';
 import benefitController from '../controllers/benefitController';
 import { FIELD_POLICY_REGISTRY } from '../utils/fieldPolicyMaps';
 import { expandFieldRule, filterFields, disallowedWriteFields, type FieldRule } from '../utils/fieldAccess';
@@ -586,9 +586,10 @@ describe('E2E Field Enforcement Integration Test', () => {
     await disciplinaryController.listActions(req, res);
 
     expect(resJsonData).not.toBeNull();
-    expect(resJsonData).toBeArray();
+    const list = resJsonData.data ?? resJsonData;
+    expect(list).toBeArray();
 
-    const caseItem = resJsonData.find((c: any) => c.id === disciplinaryCaseId);
+    const caseItem = list.find((c: any) => c.id === disciplinaryCaseId);
     expect(caseItem).toBeDefined();
     expect(caseItem.caseId).toBeDefined();
     expect(caseItem.status).toBe('ACTIVE');
@@ -632,9 +633,10 @@ describe('E2E Field Enforcement Integration Test', () => {
     await disciplinaryController.listActions(req, res);
 
     expect(resJsonData).not.toBeNull();
-    expect(resJsonData).toBeArray();
+    const list = resJsonData.data ?? resJsonData;
+    expect(list).toBeArray();
 
-    const caseItem = resJsonData.find((c: any) => c.id === disciplinaryCaseId);
+    const caseItem = list.find((c: any) => c.id === disciplinaryCaseId);
     expect(caseItem).toBeDefined();
     expect(caseItem.caseId).toBeDefined();
     expect(caseItem.status).toBe('ACTIVE');

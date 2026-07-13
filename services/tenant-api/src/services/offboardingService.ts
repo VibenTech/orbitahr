@@ -28,20 +28,6 @@ const DEFAULT_TASKS = [
   { title: 'Return confidential documents', category: 'LEGAL' },
 ];
 
-const DEFAULT_EXIT_INTERVIEWS = [
-  { id: 'ei1', name: 'Brian Lee', role: 'Account Executive', date: '2025-04-01', sentiment: 'positive', score: 4.2, summary: 'Loved the team culture, left for higher comp elsewhere.' },
-  { id: 'ei2', name: 'Carla Mendes', role: 'Recruiter', date: '2025-03-27', sentiment: 'neutral', score: 3.4, summary: 'Wanted more growth opportunities, workload felt heavy.' },
-  { id: 'ei3', name: 'Greg Thompson', role: 'Solutions Engineer', date: '2025-03-21', sentiment: 'positive', score: 4.5, summary: 'Relocated for family reasons. Would recommend as employer.' },
-  { id: 'ei4', name: 'Hannah Klein', role: 'QA Engineer', date: '2025-03-14', sentiment: 'negative', score: 2.8, summary: 'Felt underpaid vs market. Suggested clearer career ladders.' },
-  { id: 'ei5', name: 'Ivan Petrov', role: 'DevOps Engineer', date: '2025-03-09', sentiment: 'neutral', score: 3.1, summary: 'On-call rotation was unsustainable. Product direction unclear.' },
-];
-
-const DEFAULT_RETENTION_RISK = [
-  { id: 'r1', name: 'Diego Torres', role: 'Sr Frontend Engineer', risk: 72, tone: 'destructive', reason: 'Comp gap detected' },
-  { id: 'r2', name: 'Aisha Khan', role: 'Account Executive', risk: 58, tone: 'warning', reason: 'Long leave, low pulse' },
-  { id: 'r3', name: 'Tom Walsh', role: 'Solutions Engineer', risk: 41, tone: 'warning', reason: 'Engagement down 12%' },
-  { id: 'r4', name: 'Lila Park', role: 'Product Designer', risk: 24, tone: 'success', reason: 'Stable trajectory' },
-];
 
 const OFFBOARDING_LIST_DEFAULT_TAKE = 150;
 const OFFBOARDING_LIST_MAX_TAKE = 500;
@@ -241,7 +227,7 @@ export class OffboardingService {
     });
 
     if (dbRows.length === 0) {
-      return { success: true, message: 'Exit interviews', data: DEFAULT_EXIT_INTERVIEWS };
+      return { success: true, message: 'Exit interviews', data: [] };
     }
 
     const mapped = dbRows.map((e) => ({
@@ -258,6 +244,6 @@ export class OffboardingService {
   }
 
   async getRetentionRisk(prisma: PrismaClient): Promise<ApiResponse<any[]>> {
-    return { success: true, message: 'Retention risk analysis', data: DEFAULT_RETENTION_RISK };
+    return { success: true, message: 'Retention risk analysis', data: [] };
   }
 }

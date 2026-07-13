@@ -130,6 +130,29 @@ router.get(
 );
 
 /**
+ * GET /employees/:employeeId/required-documents - Resolve required document metadata fields for onboarding
+ */
+router.get(
+  '/employees/:employeeId/required-documents',
+  requirePermission(`${MODULE}:view`),
+  param('employeeId').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const result = await countryComplianceService.getRequiredDocumentsForEmployee(
+        String(req.params['employeeId']),
+        db,
+      );
+      res.json(successResponse(result, 'Required documents retrieved'));
+    } catch (err) {
+      logApiError(req, 'compliance.employeeDocs.required', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+/**
  * POST /employees/:employeeId/docs - Upsert employee document details/uploads
  */
 router.post(
@@ -162,7 +185,7 @@ router.patch(
   '/docs/:docId/verify',
   requirePermission(`${MODULE}:approve`),
   param('docId').notEmpty(),
-  body('status').isIn(['VERIFIED', 'REJECTED', 'PENDING']),
+  body('status').isIn(['PENDING', 'UNDER_REVIEW', 'VERIFIED', 'REJECTED']),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {

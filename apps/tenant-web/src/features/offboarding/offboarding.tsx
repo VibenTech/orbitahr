@@ -87,20 +87,7 @@ const daysUntil = (iso: string) => {
  * Static reference data (exit interviews, retention risk)
  * -------------------------------------------------------------------------- */
 
-const EXIT_INTERVIEWS = [
-  { id: "ei1", name: "Brian Lee", role: "Account Executive", date: "2025-04-01", sentiment: "positive", score: 4.2, summary: "Loved the team culture, left for higher comp elsewhere." },
-  { id: "ei2", name: "Carla Mendes", role: "Recruiter", date: "2025-03-27", sentiment: "neutral", score: 3.4, summary: "Wanted more growth opportunities, workload felt heavy." },
-  { id: "ei3", name: "Greg Thompson", role: "Solutions Engineer", date: "2025-03-21", sentiment: "positive", score: 4.5, summary: "Relocated for family reasons. Would recommend as employer." },
-  { id: "ei4", name: "Hannah Klein", role: "QA Engineer", date: "2025-03-14", sentiment: "negative", score: 2.8, summary: "Felt underpaid vs market. Suggested clearer career ladders." },
-  { id: "ei5", name: "Ivan Petrov", role: "DevOps Engineer", date: "2025-03-09", sentiment: "neutral", score: 3.1, summary: "On-call rotation was unsustainable. Product direction unclear." },
-];
 
-const RETENTION_RISK = [
-  { id: "r1", name: "Diego Torres", role: "Sr Frontend Engineer", risk: 72, tone: "destructive", reason: "Comp gap detected" },
-  { id: "r2", name: "Aisha Khan", role: "Account Executive", risk: 58, tone: "warning", reason: "Long leave, low pulse" },
-  { id: "r3", name: "Tom Walsh", role: "Solutions Engineer", risk: 41, tone: "warning", reason: "Engagement down 12%" },
-  { id: "r4", name: "Lila Park", role: "Product Designer", risk: 24, tone: "success", reason: "Stable trajectory" },
-];
 
 /* ----------------------------------------------------------------------------
  * Module
@@ -110,6 +97,7 @@ export function OffboardingModule() {
   // ─── TanStack Query data ────────────────────────────────────
   const { items: processes, isLoading } = useOffboardingProcesses();
   const { items: employees } = useEmployees();
+  const { data: exitInterviews } = useExitInterviewsList();
 
   // Map userId → employee details
   const nameMap = React.useMemo(() => {
@@ -398,7 +386,7 @@ export function OffboardingModule() {
               <TabsTrigger value="in-progress">In Progress <Badge variant="default" size="sm" className="ml-1">{inProgress.length}</Badge></TabsTrigger>
               <TabsTrigger value="scheduled">Scheduled <Badge variant="info" size="sm" className="ml-1">{scheduled.length}</Badge></TabsTrigger>
               <TabsTrigger value="completed">Completed <Badge variant="success" size="sm" className="ml-1">{completed.length}</Badge></TabsTrigger>
-              <TabsTrigger value="interviews">Exit Interviews <Badge variant="secondary" size="sm" className="ml-1">{EXIT_INTERVIEWS.length}</Badge></TabsTrigger>
+              <TabsTrigger value="interviews">Exit Interviews <Badge variant="secondary" size="sm" className="ml-1">{exitInterviews?.length ?? 0}</Badge></TabsTrigger>
             </TabsList>
 
             <TabsContent value="in-progress">
@@ -618,7 +606,7 @@ function ScheduledList({ employees }: { employees: { id: string; name: string; r
 
 function RetentionRiskWidget() {
   const { data: riskData } = useRetentionRisk();
-  const list = riskData && riskData.length > 0 ? riskData : RETENTION_RISK;
+  const list = riskData ?? [];
   return (
     <Card className="border-warning/20 bg-gradient-to-br from-warning/5 via-card to-card">
       <CardHeader className="flex-row items-center gap-2">
@@ -631,37 +619,41 @@ function RetentionRiskWidget() {
         </div>
       </CardHeader>
       <CardContent className="space-y-3 pt-0">
-        {list.map((r: any) => (
-          <div key={r.id} className="rounded-lg border border-border/60 bg-card p-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <Avatar name={r.name} size="xs" />
-                <div className="min-w-0">
-                  <p className="truncate text-[13px] font-medium text-foreground">{r.name}</p>
-                  <p className="truncate text-[11px] text-muted-foreground">{r.role}</p>
+        {list.length === 0 ? (
+          <p className="py-4 text-center text-xs text-muted-foreground">No retention risk alerts recorded.</p>
+        ) : (
+          list.map((r: any) => (
+            <div key={r.id} className="rounded-lg border border-border/60 bg-card p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Avatar name={r.name} size="xs" />
+                  <div className="min-w-0">
+                    <p className="truncate text-[13px] font-medium text-foreground">{r.name}</p>
+                    <p className="truncate text-[11px] text-muted-foreground">{r.role}</p>
+                  </div>
                 </div>
+                <Badge
+                  variant={r.tone === "destructive" ? "destructive" : r.tone === "warning" ? "warning" : "success"}
+                  size="sm"
+                >
+                  {r.risk}%
+                </Badge>
               </div>
-              <Badge
-                variant={r.tone === "destructive" ? "destructive" : r.tone === "warning" ? "warning" : "success"}
-                size="sm"
-              >
-                {r.risk}%
-              </Badge>
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className={cn(
+                    "h-full rounded-full",
+                    r.tone === "destructive" && "bg-destructive",
+                    r.tone === "warning" && "bg-warning",
+                    r.tone === "success" && "bg-success",
+                  )}
+                  style={{ width: `${r.risk}%` }}
+                />
+              </div>
+              <p className="mt-1.5 text-[11px] text-muted-foreground">{r.reason}</p>
             </div>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-              <div
-                className={cn(
-                  "h-full rounded-full",
-                  r.tone === "destructive" && "bg-destructive",
-                  r.tone === "warning" && "bg-warning",
-                  r.tone === "success" && "bg-success",
-                )}
-                style={{ width: `${r.risk}%` }}
-              />
-            </div>
-            <p className="mt-1.5 text-[11px] text-muted-foreground">{r.reason}</p>
-          </div>
-        ))}
+          ))
+        )}
       </CardContent>
     </Card>
   );
@@ -671,7 +663,7 @@ function RetentionRiskWidget() {
 
 function ExitInterviewsList() {
   const { data: interviewData } = useExitInterviewsList();
-  const interviewsList = interviewData && interviewData.length > 0 ? interviewData : EXIT_INTERVIEWS;
+  const interviewsList = interviewData ?? [];
 
   const sentimentMap: Record<string, { tone: "success" | "warning" | "destructive"; label: string }> = {
     positive: { tone: "success", label: "Positive" },

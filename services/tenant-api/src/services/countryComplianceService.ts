@@ -1,4 +1,10 @@
-import { PrismaClient } from '@prisma/tenant-client';
+import { PrismaClient, ComplianceDocStatus } from '@prisma/tenant-client';
+
+export interface RequiredDocumentField {
+  key: 'documentNumber' | 'issueDate' | 'expiryDate' | 'hijriExpiryDate' | 'fileUrl' | 'fileUrlBack';
+  label: string;
+  required: boolean;
+}
 
 export interface DefaultRequirementPreset {
   countryCode: string;
@@ -422,6 +428,70 @@ export const countryComplianceService = {
   },
 
   /**
+   * Onboarding: resolve which documents/metadata fields an employee must submit,
+   * based on their office's country and expat status, alongside anything already on file.
+   */
+  async getRequiredDocumentsForEmployee(employeeId: string, db?: PrismaClient) {
+    if (!db) throw new Error('DB connection required');
+
+    const employee = await db.employee.findFirst({
+      where: { id: employeeId, deletedAt: null },
+      include: { office: true },
+    });
+    if (!employee) throw new Error('Employee not found');
+
+    const docs = await this.generateEmployeeChecklist(employee.workspaceId, employeeId, db);
+    const countryCode = (employee.office?.country || 'UK').toUpperCase();
+
+    const requirements = docs.map((doc: any) => {
+      const requirement = doc.requirement;
+      const needsBackScan = /front\s*&\s*back|front\/back/i.test(doc.name);
+      const needsHijriExpiry = countryCode === 'SA' && doc.category === 'VISA';
+      const requiresExpiry = requirement?.requiresExpiry ?? false;
+
+      const fields: RequiredDocumentField[] = [
+        { key: 'documentNumber', label: 'Document / reference number', required: true },
+        ...(requiresExpiry ? [{ key: 'expiryDate' as const, label: 'Expiry date', required: true }] : []),
+        ...(needsHijriExpiry
+          ? [{ key: 'hijriExpiryDate' as const, label: 'Hijri expiry date', required: false }]
+          : []),
+        { key: 'fileUrl' as const, label: needsBackScan ? 'Front scan' : 'Document scan', required: true },
+        ...(needsBackScan ? [{ key: 'fileUrlBack' as const, label: 'Back scan', required: true }] : []),
+      ];
+
+      return {
+        requirementId: doc.requirementId,
+        name: doc.name,
+        category: doc.category,
+        description: requirement?.description ?? null,
+        isMandatory: requirement?.isMandatory ?? true,
+        requiresExpiry,
+        expiryNoticeDays: requirement?.expiryNoticeDays ?? 60,
+        fields,
+        submittedDocument: {
+          id: doc.id,
+          verificationStatus: doc.verificationStatus,
+          documentNumber: doc.documentNumber,
+          issueDate: doc.issueDate,
+          expiryDate: doc.expiryDate,
+          hijriExpiryDate: doc.hijriExpiryDate,
+          fileUrl: doc.fileUrl,
+          fileUrlBack: doc.fileUrlBack,
+          notes: doc.notes,
+        },
+      };
+    });
+
+    return {
+      employeeId,
+      countryCode,
+      officeId: employee.officeId,
+      isExpat: employee.isExpat,
+      requirements,
+    };
+  },
+
+  /**
    * Upsert an employee compliance document upload/detail.
    */
   async upsertEmployeeDoc(
@@ -435,7 +505,9 @@ export const countryComplianceService = {
       documentNumber?: string;
       issueDate?: string | null;
       expiryDate?: string | null;
+      hijriExpiryDate?: string | null;
       fileUrl?: string;
+      fileUrlBack?: string;
       notes?: string;
     },
     db?: PrismaClient,
@@ -452,9 +524,11 @@ export const countryComplianceService = {
           documentNumber: data.documentNumber,
           issueDate,
           expiryDate,
+          hijriExpiryDate: data.hijriExpiryDate,
           fileUrl: data.fileUrl,
+          fileUrlBack: data.fileUrlBack,
           notes: data.notes,
-          verificationStatus: 'PENDING', // Reset to pending for HR review upon update
+          verificationStatus: ComplianceDocStatus.PENDING, // Reset to pending for HR review upon update
         },
       });
     }
@@ -469,9 +543,11 @@ export const countryComplianceService = {
         documentNumber: data.documentNumber,
         issueDate,
         expiryDate,
+        hijriExpiryDate: data.hijriExpiryDate,
         fileUrl: data.fileUrl,
+        fileUrlBack: data.fileUrlBack,
         notes: data.notes,
-        verificationStatus: 'PENDING',
+        verificationStatus: ComplianceDocStatus.PENDING,
       },
     });
   },
@@ -482,7 +558,7 @@ export const countryComplianceService = {
   async verifyEmployeeDoc(
     workspaceId: string,
     docId: string,
-    status: 'VERIFIED' | 'REJECTED' | 'PENDING',
+    status: ComplianceDocStatus,
     notes?: string,
     db?: PrismaClient,
   ) {

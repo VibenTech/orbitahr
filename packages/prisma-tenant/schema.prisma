@@ -3174,6 +3174,14 @@ model EmployeeCertification {
   @@index([workspaceId, status])
 }
 
+enum ComplianceDocStatus {
+  PENDING
+  UNDER_REVIEW
+  VERIFIED
+  REJECTED
+  EXPIRED
+}
+
 /// Country & Office specific document rules configured by defaults or admins.
 model DocumentRequirement {
   id               String    @id @default(cuid())
@@ -3210,8 +3218,12 @@ model EmployeeComplianceDoc {
   documentNumber     String?
   issueDate          DateTime?            @db.Date
   expiryDate         DateTime?            @db.Date
-  verificationStatus String               @default("PENDING") /// PENDING, VERIFIED, REJECTED, EXPIRED
+  /// Hijri-calendar expiry (e.g. KSA Iqama), stored alongside the Gregorian expiryDate above.
+  hijriExpiryDate    String?
+  verificationStatus ComplianceDocStatus  @default(PENDING)
   fileUrl            String?
+  /// Back-side scan for two-sided documents (CNIC, Emirates ID, etc.)
+  fileUrlBack        String?
   notes              String?
   createdAt          DateTime             @default(now())
   updatedAt          DateTime             @updatedAt
@@ -3223,6 +3235,7 @@ model EmployeeComplianceDoc {
 
   @@index([workspaceId, employeeId])
   @@index([expiryDate])
+  @@index([expiryDate, verificationStatus])
 }
 
 /// Detailed visa and sponsorship tracking for an employee.

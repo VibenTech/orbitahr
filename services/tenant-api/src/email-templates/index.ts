@@ -1,6 +1,6 @@
 export { renderAssetAssignedEmail } from './asset-assigned';
 export { renderInterviewScheduledEmail } from './interview-scheduled';
-export { renderInviteEmail, renderProjectGuestInviteEmail } from './invite';
+export { renderInviteEmail } from './invite';
 export { renderLeaveApprovedEmail } from './leave-approved';
 export { renderLeaveRejectedEmail } from './leave-rejected';
 export { renderOfferLetterEmail } from './offer-letter';
@@ -10,4 +10,5 @@ export { renderPayslipReadyEmail } from './payslip-ready';
 export { renderTaskAssignedEmail } from './task-assigned';
 export { renderProjectAddedEmail } from './project-added';
 export { renderEmployeeWelcomeEmail } from './employee-welcome';
+export { renderDocumentExpiryAlertEmail } from './document-expiry-alert';
 

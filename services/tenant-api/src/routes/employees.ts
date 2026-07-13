@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { EmployeeController } from '../controllers/employeeController';
-import { authenticateToken, requirePermission } from '../middleware/auth';
+import { authenticateToken, requirePermission, requireAnyPermission } from '../middleware/auth';
 import { validateSetPassword } from '../middleware/validation';
 
 const router = Router();
@@ -9,8 +9,8 @@ const controller = new EmployeeController();
 router.use(authenticateToken);
 
 // Read — row visibility is additionally scoped (all/team/own) in the service.
-router.get('/', requirePermission('employee:view'), controller.list);
-router.get('/:id', requirePermission('employee:view'), controller.getById);
+router.get('/', requireAnyPermission(['employee:view', 'org-chart:view']), controller.list);
+router.get('/:id', requireAnyPermission(['employee:view', 'org-chart:view']), controller.getById);
 
 // Write
 router.post('/', requirePermission('employee:create'), controller.create);

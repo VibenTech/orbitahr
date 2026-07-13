@@ -301,22 +301,7 @@ export class PulseSurveysService {
     }
 
     // 7. Word Cloud / Top Themes from comments
-    const defaultWords = [
-      { text: 'flexible hours', weight: 5, tone: 'success' as const },
-      { text: 'great team', weight: 5, tone: 'primary' as const },
-      { text: 'supportive manager', weight: 4, tone: 'success' as const },
-      { text: 'clear goals', weight: 4, tone: 'primary' as const },
-      { text: 'growth path', weight: 4, tone: 'info' as const },
-      { text: 'learning budget', weight: 3, tone: 'info' as const },
-      { text: 'wellness', weight: 3, tone: 'success' as const },
-      { text: 'recognition', weight: 3, tone: 'warning' as const },
-      { text: 'open communication', weight: 3, tone: 'primary' as const },
-      { text: 'workload', weight: 2, tone: 'warning' as const },
-      { text: 'career progression', weight: 3, tone: 'info' as const },
-      { text: 'remote-friendly', weight: 4, tone: 'success' as const },
-    ];
-
-    let topThemes = defaultWords;
+    let topThemes: { text: string; weight: number; tone: 'success' | 'primary' | 'warning' | 'info' }[] = [];
     if (responsesWithComments.length > 0) {
       // Simple word cloud extractor
       const stopWords = new Set(['the', 'and', 'a', 'to', 'of', 'in', 'is', 'that', 'it', 'for', 'on', 'with', 'as', 'this', 'was', 'i', 'we', 'you', 'they', 'have', 'been', 'would', 'very']);
@@ -341,25 +326,16 @@ export class PulseSurveysService {
         .sort((a, b) => b[1].count - a[1].count)
         .slice(0, 20);
 
-      if (sortedWords.length > 3) {
-        topThemes = sortedWords.map(([text, stats]) => {
-          const avgScore = stats.totalScore / stats.count;
-          const tone = avgScore >= 8.5 ? 'success' : avgScore >= 6.5 ? 'primary' : 'warning';
-          const weight = Math.min(5, Math.max(1, Math.round(stats.count)));
-          return { text, weight, tone };
-        });
-      }
+      topThemes = sortedWords.map(([text, stats]) => {
+        const avgScore = stats.totalScore / stats.count;
+        const tone = avgScore >= 8.5 ? 'success' : avgScore >= 6.5 ? 'primary' : 'warning';
+        const weight = Math.min(5, Math.max(1, Math.round(stats.count)));
+        return { text, weight, tone };
+      });
     }
 
     // 8. Trends by Department
-    let departmentTrends = [
-      { m: last6MonthsNames[0], Engineering: 78, Sales: 74, Design: 80, People: 82 },
-      { m: last6MonthsNames[1], Engineering: 79, Sales: 75, Design: 81, People: 83 },
-      { m: last6MonthsNames[2], Engineering: 80, Sales: 76, Design: 82, People: 84 },
-      { m: last6MonthsNames[3], Engineering: 81, Sales: 77, Design: 83, People: 85 },
-      { m: last6MonthsNames[4], Engineering: 82, Sales: 79, Design: 84, People: 86 },
-      { m: last6MonthsNames[5], Engineering: 84, Sales: 80, Design: 85, People: 87 },
-    ];
+    let departmentTrends: any[] = [];
 
     if (allResponses.length > 0) {
       departmentTrends = last6MonthsNames.map((mName, i) => {
@@ -380,23 +356,24 @@ export class PulseSurveysService {
             const avg = deptResponses.reduce((sum, r) => sum + r.score, 0) / deptResponses.length;
             result[dName] = Math.round(avg * 10);
           } else {
-            // fallback trend offset
-            const offsetMap: Record<string, number> = { Engineering: 2, Sales: -4, Design: 1, People: 3 };
-            result[dName] = Math.min(100, Math.max(0, engagementScore + (offsetMap[dName] || 0) + (i - 2)));
+            result[dName] = 0;
           }
         });
 
         return result;
       });
+    } else {
+      departmentTrends = last6MonthsNames.map((mName) => ({
+        m: mName,
+        Engineering: 0,
+        Sales: 0,
+        Design: 0,
+        People: 0,
+      }));
     }
 
     // 9. Biggest Movers
-    const biggestMovers = [
-      { dept: 'Engineering', delta: 2, tone: 'success' as const },
-      { dept: 'Sales', delta: 1, tone: 'success' as const },
-      { dept: 'Design', delta: 1, tone: 'success' as const },
-      { dept: 'People', delta: 1, tone: 'success' as const },
-    ];
+    const biggestMovers: any[] = [];
 
     // 10. Statcard trends
     const engagementTrend = sentimentTimeline.map((t) => Math.round(t.positive * 0.8 + t.neutral * 0.2 + 20));
@@ -408,8 +385,8 @@ export class PulseSurveysService {
       trendingUp,
       trends: {
         engagement: engagementTrend,
-        active: [2, 3, 3, 4, 4, activeSurveys],
-        closed: [1, 2, 2, 3, 3, closedSurveys],
+        active: [0, 0, 0, 0, 0, activeSurveys],
+        closed: [0, 0, 0, 0, 0, closedSurveys],
       },
       categories,
       sentimentTimeline,
