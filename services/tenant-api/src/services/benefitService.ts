@@ -96,7 +96,7 @@ function toEnrollmentRow(e: EnrollmentWithRelations): BenefitEnrollmentRow {
     benefitPlanId: e.benefitPlanId,
     planName: e.benefitPlan.name,
     planType: e.benefitPlan.type.toLowerCase(),
-    premium: e.benefitPlan.premium,
+    premium: e.benefitPlan.premium / 100,
     dependents: e.dependents,
     effectiveDate: e.effectiveDate.toISOString(),
     endDate: e.endDate?.toISOString() ?? null,
@@ -146,6 +146,12 @@ export class BenefitService {
   async createPlan(input: CreateBenefitPlanInput, workspaceId: string, db: PrismaClient): Promise<BenefitPlanRow> {
     if (!input.name?.trim()) throw new Error('Plan name is required');
     if (!input.type?.trim()) throw new Error('Plan type is required');
+    if (input.premium !== undefined && (isNaN(Number(input.premium)) || Number(input.premium) < 0)) {
+      throw new Error('Premium must be a non-negative number');
+    }
+    if (input.coverage !== undefined && (isNaN(Number(input.coverage)) || Number(input.coverage) < 0)) {
+      throw new Error('Coverage must be a non-negative number');
+    }
 
     const plan = await db.benefitPlan.create({
       data: {
@@ -172,8 +178,16 @@ export class BenefitService {
     if (typeof patch.type === 'string' && patch.type.trim()) data.type = patch.type.trim().toUpperCase();
     if (typeof patch.provider === 'string') data.provider = patch.provider;
     if (typeof patch.tier === 'string') data.tier = patch.tier;
-    if (patch.premium !== undefined) data.premium = Math.round(Number(patch.premium) * 100);
-    if (patch.coverage !== undefined) data.coverage = Math.round(Number(patch.coverage) * 100);
+    if (patch.premium !== undefined) {
+      const p = Number(patch.premium);
+      if (isNaN(p) || p < 0) throw new Error('Premium must be a non-negative number');
+      data.premium = Math.round(p * 100);
+    }
+    if (patch.coverage !== undefined) {
+      const c = Number(patch.coverage);
+      if (isNaN(c) || c < 0) throw new Error('Coverage must be a non-negative number');
+      data.coverage = Math.round(c * 100);
+    }
     if (typeof patch.description === 'string') data.description = patch.description;
     if (typeof patch.isActive === 'boolean') data.isActive = patch.isActive;
     if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null;
@@ -200,12 +214,22 @@ export class BenefitService {
 
   // ── Enrollments ──────────────────────────────────────────────────
 
-  async listEnrollments(viewer: EnrollmentViewer, workspaceId: string, db: PrismaClient): Promise<BenefitEnrollmentRow[]> {
+  async listEnrollments(
+    viewer: EnrollmentViewer,
+    workspaceId: string,
+    db: PrismaClient,
+    options?: { page?: number; limit?: number },
+  ): Promise<BenefitEnrollmentRow[]> {
+    const limit = Math.min(Math.max(Number(options?.limit) || 500, 1), 500);
+    const page = Math.max(Number(options?.page) || 1, 1);
+    const skip = (page - 1) * limit;
+
     const rows = await db.benefitEnrollment.findMany({
       where: { benefitPlan: { workspaceId, deletedAt: null }, ...scopeWhere(viewer) },
       include: ENROLLMENT_INCLUDE,
       orderBy: { effectiveDate: 'desc' },
-      take: 500,
+      skip,
+      take: limit,
     });
     return rows.map(toEnrollmentRow);
   }
@@ -220,6 +244,13 @@ export class BenefitService {
     const employeeId = input.employeeId ?? actingEmployeeId;
     if (!employeeId) throw new Error('Employee is required');
     if (!input.benefitPlanId) throw new Error('Benefit plan is required');
+
+    if (input.dependents !== undefined && (isNaN(Number(input.dependents)) || Number(input.dependents) < 0)) {
+      throw new Error('Dependents must be a non-negative number');
+    }
+    if (input.effectiveDate && isNaN(new Date(input.effectiveDate).getTime())) {
+      throw new Error('Effective date must be a valid date');
+    }
 
     const plan = await db.benefitPlan.findFirst({ where: { id: input.benefitPlanId, workspaceId, deletedAt: null, isActive: true } });
     if (!plan) throw new Error('Benefit plan not found or inactive');

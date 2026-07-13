@@ -4,7 +4,7 @@ import * as React from "react";
 import {
   Heart, Clock, Wallet, Activity, TrendingUp, Users, CalendarDays,
   Gift, Megaphone, Sun, UserPlus, Receipt, Briefcase, FileText,
-  ArrowRight, ChevronRight, ShieldCheck, CalendarClock,
+  ArrowRight, ChevronRight, ShieldCheck, CalendarClock, LogIn, Plane, Inbox,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { openActionById } from "@/lib/orbita/action-registry";
 import { useDashboardSummary } from "@/features/dashboard/dashboard-data";
 import { useUser } from "@/lib/stores/auth-store";
+import { LivePunchCard } from "@/features/attendance/live-punch-card";
 
 /* ------------------------------------------------------------------ */
 /* Panel type                                                          */
@@ -522,6 +523,128 @@ function QuickActionsPanel() {
           ))}
         </div>
       </CardContent>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Self-scoped panels — always the signed-in employee's own records,    */
+/* served from summary.me. Safe on any role's layout.                   */
+/* ------------------------------------------------------------------ */
+
+/** Shown when the signed-in user has no employee record (e.g. a bare admin login). */
+function NoEmployeeNote({ what }: { what: string }) {
+  return (
+    <Card>
+      <CardContent className="p-5">
+        <EmptyNote text={`Your login isn't linked to an employee record, so ${what} isn't available.`} />
+      </CardContent>
+    </Card>
+  );
+}
+
+function PunchClockPanel() {
+  // Renders null for roles without attendance:create — the grid row collapses.
+  return <LivePunchCard className="" />;
+}
+
+function MyAttendancePanel() {
+  const { summary, isLoading } = useDashboardSummary();
+  if (isLoading || !summary) return <KpiSkeleton />;
+  if (!summary.me) return <NoEmployeeNote what="your attendance" />;
+  const m = summary.me.month;
+  const tracked = m.present + m.late + m.absent + m.onLeave;
+  const rate = tracked > 0 ? Math.round(((m.present + m.late) / tracked) * 100) : 0;
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[13px] font-medium text-muted-foreground">My Attendance</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums">{rate}%</p>
+        </div>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15">
+          <CalendarClock className="h-5 w-5" />
+        </div>
+      </div>
+      <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3 text-[13px]">
+        <span className="text-muted-foreground">
+          {m.present} present · {m.late} late · {m.absent} absent
+        </span>
+        <Badge variant="info" size="sm">{m.hours}h</Badge>
+      </div>
+      <p className="mt-2 text-[11px] text-muted-foreground">{m.label}</p>
+    </Card>
+  );
+}
+
+function MyLeaveBalancePanel() {
+  const { summary, isLoading } = useDashboardSummary();
+  if (isLoading || !summary) return <CardSkeleton height={140} />;
+  if (!summary.me) return <NoEmployeeNote what="your leave balance" />;
+  const balances = summary.me.leaveBalances;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-[15px]">
+          <Plane className="h-4 w-4 text-info" /> My Leave Balance
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3.5 pt-0">
+        {balances.length === 0 ? (
+          <EmptyNote text="No leave allocated to you yet." />
+        ) : (
+          balances.map((b) => {
+            const pct = b.allocated > 0 ? Math.min(100, (b.used / b.allocated) * 100) : 0;
+            return (
+              <div key={b.type}>
+                <div className="flex items-center justify-between text-[13px]">
+                  <span className="truncate text-muted-foreground">{b.type}</span>
+                  <span className="font-medium tabular-nums">
+                    {b.remaining} <span className="text-muted-foreground">/ {b.allocated}</span>
+                  </span>
+                </div>
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+            );
+          })
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full gap-1 text-[13px]"
+          onClick={() => openActionById("create-leave")}
+        >
+          Request leave <ArrowRight className="h-3.5 w-3.5" />
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+function MyRequestsPanel() {
+  const { summary, isLoading } = useDashboardSummary();
+  if (isLoading || !summary) return <KpiSkeleton />;
+  if (!summary.me) return <NoEmployeeNote what="your requests" />;
+  const r = summary.me.requests;
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[13px] font-medium text-muted-foreground">My Pending Requests</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums">{r.total}</p>
+        </div>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning ring-1 ring-warning/25">
+          <Inbox className="h-5 w-5" />
+        </div>
+      </div>
+      <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3 text-[13px]">
+        <span className="text-muted-foreground">
+          {r.leave} leave · {r.expense} expense · {r.overtime} OT
+        </span>
+        {r.total === 0 && <Badge variant="success" size="sm" dot>All clear</Badge>}
+      </div>
     </Card>
   );
 }

@@ -11,11 +11,11 @@ router.use(authenticateToken);
 router.get('/', requirePermission('benefits:view'), controller.list);
 
 // Enroll — self-service; enrolling someone else requires team/department/all scope.
-router.post('/', controller.create);
+router.post('/', requirePermission('benefits:create'), controller.create);
 
 // Cancel — status: 'CANCELLED' is the only supported transition.
-router.patch('/:id', controller.update);
-router.put('/:id', controller.update);
-router.delete('/:id', controller.remove);
+router.patch('/:id', requirePermission('benefits:edit'), controller.update);
+router.put('/:id', requirePermission('benefits:edit'), controller.update);
+router.delete('/:id', requirePermission('benefits:delete'), controller.remove);
 
 export default router;

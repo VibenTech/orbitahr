@@ -6,6 +6,7 @@ import { useCrud, type CrudHooks } from "./use-crud";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api/client";
 import { employeesApi } from "@/lib/api/employees";
+import { attendanceApi } from "@/lib/api/attendance";
 import { useActiveWorkspaceId } from "@/lib/stores/auth-store";
 import {
   employeeService, leaveService, expenseService, assetService,
@@ -212,6 +213,28 @@ export function useOffboardingProcesses(filters?: Record<string, unknown>) { ret
 export function useOffboardingTasks(filters?: Record<string, unknown>) { return useCrud("offboardingTasks", offboardingTaskService, { filters }); }
 export function useEmployeeDocuments(filters?: Record<string, unknown>, options?: { enabled?: boolean }) {
   return useCrud("employeeDocuments", employeeDocumentService, { filters, enabled: options?.enabled });
+}
+
+/**
+ * Attendance feed for the Attendance page, keeping the server's pagination
+ * metadata so the UI can say when it's showing a partial set rather than
+ * quietly dropping the oldest records off the end of the table.
+ *
+ * Keyed under ["attendance", …] so punch mutations and useCrud("attendance")
+ * writes both invalidate it.
+ */
+export function useAttendanceFeed(filters?: Record<string, string>) {
+  const workspaceId = useActiveWorkspaceId();
+  const query = useQuery({
+    queryKey: ["attendance", workspaceId, "feed", filters],
+    queryFn: () => attendanceApi.listPage(filters),
+  });
+  return {
+    items: query.data?.rows ?? [],
+    total: query.data?.total ?? 0,
+    truncated: query.data?.truncated ?? false,
+    isLoading: query.isLoading,
+  };
 }
 
 /**

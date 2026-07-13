@@ -256,6 +256,15 @@ enum DeviceStatus {
   MAINTENANCE
 }
 
+/// Lifecycle of a command queued for a biometric device. ADMS is poll-based,
+/// so SENT means "handed to the device", not "applied".
+enum DeviceCommandStatus {
+  PENDING
+  SENT
+  ACKED
+  FAILED
+}
+
 enum HolidayType {
   PUBLIC
   COMPANY
@@ -642,6 +651,7 @@ model Workspace {
   shiftTemplates                ShiftTemplate[]
   rosters                       Roster[]
   biometricDevices              BiometricDevice[]
+  deviceCommands                DeviceCommand[]
   payrollRuns                   PayrollRun[]
   expenses                      Expense[]
   leaveEncashments              LeaveEncashment[]
@@ -1682,6 +1692,14 @@ model BiometricDevice {
   ipAddress     String?
   lastSyncAt    DateTime?
   enrolledCount Int          @default(0)
+  /// bcrypt hash of the device's ADMS CommKey. Null = no key configured, in
+  /// which case any CommKey is accepted (matches ZKTeco's own default).
+  commKeyHash   String?
+  /// Devices are disabled rather than deleted, so a decommissioned unit stops
+  /// authenticating without breaking the punch history that references it.
+  isActive      Boolean      @default(true)
+  /// Last successful ADMS request from this device (heartbeat).
+  lastSeen      DateTime?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
   deletedAt     DateTime?
@@ -1690,10 +1708,62 @@ model BiometricDevice {
   office    Office?   @relation(fields: [officeId], references: [id], onDelete: SetNull)
 
   punchEvents PunchEvent[]
+  logs        BiometricDeviceLog[]
+  commands    DeviceCommand[]
 
   @@unique([workspaceId, serialNumber])
   @@index([workspaceId])
   @@index([officeId])
+}
+
+/// Raw request audit trail for the iClock/ADMS endpoints. Devices are
+/// unattended hardware on a customer LAN, so when punches go missing this log
+/// is the only way to tell "the device never called" from "we rejected it".
+model BiometricDeviceLog {
+  id           String   @id @default(cuid())
+  deviceId     String?
+  /// Kept even when no device matched, so failed auth from an unknown serial
+  /// is still traceable.
+  serialNumber String?
+  event        String
+  method       String
+  path         String
+  queryParams  Json?
+  rawBody      String?
+  ipAddress    String?
+  responseCode Int
+  durationMs   Int?
+  createdAt    DateTime @default(now())
+
+  device BiometricDevice? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+
+  @@index([deviceId, createdAt])
+  @@index([createdAt])
+}
+
+/// Work queue for commands pushed down to a device. ADMS is poll-based: the
+/// device asks /getrequest for work, executes it, then ACKs via /devicecmd.
+model DeviceCommand {
+  id          String              @id @default(cuid())
+  workspaceId String
+  deviceId    String
+  /// Device-facing numeric id, echoed back in the ACK body as `ID=<cmdId>`.
+  cmdId       Int                 @unique @default(autoincrement())
+  /// Raw ADMS command line, e.g. "DATA UPDATE USERINFO PIN=1001\tName=Sarah".
+  command     String
+  status      DeviceCommandStatus @default(PENDING)
+  /// Device's `Return=` code from the ACK (0 = success).
+  returnCode  Int?
+  sentAt      DateTime?
+  ackedAt     DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  device    BiometricDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId, status])
+  @@index([workspaceId])
 }
 
 model Holiday {

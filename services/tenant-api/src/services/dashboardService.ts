@@ -1,9 +1,24 @@
-import type { PrismaClient } from '@prisma/tenant-client';
+import type { Prisma, PrismaClient } from '@prisma/tenant-client';
+import type { PermissionScope } from '../utils/permissionScope';
 
 /* ────────────────────────────────────────────────────────────────────
    Dashboard summary — one payload feeding every dashboard panel.
    Shapes mirror apps/tenant-web/src/lib/api/dashboard.ts.
+
+   Every employee-derived aggregate is filtered through the viewer's
+   row-visibility scope (own | team | department | all), resolved from
+   `dashboard:view` the same way attendanceService does it. Choosing which
+   panels to render is a frontend concern; keeping org-wide numbers away
+   from an own-scope employee is this file's job — an Employee holds
+   `dashboard:view` at scope `own`, so their summary must only ever count
+   themselves, no matter which panels an admin puts on their layout.
 ──────────────────────────────────────────────────────────────────── */
+
+export interface DashboardViewer {
+  employeeId: string | null;
+  departmentId: string | null;
+  scope: PermissionScope;
+}
 
 export interface AttendanceToday {
   scheduled: number;
@@ -13,6 +28,32 @@ export interface AttendanceToday {
   absent: number;
   /** (present + late) / scheduled, 0–100, one decimal */
   percent: number;
+}
+
+/** Self-service block — always the signed-in employee, regardless of scope. */
+export interface MySummary {
+  today: {
+    checkIn: string | null;
+    checkOut: string | null;
+    status: string;
+    totalHours: number;
+  } | null;
+  month: {
+    label: string;
+    present: number;
+    late: number;
+    absent: number;
+    onLeave: number;
+    hours: number;
+  };
+  leaveBalances: Array<{
+    type: string;
+    color: string;
+    allocated: number;
+    used: number;
+    remaining: number;
+  }>;
+  requests: { leave: number; expense: number; overtime: number; total: number };
 }
 
 export interface DashboardSummary {
@@ -41,6 +82,8 @@ export interface DashboardSummary {
     category: string;
     publishDate: string;
   } | null;
+  /** null when the signed-in user has no employee record (e.g. a bare admin login). */
+  me: MySummary | null;
 }
 
 function startOfDay(d: Date): Date {
@@ -62,18 +105,47 @@ function nextBirthday(month: number, day: number, today: Date): Date {
   return candidate;
 }
 
+/** A sentinel that matches no row, so a viewer missing an employee link sees nothing
+ *  rather than everything. Mirrors attendanceService's scope filter. */
+const NO_MATCH = '__none__';
+
+/** Row-visibility filter for the Employee model — the basis of every scoped count. */
+function employeeScopeWhere(viewer: DashboardViewer): Prisma.EmployeeWhereInput {
+  switch (viewer.scope) {
+    case 'own':
+      return { id: viewer.employeeId ?? NO_MATCH };
+    case 'team':
+      return { OR: [{ id: viewer.employeeId ?? NO_MATCH }, { managerId: viewer.employeeId ?? NO_MATCH }] };
+    case 'department':
+      return { OR: [{ id: viewer.employeeId ?? NO_MATCH }, { departmentId: viewer.departmentId ?? NO_MATCH }] };
+    default:
+      return {};
+  }
+}
+
+const decimal = (v: unknown): number => (v == null ? 0 : Number(v));
+
+const PENDING_LEAVE_STATUSES = ['PENDING', 'PENDING_MANAGER', 'PENDING_HR'] as const;
+
 export class DashboardService {
   async getSummary(
-    opts: { includeActivity: boolean; workspaceId: string },
+    opts: { includeActivity: boolean; workspaceId: string; viewer: DashboardViewer },
     db: PrismaClient,
   ): Promise<DashboardSummary> {
-    const { workspaceId } = opts;
+    const { workspaceId, viewer } = opts;
+    const orgWide = viewer.scope === 'all';
+    const empWhere = employeeScopeWhere(viewer);
+    // Relation filter applied to every employee-owned record (attendance, leave,
+    // expense, overtime). Empty for an 'all'-scope viewer, so Prisma skips it.
+    const ownedByScope = orgWide ? {} : { employee: empWhere };
+
     const now = new Date();
     const todayStart = startOfDay(now);
     // Attendance.date / LeaveRequest dates are DATE columns (calendar days,
     // stored as UTC midnight). Compare with a date-truncated value — a
     // timestamp range would be cast to dates and silently shift the window.
     const todayDate = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+    const monthStartDate = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1));
 
     const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
@@ -92,10 +164,10 @@ export class DashboardService {
       recentAudit,
       recentPulse,
     ] = await Promise.all([
-      db.employee.count({ where: { workspaceId, status: 'ACTIVE', deletedAt: null } }),
+      db.employee.count({ where: { workspaceId, status: 'ACTIVE', deletedAt: null, ...empWhere } }),
       db.attendance.groupBy({
         by: ['status'],
-        where: { workspaceId, date: todayDate, deletedAt: null },
+        where: { workspaceId, date: todayDate, deletedAt: null, ...ownedByScope },
         _count: { _all: true },
       }),
       db.leaveRequest.count({
@@ -105,27 +177,43 @@ export class DashboardService {
           startDate: { lte: todayDate },
           endDate: { gte: todayDate },
           deletedAt: null,
+          ...ownedByScope,
         },
       }),
-      db.leaveRequest.count({ where: { workspaceId, status: { in: ['PENDING', 'PENDING_MANAGER', 'PENDING_HR'] }, deletedAt: null } }),
-      db.expense.count({ where: { workspaceId, status: 'PENDING', deletedAt: null } }),
-      db.overtime.count({ where: { workspaceId, status: 'PENDING', deletedAt: null } }),
-      db.payrollRun.findFirst({
-        where: { workspaceId, deletedAt: null },
-        orderBy: { runDate: 'desc' },
-        select: { status: true, period: true, runDate: true },
+      db.leaveRequest.count({
+        where: { workspaceId, status: { in: [...PENDING_LEAVE_STATUSES] }, deletedAt: null, ...ownedByScope },
       }),
+      db.expense.count({ where: { workspaceId, status: 'PENDING', deletedAt: null, ...ownedByScope } }),
+      db.overtime.count({ where: { workspaceId, status: 'PENDING', deletedAt: null, ...ownedByScope } }),
+      // Payroll runs are an org-level artifact with no per-employee slice — a
+      // scoped viewer gets nothing rather than a filtered-but-still-org number.
+      orgWide
+        ? db.payrollRun.findFirst({
+            where: { workspaceId, deletedAt: null },
+            orderBy: { runDate: 'desc' },
+            select: { status: true, period: true, runDate: true },
+          })
+        : Promise.resolve(null),
       db.employee.findMany({
-        where: { workspaceId, deletedAt: null },
-        select: { startDate: true, endDate: true },
-      }),
-      db.department.findMany({
-        where: { workspaceId, deletedAt: null },
+        where: { workspaceId, deletedAt: null, ...empWhere },
         select: {
-          name: true,
-          _count: { select: { employees: { where: { status: 'ACTIVE', deletedAt: null } } } },
+          startDate: true,
+          endDate: true,
+          status: true,
+          department: { select: { name: true } },
         },
       }),
+      // Org-wide viewers get every department (including empty ones); scoped
+      // viewers get the distribution derived from the employees they can see.
+      orgWide
+        ? db.department.findMany({
+            where: { workspaceId, deletedAt: null },
+            select: {
+              name: true,
+              _count: { select: { employees: { where: { status: 'ACTIVE', deletedAt: null } } } },
+            },
+          })
+        : Promise.resolve(null),
       db.employee.findMany({
         where: { workspaceId, status: 'ACTIVE', deletedAt: null },
         select: {
@@ -148,14 +236,18 @@ export class DashboardService {
             select: { actorName: true, action: true, resource: true, summary: true, timestamp: true },
           })
         : Promise.resolve(null),
-      db.teamPulseResponse.findMany({
-        where: {
-          survey: { workspaceId },
-          createdAt: { gte: new Date(now.getTime() - 30 * 86_400_000) },
-        },
-        select: { score: true },
-        take: 500,
-      }),
+      // Pulse responses are anonymous and org-wide; only an org-wide viewer may
+      // blend them into the health score.
+      orgWide
+        ? db.teamPulseResponse.findMany({
+            where: {
+              survey: { workspaceId },
+              createdAt: { gte: new Date(now.getTime() - 30 * 86_400_000) },
+            },
+            select: { score: true },
+            take: 500,
+          })
+        : Promise.resolve([]),
     ]);
 
     // ── Attendance today ──────────────────────────────────────────────
@@ -188,6 +280,20 @@ export class DashboardService {
     const hires = employeesForTrend.filter((e) => e.startDate >= sixMonthsAgo).length;
     const attrition = employeesForTrend.filter((e) => e.endDate && e.endDate >= sixMonthsAgo).length;
 
+    // ── Department distribution ───────────────────────────────────────
+    let departments: Array<{ name: string; value: number }>;
+    if (departmentsWithCounts) {
+      departments = departmentsWithCounts.map((d) => ({ name: d.name, value: d._count.employees }));
+    } else {
+      const counts = new Map<string, number>();
+      for (const e of employeesForTrend) {
+        if (e.status !== 'ACTIVE' || !e.department) continue;
+        counts.set(e.department.name, (counts.get(e.department.name) ?? 0) + 1);
+      }
+      departments = Array.from(counts, ([name, value]) => ({ name, value }));
+    }
+    departments.sort((a, b) => b.value - a.value);
+
     // ── Org health: attendance rate blended with team-pulse engagement ─
     const engagementAvg =
       recentPulse.length > 0
@@ -202,6 +308,9 @@ export class DashboardService {
     const orgTrend = months.map((_, i) => Math.max(0, orgScore - (5 - i)));
 
     // ── Birthdays in the next 30 days ─────────────────────────────────
+    // Deliberately NOT scope-filtered: birthdays are company-social info that
+    // every role's dashboard is meant to show, and the payload carries no
+    // sensitive field (name + day + avatar only).
     const horizon = new Date(todayStart.getTime() + 30 * 86_400_000);
     const birthdays = birthdayEmployees
       .flatMap((e) => {
@@ -219,6 +328,8 @@ export class DashboardService {
       .sort((a, b) => a.sortKey - b.sortKey)
       .slice(0, 5)
       .map(({ sortKey: _sortKey, ...rest }) => rest);
+
+    const me = await this.getMySummary(viewer.employeeId, workspaceId, now, todayDate, monthStartDate, db);
 
     return {
       orgHealth: { score: orgScore, trend: orgTrend },
@@ -238,9 +349,7 @@ export class DashboardService {
         overtime: pendingOvertime,
       },
       headcountTrend: { months, total: activeEmployeeCount, hires, attrition },
-      departments: departmentsWithCounts
-        .map((d) => ({ name: d.name, value: d._count.employees }))
-        .sort((a, b) => b.value - a.value),
+      departments,
       recentActivity: recentAudit
         ? recentAudit.map((a) => ({
             actorName: a.actorName,
@@ -259,6 +368,88 @@ export class DashboardService {
             publishDate: latestAnnouncement.publishDate.toISOString(),
           }
         : null,
+      me,
+    };
+  }
+
+  /* ── Self-service block — the viewer's own records, never anyone else's ── */
+
+  private async getMySummary(
+    employeeId: string | null,
+    workspaceId: string,
+    now: Date,
+    todayDate: Date,
+    monthStartDate: Date,
+    db: PrismaClient,
+  ): Promise<MySummary | null> {
+    if (!employeeId) return null;
+
+    const [todayRow, monthRows, balances, myLeave, myExpense, myOvertime] = await Promise.all([
+      db.attendance.findFirst({
+        where: { workspaceId, employeeId, date: todayDate, deletedAt: null },
+        select: { checkIn: true, checkOut: true, status: true, totalHours: true },
+      }),
+      db.attendance.findMany({
+        where: {
+          workspaceId,
+          employeeId,
+          date: { gte: monthStartDate, lte: todayDate },
+          deletedAt: null,
+        },
+        select: { status: true, totalHours: true },
+      }),
+      db.leaveBalance.findMany({
+        where: { workspaceId, employeeId, year: now.getFullYear() },
+        select: {
+          allocated: true,
+          used: true,
+          remaining: true,
+          leaveType: { select: { name: true, color: true, isActive: true } },
+        },
+      }),
+      db.leaveRequest.count({
+        where: { workspaceId, employeeId, status: { in: [...PENDING_LEAVE_STATUSES] }, deletedAt: null },
+      }),
+      db.expense.count({ where: { workspaceId, employeeId, status: 'PENDING', deletedAt: null } }),
+      db.overtime.count({ where: { workspaceId, employeeId, status: 'PENDING', deletedAt: null } }),
+    ]);
+
+    const month = {
+      label: `${MONTH_SHORT[now.getMonth()] ?? ''} ${now.getFullYear()}`,
+      present: monthRows.filter((r) => r.status === 'PRESENT' || r.status === 'HALF_DAY').length,
+      late: monthRows.filter((r) => r.status === 'LATE').length,
+      absent: monthRows.filter((r) => r.status === 'ABSENT').length,
+      onLeave: monthRows.filter((r) => r.status === 'ON_LEAVE').length,
+      hours: Math.round(monthRows.reduce((s, r) => s + decimal(r.totalHours), 0) * 10) / 10,
+    };
+
+    return {
+      today: todayRow
+        ? {
+            checkIn: todayRow.checkIn?.toISOString() ?? null,
+            checkOut: todayRow.checkOut?.toISOString() ?? null,
+            status: todayRow.status,
+            totalHours: decimal(todayRow.totalHours),
+          }
+        : null,
+      month,
+      leaveBalances: balances
+        .filter((b) => b.leaveType.isActive)
+        .map((b) => ({
+          type: b.leaveType.name,
+          color: b.leaveType.color,
+          allocated: decimal(b.allocated),
+          used: decimal(b.used),
+          remaining: decimal(b.remaining),
+        }))
+        .sort((a, b) => b.allocated - a.allocated)
+        .slice(0, 4),
+      requests: {
+        leave: myLeave,
+        expense: myExpense,
+        overtime: myOvertime,
+        total: myLeave + myExpense + myOvertime,
+      },
     };
   }
 

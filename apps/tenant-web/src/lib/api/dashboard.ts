@@ -12,6 +12,32 @@ export interface AttendanceToday {
   percent: number;
 }
 
+/** Self-service block — always the signed-in employee's own records. */
+export interface MySummary {
+  today: {
+    checkIn: string | null;
+    checkOut: string | null;
+    status: string;
+    totalHours: number;
+  } | null;
+  month: {
+    label: string;
+    present: number;
+    late: number;
+    absent: number;
+    onLeave: number;
+    hours: number;
+  };
+  leaveBalances: Array<{
+    type: string;
+    color: string;
+    allocated: number;
+    used: number;
+    remaining: number;
+  }>;
+  requests: { leave: number; expense: number; overtime: number; total: number };
+}
+
 export interface DashboardSummary {
   orgHealth: { score: number; trend: number[] };
   attendanceToday: AttendanceToday;
@@ -38,6 +64,8 @@ export interface DashboardSummary {
     category: string;
     publishDate: string;
   } | null;
+  /** null when the signed-in user has no employee record. */
+  me: MySummary | null;
 }
 
 export interface PanelConfigResponse {

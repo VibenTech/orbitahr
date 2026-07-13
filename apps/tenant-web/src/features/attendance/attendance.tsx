@@ -48,7 +48,7 @@ import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { performStatusChange } from "@/services/crud-dispatcher";
 import { toast } from "sonner";
-import { useAttendance, useEmployees } from "@/hooks/use-entities";
+import { useAttendanceFeed, useEmployees } from "@/hooks/use-entities";
 import { openAttendanceRulesSheet } from "@/components/shell/attendance-rules-sheet";
 import {
   openAttendanceExport,
@@ -146,7 +146,7 @@ const tooltipStyle = {
 
 export function AttendanceModule() {
   // ─── TanStack Query data ────────────────────────────────────
-  const { items: attendance, isLoading } = useAttendance();
+  const { items: attendance, total, truncated, isLoading } = useAttendanceFeed();
   const { items: employees } = useEmployees();
 
   // Map userId → employee name for display
@@ -246,6 +246,16 @@ export function AttendanceModule() {
 
       {/* Self-service punch controls for the signed-in employee. */}
       <LivePunchCard />
+
+      {/* The server returns at most 500 records per page. Attendance grows as
+          employees × days, so a busy workspace overruns that easily — say so
+          rather than quietly dropping the oldest rows off the table. */}
+      {truncated && (
+        <div className="mt-4 flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-[13px] text-foreground">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
+          Showing the most recent {attendance.length.toLocaleString()} of {total.toLocaleString()} records. Narrow the date range or export a CSV for the full history.
+        </div>
+      )}
 
       {/* KPI row — computed from live data */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

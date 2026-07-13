@@ -53,6 +53,15 @@ import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
 import { useBenefits, useBenefitEnrollments } from "@/hooks/use-entities";
 import { useAuthStore } from "@/lib/stores/auth-store";
+import { usePermission } from "@/hooks/use-permission";
+import {
+  OrbitaSheet,
+  OrbitaSheetContent,
+  OrbitaSheetHeader,
+  OrbitaSheetBody,
+  OrbitaSheetFooter,
+} from "@/components/ui/orbita-sheet";
+import { benefitsApi, type BenefitCostAnalytics } from "@/lib/api/benefits";
 import type { BenefitPlan, BenefitEnrollment } from "@/types";
 
 /* ------------------------------------------------------------------ */
@@ -219,6 +228,20 @@ export function BenefitsModule() {
 /* ------------------------------------------------------------------ */
 
 function Overview({ plans }: { plans: BenefitPlan[] }) {
+  const [analytics, setAnalytics] = React.useState<BenefitCostAnalytics | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    benefitsApi.costAnalytics().then((res) => {
+      if (active && res.success && res.data) {
+        setAnalytics(res.data);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const byType = React.useMemo(() => {
     const map = new Map<string, number>();
     for (const p of plans) map.set(p.type, (map.get(p.type) ?? 0) + (p.enrolledCount || 0));
@@ -228,83 +251,187 @@ function Overview({ plans }: { plans: BenefitPlan[] }) {
   const totalEnrolled = byType.reduce((s, t) => s + t.value, 0);
 
   const costByType = React.useMemo(() => {
+    if (analytics?.costByType && analytics.costByType.length > 0) {
+      return analytics.costByType.map((c) => ({ name: capitalize(c.type), value: c.amount }));
+    }
     const map = new Map<string, number>();
     for (const p of plans) map.set(p.type, (map.get(p.type) ?? 0) + p.premium);
     return Array.from(map.entries()).map(([name, value]) => ({ name: capitalize(name), value }));
-  }, [plans]);
+  }, [plans, analytics]);
+
+  const costByDept = React.useMemo(() => {
+    if (!analytics?.costByDepartment) return [];
+    return analytics.costByDepartment.map((d) => ({ name: d.department, value: d.amount }));
+  }, [analytics]);
 
   if (plans.length === 0) {
     return <EmptyState icon={Shield} title="No benefit plans yet" description="Add a plan to start tracking enrollment and cost." primaryLabel="Add plan" primaryAction={() => openActionById("create-benefit-plan")} />;
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-      <Card className="lg:col-span-1">
-        <CardHeader>
-          <CardTitle>Enrollment by Type</CardTitle>
-          <CardDescription>{totalEnrolled.toLocaleString()} total enrollments</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="relative h-[220px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={byType} dataKey="value" nameKey="name" innerRadius={62} outerRadius={92} paddingAngle={3} stroke="var(--card)" strokeWidth={2}>
-                  {byType.map((d, i) => <Cell key={i} fill={d.fill} />)}
-                </Pie>
-                <Tooltip contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 13 }} />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-2xl font-semibold tabular-nums text-foreground">{totalEnrolled}</span>
-              <span className="text-[11px] text-muted-foreground">enrollments</span>
-            </div>
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-2 border-t border-border pt-3">
-            {byType.map((t) => (
-              <div key={t.name} className="flex items-center justify-between text-[13px]">
-                <span className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: t.fill }} />
-                  <span className="text-muted-foreground">{t.name}</span>
-                </span>
-                <span className="tabular-nums font-medium text-foreground">{t.value}</span>
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-1">
+          <CardHeader>
+            <CardTitle>Enrollment by Type</CardTitle>
+            <CardDescription>{totalEnrolled.toLocaleString()} total enrollments</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="relative h-[220px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={byType} dataKey="value" nameKey="name" innerRadius={62} outerRadius={92} paddingAngle={3} stroke="var(--card)" strokeWidth={2}>
+                    {byType.map((d, i) => <Cell key={i} fill={d.fill} />)}
+                  </Pie>
+                  <Tooltip contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 13 }} />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-2xl font-semibold tabular-nums text-foreground">{totalEnrolled}</span>
+                <span className="text-[11px] text-muted-foreground">enrollments</span>
               </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2 border-t border-border pt-3">
+              {byType.map((t) => (
+                <div key={t.name} className="flex items-center justify-between text-[13px]">
+                  <span className="flex items-center gap-2">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ background: t.fill }} />
+                    <span className="text-muted-foreground">{t.name}</span>
+                  </span>
+                  <span className="tabular-nums font-medium text-foreground">{t.value}</span>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
 
-      <Card className="lg:col-span-2">
-        <CardHeader>
-          <CardTitle>Monthly Cost by Type</CardTitle>
-          <CardDescription>Premium per plan type</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="h-[260px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={costByType} margin={{ left: -16, right: 8, top: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                <Tooltip
-                  cursor={{ fill: "var(--muted)", opacity: 0.4 }}
-                  contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 13 }}
-                  formatter={(v: number) => [money(v), "Premium"]}
-                />
-                <Bar dataKey="value" fill="oklch(0.55 0.18 255)" radius={[6, 6, 0, 0]} maxBarSize={56} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </CardContent>
-      </Card>
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Monthly Cost by Category</CardTitle>
+            <CardDescription>Expenditure distribution per benefit plan type</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[260px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={costByType} margin={{ left: -16, right: 8, top: 8 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                  <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                  <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                  <Tooltip
+                    cursor={{ fill: "var(--muted)", opacity: 0.4 }}
+                    contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 13 }}
+                    formatter={(v: number) => [money(v), "Monthly Cost"]}
+                  />
+                  <Bar dataKey="value" fill="oklch(0.55 0.18 255)" radius={[6, 6, 0, 0]} maxBarSize={56} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {costByDept.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Monthly Cost by Department</CardTitle>
+            <CardDescription>Departmental benefit expense allocation</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[240px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={costByDept} margin={{ left: -16, right: 8, top: 8 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                  <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                  <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                  <Tooltip
+                    cursor={{ fill: "var(--muted)", opacity: 0.4 }}
+                    contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 13 }}
+                    formatter={(v: number) => [money(v), "Department Expense"]}
+                  />
+                  <Bar dataKey="value" fill="oklch(0.62 0.15 150)" radius={[6, 6, 0, 0]} maxBarSize={56} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  Plan grid — shared by Health / Insurance / Retirement tabs         */
-/* ------------------------------------------------------------------ */
+function PlanDetailModal({ plan, onClose }: { plan: BenefitPlan | null; onClose: () => void }) {
+  if (!plan) return null;
+  const tier = getTierMeta(plan.tier ?? "standard");
+
+  return (
+    <OrbitaSheet open={Boolean(plan)} onOpenChange={(o) => !o && onClose()}>
+      <OrbitaSheetContent size="lg">
+        <OrbitaSheetHeader
+          title={plan.name}
+          description={`${capitalize(plan.type)} Plan — ${plan.provider ?? "Internal"}`}
+          icon={<Shield className="h-5 w-5" />}
+        />
+        <OrbitaSheetBody className="space-y-6">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="rounded-xl border border-border bg-card p-4 space-y-1">
+              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Monthly Premium</span>
+              <p className="text-2xl font-semibold tabular-nums text-foreground">
+                {plan.premium === 0 ? "Free" : money(plan.premium)}
+              </p>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-4 space-y-1">
+              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Coverage Limit</span>
+              <p className="text-2xl font-semibold tabular-nums text-foreground">{money(plan.coverage)}</p>
+            </div>
+          </div>
+
+          <div className="space-y-3 border-t border-border pt-4">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Plan Tier</span>
+              <Badge variant={tier.variant}>{tier.label}</Badge>
+            </div>
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Provider</span>
+              <span className="font-medium text-foreground">{plan.provider || "—"}</span>
+            </div>
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Category</span>
+              <span className="font-medium text-foreground">{capitalize(plan.type)}</span>
+            </div>
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Active Enrollments</span>
+              <Badge variant="secondary">{plan.enrolledCount ?? 0} employees</Badge>
+            </div>
+          </div>
+
+          {plan.description && (
+            <div className="space-y-1 border-t border-border pt-4">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Description</h4>
+              <p className="text-sm leading-relaxed text-foreground">{plan.description}</p>
+            </div>
+          )}
+        </OrbitaSheetBody>
+        <OrbitaSheetFooter>
+          <Button variant="outline" onClick={onClose}>Close</Button>
+          <Button
+            variant="gradient"
+            className="gap-1.5"
+            onClick={() => {
+              onClose();
+              openActionById("enroll-benefit", { initialValues: { benefitPlanId: plan.id } });
+            }}
+          >
+            <UserPlus className="h-4 w-4" /> Enroll Employee
+          </Button>
+        </OrbitaSheetFooter>
+      </OrbitaSheetContent>
+    </OrbitaSheet>
+  );
+}
 
 function PlanGrid({ plans, isLoading, icon: Icon, emptyLabel }: { plans: BenefitPlan[]; isLoading: boolean; icon: LucideIcon; emptyLabel: string }) {
+  const [selectedPlan, setSelectedPlan] = React.useState<BenefitPlan | null>(null);
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-16">
@@ -324,50 +451,53 @@ function PlanGrid({ plans, isLoading, icon: Icon, emptyLabel }: { plans: Benefit
     );
   }
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {plans.map((p) => {
-        const tier = getTierMeta(p.tier ?? "standard");
-        return (
-          <Card key={p.id} interactive>
-            <CardHeader className="flex-row items-start justify-between">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15">
-                  <Icon className="h-5 w-5" />
+    <React.Fragment>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {plans.map((p) => {
+          const tier = getTierMeta(p.tier ?? "standard");
+          return (
+            <Card key={p.id} interactive>
+              <CardHeader className="flex-row items-start justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15">
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-[15px]">{p.name}</CardTitle>
+                    <CardDescription className="text-xs">{p.provider ?? "—"}</CardDescription>
+                  </div>
                 </div>
-                <div>
-                  <CardTitle className="text-[15px]">{p.name}</CardTitle>
-                  <CardDescription className="text-xs">{p.provider ?? "—"}</CardDescription>
+                <Badge variant={tier.variant}>{tier.label}</Badge>
+              </CardHeader>
+              <CardContent className="space-y-3 pt-0">
+                <div className="flex items-end justify-between">
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Premium</p>
+                    <p className="text-2xl font-semibold tabular-nums text-foreground">
+                      {p.premium === 0 ? "Free" : money(p.premium)}
+                      {p.premium > 0 && <span className="ml-1 text-[12px] font-normal text-muted-foreground">/mo</span>}
+                    </p>
+                  </div>
+                  <Badge variant="secondary">{p.enrolledCount ?? 0} enrolled</Badge>
                 </div>
-              </div>
-              <Badge variant={tier.variant}>{tier.label}</Badge>
-            </CardHeader>
-            <CardContent className="space-y-3 pt-0">
-              <div className="flex items-end justify-between">
-                <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Premium</p>
-                  <p className="text-2xl font-semibold tabular-nums text-foreground">
-                    {p.premium === 0 ? "Free" : money(p.premium)}
-                    {p.premium > 0 && <span className="ml-1 text-[12px] font-normal text-muted-foreground">/mo</span>}
-                  </p>
+                <div className="border-t border-border pt-3">
+                  <p className="text-[11px] text-muted-foreground">Coverage</p>
+                  <p className="font-medium tabular-nums text-foreground">{money(p.coverage)}</p>
+                  {p.description && <p className="mt-1 text-[12px] text-muted-foreground line-clamp-2">{p.description}</p>}
                 </div>
-                <Badge variant="secondary">{p.enrolledCount ?? 0} enrolled</Badge>
-              </div>
-              <div className="border-t border-border pt-3">
-                <p className="text-[11px] text-muted-foreground">Coverage</p>
-                <p className="font-medium tabular-nums text-foreground">{money(p.coverage)}</p>
-                {p.description && <p className="mt-1 text-[12px] text-muted-foreground line-clamp-2">{p.description}</p>}
-              </div>
-            </CardContent>
-            <CardFooter className="justify-between">
-              <Button variant="ghost" size="sm" className="gap-1 text-[13px]" onClick={() => openActionById("create-benefit-plan")}>
-                <Eye className="h-3.5 w-3.5" /> Details
-              </Button>
-              <EntityRowActions entity="benefits" module="benefits" id={p.id} name={p.name} editActionId="create-benefit-plan" />
-            </CardFooter>
-          </Card>
-        );
-      })}
-    </div>
+              </CardContent>
+              <CardFooter className="justify-between">
+                <Button variant="ghost" size="sm" className="gap-1 text-[13px]" onClick={() => setSelectedPlan(p)}>
+                  <Eye className="h-3.5 w-3.5" /> Details
+                </Button>
+                <EntityRowActions entity="benefits" module="benefits" id={p.id} name={p.name} editActionId="create-benefit-plan" />
+              </CardFooter>
+            </Card>
+          );
+        })}
+      </div>
+      <PlanDetailModal plan={selectedPlan} onClose={() => setSelectedPlan(null)} />
+    </React.Fragment>
   );
 }
 
@@ -447,6 +577,7 @@ function WellnessTab() {
 
 function EnrollmentsTable() {
   const user = useAuthStore((s) => s.user);
+  const editPerm = usePermission("benefits", "edit");
   const { items: enrollments, isLoading, update } = useBenefitEnrollments();
   const rows = enrollments as BenefitEnrollment[];
 
@@ -520,29 +651,41 @@ function EnrollmentsTable() {
       header: "",
       align: "right",
       hideable: false,
-      cell: (r) => (
-        <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-          {r.status === "active" && (r.employeeId === user?.employeeId || user?.isSuperAdmin) && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Cancel enrollment"
-              className="text-destructive hover:text-destructive hover:bg-destructive/10"
-              onClick={() =>
-                openConfirm({
-                  title: "Cancel this enrollment?",
-                  description: `${r.employeeName} will be unenrolled from ${r.planName}.`,
-                  tone: "destructive",
-                  confirmLabel: "Cancel enrollment",
-                  onConfirm: () => cancel(r.id),
-                })
-              }
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          )}
-        </div>
-      ),
+      cell: (r) => {
+        const scopeStr = editPerm.scope as string;
+        const canCancel =
+          r.status === "active" &&
+          (user?.isSuperAdmin ||
+            r.employeeId === user?.employeeId ||
+            (editPerm.allowed &&
+              (scopeStr === "all" ||
+                (scopeStr === "department" && r.departmentId === user?.departmentId) ||
+                scopeStr === "team")));
+
+        return (
+          <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+            {canCancel && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Cancel enrollment"
+                className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                onClick={() =>
+                  openConfirm({
+                    title: "Cancel this enrollment?",
+                    description: `${r.employeeName} will be unenrolled from ${r.planName}.`,
+                    tone: "destructive",
+                    confirmLabel: "Cancel enrollment",
+                    onConfirm: () => cancel(r.id),
+                  })
+                }
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+        );
+      },
       width: "80px",
     },
   ];

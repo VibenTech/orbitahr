@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
@@ -11,11 +12,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import type { Column } from "@/components/shared/data-table";
 import { openActionById, quickExport } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
-import { performBulkDelete, performStatusChange } from "@/services/crud-dispatcher";
+import { performBulkDelete } from "@/services/crud-dispatcher";
 import { useCan } from "@/hooks/use-permission";
 import { toast } from "sonner";
 import {
@@ -45,12 +47,17 @@ import {
   GraduationCap,
   HeartPulse,
   Wallet,
+  ExternalLink,
+  Trash2,
+  ToggleLeft,
+  ToggleRight,
   type LucideIcon,
 } from "lucide-react";
 import { useExpenses } from "@/hooks/use-entities";
 import { useBaseCurrency } from "@/hooks/use-base-currency";
 import { formatCurrency } from "@/lib/format-currency";
 import { expensesApi, type ExpenseCategoryOption } from "@/lib/api/expenses";
+import { expenseCategoryService } from "@/services/crud";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import type { Expense } from "@/types";
 
@@ -70,9 +77,6 @@ const fmtDate = (iso: string) => {
   }
 };
 
-// Category natural keys are the codes seeded in tenant-api/src/utils/seed.ts
-// (travel/meals/equipment/software/training/other) — any code outside this
-// set falls back to the "other" look.
 const CATEGORY_VARIANT: Record<string, "default" | "info" | "warning" | "success" | "destructive" | "secondary"> = {
   travel: "info",
   meals: "warning",
@@ -111,11 +115,15 @@ export function ExpensesModule() {
   const { items: expenses, isLoading } = useExpenses();
   const [categories, setCategories] = React.useState<ExpenseCategoryOption[]>([]);
 
-  React.useEffect(() => {
+  const fetchCategories = React.useCallback(() => {
     expensesApi.listCategories().then((res) => {
       if (res.success && res.data) setCategories(res.data);
     });
   }, []);
+
+  React.useEffect(() => {
+    fetchCategories();
+  }, [fetchCategories]);
 
   // ─── KPI stats (computed from live data) ─────────────────────
   const pendingCount = expenses.filter((e) => e.status === "pending").length;
@@ -132,12 +140,12 @@ export function ExpensesModule() {
       map.set(code, { name: e.category ?? capitalize(code), value: (existing?.value ?? 0) + (e.amount ?? 0), code });
     }
     const fills: Record<string, string> = {
-      travel: "oklch(0.55 0.18 255)",
-      meals: "oklch(0.6 0.14 240)",
-      equipment: "oklch(0.62 0.15 150)",
-      training: "oklch(0.74 0.16 75)",
-      software: "oklch(0.6 0.14 280)",
-      other: "oklch(0.7 0.15 200)",
+      travel: "var(--info)",
+      meals: "var(--warning)",
+      equipment: "var(--success)",
+      training: "var(--primary)",
+      software: "var(--destructive)",
+      other: "var(--muted-foreground)",
     };
     return Array.from(map.values()).map((d) => ({ ...d, fill: fills[d.code] ?? fills.other }));
   }, [expenses]);
@@ -206,7 +214,7 @@ export function ExpensesModule() {
         </TabsContent>
 
         <TabsContent value="policies" className="space-y-4">
-          <Categories categories={categories} />
+          <Categories categories={categories} onRefresh={fetchCategories} />
         </TabsContent>
       </Tabs>
     </ModuleScaffold>
@@ -218,9 +226,12 @@ export function ExpensesModule() {
 /* ------------------------------------------------------------------ */
 
 function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolean }) {
+  const queryClient = useQueryClient();
   const baseCurrency = useBaseCurrency();
   const canApproveExpense = useCan("expense", "approve");
   const canEditExpense = useCan("expense", "edit");
+  const [selectedClaim, setSelectedClaim] = React.useState<Expense | null>(null);
+
   const columns: Column<Expense>[] = [
     {
       key: "employeeName",
@@ -324,7 +335,15 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
                 size="icon-sm"
                 aria-label="Approve"
                 className="text-success hover:text-success hover:bg-success/10"
-                onClick={() => performStatusChange("expenses", r.id, "approved").then(() => toast.success("Approved ✓"))}
+                onClick={async () => {
+                  const res = await expensesApi.approve(r.id);
+                  if (res.success) {
+                    toast.success("Expense claim approved ✓");
+                    queryClient.invalidateQueries({ queryKey: ["expenses"] });
+                  } else {
+                    toast.error(res.error ?? "Failed to approve claim");
+                  }
+                }}
               >
                 <Check className="h-4 w-4" />
               </Button>
@@ -339,7 +358,15 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
                     description: `${r.employeeName} will be notified. Amount: ${money(r.amount ?? 0, r.currencySymbol ?? baseCurrency.symbol)}.`,
                     tone: "destructive",
                     confirmLabel: "Reject",
-                    onConfirm: () => performStatusChange("expenses", r.id, "rejected"),
+                    onConfirm: async () => {
+                      const res = await expensesApi.reject(r.id);
+                      if (res.success) {
+                        toast.success("Expense claim rejected");
+                        queryClient.invalidateQueries({ queryKey: ["expenses"] });
+                      } else {
+                        toast.error(res.error ?? "Failed to reject claim");
+                      }
+                    },
                   })
                 }
               >
@@ -347,13 +374,21 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
               </Button>
             </>
           )}
-          {r.status === "approved" && canEditExpense && (
+          {r.status === "approved" && canApproveExpense && (
             <Button
               variant="ghost"
               size="icon-sm"
               aria-label="Mark reimbursed"
               className="text-primary hover:text-primary hover:bg-primary/10"
-              onClick={() => performStatusChange("expenses", r.id, "reimbursed").then(() => toast.success("Marked reimbursed"))}
+              onClick={async () => {
+                const res = await expensesApi.reimburse(r.id);
+                if (res.success) {
+                  toast.success("Marked reimbursed");
+                  queryClient.invalidateQueries({ queryKey: ["expenses"] });
+                } else {
+                  toast.error(res.error ?? "Failed to mark reimbursed");
+                }
+              }}
             >
               <Banknote className="h-4 w-4" />
             </Button>
@@ -393,51 +428,59 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
   }
 
   return (
-    <DataTable
-      columns={columns}
-      data={items}
-      getRowId={(r) => r.id}
-      searchPlaceholder="Search by employee, merchant, ID..."
-      searchKeys={["employeeName", "merchant", "id", "category", "status"]}
-      defaultSort={{ key: "date", dir: "desc" }}
-      pageSize={12}
-      bulkActions={[
-        {
-          label: "Approve",
-          icon: Check,
-          variant: "default",
-          onClick: async (sel) => {
-            await Promise.all(sel.map((r) => performStatusChange("expenses", r.id, "approved")));
-            toast.success(`${sel.length} approved`);
+    <>
+      <DataTable
+        columns={columns}
+        data={items}
+        getRowId={(r) => r.id}
+        onRowClick={(r) => setSelectedClaim(r)}
+        searchPlaceholder="Search by employee, merchant, ID..."
+        searchKeys={["employeeName", "merchant", "id", "category", "status"]}
+        defaultSort={{ key: "date", dir: "desc" }}
+        pageSize={12}
+        bulkActions={[
+          {
+            label: "Approve",
+            icon: Check,
+            variant: "default",
+            onClick: async (sel) => {
+              await Promise.all(sel.map((r) => expensesApi.approve(r.id)));
+              toast.success(`${sel.length} approved`);
+              queryClient.invalidateQueries({ queryKey: ["expenses"] });
+            },
           },
-        },
-        {
-          label: "Reject",
-          icon: X,
-          variant: "destructive",
-          onClick: (sel) =>
-            openConfirm({
-              title: `Reject ${sel.length} expense claim${sel.length > 1 ? "s" : ""}?`,
-              description: "Employees will be notified.",
-              tone: "destructive",
-              confirmLabel: "Reject",
-              onConfirm: async () => {
-                await Promise.all(sel.map((r) => performStatusChange("expenses", r.id, "rejected")));
-                toast.success("Rejected");
-              },
-            }),
-        },
-        { label: "Export", icon: Download, variant: "outline", onClick: () => quickExport("expenses") },
-        {
-          label: "Delete",
-          variant: "destructive",
-          onClick: async (sel) => {
-            await performBulkDelete("expenses", sel.map((r) => r.id));
+          {
+            label: "Reject",
+            icon: X,
+            variant: "destructive",
+            onClick: (sel) =>
+              openConfirm({
+                title: `Reject ${sel.length} expense claim${sel.length > 1 ? "s" : ""}?`,
+                description: "Employees will be notified.",
+                tone: "destructive",
+                confirmLabel: "Reject",
+                onConfirm: async () => {
+                  await Promise.all(sel.map((r) => expensesApi.reject(r.id)));
+                  toast.success("Rejected");
+                  queryClient.invalidateQueries({ queryKey: ["expenses"] });
+                },
+              }),
           },
-        },
-      ]}
-      caption="Expense claims"
-    />
+          { label: "Export", icon: Download, variant: "outline", onClick: () => quickExport("expenses") },
+          {
+            label: "Delete",
+            variant: "destructive",
+            onClick: async (sel) => {
+              await performBulkDelete("expenses", sel.map((r) => r.id));
+              queryClient.invalidateQueries({ queryKey: ["expenses"] });
+            },
+          },
+        ]}
+        caption="Expense claims"
+      />
+
+      <ExpenseDetailModal claim={selectedClaim} onClose={() => setSelectedClaim(null)} />
+    </>
   );
 }
 
@@ -447,6 +490,8 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
 
 function MyExpenses({ items, isLoading }: { items: Expense[]; isLoading: boolean }) {
   const baseCurrency = useBaseCurrency();
+  const [selectedClaim, setSelectedClaim] = React.useState<Expense | null>(null);
+
   const total = items.reduce((s, c) => s + (c.amount ?? 0), 0);
   const approved = items.filter((c) => c.status === "approved" || c.status === "reimbursed").reduce((s, c) => s + (c.amount ?? 0), 0);
   const pending = items.filter((c) => c.status === "pending").reduce((s, c) => s + (c.amount ?? 0), 0);
@@ -499,7 +544,7 @@ function MyExpenses({ items, isLoading }: { items: Expense[]; isLoading: boolean
         {items.map((c) => {
           const Icon = categoryIcon(c.categoryCode);
           return (
-            <Card key={c.id} interactive>
+            <Card key={c.id} interactive onClick={() => setSelectedClaim(c)}>
               <CardHeader className="flex-row items-start justify-between">
                 <div className="flex items-center gap-3">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted text-muted-foreground">
@@ -534,7 +579,7 @@ function MyExpenses({ items, isLoading }: { items: Expense[]; isLoading: boolean
                 </div>
               </CardContent>
               <CardFooter className="justify-end">
-                <Button variant="ghost" size="sm" className="gap-1 text-[13px]" onClick={() => openActionById("create-expense")}>
+                <Button variant="ghost" size="sm" className="gap-1 text-[13px]" onClick={(e) => { e.stopPropagation(); setSelectedClaim(c); }}>
                   View details
                 </Button>
               </CardFooter>
@@ -542,7 +587,98 @@ function MyExpenses({ items, isLoading }: { items: Expense[]; isLoading: boolean
           );
         })}
       </div>
+
+      <ExpenseDetailModal claim={selectedClaim} onClose={() => setSelectedClaim(null)} />
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Expense detail modal                                                */
+/* ------------------------------------------------------------------ */
+
+function ExpenseDetailModal({ claim, onClose }: { claim: Expense | null; onClose: () => void }) {
+  const baseCurrency = useBaseCurrency();
+  if (!claim) return null;
+
+  const Icon = categoryIcon(claim.categoryCode);
+
+  return (
+    <Dialog open={!!claim} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-[500px]">
+        <DialogHeader>
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Icon className="h-5 w-5" />
+            </div>
+            <div>
+              <DialogTitle className="text-lg">{claim.merchant ?? claim.category}</DialogTitle>
+              <DialogDescription className="text-xs">Filed on {fmtDate(claim.date)} by {claim.employeeName}</DialogDescription>
+            </div>
+          </div>
+        </DialogHeader>
+
+        <div className="space-y-4 py-2">
+          <div className="grid grid-cols-2 gap-4 rounded-lg bg-muted/40 p-4 border border-border">
+            <div>
+              <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">Claim Amount</span>
+              <p className="tabular-nums text-xl font-semibold text-foreground mt-0.5">
+                {money(claim.amount ?? 0, claim.currencySymbol ?? baseCurrency.symbol)}
+              </p>
+            </div>
+            <div>
+              <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">Status</span>
+              <div className="mt-1">
+                <Badge variant={statusVariant[claim.status] ?? "secondary"} dot>
+                  {capitalize(claim.status)}
+                </Badge>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <span className="text-xs text-muted-foreground">Category</span>
+              <p className="font-medium text-foreground">{claim.category}</p>
+            </div>
+            <div>
+              <span className="text-xs text-muted-foreground">Project</span>
+              <p className="font-medium text-foreground">{claim.project ?? "General / Unassigned"}</p>
+            </div>
+          </div>
+
+          {claim.description && (
+            <div>
+              <span className="text-xs text-muted-foreground">Business Purpose / Description</span>
+              <p className="mt-1 rounded-md bg-muted/30 p-3 text-xs leading-relaxed text-foreground border border-border/60">
+                {claim.description}
+              </p>
+            </div>
+          )}
+
+          <div>
+            <span className="text-xs text-muted-foreground">Receipt File</span>
+            <div className="mt-1 flex items-center justify-between rounded-lg border border-border p-3">
+              <div className="flex items-center gap-2">
+                <FileText className="h-4 w-4 text-primary" />
+                <span className="text-xs font-medium text-foreground">
+                  {claim.hasReceipt ? "Receipt Attached" : "No receipt attached"}
+                </span>
+              </div>
+              {claim.receiptUrl ? (
+                <Button variant="outline" size="sm" className="gap-1 text-xs" asChild>
+                  <a href={claim.receiptUrl} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="h-3.5 w-3.5" /> View Receipt
+                  </a>
+                </Button>
+              ) : claim.hasReceipt ? (
+                <Badge variant="success" size="sm">Confirmed</Badge>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -664,19 +800,39 @@ function Reports({ categoryDist }: { categoryDist: { name: string; value: number
 }
 
 /* ------------------------------------------------------------------ */
-/*  Categories — real ExpenseCategory master data.                     */
-/*  Per-category limits/enforcement are not modeled in this schema —   */
-/*  this tab is informational, listing the categories claims can use.  */
+/*  Categories — master expense categories management                   */
 /* ------------------------------------------------------------------ */
 
-function Categories({ categories }: { categories: ExpenseCategoryOption[] }) {
-  if (categories.length === 0) {
-    return (
-      <div className="flex items-center justify-center py-16">
-        <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
-      </div>
-    );
-  }
+function Categories({ categories, onRefresh }: { categories: ExpenseCategoryOption[]; onRefresh: () => void }) {
+  const canEditSettings = useCan("settings", "edit");
+
+  const handleToggleActive = async (c: ExpenseCategoryOption) => {
+    try {
+      await expenseCategoryService.update(c.id, { isActive: !c.isActive });
+      toast.success(`Category "${c.name}" ${!c.isActive ? "activated" : "deactivated"}`);
+      onRefresh();
+    } catch {
+      toast.error("Failed to update category");
+    }
+  };
+
+  const handleDeleteCategory = (c: ExpenseCategoryOption) => {
+    openConfirm({
+      title: `Delete category "${c.name}"?`,
+      description: "Employees will no longer be able to file new claims under this category.",
+      tone: "destructive",
+      confirmLabel: "Delete category",
+      onConfirm: async () => {
+        try {
+          await expenseCategoryService.remove(c.id);
+          toast.success(`Category "${c.name}" deleted`);
+          onRefresh();
+        } catch {
+          toast.error("Failed to delete category");
+        }
+      },
+    });
+  };
 
   return (
     <>
@@ -688,30 +844,57 @@ function Categories({ categories }: { categories: ExpenseCategoryOption[] }) {
             </div>
             <div>
               <p className="text-sm font-semibold text-foreground">Expense categories</p>
-              <p className="text-[13px] text-muted-foreground">Claims are filed against one of these categories</p>
+              <p className="text-[13px] text-muted-foreground">Manage category codes and active status for claim submissions</p>
             </div>
           </div>
+          {canEditSettings && (
+            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-expense-category")}>
+              <Plus className="h-4 w-4" /> New category
+            </Button>
+          )}
         </CardContent>
       </Card>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {categories.map((c) => {
-          const Icon = categoryIcon(c.code);
-          return (
-            <Card key={c.id}>
-              <CardHeader className="flex-row items-center gap-3">
-                <div className={`flex h-10 w-10 items-center justify-center rounded-xl ring-1 ${categoryVariant(c.code) === "secondary" ? "bg-secondary text-foreground ring-border" : "bg-primary/10 text-primary ring-primary/15"}`}>
-                  <Icon className="h-5 w-5" />
-                </div>
-                <div>
-                  <CardTitle className="text-[15px]">{c.name}</CardTitle>
-                  <CardDescription className="text-xs">{c.isActive ? "Active" : "Inactive"}</CardDescription>
-                </div>
-              </CardHeader>
-            </Card>
-          );
-        })}
-      </div>
+      {categories.length === 0 ? (
+        <div className="flex items-center justify-center py-16">
+          <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+        </div>
+      ) : (
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {categories.map((c) => {
+            const Icon = categoryIcon(c.code);
+            return (
+              <Card key={c.id}>
+                <CardHeader className="flex-row items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className={`flex h-10 w-10 items-center justify-center rounded-xl ring-1 ${categoryVariant(c.code) === "secondary" ? "bg-secondary text-foreground ring-border" : "bg-primary/10 text-primary ring-primary/15"}`}>
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-[15px]">{c.name}</CardTitle>
+                      <CardDescription className="text-xs font-mono">code: {c.code}</CardDescription>
+                    </div>
+                  </div>
+                  <Badge variant={c.isActive ? "success" : "secondary"} dot size="sm">
+                    {c.isActive ? "Active" : "Inactive"}
+                  </Badge>
+                </CardHeader>
+                {canEditSettings && (
+                  <CardFooter className="justify-end gap-1 border-t pt-3">
+                    <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => handleToggleActive(c)}>
+                      {c.isActive ? <ToggleRight className="h-4 w-4 text-success" /> : <ToggleLeft className="h-4 w-4 text-muted-foreground" />}
+                      {c.isActive ? "Deactivate" : "Activate"}
+                    </Button>
+                    <Button variant="ghost" size="icon-sm" className="text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => handleDeleteCategory(c)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </CardFooter>
+                )}
+              </Card>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 }

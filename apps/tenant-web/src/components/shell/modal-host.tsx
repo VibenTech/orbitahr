@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { Check, ChevronLeft, ChevronRight, ShieldCheck } from "lucide-react";
 import type { FieldDef } from "@/components/shared/form-field";
 import { useCrud } from "@/hooks/use-crud";
-import { departmentService, positionService, employeeService, currencyService, leaveTypeService, scheduleService, roleService, performanceCycleService, performanceTemplateService, countryService, cityService, jobService, documentFolderService } from "@/services/crud";
+import { departmentService, positionService, employeeService, currencyService, leaveTypeService, scheduleService, roleService, performanceCycleService, performanceTemplateService, countryService, cityService, jobService, documentFolderService, benefitService, expenseCategoryService } from "@/services/crud";
 import { usePermission } from "@/hooks/use-permission";
 import { isFieldSensitive } from "@/lib/orbita/rbac";
 import type { ActionId } from "@/lib/orbita/rbac";
@@ -102,6 +102,8 @@ export function ModalHost() {
   const { items: cityCandidates } = useCrud("cities", cityService, { enabled: wants("cities") });
   const { items: jobCandidates } = useCrud("jobs", jobService, { enabled: wants("jobs") });
   const { items: folderCandidates } = useCrud("documentFolders", documentFolderService, { enabled: wants("documentFolders") });
+  const { items: benefitCandidates } = useCrud("benefits", benefitService, { enabled: wants("benefits") });
+  const { items: expenseCategoryCandidates } = useCrud("expenseCategories", expenseCategoryService, { enabled: wants("expenseCategories") });
 
   const liveOptions = React.useMemo(() => {
     const employees = (employeeCandidates as any[])
@@ -112,6 +114,8 @@ export function ModalHost() {
       positions: [...(positions as any[]).map((p) => ({ label: p.name, value: p.id })), NONE_OPTION],
       managers: [...employees, NONE_OPTION],
       employees,
+      benefits: (benefitCandidates as any[]).map((b) => ({ label: b.name, value: b.id })),
+      expenseCategories: (expenseCategoryCandidates as any[]).filter((c) => c.isActive !== false).map((c) => ({ label: c.name, value: c.id })),
       // Only admin-enabled currencies (Settings -> Currencies) are offered here.
       currencies: (currencies as any[]).filter((c) => c.isEnabled).map((c) => ({ label: `${c.code} — ${c.name}`, value: c.code })),
       leaveTypes: (leaveTypeCandidates as any[]).map((t) => ({ label: t.name, value: t.id })),
@@ -126,7 +130,7 @@ export function ModalHost() {
       jobs: (jobCandidates as any[]).map((j) => ({ label: j.title, value: j.id })),
       documentFolders: (folderCandidates as any[]).map((f) => ({ label: f.name, value: f.name })),
     };
-  }, [departments, positions, currencies, employeeCandidates, leaveTypeCandidates, scheduleCandidates, roleCandidates, cycleCandidates, templateCandidates, countryCandidates, cityCandidates, jobCandidates, folderCandidates, action?.editId]);
+  }, [departments, positions, currencies, employeeCandidates, leaveTypeCandidates, scheduleCandidates, roleCandidates, cycleCandidates, templateCandidates, countryCandidates, cityCandidates, jobCandidates, folderCandidates, benefitCandidates, expenseCategoryCandidates, action?.editId]);
 
   const withLiveOptions = React.useCallback(
     (fields: FieldDef[]): FieldDef[] =>

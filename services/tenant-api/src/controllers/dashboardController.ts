@@ -1,9 +1,21 @@
 import type { Request, Response } from 'express';
-import { dashboardService } from '../services/dashboardService';
+import { dashboardService, type DashboardViewer } from '../services/dashboardService';
+import { resolveWidestScope } from '../utils/permissionScope';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
+
+/** Row-visibility scope for the summary aggregates, from the viewer's `dashboard:view`
+ *  grant. Defaults to 'own' when no scope resolves, so a misconfigured role under-reports
+ *  rather than leaking the whole org. */
+async function viewerFor(req: Request): Promise<DashboardViewer> {
+  const user = req.user!;
+  const base = { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null };
+  if (user.isSuperAdmin) return { ...base, scope: 'all' };
+  const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'dashboard', 'view', getDb(req));
+  return { ...base, scope: scope ?? 'own' };
+}
 
 export class DashboardController {
   // GET /api/dashboard/summary
@@ -14,7 +26,7 @@ export class DashboardController {
       const includeActivity =
         user.isSuperAdmin === true || user.permissions.includes('audit-logs:view');
       const data = await dashboardService.getSummary(
-        { includeActivity, workspaceId: user.workspaceId! },
+        { includeActivity, workspaceId: user.workspaceId!, viewer: await viewerFor(req) },
         getDb(req),
       );
       res.json({ success: true, data });

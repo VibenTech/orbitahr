@@ -45,6 +45,7 @@ export type NavItem = {
   description: string;
   badge?: string;
   badgeTone?: "info" | "warning" | "success" | "destructive";
+  permission?: string;
 };
 
 export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
@@ -81,7 +82,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { id: "payroll", href: "/payroll", label: "Payroll", icon: Wallet, group: "Compensation", description: "Payroll runs & salary" },
       { id: "expenses", href: "/expenses", label: "Expenses", icon: Receipt, group: "Compensation", description: "Expense claims & approvals", badge: "8", badgeTone: "warning" },
       { id: "leave-encashment", href: "/leave-encashment", label: "Leave Encashment", icon: Banknote, group: "Compensation", description: "Convert leave to payout" },
-      { id: "benefits", href: "/benefits", label: "Benefits", icon: HeartHandshake, group: "Compensation", description: "Benefits & perks administration" },
+      { id: "benefits", href: "/benefits", label: "Benefits", icon: HeartHandshake, group: "Compensation", description: "Benefits & perks administration", permission: "benefits:view" },
     ],
   },
   {

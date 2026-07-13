@@ -38,7 +38,9 @@ export class BenefitEnrollmentController {
   async list(req: Request, res: Response): Promise<void> {
     try {
       const viewer = await viewerFor(req, 'view');
-      const rows = await benefitService.listEnrollments(viewer, req.user!.workspaceId!, getDb(req));
+      const page = req.query.page ? Number(req.query.page) : undefined;
+      const limit = req.query.limit ? Number(req.query.limit) : undefined;
+      const rows = await benefitService.listEnrollments(viewer, req.user!.workspaceId!, getDb(req), { page, limit });
       res.json({ success: true, data: rows });
     } catch (error) {
       logApiError(req, 'benefit-enrollments.list', error);
@@ -51,7 +53,9 @@ export class BenefitEnrollmentController {
     try {
       const user = req.user!;
       const body = req.body ?? {};
-      if (body.employeeId && body.employeeId !== user.employeeId && !user.isSuperAdmin) {
+      const employeeId = body.employeeId ?? body.employee;
+      const benefitPlanId = body.benefitPlanId ?? body.planId ?? body.plan;
+      if (employeeId && employeeId !== user.employeeId && !user.isSuperAdmin) {
         const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'benefits', 'create', getDb(req));
         if (scope !== 'team' && scope !== 'department' && scope !== 'all') {
           res.status(403).json(errorResponse('You can only enroll yourself'));
@@ -60,8 +64,8 @@ export class BenefitEnrollmentController {
       }
       const row = await benefitService.enroll(
         {
-          employeeId: body.employeeId,
-          benefitPlanId: body.benefitPlanId ?? body.planId,
+          employeeId,
+          benefitPlanId,
           dependents: body.dependents !== undefined ? Number(body.dependents) : undefined,
           effectiveDate: body.effectiveDate,
         },

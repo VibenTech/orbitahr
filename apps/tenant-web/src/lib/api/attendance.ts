@@ -13,7 +13,35 @@ export interface PunchOptions {
   longitude?: number;
 }
 
+export interface AttendancePage {
+  rows: Attendance[];
+  total: number;
+  /** True when the server had more matching records than it returned. */
+  truncated: boolean;
+}
+
+/** Server-side max rows per page (attendanceService.MAX_PAGE_SIZE). */
+const PAGE_SIZE = 500;
+
 export const attendanceApi = {
+  /**
+   * One page of attendance, keeping the `pagination` envelope the generic CRUD
+   * service drops.
+   *
+   * Unlike the employee directory we deliberately do NOT follow every page:
+   * attendance grows as employees × days, so a mid-size workspace's default
+   * 60-day window is tens of thousands of rows. We take the first page and tell
+   * the user when there's more, instead of silently showing a partial list
+   * (which is what the table used to do) or firing dozens of requests.
+   */
+  async listPage(filters: Record<string, string> = {}): Promise<AttendancePage> {
+    const qs = new URLSearchParams({ ...filters, page: "1", limit: String(PAGE_SIZE) });
+    const res = await apiRequest<Attendance[]>(`/api/attendance?${qs.toString()}`);
+    const rows = res.data ?? [];
+    const total = res.pagination?.total ?? rows.length;
+    return { rows, total, truncated: total > rows.length };
+  },
+
   today(): Promise<ApiResponse<TodayAttendance | null>> {
     return apiRequest<TodayAttendance | null>("/api/attendance/today");
   },

@@ -34,7 +34,7 @@ function elapsedLabel(today: TodayAttendance | null, now: number): string {
   return `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m`;
 }
 
-export function LivePunchCard() {
+export function LivePunchCard({ className = "mt-4" }: { className?: string } = {}) {
   const queryClient = useQueryClient();
   const workspaceId = useActiveWorkspaceId();
   const canPunch = useCan("attendance", "create");
@@ -90,7 +90,7 @@ export function LivePunchCard() {
         : { label: "Not clocked in", tone: "secondary" as const };
 
   return (
-    <Card className="mt-4">
+    <Card className={className}>
       <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
           <div

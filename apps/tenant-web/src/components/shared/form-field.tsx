@@ -47,7 +47,7 @@ export type FieldDef = {
   uploadCategory?: "documents" | "resumes";
   accept?: string;
   /** For "select" fields: load `options` live from the backend instead of the static list above. */
-  optionsSource?: "departments" | "positions" | "managers" | "currencies" | "employees" | "leaveTypes" | "leaveTypesEncashable" | "schedules" | "roles" | "performanceCycles" | "performanceTemplates" | "countries" | "cities" | "jobs" | "documentFolders";
+  optionsSource?: "departments" | "positions" | "managers" | "currencies" | "employees" | "benefits" | "expenseCategories" | "leaveTypes" | "leaveTypesEncashable" | "schedules" | "roles" | "performanceCycles" | "performanceTemplates" | "countries" | "cities" | "jobs" | "documentFolders";
   required?: boolean;
   default?: any;
   helper?: string;

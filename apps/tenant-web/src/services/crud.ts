@@ -267,6 +267,38 @@ export const salaryStructureService = createCrudService<SalaryStructure>("salary
 export const employeeCompensationService = createCrudService<EmployeeCompensation>("employeeCompensation", "ec");
 export const taxSchemeService = createCrudService<TaxScheme>("taxSchemes", "ts");
 export const oneOnOneService = createCrudService<OneOnOne>("oneOnOnes", "oo");
+export const expenseCategoryService: CrudService<any> = {
+  list: async (filters) => {
+    const res = await apiRequest<any[]>(`/api/expenses/categories${buildQuery(filters)}`);
+    return res.data ?? [];
+  },
+  getById: async (id) => {
+    const res = await apiRequest<any>(`/api/expenses/categories/${id}`);
+    return res.data ?? null;
+  },
+  create: async (data) => {
+    const res = await apiRequest<any>("/api/expenses/categories", { method: "POST", body: JSON.stringify(data) });
+    return res.data!;
+  },
+  update: async (id, patch) => {
+    const res = await apiRequest<any>(`/api/expenses/categories/${id}`, { method: "PATCH", body: JSON.stringify(patch) });
+    return res.data!;
+  },
+  remove: async (id) => {
+    const res = await apiRequest<any>(`/api/expenses/categories/${id}`, { method: "DELETE" });
+    return res.data ?? { id };
+  },
+  archive: async (id) => {
+    const res = await apiRequest<any>(`/api/expenses/categories/${id}`, { method: "DELETE" });
+    return res.data!;
+  },
+  restore: async (id) => {
+    const res = await apiRequest<any>(`/api/expenses/categories/${id}`, { method: "PATCH", body: JSON.stringify({ deletedAt: null }) });
+    return res.data!;
+  },
+  duplicate: async () => { throw new Error("Not implemented"); },
+  bulkAction: async () => ({ count: 0 }),
+};
 
 /** Specialized status-update helper (for approve/reject/etc.). */
 export async function updateStatus<T extends BaseEntity>(

@@ -291,7 +291,7 @@ export function getEntityForAction(actionId: string): string | undefined {
     "create-review": "performance",
     "create-biometric-device": "biometric",
     "create-benefit-plan": "benefits",
-    "enroll-benefit": "benefits",
+    "enroll-benefit": "benefitEnrollments",
     "create-succession-plan": "succession",
     "create-workforce-scenario": "workforce",
     "create-survey": "pulseSurveys",

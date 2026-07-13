@@ -151,7 +151,8 @@ export class ExpenseService {
     const employeeId = input.employeeId ?? actingEmployeeId;
     if (!employeeId) throw new Error('Employee is required');
     if (!input.categoryId) throw new Error('Category is required');
-    if (!input.amount || input.amount <= 0) throw new Error('Amount must be greater than zero');
+    const numAmount = Number(input.amount);
+    if (isNaN(numAmount) || numAmount <= 0) throw new Error('Amount must be greater than zero');
     if (!input.date) throw new Error('Date is required');
 
     const category = await db.expenseCategory.findFirst({ where: { id: input.categoryId, deletedAt: null } });
@@ -162,12 +163,12 @@ export class ExpenseService {
         workspaceId,
         employeeId,
         categoryId: input.categoryId,
-        amount: Math.round(input.amount * 100),
+        amount: Math.round(numAmount * 100),
         currencyId: input.currencyId,
         date: new Date(input.date),
         merchant: input.merchant,
         description: input.description,
-        hasReceipt: input.hasReceipt ?? false,
+        hasReceipt: Boolean(input.hasReceipt || input.receiptUrl),
         receiptUrl: input.receiptUrl,
         project: input.project,
         status: 'PENDING',
@@ -181,20 +182,28 @@ export class ExpenseService {
     const existing = await db.expense.findFirst({ where: { id, workspaceId }, select: { id: true, status: true } });
     if (!existing) throw new Error('Expense not found');
 
-    const status = normalizeStatus(patch.status);
-    if (status) return this.transitionStatus(id, existing.status, status, db);
+    if ('status' in patch) {
+      throw new Error('Status transitions must use dedicated approval endpoints (/approve, /reject, /reimburse)');
+    }
 
     if (existing.status !== 'PENDING') throw new Error('Only pending expenses can be edited');
 
     const data: Prisma.ExpenseUpdateInput = {};
     if (typeof patch.categoryId === 'string') data.category = { connect: { id: patch.categoryId } };
-    if (patch.amount !== undefined) data.amount = Math.round(Number(patch.amount) * 100);
+    if (patch.amount !== undefined) {
+      const num = Number(patch.amount);
+      if (isNaN(num) || num <= 0) throw new Error('Amount must be greater than zero');
+      data.amount = Math.round(num * 100);
+    }
     if (typeof patch.currencyId === 'string') data.currency = { connect: { id: patch.currencyId } };
     if (typeof patch.date === 'string') data.date = new Date(patch.date);
     if (typeof patch.merchant === 'string') data.merchant = patch.merchant;
     if (typeof patch.description === 'string') data.description = patch.description;
     if (typeof patch.hasReceipt === 'boolean') data.hasReceipt = patch.hasReceipt;
-    if (typeof patch.receiptUrl === 'string') data.receiptUrl = patch.receiptUrl;
+    if (typeof patch.receiptUrl === 'string') {
+      data.receiptUrl = patch.receiptUrl;
+      data.hasReceipt = true;
+    }
     if (typeof patch.project === 'string') data.project = patch.project;
     if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null;
     if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date();
