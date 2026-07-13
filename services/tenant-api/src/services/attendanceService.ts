@@ -199,9 +199,12 @@ export interface UpdateAttendancePolicyInput {
   autoCheckoutTime?: string | null;
 }
 
+const DAY_MS = 86_400_000;
+
 function startOfUtcDay(input: Date | string): Date {
   const d = new Date(input);
-  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  if (Number.isNaN(d.getTime())) throw new Error('Invalid date');
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 }
 
 function parseHHMM(hhmm: string): number {
@@ -209,17 +212,50 @@ function parseHHMM(hhmm: string): number {
   return (h ?? 0) * 60 + (m ?? 0);
 }
 
-/** Accepts a bare "HH:mm" (combined onto `date`) or a full ISO datetime string. */
-function resolveDateTime(date: Date, value: string): Date {
-  const hhmm = /^\d{1,2}:\d{2}$/.exec(value.trim());
-  if (hhmm) {
-    const minutes = parseHHMM(value.trim());
-    return new Date(date.getTime() + minutes * 60_000);
+/** Minutes past midnight UTC — the same frame `date` and the HH:mm shift times
+ *  live in. Using local getHours() here (as this module used to) made every
+ *  late/early calculation wrong on any server not running in UTC. */
+function utcMinutesOfDay(d: Date): number {
+  return d.getUTCHours() * 60 + d.getUTCMinutes();
+}
+
+/**
+ * Accepts a bare "HH:mm" (combined onto `date`) or a full ISO datetime string.
+ * Rejects anything else rather than handing `Invalid Date` to Prisma, which
+ * surfaces as an opaque 500.
+ */
+function resolveDateTime(date: Date, value: string, field: string): Date {
+  const raw = value.trim();
+  if (/^([01]?\d|2[0-3]):[0-5]\d$/.test(raw)) {
+    return new Date(date.getTime() + parseHHMM(raw) * 60_000);
   }
-  return new Date(value);
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) throw new Error(`${field} is not a valid time — use HH:mm or an ISO timestamp`);
+  return parsed;
+}
+
+/**
+ * Check-out earlier than check-in means the shift crossed midnight (e.g. in at
+ * 22:00, out at 06:00). Roll the check-out onto the next day so the shift is
+ * ~8h rather than a negative span that clamps to zero and loses the whole night.
+ */
+function adjustForOvernight(checkIn: Date, checkOut: Date): Date {
+  if (checkOut.getTime() >= checkIn.getTime()) return checkOut;
+  return new Date(checkOut.getTime() + DAY_MS);
 }
 
 const EARTH_RADIUS_M = 6_371_000;
+
+/** True for a real, in-range WGS-84 coordinate pair. NaN/±Infinity/out-of-range
+ *  values would otherwise propagate through haversine and produce a NaN
+ *  distance, which compares false against every radius and silently lets the
+ *  geofence through. */
+function isValidLatLng(lat: number | undefined, lng: number | undefined): boolean {
+  return (
+    typeof lat === 'number' && Number.isFinite(lat) && lat >= -90 && lat <= 90 &&
+    typeof lng === 'number' && Number.isFinite(lng) && lng >= -180 && lng <= 180
+  );
+}
 
 /** Great-circle distance between two lat/lng points, in meters. */
 function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -229,6 +265,47 @@ function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number)
   const a =
     Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
   return EARTH_RADIUS_M * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export interface DerivedMetrics {
+  totalHours: number;
+  regularHours: number;
+  overtimeHours: number;
+  isHalfDay: boolean;
+  isOvertime: boolean;
+}
+
+/**
+ * Single source of truth for the derived hour figures on an Attendance row.
+ *
+ * Previously this logic lived only inside checkOut(), so anything that changed
+ * break minutes or punch times afterwards (endBreak, a manual edit) left
+ * totalHours/overtime stale — and payroll reads those.
+ */
+export function recomputeMetrics(
+  checkIn: Date | null | undefined,
+  checkOut: Date | null | undefined,
+  breakMinutes: number,
+  policy?: { fullDayHours?: unknown; halfDayUnderHours?: unknown } | null,
+): DerivedMetrics {
+  const fullDayHours = policy?.fullDayHours != null ? Number(policy.fullDayHours) : DEFAULT_FULL_DAY_HOURS;
+  const halfDayUnder = policy?.halfDayUnderHours != null ? Number(policy.halfDayUnderHours) : DEFAULT_HALF_DAY_UNDER_HOURS;
+
+  if (!checkIn || !checkOut) {
+    return { totalHours: 0, regularHours: 0, overtimeHours: 0, isHalfDay: false, isOvertime: false };
+  }
+
+  const end = adjustForOvernight(checkIn, checkOut);
+  const grossHours = (end.getTime() - checkIn.getTime()) / 3_600_000;
+  const totalHours = Math.max(0, grossHours - Math.max(0, breakMinutes) / 60);
+
+  return {
+    totalHours,
+    regularHours: Math.min(totalHours, fullDayHours),
+    overtimeHours: Math.max(0, totalHours - fullDayHours),
+    isHalfDay: totalHours < halfDayUnder,
+    isOvertime: totalHours > fullDayHours,
+  };
 }
 
 async function getActivePolicy(workspaceId: string, db: PrismaClient) {
@@ -269,7 +346,28 @@ export interface AttendanceListFilters {
   date?: string;
   startDate?: string;
   endDate?: string;
+  /** 1-based page number */
+  page?: number;
+  /** rows per page (clamped to MAX_PAGE_SIZE) */
+  limit?: number;
 }
+
+export interface AttendancePagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface AttendanceListResult {
+  rows: AttendanceRow[];
+  pagination: AttendancePagination;
+}
+
+/** Matches the previous hard cap, so callers that don't paginate are unaffected —
+ *  but `pagination.total` now tells them when the page isn't the whole set. */
+const DEFAULT_PAGE_SIZE = 500;
+const MAX_PAGE_SIZE = 500;
 
 export interface AttendanceViewer {
   employeeId: string | null;
@@ -337,7 +435,7 @@ export function attendanceRowsToCsv(rows: AttendanceRow[]): string {
 }
 
 export class AttendanceService {
-  async list(filters: AttendanceListFilters, viewer: AttendanceViewer, workspaceId: string, db: PrismaClient): Promise<AttendanceRow[]> {
+  async list(filters: AttendanceListFilters, viewer: AttendanceViewer, workspaceId: string, db: PrismaClient): Promise<AttendanceListResult> {
     const where: Prisma.AttendanceWhereInput = { workspaceId, deletedAt: null };
 
     if (viewer.scope === 'own') {
@@ -362,13 +460,24 @@ export class AttendanceService {
       where.date = { gte: startOfUtcDay(new Date(Date.now() - 60 * 86_400_000)) };
     }
 
-    const rows = await db.attendance.findMany({
-      where,
-      include: ATTENDANCE_INCLUDE,
-      orderBy: [{ date: 'desc' }, { checkIn: 'desc' }],
-      take: 500,
-    });
-    return rows.map(toAttendanceRow);
+    const limit = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.trunc(filters.limit ?? DEFAULT_PAGE_SIZE)));
+    const page = Math.max(1, Math.trunc(filters.page ?? 1));
+
+    const [total, rows] = await Promise.all([
+      db.attendance.count({ where }),
+      db.attendance.findMany({
+        where,
+        include: ATTENDANCE_INCLUDE,
+        orderBy: [{ date: 'desc' }, { checkIn: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+    ]);
+
+    return {
+      rows: rows.map(toAttendanceRow),
+      pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
+    };
   }
 
   async getById(id: string, viewer: AttendanceViewer, workspaceId: string, db: PrismaClient): Promise<AttendanceRow | null> {
@@ -384,39 +493,35 @@ export class AttendanceService {
     if (!employee) throw new Error('Employee not found');
 
     const date = startOfUtcDay(input.date ?? new Date());
-    const checkIn = input.checkIn ? resolveDateTime(date, input.checkIn) : undefined;
-    const checkOut = input.checkOut ? resolveDateTime(date, input.checkOut) : undefined;
-    const totalHours = checkIn && checkOut ? Math.max(0, (checkOut.getTime() - checkIn.getTime()) / 3_600_000) : 0;
+    const checkIn = input.checkIn ? resolveDateTime(date, input.checkIn, 'Check-in') : undefined;
+    const rawCheckOut = input.checkOut ? resolveDateTime(date, input.checkOut, 'Check-out') : undefined;
+    // A check-out before the check-in is an overnight shift, not a negative day.
+    const checkOut = checkIn && rawCheckOut ? adjustForOvernight(checkIn, rawCheckOut) : rawCheckOut;
+
+    const breakMinutes = input.breakMinutes ?? 0;
+    if (!Number.isInteger(breakMinutes) || breakMinutes < 0) throw new Error('Break minutes must be a non-negative whole number');
+
+    const policy = await getActivePolicy(workspaceId, db);
+    const metrics = recomputeMetrics(checkIn, checkOut, breakMinutes, policy);
+
+    const fields = {
+      checkIn,
+      checkOut,
+      ...metrics,
+      status: normalizeStatus(input.status) ?? (metrics.isHalfDay ? 'HALF_DAY' : 'PRESENT'),
+      source: normalizeSource(input.source),
+      breakMinutes,
+      isRemote: input.isRemote ?? false,
+      notes: input.notes,
+      // A manual entry for a day whose record was soft-deleted must revive it,
+      // not resurrect a hidden row (the unique key is [employeeId, date]).
+      deletedAt: null,
+    };
 
     const attendance = await db.attendance.upsert({
       where: { employeeId_date: { employeeId: input.employeeId, date } },
-      update: {
-        checkIn,
-        checkOut,
-        totalHours,
-        regularHours: Math.min(totalHours, DEFAULT_FULL_DAY_HOURS),
-        overtimeHours: Math.max(0, totalHours - DEFAULT_FULL_DAY_HOURS),
-        status: normalizeStatus(input.status) ?? 'PRESENT',
-        source: normalizeSource(input.source),
-        breakMinutes: input.breakMinutes ?? 0,
-        isRemote: input.isRemote ?? false,
-        notes: input.notes,
-      },
-      create: {
-        workspaceId,
-        employeeId: input.employeeId,
-        date,
-        checkIn,
-        checkOut,
-        totalHours,
-        regularHours: Math.min(totalHours, DEFAULT_FULL_DAY_HOURS),
-        overtimeHours: Math.max(0, totalHours - DEFAULT_FULL_DAY_HOURS),
-        status: normalizeStatus(input.status) ?? 'PRESENT',
-        source: normalizeSource(input.source),
-        breakMinutes: input.breakMinutes ?? 0,
-        isRemote: input.isRemote ?? false,
-        notes: input.notes,
-      },
+      update: fields,
+      create: { workspaceId, employeeId: input.employeeId, date, ...fields },
       include: ATTENDANCE_INCLUDE,
     });
     return toAttendanceRow(attendance);
@@ -428,7 +533,10 @@ export class AttendanceService {
    * PENDING) updates `approvalStatus`; anything else updates `status`.
    */
   async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<AttendanceRow> {
-    const existing = await db.attendance.findFirst({ where: { id, workspaceId }, select: { id: true, date: true, checkIn: true } });
+    const existing = await db.attendance.findFirst({
+      where: { id, workspaceId },
+      select: { id: true, date: true, checkIn: true, checkOut: true, breakMinutes: true },
+    });
     if (!existing) throw new Error('Attendance record not found');
 
     const data: Prisma.AttendanceUpdateInput = {};
@@ -448,29 +556,43 @@ export class AttendanceService {
     if (patch.source !== undefined) data.source = normalizeSource(patch.source);
     if (typeof patch.notes === 'string' || patch.notes === null) data.notes = patch.notes as string | null;
     if (typeof patch.isRemote === 'boolean') data.isRemote = patch.isRemote;
-    if (typeof patch.breakMinutes === 'number') data.breakMinutes = patch.breakMinutes;
+
+    let breakMinutes: number | undefined;
+    if (patch.breakMinutes !== undefined) {
+      const mins = Number(patch.breakMinutes);
+      if (!Number.isInteger(mins) || mins < 0) throw new Error('Break minutes must be a non-negative whole number');
+      breakMinutes = mins;
+      data.breakMinutes = mins;
+    }
 
     let checkIn: Date | undefined;
     let checkOut: Date | undefined;
     if (typeof patch.checkIn === 'string') {
-      checkIn = resolveDateTime(existing.date, patch.checkIn);
+      checkIn = resolveDateTime(existing.date, patch.checkIn, 'Check-in');
       data.checkIn = checkIn;
     }
     if (typeof patch.checkOut === 'string') {
-      checkOut = resolveDateTime(existing.date, patch.checkOut);
-      data.checkOut = checkOut;
+      checkOut = resolveDateTime(existing.date, patch.checkOut, 'Check-out');
     }
-    if (checkIn || checkOut) {
-      const current = await db.attendance.findUnique({ where: { id }, select: { checkIn: true, checkOut: true } });
-      const effIn = checkIn ?? current?.checkIn ?? undefined;
-      const effOut = checkOut ?? current?.checkOut ?? undefined;
-      if (effIn && effOut) {
-        const totalHours = Math.max(0, (effOut.getTime() - effIn.getTime()) / 3_600_000);
-        data.totalHours = totalHours;
-        data.regularHours = Math.min(totalHours, DEFAULT_FULL_DAY_HOURS);
-        data.overtimeHours = Math.max(0, totalHours - DEFAULT_FULL_DAY_HOURS);
-      }
+
+    // Any change to a punch time OR to break minutes invalidates the derived
+    // hours — recompute from the effective values, not just on check-out.
+    if (checkIn || checkOut || breakMinutes !== undefined) {
+      const effIn = checkIn ?? existing.checkIn;
+      const effOutRaw = checkOut ?? existing.checkOut;
+      const effOut = effIn && effOutRaw ? adjustForOvernight(effIn, effOutRaw) : effOutRaw;
+      if (effOut) data.checkOut = effOut;
+
+      const effBreak = breakMinutes ?? existing.breakMinutes;
+      const policy = await getActivePolicy(workspaceId, db);
+      const metrics = recomputeMetrics(effIn, effOut, effBreak, policy);
+      data.totalHours = metrics.totalHours;
+      data.regularHours = metrics.regularHours;
+      data.overtimeHours = metrics.overtimeHours;
+      data.isHalfDay = metrics.isHalfDay;
+      data.isOvertime = metrics.isOvertime;
     }
+
     if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null;
     if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date();
 
@@ -495,6 +617,20 @@ export class AttendanceService {
 
   /* ── Self-service check-in / check-out / breaks ─────────────────────── */
 
+  /**
+   * Finds today's live (non-deleted) attendance row for an employee.
+   *
+   * The [employeeId, date] unique key means a soft-deleted row still occupies
+   * the slot. Reading through findUnique (as this service used to) surfaced that
+   * hidden row as a real one — so once an admin deleted someone's record, the
+   * employee was told "Already checked in today" and locked out for the rest of
+   * the day. Callers must only ever see live rows; the upsert paths below clear
+   * `deletedAt` so a revived slot becomes a real record again.
+   */
+  private async findLiveDay(employeeId: string, date: Date, db: PrismaClient) {
+    return db.attendance.findFirst({ where: { employeeId, date, deletedAt: null } });
+  }
+
   async checkIn(
     employeeId: string,
     workspaceId: string,
@@ -503,8 +639,6 @@ export class AttendanceService {
   ): Promise<AttendanceRow> {
     const now = new Date();
     const date = startOfUtcDay(now);
-    const existing = await db.attendance.findUnique({ where: { employeeId_date: { employeeId, date } } });
-    if (existing?.checkIn) throw new Error('Already checked in today');
 
     const policy = await getActivePolicy(workspaceId, db);
     const [shift, holiday] = await Promise.all([
@@ -520,11 +654,11 @@ export class AttendanceService {
     }
     // If the policy requires geofencing, coordinates must be supplied and within radius of the office.
     if (policy?.requireGeofence) {
-      if (opts.latitude === undefined || opts.longitude === undefined) {
-        throw new Error('Location is required to check in. Enable location access and try again.');
+      if (!isValidLatLng(opts.latitude, opts.longitude)) {
+        throw new Error('A valid location is required to check in. Enable location access and try again.');
       }
       if (policy.officeLatitude !== null && policy.officeLongitude !== null && policy.geofenceRadiusM !== null) {
-        const distance = haversineMeters(opts.latitude, opts.longitude, policy.officeLatitude, policy.officeLongitude);
+        const distance = haversineMeters(opts.latitude!, opts.longitude!, policy.officeLatitude, policy.officeLongitude);
         if (distance > policy.geofenceRadiusM) {
           throw new Error(`You're ${Math.round(distance)}m from the office — check-in requires being within ${policy.geofenceRadiusM}m.`);
         }
@@ -532,91 +666,162 @@ export class AttendanceService {
     }
 
     const grace = policy?.graceLateMinutes ?? DEFAULT_GRACE_MINUTES;
-    const expectedMinutes = parseHHMM(shift.start);
-    const actualMinutes = now.getHours() * 60 + now.getMinutes();
-    const lateMinutes = Math.max(0, actualMinutes - expectedMinutes - grace);
+    const lateMinutes = Math.max(0, utcMinutesOfDay(now) - parseHHMM(shift.start) - grace);
     const isLate = lateMinutes > 0;
     const weekendDays = (policy?.weekendDays ?? DEFAULT_WEEKEND_DAYS).split(',');
-    const isWeekend = weekendDays.includes(DAY_NAMES[now.getDay()] ?? '');
+    const isWeekend = weekendDays.includes(DAY_NAMES[now.getUTCDay()] ?? '');
 
-    const attendance = await db.attendance.upsert({
-      where: { employeeId_date: { employeeId, date } },
-      update: { checkIn: now, status: isLate ? 'LATE' : 'PRESENT', isLate, lateMinutes, source, isWeekend, isHoliday: !!holiday, isRemote: opts.isRemote ?? false },
-      create: { workspaceId, employeeId, date, checkIn: now, status: isLate ? 'LATE' : 'PRESENT', isLate, lateMinutes, source, isWeekend, isHoliday: !!holiday, isRemote: opts.isRemote ?? false },
-      include: ATTENDANCE_INCLUDE,
+    // The read and both writes run in one transaction so a double-click or a
+    // retried request can't produce two CHECK_IN punch events for one punch.
+    const attendance = await db.$transaction(async (tx) => {
+      const existing = await tx.attendance.findFirst({ where: { employeeId, date, deletedAt: null } });
+      if (existing?.checkIn) throw new Error('Already checked in today');
+
+      const row = await tx.attendance.upsert({
+        where: { employeeId_date: { employeeId, date } },
+        update: {
+          checkIn: now, status: isLate ? 'LATE' : 'PRESENT', isLate, lateMinutes, source,
+          isWeekend, isHoliday: !!holiday, isRemote: opts.isRemote ?? false,
+          // Revive the slot if a soft-deleted row was occupying it.
+          deletedAt: null,
+        },
+        create: {
+          workspaceId, employeeId, date, checkIn: now, status: isLate ? 'LATE' : 'PRESENT', isLate,
+          lateMinutes, source, isWeekend, isHoliday: !!holiday, isRemote: opts.isRemote ?? false,
+        },
+        include: ATTENDANCE_INCLUDE,
+      });
+
+      await tx.punchEvent.create({
+        data: {
+          workspaceId, employeeId, punchType: 'CHECK_IN', punchTime: now, source,
+          latitude: opts.latitude, longitude: opts.longitude, attendanceId: row.id,
+        },
+      });
+      return row;
     });
-    await db.punchEvent.create({
-      data: {
-        workspaceId, employeeId, punchType: 'CHECK_IN', punchTime: now, source,
-        latitude: opts.latitude, longitude: opts.longitude, attendanceId: attendance.id,
-      },
-    });
+
     return toAttendanceRow(attendance);
   }
 
   async checkOut(employeeId: string, workspaceId: string, db: PrismaClient, opts: { latitude?: number; longitude?: number } = {}): Promise<AttendanceRow> {
     const now = new Date();
-    const date = startOfUtcDay(now);
-    const existing = await db.attendance.findUnique({ where: { employeeId_date: { employeeId, date } } });
+    const today = startOfUtcDay(now);
+
+    // A night-shift worker who clocked in at 22:00 checks out the *next*
+    // calendar day. Looking only at today's row told them "Check in before
+    // checking out" and stranded the open shift, so fall back to yesterday's
+    // row when it has an unclosed check-in.
+    let existing = await this.findLiveDay(employeeId, today, db);
+    if (!existing?.checkIn || existing.checkOut) {
+      const yesterday = new Date(today.getTime() - DAY_MS);
+      const prior = await this.findLiveDay(employeeId, yesterday, db);
+      if (prior?.checkIn && !prior.checkOut) existing = prior;
+    }
+
     if (!existing?.checkIn) throw new Error('Check in before checking out');
     if (existing.checkOut) throw new Error('Already checked out today');
 
     const policy = await getActivePolicy(workspaceId, db);
-    const shift = await getExpectedShift(employeeId, date, db, { start: policy?.standardCheckIn, end: policy?.standardCheckOut });
+    const shift = await getExpectedShift(employeeId, existing.date, db, { start: policy?.standardCheckIn, end: policy?.standardCheckOut });
     const grace = policy?.graceEarlyLeaveMinutes ?? DEFAULT_GRACE_MINUTES;
-    const expectedEndMinutes = parseHHMM(shift.end);
-    const actualMinutes = now.getHours() * 60 + now.getMinutes();
-    const earlyMinutes = Math.max(0, expectedEndMinutes - grace - actualMinutes);
+
+    // Only meaningful for a same-day shift; leaving "early" is not a coherent
+    // notion once the clock has wrapped past midnight into the next day.
+    const isOvernight = now.getTime() - existing.checkIn.getTime() > 0 && startOfUtcDay(now).getTime() !== existing.date.getTime();
+    const earlyMinutes = isOvernight
+      ? 0
+      : Math.max(0, parseHHMM(shift.end) - grace - utcMinutesOfDay(now));
     const isEarly = earlyMinutes > 0;
 
-    const totalHours = Math.max(0, (now.getTime() - existing.checkIn.getTime()) / 3_600_000 - existing.breakMinutes / 60);
-    const fullDayHours = policy ? Number(policy.fullDayHours) : DEFAULT_FULL_DAY_HOURS;
-    const halfDayUnder = policy ? Number(policy.halfDayUnderHours) : DEFAULT_HALF_DAY_UNDER_HOURS;
-    const isHalfDay = totalHours < halfDayUnder;
-    const isOvertime = totalHours > fullDayHours;
+    const metrics = recomputeMetrics(existing.checkIn, now, existing.breakMinutes, policy);
 
-    const attendance = await db.attendance.update({
-      where: { id: existing.id },
-      data: {
-        checkOut: now,
-        totalHours,
-        regularHours: Math.min(totalHours, fullDayHours),
-        overtimeHours: Math.max(0, totalHours - fullDayHours),
-        isEarly,
-        earlyMinutes,
-        isHalfDay,
-        isOvertime,
-        status: isHalfDay ? 'HALF_DAY' : existing.status,
-      },
-      include: ATTENDANCE_INCLUDE,
+    const attendance = await db.$transaction(async (tx) => {
+      const row = await tx.attendance.update({
+        where: { id: existing!.id },
+        data: {
+          checkOut: now,
+          ...metrics,
+          isEarly,
+          earlyMinutes,
+          status: metrics.isHalfDay ? 'HALF_DAY' : existing!.status,
+        },
+        include: ATTENDANCE_INCLUDE,
+      });
+      await tx.punchEvent.create({
+        data: {
+          workspaceId, employeeId, punchType: 'CHECK_OUT', punchTime: now, source: existing!.source,
+          latitude: opts.latitude, longitude: opts.longitude, attendanceId: row.id,
+        },
+      });
+      return row;
     });
-    await db.punchEvent.create({
-      data: { workspaceId, employeeId, punchType: 'CHECK_OUT', punchTime: now, source: existing.source, latitude: opts.latitude, longitude: opts.longitude, attendanceId: attendance.id },
-    });
+
     return toAttendanceRow(attendance);
   }
 
   async startBreak(employeeId: string, workspaceId: string, db: PrismaClient): Promise<AttendanceRow> {
     const date = startOfUtcDay(new Date());
-    const existing = await db.attendance.findUnique({ where: { employeeId_date: { employeeId, date } }, include: ATTENDANCE_INCLUDE });
+    const existing = await this.findLiveDay(employeeId, date, db);
     if (!existing?.checkIn) throw new Error('Check in before starting a break');
-    await db.punchEvent.create({ data: { workspaceId, employeeId, punchType: 'BREAK_START', punchTime: new Date(), source: existing.source, attendanceId: existing.id } });
-    return toAttendanceRow(existing);
+    if (existing.checkOut) throw new Error('You have already checked out today');
+
+    // Reject a second BREAK_START while one is still open — otherwise endBreak
+    // measures only from the latest start and the earlier break is lost.
+    if (await this.hasOpenBreak(existing.id, db)) throw new Error('You are already on a break');
+
+    await db.punchEvent.create({
+      data: { workspaceId, employeeId, punchType: 'BREAK_START', punchTime: new Date(), source: existing.source, attendanceId: existing.id },
+    });
+    const row = await db.attendance.findUniqueOrThrow({ where: { id: existing.id }, include: ATTENDANCE_INCLUDE });
+    return toAttendanceRow(row);
   }
 
   async endBreak(employeeId: string, workspaceId: string, db: PrismaClient): Promise<AttendanceRow> {
     const date = startOfUtcDay(new Date());
-    const existing = await db.attendance.findUnique({ where: { employeeId_date: { employeeId, date } } });
+    const existing = await this.findLiveDay(employeeId, date, db);
     if (!existing) throw new Error('No attendance record for today');
+
     const now = new Date();
     const lastStart = await db.punchEvent.findFirst({
       where: { attendanceId: existing.id, punchType: 'BREAK_START' },
       orderBy: { punchTime: 'desc' },
     });
-    await db.punchEvent.create({ data: { workspaceId, employeeId, punchType: 'BREAK_END', punchTime: now, source: existing.source, attendanceId: existing.id } });
-    const minutes = lastStart ? Math.max(0, Math.round((now.getTime() - lastStart.punchTime.getTime()) / 60_000)) : 0;
-    const attendance = await db.attendance.update({ where: { id: existing.id }, data: { breakMinutes: { increment: minutes } }, include: ATTENDANCE_INCLUDE });
+    if (!lastStart || !(await this.hasOpenBreak(existing.id, db))) throw new Error('You are not currently on a break');
+
+    const minutes = Math.max(0, Math.round((now.getTime() - lastStart.punchTime.getTime()) / 60_000));
+    const breakMinutes = existing.breakMinutes + minutes;
+
+    // Break time is subtracted from worked hours, so ending a break after
+    // check-out has to re-derive the totals — payroll reads them.
+    const policy = await getActivePolicy(workspaceId, db);
+    const metrics = recomputeMetrics(existing.checkIn, existing.checkOut, breakMinutes, policy);
+
+    const attendance = await db.$transaction(async (tx) => {
+      await tx.punchEvent.create({
+        data: { workspaceId, employeeId, punchType: 'BREAK_END', punchTime: now, source: existing.source, attendanceId: existing.id },
+      });
+      return tx.attendance.update({
+        where: { id: existing.id },
+        data: {
+          breakMinutes,
+          ...(existing.checkOut ? metrics : {}),
+        },
+        include: ATTENDANCE_INCLUDE,
+      });
+    });
+
     return toAttendanceRow(attendance);
+  }
+
+  /** True when the latest break punch for this day is a START with no matching END. */
+  private async hasOpenBreak(attendanceId: string, db: PrismaClient): Promise<boolean> {
+    const last = await db.punchEvent.findFirst({
+      where: { attendanceId, punchType: { in: ['BREAK_START', 'BREAK_END'] } },
+      orderBy: { punchTime: 'desc' },
+      select: { punchType: true },
+    });
+    return last?.punchType === 'BREAK_START';
   }
 
   /* ── Attendance policy (clock-in rules) ───────────────────────────── */
@@ -695,11 +900,21 @@ export class AttendanceService {
     return toPolicyRow(updated);
   }
 
-  async getToday(employeeId: string, workspaceId: string, db: PrismaClient): Promise<AttendanceRow | null> {
+  /** Today's live record for the signed-in employee — powers the punch widget.
+   *  `onBreak` lets the UI show "End break" instead of "Start break" after a
+   *  reload, which it otherwise has no way to know. */
+  async getToday(
+    employeeId: string,
+    workspaceId: string,
+    db: PrismaClient,
+  ): Promise<(AttendanceRow & { onBreak: boolean }) | null> {
     const date = startOfUtcDay(new Date());
-    const a = await db.attendance.findUnique({ where: { employeeId_date: { employeeId, date } }, include: ATTENDANCE_INCLUDE });
-    if (!a || a.workspaceId !== workspaceId) return null;
-    return toAttendanceRow(a);
+    const a = await db.attendance.findFirst({
+      where: { employeeId, date, workspaceId, deletedAt: null },
+      include: ATTENDANCE_INCLUDE,
+    });
+    if (!a) return null;
+    return { ...toAttendanceRow(a), onBreak: await this.hasOpenBreak(a.id, db) };
   }
 }
 

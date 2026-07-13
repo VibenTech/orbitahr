@@ -27,7 +27,10 @@ router.get('/:id', requirePermission('attendance:view'), controller.getById);
 
 // Write — manual entry / edits (HR/Admin/Manager).
 router.post('/', requirePermission('attendance:create'), controller.create);
-router.post('/bulk', requirePermission('attendance:delete'), controller.bulk);
+// delete | archive | restore — the controller re-checks the specific permission
+// per action (archive/restore need attendance:edit, delete needs attendance:delete)
+// and enforces row-level scope on every target record.
+router.post('/bulk', requireAnyPermission(['attendance:edit', 'attendance:delete']), controller.bulk);
 // Patch also covers approve/reject (status: APPROVED/REJECTED), which only needs attendance:approve.
 router.patch('/:id', requireAnyPermission(['attendance:edit', 'attendance:approve']), controller.update);
 router.put('/:id', requireAnyPermission(['attendance:edit', 'attendance:approve']), controller.update);

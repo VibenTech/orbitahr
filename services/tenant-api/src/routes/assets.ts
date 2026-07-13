@@ -298,6 +298,34 @@ function transformMaintenance(row: any) {
   };
 }
 
+// ── POST /api/assets/bulk ───────────────────────────────────────────────────
+router.post(
+  '/bulk',
+  requirePermission('asset:delete'),
+  body('ids').isArray({ min: 1 }).withMessage('ids must be a non-empty array'),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const ids: string[] = req.body.ids;
+      let count = 0;
+      for (const id of ids) {
+        const existing = await (db as any).asset.findFirst({ where: { id, deletedAt: null } });
+        if (!existing) continue;
+        const writeScope = await assertWriteScope(req, 'delete', existing.assignedToEmployeeId);
+        if (!writeScope.ok) continue;
+        await (db as any).asset.update({ where: { id }, data: { deletedAt: new Date() } });
+        count++;
+      }
+      res.json(successResponse({ count }, `${count} asset(s) deleted`));
+    } catch (err) {
+      logApiError(req, 'assets.POST_bulk', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
+);
+
+// ── Maintenance ──────────────────────────────────────────────────────────────
 // GET /api/assets/maintenance
 router.get(
   '/maintenance',
@@ -333,15 +361,18 @@ router.post(
       const workspaceId = req.user!.workspaceId!;
       const { assetId, type = 'Repair', status = 'Scheduled', scheduledDate, completedDate, cost = 0, vendor, notes } = req.body;
 
-      const asset = await (db as any).asset.findFirst({ where: { id: assetId, deletedAt: null }, select: { id: true } });
+      const asset = await (db as any).asset.findFirst({ where: { id: assetId, deletedAt: null }, select: { id: true, assignedToEmployeeId: true } });
       if (!asset) { res.status(404).json(errorResponse('Asset not found')); return; }
+
+      const writeScope = await assertWriteScope(req, 'edit', asset.assignedToEmployeeId);
+      if (!writeScope.ok) { res.status(writeScope.status).json(errorResponse(writeScope.message)); return; }
 
       const row = await (db as any).assetMaintenance.create({
         data: {
           workspaceId, assetId, type, status,
           scheduledDate: scheduledDate ? new Date(scheduledDate) : null,
           completedDate: completedDate ? new Date(completedDate) : null,
-          cost: cost != null ? Number(cost) : 0,
+          cost: cost != null ? Math.round(Number(cost)) : 0,
           vendor: vendor ?? null, notes: notes ?? null,
         },
         include: { asset: { select: { name: true, tag: true } } },
@@ -364,15 +395,22 @@ const updateMaintenance = async (req: Request, res: Response): Promise<void> => 
   try {
     const db = getDb(req);
     const id = String(req.params['id']);
-    const existing = await (db as any).assetMaintenance.findFirst({ where: { id, deletedAt: null } });
+    const existing = await (db as any).assetMaintenance.findFirst({
+      where: { id, deletedAt: null },
+      include: { asset: { select: { assignedToEmployeeId: true } } },
+    });
     if (!existing) { res.status(404).json(errorResponse('Maintenance not found')); return; }
+
+    const writeScope = await assertWriteScope(req, 'edit', existing.asset?.assignedToEmployeeId);
+    if (!writeScope.ok) { res.status(writeScope.status).json(errorResponse(writeScope.message)); return; }
+
     const { type, status, scheduledDate, completedDate, cost, vendor, notes } = req.body;
     const data: any = {};
     if (type !== undefined) data.type = type;
     if (status !== undefined) data.status = status;
     if (scheduledDate !== undefined) data.scheduledDate = scheduledDate ? new Date(scheduledDate) : null;
     if (completedDate !== undefined) data.completedDate = completedDate ? new Date(completedDate) : null;
-    if (cost !== undefined) data.cost = Number(cost);
+    if (cost !== undefined) data.cost = Math.round(Number(cost));
     if (vendor !== undefined) data.vendor = vendor;
     if (notes !== undefined) data.notes = notes;
     // Completing a repair returns the asset to AVAILABLE (if it was in repair)
@@ -406,8 +444,13 @@ router.delete(
     try {
       const db = getDb(req);
       const id = String(req.params['id']);
-      const existing = await (db as any).assetMaintenance.findFirst({ where: { id, deletedAt: null } });
+      const existing = await (db as any).assetMaintenance.findFirst({
+        where: { id, deletedAt: null },
+        include: { asset: { select: { assignedToEmployeeId: true } } },
+      });
       if (!existing) { res.status(404).json(errorResponse('Maintenance not found')); return; }
+      const writeScope = await assertWriteScope(req, 'edit', existing.asset?.assignedToEmployeeId);
+      if (!writeScope.ok) { res.status(writeScope.status).json(errorResponse(writeScope.message)); return; }
       await (db as any).assetMaintenance.update({ where: { id }, data: { deletedAt: new Date() } });
       res.json(successResponse(null, 'Maintenance deleted'));
     } catch (err) {
@@ -472,6 +515,60 @@ router.get(
   },
 );
 
+// ── POST /api/assets/:id/duplicate ───────────────────────────────────────────
+router.post(
+  '/:id/duplicate',
+  requirePermission('asset:create'),
+  param('id').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const workspaceId = req.user!.workspaceId!;
+      const id = String(req.params['id']);
+      const viewer = await viewerFor(req, 'view');
+      const existing = await (db as any).asset.findFirst({ where: { id, deletedAt: null, ...scopeWhere(viewer) } });
+      if (!existing) { res.status(404).json(errorResponse('Asset not found')); return; }
+
+      const tag = await generateTag(db, workspaceId);
+      const row = await (db as any).asset.create({
+        data: {
+          workspaceId,
+          tag,
+          name: `${existing.name} (Copy)`,
+          categoryId: existing.categoryId,
+          serial: null,
+          condition: existing.condition ?? 'GOOD',
+          status: 'AVAILABLE',
+          location: existing.location ?? null,
+          value: existing.value ?? 0,
+          purchaseCost: existing.purchaseCost ?? 0,
+          purchaseDate: existing.purchaseDate ?? null,
+          vendor: existing.vendor ?? null,
+          notes: existing.notes ? `Cloned from ${existing.tag}. ${existing.notes}` : `Cloned from ${existing.tag}`,
+        },
+        include: assetInclude,
+      });
+      await logHistory(db, workspaceId, row.id, 'CREATED', {
+        newStatus: 'AVAILABLE',
+        byEmployeeId: req.user!.employeeId ?? null,
+        notes: `Duplicated from ${existing.tag}`,
+      });
+
+      const { read: readMap } = await loadModulePolicy(getTenantSlug(req), 'asset', db);
+      const readRule = expandFieldRule(getFieldRule(req, 'asset', 'view'), readMap);
+      res.status(201).json(successResponse(filterFields(transformAsset(row), readRule, ASSET_READ_ALWAYS_KEEP), 'Asset duplicated'));
+    } catch (err: any) {
+      if (err?.code === 'P2002') {
+        res.status(409).json(errorResponse('Asset tag already exists'));
+        return;
+      }
+      logApiError(req, 'assets.POST_duplicate', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
+);
+
 // ── POST /api/assets ─────────────────────────────────────────────────────────
 router.post(
   '/',
@@ -501,8 +598,8 @@ router.post(
           condition: (b.condition ?? 'GOOD').toUpperCase(),
           status: 'AVAILABLE',
           location: b.location ?? null,
-          value: (b.currentValue ?? b.value ?? 0) != null ? Number(b.currentValue ?? b.value ?? 0) : 0,
-          purchaseCost: (b.purchasePrice ?? b.purchaseCost ?? 0) != null ? Number(b.purchasePrice ?? b.purchaseCost ?? 0) : 0,
+          value: Math.round(Number(b.currentValue ?? b.value ?? 0)),
+          purchaseCost: Math.round(Number(b.purchasePrice ?? b.purchaseCost ?? 0)),
           purchaseDate: b.purchaseDate ? new Date(b.purchaseDate) : null,
           vendor: b.vendor ?? null,
           notes: b.notes ?? null,
@@ -513,7 +610,11 @@ router.post(
       const { read: readMap } = await loadModulePolicy(getTenantSlug(req), 'asset', db);
       const readRule = expandFieldRule(getFieldRule(req, 'asset', 'view'), readMap);
       res.status(201).json(successResponse(filterFields(transformAsset(row), readRule, ASSET_READ_ALWAYS_KEEP), 'Asset created'));
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.code === 'P2002') {
+        res.status(409).json(errorResponse('Asset tag already exists'));
+        return;
+      }
       logApiError(req, 'assets.POST', err);
       res.status(500).json(errorResponse('Internal server error'));
     }
@@ -533,6 +634,23 @@ const updateAsset = async (req: Request, res: Response): Promise<void> => {
     if (!writeScope.ok) { res.status(writeScope.status).json(errorResponse(writeScope.message)); return; }
 
     const b = req.body;
+
+    if (b.status !== undefined) {
+      const statusUpper = String(b.status).toUpperCase();
+      if (!VALID_STATUS.includes(statusUpper)) {
+        res.status(400).json(errorResponse(`Invalid status: ${b.status}. Allowed: ${VALID_STATUS.join(', ')}`));
+        return;
+      }
+    }
+
+    if (b.condition !== undefined) {
+      const condUpperStr = String(b.condition).toUpperCase();
+      if (!VALID_CONDITION.includes(condUpperStr)) {
+        res.status(400).json(errorResponse(`Invalid condition: ${b.condition}. Allowed: ${VALID_CONDITION.join(', ')}`));
+        return;
+      }
+    }
+
     const { write: writeMap } = await loadModulePolicy(getTenantSlug(req), 'asset', db);
     const editRule = expandFieldRule(getFieldRule(req, 'asset', 'edit'), writeMap);
     const violations = disallowedWriteFields(b ?? {}, editRule, ASSET_WRITE_ALWAYS_ALLOW);
@@ -545,8 +663,8 @@ const updateAsset = async (req: Request, res: Response): Promise<void> => {
     if (b.condition !== undefined) data.condition = String(b.condition).toUpperCase();
     if (b.status !== undefined) data.status = String(b.status).toUpperCase();
     if (b.location !== undefined) data.location = b.location;
-    if (b.currentValue !== undefined || b.value !== undefined) data.value = Number(b.currentValue ?? b.value ?? 0);
-    if (b.purchasePrice !== undefined || b.purchaseCost !== undefined) data.purchaseCost = Number(b.purchasePrice ?? b.purchaseCost ?? 0);
+    if (b.currentValue !== undefined || b.value !== undefined) data.value = Math.round(Number(b.currentValue ?? b.value ?? 0));
+    if (b.purchasePrice !== undefined || b.purchaseCost !== undefined) data.purchaseCost = Math.round(Number(b.purchasePrice ?? b.purchaseCost ?? 0));
     if (b.purchaseDate !== undefined) data.purchaseDate = b.purchaseDate ? new Date(b.purchaseDate) : null;
     if (b.vendor !== undefined) data.vendor = b.vendor;
     if (b.notes !== undefined) data.notes = b.notes;
@@ -559,7 +677,11 @@ const updateAsset = async (req: Request, res: Response): Promise<void> => {
     const { read: readMap } = await loadModulePolicy(getTenantSlug(req), 'asset', db);
     const readRule = expandFieldRule(getFieldRule(req, 'asset', 'view'), readMap);
     res.json(successResponse(filterFields(transformAsset(row), readRule, ASSET_READ_ALWAYS_KEEP), 'Asset updated'));
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.code === 'P2002') {
+      res.status(409).json(errorResponse('Asset tag already exists'));
+      return;
+    }
     logApiError(req, 'assets.UPDATE', err);
     res.status(500).json(errorResponse('Internal server error'));
   }
@@ -584,6 +706,7 @@ router.post(
       const existing = await (db as any).asset.findFirst({ where: { id, deletedAt: null } });
       if (!existing) { res.status(404).json(errorResponse('Asset not found')); return; }
       if (existing.status === 'RETIRED') { res.status(400).json(errorResponse('Cannot assign a retired asset')); return; }
+      if (existing.status === 'IN_REPAIR') { res.status(400).json(errorResponse('Cannot assign an asset currently in repair')); return; }
 
       const employee = await (db as any).employee.findFirst({ where: { id: employeeId, workspaceId, deletedAt: null }, select: { id: true } });
       if (!employee) { res.status(404).json(errorResponse('Employee not found')); return; }
@@ -593,6 +716,17 @@ router.post(
       // only hand an asset to themselves or someone in their scope.
       const writeScope = await assertWriteScope(req, 'edit', employeeId);
       if (!writeScope.ok) { res.status(writeScope.status).json(errorResponse(writeScope.message)); return; }
+
+      // If already assigned to a different holder, log RETURNED event for the prior holder first to preserve audit history
+      if (existing.status === 'ASSIGNED' && existing.assignedToEmployeeId && existing.assignedToEmployeeId !== employeeId) {
+        await logHistory(db, workspaceId, id, 'RETURNED', {
+          employeeId: existing.assignedToEmployeeId,
+          byEmployeeId: req.user!.employeeId ?? null,
+          previousStatus: existing.status,
+          newStatus: 'AVAILABLE',
+          notes: `Reassigned to another employee`,
+        });
+      }
 
       const row = await (db as any).asset.update({
         where: { id },
@@ -661,7 +795,7 @@ router.delete(
       if (!existing) { res.status(404).json(errorResponse('Asset not found')); return; }
       const writeScope = await assertWriteScope(req, 'delete', existing.assignedToEmployeeId);
       if (!writeScope.ok) { res.status(writeScope.status).json(errorResponse(writeScope.message)); return; }
-      await (db as any).asset.update({ where: { id }, data: { deletedAt: new Date(), status: existing.status } });
+      await (db as any).asset.update({ where: { id }, data: { deletedAt: new Date() } });
       res.json(successResponse(null, 'Asset deleted'));
     } catch (err) {
       logApiError(req, 'assets.DELETE', err);

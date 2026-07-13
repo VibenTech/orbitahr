@@ -67,6 +67,43 @@ function triggerDownload(filename: string, content: string, mime = "text/csv;cha
 }
 
 /**
+ * Download a CSV for a resolved range straight from the backend export route.
+ * Shared by the export sheet and the one-click report presets.
+ *
+ * The relative `/api/*` path goes through the Next BFF proxy, which injects the
+ * auth token and tenant slug — hence no Authorization header here.
+ */
+export async function exportAttendanceRange(
+  range: string,
+  customStart?: string,
+  customEnd?: string,
+): Promise<string> {
+  const { start, end } = resolveRange(range, customStart, customEnd);
+  const qs = new URLSearchParams({ startDate: start, endDate: end });
+  const res = await fetch(`/api/attendance/export?${qs.toString()}`, {
+    method: "GET",
+    credentials: "same-origin",
+    headers: { Accept: "text/csv" },
+  });
+  if (!res.ok) {
+    let message = "Export failed";
+    try {
+      const body = await res.json();
+      if (body?.message) message = body.message;
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new Error(message);
+  }
+  const text = await res.text();
+  triggerDownload(`attendance-${start}_to_${end}.csv`, text);
+  const count = text.trim() ? Math.max(0, text.trim().split(/\r?\n/).length - 1) : 0;
+  return count > 0
+    ? `Exported ${count} attendance record${count === 1 ? "" : "s"} (${start} → ${end})`
+    : `No attendance records found for ${start} → ${end}`;
+}
+
+/**
  * Open the "Export attendance" sheet. The operator picks how much history to
  * export (the required range prompt), then we stream a CSV from the backend.
  */
@@ -100,33 +137,18 @@ export function openAttendanceExport() {
       { name: "startDate", label: "From (custom only)", type: "date", helper: "Used when range is Custom" },
       { name: "endDate", label: "To (custom only)", type: "date", helper: "Used when range is Custom" },
     ],
-    onSubmit: async (v) => {
-      const { start, end } = resolveRange(v.range, v.startDate, v.endDate);
-      const qs = new URLSearchParams({ startDate: start, endDate: end });
-      const res = await fetch(`/api/attendance/export?${qs.toString()}`, {
-        method: "GET",
-        credentials: "same-origin",
-        headers: { Accept: "text/csv" },
-      });
-      if (!res.ok) {
-        let message = "Export failed";
-        try {
-          const body = await res.json();
-          if (body?.message) message = body.message;
-        } catch {
-          /* non-JSON error body */
-        }
-        throw new Error(message);
-      }
-      const text = await res.text();
-      triggerDownload(`attendance-${start}_to_${end}.csv`, text);
-      const count = text.trim() ? Math.max(0, text.trim().split(/\r?\n/).length - 1) : 0;
-      return count > 0
-        ? `Exported ${count} attendance record${count === 1 ? "" : "s"} (${start} → ${end})`
-        : `No attendance records found for ${start} → ${end}`;
-    },
+    onSubmit: (v) => exportAttendanceRange(v.range, v.startDate, v.endDate),
   });
 }
+
+/** One-click export presets shown in the Reports tab. Each is a real CSV pull
+ *  over a real range — they replace a hardcoded list of fake saved files. */
+export const ATTENDANCE_REPORT_PRESETS: { name: string; description: string; range: string }[] = [
+  { name: "This month", description: "Every record from the 1st to today", range: "thisMonth" },
+  { name: "Last month", description: "The previous calendar month in full", range: "lastMonth" },
+  { name: "Last 90 days", description: "A quarter of attendance history", range: "last90" },
+  { name: "Year to date", description: "January 1st through today", range: "ytd" },
+];
 
 /** Build and download a CSV for an explicit set of already-loaded rows (bulk export). */
 export function exportAttendanceRowsCsv(

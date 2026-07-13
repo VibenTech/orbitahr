@@ -518,6 +518,7 @@ export type Asset = BaseEntity & {
   assignedToId?: string;
   assignedAt?: string;
   assignedById?: string;
+  expectedReturnDate?: string;
   // Frontend compat
   tag?: string;
   serial?: string;

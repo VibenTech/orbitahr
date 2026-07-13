@@ -161,3 +161,30 @@ export function useUnassignAsset() {
     onSuccess: invalidate,
   });
 }
+
+// ── Asset History ───────────────────────────────────────────────────────────
+
+export type AssetHistoryItem = {
+  id: string;
+  action: string;
+  employee: string | null;
+  by: string | null;
+  previousStatus: string | null;
+  newStatus: string | null;
+  condition: string | null;
+  notes: string | null;
+  createdAt: string | null;
+};
+
+export function useAssetHistory(assetId: string | null) {
+  return useQuery<AssetHistoryItem[]>({
+    queryKey: ["asset-history", assetId],
+    queryFn: async () => {
+      if (!assetId) return [];
+      const res = await apiRequest<AssetHistoryItem[]>(`/api/assets/${assetId}/history`);
+      return (res.data ?? []) as AssetHistoryItem[];
+    },
+    enabled: !!assetId,
+  });
+}
+

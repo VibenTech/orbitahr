@@ -28,7 +28,6 @@ import {
 import {
   Clock,
   Download,
-  Upload,
   Settings2,
   UserCheck,
   UserX,
@@ -51,7 +50,13 @@ import { performStatusChange } from "@/services/crud-dispatcher";
 import { toast } from "sonner";
 import { useAttendance, useEmployees } from "@/hooks/use-entities";
 import { openAttendanceRulesSheet } from "@/components/shell/attendance-rules-sheet";
-import { openAttendanceExport, exportAttendanceRowsCsv } from "./attendance-actions";
+import {
+  openAttendanceExport,
+  exportAttendanceRowsCsv,
+  exportAttendanceRange,
+  ATTENDANCE_REPORT_PRESETS,
+} from "./attendance-actions";
+import { LivePunchCard } from "./live-punch-card";
 import type { Attendance, AttendanceStatus, AttendanceSource } from "@/types";
 
 /* ----------------------------------------------------------------------------
@@ -232,15 +237,15 @@ export function AttendanceModule() {
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openAttendanceExport()}>
               <Download className="h-4 w-4" /> Export
             </Button>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openConfirm({ title: "Import shifts?", description: "Upload a CSV with shift assignments.", tone: "primary", onConfirm: () => { toast.success("Shifts imported"); } })}>
-              <Upload className="h-4 w-4" /> Import shifts
-            </Button>
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openAttendanceRulesSheet()}>
               <Settings2 className="h-4 w-4" /> Clock-in rules
             </Button>
           </React.Fragment>
         }
       />
+
+      {/* Self-service punch controls for the signed-in employee. */}
+      <LivePunchCard />
 
       {/* KPI row — computed from live data */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -488,26 +493,31 @@ export function AttendanceModule() {
 
             <Card>
               <CardHeader>
-                <CardTitle>Report Snapshots</CardTitle>
-                <CardDescription>Saved & scheduled exports</CardDescription>
+                <CardTitle>Quick Exports</CardTitle>
+                <CardDescription>Download attendance history as CSV</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3 pt-0">
-                {[
-                  { name: "Monthly attendance summary", date: "Apr 1", size: "1.2 MB", tone: "primary" },
-                  { name: "Lateness report — Q1", date: "Apr 1", size: "640 KB", tone: "warning" },
-                  { name: "Overtime hours by dept", date: "Mar 31", size: "880 KB", tone: "info" },
-                  { name: "Remote vs on-site ratio", date: "Mar 28", size: "412 KB", tone: "success" },
-                ].map((r) => (
-                  <button key={r.name} className="flex w-full items-center justify-between rounded-lg border border-border bg-card p-3 text-left transition-colors hover:bg-muted/40">
+                {ATTENDANCE_REPORT_PRESETS.map((r) => (
+                  <button
+                    key={r.range}
+                    onClick={async () => {
+                      try {
+                        toast.success(await exportAttendanceRange(r.range));
+                      } catch (e) {
+                        toast.error(e instanceof Error ? e.message : "Export failed");
+                      }
+                    }}
+                    className="flex w-full items-center justify-between rounded-lg border border-border bg-card p-3 text-left transition-colors hover:bg-muted/40"
+                  >
                     <div className="min-w-0">
                       <p className="truncate text-[13px] font-medium text-foreground">{r.name}</p>
-                      <p className="text-[11px] text-muted-foreground">{r.date} · {r.size}</p>
+                      <p className="text-[11px] text-muted-foreground">{r.description}</p>
                     </div>
                     <Download className="h-4 w-4 text-muted-foreground" />
                   </button>
                 ))}
                 <Button variant="outline" size="sm" className="w-full gap-1.5" onClick={() => openAttendanceExport()}>
-                  Generate custom report <ChevronRight className="h-3.5 w-3.5" />
+                  Custom range <ChevronRight className="h-3.5 w-3.5" />
                 </Button>
               </CardContent>
             </Card>

@@ -20,6 +20,16 @@ function firstString(v: unknown): string | undefined {
   return undefined;
 }
 
+function firstNumber(v: unknown): number | undefined {
+  const raw = firstString(v);
+  if (raw === undefined) return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+/** The service clamps to its own max page size; this just asks for all of it. */
+const EXPORT_MAX_ROWS = 500;
+
 /** Write guard: own/team/department-scope holders may only touch attendance within their scope. */
 async function assertWriteScope(
   req: Request,
@@ -45,19 +55,21 @@ export class AttendanceController {
   async list(req: Request, res: Response): Promise<void> {
     try {
       const viewer = await viewerFor(req, 'view');
-      const rows = await attendanceService.list(
+      const { rows, pagination } = await attendanceService.list(
         {
           employeeId: firstString(req.query.employeeId) ?? firstString(req.query.userId),
           status: firstString(req.query.status),
           date: firstString(req.query.date),
           startDate: firstString(req.query.startDate),
           endDate: firstString(req.query.endDate),
+          page: firstNumber(req.query.page),
+          limit: firstNumber(req.query.limit),
         },
         viewer,
         req.user!.workspaceId!,
         getDb(req),
       );
-      res.json({ success: true, data: rows });
+      res.json({ success: true, data: rows, pagination });
     } catch (error) {
       logApiError(req, 'attendance.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load attendance')));
@@ -68,13 +80,16 @@ export class AttendanceController {
   async exportCsv(req: Request, res: Response): Promise<void> {
     try {
       const viewer = await viewerFor(req, 'view');
-      const rows = await attendanceService.list(
+      // The export is the whole filtered set, not one page — an export that
+      // silently stopped at the page boundary would be worse than useless.
+      const { rows } = await attendanceService.list(
         {
           employeeId: firstString(req.query.employeeId) ?? firstString(req.query.userId),
           status: firstString(req.query.status),
           date: firstString(req.query.date),
           startDate: firstString(req.query.startDate),
           endDate: firstString(req.query.endDate),
+          limit: EXPORT_MAX_ROWS,
         },
         viewer,
         req.user!.workspaceId!,
@@ -227,7 +242,42 @@ export class AttendanceController {
         res.status(400).json(errorResponse('action must be delete, archive or restore'));
         return;
       }
-      const count = await attendanceService.bulkAction(ids, action, req.user!.workspaceId!, getDb(req));
+
+      // Archiving/restoring is a lesser act than deleting, matching the
+      // single-record path; only a real delete demands attendance:delete.
+      const requiredAction = action === 'delete' ? 'delete' : 'edit';
+      if (!req.user!.isSuperAdmin && !req.user!.permissions.includes(`attendance:${requiredAction}`)) {
+        res.status(403).json(errorResponse('Insufficient permissions'));
+        return;
+      }
+
+      // Row-level scope: without this a team- or department-scoped manager could
+      // pass arbitrary record ids and delete attendance for employees outside
+      // their scope. Every target is checked before anything is written.
+      const targets = await getDb(req).attendance.findMany({
+        where: { id: { in: ids }, workspaceId: req.user!.workspaceId! },
+        select: { id: true, employeeId: true },
+      });
+      const employeeIds = [...new Set(targets.map((t) => t.employeeId))];
+      for (const employeeId of employeeIds) {
+        const guard = await assertWriteScope(req, requiredAction, employeeId);
+        if (!guard.ok) {
+          res.status(guard.status).json(errorResponse(guard.message));
+          return;
+        }
+      }
+
+      // Only act on ids that actually resolved inside this workspace.
+      const allowedIds = targets.map((t) => t.id);
+      if (allowedIds.length === 0) {
+        res.json({ success: true, message: `Bulk ${action} complete`, data: { count: 0 } });
+        return;
+      }
+
+      const count = await attendanceService.bulkAction(allowedIds, action, req.user!.workspaceId!, getDb(req));
+      auditService
+        .log(getDb(req), auditService.fromReq(req), action === 'restore' ? 'Restore' : 'Delete', 'Attendance', undefined, `Bulk ${action}: ${count} attendance records`)
+        .catch(() => null);
       res.json({ success: true, message: `Bulk ${action} complete`, data: { count } });
     } catch (error) {
       logApiError(req, 'attendance.bulk', error);

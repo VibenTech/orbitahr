@@ -477,6 +477,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "IT Equipment", value: "it" },
         { label: "Furniture", value: "furniture" },
         { label: "Vehicle", value: "vehicle" },
+        { label: "Equipment", value: "equipment" },
         { label: "Other", value: "other" },
       ], required: true },
       { name: "serialNumber", label: "Serial number", type: "text", placeholder: "C02XK1..." },
@@ -527,31 +528,6 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
       { name: "notes", label: "Notes", type: "textarea", placeholder: "Optional remarks...", colSpan: 2, rows: 2 },
     ],
     onSubmit: (v) => `Attendance logged for ${v.employeeId} on ${v.date} (${v.status}).`,
-  },
-
-  "assign-asset": {
-    id: "assign-asset",
-    module: "asset",
-    title: "Assign Asset",
-    description: "Allocate an asset to an employee.",
-    icon: Boxes,
-    iconTone: "info",
-    submitLabel: "Assign asset",
-    fields: [
-      { name: "employee", label: "Assign to", type: "select", options: [
-        { label: "Sarah Chen", value: "sarah" },
-        { label: "Marcus Reid", value: "marcus" },
-        { label: "Priya Patel", value: "priya" },
-      ], required: true },
-      { name: "condition", label: "Handover condition", type: "select", options: [
-        { label: "New", value: "new" },
-        { label: "Good", value: "good" },
-        { label: "Fair", value: "fair" },
-      ]},
-      { name: "expectedReturn", label: "Expected return date", type: "date" },
-      { name: "notes", label: "Notes", type: "textarea", placeholder: "Any handover notes...", colSpan: 2 },
-    ],
-    onSubmit: () => `Asset assigned. Employee notified — signature request sent.`,
   },
 
   "upload-document": {

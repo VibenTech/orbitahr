@@ -15,7 +15,7 @@ import {
   OrbitaSheet, OrbitaSheetContent, OrbitaSheetHeader, OrbitaSheetBody,
 } from "@/components/ui/orbita-sheet";
 import { usePermission, useCan } from "@/hooks/use-permission";
-import { ShieldCheck, Lock, RotateCcw } from "lucide-react";
+import { ShieldCheck, Lock, RotateCcw, AlertTriangle, RefreshCw, Eye, History, FileText } from "lucide-react";
 import {
   Boxes, Plus, UserCheck, ClipboardCheck, Monitor, Armchair, Car, Wrench, Package,
   MapPin, CalendarClock, TrendingDown, ChevronRight, Trash2, type LucideIcon,
@@ -25,28 +25,38 @@ import {
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { cn } from "@/lib/utils";
-import { openActionById, quickExport } from "@/lib/orbita/action-registry";
+import { openActionById } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions, RowActions } from "@/components/shared/row-actions";
 import { performBulkDelete } from "@/services/crud-dispatcher";
 import { toast } from "sonner";
 import { useAssets, useEmployees } from "@/hooks/use-entities";
 import {
-  useAssetStats, useAssetAssignments, useAssetMaintenance,
+  useAssetStats, useAssetAssignments, useAssetMaintenance, useAssetHistory,
   useCreateMaintenance, useUpdateMaintenance, useDeleteMaintenance,
   useAssignAsset, useUnassignAsset,
-  type AssetAssignment, type AssetMaintenance,
+  type AssetAssignment, type AssetMaintenance, type AssetHistoryItem,
 } from "@/hooks/use-assets-data";
 import type { Asset, AssetStatus } from "@/types";
 
 /* ----------------------------------------------------------------------------
- * Display helpers
+ * Display helpers & CSV Exporters
  * -------------------------------------------------------------------------- */
 
 const currency = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+const CAT_NAMES: Record<string, string> = {
+  it: "IT Equipment", furniture: "Furniture", vehicle: "Vehicle", equipment: "Equipment", other: "Other",
+};
+
+const catLabel = (c?: string) => {
+  if (!c) return "Other";
+  const norm = c.toLowerCase();
+  return CAT_NAMES[norm] ?? capitalize(c);
+};
 
 const fmtDate = (iso?: string | null) => {
   if (!iso) return "—";
@@ -91,8 +101,8 @@ const COND_TONE_PROD: Record<string, "success" | "info" | "warning" | "destructi
 const condUpper = (c?: string) => (c ?? "GOOD").toUpperCase();
 const condLabel = (c?: string) => { const u = condUpper(c); return u.charAt(0) + u.slice(1).toLowerCase(); };
 
-const catIcon = (c: string): LucideIcon => CAT_ICON[c] ?? Package;
-const catToneClass = (c: string) => CAT_TONE_CLASS[c] ?? CAT_TONE_CLASS.other;
+const catIcon = (c: string): LucideIcon => CAT_ICON[c.toLowerCase()] ?? Package;
+const catToneClass = (c: string) => CAT_TONE_CLASS[c.toLowerCase()] ?? CAT_TONE_CLASS.other;
 
 const MAINT_TONE: Record<string, "secondary" | "info" | "success" | "destructive"> = {
   Scheduled: "secondary", "In Progress": "info", Completed: "success", Overdue: "destructive",
@@ -103,13 +113,120 @@ const tooltipStyle = {
   borderRadius: 12, fontSize: 13, boxShadow: "var(--shadow-lg)",
 };
 
+/* Real Client-side CSV Download Primitives */
+
+function downloadCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
+  const escapeCell = (cell: any) => {
+    if (cell === null || cell === undefined) return '""';
+    const str = String(cell);
+    if (str.includes('"') || str.includes(',') || str.includes('\n')) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return `"${str}"`;
+  };
+  const content = [headers.map(escapeCell).join(","), ...rows.map((row) => row.map(escapeCell).join(","))].join("\n");
+  const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.setAttribute("href", url);
+  link.setAttribute("download", `${filename}_${new Date().toISOString().slice(0, 10)}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+  toast.success(`Exported ${filename}.csv — check your downloads`);
+}
+
+function exportAssetsCsv(assets: Asset[]) {
+  const headers = ["Tag", "Name", "Category", "Serial Number", "Status", "Condition", "Assigned To", "Assigned At", "Expected Return", "Location", "Purchase Cost", "Current Value", "Purchase Date", "Vendor", "Notes"];
+  const rows = assets.map((a) => [
+    a.assetTag ?? a.tag,
+    a.name,
+    catLabel(a.category as string),
+    a.serialNumber ?? a.serial,
+    a.status,
+    a.condition,
+    a.assignedTo ?? "Unassigned",
+    fmtDate(a.assignedAt),
+    fmtDate(a.expectedReturnDate),
+    a.location,
+    a.purchasePrice ?? a.purchaseCost ?? 0,
+    a.currentValue ?? a.value ?? 0,
+    fmtDate(a.purchaseDate),
+    a.vendor,
+    a.notes,
+  ]);
+  downloadCsv("assets_inventory", headers, rows);
+}
+
+function exportAssignmentsCsv(assignments: AssetAssignment[]) {
+  const headers = ["Asset Tag", "Asset Name", "Category", "Assigned To", "Department", "Assigned At", "Expected Return", "Condition"];
+  const rows = assignments.map((a) => [
+    a.tag,
+    a.asset,
+    catLabel(a.category),
+    a.employee ?? "—",
+    a.department ?? "—",
+    fmtDate(a.assignedAt),
+    fmtDate(a.expectedReturn),
+    a.condition,
+  ]);
+  downloadCsv("asset_assignments", headers, rows);
+}
+
+function exportMaintenanceCsv(records: AssetMaintenance[]) {
+  const headers = ["Asset Tag", "Asset Name", "Maintenance Type", "Status", "Scheduled Date", "Completed Date", "Vendor", "Cost", "Notes"];
+  const rows = records.map((r) => [
+    r.tag ?? "—",
+    r.asset ?? "—",
+    r.type,
+    r.status,
+    fmtDate(r.scheduledDate ?? r.scheduled),
+    fmtDate(r.completedDate),
+    r.vendor ?? "—",
+    r.cost,
+    r.notes ?? "—",
+  ]);
+  downloadCsv("asset_maintenance", headers, rows);
+}
+
+function exportAuditCsv(assets: Asset[], maintenance: AssetMaintenance[]) {
+  const headers = ["Record Type", "Tag / ID", "Asset Name", "Category / Type", "Status", "Holder / Vendor", "Date", "Value / Cost", "Notes"];
+  const assetRows = assets.map((a) => [
+    "ASSET",
+    a.assetTag ?? a.tag,
+    a.name,
+    catLabel(a.category as string),
+    a.status,
+    a.assignedTo ?? "Unassigned",
+    fmtDate(a.assignedAt ?? a.purchaseDate),
+    a.currentValue ?? a.value ?? 0,
+    a.notes,
+  ]);
+  const maintRows = maintenance.map((m) => [
+    "MAINTENANCE",
+    m.tag ?? m.assetId,
+    m.asset ?? "—",
+    m.type,
+    m.status,
+    m.vendor ?? "—",
+    fmtDate(m.scheduledDate ?? m.scheduled),
+    m.cost,
+    m.notes,
+  ]);
+  downloadCsv("asset_audit_report", headers, [...assetRows, ...maintRows]);
+}
+
 /* ----------------------------------------------------------------------------
  * Module
  * -------------------------------------------------------------------------- */
 
 export function AssetsModule() {
-  const { items: assets, isLoading } = useAssets();
-  const { data: stats } = useAssetStats();
+  const { items: assets, isLoading, error: assetsError, query: assetsQuery } = useAssets();
+  const isError = !!assetsError;
+  const refetch = () => assetsQuery.refetch();
+  const { data: stats, isError: statsError, refetch: refetchStats } = useAssetStats();
+  const { data: maintenance = [] } = useAssetMaintenance();
 
   const perm = usePermission("asset", "view");
   const canCreate = useCan("asset", "create");
@@ -118,11 +235,16 @@ export function AssetsModule() {
 
   const [assignSheetOpen, setAssignSheetOpen] = React.useState(false);
   const [assignTargetId, setAssignTargetId] = React.useState<string | null>(null);
+  const [detailAssetId, setDetailAssetId] = React.useState<string | null>(null);
   const [maintSheetOpen, setMaintSheetOpen] = React.useState(false);
   const [categoryFilter, setCategoryFilter] = React.useState<string | null>(null);
   const [activeTab, setActiveTab] = React.useState("inventory");
 
-  const inventoryColumns = useInventoryColumns((id) => { setAssignTargetId(id); setAssignSheetOpen(true); }, canEdit);
+  const inventoryColumns = useInventoryColumns(
+    (id) => { setAssignTargetId(id); setAssignSheetOpen(true); },
+    (id) => setDetailAssetId(id),
+    canEdit,
+  );
 
   const COL_FIELD_MAP: Record<string, string> = {
     assetTag: "name", category: "category", serialNumber: "serial_no", assignedToId: "assigned_date",
@@ -158,13 +280,13 @@ export function AssetsModule() {
   }, [assets]);
 
   const assetsByCat = React.useMemo(
-    () => categoryCards.map((c) => ({ name: c.name, value: c.count, fill: c.color })),
+    () => categoryCards.map((c) => ({ name: catLabel(c.name), value: c.count, fill: c.color })),
     [categoryCards],
   );
 
   const assignmentRate = React.useMemo(() => {
     return categoryCards.map((c) => ({
-      name: c.name,
+      name: catLabel(c.name),
       assigned: assets.filter((a) => a.category === c.name && a.status === "ASSIGNED").length,
       available: assets.filter((a) => a.category === c.name && a.status === "AVAILABLE").length,
     }));
@@ -196,7 +318,7 @@ export function AssetsModule() {
                 <UserCheck className="h-4 w-4" /> Assign
               </Button>
             )}
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("assets")}>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportAuditCsv(assets, maintenance)}>
               <ClipboardCheck className="h-4 w-4" /> Export audit
             </Button>
             {canCreate && (
@@ -226,6 +348,21 @@ export function AssetsModule() {
             {perm.hiddenFields.length} field(s) hidden by your role&apos;s permissions.
             <span className="ml-1 text-primary">Scope: {perm.scope}</span>
           </p>
+        </div>
+      )}
+
+      {(isError || statsError) && (
+        <div className="mb-4 flex items-center justify-between rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-amber-900 dark:text-amber-200">
+          <div className="flex items-center gap-3">
+            <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <div>
+              <p className="text-sm font-medium">Failed to load asset dataset</p>
+              <p className="text-xs text-amber-700 dark:text-amber-300">An API error occurred while retrieving information from the server.</p>
+            </div>
+          </div>
+          <Button variant="outline" size="sm" className="gap-1.5 border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20" onClick={() => { refetch(); refetchStats(); }}>
+            <RefreshCw className="h-3.5 w-3.5" /> Retry
+          </Button>
         </div>
       )}
 
@@ -259,7 +396,7 @@ export function AssetsModule() {
                 </div>
                 {categoryFilter && (
                   <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setCategoryFilter(null)}>
-                    <RotateCcw className="h-3.5 w-3.5" /> Clear filter: {capitalize(categoryFilter)}
+                    <RotateCcw className="h-3.5 w-3.5" /> Clear filter: {catLabel(categoryFilter)}
                   </Button>
                 )}
               </div>
@@ -282,12 +419,13 @@ export function AssetsModule() {
                   columns={visibleColumns}
                   data={filteredAssets}
                   getRowId={(r) => r.id}
+                  onRowClick={(r) => setDetailAssetId(r.id)}
                   searchKeys={["assetTag", "tag", "name", "serialNumber", "serial", "assignedTo", "location"]}
                   searchPlaceholder="Search by tag, name, serial..."
                   pageSize={10}
                   defaultSort={{ key: "assetTag", dir: "asc" }}
                   bulkActions={[
-                    { label: "Export", onClick: () => quickExport("assets") },
+                    { label: "Export selected", onClick: (sel: Asset[]) => exportAssetsCsv(sel) },
                     ...(canDelete ? [{
                       label: "Delete",
                       onClick: async (sel: Asset[]) => { await performBulkDelete("assets", sel.map((r) => r.id)); },
@@ -323,7 +461,7 @@ export function AssetsModule() {
                         <span className="h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />
                       </div>
                       <div>
-                        <p className="text-[13px] text-muted-foreground">{capitalize(c.name)}</p>
+                        <p className="text-[13px] text-muted-foreground">{catLabel(c.name)}</p>
                         <p className="mt-1 text-2xl font-semibold tabular-nums text-foreground">{c.count}</p>
                         <p className="text-[12px] text-muted-foreground">{currency(c.value)} total value</p>
                       </div>
@@ -374,7 +512,7 @@ export function AssetsModule() {
                         <div key={c.name} className="flex items-center justify-between text-[13px]">
                           <span className="flex items-center gap-2">
                             <span className="h-2.5 w-2.5 rounded-full" style={{ background: c.fill }} />
-                            <span className="text-muted-foreground">{capitalize(c.name)}</span>
+                            <span className="text-muted-foreground">{c.name}</span>
                           </span>
                           <span className="tabular-nums font-medium">{c.value}</span>
                         </div>
@@ -443,6 +581,15 @@ export function AssetsModule() {
       {maintSheetOpen && (
         <ScheduleMaintenanceSheet assets={assets} onClose={() => setMaintSheetOpen(false)} />
       )}
+      {detailAssetId && (
+        <AssetDetailSheet
+          assetId={detailAssetId}
+          assets={assets}
+          onClose={() => setDetailAssetId(null)}
+          onAssign={(id) => { setDetailAssetId(null); setAssignTargetId(id); setAssignSheetOpen(true); }}
+          canEdit={canEdit}
+        />
+      )}
     </ModuleScaffold>
   );
 }
@@ -451,7 +598,7 @@ export function AssetsModule() {
  * Inventory columns
  * -------------------------------------------------------------------------- */
 
-function useInventoryColumns(onAssign: (id: string) => void, canEdit: boolean): Column<Asset>[] {
+function useInventoryColumns(onAssign: (id: string) => void, onViewDetail: (id: string) => void, canEdit: boolean): Column<Asset>[] {
   const { mutate: unassign } = useUnassignAsset();
   return React.useMemo(() => [
     {
@@ -474,7 +621,7 @@ function useInventoryColumns(onAssign: (id: string) => void, canEdit: boolean): 
     },
     {
       key: "category", header: "Category", sortValue: (r) => r.category,
-      cell: (r) => <Badge variant={CAT_TONE[r.category as string] ?? "secondary"} size="sm">{capitalize(r.category as string)}</Badge>,
+      cell: (r) => <Badge variant={CAT_TONE[r.category as string] ?? "secondary"} size="sm">{catLabel(r.category as string)}</Badge>,
     },
     {
       key: "serialNumber", header: "Serial Number", sortValue: (r) => r.serialNumber ?? r.serial ?? "",
@@ -524,6 +671,9 @@ function useInventoryColumns(onAssign: (id: string) => void, canEdit: boolean): 
       key: "actions", header: "Actions", align: "right", hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+          <Button variant="ghost" size="icon-sm" aria-label="View details" title="View asset details" onClick={() => onViewDetail(r.id)}>
+            <Eye className="h-4 w-4" />
+          </Button>
           {canEdit && r.status === "ASSIGNED" ? (
             <Button variant="ghost" size="icon-sm" aria-label="Return" title="Return asset"
               onClick={() => openConfirm({
@@ -539,11 +689,11 @@ function useInventoryColumns(onAssign: (id: string) => void, canEdit: boolean): 
               <UserCheck className="h-4 w-4" />
             </Button>
           ) : null}
-          {canEdit && <EntityRowActions entity="assets" module="asset" id={r.id} name={r.name} editActionId="create-asset" />}
+          <EntityRowActions entity="assets" module="asset" id={r.id} name={r.name} editActionId="create-asset" onView={() => onViewDetail(r.id)} />
         </div>
       ),
     },
-  ], [onAssign, unassign, canEdit]);
+  ], [onAssign, onViewDetail, unassign, canEdit]);
 }
 
 /* ----------------------------------------------------------------------------
@@ -551,7 +701,7 @@ function useInventoryColumns(onAssign: (id: string) => void, canEdit: boolean): 
  * -------------------------------------------------------------------------- */
 
 function AssignmentsTab({ canEdit }: { canEdit: boolean }) {
-  const { data: assignments = [], isLoading } = useAssetAssignments();
+  const { data: assignments = [], isLoading, isError, refetch } = useAssetAssignments();
   const { mutate: unassign } = useUnassignAsset();
 
   const columns: Column<AssetAssignment>[] = [
@@ -615,6 +765,12 @@ function AssignmentsTab({ canEdit }: { canEdit: boolean }) {
       <CardContent>
         {isLoading ? (
           <div className="flex items-center justify-center py-16"><span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" /></div>
+        ) : isError ? (
+          <div className="flex flex-col items-center justify-center gap-3 py-12 text-center text-muted-foreground">
+            <AlertTriangle className="h-8 w-8 text-amber-500" />
+            <p className="text-sm font-medium text-foreground">Failed to load assignments</p>
+            <Button variant="outline" size="sm" onClick={() => refetch()}><RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Retry</Button>
+          </div>
         ) : assignments.length === 0 ? (
           <EmptyState icon={UserCheck} title="No active assignments" description="Assign an asset from the inventory tab to see it here." />
         ) : (
@@ -622,7 +778,7 @@ function AssignmentsTab({ canEdit }: { canEdit: boolean }) {
             columns={columns} data={assignments} getRowId={(r) => r.id}
             searchKeys={["asset", "tag", "employee"]} searchPlaceholder="Search assignments..."
             pageSize={8} defaultSort={{ key: "assignedAt", dir: "desc" }}
-            bulkActions={[{ label: "Export", onClick: () => quickExport("assignments") }]}
+            bulkActions={[{ label: "Export selected", onClick: (sel: AssetAssignment[]) => exportAssignmentsCsv(sel) }]}
           />
         )}
       </CardContent>
@@ -635,7 +791,7 @@ function AssignmentsTab({ canEdit }: { canEdit: boolean }) {
  * -------------------------------------------------------------------------- */
 
 function MaintenanceTab({ onSchedule, canEdit }: { onSchedule: () => void; canEdit: boolean }) {
-  const { data: records = [], isLoading } = useAssetMaintenance();
+  const { data: records = [], isLoading, isError, refetch } = useAssetMaintenance();
   const { mutate: updateMaint } = useUpdateMaintenance();
   const { mutate: deleteMaint } = useDeleteMaintenance();
 
@@ -707,6 +863,12 @@ function MaintenanceTab({ onSchedule, canEdit }: { onSchedule: () => void; canEd
       <CardContent>
         {isLoading ? (
           <div className="flex items-center justify-center py-16"><span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" /></div>
+        ) : isError ? (
+          <div className="flex flex-col items-center justify-center gap-3 py-12 text-center text-muted-foreground">
+            <AlertTriangle className="h-8 w-8 text-amber-500" />
+            <p className="text-sm font-medium text-foreground">Failed to load maintenance records</p>
+            <Button variant="outline" size="sm" onClick={() => refetch()}><RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Retry</Button>
+          </div>
         ) : records.length === 0 ? (
           <EmptyState icon={Wrench} title="No maintenance scheduled" description="Schedule maintenance to track repairs and inspections." primaryLabel={canEdit ? "Schedule maintenance" : undefined} primaryAction={canEdit ? onSchedule : undefined} />
         ) : (
@@ -714,11 +876,170 @@ function MaintenanceTab({ onSchedule, canEdit }: { onSchedule: () => void; canEd
             columns={columns} data={records} getRowId={(r) => r.id}
             searchKeys={["asset", "tag", "vendor", "type"]} searchPlaceholder="Search maintenance..."
             pageSize={8} defaultSort={{ key: "scheduled", dir: "asc" }}
-            bulkActions={[{ label: "Export", onClick: () => quickExport("maintenance") }]}
+            bulkActions={[{ label: "Export selected", onClick: (sel: AssetMaintenance[]) => exportMaintenanceCsv(sel) }]}
           />
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/* ----------------------------------------------------------------------------
+ * Asset Detail Sheet — displaying per-asset info, maintenance, & history
+ * -------------------------------------------------------------------------- */
+
+function AssetDetailSheet({
+  assetId, assets, onClose, onAssign, canEdit,
+}: {
+  assetId: string;
+  assets: Asset[];
+  onClose: () => void;
+  onAssign: (id: string) => void;
+  canEdit: boolean;
+}) {
+  const asset = assets.find((a) => a.id === assetId);
+  const { data: history = [], isLoading: historyLoading } = useAssetHistory(assetId);
+  const { data: maintenanceList = [] } = useAssetMaintenance();
+  const assetMaintenance = maintenanceList.filter((m) => m.assetId === assetId);
+
+  const Icon = catIcon(asset?.category ?? "other");
+
+  return (
+    <OrbitaSheet open onOpenChange={(v) => !v && onClose()}>
+      <OrbitaSheetContent size="lg" side="right">
+        <OrbitaSheetHeader
+          title={asset?.name ?? "Asset Details"}
+          description={asset ? `${asset.assetTag ?? asset.tag} · ${catLabel(asset.category as string)}` : undefined}
+          icon={<Icon className="h-5 w-5" />}
+        />
+        <OrbitaSheetBody className="space-y-6 p-6">
+          {!asset ? (
+            <div className="py-12 text-center text-muted-foreground">Asset not found.</div>
+          ) : (
+            <React.Fragment>
+              {/* Header overview */}
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-muted/40 p-4">
+                <div className="flex items-center gap-3">
+                  <div className={cn("flex h-12 w-12 items-center justify-center rounded-xl ring-1", catToneClass(asset.category as string))}>
+                    <Icon className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-semibold text-foreground">{asset.name}</h3>
+                    <p className="text-xs text-muted-foreground">Tag: <code className="font-mono">{asset.assetTag ?? asset.tag}</code> · Serial: <code className="font-mono">{asset.serialNumber ?? asset.serial ?? "—"}</code></p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant={STATUS_TONE[asset.status]} dot>{STATUS_LABEL[asset.status]}</Badge>
+                  <Badge variant={COND_TONE_PROD[condUpper(asset.condition)] ?? "secondary"}>{condLabel(asset.condition)}</Badge>
+                  {canEdit && asset.status === "AVAILABLE" && (
+                    <Button size="sm" className="gap-1.5" onClick={() => onAssign(asset.id)}>
+                      <UserCheck className="h-3.5 w-3.5" /> Assign
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              {/* Property Grid */}
+              <div className="grid grid-cols-2 gap-4 rounded-xl border border-border p-4 sm:grid-cols-3">
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Current Holder</p>
+                  <p className="mt-1 text-xs font-semibold text-foreground">{asset.assignedTo ?? "Unassigned"}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Assigned Date</p>
+                  <p className="mt-1 text-xs font-semibold text-foreground">{fmtDate(asset.assignedAt)}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Expected Return</p>
+                  <p className="mt-1 text-xs font-semibold text-foreground">{fmtDate(asset.expectedReturnDate)}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Location</p>
+                  <p className="mt-1 text-xs font-semibold text-foreground">{asset.location ?? "—"}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Purchase Cost</p>
+                  <p className="mt-1 text-xs font-semibold tabular-nums text-foreground">{currency(asset.purchasePrice ?? asset.purchaseCost ?? 0)}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Current Value</p>
+                  <p className="mt-1 text-xs font-semibold tabular-nums text-foreground">{currency(asset.currentValue ?? asset.value ?? 0)}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Purchase Date</p>
+                  <p className="mt-1 text-xs font-semibold text-foreground">{fmtDate(asset.purchaseDate)}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Vendor</p>
+                  <p className="mt-1 text-xs font-semibold text-foreground">{asset.vendor ?? "—"}</p>
+                </div>
+              </div>
+
+              {asset.notes && (
+                <div className="rounded-xl border border-border p-3 text-xs">
+                  <p className="font-medium text-muted-foreground">Notes:</p>
+                  <p className="mt-1 text-foreground">{asset.notes}</p>
+                </div>
+              )}
+
+              {/* Tabs for History & Maintenance */}
+              <Tabs defaultValue="history">
+                <TabsList className="w-full">
+                  <TabsTrigger value="history" className="flex-1 gap-1.5"><History className="h-3.5 w-3.5" /> Audit History ({history.length})</TabsTrigger>
+                  <TabsTrigger value="maintenance" className="flex-1 gap-1.5"><Wrench className="h-3.5 w-3.5" /> Maintenance ({assetMaintenance.length})</TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="history" className="mt-3">
+                  {historyLoading ? (
+                    <div className="flex justify-center py-8"><span className="h-6 w-6 animate-spin rounded-full border-2 border-primary/30 border-t-primary" /></div>
+                  ) : history.length === 0 ? (
+                    <p className="py-8 text-center text-xs text-muted-foreground">No audit events recorded for this asset.</p>
+                  ) : (
+                    <div className="relative space-y-4 border-l-2 border-border pl-4">
+                      {history.map((h) => (
+                        <div key={h.id} className="relative text-xs">
+                          <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-primary ring-4 ring-background" />
+                          <div className="flex items-center justify-between font-medium">
+                            <span className="text-foreground">{h.action.replace("_", " ")}</span>
+                            <span className="tabular-nums text-muted-foreground">{fmtDate(h.createdAt)}</span>
+                          </div>
+                          {h.employee && <p className="text-muted-foreground">Holder: <span className="font-medium text-foreground">{h.employee}</span></p>}
+                          {h.by && <p className="text-muted-foreground">By: {h.by}</p>}
+                          {h.newStatus && <p className="text-muted-foreground">Status: {h.previousStatus ? `${h.previousStatus} → ` : ""}<span className="font-medium text-foreground">{h.newStatus}</span></p>}
+                          {h.notes && <p className="mt-1 rounded bg-muted/50 p-1.5 text-muted-foreground">{h.notes}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </TabsContent>
+
+                <TabsContent value="maintenance" className="mt-3">
+                  {assetMaintenance.length === 0 ? (
+                    <p className="py-8 text-center text-xs text-muted-foreground">No maintenance records for this asset.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {assetMaintenance.map((m) => (
+                        <div key={m.id} className="flex items-center justify-between rounded-lg border border-border p-3 text-xs">
+                          <div>
+                            <div className="flex items-center gap-2 font-medium text-foreground">
+                              <span>{m.type}</span>
+                              <Badge variant={MAINT_TONE[m.status] ?? "secondary"} size="sm">{m.status}</Badge>
+                            </div>
+                            <p className="text-muted-foreground">Scheduled: {fmtDate(m.scheduledDate ?? m.scheduled)} {m.vendor ? `· ${m.vendor}` : ""}</p>
+                            {m.notes && <p className="mt-1 text-muted-foreground">{m.notes}</p>}
+                          </div>
+                          <span className="tabular-nums font-semibold text-foreground">{currency(m.cost)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </TabsContent>
+              </Tabs>
+            </React.Fragment>
+          )}
+        </OrbitaSheetBody>
+      </OrbitaSheetContent>
+    </OrbitaSheet>
   );
 }
 

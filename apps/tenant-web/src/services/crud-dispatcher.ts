@@ -173,6 +173,17 @@ export async function fetchEntityById(entity: string, id: string): Promise<Recor
   return config.service.getById(id);
 }
 
+/** Helper to invalidate primary query key plus entity-specific dependent query keys */
+function invalidateEntityQueries(qc: any, entity: string, primaryQueryKey: string) {
+  if (!qc) return;
+  qc.invalidateQueries({ queryKey: [primaryQueryKey] });
+  if (entity === "assets") {
+    qc.invalidateQueries({ queryKey: ["asset-stats"] });
+    qc.invalidateQueries({ queryKey: ["asset-assignments"] });
+    qc.invalidateQueries({ queryKey: ["asset-maintenance"] });
+  }
+}
+
 /** Perform a CRUD action on an entity, then invalidate the query cache */
 export async function performCrudAction(
   entity: string,
@@ -195,9 +206,7 @@ export async function performCrudAction(
 
   // Invalidate the query cache so all components refetch
   const qc = getQueryClient();
-  if (qc) {
-    qc.invalidateQueries({ queryKey: [config.queryKey] });
-  }
+  invalidateEntityQueries(qc, entity, config.queryKey);
 
   return result;
 }
@@ -208,7 +217,7 @@ export async function performDelete(entity: string, id: string): Promise<void> {
   if (!config) throw new Error(`Unknown entity: ${entity}`);
   await config.service.remove(id);
   const qc = getQueryClient();
-  if (qc) qc.invalidateQueries({ queryKey: [config.queryKey] });
+  invalidateEntityQueries(qc, entity, config.queryKey);
 }
 
 /** Archive an entity + invalidate cache */
@@ -217,7 +226,7 @@ export async function performArchive(entity: string, id: string): Promise<void> 
   if (!config) throw new Error(`Unknown entity: ${entity}`);
   await config.service.archive(id);
   const qc = getQueryClient();
-  if (qc) qc.invalidateQueries({ queryKey: [config.queryKey] });
+  invalidateEntityQueries(qc, entity, config.queryKey);
 }
 
 /** Restore an entity + invalidate cache */
@@ -226,7 +235,7 @@ export async function performRestore(entity: string, id: string): Promise<void> 
   if (!config) throw new Error(`Unknown entity: ${entity}`);
   await config.service.restore(id);
   const qc = getQueryClient();
-  if (qc) qc.invalidateQueries({ queryKey: [config.queryKey] });
+  invalidateEntityQueries(qc, entity, config.queryKey);
 }
 
 /** Duplicate an entity + invalidate cache */
@@ -235,7 +244,7 @@ export async function performDuplicate(entity: string, id: string): Promise<void
   if (!config) throw new Error(`Unknown entity: ${entity}`);
   await config.service.duplicate(id);
   const qc = getQueryClient();
-  if (qc) qc.invalidateQueries({ queryKey: [config.queryKey] });
+  invalidateEntityQueries(qc, entity, config.queryKey);
 }
 
 /** Update status (approve/reject/etc.) + invalidate cache */
@@ -244,7 +253,7 @@ export async function performStatusChange(entity: string, id: string, status: st
   if (!config) throw new Error(`Unknown entity: ${entity}`);
   await config.service.update(id, { status } as any);
   const qc = getQueryClient();
-  if (qc) qc.invalidateQueries({ queryKey: [config.queryKey] });
+  invalidateEntityQueries(qc, entity, config.queryKey);
 }
 
 /** Bulk delete + invalidate cache */
@@ -253,7 +262,7 @@ export async function performBulkDelete(entity: string, ids: string[]): Promise<
   if (!config) throw new Error(`Unknown entity: ${entity}`);
   await config.service.bulkAction(ids, "delete");
   const qc = getQueryClient();
-  if (qc) qc.invalidateQueries({ queryKey: [config.queryKey] });
+  invalidateEntityQueries(qc, entity, config.queryKey);
 }
 
 /** Get the entity name for a given action ID */

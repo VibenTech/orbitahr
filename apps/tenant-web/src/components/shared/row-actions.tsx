@@ -278,7 +278,7 @@ export function EntityRowActions({
     items.push({ label: "Duplicate", icon: Copy, onClick: handleDuplicate });
   }
   if (canEdit && canDelete) items.push({ divider: true, label: "" });
-  if (canEdit) items.push({ label: "Archive", icon: Archive, onClick: handleArchive });
+  if (canEdit && entity !== "assets") items.push({ label: "Archive", icon: Archive, onClick: handleArchive });
   if (canDelete) items.push({ label: "Delete", icon: Trash2, tone: "destructive" as const, onClick: handleDelete });
 
   if (items.length === 0 || items.every((i) => i.divider)) {
