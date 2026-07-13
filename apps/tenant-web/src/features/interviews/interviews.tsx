@@ -93,10 +93,10 @@ const INTERVIEW_TYPE_LABEL: Record<string, string> = {
 };
 
 const INTERVIEW_STATUS_LABEL: Record<InterviewStatus, string> = {
-  scheduled: "Scheduled",
-  completed: "Completed",
-  cancelled: "Cancelled",
-  "no-show": "No-show",
+  SCHEDULED: "Scheduled",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+  NO_SHOW: "No-show",
 };
 
 function fmtDate(iso: string): string {
@@ -172,12 +172,12 @@ const RUBRICS: RubricTemplate[] = [
 /*  Helpers                                                            */
 /* ------------------------------------------------------------------ */
 
-const typeMeta: Record<string, { variant: "default" | "primary" | "info" | "warning" | "destructive" | "success"; icon: LucideIcon }> = {
+const typeMeta: Record<string, { variant: "default" | "info" | "warning" | "destructive" | "success"; icon: LucideIcon }> = {
   technical: { variant: "info", icon: Code2 },
   tech: { variant: "info", icon: Code2 },
   cultural: { variant: "success", icon: Smile },
-  "system-design": { variant: "primary", icon: ListChecks },
-  system: { variant: "primary", icon: ListChecks },
+  "system-design": { variant: "default", icon: ListChecks },
+  system: { variant: "default", icon: ListChecks },
   panel: { variant: "warning", icon: Users },
   screening: { variant: "default", icon: CircleDot },
   portfolio: { variant: "info", icon: FileText },
@@ -188,10 +188,10 @@ function getTypeMeta(type: string) {
 }
 
 const statusVariant: Record<InterviewStatus, "secondary" | "warning" | "success" | "destructive"> = {
-  scheduled: "secondary",
-  completed: "success",
-  cancelled: "destructive",
-  "no-show": "warning",
+  SCHEDULED: "secondary",
+  COMPLETED: "success",
+  CANCELLED: "destructive",
+  NO_SHOW: "warning",
 };
 
 const feedbackVariant: Record<FeedbackStatus, "warning" | "success" | "destructive"> = {
@@ -248,9 +248,9 @@ export function InterviewsModule() {
 
   // ─── KPI stats (computed from live data) ────────────────────
   const todayStr = todayIso();
-  const todayCount = interviews.filter((i) => i.date === todayStr || (i.date && i.date.startsWith(todayStr))).length;
-  const weekCount = interviews.filter((i) => isThisWeek(i.date)).length;
-  const pendingFeedback = interviews.filter((i) => i.status === "completed" && !i.rating).length;
+  const todayCount = interviews.filter((i) => (i.date && i.date === todayStr) || (i.date && i.date.startsWith(todayStr))).length;
+  const weekCount = interviews.filter((i) => isThisWeek(i.date ?? "")).length;
+  const pendingFeedback = interviews.filter((i) => (i.status === "COMPLETED" || (i.status as string) === "completed") && !i.rating).length;
   const rated = interviews.filter((i) => i.rating && i.rating > 0);
   const avgRating = rated.length > 0
     ? (rated.reduce((s, i) => s + (i.rating || 0), 0) / rated.length).toFixed(1)
@@ -365,8 +365,8 @@ function ScheduleView({ interviews, isLoading }: { interviews: Interview[]; isLo
     const db = `${b.date}T${b.time}`;
     return da.localeCompare(db);
   });
-  const scheduledCount = sorted.filter((i) => i.status === "scheduled").length;
-  const completedCount = sorted.filter((i) => i.status === "completed").length;
+  const scheduledCount = sorted.filter((i) => i.status === "SCHEDULED" || (i.status as string) === "scheduled").length;
+  const completedCount = sorted.filter((i) => i.status === "COMPLETED" || (i.status as string) === "completed").length;
 
   return (
     <div className="flex flex-col gap-4">
@@ -405,22 +405,26 @@ function ScheduleView({ interviews, isLoading }: { interviews: Interview[]; isLo
                 const meta = getTypeMeta(iv.type);
                 const Icon = meta.icon;
                 const typeLabel = INTERVIEW_TYPE_LABEL[iv.type] ?? iv.type;
-                const statusLabel = INTERVIEW_STATUS_LABEL[iv.status];
+                const statusLabel = INTERVIEW_STATUS_LABEL[iv.status] ?? iv.status;
+                const isScheduled = iv.status === "SCHEDULED" || (iv.status as string) === "scheduled";
+                const isCompleted = iv.status === "COMPLETED" || (iv.status as string) === "completed";
+                const candidateName = iv.candidate ?? iv.candidateName ?? "Candidate";
+                const interviewers = iv.interviewers ?? [];
                 return (
                   <div
                     key={iv.id}
                     className={cn(
                       "flex flex-col gap-3 rounded-xl border bg-card p-4 transition-all sm:flex-row sm:items-center",
-                      iv.status === "scheduled" ? "border-warning/40 bg-warning/5" : "border-border hover:border-primary/30",
+                      isScheduled ? "border-warning/40 bg-warning/5" : "border-border hover:border-primary/30",
                     )}
                   >
                     {/* Time + duration */}
                     <div className="flex items-center gap-3 sm:w-32 sm:shrink-0">
                       <div className="flex flex-col">
                         <span className="text-sm font-semibold tabular-nums text-foreground">{iv.time}</span>
-                        <span className="text-[11px] text-muted-foreground">{fmtDate(iv.date)}</span>
+                        <span className="text-[11px] text-muted-foreground">{fmtDate(iv.date ?? "")}</span>
                       </div>
-                      {iv.status === "scheduled" && (
+                      {isScheduled && (
                         <span className="relative flex h-2 w-2">
                           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-warning opacity-75" />
                           <span className="relative inline-flex h-2 w-2 rounded-full bg-warning" />
@@ -433,17 +437,17 @@ function ScheduleView({ interviews, isLoading }: { interviews: Interview[]; isLo
 
                     {/* Candidate + role */}
                     <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <Avatar name={iv.candidate} size="sm" />
+                      <Avatar name={candidateName} size="sm" />
                       <div className="min-w-0">
-                        <p className="truncate text-[13px] font-medium text-foreground">{iv.candidate}</p>
+                        <p className="truncate text-[13px] font-medium text-foreground">{candidateName}</p>
                         <p className="truncate text-[12px] text-muted-foreground">{iv.role}</p>
                       </div>
                     </div>
 
                     {/* Interviewers */}
                     <div className="flex items-center gap-2 sm:w-44 sm:shrink-0">
-                      <AvatarGroup names={iv.interviewers.map((n) => ({ name: n }))} max={3} size="xs" />
-                      <span className="hidden text-[11px] text-muted-foreground sm:inline">{iv.interviewers.length} interviewer{iv.interviewers.length > 1 ? "s" : ""}</span>
+                      <AvatarGroup names={interviewers.map((n) => ({ name: n }))} max={3} size="xs" />
+                      <span className="hidden text-[11px] text-muted-foreground sm:inline">{interviewers.length} interviewer{interviewers.length > 1 ? "s" : ""}</span>
                     </div>
 
                     {/* Type badge */}
@@ -456,16 +460,16 @@ function ScheduleView({ interviews, isLoading }: { interviews: Interview[]; isLo
                     {/* Status + join */}
                     <div className="flex items-center justify-between gap-2 sm:w-auto sm:shrink-0">
                       <Badge variant={statusVariant[iv.status]} dot>{statusLabel}</Badge>
-                      {iv.status === "scheduled" ? (
-                        <Button size="sm" variant="subtle" className="gap-1.5" onClick={() => toast.success(`Joining ${iv.candidate} interview`)}>
+                      {isScheduled ? (
+                        <Button size="sm" variant="subtle" className="gap-1.5" onClick={() => toast.success(`Joining ${candidateName} interview`)}>
                           <Link2 className="h-3.5 w-3.5" /> Join
                         </Button>
-                      ) : iv.status === "completed" ? (
-                        <Button size="sm" variant="outline" className="gap-1.5" onClick={() => toast.success(`Viewing ${iv.candidate} notes`)}>
+                      ) : isCompleted ? (
+                        <Button size="sm" variant="outline" className="gap-1.5" onClick={() => toast.success(`Viewing ${candidateName} notes`)}>
                           <CheckCircle2 className="h-3.5 w-3.5" /> Notes
                         </Button>
                       ) : (
-                        <Button size="sm" variant="ghost" className="gap-1.5" onClick={() => toast.success(`Rescheduling ${iv.candidate}`)}>
+                        <Button size="sm" variant="ghost" className="gap-1.5" onClick={() => toast.success(`Rescheduling ${candidateName}`)}>
                           <Clock className="h-3.5 w-3.5" />
                         </Button>
                       )}
@@ -473,7 +477,7 @@ function ScheduleView({ interviews, isLoading }: { interviews: Interview[]; isLo
                         <EntityRowActions
                           entity="interviews"
                           id={iv.id}
-                          name={iv.candidate}
+                          name={candidateName}
                           editActionId="create-interview"
                         />
                       </div>
@@ -528,7 +532,7 @@ function ScheduleView({ interviews, isLoading }: { interviews: Interview[]; isLo
                           key={d}
                           className={cn(
                             "flex min-h-[64px] flex-col justify-between rounded-lg border p-2.5",
-                            meta.variant === "primary" && "border-primary/30 bg-primary/5",
+                            meta.variant === "default" && "border-border/60 bg-muted/20",
                             meta.variant === "info" && "border-info/30 bg-info/5",
                             meta.variant === "success" && "border-success/30 bg-success/5",
                             meta.variant === "warning" && "border-warning/30 bg-warning/5",
@@ -897,9 +901,9 @@ function TemplatesGrid() {
     warning: "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning ring-warning/25",
     destructive: "bg-destructive/10 text-destructive ring-destructive/20",
   };
-  const typeBadge: Record<string, "primary" | "info" | "success" | "warning" | "destructive"> = {
-    "system-design": "primary",
-    system: "primary",
+  const typeBadge: Record<string, "default" | "info" | "success" | "warning" | "destructive"> = {
+    "system-design": "default",
+    system: "default",
     technical: "info",
     tech: "info",
     cultural: "success",

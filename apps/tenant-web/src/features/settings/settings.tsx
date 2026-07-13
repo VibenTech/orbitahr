@@ -937,7 +937,7 @@ function IntegrationsSection() {
                         openConfirm({
                           title: `Disconnect ${it.name}?`,
                           description: "You can reconnect anytime. Data already synced will be kept.",
-                          onConfirm: () => toast.success(`${it.name} disconnected`),
+                          onConfirm: () => { toast.success(`${it.name} disconnected`); },
                           tone: "destructive",
                           confirmLabel: "Disconnect",
                         })
@@ -983,19 +983,19 @@ function NotificationsSection() {
     {
       title: "Delivery channels",
       items: [
-        { label: "In-app", description: "Show notifications in the bell dropdown", on: true },
-        { label: "Email digest", description: "Daily summary at 9:00 local time", on: true },
-        { label: "Mobile push", description: "Real-time push to the OrbitaHR mobile app", on: false },
-        { label: "Slack", description: "Forward critical alerts to a Slack channel", on: true },
+        { label: "In-app", description: "Show notifications in the bell dropdown", on: true, key: "notif-in-app" },
+        { label: "Email digest", description: "Daily summary at 9:00 local time", on: true, key: "notif-email-digest" },
+        { label: "Mobile push", description: "Real-time push to the OrbitaHR mobile app", on: false, key: "notif-mobile-push" },
+        { label: "Slack", description: "Forward critical alerts to a Slack channel", on: true, key: "notif-slack" },
       ],
     },
     {
       title: "Workspace-wide categories",
       items: [
-        { label: "Approvals", description: "Leave, expense, and document approvals", on: true },
-        { label: "Payroll", description: "Pay runs, corrections, and tax updates", on: true },
-        { label: "Security alerts", description: "Failed logins and suspicious activity", on: true },
-        { label: "System", description: "Maintenance windows and product updates", on: false },
+        { label: "Approvals", description: "Leave, expense, and document approvals", on: true, key: "notif-approvals" },
+        { label: "Payroll", description: "Pay runs, corrections, and tax updates", on: true, key: "notif-payroll" },
+        { label: "Security alerts", description: "Failed logins and suspicious activity", on: true, key: "notif-security" },
+        { label: "System", description: "Maintenance windows and product updates", on: false, key: "notif-system" },
       ],
     },
   ];
@@ -1018,6 +1018,7 @@ function NotificationsSection() {
                 title={item.label}
                 description={item.description}
                 defaultOn={item.on}
+                settingKey={item.key}
               />
             ))}
           </div>
@@ -1492,7 +1493,7 @@ function DangerRow({
       openConfirm({
         title,
         description,
-        onConfirm: () => toast.success(`${actionLabel} — request submitted. Our team will reach out to confirm.`),
+        onConfirm: () => { toast.success(`${actionLabel} — request submitted. Our team will reach out to confirm.`); },
         tone: "destructive",
         confirmLabel: actionLabel,
       });

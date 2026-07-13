@@ -247,7 +247,7 @@ export function OrgChartModule() {
                 <CardTitle>Reporting Tree</CardTitle>
                 <CardDescription>{levels.length} level{levels.length === 1 ? "" : "s"} deep · {totalHeadcount} total headcount</CardDescription>
               </div>
-              <Badge variant="primary" dot size="sm">Live</Badge>
+              <Badge variant="default" dot size="sm">Live</Badge>
             </CardHeader>
             <CardContent className="pt-0">
               <div className="overflow-x-auto scrollbar-thin pb-3">
@@ -454,7 +454,7 @@ function OrgNodeCard({
         <p className="truncate text-[11px] text-muted-foreground">{node.role}</p>
       </div>
       {node.isYou ? (
-        <Badge variant="primary" size="sm" dot>You</Badge>
+        <Badge variant="default" size="sm" dot>You</Badge>
       ) : node.department ? (
         <Badge variant="secondary" size="sm">{node.department}</Badge>
       ) : null}

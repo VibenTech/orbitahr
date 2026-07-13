@@ -76,7 +76,7 @@ const EVENTS: AuditEvent[] = [
   { id: "ev15", timestamp: "Apr 16, 2025 12:18:44", actor: "Maya Cohen", action: "Delete", resource: "BenefitPlan", resourceId: "plan_old_medical", ip: "10.0.42.41", severity: "Critical", summary: "Permanently deleted legacy medical plan record — irreversible action, 14 enrolled employees affected, rollback required." },
 ];
 
-const ACTION_TONE: Record<Action, "success" | "info" | "warning" | "destructive" | "secondary" | "primary"> = {
+const ACTION_TONE: Record<Action, "success" | "info" | "warning" | "destructive" | "secondary" | "default"> = {
   Create: "success",
   Update: "info",
   Delete: "destructive",

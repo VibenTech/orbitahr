@@ -87,6 +87,7 @@ export type RowMenuItem = {
     description?: string;
     onConfirm: () => void;
     tone?: "destructive" | "primary" | "success";
+    confirmLabel?: string;
   };
   onClick?: () => void;
   divider?: boolean;

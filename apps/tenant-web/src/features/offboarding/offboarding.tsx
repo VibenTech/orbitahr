@@ -53,8 +53,8 @@ const STATUS_LABEL: Record<OffboardingStatus, string> = {
   CANCELLED: "Cancelled",
 };
 
-const STATUS_TONE: Record<OffboardingStatus, "primary" | "success" | "destructive"> = {
-  IN_PROGRESS: "primary",
+const STATUS_TONE: Record<OffboardingStatus, "default" | "success" | "destructive"> = {
+  IN_PROGRESS: "default",
   COMPLETED: "success",
   CANCELLED: "destructive",
 };
@@ -393,7 +393,7 @@ export function OffboardingModule() {
         <div className="lg:col-span-2">
           <Tabs defaultValue="in-progress">
             <TabsList scrollable>
-              <TabsTrigger value="in-progress">In Progress <Badge variant="primary" size="sm" className="ml-1">{inProgress.length}</Badge></TabsTrigger>
+              <TabsTrigger value="in-progress">In Progress <Badge variant="default" size="sm" className="ml-1">{inProgress.length}</Badge></TabsTrigger>
               <TabsTrigger value="scheduled">Scheduled <Badge variant="info" size="sm" className="ml-1">{scheduled.length}</Badge></TabsTrigger>
               <TabsTrigger value="completed">Completed <Badge variant="success" size="sm" className="ml-1">{completed.length}</Badge></TabsTrigger>
               <TabsTrigger value="interviews">Exit Interviews <Badge variant="secondary" size="sm" className="ml-1">{EXIT_INTERVIEWS.length}</Badge></TabsTrigger>
