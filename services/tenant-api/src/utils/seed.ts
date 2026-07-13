@@ -38,6 +38,10 @@ function toAction(action: string): PermissionAction {
   return action.toUpperCase() as PermissionAction;
 }
 
+function toModule(module: string): RbacModule {
+  return module.replace(/-/g, '_') as RbacModule;
+}
+
 function toScope(scope: string, roleName: string): PermissionScope {
   if (scope === 'own') return 'OWN';
   if (scope === 'team') return 'TEAM';
@@ -64,12 +68,13 @@ async function upsertRole(roleDef: SeedRole): Promise<string> {
   }
   for (const p of roleDef.permissions) {
     const action = toAction(p.action);
+    const module = toModule(p.module);
     await prisma.permission.upsert({
-      where: { roleId_module_action: { roleId: role.id, module: p.module as RbacModule, action } },
+      where: { roleId_module_action: { roleId: role.id, module, action } },
       update: { scope: toScope(p.scope, roleDef.name) },
       create: {
         roleId: role.id,
-        module: p.module as RbacModule,
+        module,
         action,
         scope: toScope(p.scope, roleDef.name),
       },
@@ -80,7 +85,7 @@ async function upsertRole(roleDef: SeedRole): Promise<string> {
     where: {
       roleId: role.id,
       NOT: {
-        OR: roleDef.permissions.map((p) => ({ module: p.module as RbacModule, action: toAction(p.action) })),
+        OR: roleDef.permissions.map((p) => ({ module: toModule(p.module), action: toAction(p.action) })),
       },
     },
   });
@@ -277,6 +282,9 @@ async function main() {
     const roleId = roleIdsByName.get(spec.roleName);
     if (!roleId) throw new Error(`Role not seeded: ${spec.roleName}`);
 
+    const departmentId = departmentIdsByName.get(spec.departmentName);
+    if (!departmentId) throw new Error(`Department not seeded: ${spec.departmentName}`);
+
     const user = await prisma.user.upsert({
       where: { email: spec.email },
       update: { name: spec.name, status: 'ACTIVE', passwordHash },
@@ -314,7 +322,7 @@ async function main() {
         firstName: spec.firstName,
         lastName: spec.lastName,
         jobTitle: spec.jobTitle,
-        departmentId: departmentIdsByName.get(spec.departmentName),
+        departmentId,
         managerId: managerEmployeeId ?? null,
         membershipId: membership.id,
       },
@@ -327,7 +335,7 @@ async function main() {
         email: spec.email,
         phone: '+92 300 1234567',
         jobTitle: spec.jobTitle,
-        departmentId: departmentIdsByName.get(spec.departmentName),
+        departmentId,
         managerId: managerEmployeeId,
         status: 'ACTIVE',
         startDate: new Date('2025-01-06'),
