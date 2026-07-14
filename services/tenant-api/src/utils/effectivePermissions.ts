@@ -14,7 +14,7 @@
 import crypto from 'crypto';
 import type { PrismaClient } from '@prisma/tenant-client';
 import { SUPER_ADMIN_ROLE_NAME } from '@orbitahr/shared-types';
-import { fromPermissionRow, type PermissionInput } from '../services/rbacShared';
+import { fromPermissionRow, dbModuleToModuleId, type PermissionInput } from '../services/rbacShared';
 
 const CACHE_TTL_MS = 60_000;
 /** Hard cap on inheritance depth — guards against parentRoleId cycles. */
@@ -60,7 +60,11 @@ const ROLE_SELECT = {
 } as const;
 
 function permKey(module: string, action: string): string {
-  return `${module}:${action.toLowerCase()}`;
+  // module comes straight off a Prisma Permission/PositionPermission row, so it's
+  // the raw enum identifier (e.g. "leave_encashment") — normalize to the
+  // canonical hyphenated module id (e.g. "leave-encashment") that route guards
+  // (requirePermission('leave-encashment:view')) actually check against.
+  return `${dbModuleToModuleId(module)}:${action.toLowerCase()}`;
 }
 
 /** Apply one chain root→leaf: ALLOW adds, DENY removes (child overrides parent). */

@@ -77,9 +77,25 @@ export function toDbFieldMode(m: RbacFieldMode): PrismaFieldMode {
   return FIELD_MODE_TO_DB[m];
 }
 
+/**
+ * Prisma enum members can't contain hyphens, so modules like `leave-encashment`
+ * are declared as `leave_encashment @map("leave-encashment")` in schema.prisma.
+ * The DB stores the hyphenated form, but Prisma Client always surfaces the
+ * underscored enum identifier in JS — so every module read off a Permission
+ * row must be converted back to the canonical hyphenated RBAC_MODULE_IDS form.
+ */
+export function dbModuleToModuleId(dbModule: string): string {
+  return dbModule.replace(/_/g, '-');
+}
+
+/** Inverse of dbModuleToModuleId — canonical hyphenated id -> Prisma enum identifier. */
+function moduleIdToDbModule(moduleId: string): string {
+  return moduleId.replace(/-/g, '_');
+}
+
 export function fromPermissionRow(p: PermissionRowLike): PermissionInput {
   return {
-    module: p.module,
+    module: dbModuleToModuleId(p.module),
     action: ACTION_FROM_DB[p.action] ?? 'view',
     scope: SCOPE_FROM_DB[p.scope] ?? 'all',
     fields: {
@@ -111,7 +127,7 @@ export function toPermissionCreateData(p: PermissionInput) {
   return {
     // Safe to cast: every caller runs validatePermissionInput() (which
     // checks p.module against RBAC_MODULE_IDS) before this is called.
-    module: p.module as RbacModule,
+    module: moduleIdToDbModule(p.module) as RbacModule,
     action: toDbAction(p.action),
     scope: toDbScope(p.scope),
     fieldMode: toDbFieldMode(p.fields.mode),
