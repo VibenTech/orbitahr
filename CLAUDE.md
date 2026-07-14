@@ -177,6 +177,19 @@ res.status(400).json({ success: false, message: "...", errors?: [...] });
 - Always omit `password` from User queries using `select`
 - Use `prisma.$transaction([...])` for multi-step operations
 
+### RBAC — Permission Matrix
+Every feature must be gated and visible in **Settings → Roles & Permissions**. When you add a new module, route, or action:
+1. Add `requirePermission('<module>:<action>')` (or `requireAnyPermission([...])`) to every route in `services/tenant-api/src/routes/<feature>.ts`. Actions are `view | create | edit | delete | approve | export` (see `PermissionAction` in `schema.prisma`).
+2. Add `<module>` to `RBAC_MODULE_IDS` in `packages/shared-types/src/rbacSeed.ts` — this is the single source of truth for the module catalog, consumed by both the seed script and the frontend.
+3. Mirror the same module (with its field list, for field-level visibility) in `MODULES` in `apps/tenant-web/src/lib/orbita/rbac.ts`.
+4. If the feature should be on by default for an existing system role (Super Admin, HR Manager, People Manager, Employee), add it to `buildSystemRoles()` in `rbacSeed.ts`.
+
+A feature isn't done until an admin can restrict or grant access to it from Roles & Permissions — don't ship an ungated route. Role/Position CRUD lives in `services/tenant-api/src/services/roleService.ts` and `positionService.ts`; permission resolution (what a logged-in user can actually do) is computed in `utils/effectivePermissions.ts` and cached per-request in `EffectivePermissionCache` — call `invalidateEffectivePermissions()` after any Role/Permission/PositionPermission/RoleAssignment mutation.
+
+Departments (`services/tenant-api/src/services/departmentService.ts`, managed from Settings → Departments) are workspace master data, not their own RBAC module — writes are gated by `settings:edit`, same as Positions.
+
+Creating an Employee (`employeeService.create`) also creates/links a `User` login by default (email reused if one already exists in this tenant DB) — an initial password is optional; omit it to leave the account `INVITED` until an admin sets one via `POST /api/employees/:id/set-password`. Pass `createLogin: false` to opt out. A Role can be assigned inline from the employee wizard (`roleId` field) — this requires the actor to hold `settings:edit`, since role assignment is a permissions action, not an employee-record edit.
+
 ### platform-api
 - Use `masterPrisma` (connected to master DB) — not tenant DBs
 - Authentication via `PLATFORM_JWT_SECRET` (separate from tenant JWT)

@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "tenant-api",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": ["run", "dev"],
+      "cwd": "services/tenant-api",
+      "port": 4002
+    },
+    {
+      "name": "tenant-web",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": ["run", "dev"],
+      "cwd": "apps/tenant-web",
+      "port": 3000
+    }
+  ]
+}

@@ -8,6 +8,7 @@
     "start": "bun src/index.ts"
   },
   "dependencies": {
+    "@orbitahr/shared-types": "*",
     "@prisma/master-client": "*",
     "@prisma/tenant-client": "*",
     "@prisma/client": "^6.15.0",

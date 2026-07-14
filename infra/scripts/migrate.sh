@@ -159,8 +159,48 @@ for DB_NAME in "${TENANT_DB_LIST[@]}"; do
     -d "${DB_NAME}" \
     -tAc "SELECT to_regclass('_prisma_migrations')" 2>/dev/null || echo "")
 
+  # A DB needs baselining when its schema already exists but its migration history
+  # does not line up with the migrations folder. Two cases:
+  #   (a) No _prisma_migrations table at all — DB was provisioned with `db push`.
+  #   (b) History exists but predates the squash into 0_init (rows are the old
+  #       pre-squash migration names). Those rows name migrations that no longer
+  #       exist on disk, and 0_init reads as pending — so `migrate deploy` would
+  #       try to CREATE TABLE over live tables and fail. Clear the stale rows and
+  #       mark 0_init applied instead.
+  # Guard both on the schema actually being present: an empty DB must run 0_init
+  # for real, never be marked applied.
+  NEEDS_BASELINE=""
+
+  SCHEMA_PRESENT=$(docker exec -e PGPASSWORD="${TENANT_DB_PASSWORD}" orbitahr-tenant-db psql \
+    -U "${TENANT_DB_USER}" \
+    -d "${DB_NAME}" \
+    -tAc "SELECT to_regclass('\"User\"')" 2>/dev/null || echo "")
+
   if [[ -z "${MIGRATION_TABLE}" || "${MIGRATION_TABLE}" == "NULL" ]]; then
-    log "  [${DB_NAME}] No migration history — baselining existing migrations..."
+    if [[ -n "${SCHEMA_PRESENT}" && "${SCHEMA_PRESENT}" != "NULL" ]]; then
+      log "  [${DB_NAME}] No migration history — baselining existing schema..."
+      NEEDS_BASELINE="1"
+    fi
+  else
+    INIT_APPLIED=$(docker exec -e PGPASSWORD="${TENANT_DB_PASSWORD}" orbitahr-tenant-db psql \
+      -U "${TENANT_DB_USER}" \
+      -d "${DB_NAME}" \
+      -tAc "SELECT 1 FROM \"_prisma_migrations\" WHERE migration_name = '0_init' AND rolled_back_at IS NULL LIMIT 1" \
+      2>/dev/null || echo "")
+
+    if [[ -z "${INIT_APPLIED}" && -n "${SCHEMA_PRESENT}" && "${SCHEMA_PRESENT}" != "NULL" ]]; then
+      log "  [${DB_NAME}] Pre-squash migration history — clearing stale rows and baselining 0_init..."
+      docker exec -e PGPASSWORD="${TENANT_DB_PASSWORD}" orbitahr-tenant-db psql \
+        -U "${TENANT_DB_USER}" \
+        -d "${DB_NAME}" \
+        -q -c 'DELETE FROM "_prisma_migrations";' \
+        2>&1 | tee -a "${LOG_FILE}" \
+        || { log_tenant_migrate_fail "${DB_NAME}" "could not clear pre-squash migration history — skipping deploy for this DB"; FAILED=$((FAILED + 1)); FAILED_TENANTS+=("${DB_NAME}"); continue; }
+      NEEDS_BASELINE="1"
+    fi
+  fi
+
+  if [[ -n "${NEEDS_BASELINE}" ]]; then
     MIGRATIONS=$(ls -1 "${DEPLOY_DIR}/packages/prisma-tenant/migrations/" \
       | grep -v 'migration_lock' | sort | tr '\n' ' ')
 

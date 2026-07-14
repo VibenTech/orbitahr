@@ -1,433 +1,386 @@
-import { PrismaClient } from '@prisma/tenant-client';
-import type { ApiResponse } from '../types';
+import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 
-function db(prisma: PrismaClient): any {
-  return prisma;
+/* ────────────────────────────────────────────────────────────────────
+   Succession planning — key roles (SuccessionPlan) each with zero or
+   more successor candidates (SuccessionCandidate), bucketed into
+   readiness lanes. `readiness`/`successor` on the flat row are derived
+   from the best (soonest) candidate; Pipelines/Risk/Bench are read-only
+   aggregate views built on top of the same tables (+ PerformanceCalibrationEntry
+   for the 9-box, so bench ratings stay sourced from Performance → Calibration).
+──────────────────────────────────────────────────────────────────── */
+
+const PLAN_INCLUDE = {
+  holder: { select: { firstName: true, lastName: true, startDate: true } },
+  department: { select: { id: true, name: true } },
+  candidates: {
+    include: { employee: { select: { id: true, firstName: true, lastName: true } } },
+  },
+} satisfies Prisma.SuccessionPlanInclude;
+
+type PlanWithRelations = Prisma.SuccessionPlanGetPayload<{ include: typeof PLAN_INCLUDE }>;
+
+const READINESS_LABEL: Record<string, string> = {
+  READY_NOW: 'Ready Now',
+  ONE_TO_TWO_YEARS: 'Ready 1-2 years',
+  THREE_TO_FIVE_YEARS: 'Ready 3-5 years',
+  NO_SUCCESSOR: 'No successor',
+};
+
+function laneRank(lane: string): number {
+  if (lane === 'READY_NOW') return 0;
+  if (lane === 'ONE_TO_TWO_YEARS') return 1;
+  if (lane === 'THREE_TO_FIVE_YEARS') return 2;
+  return 3;
 }
 
+function bestCandidate(candidates: PlanWithRelations['candidates']) {
+  if (candidates.length === 0) return null;
+  return [...candidates].sort(
+    (a, b) => laneRank(a.lane) - laneRank(b.lane) || b.readinessPct - a.readinessPct,
+  )[0];
+}
+
+function fullName(p: { firstName: string; lastName: string } | null | undefined): string {
+  return p ? `${p.firstName} ${p.lastName}`.trim() : '—';
+}
+
+export interface SuccessionPlanRow {
+  id: string;
+  code: string;
+  role: string;
+  department: string;
+  departmentId: string | null;
+  holder: string;
+  holderEmployeeId: string | null;
+  successor: string;
+  readiness: string;
+  risk: string;
+  riskLevel: string;
+  riskScore: number | null;
+  riskReason: string | null;
+  mitigationSteps: string[];
+  lastReviewed: string;
+  candidateCount: number;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+}
+
+function toRow(p: PlanWithRelations): SuccessionPlanRow {
+  const best = bestCandidate(p.candidates);
+  const readinessKey = best ? best.lane : 'NO_SUCCESSOR';
+  return {
+    id: p.id,
+    code: p.code,
+    role: p.role,
+    department: p.department?.name ?? '—',
+    departmentId: p.departmentId,
+    holder: fullName(p.holder),
+    holderEmployeeId: p.holderEmployeeId,
+    successor: best ? fullName(best.employee) : '—',
+    readiness: READINESS_LABEL[readinessKey] ?? readinessKey,
+    risk: p.riskLevel.toLowerCase(),
+    riskLevel: p.riskLevel,
+    riskScore: p.riskScore,
+    riskReason: p.riskReason,
+    mitigationSteps: p.mitigationSteps,
+    lastReviewed: (p.lastReviewedAt ?? p.updatedAt).toISOString(),
+    candidateCount: p.candidates.length,
+    notes: p.notes,
+    createdAt: p.createdAt.toISOString(),
+    updatedAt: p.updatedAt.toISOString(),
+    deletedAt: p.deletedAt?.toISOString() ?? null,
+  };
+}
+
+function computeTenure(startDate: Date): string {
+  const now = new Date();
+  let months = (now.getFullYear() - startDate.getFullYear()) * 12 + (now.getMonth() - startDate.getMonth());
+  if (now.getDate() < startDate.getDate()) months -= 1;
+  months = Math.max(0, months);
+  const years = Math.floor(months / 12);
+  const remMonths = months % 12;
+  return `${years}y ${remMonths}m`;
+}
+
+export interface PipelinePerson {
+  name: string;
+  employeeId: string;
+  readinessPct: number;
+}
+
+export interface PipelineLane {
+  lane: string;
+  people: PipelinePerson[];
+}
+
+export interface PipelineRow {
+  roleId: string;
+  role: string;
+  department: string;
+  holder: { name: string; tenure: string };
+  lanes: PipelineLane[];
+}
+
+const PIPELINE_LANES: { key: string; label: string }[] = [
+  { key: 'READY_NOW', label: 'Ready Now' },
+  { key: 'ONE_TO_TWO_YEARS', label: 'Ready 1–2y' },
+  { key: 'THREE_TO_FIVE_YEARS', label: 'Ready 3–5y' },
+];
+
+export interface RiskRow {
+  roleId: string;
+  role: string;
+  department: string;
+  holder: string;
+  riskScore: number;
+  riskLevel: string;
+  reason: string;
+  mitigation: string[];
+}
+
+const RISK_SCORE_FALLBACK: Record<string, number> = { HIGH: 75, MEDIUM: 45, LOW: 15 };
+
+export interface BenchEmployee {
+  name: string;
+  dept: string;
+}
+
+export interface BenchCellRow {
+  performance: 'Low' | 'Core' | 'High';
+  potential: 'Low' | 'Core' | 'High';
+  employees: BenchEmployee[];
+}
+
+export interface BenchBoard {
+  cells: BenchCellRow[];
+  summary: { label: string; count: number }[];
+  totalRated: number;
+}
+
+const BOX_LABEL: Record<string, 'Low' | 'Core' | 'High'> = { LOW: 'Low', CORE: 'Core', HIGH: 'High' };
+
+// key = `${potentialRating}-${performanceRating}`
+const QUADRANT_LABEL: Record<string, string> = {
+  'HIGH-HIGH': 'Stars',
+  'HIGH-CORE': 'Future leaders',
+  'HIGH-LOW': 'Enigma',
+  'CORE-HIGH': 'Core performers',
+  'CORE-CORE': 'Core players',
+  'CORE-LOW': 'Inconsistent',
+  'LOW-HIGH': 'Experts',
+  'LOW-CORE': 'Trusted pros',
+  'LOW-LOW': 'Underperformers',
+};
+
 export class SuccessionService {
-  // ── Talent Profiles & 9-Box Grid ────────────────────────────────────────
+  async list(workspaceId: string, db: PrismaClient): Promise<SuccessionPlanRow[]> {
+    const rows = await db.successionPlan.findMany({
+      where: { workspaceId, deletedAt: null },
+      include: PLAN_INCLUDE,
+      orderBy: { createdAt: 'desc' },
+    });
+    return rows.map(toRow);
+  }
 
-  async getTalentProfile(userId: string, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    let profile = await db(prisma).talentProfile.findUnique({
-      where: { userId },
-      include: {
-        user: { select: { id: true, firstName: true, lastName: true, email: true } }
-      }
+  async getById(id: string, workspaceId: string, db: PrismaClient): Promise<SuccessionPlanRow | null> {
+    const row = await db.successionPlan.findFirst({ where: { id, workspaceId }, include: PLAN_INCLUDE });
+    return row ? toRow(row) : null;
+  }
+
+  async create(input: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<SuccessionPlanRow> {
+    const role = typeof input.role === 'string' ? input.role.trim() : '';
+    if (!role) throw new Error('Key role is required');
+
+    const count = await db.successionPlan.count({ where: { workspaceId } });
+    const code = `KR-${String(count + 1).padStart(2, '0')}`;
+
+    const riskScore =
+      input.riskScore !== undefined && input.riskScore !== null && input.riskScore !== ''
+        ? Number(input.riskScore)
+        : null;
+
+    const row = await db.successionPlan.create({
+      data: {
+        workspaceId,
+        code,
+        role,
+        holderEmployeeId: (input.holderEmployeeId as string) || null,
+        departmentId: (input.departmentId as string) || null,
+        riskLevel: (input.riskLevel ?? 'LOW') as Prisma.SuccessionPlanCreateInput['riskLevel'],
+        riskScore,
+        riskReason: (input.riskReason as string) || null,
+        mitigationSteps: Array.isArray(input.mitigationSteps)
+          ? (input.mitigationSteps as string[]).filter(Boolean)
+          : [],
+        notes: (input.notes as string) || null,
+      },
+      include: PLAN_INCLUDE,
+    });
+    return toRow(row);
+  }
+
+  async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<SuccessionPlanRow> {
+    const existing = await db.successionPlan.findFirst({ where: { id, workspaceId }, select: { id: true } });
+    if (!existing) throw new Error('Succession plan not found');
+
+    const data: Prisma.SuccessionPlanUncheckedUpdateInput = {};
+    if (typeof patch.role === 'string' && patch.role.trim()) data.role = patch.role.trim();
+    if ('holderEmployeeId' in patch) data.holderEmployeeId = (patch.holderEmployeeId as string) || null;
+    if ('departmentId' in patch) data.departmentId = (patch.departmentId as string) || null;
+    if (patch.riskLevel !== undefined) data.riskLevel = patch.riskLevel as Prisma.SuccessionPlanUncheckedUpdateInput['riskLevel'];
+    if ('riskScore' in patch) {
+      data.riskScore =
+        patch.riskScore === '' || patch.riskScore === null || patch.riskScore === undefined
+          ? null
+          : Number(patch.riskScore);
+    }
+    if ('riskReason' in patch) data.riskReason = (patch.riskReason as string) || null;
+    if (patch.mitigationSteps !== undefined) {
+      data.mitigationSteps = Array.isArray(patch.mitigationSteps) ? (patch.mitigationSteps as string[]).filter(Boolean) : [];
+    }
+    if ('notes' in patch) data.notes = (patch.notes as string) || null;
+    if (patch.lastReviewedAt !== undefined) {
+      data.lastReviewedAt = patch.lastReviewedAt ? new Date(patch.lastReviewedAt as string) : null;
+    }
+    if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null;
+    if ('archivedAt' in patch) data.deletedAt = patch.archivedAt ? new Date(patch.archivedAt as string) : null;
+
+    const row = await db.successionPlan.update({ where: { id }, data, include: PLAN_INCLUDE });
+    return toRow(row);
+  }
+
+  async softDelete(id: string, workspaceId: string, db: PrismaClient): Promise<void> {
+    const existing = await db.successionPlan.findFirst({ where: { id, workspaceId, deletedAt: null }, select: { id: true } });
+    if (!existing) throw new Error('Succession plan not found');
+    await db.successionPlan.update({ where: { id }, data: { deletedAt: new Date() } });
+  }
+
+  async bulkAction(ids: string[], action: 'delete' | 'archive' | 'restore', workspaceId: string, db: PrismaClient): Promise<number> {
+    if (action === 'restore') {
+      const res = await db.successionPlan.updateMany({ where: { id: { in: ids }, workspaceId }, data: { deletedAt: null } });
+      return res.count;
+    }
+    const res = await db.successionPlan.updateMany({
+      where: { id: { in: ids }, workspaceId, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
+    return res.count;
+  }
+
+  async duplicate(id: string, workspaceId: string, db: PrismaClient): Promise<SuccessionPlanRow> {
+    const src = await db.successionPlan.findFirst({ where: { id, workspaceId, deletedAt: null } });
+    if (!src) throw new Error('Succession plan not found');
+
+    const count = await db.successionPlan.count({ where: { workspaceId } });
+    const code = `KR-${String(count + 1).padStart(2, '0')}`;
+
+    const row = await db.successionPlan.create({
+      data: {
+        workspaceId,
+        code,
+        role: `${src.role} (copy)`,
+        holderEmployeeId: src.holderEmployeeId,
+        departmentId: src.departmentId,
+        riskLevel: src.riskLevel,
+        riskScore: src.riskScore,
+        riskReason: src.riskReason,
+        mitigationSteps: src.mitigationSteps,
+        notes: src.notes,
+      },
+      include: PLAN_INCLUDE,
+    });
+    return toRow(row);
+  }
+
+  async getPipelines(workspaceId: string, db: PrismaClient): Promise<PipelineRow[]> {
+    const plans = await db.successionPlan.findMany({
+      where: { workspaceId, deletedAt: null },
+      include: PLAN_INCLUDE,
+      orderBy: { code: 'asc' },
     });
 
-    if (!profile) {
-      // Try to determine default performance rating from latest review response
-      let defaultPerformance = 'MEDIUM';
-      const latestReview = await db(prisma).performanceReviewAssignment.findFirst({
-        where: { subjectUserId: userId, status: 'SUBMITTED' },
-        include: { response: true },
-        orderBy: { updatedAt: 'desc' }
-      });
+    return plans.map((p) => ({
+      roleId: p.code,
+      role: p.role,
+      department: p.department?.name ?? '—',
+      holder: {
+        name: fullName(p.holder),
+        tenure: p.holder ? computeTenure(p.holder.startDate) : '—',
+      },
+      lanes: PIPELINE_LANES.map((l) => ({
+        lane: l.label,
+        people: p.candidates
+          .filter((c) => c.lane === l.key)
+          .sort((a, b) => b.readinessPct - a.readinessPct)
+          .map((c) => ({ name: fullName(c.employee), employeeId: c.employeeId, readinessPct: c.readinessPct })),
+      })),
+    }));
+  }
 
-      if (latestReview?.response?.overallRating) {
-        const score = latestReview.response.overallRating;
-        if (score <= 2) defaultPerformance = 'LOW';
-        else if (score >= 4) defaultPerformance = 'HIGH';
-      }
+  async getRisk(workspaceId: string, db: PrismaClient): Promise<RiskRow[]> {
+    const plans = await db.successionPlan.findMany({
+      where: { workspaceId, deletedAt: null, riskLevel: { in: ['MEDIUM', 'HIGH'] } },
+      include: PLAN_INCLUDE,
+    });
 
-      // Create profile with default/inferred values
-      profile = await db(prisma).talentProfile.create({
-        data: {
-          userId,
-          performance: defaultPerformance,
-          potential: 'MEDIUM',
-          riskOfLeaving: 'LOW',
-          impactOfLoss: 'LOW',
-          notes: 'Auto-initialized profiles.'
-        },
-        include: {
-          user: { select: { id: true, firstName: true, lastName: true, email: true } }
-        }
-      });
+    return plans
+      .map((p) => ({
+        roleId: p.code,
+        role: p.role,
+        department: p.department?.name ?? '—',
+        holder: fullName(p.holder),
+        riskScore: p.riskScore ?? RISK_SCORE_FALLBACK[p.riskLevel] ?? 50,
+        riskLevel: p.riskLevel,
+        reason: p.riskReason ?? 'No risk assessment notes recorded yet.',
+        mitigation: p.mitigationSteps,
+      }))
+      .sort((a, b) => b.riskScore - a.riskScore);
+  }
+
+  async getBench(workspaceId: string, db: PrismaClient): Promise<BenchBoard> {
+    const entries = await db.performanceCalibrationEntry.findMany({
+      where: { workspaceId },
+      orderBy: { updatedAt: 'desc' },
+      include: { employee: { select: { firstName: true, lastName: true, department: { select: { name: true } } } } },
+    });
+
+    const latestByEmployee = new Map<string, (typeof entries)[number]>();
+    for (const e of entries) {
+      if (!latestByEmployee.has(e.employeeId)) latestByEmployee.set(e.employeeId, e);
     }
 
-    return { success: true, message: 'Talent profile retrieved', data: profile };
-  }
-
-  async upsertTalentProfile(
-    userId: string,
-    data: {
-      performance: string;
-      potential: string;
-      riskOfLeaving: string;
-      impactOfLoss: string;
-      notes?: string;
-    },
-    prisma: PrismaClient
-  ): Promise<ApiResponse<any>> {
-    const profile = await db(prisma).talentProfile.upsert({
-      where: { userId },
-      update: {
-        performance: data.performance,
-        potential: data.potential,
-        riskOfLeaving: data.riskOfLeaving,
-        impactOfLoss: data.impactOfLoss,
-        notes: data.notes
-      },
-      create: {
-        userId,
-        performance: data.performance,
-        potential: data.potential,
-        riskOfLeaving: data.riskOfLeaving,
-        impactOfLoss: data.impactOfLoss,
-        notes: data.notes ?? null
-      }
-    });
-    return { success: true, message: 'Talent profile updated successfully', data: profile };
-  }
-
-  async listTalentProfiles(prisma: PrismaClient): Promise<ApiResponse<any[]>> {
-    const rows = await db(prisma).talentProfile.findMany({
-      include: {
-        user: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-            department: { select: { name: true } },
-            position: { select: { title: true } }
-          }
-        }
-      },
-      orderBy: { updatedAt: 'desc' }
-    });
-    return { success: true, message: 'Talent profiles', data: rows };
-  }
-
-  // ── Succession Candidates ────────────────────────────────────────────────
-
-  async listCandidates(prisma: PrismaClient): Promise<ApiResponse<any[]>> {
-    const rows = await db(prisma).successionCandidate.findMany({
-      include: {
-        position: { include: { department: { select: { id: true, name: true } } } },
-        user: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-            talentProfile: true
-          }
-        }
-      },
-      orderBy: { updatedAt: 'desc' }
-    });
-    return { success: true, message: 'Succession candidates', data: rows };
-  }
-
-  async createCandidate(
-    data: { positionId: string; userId: string; readiness: string; notes?: string },
-    prisma: PrismaClient
-  ): Promise<ApiResponse<any>> {
-    const existing = await db(prisma).successionCandidate.findUnique({
-      where: { positionId_userId: { positionId: data.positionId, userId: data.userId } }
-    });
-
-    if (existing) {
-      return { success: false, message: 'This employee is already a candidate for this position' };
-    }
-
-    const row = await db(prisma).successionCandidate.create({
-      data: {
-        positionId: data.positionId,
-        userId: data.userId,
-        readiness: data.readiness,
-        notes: data.notes ?? null
-      },
-      include: {
-        position: { include: { department: true } },
-        user: { select: { id: true, firstName: true, lastName: true, email: true } }
-      }
-    });
-    return { success: true, message: 'Candidate added successfully', data: row };
-  }
-
-  async deleteCandidate(id: string, prisma: PrismaClient): Promise<ApiResponse<null>> {
-    await db(prisma).successionCandidate.delete({ where: { id } });
-    return { success: true, message: 'Candidate removed successfully', data: null };
-  }
-
-  async togglePositionCriticality(positionId: string, isCritical: boolean, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const row = await db(prisma).position.update({
-      where: { id: positionId },
-      data: { isCritical }
-    });
-    return { success: true, message: 'Position criticality updated', data: row };
-  }
-
-  // ── Development Plans ────────────────────────────────────────────────────
-
-  async listDevelopmentPlans(userId: string | undefined, prisma: PrismaClient): Promise<ApiResponse<any[]>> {
-    const rows = await db(prisma).developmentPlan.findMany({
-      where: userId ? { userId } : {},
-      include: {
-        steps: { orderBy: { createdAt: 'asc' } },
-        user: { select: { id: true, firstName: true, lastName: true, email: true } }
-      },
-      orderBy: { updatedAt: 'desc' }
-    });
-    return { success: true, message: 'Development plans', data: rows };
-  }
-
-  async createDevelopmentPlan(
-    data: {
-      userId: string;
-      targetRole: string;
-      notes?: string;
-      steps: Array<{ title: string; description?: string; targetDate?: string }>;
-    },
-    prisma: PrismaClient
-  ): Promise<ApiResponse<any>> {
-    const row = await db(prisma).developmentPlan.create({
-      data: {
-        userId: data.userId,
-        targetRole: data.targetRole,
-        notes: data.notes ?? null,
-        status: 'NOT_STARTED',
-        steps: {
-          create: data.steps.map((s) => ({
-            title: s.title,
-            description: s.description ?? null,
-            targetDate: s.targetDate ? new Date(s.targetDate) : null,
-            status: 'PENDING'
-          }))
-        }
-      },
-      include: {
-        steps: true,
-        user: { select: { id: true, firstName: true, lastName: true, email: true } }
-      }
-    });
-    return { success: true, message: 'Development plan created successfully', data: row };
-  }
-
-  async updateDevelopmentStep(
-    planId: string,
-    stepId: string,
-    data: { status: string; completedAt?: string },
-    prisma: PrismaClient
-  ): Promise<ApiResponse<any>> {
-    const step = await db(prisma).developmentStep.update({
-      where: { id: stepId },
-      data: {
-        status: data.status,
-        completedAt: data.status === 'COMPLETED' ? new Date() : null
-      }
-    });
-
-    // Automatically check if all steps are completed to complete the parent plan
-    const siblingSteps = await db(prisma).developmentStep.findMany({
-      where: { planId }
-    });
-
-    const allCompleted = siblingSteps.every((s: any) => s.status === 'COMPLETED');
-    const hasAnyInProgress = siblingSteps.some((s: any) => s.status === 'IN_PROGRESS' || s.status === 'COMPLETED');
-    const newPlanStatus = allCompleted ? 'COMPLETED' : hasAnyInProgress ? 'IN_PROGRESS' : 'NOT_STARTED';
-
-    await db(prisma).developmentPlan.update({
-      where: { id: planId },
-      data: { status: newPlanStatus }
-    });
-
-    return { success: true, message: 'Development step updated', data: step };
-  }
-
-  // ── Internal Mobility ────────────────────────────────────────────────────
-
-  async listMobilityLogs(prisma: PrismaClient): Promise<ApiResponse<any[]>> {
-    const rows = await db(prisma).internalMobility.findMany({
-      include: {
-        user: { select: { id: true, firstName: true, lastName: true, email: true } }
-      },
-      orderBy: { effectiveDate: 'desc' }
-    });
-    return { success: true, message: 'Internal mobility tracking logs', data: rows };
-  }
-
-  async logMobilityEvent(
-    data: {
-      userId: string;
-      type: string;
-      fromPosition?: string;
-      toPosition: string;
-      fromDept?: string;
-      toDept: string;
-      effectiveDate: string;
-      notes?: string;
-    },
-    prisma: PrismaClient
-  ): Promise<ApiResponse<any>> {
-    const row = await db(prisma).internalMobility.create({
-      data: {
-        userId: data.userId,
-        type: data.type,
-        fromPosition: data.fromPosition ?? null,
-        toPosition: data.toPosition,
-        fromDept: data.fromDept ?? null,
-        toDept: data.toDept,
-        effectiveDate: new Date(data.effectiveDate),
-        notes: data.notes ?? null
-      }
-    });
-    return { success: true, message: 'Internal mobility event logged', data: row };
-  }
-
-  async autoLogMobilityIfChanged(
-    userId: string,
-    newPositionId: string | undefined | null,
-    newDepartmentId: string | undefined | null,
-    prisma: PrismaClient
-  ): Promise<void> {
-    const user = await db(prisma).user.findUnique({
-      where: { id: userId },
-      include: {
-        position: true,
-        department: true
-      }
-    });
-
-    if (!user) return;
-
-    const currentPositionId = user.positionId;
-    const currentDepartmentId = user.departmentId;
-
-    const positionChanged = newPositionId !== undefined && newPositionId !== currentPositionId;
-    const departmentChanged = newDepartmentId !== undefined && newDepartmentId !== currentDepartmentId;
-
-    if (positionChanged || departmentChanged) {
-      let type = 'TRANSFER';
-      let notes = 'Department or role transfer.';
-
-      if (positionChanged && currentPositionId) {
-        type = 'PROMOTION'; // In our simplified system, we default role changes to PROMOTION log.
-        notes = 'Employee promoted/reassigned to a new position.';
-      }
-
-      let toPositionTitle = 'N/A';
-      if (newPositionId) {
-        const pos = await db(prisma).position.findUnique({ where: { id: newPositionId } });
-        if (pos) toPositionTitle = pos.title;
-      }
-
-      let toDeptName = 'N/A';
-      if (newDepartmentId) {
-        const dept = await db(prisma).department.findUnique({ where: { id: newDepartmentId } });
-        if (dept) toDeptName = dept.name;
-      }
-
-      await db(prisma).internalMobility.create({
-        data: {
-          userId,
-          type,
-          fromPosition: user.position?.title ?? null,
-          toPosition: toPositionTitle,
-          fromDept: user.department?.name ?? null,
-          toDept: toDeptName,
-          effectiveDate: new Date(),
-          notes
-        }
-      });
-    }
-  }
-
-  // ── Analytics & ROI ──────────────────────────────────────────────────────
-
-  async getSuccessionAnalytics(prisma: PrismaClient): Promise<ApiResponse<any>> {
-    // 1. Critical Positions
-    const criticalPositions = await db(prisma).position.findMany({
-      where: { isCritical: true, isActive: true },
-      include: {
-        successionCandidates: {
-          include: {
-            user: { include: { talentProfile: true } }
-          }
-        }
-      }
-    });
-
-    const totalCriticalCount = criticalPositions.length;
-    let criticalWithReadySuccessor = 0;
-    let uncoveredPositionsCount = 0;
-
-    for (const pos of criticalPositions) {
-      if (pos.successionCandidates.length === 0) {
-        uncoveredPositionsCount++;
-      } else {
-        const hasReady = pos.successionCandidates.some(
-          (c: any) => c.readiness === 'READY_NOW' || c.readiness === 'READY_WITHIN_1_YEAR'
-        );
-        if (hasReady) {
-          criticalWithReadySuccessor++;
-        }
+    const levels = ['LOW', 'CORE', 'HIGH'] as const;
+    const cells = new Map<string, BenchCellRow>();
+    for (const perf of levels) {
+      for (const pot of levels) {
+        cells.set(`${pot}-${perf}`, { performance: BOX_LABEL[perf]!, potential: BOX_LABEL[pot]!, employees: [] });
       }
     }
 
-    const benchStrengthPercentage = totalCriticalCount > 0
-      ? Number(((criticalWithReadySuccessor / totalCriticalCount) * 100).toFixed(1))
-      : 0;
-
-    // 2. High Potentials (Stars & High Achievers in 9-box: Potential=HIGH, Performance=HIGH or MEDIUM)
-    const highPotentialsCount = await db(prisma).talentProfile.count({
-      where: {
-        potential: 'HIGH',
-        performance: { in: ['HIGH', 'MEDIUM'] }
-      }
-    });
-
-    // 3. Successors at Risk (Candidates who are READY_NOW / READY_WITHIN_1_YEAR but have High/Medium riskOfLeaving)
-    const candidates = await db(prisma).successionCandidate.findMany({
-      where: {
-        readiness: { in: ['READY_NOW', 'READY_WITHIN_1_YEAR'] }
-      },
-      include: {
-        user: { include: { talentProfile: true } }
-      }
-    });
-
-    let successorsAtRiskCount = 0;
-    for (const c of candidates) {
-      const risk = c.user?.talentProfile?.riskOfLeaving;
-      if (risk === 'HIGH' || risk === 'MEDIUM') {
-        successorsAtRiskCount++;
-      }
+    for (const e of latestByEmployee.values()) {
+      const key = `${e.potentialRating}-${e.performanceRating}`;
+      cells.get(key)?.employees.push({ name: fullName(e.employee), dept: e.employee.department?.name ?? '—' });
     }
 
-    // 4. Financial ROI Calculations
-    // Replacement cost is estimated as $100k per executive/leadership role.
-    // An active plan reduces leadership turnover probability from 15% to 10% (5% savings).
-    const candidateEnrollmentsCount = await db(prisma).successionCandidate.count();
-    const totalProjectedSavings = candidateEnrollmentsCount * 0.05 * 100000;
-    const totalInvestment = candidateEnrollmentsCount * 1200; // Mock investment of $1,200 per candidate
-    const netReturn = Math.max(totalProjectedSavings - totalInvestment, 0);
-    const roiPercentage = totalInvestment > 0 ? Number(((netReturn / totalInvestment) * 100).toFixed(1)) : 0;
+    const summary = Array.from(cells.entries())
+      .map(([key, cell]) => ({ label: QUADRANT_LABEL[key] ?? key, count: cell.employees.length }))
+      .filter((s) => s.count > 0)
+      .sort((a, b) => b.count - a.count);
 
-    return {
-      success: true,
-      message: 'Succession ROI & pipeline analytics',
-      data: {
-        summary: {
-          criticalPositions: totalCriticalCount,
-          uncoveredPositions: uncoveredPositionsCount,
-          benchStrengthPercent: benchStrengthPercentage,
-          highPotentialsCount,
-          successorsAtRiskCount
-        },
-        financials: {
-          projectedSavings: totalProjectedSavings,
-          investment: totalInvestment,
-          netReturn,
-          roiPercent: roiPercentage
-        }
-      }
-    };
+    return { cells: Array.from(cells.values()), summary, totalRated: latestByEmployee.size };
   }
 }
 
 export const successionService = new SuccessionService();
+
+/** Recomputes a plan's stored `readiness` summary from its current candidates (best/soonest lane, or NO_SUCCESSOR). */
+export async function recomputeSuccessionPlanReadiness(planId: string, db: PrismaClient): Promise<void> {
+  const candidates = await db.successionCandidate.findMany({ where: { planId }, select: { lane: true } });
+  let readiness: 'READY_NOW' | 'ONE_TO_TWO_YEARS' | 'THREE_TO_FIVE_YEARS' | 'NO_SUCCESSOR' = 'NO_SUCCESSOR';
+  if (candidates.some((c) => c.lane === 'READY_NOW')) readiness = 'READY_NOW';
+  else if (candidates.some((c) => c.lane === 'ONE_TO_TWO_YEARS')) readiness = 'ONE_TO_TWO_YEARS';
+  else if (candidates.some((c) => c.lane === 'THREE_TO_FIVE_YEARS')) readiness = 'THREE_TO_FIVE_YEARS';
+  await db.successionPlan.update({ where: { id: planId }, data: { readiness } });
+}

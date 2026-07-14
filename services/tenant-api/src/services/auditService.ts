@@ -1,57 +1,47 @@
-import type { PrismaClient } from '@prisma/tenant-client';
+import type { LogSeverity, PrismaClient } from '@prisma/tenant-client';
 import type { Request } from 'express';
 
 export type AuditAction =
-  | 'LOGIN' | 'LOGOUT' | 'PASSWORD_RESET_REQUEST' | 'PASSWORD_RESET' | 'ADMIN_PASSWORD_RESET' | 'INVITE_SENT' | 'INVITE_ACCEPTED'
-  | 'CREATE' | 'UPDATE' | 'DELETE' | 'DEACTIVATE'
-  | 'LEAVE_APPROVE' | 'LEAVE_REJECT' | 'LEAVE_CANCEL'
-  | 'PAYROLL_CREATE' | 'PAYROLL_UPDATE' | 'PAYROLL_PROCESS'
-  | 'ASSET_ASSIGN' | 'ASSET_UNASSIGN'
-  | 'ROLE_CHANGE' | 'PERMISSION_UPDATE'
-  | 'BULK_UPDATE' | 'BULK_DELETE'
-  | 'APPLICATION_STATUS_CHANGE'
-  | 'OFFER_SENT' | 'OFFER_STATUS_CHANGE'
-  | 'CANDIDATE_HIRED';
-
-export type AuditEntity =
-  | 'User' | 'Employee' | 'Department' | 'Position'
-  | 'LeaveRequest' | 'LeaveType'
-  | 'Payroll' | 'SalaryAllowance'
-  | 'Asset' | 'Task' | 'Project'
-  | 'Role' | 'Permission'
-  | 'Auth'
-  | 'JobApplication' | 'Offer';
+  | 'Login' | 'Logout' | 'PasswordChange' | 'AdminPasswordReset'
+  | 'Create' | 'Update' | 'Delete' | 'Archive' | 'Restore' | 'Export'
+  | 'PermissionDenied';
 
 export interface AuditContext {
-  userId?: string;
+  actorId?: string;
+  actorName?: string;
+  workspaceId?: string;
   ipAddress?: string;
+  userAgent?: string;
 }
 
 function getIp(req: Request): string | undefined {
   const forwarded = req.headers['x-forwarded-for'];
   if (typeof forwarded === 'string') return (forwarded.split(',')[0] ?? '').trim();
-  return (req.socket as any)?.remoteAddress as string | undefined;
+  return (req.socket as { remoteAddress?: string })?.remoteAddress;
 }
 
 async function log(
   db: PrismaClient,
   ctx: AuditContext,
   action: AuditAction,
-  entity: AuditEntity,
-  entityId?: string,
-  oldValues?: Record<string, unknown> | null,
-  newValues?: Record<string, unknown> | null,
+  resource: string,
+  resourceId?: string,
+  summary?: string,
+  severity: LogSeverity = 'INFO',
 ): Promise<void> {
   try {
-    await (db as any).auditLog.create({
+    await db.auditLog.create({
       data: {
-        userId: ctx.userId ?? null,
+        workspaceId: ctx.workspaceId ?? null,
+        actorId: ctx.actorId ?? null,
+        actorName: ctx.actorName ?? 'System',
         action,
-        entity,
-        entityId: entityId ?? null,
-        oldValues: oldValues ?? undefined,
-        newValues: newValues ?? undefined,
+        resource,
+        resourceId: resourceId ?? null,
         ipAddress: ctx.ipAddress ?? null,
+        userAgent: ctx.userAgent ?? null,
+        summary: summary ?? `${action} ${resource}`,
+        severity,
       },
     });
   } catch (err) {
@@ -64,8 +54,11 @@ export const auditService = {
   log,
   fromReq(req: Request): AuditContext {
     return {
-      userId: req.user?.userId,
+      actorId: req.user?.userId,
+      actorName: req.user?.email,
+      workspaceId: req.user?.workspaceId,
       ipAddress: getIp(req),
+      userAgent: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : undefined,
     };
   },
 };

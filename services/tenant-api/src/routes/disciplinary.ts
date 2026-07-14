@@ -1,65 +1,429 @@
 import { Router } from 'express';
+import type { Request, Response } from 'express';
 import { body, param } from 'express-validator';
 import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
-import {
-  createAction,
-  deleteAction,
-  getAction,
-  listActions,
-  updateAction,
-} from '../controllers/disciplinaryController';
+import { getDb, getTenantSlug } from '../utils/getDb';
+import { logApiError } from '../lib/logger';
+import { successResponse, errorResponse } from '../utils/response';
+import { NotificationService } from '../services/notificationService';
+import { disallowedWriteFields, expandFieldRule, filterFields, getFieldRule, canSeeField } from '../utils/fieldAccess';
+import { loadModulePolicy } from '../utils/fieldPolicyLoader';
 
 const router = Router();
+const notificationService = new NotificationService();
 
-// GET /api/disciplinary?userId=&status=&type= — ADMIN, HR
-router.get('/', authenticateToken, requirePermission('disciplinary:view'), listActions);
+/* Field-level WRITE enforcement for the live disciplinary surface (Phase 7).
+   The field→wire-key map now comes from the field_policies table via
+   loadModulePolicy (falling back to FIELD_POLICY_REGISTRY). The catalog groups
+   the narrative fields (description/notes/resolution) under the "type" id,
+   matching the read-side mapping. Structural date fields the form always
+   submits are always allowed. */
+const DISCIPLINARY_WRITE_ALWAYS_ALLOW = ['reportedDate', 'actionDate'];
 
-// GET /api/disciplinary/:id — ADMIN, HR
+/* Field-level READ filtering (RBAC-B2). Structural/relational keys the field
+   picker doesn't govern — always kept so restricting a catalog field can't
+   break the list's chrome (id, employee identity, dates, audit trail). */
+const DISCIPLINARY_READ_ALWAYS_KEEP = [
+  'id', 'employeeId', 'employeeName', 'reportedDate', 'actionDate',
+  'issuedById', 'issuedByEmployeeId', 'issuedBy', 'resolvedAt', 'createdAt', 'updatedAt',
+];
+
+const VALID_TYPES = ['VERBAL_WARNING', 'WRITTEN_WARNING', 'FINAL_WARNING', 'SUSPENSION', 'PIP', 'TERMINATION'];
+const VALID_SEVERITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+const VALID_STATUSES = ['ACTIVE', 'RESOLVED', 'APPEALED', 'WITHDRAWN'];
+
+const TYPE_LABEL: Record<string, string> = {
+  VERBAL_WARNING: 'Verbal warning',
+  WRITTEN_WARNING: 'Written warning',
+  FINAL_WARNING: 'Final warning',
+  SUSPENSION: 'Suspension',
+  PIP: 'PIP',
+  TERMINATION: 'Termination',
+};
+
+const employeeSelect = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  avatarUrl: true,
+  department: { select: { name: true } },
+};
+
+function transformRow(row: any) {
+  const empName = row.employee
+    ? `${row.employee.firstName} ${row.employee.lastName}`
+    : null;
+  const issuerName = row.issuedBy
+    ? `${row.issuedBy.firstName} ${row.issuedBy.lastName}`
+    : null;
+
+  return {
+    id: row.id,
+    caseId: row.caseId,
+    employeeId: row.employeeId,
+    employeeName: empName,
+    employee: row.employee ?? null,
+    type: row.type,
+    severity: row.severity,
+    status: row.status,
+    reportedDate: row.reportedDate?.toISOString?.()?.slice(0, 10) ?? row.reportedDate,
+    actionDate: row.actionDate?.toISOString?.()?.slice(0, 10) ?? null,
+    issuedById: issuerName,
+    issuedByEmployeeId: row.issuedByEmployeeId,
+    issuedBy: row.issuedBy ?? null,
+    investigatorId: row.investigatorId,
+    description: row.description,
+    notes: row.notes,
+    resolution: row.resolution,
+    resolvedAt: row.resolvedAt?.toISOString?.() ?? null,
+    createdAt: row.createdAt?.toISOString?.() ?? row.createdAt,
+    updatedAt: row.updatedAt?.toISOString?.() ?? row.updatedAt,
+  };
+}
+
+/** Generate a sequential case ID like DISC-2026-042 */
+async function generateCaseId(db: any, workspaceId: string): Promise<string> {
+  const year = new Date().getFullYear();
+  const prefix = `DISC-${year}-`;
+  const last = await db.disciplinaryCase.findFirst({
+    where: { workspaceId, caseId: { startsWith: prefix } },
+    orderBy: { caseId: 'desc' },
+    select: { caseId: true },
+  });
+  const seq = last
+    ? parseInt(last.caseId.slice(prefix.length), 10) + 1
+    : 1;
+  return `${prefix}${String(seq).padStart(3, '0')}`;
+}
+
+router.use(authenticateToken);
+
+export async function listActions(req: Request, res: Response): Promise<void> {
+  try {
+    const db = getDb(req);
+    const { status, type, employeeId } = req.query as Record<string, string | undefined>;
+
+    const where: any = { deletedAt: null };
+    if (status) where.status = status;
+    if (type) where.type = type;
+    if (employeeId) where.employeeId = employeeId;
+
+    const rows = await (db as any).disciplinaryCase.findMany({
+      where,
+      orderBy: { reportedDate: 'desc' },
+      include: {
+        employee: { select: employeeSelect },
+        issuedBy: { select: employeeSelect },
+      },
+    });
+
+    const { read: readMap } = await loadModulePolicy(getTenantSlug(req), 'disciplinary', db);
+    const rule = expandFieldRule(getFieldRule(req, 'disciplinary', 'view'), readMap);
+    res.json(successResponse(filterFields(rows.map(transformRow), rule, DISCIPLINARY_READ_ALWAYS_KEEP), 'Disciplinary cases'));
+  } catch (err) {
+    logApiError(req, 'disciplinary.GET_list', err);
+    res.status(500).json(errorResponse('Internal server error', undefined, req));
+  }
+}
+
+// GET /api/disciplinary — flat list of all cases (open + history)
+router.get(
+  '/',
+  requirePermission('disciplinary:view'),
+  listActions,
+);
+
+// GET /api/disciplinary/stats — aggregate stats for dashboard
+router.get(
+  '/stats',
+  requirePermission('disciplinary:view'),
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const now = new Date();
+      const since90 = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+      const since30 = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+      // Monthly buckets for last 6 months
+      const months: { label: string; start: Date; end: Date }[] = [];
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+        months.push({
+          label: d.toLocaleString('en-US', { month: 'short' }),
+          start: d,
+          end,
+        });
+      }
+
+      const [open, resolved90, byType90, resolvedRows] = await Promise.all([
+        (db as any).disciplinaryCase.count({ where: { deletedAt: null, status: { not: 'RESOLVED' } } }),
+        (db as any).disciplinaryCase.count({
+          where: { deletedAt: null, status: 'RESOLVED', resolvedAt: { gte: since90 } },
+        }),
+        (db as any).disciplinaryCase.groupBy({
+          by: ['type'],
+          where: { deletedAt: null, reportedDate: { gte: since90 } },
+          _count: { id: true },
+        }),
+        (db as any).disciplinaryCase.findMany({
+          where: { deletedAt: null, status: 'RESOLVED', resolvedAt: { not: null } },
+          select: { reportedDate: true, resolvedAt: true },
+        }),
+      ]);
+
+      // Avg resolution time in days
+      let avgResolutionDays = 0;
+      if (resolvedRows.length > 0) {
+        const totalMs = (resolvedRows as any[]).reduce((sum: number, r: any) => {
+          return sum + (new Date(r.resolvedAt).getTime() - new Date(r.reportedDate).getTime());
+        }, 0);
+        avgResolutionDays = Math.round(totalMs / resolvedRows.length / (1000 * 60 * 60 * 24));
+      }
+
+      // Monthly count
+      const monthlyCounts = await Promise.all(
+        months.map(async (m) => ({
+          m: m.label,
+          count: await (db as any).disciplinaryCase.count({
+            where: { deletedAt: null, reportedDate: { gte: m.start, lt: m.end } },
+          }),
+        })),
+      );
+
+      // Type breakdown
+      const incidentsByType = (byType90 as any[]).map((g: any) => ({
+        type: TYPE_LABEL[g.type] ?? g.type,
+        rawType: g.type,
+        count: g._count.id,
+      }));
+
+      const rule = getFieldRule(req, 'disciplinary', 'view');
+
+      res.json(successResponse({
+        openCases: open,
+        resolvedLast90d: resolved90,
+        avgResolutionDays,
+        byType: canSeeField(rule, 'type') ? incidentsByType : [],
+        byMonth: monthlyCounts,
+      }, 'Disciplinary stats'));
+    } catch (err) {
+      logApiError(req, 'disciplinary.GET_stats', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+// GET /api/disciplinary/:id
 router.get(
   '/:id',
-  authenticateToken,
   requirePermission('disciplinary:view'),
-  param('id').isUUID().withMessage('Invalid disciplinary action ID'),
+  param('id').notEmpty(),
   validateRequest,
-  getAction,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const row = await (db as any).disciplinaryCase.findFirst({
+        where: { id: String(req.params['id']), deletedAt: null },
+        include: {
+          employee: { select: employeeSelect },
+          issuedBy: { select: employeeSelect },
+        },
+      });
+      if (!row) {
+        res.status(404).json(errorResponse('Case not found'));
+        return;
+      }
+      const { read: readMap } = await loadModulePolicy(getTenantSlug(req), 'disciplinary', db);
+      const rule = expandFieldRule(getFieldRule(req, 'disciplinary', 'view'), readMap);
+      res.json(successResponse(filterFields(transformRow(row), rule, DISCIPLINARY_READ_ALWAYS_KEEP), 'Disciplinary case'));
+    } catch (err) {
+      logApiError(req, 'disciplinary.GET_one', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
 );
 
-// POST /api/disciplinary — ADMIN, HR
+// POST /api/disciplinary — create new case
 router.post(
   '/',
-  authenticateToken,
   requirePermission('disciplinary:create'),
-  body('userId').notEmpty().withMessage('userId is required'),
-  body('type').notEmpty().withMessage('type is required'),
-  body('severity').notEmpty().withMessage('severity is required'),
-  body('description').notEmpty().withMessage('description is required'),
+  body('employeeId').notEmpty().withMessage('employeeId is required'),
+  body('type').isIn(VALID_TYPES).withMessage(`type must be one of: ${VALID_TYPES.join(', ')}`),
+  body('severity').optional().isIn(VALID_SEVERITIES),
+  body('reportedDate').notEmpty().withMessage('reportedDate is required'),
+  body('description').optional().trim(),
+  body('notes').optional().trim(),
+  body('investigatorId').optional().trim(),
   validateRequest,
-  createAction,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const workspaceId = req.user!.workspaceId!;
+
+      const { write: writeMap } = await loadModulePolicy(getTenantSlug(req), 'disciplinary', db);
+      const createRule = expandFieldRule(getFieldRule(req, 'disciplinary', 'create'), writeMap);
+      const createViolations = disallowedWriteFields(req.body ?? {}, createRule, DISCIPLINARY_WRITE_ALWAYS_ALLOW);
+      if (createViolations.length > 0) {
+        res.status(403).json(errorResponse(`Not permitted to edit: ${createViolations.join(', ')}`));
+        return;
+      }
+
+      const {
+        employeeId,
+        type,
+        severity = 'LOW',
+        reportedDate,
+        actionDate,
+        description,
+        notes,
+        investigatorId,
+      } = req.body;
+
+      const employee = await (db as any).employee.findFirst({
+        where: { id: employeeId, workspaceId, deletedAt: null },
+        select: { id: true, firstName: true, userId: true },
+      });
+      if (!employee) {
+        res.status(404).json(errorResponse('Employee not found'));
+        return;
+      }
+
+      const issuedByEmployeeId = req.user!.employeeId ?? null;
+      const caseId = await generateCaseId(db, workspaceId!);
+
+      const row = await (db as any).disciplinaryCase.create({
+        data: {
+          workspaceId,
+          caseId,
+          employeeId,
+          type,
+          severity,
+          status: 'ACTIVE',
+          reportedDate: new Date(reportedDate),
+          actionDate: actionDate ? new Date(actionDate) : null,
+          issuedByEmployeeId: issuedByEmployeeId ?? null,
+          investigatorId: investigatorId ?? null,
+          description: description ?? null,
+          notes: notes ?? null,
+        },
+        include: {
+          employee: { select: employeeSelect },
+          issuedBy: { select: employeeSelect },
+        },
+      });
+
+      // Notify the affected employee
+      if (employee.userId) {
+        notificationService.create(
+          employee.userId,
+          `Disciplinary action — ${TYPE_LABEL[type] ?? type}`,
+          `A disciplinary case (${caseId}) has been opened. Please contact HR for details.`,
+          db,
+          { type: 'warning', category: 'system', actionUrl: '/disciplinary' },
+        ).catch(() => {});
+      }
+
+      res.status(201).json(successResponse(transformRow(row), 'Case created'));
+    } catch (err) {
+      logApiError(req, 'disciplinary.POST_create', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
 );
 
-// PUT /api/disciplinary/:id — ADMIN, HR
+export async function updateAction(req: Request, res: Response): Promise<void> {
+  try {
+    const db = getDb(req);
+    const id = String(req.params['id']);
+    const existing = await (db as any).disciplinaryCase.findFirst({
+      where: { id, deletedAt: null },
+    });
+    if (!existing) {
+      res.status(404).json(errorResponse('Case not found'));
+      return;
+    }
+
+    const { write: writeMap } = await loadModulePolicy(getTenantSlug(req), 'disciplinary', db);
+    const editRule = expandFieldRule(getFieldRule(req, 'disciplinary', 'edit'), writeMap);
+    const editViolations = disallowedWriteFields(req.body ?? {}, editRule, DISCIPLINARY_WRITE_ALWAYS_ALLOW);
+    if (editViolations.length > 0) {
+      res.status(403).json(errorResponse(`Not permitted to edit: ${editViolations.join(', ')}`));
+      return;
+    }
+
+    const { status, type, severity, notes, resolution, actionDate } = req.body;
+    const updateData: any = {};
+    if (status !== undefined) {
+      updateData.status = status;
+      if (status === 'RESOLVED' && !existing.resolvedAt) {
+        updateData.resolvedAt = new Date();
+      }
+    }
+    if (type !== undefined) updateData.type = type;
+    if (severity !== undefined) updateData.severity = severity;
+    if (notes !== undefined) updateData.notes = notes;
+    if (resolution !== undefined) updateData.resolution = resolution;
+    if (actionDate !== undefined) updateData.actionDate = new Date(actionDate);
+
+    const row = await (db as any).disciplinaryCase.update({
+      where: { id },
+      data: updateData,
+      include: {
+        employee: { select: employeeSelect },
+        issuedBy: { select: employeeSelect },
+      },
+    });
+
+    res.json(successResponse(transformRow(row), 'Case updated'));
+  } catch (err) {
+    logApiError(req, 'disciplinary.PUT_update', err);
+    res.status(500).json(errorResponse('Internal server error', undefined, req));
+  }
+}
+
+// PUT /api/disciplinary/:id — update case (status, notes, resolution)
 router.put(
   '/:id',
-  authenticateToken,
   requirePermission('disciplinary:edit'),
-  param('id').isUUID().withMessage('Invalid disciplinary action ID'),
-  body('type').optional().notEmpty().withMessage('type must not be empty'),
-  body('severity').optional().notEmpty().withMessage('severity must not be empty'),
-  body('description').optional().notEmpty().withMessage('description must not be empty'),
-  body('status').optional().notEmpty().withMessage('status must not be empty'),
+  param('id').notEmpty(),
+  body('status').optional().isIn(VALID_STATUSES),
+  body('type').optional().isIn(VALID_TYPES),
+  body('severity').optional().isIn(VALID_SEVERITIES),
+  body('notes').optional().trim(),
+  body('resolution').optional().trim(),
   validateRequest,
   updateAction,
 );
 
-// DELETE /api/disciplinary/:id — ADMIN only
+// DELETE /api/disciplinary/:id — soft delete
 router.delete(
   '/:id',
-  authenticateToken,
   requirePermission('disciplinary:delete'),
-  param('id').isUUID().withMessage('Invalid disciplinary action ID'),
+  param('id').notEmpty(),
   validateRequest,
-  deleteAction,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const id = String(req.params['id']);
+      const existing = await (db as any).disciplinaryCase.findFirst({
+        where: { id, deletedAt: null },
+      });
+      if (!existing) {
+        res.status(404).json(errorResponse('Case not found'));
+        return;
+      }
+      await (db as any).disciplinaryCase.update({
+        where: { id },
+        data: { deletedAt: new Date() },
+      });
+      res.json(successResponse(null, 'Case deleted'));
+    } catch (err) {
+      logApiError(req, 'disciplinary.DELETE', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
 );
 
 export default router;

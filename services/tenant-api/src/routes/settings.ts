@@ -41,16 +41,35 @@ const validateLeaveApprovalPolicy = [
   validateRequest,
 ];
 
+const validateGeneralSettings = [
+  body('name').optional().isString().trim().notEmpty().withMessage('Workspace name cannot be empty'),
+  body('slug').optional().isString().trim().notEmpty().withMessage('Workspace slug cannot be empty'),
+  body('timezone').optional().isString().withMessage('Timezone must be a string'),
+  body('locale').optional().isString().withMessage('Locale must be a string'),
+  body('dateFormat').optional().isString().withMessage('Date format must be a string'),
+  body('firstDayOfWeek').optional().isString().withMessage('First day of week must be a string'),
+  body('logoUrl').optional({ nullable: true }).custom((val) => val === null || typeof val === 'string').withMessage('Logo URL must be string or null'),
+  validateRequest,
+];
 
-router.get('/attendance-rules', authenticateToken, settingsController.getAttendanceRules);
+const validateOrganizationSettings = [
+  body('legalName').optional({ nullable: true }).custom((val) => val === null || typeof val === 'string').withMessage('Legal name must be string or null'),
+  body('ein').optional({ nullable: true }).custom((val) => val === null || typeof val === 'string').withMessage('EIN must be string or null'),
+  body('industry').optional({ nullable: true }).custom((val) => val === null || typeof val === 'string').withMessage('Industry must be string or null'),
+  body('companySize').optional({ nullable: true }).custom((val) => val === null || typeof val === 'string').withMessage('Company size must be string or null'),
+  body('fiscalYearStart').optional().isString().withMessage('Fiscal year start must be a string'),
+  body('holidayCalendar').optional({ nullable: true }).custom((val) => val === null || typeof val === 'string').withMessage('Holiday calendar must be string or null'),
+  body('workingDays').optional().isString().withMessage('Working days must be a string'),
+  body('standardHours').optional().isFloat({ min: 1, max: 24 }).withMessage('Standard hours per day must be between 1 and 24'),
+  body('probationMonths').optional().isInt({ min: 0, max: 36 }).withMessage('Probation months must be between 0 and 36'),
+  validateRequest,
+];
 
+router.get('/general', authenticateToken, requirePermission('settings:view'), settingsController.getGeneralSettings);
+router.put('/general', authenticateToken, requirePermission('settings:edit'), validateGeneralSettings, settingsController.updateGeneralSettings);
 
-router.put('/attendance-rules', authenticateToken, requirePermission('settings:edit'), validateAttendanceRules, settingsController.updateAttendanceRules);
-
-
-router.post('/attendance-rules/reset', authenticateToken, requirePermission('settings:edit'), settingsController.resetAttendanceRules);
-router.get('/leave-approval-policy', authenticateToken, settingsController.getLeaveApprovalPolicy);
-router.put('/leave-approval-policy', authenticateToken, requirePermission('settings:edit'), validateLeaveApprovalPolicy, settingsController.updateLeaveApprovalPolicy);
+router.get('/organization', authenticateToken, requirePermission('settings:view'), settingsController.getOrganizationSettings);
+router.put('/organization', authenticateToken, requirePermission('settings:edit'), validateOrganizationSettings, settingsController.updateOrganizationSettings);
 
 router.get('/job-board', authenticateToken, requirePermission('settings:view'), jobBoardSettingsController.getStatus);
 router.put(

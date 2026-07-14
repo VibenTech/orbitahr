@@ -1,82 +1,112 @@
 import { describe, it, expect, mock } from 'bun:test';
-import { expenseService } from '../services/expenseService';
+import { expenseService, type ExpenseViewer } from '../services/expenseService';
 
-function makeDb(overrides: Record<string, any> = {}) {
+function makeMockDb(overrides: Record<string, any> = {}) {
+  const dummyExpense = {
+    id: 'exp-1',
+    workspaceId: 'ws-1',
+    employeeId: 'emp-1',
+    categoryId: 'cat-1',
+    amount: 15000, // $150.00
+    currencyId: 'curr-1',
+    date: new Date('2026-07-10'),
+    merchant: 'Acme Hotel',
+    description: 'Travel stay',
+    hasReceipt: true,
+    receiptUrl: 'https://cdn.example.com/receipt.pdf',
+    status: 'PENDING' as const,
+    project: 'Project Alpha',
+    createdAt: new Date('2026-07-10'),
+    updatedAt: new Date('2026-07-10'),
+    deletedAt: null,
+    employee: { id: 'emp-1', firstName: 'John', lastName: 'Doe', departmentId: 'dept-1', managerId: 'mgr-1' },
+    category: { id: 'cat-1', name: 'Travel', code: 'travel' },
+    currency: { id: 'curr-1', code: 'USD', symbol: '$' },
+  };
+
   const base = {
-    expenseClaim: {
-      findMany: mock(async () => [{ id: 'c1', userId: 'u1', items: [] }]),
-      count: mock(async () => 1),
-      findUnique: mock(async () => ({
-        id: 'c1',
-        userId: 'u1',
-        status: 'DRAFT',
-        items: [],
-      })),
-      create: mock(async ({ data }: any) => ({ id: 'new', ...data, items: [] })),
-      update: mock(async ({ data }: any) => ({ id: 'c1', ...data })),
-      delete: mock(async () => ({})),
+    expense: {
+      findMany: mock(async () => [dummyExpense]),
+      findFirst: mock(async ({ where }: any) => {
+        if (where.id === 'non-existent') return null;
+        return dummyExpense;
+      }),
+      create: mock(async ({ data }: any) => ({ ...dummyExpense, ...data, id: 'exp-new' })),
+      update: mock(async ({ where, data }: any) => ({ ...dummyExpense, ...data, id: where.id })),
+      updateMany: mock(async () => ({ count: 2 })),
+      groupBy: mock(async () => []),
+      aggregate: mock(async () => ({ _sum: { amount: 15000 }, _count: { _all: 1 } })),
     },
-    expenseItem: {
-      create: mock(async ({ data }: any) => ({ id: 'i1', ...data })),
-      findMany: mock(async () => [{ amount: 10 }, { amount: 20 }]),
-      delete: mock(async () => ({})),
-    },
-    expensePolicy: {
-      findMany: mock(async () => []),
+    expenseCategory: {
+      findFirst: mock(async () => ({ id: 'cat-1', name: 'Travel', code: 'travel' })),
+      findMany: mock(async () => [{ id: 'cat-1', name: 'Travel' }]),
     },
   };
   return { ...base, ...overrides } as any;
 }
 
+const allViewer: ExpenseViewer = { employeeId: 'emp-1', departmentId: 'dept-1', scope: 'all' };
+const ownViewer: ExpenseViewer = { employeeId: 'emp-1', departmentId: 'dept-1', scope: 'own' };
+
 describe('ExpenseService', () => {
-  it('listClaims scopes to userId for non-manager roles', async () => {
-    const db = makeDb();
-    await expenseService.listClaims(db, { userId: 'u-emp', role: 'EMPLOYEE', page: 1 });
-    expect(db.expenseClaim.findMany).toHaveBeenCalled();
-    const call = (db.expenseClaim.findMany as any).mock.calls[0][0];
-    expect(call.where.userId).toBe('u-emp');
+  it('list queries expenses by workspaceId and applies viewer scope', async () => {
+    const db = makeMockDb();
+    const rows = await expenseService.list({}, ownViewer, 'ws-1', db);
+    expect(db.expense.findMany).toHaveBeenCalled();
+    const call = (db.expense.findMany as any).mock.calls[0][0];
+    expect(call.where.workspaceId).toBe('ws-1');
+    expect(call.where.employeeId).toBe('emp-1');
+    expect(rows.length).toBe(1);
+    expect(rows[0].amount).toBe(150);
   });
 
-  it('listClaims does not set userId filter for ADMIN', async () => {
-    const db = makeDb();
-    await expenseService.listClaims(db, { userId: 'u-admin', role: 'ADMIN', page: 1 });
-    const call = (db.expenseClaim.findMany as any).mock.calls[0][0];
-    expect(call.where.userId).toBeUndefined();
+  it('create validates category and amount, converting amount to cents', async () => {
+    const db = makeMockDb();
+    const input = {
+      categoryId: 'cat-1',
+      amount: 49.99,
+      date: '2026-07-12',
+      merchant: 'Uber',
+      receiptUrl: 'https://cdn.example.com/uber.pdf',
+    };
+    const row = await expenseService.create(input, 'emp-1', 'ws-1', db);
+    expect(db.expenseCategory.findFirst).toHaveBeenCalled();
+    expect(db.expense.create).toHaveBeenCalled();
+    const createCall = (db.expense.create as any).mock.calls[0][0];
+    expect(createCall.data.amount).toBe(4999);
+    expect(createCall.data.hasReceipt).toBe(true);
+    expect(row.id).toBe('exp-new');
   });
 
-  it('addItemToDraft rejects non-draft claims', async () => {
-    const db = makeDb({
-      expenseClaim: {
-        findUnique: mock(async () => ({
-          id: 'c1',
-          userId: 'u1',
-          status: 'SUBMITTED',
-        })),
-      },
-    });
-    const r = await expenseService.addItemToDraft(db, {
-      claimId: 'c1',
-      ownerUserId: 'u1',
-      description: 'x',
-      amount: 1,
-      category: 'travel',
-      date: new Date(),
-    });
-    expect(r).toEqual({ error: 'not_draft' });
+  it('create throws error if amount is invalid or zero', async () => {
+    const db = makeMockDb();
+    await expect(
+      expenseService.create({ categoryId: 'cat-1', amount: 0, date: '2026-07-12' }, 'emp-1', 'ws-1', db),
+    ).rejects.toThrow('Amount must be greater than zero');
   });
 
-  it('submitClaim requires at least one item', async () => {
-    const db = makeDb({
-      expenseClaim: {
-        findUnique: mock(async () => ({
-          id: 'c1',
-          userId: 'u1',
-          status: 'DRAFT',
-          items: [],
-        })),
-      },
-    });
-    const r = await expenseService.submitClaim(db, 'c1', 'u1');
-    expect(r).toEqual({ error: 'no_items' });
+  it('update rejects direct status mutations', async () => {
+    const db = makeMockDb();
+    await expect(
+      expenseService.update('exp-1', { status: 'APPROVED' }, 'ws-1', db),
+    ).rejects.toThrow('Status transitions must use dedicated approval endpoints');
+  });
+
+  it('transitionStatus validates workflow transitions', async () => {
+    const db = makeMockDb();
+    const approved = await expenseService.transitionStatus('exp-1', 'PENDING', 'APPROVED', db);
+    expect(approved.status).toBe('approved');
+
+    await expect(
+      expenseService.transitionStatus('exp-1', 'PENDING', 'REIMBURSED', db),
+    ).rejects.toThrow('Cannot transition expense from PENDING to REIMBURSED');
+  });
+
+  it('softDelete updates deletedAt date', async () => {
+    const db = makeMockDb();
+    await expenseService.softDelete('exp-1', 'ws-1', db);
+    expect(db.expense.update).toHaveBeenCalled();
+    const call = (db.expense.update as any).mock.calls[0][0];
+    expect(call.data.deletedAt).toBeInstanceOf(Date);
   });
 });

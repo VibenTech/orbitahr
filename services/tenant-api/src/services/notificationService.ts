@@ -37,7 +37,7 @@ export class NotificationService {
     db: PrismaClient,
     opts: CreateNotifOptions = {},
   ) {
-    const notification = await db.inAppNotification.create({
+    const notification = await db.notification.create({
       data: {
         userId,
         title,
@@ -62,14 +62,14 @@ export class NotificationService {
     let items: unknown[], total: number, unreadCount: number;
     try {
       [items, total, unreadCount] = await Promise.all([
-        db.inAppNotification.findMany({
-          where: { userId },
+        db.notification.findMany({
+          where: { userId, deletedAt: null },
           orderBy: { createdAt: 'desc' },
           skip,
           take: limit,
         }),
-        db.inAppNotification.count({ where: { userId } }),
-        db.inAppNotification.count({ where: { userId, isRead: false } }),
+        db.notification.count({ where: { userId, deletedAt: null } }),
+        db.notification.count({ where: { userId, isRead: false, deletedAt: null, archivedAt: null } }),
       ]);
     } catch (err) {
       console.error('[NotificationService] listForUser failed:', err);
@@ -80,14 +80,49 @@ export class NotificationService {
 
   async unreadCount(userId: string, db: PrismaClient): Promise<number> {
     try {
-      return await db.inAppNotification.count({ where: { userId, isRead: false } });
+      return await db.notification.count({ where: { userId, isRead: false, deletedAt: null, archivedAt: null } });
     } catch {
       return 0;
     }
   }
 
+  /** Aggregate counts for the notifications dashboard KPIs. */
+  async stats(userId: string, db: PrismaClient) {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfWeek = new Date(startOfToday);
+    startOfWeek.setDate(startOfWeek.getDate() - 6);
+    try {
+      const [unread, today, week, archived] = await Promise.all([
+        db.notification.count({ where: { userId, isRead: false, deletedAt: null, archivedAt: null } }),
+        db.notification.count({ where: { userId, deletedAt: null, createdAt: { gte: startOfToday } } }),
+        db.notification.count({ where: { userId, deletedAt: null, createdAt: { gte: startOfWeek } } }),
+        db.notification.count({ where: { userId, deletedAt: null, archivedAt: { not: null } } }),
+      ]);
+      return { unread, today, week, archived };
+    } catch {
+      return { unread: 0, today: 0, week: 0, archived: 0 };
+    }
+  }
+
+  async setArchived(userId: string, id: string, archived: boolean, db: PrismaClient): Promise<void> {
+    const result = await db.notification.updateMany({
+      where: { id, userId },
+      data: { archivedAt: archived ? new Date() : null },
+    });
+    if (result.count === 0) throw new Error('Notification not found');
+  }
+
+  async archiveAllRead(userId: string, db: PrismaClient): Promise<number> {
+    const result = await db.notification.updateMany({
+      where: { userId, isRead: true, archivedAt: null, deletedAt: null },
+      data: { archivedAt: new Date() },
+    });
+    return result.count;
+  }
+
   async markAsRead(userId: string, id: string, db: PrismaClient): Promise<void> {
-    const result = await db.inAppNotification.updateMany({
+    const result = await db.notification.updateMany({
       where: { id, userId },
       data: { isRead: true },
     });
@@ -97,15 +132,16 @@ export class NotificationService {
   }
 
   markAllRead(userId: string, db: PrismaClient) {
-    return db.inAppNotification.updateMany({
+    return db.notification.updateMany({
       where: { userId, isRead: false },
       data: { isRead: true },
     });
   }
 
   async deleteForUser(userId: string, id: string, db: PrismaClient): Promise<void> {
-    const result = await db.inAppNotification.deleteMany({
-      where: { id, userId },
+    const result = await db.notification.updateMany({
+      where: { id, userId, deletedAt: null },
+      data: { deletedAt: new Date() },
     });
     if (result.count === 0) {
       throw new Error('Notification not found');
@@ -344,7 +380,7 @@ export class NotificationService {
       isRead: false,
       createdAt: new Date(),
     }));
-    await db.inAppNotification.createMany({ data, skipDuplicates: true }).catch(() => {});
+    await db.notification.createMany({ data, skipDuplicates: true }).catch(() => {});
     pushService
       .sendToMany(userIds, { title: 'New announcement', body: message, url: '/announcements' }, db)
       .catch(() => {});

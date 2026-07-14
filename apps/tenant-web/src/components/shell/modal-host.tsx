@@ -1,0 +1,471 @@
+"use client";
+
+import * as React from "react";
+import { useModalStore } from "@/lib/orbita/modal-store";
+import { FormBuilder } from "@/components/shared/form-field";
+import { Button } from "@/components/ui/button";
+import {
+  OrbitaSheet,
+  OrbitaSheetContent,
+  OrbitaSheetHeader,
+  OrbitaSheetBody,
+  OrbitaSheetFooter,
+} from "@/components/ui/orbita-sheet";
+import { ConfirmDialogRenderer } from "@/components/shared/confirm-dialog";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { Check, ChevronLeft, ChevronRight, ShieldCheck } from "lucide-react";
+import type { FieldDef } from "@/components/shared/form-field";
+import { useCrud } from "@/hooks/use-crud";
+import { departmentService, positionService, employeeService, currencyService, leaveTypeService, scheduleService, roleService, performanceCycleService, performanceTemplateService, countryService, cityService, jobService, documentFolderService, benefitService, expenseCategoryService, salaryStructureService, taxSchemeService } from "@/services/crud";
+import { usePermission } from "@/hooks/use-permission";
+import { isFieldSensitive } from "@/lib/orbita/rbac";
+import type { ActionId } from "@/lib/orbita/rbac";
+
+const NONE_OPTION = { label: "— None —", value: "__none__" };
+
+const TONE_BG: Record<string, string> = {
+  primary: "bg-primary/10 text-primary ring-primary/15",
+  success: "bg-success/10 text-success ring-success/20",
+  warning: "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning ring-warning/25",
+  destructive: "bg-destructive/10 text-destructive ring-destructive/20",
+  info: "bg-info/10 text-info ring-info/20",
+  emerald: "bg-accent text-accent-foreground ring-accent/30",
+};
+
+export function ModalHost() {
+  const { open, action, closeAction, confirmOpen, confirm, closeConfirm } = useModalStore();
+  const [values, setValues] = React.useState<Record<string, any>>({});
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const [loading, setLoading] = React.useState(false);
+  const [currentStep, setCurrentStep] = React.useState(0);
+
+  // Field-level write-gating: a field marked `sensitive` OR whose catalog id
+  // (`catalogField ?? name`) the RBAC field catalog marks sensitive is hidden
+  // unless the signed-in user's permissions for this action's module include
+  // it. Fields with no module or no catalog match are always shown — this
+  // only restricts fields the RBAC catalog actually models, never structural
+  // ones the catalog doesn't know about.
+  const permAction: ActionId = action?.crudMode === "update" ? "edit" : "create";
+  const modulePerm = usePermission(action?.module ?? "", permAction);
+  const filterFields = React.useCallback(
+    (fields: FieldDef[]): FieldDef[] => {
+      if (!action?.module) return fields;
+      return fields.filter((f) => {
+        const catalogId = f.catalogField ?? f.name;
+        const gated = f.sensitive || isFieldSensitive(action.module!, catalogId);
+        if (!gated) return true;
+        return modulePerm.visibleFields.includes(catalogId);
+      });
+    },
+    [action?.module, modulePerm],
+  );
+
+  // Steps (if any) with hidden fields removed; steps left with no visible
+  // fields are dropped entirely so the stepper never shows an empty page.
+  const steps = React.useMemo(() => {
+    if (!action?.steps) return undefined;
+    return action.steps
+      .map((s) => ({ ...s, fields: filterFields(s.fields) }))
+      .filter((s) => s.fields.length > 0);
+  }, [action, filterFields]);
+
+  const hiddenFieldCount = React.useMemo(() => {
+    if (!action) return 0;
+    const raw = action.steps ? action.steps.flatMap((s) => s.fields) : action.fields ?? [];
+    const visible = steps ? steps.flatMap((s) => s.fields) : filterFields(action.fields ?? []);
+    return raw.length - visible.length;
+  }, [action, steps, filterFields]);
+
+  // Determine all fields (from steps or flat fields)
+  const allFields: FieldDef[] = React.useMemo(() => {
+    if (!action) return [];
+    if (steps) return steps.flatMap((s) => s.fields);
+    return filterFields(action.fields ?? []);
+  }, [action, steps, filterFields]);
+
+  // Live option sources for "select" fields that opt in via optionsSource —
+  // replaces hardcoded mock lists (department/position/manager/currency) with
+  // real records from the tenant DB. Each source query only runs once the
+  // open modal actually has a field asking for it.
+  const wants = (source: FieldDef["optionsSource"]) => open && allFields.some((f) => f.optionsSource === source);
+  const { items: departments } = useCrud("departments", departmentService, { enabled: wants("departments") });
+  const { items: positions } = useCrud("positions", positionService, { enabled: wants("positions") });
+  const { items: currencies } = useCrud("currencies", currencyService, { enabled: wants("currencies") });
+  const { items: employeeCandidates } = useCrud("employees", employeeService, { enabled: wants("managers") || wants("employees") });
+  const { items: leaveTypeCandidates } = useCrud("leaveTypes", leaveTypeService, { enabled: wants("leaveTypes") || wants("leaveTypesEncashable") });
+  const { items: scheduleCandidates } = useCrud("schedules", scheduleService, { enabled: wants("schedules") });
+  const { items: roleCandidates } = useCrud("roles", roleService, { enabled: wants("roles") });
+  const { items: cycleCandidates } = useCrud("performanceCycles", performanceCycleService, { enabled: wants("performanceCycles") });
+  const { items: templateCandidates } = useCrud("performanceTemplates", performanceTemplateService, { enabled: wants("performanceTemplates") });
+  const { items: countryCandidates } = useCrud("countries", countryService, { enabled: wants("countries") || wants("cities") });
+  const { items: cityCandidates } = useCrud("cities", cityService, { enabled: wants("cities") });
+  const { items: jobCandidates } = useCrud("jobs", jobService, { enabled: wants("jobs") });
+  const { items: folderCandidates } = useCrud("documentFolders", documentFolderService, { enabled: wants("documentFolders") });
+  const { items: benefitCandidates } = useCrud("benefits", benefitService, { enabled: wants("benefits") });
+  const { items: expenseCategoryCandidates } = useCrud("expenseCategories", expenseCategoryService, { enabled: wants("expenseCategories") });
+  const { items: salaryStructureCandidates } = useCrud("salaryStructures", salaryStructureService, { enabled: wants("salaryStructures") });
+  const { items: taxSchemeCandidates } = useCrud("taxSchemes", taxSchemeService, { enabled: wants("taxSchemes") });
+
+  const liveOptions = React.useMemo(() => {
+    const employees = (employeeCandidates as any[])
+      .filter((e) => e.id !== action?.editId)
+      .map((e) => ({ label: e.name, value: e.id }));
+    return {
+      departments: (departments as any[]).map((d) => ({ label: d.name, value: d.id })),
+      positions: [...(positions as any[]).map((p) => ({ label: p.name, value: p.id })), NONE_OPTION],
+      managers: [...employees, NONE_OPTION],
+      employees,
+      benefits: (benefitCandidates as any[]).map((b) => ({ label: b.name, value: b.id })),
+      expenseCategories: (expenseCategoryCandidates as any[]).filter((c) => c.isActive !== false).map((c) => ({ label: c.name, value: c.id })),
+      // Only admin-enabled currencies (Settings -> Currencies) are offered here.
+      currencies: (currencies as any[]).filter((c) => c.isEnabled).map((c) => ({ label: `${c.code} — ${c.name}`, value: c.code })),
+      leaveTypes: (leaveTypeCandidates as any[]).map((t) => ({ label: t.name, value: t.id })),
+      leaveTypesEncashable: (leaveTypeCandidates as any[]).filter((t) => t.isEncashable).map((t) => ({ label: t.name, value: t.id })),
+      schedules: (scheduleCandidates as any[]).map((s) => ({ label: `${s.name} (${s.startTime}–${s.endTime})`, value: s.id })),
+      roles: [NONE_OPTION, ...(roleCandidates as any[]).map((r) => ({ label: r.name, value: r.id }))],
+      performanceCycles: (cycleCandidates as any[]).map((c) => ({ label: c.name, value: c.id })),
+      performanceTemplates: [NONE_OPTION, ...(templateCandidates as any[]).map((t) => ({ label: t.name, value: t.id }))],
+      countries: (countryCandidates as any[]).map((c) => ({ label: c.name, value: c.name })),
+      // Cities are cascade-filtered by the form's currently selected country below.
+      cities: (cityCandidates as any[]).map((c) => ({ label: c.name, value: c.name, countryCode: c.countryCode })),
+      jobs: (jobCandidates as any[]).map((j) => ({ label: j.title, value: j.id })),
+      documentFolders: (folderCandidates as any[]).map((f) => ({ label: f.name, value: f.name })),
+      // Both are optional on their forms, so each offers an explicit "none".
+      salaryStructures: [NONE_OPTION, ...(salaryStructureCandidates as any[]).filter((s) => s.isActive !== false).map((s) => ({ label: s.name, value: s.id }))],
+      taxSchemes: [NONE_OPTION, ...(taxSchemeCandidates as any[]).filter((t) => t.isActive !== false).map((t) => ({ label: t.name, value: t.id }))],
+    };
+  }, [departments, positions, currencies, employeeCandidates, leaveTypeCandidates, scheduleCandidates, roleCandidates, cycleCandidates, templateCandidates, countryCandidates, cityCandidates, jobCandidates, folderCandidates, benefitCandidates, expenseCategoryCandidates, salaryStructureCandidates, taxSchemeCandidates, action?.editId]);
+
+  const withLiveOptions = React.useCallback(
+    (fields: FieldDef[]): FieldDef[] =>
+      fields.map((f) => {
+        if (f.optionsSource === "cities") {
+          const selectedCountryName = values.country;
+          const countryCode = selectedCountryName
+            ? (countryCandidates as any[]).find((c) => c.name === selectedCountryName)?.code
+            : undefined;
+          const options = countryCode
+            ? liveOptions.cities.filter((c: any) => c.countryCode === countryCode)
+            : liveOptions.cities;
+          return { ...f, options };
+        }
+        return f.optionsSource ? { ...f, options: liveOptions[f.optionsSource] } : f;
+      }),
+    [liveOptions, values.country, countryCandidates],
+  );
+
+  // Reset form when action changes, prefilling from the entity record in edit mode
+  React.useEffect(() => {
+    if (allFields.length > 0) {
+      const defaults: Record<string, any> = {};
+      allFields.forEach((f) => {
+        if (f.default !== undefined) defaults[f.name] = f.default;
+        else if (f.type === "toggle") defaults[f.name] = false;
+        else if (f.type === "checkbox") defaults[f.name] = false;
+        else if (f.type === "tags" || f.type === "multiselect") defaults[f.name] = [];
+        else defaults[f.name] = "";
+      });
+      // Seed prefilled values (e.g. attendee/manager) over field defaults.
+      if (action?.initialValues) {
+        for (const [k, v] of Object.entries(action.initialValues)) {
+          if (v !== undefined) defaults[k] = v;
+        }
+      }
+      setValues(defaults);
+    }
+    setErrors({});
+    setLoading(false);
+    setCurrentStep(0);
+
+    // Edit mode: fetch the record and prefill the form
+    if (action?.crudMode === "update" && action.crudEntity && action.editId) {
+      let cancelled = false;
+      (async () => {
+        try {
+          const { fetchEntityById } = await import("@/services/crud-dispatcher");
+          const record = await fetchEntityById(action.crudEntity!, action.editId!);
+          if (!record || cancelled) return;
+          setValues((prev) => {
+            const next = { ...prev };
+            for (const f of allFields) {
+              // fieldMap maps form field name → entity field name
+              const entityKey = action.fieldMap?.[f.name] ?? f.name;
+              let v = record[entityKey] ?? record[f.name];
+              if (v === undefined || v === null) continue;
+              if (f.type === "select" && f.options) {
+                // Entity values may differ in casing or be stored as labels — resolve to an option value
+                const str = String(v);
+                const match =
+                  f.options.find((o) => o.value === str) ??
+                  f.options.find(
+                    (o) =>
+                      o.value.toLowerCase() === str.toLowerCase() ||
+                      o.label.toLowerCase() === str.toLowerCase(),
+                  );
+                if (!match) continue;
+                v = match.value;
+              }
+              next[f.name] = v;
+            }
+            return next;
+          });
+        } catch {
+          // record fetch failed — leave the form on defaults
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [action, allFields]);
+
+  const handleChange = (name: string, v: any) => {
+    setValues((s) => ({ ...s, [name]: v }));
+    setErrors((e) => ({ ...e, [name]: "" }));
+  };
+
+  // Validate only the fields in the current step (for multi-step) or all fields.
+  // Runs before every step advance and before final submit, in both create and edit mode.
+  const validateStep = (stepIndex?: number): boolean => {
+    const fieldsToValidate = stepIndex !== undefined && steps
+      ? steps[stepIndex].fields
+      : allFields;
+    const errs: Record<string, string> = {};
+    fieldsToValidate.forEach((f) => {
+      const v = values[f.name];
+      const empty =
+        v === undefined ||
+        v === "" ||
+        v === null ||
+        (Array.isArray(v) && v.length === 0);
+      if (f.required && empty) {
+        errs[f.name] = `${f.label} is required`;
+        return;
+      }
+      if (f.type === "email" && v) {
+        const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+        if (!ok) errs[f.name] = "Enter a valid email";
+      }
+      // Guards against sending an unparsable date to the backend (e.g. a stray non-ISO string).
+      if (f.type === "date" && !empty && Number.isNaN(new Date(v).getTime())) {
+        errs[f.name] = `${f.label} is not a valid date`;
+      }
+    });
+    // Merge: keep error state for steps not being (re-)validated right now, replace it for
+    // the fields we just checked — so navigating between steps doesn't silently drop errors.
+    setErrors((prev) => {
+      const next = { ...prev };
+      fieldsToValidate.forEach((f) => delete next[f.name]);
+      return { ...next, ...errs };
+    });
+    return Object.keys(errs).length === 0;
+  };
+
+  const isMultiStep = !!steps && steps.length > 0;
+  const totalSteps = steps?.length ?? 0;
+
+  const handleNext = () => {
+    if (!validateStep(currentStep)) return;
+    if (currentStep < totalSteps - 1) {
+      setCurrentStep((s) => s + 1);
+    }
+  };
+
+  const handlePrev = () => {
+    if (currentStep > 0) {
+      setCurrentStep((s) => s - 1);
+    }
+  };
+
+  const handleSubmit = async () => {
+    // For multi-step, validate ALL steps
+    if (isMultiStep) {
+      let allValid = true;
+      for (let i = 0; i < totalSteps; i++) {
+        if (!validateStep(i)) {
+          allValid = false;
+          setCurrentStep(i); // Jump to the first invalid step
+          return;
+        }
+      }
+      if (!allValid) return;
+    } else {
+      if (!validateStep()) return;
+    }
+
+    setLoading(true);
+    try {
+      if (action?.crudEntity) {
+        const { performCrudAction } = await import("@/services/crud-dispatcher");
+        await performCrudAction(action.crudEntity, action.crudMode ?? "create", action.editId, values, action.fieldMap);
+        toast.success(action.crudMode === "update" ? "Updated successfully" : "Created successfully");
+        closeAction();
+        return;
+      }
+      if (!action?.onSubmit) {
+        toast.success("Done");
+        closeAction();
+        return;
+      }
+      const result = await new Promise<string>((resolve, reject) => {
+        setTimeout(async () => {
+          try {
+            resolve(await action.onSubmit!(values));
+          } catch (e: any) {
+            reject(e);
+          }
+        }, 600);
+      });
+      toast.success(result);
+      closeAction();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Something went wrong");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!action) {
+    return (
+      <ConfirmDialogRenderer
+        open={confirmOpen}
+        options={confirm}
+        onOpenChange={(v) => !v && closeConfirm()}
+      />
+    );
+  }
+
+  const icon = action.icon;
+  const iconTone = action.iconTone ?? "primary";
+
+  // Render form content (single or multi-step)
+  let formContent: React.ReactNode;
+  if (isMultiStep && steps) {
+    const step = steps[Math.min(currentStep, steps.length - 1)];
+    formContent = (
+      <div>
+        {/* Step progress indicator */}
+        <div className="mb-6 flex items-center gap-2">
+          {steps.map((s, i) => (
+            <React.Fragment key={i}>
+              <button
+                onClick={() => i < currentStep && setCurrentStep(i)}
+                disabled={i > currentStep}
+                className={cn(
+                  "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold transition-all",
+                  i < currentStep && "bg-primary text-primary-foreground cursor-pointer hover:bg-primary/90",
+                  i === currentStep && "bg-primary text-primary-foreground ring-4 ring-primary/15",
+                  i > currentStep && "bg-muted text-muted-foreground",
+                )}
+              >
+                {i < currentStep ? <Check className="h-4 w-4" /> : i + 1}
+              </button>
+              {i < totalSteps - 1 && (
+                <div className={cn("h-0.5 flex-1 rounded-full transition-colors", i < currentStep ? "bg-primary" : "bg-border")} />
+              )}
+            </React.Fragment>
+          ))}
+        </div>
+        {/* Step title */}
+        <div className="mb-4">
+          <h3 className="text-[15px] font-semibold text-foreground">{step.title}</h3>
+          {step.description && <p className="text-[13px] text-muted-foreground">{step.description}</p>}
+        </div>
+        {/* Step fields */}
+        <FormBuilder
+          fields={withLiveOptions(step.fields)}
+          values={values}
+          onChange={handleChange}
+          errors={errors}
+        />
+      </div>
+    );
+  } else if (allFields.length > 0) {
+    formContent = (
+      <FormBuilder
+        fields={withLiveOptions(allFields)}
+        values={values}
+        onChange={handleChange}
+        errors={errors}
+      />
+    );
+  } else {
+    formContent = <p className="text-sm text-muted-foreground py-4">This action has no configuration.</p>;
+  }
+
+  // Footer with step navigation
+  const footer = isMultiStep ? (
+    <>
+      <Button variant="outline" onClick={closeAction} disabled={loading}>
+        Cancel
+      </Button>
+      <div className="flex-1" />
+      {currentStep > 0 && (
+        <Button variant="outline" onClick={handlePrev} disabled={loading} className="gap-1.5">
+          <ChevronLeft className="h-4 w-4" /> Back
+        </Button>
+      )}
+      {currentStep < totalSteps - 1 ? (
+        <Button onClick={handleNext} className="gap-1.5">
+          Next <ChevronRight className="h-4 w-4" />
+        </Button>
+      ) : (
+        <Button onClick={handleSubmit} disabled={loading} className="gap-1.5">
+          {loading && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current" />}
+          {action.submitLabel ?? "Submit"}
+        </Button>
+      )}
+    </>
+  ) : (
+    <>
+      <Button variant="outline" onClick={closeAction} disabled={loading}>
+        Cancel
+      </Button>
+      <Button onClick={handleSubmit} disabled={loading} className="gap-1.5">
+        {loading && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current" />}
+        {action.submitLabel ?? "Submit"}
+      </Button>
+    </>
+  );
+
+  const headerIcon = icon ? (
+    <div className={cn("flex h-10 w-10 items-center justify-center rounded-xl ring-1", TONE_BG[iconTone])}>
+      {React.createElement(icon, { className: "h-5 w-5" })}
+    </div>
+  ) : null;
+
+  const sheetSize = action.size === "xl" ? "xl" : action.size === "lg" ? "lg" : "lg";
+
+  return (
+    <>
+      <OrbitaSheet open={open} onOpenChange={(v) => !v && closeAction()}>
+        <OrbitaSheetContent size={sheetSize} side="right">
+          <OrbitaSheetHeader
+            title={action.title}
+            description={isMultiStep ? `${action.description} · Step ${currentStep + 1} of ${totalSteps}` : action.description}
+            icon={headerIcon}
+          />
+          <OrbitaSheetBody>
+            {hiddenFieldCount > 0 && (
+              <div className="mb-4 flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
+                <p className="text-[13px] text-muted-foreground">
+                  <span className="font-medium text-foreground">Field-level restrictions active:</span>{" "}
+                  {hiddenFieldCount} field(s) hidden by your role&apos;s permissions.
+                </p>
+              </div>
+            )}
+            {formContent}
+          </OrbitaSheetBody>
+          <OrbitaSheetFooter>{footer}</OrbitaSheetFooter>
+        </OrbitaSheetContent>
+      </OrbitaSheet>
+      <ConfirmDialogRenderer
+        open={confirmOpen}
+        options={confirm}
+        onOpenChange={(v) => !v && closeConfirm()}
+      />
+    </>
+  );
+}

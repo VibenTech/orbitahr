@@ -1,1111 +1,626 @@
-import { PrismaClient, Prisma, type Payroll } from '@prisma/tenant-client';
-import { ensureResendSuccess } from '../lib/resend-result';
-import { config } from '../config/server';
-import type { ApiResponse, PaginatedResponse } from '../types';
-import { NotificationService } from './notificationService';
+import { randomUUID } from 'node:crypto';
+import type { Prisma, PrismaClient, PayrollRunStatus, PayComponentType } from '@prisma/tenant-client';
+import { taxSchemeService, type TaxBracketRow } from './taxSchemeService';
+import { evaluateFormula, FormulaError } from '../utils/formula';
 
-const notificationService = new NotificationService();
+/* ────────────────────────────────────────────────────────────────────
+   Payroll run service — component-based (enterprise schema).
+   generate() builds PayrollItem + PayrollItemComponent rows from each
+   active employee's current EmployeeCompensation (+ SalaryStructure
+   components, with per-employee overrides winning). Status is a
+   direct outcome value: DRAFT → PROCESSING (generated) → APPROVED →
+   PAID, sequential only — matches the direct-mutation convention used
+   elsewhere in this port (no generic ApprovalWorkflow wiring).
 
+   Deferred in this pass (no schema support / out of scope): payslip
+   PDF generation & emailing, FORMULA-calc evaluation (falls back to
+   the component's defaultAmount).
+──────────────────────────────────────────────────────────────────── */
 
-export interface CreatePayrollData {
-  userId: string;
-  month: number;
-  year: number;
+const RUN_INCLUDE = {
+  items: {
+    include: {
+      employee: {
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          departmentId: true,
+          currency: { select: { code: true, symbol: true } },
+        },
+      },
+      components: { include: { component: { select: { id: true, code: true, name: true, type: true } } } },
+    },
+  },
+} satisfies Prisma.PayrollRunInclude;
+
+type RunWithItems = Prisma.PayrollRunGetPayload<{ include: typeof RUN_INCLUDE }>;
+
+/** The pay head that stands for the employee's contracted base pay. A FIXED
+ *  component with this code and no configured amount mirrors baseSalary; any
+ *  other unconfigured fixed earning is a misconfiguration, not a zero. */
+const BASE_PAY_CODE = 'basic';
+
+const PAY_PERIODS_PER_YEAR: Record<string, number> = {
+  MONTHLY: 12,
+  SEMI_MONTHLY: 24,
+  BIWEEKLY: 26,
+  WEEKLY: 52,
+};
+
+const VALID_TRANSITIONS: Record<PayrollRunStatus, PayrollRunStatus[]> = {
+  DRAFT: ['PROCESSING'],
+  PROCESSING: ['APPROVED', 'DRAFT'],
+  APPROVED: ['PAID'],
+  PAID: [],
+};
+
+export interface PayrollItemComponentRow {
+  id: string;
+  componentId: string;
+  componentCode: string;
+  componentName: string;
+  componentType: PayComponentType;
+  /** Major currency units (e.g. dollars). */
+  amount: number;
+}
+
+export interface PayrollItemRow {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  departmentId: string | null;
+  currency: string | null;
+  currencySymbol: string | null;
+  /** Major currency units (e.g. dollars). */
+  grossPay: number;
+  /** Major currency units (e.g. dollars). */
+  deductionsTotal: number;
+  /** Major currency units (e.g. dollars). */
+  netPay: number;
+  bankAccount: string | null;
+  components: PayrollItemComponentRow[];
+}
+
+export interface PayrollRunRow {
+  id: string;
+  period: string;
+  type: string;
+  /** Lowercase display status ("draft" | "processing" | "approved" | "paid"). */
+  status: string;
+  runDate: string;
+  employeeCount: number;
+  /** The currency every payslip in this run is denominated in. A run is
+   *  single-currency by construction (generate() refuses a mixed one), so the
+   *  totals below are unambiguous. Null when the run has no payslips yet. */
+  currency: string | null;
+  currencySymbol: string | null;
+  /** Major currency units (e.g. dollars). */
+  grossTotal: number;
+  /** Major currency units (e.g. dollars). */
+  netTotal: number;
+  /** Major currency units (e.g. dollars). */
+  deductionsTotal: number;
+  items: PayrollItemRow[];
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+}
+
+function toRow(r: RunWithItems): PayrollRunRow {
+  return {
+    id: r.id,
+    period: r.period,
+    type: r.type.toLowerCase(),
+    status: r.status.toLowerCase(),
+    runDate: r.runDate.toISOString(),
+    employeeCount: r.employeeCount,
+    // Every payslip in a run shares one currency (see generate()), so the first
+    // item speaks for all of them.
+    currency: r.items[0]?.employee.currency?.code ?? null,
+    currencySymbol: r.items[0]?.employee.currency?.symbol ?? null,
+    grossTotal: r.grossTotal / 100,
+    netTotal: r.netTotal / 100,
+    deductionsTotal: r.deductionsTotal / 100,
+    items: r.items.map((i) => ({
+      id: i.id,
+      employeeId: i.employeeId,
+      employeeName: `${i.employee.firstName} ${i.employee.lastName}`.trim(),
+      departmentId: i.employee.departmentId,
+      currency: i.employee.currency?.code ?? null,
+      currencySymbol: i.employee.currency?.symbol ?? null,
+      grossPay: i.grossPay / 100,
+      deductionsTotal: i.deductionsTotal / 100,
+      netPay: i.netPay / 100,
+      bankAccount: i.bankAccount,
+      components: i.components.map((c) => ({
+        id: c.id,
+        componentId: c.componentId,
+        componentCode: c.component.code,
+        componentName: c.component.name,
+        componentType: c.component.type,
+        amount: c.amount / 100,
+      })),
+    })),
+    createdAt: r.createdAt.toISOString(),
+    updatedAt: r.updatedAt.toISOString(),
+    deletedAt: r.deletedAt?.toISOString() ?? null,
+  };
+}
+
+export interface CreateRunInput {
+  period: string;
+  type?: 'MONTHLY' | 'OFF_CYCLE';
+  runDate?: string;
+}
+
+/** One resolved component line for a single employee, before persistence. */
+interface ResolvedLine {
+  componentId: string;
+  type: PayComponentType;
+  amount: number;
+}
+
+const STRUCTURE_COMPONENT_INCLUDE = { component: true } satisfies Prisma.SalaryStructureComponentInclude;
+type StructureComponentWithHead = Prisma.SalaryStructureComponentGetPayload<{ include: typeof STRUCTURE_COMPONENT_INCLUDE }>;
+
+/** The employee's live compensation row, as selected by generate(). */
+interface CompensationSnapshot {
+  id: string;
   baseSalary: number;
-  allowances?: number;
-  deductions?: number;
-  overtime?: number;
-  bonus?: number;
-  currency?: string;
+  payFrequency: string;
+  structureId: string | null;
+  overrides: Array<{ componentId: string; amount: number | null; percentOfBase: unknown }>;
 }
 
-export interface UpdatePayrollData {
-  baseSalary?: number;
-  allowances?: number;
-  deductions?: number;
-  /** Folded into net with base/allow/ded (not stored as separate columns). */
-  overtime?: number;
-  bonus?: number;
-  status?: 'PENDING' | 'PROCESSED' | 'PAID';
-  currency?: string;
+/** Every structure/tax row a generate() pass can touch, fetched once up front so
+ *  resolving an employee's lines costs no further round-trips. */
+interface PayrollRefData {
+  /** structureId → its component rows, each with the master pay head. */
+  componentsByStructure: Map<string, StructureComponentWithHead[]>;
+  /** taxSchemeId → bracket ladder in cents (the unit the engine's math uses). */
+  bracketsByScheme: Map<string, TaxBracketRow[]>;
 }
 
-/** Calendar month/year for the previous month (payroll cycle). */
-function previousMonthPeriod(now = new Date()): { month: number; year: number } {
-  const d = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  return { month: d.getMonth() + 1, year: d.getFullYear() };
+/* ── Payslip ─────────────────────────────────────────────────────────
+   One employee's slip for one run, grouped into the sections a payslip
+   document actually prints. Amounts are major currency units. */
+
+export interface PayslipLine {
+  code: string;
+  name: string;
+  amount: number;
 }
 
-export interface PayrollFilters {
-  userId?: string;
-  month?: number;
-  year?: number;
-  status?: string;
-  departmentId?: string;
-  managerId?: string;
+export interface PayslipData {
+  itemId: string;
+  employeeId: string;
+  employeeName: string;
+  employeeEmail: string;
+  jobTitle: string | null;
+  department: string | null;
+  period: string;
+  runDate: string;
+  runStatus: string;
+  currencyCode: string | null;
+  currencySymbol: string | null;
+  bankAccount: string | null;
+  earnings: PayslipLine[];
+  deductions: PayslipLine[];
+  employerContributions: PayslipLine[];
+  grossPay: number;
+  deductionsTotal: number;
+  netPay: number;
+}
+
+const PAYSLIP_INCLUDE = {
+  payrollRun: { select: { id: true, period: true, runDate: true, status: true, workspaceId: true, deletedAt: true } },
+  employee: {
+    select: {
+      id: true, firstName: true, lastName: true, email: true, jobTitle: true,
+      department: { select: { name: true } },
+      currency: { select: { code: true, symbol: true } },
+    },
+  },
+  components: {
+    include: { component: { select: { code: true, name: true, type: true, sortOrder: true } } },
+  },
+} satisfies Prisma.PayrollItemInclude;
+
+type ItemWithPayslip = Prisma.PayrollItemGetPayload<{ include: typeof PAYSLIP_INCLUDE }>;
+
+function toPayslip(item: ItemWithPayslip): PayslipData {
+  const lines = [...item.components].sort(
+    (a, b) => a.component.sortOrder - b.component.sortOrder || a.component.name.localeCompare(b.component.name),
+  );
+  const section = (...types: string[]): PayslipLine[] =>
+    lines
+      .filter((c) => types.includes(c.component.type))
+      .map((c) => ({ code: c.component.code, name: c.component.name, amount: c.amount / 100 }));
+
+  return {
+    itemId: item.id,
+    employeeId: item.employeeId,
+    employeeName: `${item.employee.firstName} ${item.employee.lastName}`.trim(),
+    employeeEmail: item.employee.email,
+    jobTitle: item.employee.jobTitle,
+    department: item.employee.department?.name ?? null,
+    period: item.payrollRun.period,
+    runDate: item.payrollRun.runDate.toISOString(),
+    runStatus: item.payrollRun.status.toLowerCase(),
+    currencyCode: item.employee.currency?.code ?? null,
+    currencySymbol: item.employee.currency?.symbol ?? null,
+    bankAccount: item.bankAccount,
+    // TAX reduces the employee's pay; EMPLOYER_CONTRIBUTION is a company cost
+    // and must never reduce net pay, so it prints in its own section — the same
+    // split generate() uses when totalling.
+    earnings: section('EARNING'),
+    deductions: section('DEDUCTION', 'TAX'),
+    employerContributions: section('EMPLOYER_CONTRIBUTION'),
+    grossPay: item.grossPay / 100,
+    deductionsTotal: item.deductionsTotal / 100,
+    netPay: item.netPay / 100,
+  };
 }
 
 export class PayrollService {
-  async createPayroll(data: CreatePayrollData, db: PrismaClient): Promise<ApiResponse<Payroll>> {
-    try {
-      // Check if user exists and belongs to the company
-      const user = await db.user.findFirst({
-        where: {
-          id: data.userId,
-        }
-      });
-
-      if (!user) {
-        return {
-          success: false,
-          message: 'User not found or does not belong to the company'
-        };
-      }
-
-      if ((user as { employmentType?: string }).employmentType === 'CONTRACTOR') {
-        return {
-          success: false,
-          message:
-            'Contractors are not on standard payroll runs. Record payments as vendor / off-cycle entries outside this flow.',
-        };
-      }
-
-      // Check if payroll already exists for this user, month, and year
-      const existingPayroll = await db.payroll.findUnique({
-        where: {
-          userId_month_year: {
-            userId: data.userId,
-            month: data.month,
-            year: data.year
-          }
-        }
-      });
-
-      if (existingPayroll) {
-        return {
-          success: false,
-          message: 'Payroll already exists for this user, month, and year'
-        };
-      }
-
-      // Calculate net salary using Decimal arithmetic to avoid IEEE-754 float rounding errors.
-      const netSalary = new Prisma.Decimal(data.baseSalary)
-        .plus(new Prisma.Decimal(data.allowances ?? 0))
-        .plus(new Prisma.Decimal(data.overtime ?? 0))
-        .plus(new Prisma.Decimal(data.bonus ?? 0))
-        .minus(new Prisma.Decimal(data.deductions ?? 0));
-
-      const settings = db.payrollSettings ? await db.payrollSettings.findFirst() : null;
-      const finalCurrency = data.currency || (user as { currency?: string }).currency || settings?.currency || 'USD';
-
-      const payroll = await db.payroll.create({
-        data: {
-          userId: data.userId,
-          month: data.month,
-          year: data.year,
-          baseSalary: new Prisma.Decimal(data.baseSalary),
-          allowances: new Prisma.Decimal(data.allowances ?? 0),
-          deductions: new Prisma.Decimal(data.deductions ?? 0),
-          netSalary,
-          status: 'PENDING',
-          currency: finalCurrency,
-        },
-        include: {
-          user: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              email: true,
-              roleRef: { select: { name: true } },
-              department: {
-                select: {
-                  id: true,
-                  name: true
-                }
-              },
-              position: {
-                select: {
-                  id: true,
-                  title: true
-                }
-              }
-            }
-          }
-        }
-      });
-
-      return {
-        success: true,
-        message: 'Payroll created successfully',
-        data: payroll
-      };
-    } catch (error) {
-      console.error('Error creating payroll:', error);
-      return {
-        success: false,
-        message: 'Failed to create payroll',
-        error: error instanceof Error ? error.message : 'Unknown error'
-      };
-    }
+  async list(workspaceId: string, db: PrismaClient): Promise<PayrollRunRow[]> {
+    const rows = await db.payrollRun.findMany({
+      where: { workspaceId, deletedAt: null },
+      include: RUN_INCLUDE,
+      orderBy: { runDate: 'desc' },
+      take: 200,
+    });
+    return rows.map(toRow);
   }
 
-  async getPayrolls(
-    filters: PayrollFilters,
-    page: number = 1,
-    limit: number = 10,
-    db: PrismaClient
-  ): Promise<PaginatedResponse<Payroll>> {
-    try {
-      // Validate UUIDs to prevent PostgreSQL type exceptions on invalid/truncated inputs
-      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-      if (
-        (filters.userId && !uuidRegex.test(filters.userId)) ||
-        (filters.departmentId && !uuidRegex.test(filters.departmentId)) ||
-        (filters.managerId && !uuidRegex.test(filters.managerId))
-      ) {
-        return {
-          success: true,
-          message: 'Payrolls retrieved successfully',
-          data: [],
-          pagination: {
-            page,
-            limit,
-            total: 0,
-            totalPages: 0
-          }
-        };
-      }
-
-      const where: Prisma.PayrollWhereInput = {};
-
-      // Apply filters
-      if (filters.userId) {
-        where.userId = filters.userId;
-      }
-      if (filters.month) {
-        where.month = filters.month;
-      }
-      if (filters.year) {
-        where.year = filters.year;
-      }
-      if (filters.status) {
-        where.status = filters.status as any;
-      }
-      if (filters.departmentId || filters.managerId) {
-        const userFilter: any = {};
-        if (filters.departmentId) {
-          userFilter.departmentId = filters.departmentId;
-        }
-        if (filters.managerId) {
-          userFilter.managerId = filters.managerId;
-        }
-        where.user = userFilter;
-      }
-
-      const skip = (page - 1) * limit;
-
-      const [payrolls, total] = await Promise.all([
-        db.payroll.findMany({
-          where,
-          skip,
-          take: limit,
-          orderBy: [
-            { year: 'desc' },
-            { month: 'desc' },
-            { createdAt: 'desc' }
-          ],
-          include: {
-            user: {
-              select: {
-                id: true,
-                firstName: true,
-                lastName: true,
-                email: true,
-                roleRef: { select: { name: true } },
-                department: {
-                  select: {
-                    id: true,
-                    name: true
-                  }
-                },
-                position: {
-                  select: {
-                    id: true,
-                    title: true
-                  }
-                }
-              }
-            }
-          }
-        }),
-        db.payroll.count({ where })
-      ]);
-
-      const totalPages = Math.ceil(total / limit);
-
-      return {
-        success: true,
-        message: 'Payrolls retrieved successfully',
-        data: payrolls,
-        pagination: {
-          page,
-          limit,
-          total,
-          totalPages
-        }
-      };
-    } catch (error) {
-      console.error('Error retrieving payrolls:', error);
-      return {
-        success: false,
-        message: 'Failed to retrieve payrolls',
-        error: error instanceof Error ? error.message : 'Unknown error',
-        data: [],
-        pagination: {
-          page: 1,
-          limit: 10,
-          total: 0,
-          totalPages: 0
-        }
-      };
-    }
+  async getById(id: string, workspaceId: string, db: PrismaClient): Promise<PayrollRunRow | null> {
+    const r = await db.payrollRun.findFirst({ where: { id, workspaceId, deletedAt: null }, include: RUN_INCLUDE });
+    return r ? toRow(r) : null;
   }
 
-  async getPayrollById(payrollId: string, db: PrismaClient): Promise<ApiResponse<Payroll>> {
-    try {
-      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-      if (!uuidRegex.test(payrollId)) {
-        return {
-          success: false,
-          message: 'Payroll not found'
-        };
-      }
-
-      const payroll = await db.payroll.findFirst({
-        where: {
-          id: payrollId
-        },
-        include: {
-          user: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              email: true,
-              roleRef: { select: { name: true } },
-              managerId: true,
-              department: {
-                select: {
-                  id: true,
-                  name: true
-                }
-              },
-              position: {
-                select: {
-                  id: true,
-                  title: true
-                }
-              }
-            }
-          }
-        }
-      });
-
-      if (!payroll) {
-        return {
-          success: false,
-          message: 'Payroll not found'
-        };
-      }
-
-      return {
-        success: true,
-        message: 'Payroll retrieved successfully',
-        data: payroll
-      };
-    } catch (error) {
-      console.error('Error retrieving payroll:', error);
-      return {
-        success: false,
-        message: 'Failed to retrieve payroll',
-        error: error instanceof Error ? error.message : 'Unknown error'
-      };
-    }
+  async create(input: CreateRunInput, workspaceId: string, db: PrismaClient): Promise<PayrollRunRow> {
+    if (!input.period?.trim()) throw new Error('Period is required');
+    const run = await db.payrollRun.create({
+      data: {
+        workspaceId,
+        period: input.period.trim(),
+        type: input.type ?? 'MONTHLY',
+        runDate: input.runDate ? new Date(input.runDate) : new Date(),
+        status: 'DRAFT',
+      },
+      include: RUN_INCLUDE,
+    });
+    return toRow(run);
   }
 
-  async updatePayroll(
-    payrollId: string,
-    data: UpdatePayrollData,
-    db: PrismaClient
-  ): Promise<ApiResponse<any>> {
-    try {
-      const existingPayroll = await db.payroll.findFirst({
-        where: {
-          id: payrollId,
-          user: {
-          }
-        }
-      });
-
-      if (!existingPayroll) {
-        return { success: false, message: 'Payroll record not found' };
-      }
-
-      if (existingPayroll.status === 'PAID') {
-        return {
-          success: false,
-          message: 'Paid payroll records cannot be modified',
-        };
-      }
-
-      // Enforce valid status transitions
-      if (data.status && data.status !== existingPayroll.status) {
-        const validTransitions: Record<string, string[]> = {
-          PENDING: ['PROCESSED'],
-          PROCESSED: ['PAID'],
-          PAID: [],
-        };
-        const allowed = validTransitions[existingPayroll.status as string] ?? [];
-        if (!allowed.includes(data.status)) {
-          return { success: false, message: `Cannot transition payroll from ${existingPayroll.status} to ${data.status}` };
-        }
-      }
-
-      // Net = base + allowances + overtime + bonus − deductions (OT/bonus are not DB columns; they fold into net).
-      let netSalary = existingPayroll.netSalary;
-      const financialTouch =
-        data.baseSalary !== undefined ||
-        data.allowances !== undefined ||
-        data.deductions !== undefined ||
-        data.overtime !== undefined ||
-        data.bonus !== undefined;
-
-      if (financialTouch) {
-        // Use Decimal arithmetic throughout to avoid IEEE-754 float rounding errors
-        // on financial values (e.g. 1234.10 + 56.10 = 1290.1999999999998 in JS).
-        const baseSalaryD = new Prisma.Decimal(data.baseSalary ?? existingPayroll.baseSalary);
-        const allowancesD = new Prisma.Decimal(data.allowances ?? existingPayroll.allowances);
-        const deductionsD = new Prisma.Decimal(data.deductions ?? existingPayroll.deductions);
-
-        let premiumD: Prisma.Decimal;
-        if (data.overtime !== undefined || data.bonus !== undefined) {
-          premiumD = new Prisma.Decimal(data.overtime ?? 0).plus(new Prisma.Decimal(data.bonus ?? 0));
-        } else {
-          // Recover previously stored overtime+bonus as: net - base - allowances + deductions
-          premiumD = new Prisma.Decimal(existingPayroll.netSalary)
-            .minus(new Prisma.Decimal(existingPayroll.baseSalary))
-            .minus(new Prisma.Decimal(existingPayroll.allowances))
-            .plus(new Prisma.Decimal(existingPayroll.deductions));
-        }
-
-        netSalary = baseSalaryD.plus(allowancesD).plus(premiumD).minus(deductionsD);
-      }
-
-      const updateData: Prisma.PayrollUpdateInput = {
-        ...((): Omit<UpdatePayrollData, 'overtime' | 'bonus'> => {
-          const { overtime: _ot, bonus: _bn, ...rest } = data;
-          return rest;
-        })(),
-        netSalary: new Prisma.Decimal(netSalary),
-        updatedAt: new Date()
-      };
-
-      // If status is being updated to PROCESSED, set processedAt
-      if (data.status === 'PROCESSED') {
-        updateData.processedAt = new Date();
-      }
-
-      // If status is being updated to PAID, set payDate
-      if (data.status === 'PAID') {
-        updateData.payDate = new Date();
-      }
-
-      const updatedPayroll = await db.payroll.update({
-        where: { id: payrollId },
-        data: updateData,
-        include: {
-          user: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              email: true,
-              roleRef: { select: { name: true } },
-              department: {
-                select: {
-                  id: true,
-                  name: true
-                }
-              },
-              position: {
-                select: {
-                  id: true,
-                  title: true
-                }
-              }
-            }
-          }
-        }
-      });
-
-      // Fire-and-forget email when payroll is processed
-      if (data.status === 'PROCESSED' || data.status === 'PAID') {
-        import('../services/emailService').then(({ emailService }) => {
-          const p = updatedPayroll as any;
-          emailService.sendPayslipReady(
-            p.user.email, p.user.firstName,
-            p.month, p.year,
-            `${p.netSalary}`,
-            p.payslipUrl ?? undefined,
-          ).catch((err: unknown) => console.warn('[payroll] payslip email failed:', err));
-        }).catch((err: unknown) => console.warn('[payroll] emailService import failed:', err));
-
-        if (data.status === 'PROCESSED') {
-          const p = updatedPayroll as any;
-          notificationService.create(
-            existingPayroll.userId,
-            'Payroll processed',
-            `Your payroll for ${p.month}/${p.year} has been processed.`,
-            db,
-          ).catch((err: unknown) => console.warn('[payroll] notification create failed:', err));
-        }
-        if (data.status === 'PAID') {
-          const p = updatedPayroll as any;
-          notificationService.create(
-            existingPayroll.userId,
-            'Payroll paid',
-            `Your payroll for ${p.month}/${p.year} has been marked as paid.`,
-            db,
-          ).catch(() => {});
-        }
-      }
-
-      return {
-        success: true,
-        message: 'Payroll updated successfully',
-        data: updatedPayroll
-      };
-    } catch (error) {
-      console.error('Error updating payroll:', error);
-      return {
-        success: false,
-        message: 'Failed to update payroll',
-        error: error instanceof Error ? error.message : 'Unknown error'
-      };
-    }
+  async softDelete(id: string, workspaceId: string, db: PrismaClient): Promise<void> {
+    const existing = await db.payrollRun.findFirst({ where: { id, workspaceId, deletedAt: null }, select: { id: true, status: true } });
+    if (!existing) throw new Error('Payroll run not found');
+    if (existing.status !== 'DRAFT') throw new Error('Only draft runs can be deleted');
+    await db.payrollRun.update({ where: { id }, data: { deletedAt: new Date() } });
   }
 
-  async deletePayroll(payrollId: string, db: PrismaClient): Promise<ApiResponse<any>> {
-    try {
-      const payroll = await db.payroll.findFirst({
-        where: {
-          id: payrollId,
-          user: {
-          }
-        }
-      });
+  /** Fetch every structure component and tax ladder the run can touch, in two
+   *  queries — regardless of headcount. */
+  private async loadRefData(structureIds: string[], db: PrismaClient): Promise<PayrollRefData> {
+    const componentsByStructure = new Map<string, StructureComponentWithHead[]>();
+    const bracketsByScheme = new Map<string, TaxBracketRow[]>();
+    if (structureIds.length === 0) return { componentsByStructure, bracketsByScheme };
 
-      if (!payroll) {
-        return {
-          success: false,
-          message: 'Payroll not found'
-        };
-      }
-
-      await db.payroll.delete({
-        where: { id: payrollId }
-      });
-
-      return {
-        success: true,
-        message: 'Payroll deleted successfully'
-      };
-    } catch (error) {
-      console.error('Error deleting payroll:', error);
-      return {
-        success: false,
-        message: 'Failed to delete payroll',
-        error: error instanceof Error ? error.message : 'Unknown error'
-      };
+    // sortOrder matters: components resolve in this order, and a FORMULA line
+    // may reference the codes of lines resolved before it.
+    const structureComponents = await db.salaryStructureComponent.findMany({
+      where: { structureId: { in: structureIds } },
+      include: STRUCTURE_COMPONENT_INCLUDE,
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    });
+    for (const sc of structureComponents) {
+      const existing = componentsByStructure.get(sc.structureId);
+      if (existing) existing.push(sc);
+      else componentsByStructure.set(sc.structureId, [sc]);
     }
+
+    const schemeIds = [...new Set(
+      structureComponents
+        .map((sc) => sc.component.taxSchemeId)
+        .filter((id): id is string => Boolean(id)),
+    )];
+    if (schemeIds.length > 0) {
+      const schemes = await db.taxScheme.findMany({ where: { id: { in: schemeIds } }, include: { brackets: true } });
+      for (const scheme of schemes) {
+        bracketsByScheme.set(scheme.id, scheme.brackets.map((b) => ({
+          id: b.id,
+          lowerBound: b.lowerBound,
+          upperBound: b.upperBound,
+          ratePercent: Number(b.ratePercent),
+          exemption: b.exemption,
+        })));
+      }
+    }
+    return { componentsByStructure, bracketsByScheme };
   }
 
-  async getPayrollStats(db: PrismaClient, year?: number): Promise<ApiResponse<any>> {
-    try {
-      const where: Prisma.PayrollWhereInput = {};
-
-      if (year) {
-        where.year = year;
-      }
-
-      const [totalPayrolls, pendingPayrolls, processedPayrolls, paidPayrolls, totalAmount] = await Promise.all([
-        db.payroll.count({ where }),
-        db.payroll.count({ where: { ...where, status: 'PENDING' } }),
-        db.payroll.count({ where: { ...where, status: 'PROCESSED' } }),
-        db.payroll.count({ where: { ...where, status: 'PAID' } }),
-        db.payroll.aggregate({
-          where: { ...where, status: 'PAID' },
-          _sum: {
-            netSalary: true
-          }
-        })
-      ]);
-
-      // Get monthly breakdown
-      const monthlyBreakdown = await db.payroll.groupBy({
-        by: ['month', 'year'],
-        where: { ...where, status: 'PAID' },
-        _sum: {
-          netSalary: true
-        },
-        _count: {
-          id: true
-        },
-        orderBy: [
-          { year: 'desc' },
-          { month: 'desc' }
-        ],
-        take: 12
-      });
-
-      return {
-        success: true,
-        message: 'Payroll statistics retrieved successfully',
-        data: {
-          totalPayrolls,
-          pendingPayrolls,
-          processedPayrolls,
-          paidPayrolls,
-          totalAmount: totalAmount._sum.netSalary || 0,
-          monthlyBreakdown
-        }
-      };
-    } catch (error) {
-      console.error('Error retrieving payroll statistics:', error);
-      return {
-        success: false,
-        message: 'Failed to retrieve payroll statistics',
-        error: error instanceof Error ? error.message : 'Unknown error'
-      };
+  /** Resolve one employee's compensation into typed component lines. Pure —
+   *  everything it reads comes from the pre-fetched `ref`. */
+  private resolveEmployeeLines(compensation: CompensationSnapshot, ref: PayrollRefData): ResolvedLine[] {
+    if (!compensation.structureId) {
+      // No structure assigned — fall back to a single unbroken base-salary line.
+      // (No PayrollComponent to attach a breakdown row to.)
+      return [];
     }
-  }
+    const structureComponents = ref.componentsByStructure.get(compensation.structureId) ?? [];
+    const overrideByComponent = new Map(compensation.overrides.map((o) => [o.componentId, o]));
+    const periodsPerYear = PAY_PERIODS_PER_YEAR[compensation.payFrequency] ?? 12;
 
-  async bulkProcessPayrolls(
-    payrollIds: string[],
-    db: PrismaClient
-  ): Promise<ApiResponse<any>> {
-    try {
-      const result = await db.payroll.updateMany({
-        where: {
-          id: {
-            in: payrollIds
-          },
-          user: {
-          },
-          status: 'PENDING'
-        },
-        data: {
-          status: 'PROCESSED',
-          processedAt: new Date()
-        }
-      });
+    // Variables a FORMULA line can reference. Major currency units — see
+    // utils/formula.ts. Grows as each line resolves, so a formula sees every
+    // component ordered before it, and nothing after (no forward references,
+    // hence no cycles).
+    const scope: Record<string, number> = {
+      base: compensation.baseSalary / 100,
+      periods: periodsPerYear,
+      gross: 0,
+    };
+    let grossSoFar = 0;
 
-      if (result.count === 0) {
-        return {
-          success: false,
-          message: 'No payrolls matched the criteria (nothing left to process)',
-        };
-      }
+    const lines: ResolvedLine[] = [];
+    for (const sc of structureComponents) {
+      const override = overrideByComponent.get(sc.componentId);
+      const calcType = sc.calcType ?? sc.component.calcType;
+      const amount = override?.amount ?? sc.amount ?? sc.component.defaultAmount;
+      const percent = override?.percentOfBase !== undefined && override?.percentOfBase !== null
+        ? Number(override.percentOfBase)
+        : (sc.percentOfBase !== null ? Number(sc.percentOfBase) : (sc.component.defaultPercent !== null ? Number(sc.component.defaultPercent) : null));
 
-      return {
-        success: true,
-        message: `${result.count} payrolls processed successfully`,
-        data: { count: result.count }
-      };
-    } catch (error) {
-      console.error('Error bulk processing payrolls:', error);
-      return {
-        success: false,
-        message: 'Failed to bulk process payrolls',
-        error: error instanceof Error ? error.message : 'Unknown error'
-      };
-    }
-  }
-
-  async bulkPayPayrolls(
-    payrollIds: string[],
-    db: PrismaClient
-  ): Promise<ApiResponse<any>> {
-    try {
-      const result = await db.payroll.updateMany({
-        where: {
-          id: {
-            in: payrollIds
-          },
-          user: {
-          },
-          status: 'PROCESSED'
-        },
-        data: {
-          status: 'PAID',
-          payDate: new Date()
-        }
-      });
-
-      if (result.count === 0) {
-        return {
-          success: false,
-          message: 'No payrolls matched the criteria (nothing left to mark as paid)',
-        };
-      }
-
-      return {
-        success: true,
-        message: `${result.count} payrolls marked as paid successfully`,
-        data: { count: result.count }
-      };
-    } catch (error) {
-      console.error('Error bulk paying payrolls:', error);
-      return {
-        success: false,
-        message: 'Failed to bulk pay payrolls',
-        error: error instanceof Error ? error.message : 'Unknown error'
-      };
-    }
-  }
-
-  async sendPayrollEmail(payrollId: string, db: PrismaClient): Promise<ApiResponse<any>> {
-    try {
-      // Get payroll with user details
-      const payroll = await db.payroll.findFirst({
-        where: {
-          id: payrollId,
-          user: {
-            
-          }
-        },
-        include: {
-          user: {
-            include: {
-              department: true,
-              position: true
-            }
-          }
-        }
-      });
-
-      if (!payroll) {
-        return {
-          success: false,
-          message: 'Payroll not found'
-        };
-      }
-
-      // Use global config resend client to avoid creating client every time
-      const { config } = await import('../config/server');
-      const resend = config.resendClient;
-
-      const { payslipMonthName, buildPayslipStatementEmailHtml } = await import('./payslipStatementEmailHtml');
-      const monthName = payslipMonthName(payroll.month);
-      const subject = `Your Payroll Statement - ${monthName} ${payroll.year}`;
-
-      const emailHtml = buildPayslipStatementEmailHtml({
-        user: payroll.user,
-        periodMonth: payroll.month,
-        periodYear: payroll.year,
-        baseSalary: payroll.baseSalary,
-        allowances: payroll.allowances,
-        deductions: payroll.deductions,
-        netSalary: payroll.netSalary,
-        status: payroll.status,
-        payDate: payroll.payDate,
-      });
-
-      // Send email with payslip PDF attachment
-      const { generatePayslipPdfBuffer } = await import('./payslipPdfService');
-      const payrollSettings = await db.payrollSettings.findFirst();
-      const currency = payrollSettings?.currency ?? 'USD';
-
-      const pdfBuffer = await generatePayslipPdfBuffer({
-        employeeName: `${payroll.user.firstName} ${payroll.user.lastName}`,
-        email: payroll.user.email,
-        department: payroll.user.department?.name,
-        position: payroll.user.position?.title,
-        month: payroll.month,
-        year: payroll.year,
-        baseSalary: Number(payroll.baseSalary),
-        allowances: Number(payroll.allowances),
-        deductions: Number(payroll.deductions),
-        netSalary: Number(payroll.netSalary),
-        status: payroll.status,
-        payDate: payroll.payDate,
-        currency,
-      });
-      const pdfBase64 = pdfBuffer.toString('base64');
-
-      const emailTimeout = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Payroll email send timed out after 10s')), 10_000),
-      );
-      const emailResult = await Promise.race([
-        resend.emails.send({
-          from: process.env.RESEND_FROM_EMAIL || 'noreply@orbitahr.app',
-          to: payroll.user.email,
-          subject: subject,
-          html: emailHtml,
-          attachments: [
-            {
-              filename: `payslip-${payroll.year}-${String(payroll.month).padStart(2, '0')}.pdf`,
-              content: pdfBase64,
-            },
-          ],
-        }),
-        emailTimeout,
-      ]);
-      ensureResendSuccess(emailResult, '[payrollService] payslip');
-
-      console.log(`Payroll email sent to ${payroll.user.email} for ${monthName} ${payroll.year} (ID: ${emailResult.data?.id})`);
-
-      return {
-        success: true,
-        message: 'Payroll email sent successfully',
-        data: {
-          emailId: emailResult.data?.id,
-          recipient: payroll.user.email,
-          payrollId: payroll.id,
-          period: `${monthName} ${payroll.year}`
-        }
-      };
-    } catch (error) {
-      console.error('Error sending payroll email:', error);
-      return {
-        success: false,
-        message: 'Failed to send payroll email',
-        error: error instanceof Error ? error.message : 'Unknown error'
-      };
-    }
-  }
-
-  async generatePayrollsForCompany(db: PrismaClient): Promise<ApiResponse<any>> {
-    try {
-      const now = new Date();
-      const { month: targetMonth, year: targetYear } = previousMonthPeriod(now);
-
-      console.log(`Generating payrolls for company - Month: ${targetMonth}, Year: ${targetYear}`);
-
-      const settings = db.payrollSettings ? await db.payrollSettings.findFirst() : null;
-      const taxRate = settings?.taxRate ? new Prisma.Decimal(settings.taxRate) : new Prisma.Decimal(0);
-      const socialSecurityRate = settings?.socialSecurityRate ? new Prisma.Decimal(settings.socialSecurityRate) : new Prisma.Decimal(0);
-      const medicareRate = settings?.medicareRate ? new Prisma.Decimal(settings.medicareRate) : new Prisma.Decimal(0);
-      const defaultDeductions = settings?.defaultDeductions ? new Prisma.Decimal(settings.defaultDeductions) : new Prisma.Decimal(0);
-      const defaultAllowances = settings?.defaultAllowances ? new Prisma.Decimal(settings.defaultAllowances) : new Prisma.Decimal(0);
-
-      const employeeWhere = {
-        isActive: true,
-        roleRef: { isSuperAdmin: false },
-        employmentType: { not: 'CONTRACTOR' as const },
-      };
-
-      const totalEmployees = await db.user.count({ where: employeeWhere });
-      if (totalEmployees === 0) {
-        return {
-          success: false,
-          message: 'No employees found to generate payrolls for',
-        };
-      }
-
-      const existingPayrolls = await db.payroll.findMany({
-        where: { month: targetMonth, year: targetYear },
-        select: { userId: true },
-      });
-      const existingUserIds = new Set(existingPayrolls.map((p) => p.userId));
-
-      const generatedPayrolls: {
-        id: string;
-        employee: string;
-        email: string;
-        baseSalary: number;
-        allowances: number;
-        deductions: number;
-        netSalary: number;
-        currency: string;
-      }[] = [];
-      const errors: string[] = [];
-
-      const PAGE_SIZE = 200;
-      let lastUserId: string | undefined;
-
-      for (;;) {
-        const employees = await db.user.findMany({
-          where: {
-            ...employeeWhere,
-            ...(lastUserId ? { id: { gt: lastUserId } } : {}),
-          },
-          orderBy: { id: 'asc' },
-          take: PAGE_SIZE,
-          include: {
-            position: true,
-            department: true,
-            salaryAllowances: {
-              where: { isActive: true },
-            },
-          },
-        });
-
-        if (employees.length === 0) break;
-        lastUserId = employees[employees.length - 1]!.id;
-
-        const newEmployees = employees.filter((emp) => {
-          if (existingUserIds.has(emp.id)) {
-            console.log(
-              `Payroll already exists for ${emp.firstName} ${emp.lastName} - ${targetMonth}/${targetYear}`,
-            );
-            return false;
-          }
-          return true;
-        });
-
-        type RowIn = {
-          userId: string;
-          month: number;
-          year: number;
-          baseSalary: Prisma.Decimal;
-          allowances: Prisma.Decimal;
-          deductions: Prisma.Decimal;
-          netSalary: Prisma.Decimal;
-          status: 'PENDING';
-          currency: string;
-        };
-        const rows: RowIn[] = [];
-
-        for (const employee of newEmployees) {
-          try {
-            const basicSalaryD = employee.basicSalary
-              ? new Prisma.Decimal(employee.basicSalary)
-              : new Prisma.Decimal(0);
-            const allowanceRows = employee.salaryAllowances;
-            const allowancesD = allowanceRows?.length
-              ? allowanceRows.reduce(
-                  (sum: Prisma.Decimal, a: { amount: unknown }) => sum.plus(new Prisma.Decimal(String(a.amount))),
-                  new Prisma.Decimal(0),
-                )
-              : defaultAllowances;
-
-            const ratesSum = taxRate.plus(socialSecurityRate).plus(medicareRate);
-            const calculatedDeductions = basicSalaryD.times(ratesSum).div(100);
-            const deductionsD = calculatedDeductions.plus(defaultDeductions);
-            const netSalaryD = basicSalaryD.plus(allowancesD).minus(deductionsD);
-
-            const empCurrency = (employee as { currency?: string }).currency || settings?.currency || 'USD';
-
-            rows.push({
-              userId: employee.id,
-              month: targetMonth,
-              year: targetYear,
-              baseSalary: basicSalaryD,
-              allowances: allowancesD,
-              deductions: deductionsD,
-              netSalary: netSalaryD,
-              status: 'PENDING',
-              currency: empCurrency,
-            });
-          } catch (err) {
-            const msg = err instanceof Error ? err.message : 'Unknown error';
-            errors.push(`${employee.firstName} ${employee.lastName}: ${msg}`);
-          }
-        }
-
-        if (rows.length === 0) {
-          continue;
-        }
-
-        await db.$transaction(async (tx) => {
-          await tx.payroll.createMany({ data: rows });
-        });
-
-        for (const uid of rows.map((r) => r.userId)) {
-          existingUserIds.add(uid);
-        }
-
-        const inserted = await db.payroll.findMany({
-          where: {
-            month: targetMonth,
-            year: targetYear,
-            userId: { in: rows.map((r) => r.userId) },
-          },
-        });
-        const empById = new Map(newEmployees.map((e) => [e.id, e]));
-        for (const p of inserted) {
-          const emp = empById.get(p.userId);
-          const base = p.baseSalary;
-          const allow = p.allowances;
-          const ded = p.deductions;
-          const net = p.netSalary;
-          console.log(
-            `Generated payroll for ${emp ? `${emp.firstName} ${emp.lastName}` : p.userId} - Base: $${base}, Allowances: $${allow}, Net: $${net}`,
+      let resolvedAmount = 0;
+      if (calcType === 'FIXED') {
+        if (amount != null) {
+          resolvedAmount = amount;
+        } else if (sc.component.code === BASE_PAY_CODE) {
+          // The "basic" pay head represents the employee's contracted base pay
+          // itself, so with no explicit amount configured anywhere (override /
+          // structure component / component default) it mirrors baseSalary 1:1.
+          resolvedAmount = compensation.baseSalary;
+        } else if (sc.component.type === 'EARNING') {
+          // A FIXED *earning* with no amount configured anywhere is a
+          // misconfiguration, and resolving it to 0 would silently underpay the
+          // employee. Fail the run instead — a loud error beats a wrong payslip.
+          throw new Error(
+            `Component "${sc.component.code}" is a fixed earning with no amount configured. ` +
+              `Set an amount on the component or on the salary structure` +
+              `${sc.component.code === BASE_PAY_CODE ? '' : `, or code it "${BASE_PAY_CODE}" to mirror the base salary`}.`,
           );
-          generatedPayrolls.push({
-            id: p.id,
-            employee: emp ? `${emp.firstName} ${emp.lastName}` : p.userId,
-            email: emp?.email ?? '',
-            baseSalary: Number(base),
-            allowances: Number(allow),
-            deductions: Number(ded),
-            netSalary: Number(net),
-            currency: p.currency,
-          });
+        } else {
+          // Deductions / taxes / employer contributions may legitimately be 0
+          // in a given period (e.g. a loan repayment that has finished).
+          resolvedAmount = 0;
+        }
+      } else if (calcType === 'PERCENT_OF_BASE') {
+        resolvedAmount = Math.round(compensation.baseSalary * ((percent ?? 0) / 100));
+      } else if (calcType === 'PROGRESSIVE') {
+        const brackets = sc.component.taxSchemeId ? ref.bracketsByScheme.get(sc.component.taxSchemeId) : undefined;
+        if (brackets) {
+          const annualIncome = compensation.baseSalary * periodsPerYear;
+          const annualTax = taxSchemeService.calculateTax(brackets, annualIncome);
+          resolvedAmount = Math.round(annualTax / periodsPerYear);
+        }
+      } else {
+        // FORMULA — evaluated against the lines already resolved above (hence
+        // the sortOrder). The evaluator works in major units, which is what an
+        // admin writing `base * 0.1 + 500` means; convert the result back to
+        // cents. A broken formula fails the run loudly rather than silently
+        // paying the wrong number.
+        const expression = sc.formula ?? sc.component.formula;
+        if (!expression?.trim()) {
+          throw new Error(`Component "${sc.component.code}" is FORMULA but has no formula configured`);
+        }
+        try {
+          const major = evaluateFormula(expression, scope);
+          resolvedAmount = Math.round(major * 100);
+        } catch (error) {
+          const reason = error instanceof FormulaError ? error.message : 'Invalid formula';
+          throw new Error(`Component "${sc.component.code}": ${reason}`);
         }
       }
 
-      return {
-        success: true,
-        message: `Generated ${generatedPayrolls.length} payroll records for ${targetMonth}/${targetYear}`,
-        data: {
-          generated: generatedPayrolls.length,
-          totalEmployees,
-          month: targetMonth,
-          year: targetYear,
-          payrolls: generatedPayrolls,
-          errors,
-        },
-      };
-    } catch (error) {
-      console.error('Error generating payrolls for company:', error);
-      return {
-        success: false,
-        message: 'Failed to generate payrolls',
-        error: error instanceof Error ? error.message : 'Unknown error',
-      };
+      // Expose this line to any formula that follows it, by its component code
+      // (`basic`, `hra`, …) and as a running `gross` of earnings so far.
+      scope[sc.component.code] = resolvedAmount / 100;
+      if (sc.component.type === 'EARNING') {
+        grossSoFar += resolvedAmount;
+        scope.gross = grossSoFar / 100;
+      }
+
+      lines.push({ componentId: sc.componentId, type: sc.component.type, amount: resolvedAmount });
     }
+    return lines;
   }
 
-  async processPayrollsForCompany(db: PrismaClient): Promise<ApiResponse<any>> {
-    try {
-      console.log('Processing all pending payrolls for company');
+  /** Build/rebuild PayrollItem + PayrollItemComponent rows for every active,
+   *  compensated employee in the workspace. Safe to call repeatedly on a
+   *  DRAFT run (wipes and regenerates). Moves status DRAFT → PROCESSING. */
+  async generate(runId: string, workspaceId: string, db: PrismaClient): Promise<PayrollRunRow> {
+    const run = await db.payrollRun.findFirst({ where: { id: runId, workspaceId, deletedAt: null } });
+    if (!run) throw new Error('Payroll run not found');
+    if (run.status !== 'DRAFT') throw new Error('Only draft runs can be generated');
 
-      // Atomically transition ALL PENDING → PROCESSED in a single statement.
-      // If two calls race, only the first updateMany wins rows; the second gets count=0 and exits.
-      const batchProcessedAt = new Date();
-      const updateResult = await db.payroll.updateMany({
-        where: {
-          status: 'PENDING',
-        },
-        data: {
-          status: 'PROCESSED',
-          processedAt: batchProcessedAt,
-        },
-      });
-
-      if (updateResult.count === 0) {
-        return {
-          success: false,
-          message: 'No pending payrolls found',
-        };
-      }
-
-      // Fetch only the records updated in this batch (identified by exact processedAt timestamp)
-      const processedPayrolls = await db.payroll.findMany({
-        where: {
-          status: 'PROCESSED',
-          processedAt: batchProcessedAt,
-        },
-        include: {
-          user: {
-            include: {
-              department: true,
-              position: true,
-            },
+    const employees = await db.employee.findMany({
+      where: { workspaceId, status: 'ACTIVE', deletedAt: null },
+      select: {
+        id: true,
+        currency: { select: { code: true } },
+        compensations: {
+          where: { effectiveTo: null },
+          select: {
+            id: true, baseSalary: true, payFrequency: true, structureId: true,
+            currency: { select: { code: true } },
+            overrides: { select: { componentId: true, amount: true, percentOfBase: true } },
           },
+          take: 1,
         },
-      });
+      },
+    });
 
-      if (processedPayrolls.length === 0) {
-        return {
-          success: true,
-          message: `Updated ${updateResult.count} payroll record(s); no rows returned for downstream processing`,
-          data: {
-            processed: 0,
-            emailsSent: 0,
-            emailsFailed: 0,
-            failedEmails: [],
-          },
-        };
-      }
-
-      // Send emails to all employees
-      const resend = config.resendClient;
-
-      const { payslipMonthName, buildPayslipStatementEmailHtml } = await import('./payslipStatementEmailHtml');
-      let emailsSent = 0;
-      let emailsFailed = 0;
-      const failedEmails: string[] = [];
-
-      const emailResults = await Promise.allSettled(
-        processedPayrolls.map(async (payroll) => {
-          const monthName = payslipMonthName(payroll.month);
-          const subject = `Your Payroll Statement - ${monthName} ${payroll.year}`;
-
-          const emailHtml = buildPayslipStatementEmailHtml({
-            user: payroll.user,
-            periodMonth: payroll.month,
-            periodYear: payroll.year,
-            baseSalary: payroll.baseSalary,
-            allowances: payroll.allowances,
-            deductions: payroll.deductions,
-            netSalary: payroll.netSalary,
-            status: payroll.status,
-            payDate: payroll.payDate,
-          });
-
-          const batchEmailTimeout = new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error('Payroll batch email send timed out after 10s')), 10_000),
-          );
-          const emailResult = await Promise.race([
-            resend.emails.send({
-              from: config.resendFromEmail,
-              to: payroll.user.email,
-              subject: subject,
-              html: emailHtml,
-            }),
-            batchEmailTimeout,
-          ]);
-
-          ensureResendSuccess(emailResult, '[payrollService] payslip-batch');
-          console.log(`Payroll email sent to ${payroll.user.email} for ${monthName} ${payroll.year} (ID: ${emailResult.data?.id})`);
-          return payroll.user.email;
-        })
+    // A run's grossTotal/netTotal are plain integer sums of its payslips, so
+    // they only mean anything if every payslip is in the same currency —
+    // otherwise the header would be adding, say, USD cents to EUR cents and
+    // reporting the result as money. Refuse the run rather than publish a
+    // number that is silently wrong.
+    //
+    // (Paying one workspace in several currencies needs a currency on
+    // PayrollRun and per-currency totals — a schema change. Until then, this
+    // fails loudly instead of quietly.)
+    const currencies = new Set(
+      employees
+        .filter((e) => e.compensations[0])
+        .map((e) => e.compensations[0]?.currency?.code ?? e.currency?.code ?? null)
+        .filter((c): c is string => c !== null),
+    );
+    if (currencies.size > 1) {
+      throw new Error(
+        `This workspace pays employees in more than one currency (${[...currencies].sort().join(', ')}). ` +
+          'A payroll run must be single-currency, because its totals are a straight sum of its payslips.',
       );
+    }
 
-      for (let i = 0; i < emailResults.length; i++) {
-        const result = emailResults[i]!;
-        if (result.status === 'fulfilled') {
-          emailsSent++;
-        } else {
-          emailsFailed++;
-          const email = processedPayrolls[i]?.user?.email ?? 'unknown';
-          failedEmails.push(email);
-          const errorMessage = result.reason instanceof Error ? result.reason.message : 'Unknown error';
-          console.error(`Failed to send payroll email to ${email}: ${errorMessage}`);
-        }
+    const structureIds = [...new Set(
+      employees
+        .map((e) => e.compensations[0]?.structureId)
+        .filter((id): id is string => Boolean(id)),
+    )];
+    const ref = await this.loadRefData(structureIds, db);
+
+    const itemRows: Prisma.PayrollItemCreateManyInput[] = [];
+    const componentRows: Prisma.PayrollItemComponentCreateManyInput[] = [];
+    let grossTotal = 0;
+    let deductionsTotal = 0;
+    let netTotal = 0;
+
+    for (const employee of employees) {
+      const compensation = employee.compensations[0];
+      if (!compensation) continue; // no compensation on file — cannot generate a payslip
+
+      const lines = this.resolveEmployeeLines(compensation, ref);
+
+      // Every amount is already an integer number of cents, so these sums are
+      // exact — the payslip's line items always reconcile to its totals.
+      //
+      // The base-salary fallback applies only when the employee has NO earning
+      // lines at all (no structure assigned, so there is no pay head to hang a
+      // breakdown on). It deliberately does not use `|| baseSalary`: a structure
+      // whose earnings legitimately resolve to 0 must pay 0, not silently fall
+      // back to the base salary.
+      const earnings = lines.filter((l) => l.type === 'EARNING');
+      const gross = earnings.length > 0
+        ? earnings.reduce((s, l) => s + l.amount, 0)
+        : compensation.baseSalary;
+      // EMPLOYER_CONTRIBUTION is a company cost, not money withheld — it is
+      // excluded here on purpose so it can never reduce an employee's net pay.
+      const deductions = lines
+        .filter((l) => l.type === 'DEDUCTION' || l.type === 'TAX')
+        .reduce((s, l) => s + l.amount, 0);
+      const net = gross - deductions;
+
+      // Ids are assigned here rather than by the DB default so the component
+      // rows can point at their item within the same bulk insert — createMany
+      // cannot nest writes.
+      const itemId = randomUUID();
+      itemRows.push({
+        id: itemId,
+        payrollRunId: runId,
+        employeeId: employee.id,
+        grossPay: gross,
+        deductionsTotal: deductions,
+        netPay: net,
+      });
+      for (const line of lines) {
+        componentRows.push({ payrollItemId: itemId, componentId: line.componentId, amount: line.amount });
       }
 
-      return {
-        success: true,
-        message: `Processed ${processedPayrolls.length} payrolls and sent ${emailsSent} emails`,
-        data: {
-          processed: processedPayrolls.length,
-          emailsSent: emailsSent,
-          emailsFailed: emailsFailed,
-          failedEmails: failedEmails,
-        }
-      };
-    } catch (error) {
-      console.error('Error processing payrolls for company:', error);
-      return {
-        success: false,
-        message: 'Failed to process payrolls',
-        error: error instanceof Error ? error.message : 'Unknown error'
-      };
+      grossTotal += gross;
+      deductionsTotal += deductions;
+      netTotal += net;
     }
+
+    // One transaction: a failure part-way through leaves the run untouched
+    // rather than half-generated.
+    await db.$transaction(async (tx) => {
+      // Claim the run by flipping DRAFT → PROCESSING as a conditional update.
+      // The status check at the top of this method is a fast fail, not a lock:
+      // two generate() calls racing on the same run would both have read DRAFT
+      // there. Whoever loses this update matches 0 rows and aborts, so only one
+      // writer ever builds the payslips.
+      const claimed = await tx.payrollRun.updateMany({
+        where: { id: runId, workspaceId, deletedAt: null, status: 'DRAFT' },
+        data: { status: 'PROCESSING', employeeCount: itemRows.length, grossTotal, deductionsTotal, netTotal },
+      });
+      if (claimed.count === 0) {
+        throw new Error('Payroll run is already being generated or is no longer a draft');
+      }
+
+      await tx.payrollItem.deleteMany({ where: { payrollRunId: runId } });
+      await tx.payrollItem.createMany({ data: itemRows });
+      await tx.payrollItemComponent.createMany({ data: componentRows });
+    });
+
+    const updated = await db.payrollRun.findFirstOrThrow({ where: { id: runId }, include: RUN_INCLUDE });
+    return toRow(updated);
+  }
+
+  /** Generic PATCH entry point — the module UI's row/bulk status-change
+   *  actions send `{status}` directly rather than hitting the dedicated
+   *  generate/approve/mark-paid/reopen routes. Delegates to
+   *  transitionStatus so both paths share one rule set. */
+  async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<PayrollRunRow> {
+    if (typeof patch.status !== 'string') throw new Error('A valid status is required');
+    const upper = patch.status.trim().toUpperCase();
+    const valid = (['DRAFT', 'PROCESSING', 'APPROVED', 'PAID'] as const).includes(upper as PayrollRunStatus);
+    if (!valid) throw new Error('A valid status (draft, processing, approved, or paid) is required');
+    // PROCESSING means "payslips exist". Only generate() can establish that, so
+    // it is not reachable by patching the status directly — otherwise a run
+    // could be pushed to APPROVED/PAID carrying zero items and zero totals.
+    if (upper === 'PROCESSING') {
+      throw new Error('Use POST /api/payroll/:id/generate to process a payroll run');
+    }
+    return this.transitionStatus(id, upper as PayrollRunStatus, workspaceId, db);
+  }
+
+  /** One employee's payslip for one run, grouped for printing. Returns null if
+   *  the item doesn't exist in this workspace — the caller is still responsible
+   *  for the row-scope check (an employee may only pull their own). */
+  async getPayslip(itemId: string, workspaceId: string, db: PrismaClient): Promise<PayslipData | null> {
+    const item = await db.payrollItem.findFirst({
+      where: { id: itemId, payrollRun: { workspaceId, deletedAt: null } },
+      include: PAYSLIP_INCLUDE,
+    });
+    return item ? toPayslip(item) : null;
+  }
+
+  /** Every payslip in a run, for CSV export — one query, not one per slip.
+   *  Row-scoping is applied by the caller. */
+  async listPayslips(runId: string, workspaceId: string, db: PrismaClient): Promise<PayslipData[]> {
+    const items = await db.payrollItem.findMany({
+      where: { payrollRunId: runId, payrollRun: { workspaceId, deletedAt: null } },
+      include: PAYSLIP_INCLUDE,
+      orderBy: { id: 'asc' },
+    });
+    return items.map(toPayslip);
+  }
+
+  async transitionStatus(id: string, next: PayrollRunStatus, workspaceId: string, db: PrismaClient): Promise<PayrollRunRow> {
+    const existing = await db.payrollRun.findFirst({ where: { id, workspaceId, deletedAt: null }, select: { status: true } });
+    if (!existing) throw new Error('Payroll run not found');
+    if (existing.status === next) {
+      const unchanged = await db.payrollRun.update({ where: { id }, data: {}, include: RUN_INCLUDE });
+      return toRow(unchanged);
+    }
+    if (!VALID_TRANSITIONS[existing.status].includes(next)) {
+      throw new Error(`Cannot transition payroll run from ${existing.status} to ${next}`);
+    }
+    const updated = await db.payrollRun.update({ where: { id }, data: { status: next }, include: RUN_INCLUDE });
+    return toRow(updated);
   }
 }
+
+export const payrollService = new PayrollService();

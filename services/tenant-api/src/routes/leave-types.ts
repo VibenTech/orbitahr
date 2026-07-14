@@ -1,104 +1,51 @@
-import { Router } from 'express'
-import { LeaveTypeController } from '../controllers/leaveTypeController'
-import { authenticateToken } from '../middleware/auth'
-import { body, param, query } from 'express-validator'
-import { validateRequest } from '../middleware/validation'
+import { Router } from 'express';
+import { body } from 'express-validator';
+import { LeaveTypeController } from '../controllers/leaveTypeController';
+import { authenticateToken, requirePermission } from '../middleware/auth';
+import { validateRequest } from '../middleware/validation';
 
-const router = Router()
-const leaveTypeController = new LeaveTypeController()
+const router = Router();
+const controller = new LeaveTypeController();
 
-
-router.post('/',
-  authenticateToken,
-  [
-    body('name')
-      .trim()
-      .notEmpty()
-      .withMessage('Name is required')
-      .isLength({ min: 2, max: 100 })
-      .withMessage('Name must be between 2 and 100 characters'),
-    body('description')
-      .optional()
-      .trim()
-      .isLength({ max: 500 })
-      .withMessage('Description must be at most 500 characters'),
-    body('maxDaysPerYear')
-      .isInt({ min: 1, max: 365 })
-      .withMessage('Max days per year must be an integer between 1 and 365')
-      .toInt(),
-    body('isPaid').optional().isBoolean().withMessage('isPaid must be a boolean'),
-    body('requiresApproval').optional().isBoolean().withMessage('requiresApproval must be a boolean'),
-    body('isActive').optional().isBoolean().withMessage('isActive must be a boolean')
-  ],
+const validateCreate = [
+  body('code').isString().trim().isLength({ min: 1, max: 40 }).withMessage('Code is required (40 characters or fewer)'),
+  body('name').isString().trim().isLength({ min: 1, max: 60 }).withMessage('Name is required (60 characters or fewer)'),
+  body('isPaid').optional().isBoolean().withMessage('isPaid must be a boolean'),
+  body('isEncashable').optional().isBoolean().withMessage('isEncashable must be a boolean'),
+  body('color').optional().isString().trim().notEmpty(),
+  body('sortOrder').optional().isInt({ min: 0 }).withMessage('sortOrder must be zero or greater'),
   validateRequest,
-  leaveTypeController.createLeaveType
-)
+];
 
-
-router.get('/',
-  authenticateToken,
-  [
-    query('isActive').optional().isBoolean().withMessage('isActive must be a boolean'),
-    query('search').optional().isString().withMessage('search must be a string')
-  ],
+const validateUpdate = [
+  body('name').optional().isString().trim().isLength({ min: 1, max: 60 }).withMessage('Name must be 60 characters or fewer'),
+  body('isPaid').optional().isBoolean().withMessage('isPaid must be a boolean'),
+  body('isEncashable').optional().isBoolean().withMessage('isEncashable must be a boolean'),
+  body('isActive').optional().isBoolean().withMessage('isActive must be a boolean'),
+  body('sortOrder').optional().isInt({ min: 0 }).withMessage('sortOrder must be zero or greater'),
   validateRequest,
-  leaveTypeController.getLeaveTypes
-)
+];
 
-
-router.get('/usage-stats',
-  authenticateToken,
-  leaveTypeController.getLeaveTypeUsageStats
-)
-
-
-router.get('/:id',
-  authenticateToken,
-  [
-    param('id').isUUID().withMessage('Invalid leave type ID')
-  ],
+const validateBulk = [
+  body('ids').isArray({ min: 1 }).withMessage('ids must be a non-empty array'),
+  body('ids.*').isString().trim().notEmpty().withMessage('each id must be a non-empty string'),
+  body('action').isIn(['delete', 'archive', 'restore']).withMessage('action must be delete, archive or restore'),
   validateRequest,
-  leaveTypeController.getLeaveTypeById
-)
+];
 
+router.use(authenticateToken);
 
-router.put('/:id',
-  authenticateToken,
-  [
-    param('id').isUUID().withMessage('Invalid leave type ID'),
-    body('name')
-      .optional()
-      .trim()
-      .notEmpty()
-      .withMessage('Name cannot be empty')
-      .isLength({ min: 2, max: 100 })
-      .withMessage('Name must be between 2 and 100 characters'),
-    body('description')
-      .optional()
-      .trim()
-      .isLength({ max: 500 })
-      .withMessage('Description must be at most 500 characters'),
-    body('maxDaysPerYear')
-      .optional()
-      .isInt({ min: 1, max: 365 })
-      .withMessage('Max days per year must be an integer between 1 and 365')
-      .toInt(),
-    body('isPaid').optional().isBoolean().withMessage('isPaid must be a boolean'),
-    body('requiresApproval').optional().isBoolean().withMessage('requiresApproval must be a boolean'),
-    body('isActive').optional().isBoolean().withMessage('isActive must be a boolean')
-  ],
-  validateRequest,
-  leaveTypeController.updateLeaveType
-)
+// Read — open to any authenticated workspace member (populates dropdowns).
+router.get('/', controller.list);
+router.get('/:id', controller.getById);
 
+// Write — leave-type master data is managed by HR/Admin (settings:edit, same as
+// Departments/Positions). The Leave module's UI gates these buttons on the same
+// permission, so what's clickable matches what the API will accept.
+router.post('/', requirePermission('settings:edit'), validateCreate, controller.create);
+router.post('/bulk', requirePermission('settings:edit'), validateBulk, controller.bulk);
+router.patch('/:id', requirePermission('settings:edit'), validateUpdate, controller.update);
+router.put('/:id', requirePermission('settings:edit'), validateUpdate, controller.update);
+router.delete('/:id', requirePermission('settings:edit'), controller.remove);
 
-router.delete('/:id',
-  authenticateToken,
-  [
-    param('id').isUUID().withMessage('Invalid leave type ID')
-  ],
-  validateRequest,
-  leaveTypeController.deleteLeaveType
-)
-
-export default router
+export default router;

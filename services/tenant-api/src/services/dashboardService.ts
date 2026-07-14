@@ -1,361 +1,623 @@
-import type { PrismaClient } from '@prisma/tenant-client';
-import { hasPermission, type PermissionUser } from '../utils/hasPermission';
+import type { Prisma, PrismaClient } from '@prisma/tenant-client';
+import type { PermissionScope } from '../utils/permissionScope';
 
-export interface DashboardStats {
-  totalEmployees?: number;
-  todayAttendance?: number;
-  pendingRequests?: number;
-  activeProjects?: number;
-  totalDepartments?: number;
-  monthlyRevenue?: number;
-  upcomingHolidays?: number;
-  systemAlerts?: number;
-  newHires?: number;
-  pendingLeaves?: number;
-  activeJobPostings?: number;
-  payrollProcessed?: number;
-  attendanceRate?: number;
-  upcomingReviews?: number;
-  departmentCount?: number;
-  teamSize?: number;
-  teamAttendance?: number;
-  teamProjects?: number;
-  pendingApprovals?: number;
-  teamProductivity?: number;
-  overdueTasks?: number;
-  upcomingDeadlines?: number;
-  teamSatisfaction?: number;
-  hoursThisWeek?: number;
-  leaveBalance?: number;
-  pendingTasks?: number;
-  completedTasks?: number;
-  performanceScore?: number;
+/* ────────────────────────────────────────────────────────────────────
+   Dashboard summary — one payload feeding every dashboard panel.
+   Shapes mirror apps/tenant-web/src/lib/api/dashboard.ts.
+
+   Every employee-derived aggregate is filtered through the viewer's
+   row-visibility scope (own | team | department | all), resolved from
+   `dashboard:view` the same way attendanceService does it. Choosing which
+   panels to render is a frontend concern; keeping org-wide numbers away
+   from an own-scope employee is this file's job — an Employee holds
+   `dashboard:view` at scope `own`, so their summary must only ever count
+   themselves, no matter which panels an admin puts on their layout.
+──────────────────────────────────────────────────────────────────── */
+
+export interface DashboardViewer {
+  employeeId: string | null;
+  departmentId: string | null;
+  scope: PermissionScope;
 }
 
-export interface DashboardActivity {
-  id: string;
-  action: string;
-  user: string;
-  time: string;
-  type: 'success' | 'warning' | 'error' | 'info';
-  department?: string;
+export interface AttendanceToday {
+  scheduled: number;
+  present: number;
+  late: number;
+  onLeave: number;
+  absent: number;
+  /** (present + late) / scheduled, 0–100, one decimal */
+  percent: number;
 }
 
-export interface DashboardData {
-  stats: DashboardStats;
-  recentActivities: DashboardActivity[];
-  quickActions?: any[];
-  additionalData?: {
-    departmentStats?: Array<{
-      name: string;
-      employees: number;
-      attendance: number;
-      projects: number;
-    }>;
+/** Self-service block — always the signed-in employee, regardless of scope. */
+export interface MySummary {
+  today: {
+    checkIn: string | null;
+    checkOut: string | null;
+    status: string;
+    totalHours: number;
+  } | null;
+  month: {
+    label: string;
+    present: number;
+    late: number;
+    absent: number;
+    onLeave: number;
+    hours: number;
   };
+  leaveBalances: Array<{
+    type: string;
+    color: string;
+    allocated: number;
+    used: number;
+    remaining: number;
+  }>;
+  requests: { leave: number; expense: number; overtime: number; total: number };
+  tasks: { open: number; overdue: number };
+  /** null when there's no review for the signed-in employee in the active cycle. */
+  performanceReview: {
+    status: string;
+    score: number | null;
+    dueDate: string | null;
+    cycleName: string;
+  } | null;
+  /** null when the signed-in employee has no active onboarding process. */
+  onboarding: { progress: number; tasksDone: number; tasksTotal: number } | null;
+  /** null when the signed-in employee has no payroll history yet. */
+  payslip: { netPay: number; period: string; status: string } | null;
+}
+
+export interface DashboardSummary {
+  orgHealth: { score: number; trend: number[] };
+  attendanceToday: AttendanceToday;
+  payroll: { status: string; period: string; runDate: string } | null;
+  approvals: { total: number; leave: number; expense: number; overtime: number };
+  headcountTrend: {
+    months: Array<{ month: string; total: number }>;
+    total: number;
+    hires: number;
+    attrition: number;
+  };
+  departments: Array<{ name: string; value: number }>;
+  recentActivity: Array<{
+    actorName: string;
+    action: string;
+    resource: string;
+    summary: string;
+    timestamp: string;
+  }> | null;
+  birthdays: Array<{ name: string; date: string; avatarUrl: string | null }>;
+  announcement: {
+    title: string;
+    body: string;
+    category: string;
+    publishDate: string;
+  } | null;
+  projects: { active: number };
+  performance: { pendingReviews: number; activeCycle: string | null };
+  onboarding: { onboarding: number; offboarding: number };
+  /** Per-employee compensation cost is a team/all-scope aggregate — an
+   *  'own'-scope viewer sees their own pay via `me.payslip` instead. */
+  compensation: { headcount: number; totalMonthly: number } | null;
+  /** null when the signed-in user has no employee record (e.g. a bare admin login). */
+  me: MySummary | null;
+}
+
+function startOfDay(d: Date): Date {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  return x;
+}
+
+function endOfMonth(year: number, month: number): Date {
+  return new Date(year, month + 1, 0, 23, 59, 59, 999);
+}
+
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Next occurrence (from today) of a birth date, ignoring year. */
+function nextBirthday(month: number, day: number, today: Date): Date {
+  const candidate = new Date(today.getFullYear(), month, day);
+  if (candidate < startOfDay(today)) candidate.setFullYear(today.getFullYear() + 1);
+  return candidate;
+}
+
+/** A sentinel that matches no row, so a viewer missing an employee link sees nothing
+ *  rather than everything. Mirrors attendanceService's scope filter. */
+const NO_MATCH = '__none__';
+
+/** Row-visibility filter for the Employee model — the basis of every scoped count. */
+function employeeScopeWhere(viewer: DashboardViewer): Prisma.EmployeeWhereInput {
+  switch (viewer.scope) {
+    case 'own':
+      return { id: viewer.employeeId ?? NO_MATCH };
+    case 'team':
+      return { OR: [{ id: viewer.employeeId ?? NO_MATCH }, { managerId: viewer.employeeId ?? NO_MATCH }] };
+    case 'department':
+      return { OR: [{ id: viewer.employeeId ?? NO_MATCH }, { departmentId: viewer.departmentId ?? NO_MATCH }] };
+    default:
+      return {};
+  }
+}
+
+const decimal = (v: unknown): number => (v == null ? 0 : Number(v));
+
+const PENDING_LEAVE_STATUSES = ['PENDING', 'PENDING_MANAGER', 'PENDING_HR'] as const;
+
+/** Row-visibility filter for Project — it has no direct `employee` field, so scope
+ *  through ownership or team membership instead of the shared `ownedByScope` helper. */
+function projectScopeWhere(viewer: DashboardViewer, empWhere: Prisma.EmployeeWhereInput): Prisma.ProjectWhereInput {
+  if (viewer.scope === 'all') return {};
+  return { OR: [{ owner: empWhere }, { members: { some: { employee: empWhere } } }] };
 }
 
 export class DashboardService {
-  async getAdminDashboard(caller: PermissionUser, db: PrismaClient): Promise<DashboardData> {
-    try {
-      const totalEmployees = await db.user.count({ where: { isActive: true } });
+  async getSummary(
+    opts: { includeActivity: boolean; workspaceId: string; viewer: DashboardViewer },
+    db: PrismaClient,
+  ): Promise<DashboardSummary> {
+    const { workspaceId, viewer } = opts;
+    const orgWide = viewer.scope === 'all';
+    const empWhere = employeeScopeWhere(viewer);
+    // Relation filter applied to every employee-owned record (attendance, leave,
+    // expense, overtime). Empty for an 'all'-scope viewer, so Prisma skips it.
+    const ownedByScope = orgWide ? {} : { employee: empWhere };
 
-      const today = new Date(); today.setHours(0, 0, 0, 0);
-      const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
-      const oneMonthAgo = new Date(); oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
+    const now = new Date();
+    const todayStart = startOfDay(now);
+    // Attendance.date / LeaveRequest dates are DATE columns (calendar days,
+    // stored as UTC midnight). Compare with a date-truncated value — a
+    // timestamp range would be cast to dates and silently shift the window.
+    const todayDate = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+    const monthStartDate = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1));
 
-      const todayAttendance = await db.attendance.count({ where: { checkIn: { gte: today, lt: tomorrow } } });
-      const pendingRequests = await db.leaveRequest.count({ where: { status: 'PENDING' } });
-      const activeProjects = await db.project.count({ where: { status: 'ACTIVE' } });
-      const totalDepartments = await db.department.count();
-      const newHires = await db.user.count({ where: { isActive: true, createdAt: { gte: oneMonthAgo } } });
+    const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
-      const stats: DashboardStats = {
-        totalEmployees, todayAttendance, pendingRequests, activeProjects, totalDepartments,
-        newHires,
-      };
-
-      return { stats, recentActivities: await this.getRecentActivities(caller, db) };
-    } catch (error) {
-      throw new Error('Failed to fetch admin dashboard data');
-    }
-  }
-
-  async getHRDashboard(caller: PermissionUser, db: PrismaClient): Promise<DashboardData> {
-    try {
-      const totalEmployees = await db.user.count({ where: { isActive: true } });
-      const newHires = await db.user.count({ where: { isActive: true, createdAt: { gte: new Date(new Date().setMonth(new Date().getMonth() - 1)) } } });
-      const pendingLeaves = await db.leaveRequest.count({ where: { status: 'PENDING' } });
-      const activeJobPostings = await db.job.count({ where: { isActive: true } });
-      const departmentCount = await db.department.count({ where: { isActive: true } });
-
-      const today = new Date(); today.setHours(0, 0, 0, 0);
-      const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
-
-      // Single round-trip: super-aggregate row (GROUPING = 1) = distinct attendees today;
-      // detail rows = per-department DISTINCT user counts — avoids parallel queries + avoids in-app merges (PERF-007).
-      type DeptPresentAggRow = {
-        departmentId: string | null;
-        present: bigint;
-        dept_grouping: number;
-      };
-      const deptPresentRows = await db.$queryRaw<DeptPresentAggRow[]>`
-        SELECT u."departmentId",
-               COUNT(DISTINCT a."userId")::bigint AS present,
-               GROUPING(u."departmentId") AS dept_grouping
-         FROM attendance a
-         INNER JOIN users u ON u.id = a."userId"
-         WHERE a."checkIn" >= ${today} AND a."checkIn" < ${tomorrow}
-         GROUP BY GROUPING SETS ((), (u."departmentId"))
-      `;
-
-      let uniqueAttendeesToday = 0;
-      const presentTodayByDept = new Map<string | null, number>();
-      for (const row of deptPresentRows) {
-        const n = Number(row.present);
-        if (Number(row.dept_grouping) === 1) uniqueAttendeesToday = n;
-        else presentTodayByDept.set(row.departmentId, n);
-      }
-
-      const attendanceRate =
-        totalEmployees > 0 ? Math.round((uniqueAttendeesToday / totalEmployees) * 100) : 0;
-
-      const now = new Date();
-      const currentMonth = now.getMonth() + 1;
-      const currentYear = now.getFullYear();
-      const [currentPayrolls, processedPayrolls] = await Promise.all([
-        db.payroll.count({ where: { month: currentMonth, year: currentYear } }),
-        db.payroll.count({ where: { month: currentMonth, year: currentYear, status: { in: ['PROCESSED', 'PAID'] } } }),
-      ]);
-      const payrollProcessed = currentPayrolls > 0 ? Math.round((processedPayrolls / currentPayrolls) * 100) : 0;
-
-      const departments = await db.department.findMany({
-        where: { isActive: true },
-        select: {
-          id: true,
-          name: true,
-          _count: {
-            select: {
-              users: true,
-              projects: true,
-            },
-          },
-        },
-        orderBy: { name: 'asc' },
-      });
-
-      const departmentStats = departments.map((department) => {
-        const presentToday = presentTodayByDept.get(department.id) ?? 0;
-        const employees = department._count.users;
-        return {
-          name: department.name,
-          employees,
-          attendance: employees > 0 ? Math.round((presentToday / employees) * 1000) / 10 : 0,
-          projects: department._count.projects,
-        };
-      });
-
-      const stats: DashboardStats = {
-        totalEmployees, newHires, pendingLeaves, activeJobPostings, attendanceRate,
-        payrollProcessed, upcomingReviews: 0, departmentCount,
-      };
-
-      return {
-        stats,
-        recentActivities: await this.getRecentActivities(caller, db),
-        additionalData: { departmentStats },
-      };
-    } catch (error) {
-      throw new Error('Failed to fetch HR dashboard data');
-    }
-  }
-
-  async getManagerDashboard(caller: PermissionUser, db: PrismaClient): Promise<DashboardData> {
-    try {
-      const managerId = caller.userId;
-      const teamMembers = await db.user.findMany({ where: { managerId }, select: { id: true } });
-      const teamSize = teamMembers.length;
-
-      const today = new Date(); today.setHours(0, 0, 0, 0);
-      const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
-
-      const teamAttendance = await db.attendance.count({ where: { user: { managerId }, checkIn: { gte: today, lt: tomorrow } } });
-      const teamProjects = await db.project.count({
-        where: { OR: [{ createdById: managerId }, { users: { some: { userId: { in: teamMembers.map((m) => m.id) } } } }] },
-      });
-      const pendingApprovals = await db.leaveRequest.count({ where: { user: { managerId }, status: 'PENDING' } });
-
-      const teamMemberIds = teamMembers.map((m) => m.id);
-      const now = new Date();
-      const sevenDaysFromNow = new Date(now); sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
-
-      const [overdueTasks, upcomingDeadlines, completedTasks, totalTasks] = await Promise.all([
-        db.task.count({
-          where: {
-            users: { some: { userId: { in: teamMemberIds } } },
-            dueDate: { lt: now },
-            status: { notIn: ['COMPLETED', 'CANCELLED'] },
-          },
-        }),
-        db.task.count({
-          where: {
-            users: { some: { userId: { in: teamMemberIds } } },
-            dueDate: { gte: now, lte: sevenDaysFromNow },
-            status: { notIn: ['COMPLETED', 'CANCELLED'] },
-          },
-        }),
-        db.task.count({
-          where: {
-            users: { some: { userId: { in: teamMemberIds } } },
-            status: 'COMPLETED',
-          },
-        }),
-        db.task.count({
-          where: {
-            users: { some: { userId: { in: teamMemberIds } } },
-            status: { notIn: ['CANCELLED'] },
-          },
-        }),
-      ]);
-
-      const teamProductivity = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
-
-      const stats: DashboardStats = {
-        teamSize, teamAttendance, teamProjects, pendingApprovals,
-        teamProductivity, overdueTasks, upcomingDeadlines,
-      };
-
-      return { stats, recentActivities: await this.getRecentActivities(caller, db) };
-    } catch (error) {
-      throw new Error('Failed to fetch manager dashboard data');
-    }
-  }
-
-  async getEmployeeDashboard(caller: PermissionUser, db: PrismaClient): Promise<DashboardData> {
-    try {
-      const employeeId = caller.userId;
-      const startOfWeek = new Date();
-      startOfWeek.setDate(startOfWeek.getDate() - startOfWeek.getDay()); startOfWeek.setHours(0, 0, 0, 0);
-      const endOfWeek = new Date(startOfWeek); endOfWeek.setDate(endOfWeek.getDate() + 7);
-
-      const weeklyAttendance = await db.attendance.findMany({
-        where: { userId: employeeId, checkIn: { gte: startOfWeek, lt: endOfWeek } },
-        select: { checkIn: true, checkOut: true },
-      });
-
-      let hoursThisWeek = 0;
-      for (const a of weeklyAttendance) {
-        if (a.checkIn && a.checkOut) {
-          hoursThisWeek += (a.checkOut.getTime() - a.checkIn.getTime()) / 3600000;
-        }
-      }
-
-      const startOfMonth = new Date(); startOfMonth.setDate(1); startOfMonth.setHours(0, 0, 0, 0);
-      const monthlyAttendance = await db.attendance.count({ where: { userId: employeeId, checkIn: { gte: startOfMonth } } });
-      const workingDaysThisMonth = Math.floor((new Date().getDate() / 7) * 5);
-      const attendanceRate = workingDaysThisMonth > 0 ? Math.round((monthlyAttendance / workingDaysThisMonth) * 100) : 0;
-
-      const activeProjects = await db.project.count({ where: { users: { some: { userId: employeeId } }, status: 'ACTIVE' } });
-
-      // Real task counts
-      const pendingTasks = await db.task.count({
-        where: { users: { some: { userId: employeeId } }, status: { in: ['TODO', 'IN_PROGRESS'] } },
-      });
-      const completedTasks = await db.task.count({
-        where: { users: { some: { userId: employeeId } }, status: 'COMPLETED' },
-      });
-
-      // Upcoming task deadlines (tasks due within next 7 days)
-      const upcomingDeadlines = await db.task.count({
+    const [
+      activeEmployeeCount,
+      todayAttendance,
+      onLeaveToday,
+      pendingLeave,
+      pendingExpense,
+      pendingOvertime,
+      latestPayrollRun,
+      employeesForTrend,
+      departmentsWithCounts,
+      birthdayEmployees,
+      latestAnnouncement,
+      recentAudit,
+      recentPulse,
+      activeProjects,
+      pendingReviews,
+      activeCycle,
+      onboardingActive,
+      offboardingActive,
+      compensationRows,
+    ] = await Promise.all([
+      db.employee.count({ where: { workspaceId, status: 'ACTIVE', deletedAt: null, ...empWhere } }),
+      db.attendance.groupBy({
+        by: ['status'],
+        where: { workspaceId, date: todayDate, deletedAt: null, ...ownedByScope },
+        _count: { _all: true },
+      }),
+      db.leaveRequest.count({
         where: {
-          users: { some: { userId: employeeId } },
-          status: { notIn: ['COMPLETED', 'CANCELLED'] },
-          dueDate: { gte: new Date(), lte: endOfWeek },
+          workspaceId,
+          status: 'APPROVED',
+          startDate: { lte: todayDate },
+          endDate: { gte: todayDate },
+          deletedAt: null,
+          ...ownedByScope,
         },
-      });
+      }),
+      db.leaveRequest.count({
+        where: { workspaceId, status: { in: [...PENDING_LEAVE_STATUSES] }, deletedAt: null, ...ownedByScope },
+      }),
+      db.expense.count({ where: { workspaceId, status: 'PENDING', deletedAt: null, ...ownedByScope } }),
+      db.overtime.count({ where: { workspaceId, status: 'PENDING', deletedAt: null, ...ownedByScope } }),
+      // Payroll runs are an org-level artifact with no per-employee slice — a
+      // scoped viewer gets nothing rather than a filtered-but-still-org number.
+      orgWide
+        ? db.payrollRun.findFirst({
+            where: { workspaceId, deletedAt: null },
+            orderBy: { runDate: 'desc' },
+            select: { status: true, period: true, runDate: true },
+          })
+        : Promise.resolve(null),
+      db.employee.findMany({
+        where: { workspaceId, deletedAt: null, ...empWhere },
+        select: {
+          startDate: true,
+          endDate: true,
+          status: true,
+          department: { select: { name: true } },
+        },
+      }),
+      // Org-wide viewers get every department (including empty ones); scoped
+      // viewers get the distribution derived from the employees they can see.
+      orgWide
+        ? db.department.findMany({
+            where: { workspaceId, deletedAt: null },
+            select: {
+              name: true,
+              _count: { select: { employees: { where: { status: 'ACTIVE', deletedAt: null } } } },
+            },
+          })
+        : Promise.resolve(null),
+      db.employee.findMany({
+        where: { workspaceId, status: 'ACTIVE', deletedAt: null },
+        select: {
+          firstName: true,
+          lastName: true,
+          dateOfBirth: true,
+          avatarUrl: true,
+        },
+      }),
+      db.announcement.findFirst({
+        where: { workspaceId, status: 'PUBLISHED', deletedAt: null },
+        orderBy: [{ pinToTop: 'desc' }, { publishDate: 'desc' }],
+        select: { title: true, body: true, category: true, publishDate: true },
+      }),
+      opts.includeActivity
+        ? db.auditLog.findMany({
+            where: { OR: [{ workspaceId }, { workspaceId: null }] },
+            orderBy: { timestamp: 'desc' },
+            take: 8,
+            select: { actorName: true, action: true, resource: true, summary: true, timestamp: true },
+          })
+        : Promise.resolve(null),
+      // Pulse responses are anonymous and org-wide; only an org-wide viewer may
+      // blend them into the health score.
+      orgWide
+        ? db.teamPulseResponse.findMany({
+            where: {
+              survey: { workspaceId },
+              createdAt: { gte: new Date(now.getTime() - 30 * 86_400_000) },
+            },
+            select: { score: true },
+            take: 500,
+          })
+        : Promise.resolve([]),
+      db.project.count({
+        where: { workspaceId, deletedAt: null, status: { not: 'DONE' }, ...projectScopeWhere(viewer, empWhere) },
+      }),
+      db.performanceReview.count({
+        where: {
+          workspaceId,
+          deletedAt: null,
+          status: { in: ['NOT_STARTED', 'IN_PROGRESS'] },
+          cycle: { status: 'ACTIVE' },
+          ...ownedByScope,
+        },
+      }),
+      db.performanceCycle.findFirst({
+        where: { workspaceId, status: 'ACTIVE', deletedAt: null },
+        orderBy: { startDate: 'desc' },
+        select: { name: true },
+      }),
+      db.onboardingProcess.count({
+        where: { workspaceId, deletedAt: null, status: { in: ['PENDING', 'IN_PROGRESS'] }, ...ownedByScope },
+      }),
+      db.offboardingProcess.count({
+        where: { workspaceId, deletedAt: null, status: 'IN_PROGRESS', ...ownedByScope },
+      }),
+      // Compensation cost is a team/all-scope aggregate — an own-scope viewer's
+      // pay is surfaced through `me.payslip` instead, not this rollup.
+      viewer.scope === 'own'
+        ? Promise.resolve(null)
+        : db.employeeCompensation.findMany({
+            where: { workspaceId, effectiveTo: null, ...ownedByScope },
+            select: { baseSalary: true },
+          }),
+    ]);
 
-      // Real leave balance — sum remaining days across all leave types for current year
-      const currentYear = new Date().getFullYear();
-      const leaveBalances = await db.employeeLeaveBalance.aggregate({
-        where: { userId: employeeId, year: currentYear },
-        _sum: { remainingDays: true },
-      });
-      const leaveBalance = Number(leaveBalances._sum.remainingDays ?? 0)
+    // ── Attendance today ──────────────────────────────────────────────
+    const byStatus = new Map(todayAttendance.map((g) => [g.status, g._count._all]));
+    const present = byStatus.get('PRESENT') ?? 0;
+    const late = byStatus.get('LATE') ?? 0;
+    const scheduled = Math.max(activeEmployeeCount - onLeaveToday, 0);
+    const absent = Math.max(scheduled - present - late, 0);
+    const percent = scheduled > 0 ? Math.round(((present + late) / scheduled) * 1000) / 10 : 0;
 
-      const stats: DashboardStats = {
-        hoursThisWeek: Math.round(hoursThisWeek * 10) / 10,
-        attendanceRate,
-        activeProjects,
-        leaveBalance,
-        pendingTasks,
-        completedTasks,
-        upcomingDeadlines,
-      };
+    const attendanceToday: AttendanceToday = {
+      scheduled,
+      present,
+      late,
+      onLeave: onLeaveToday,
+      absent,
+      percent,
+    };
 
-      return { stats, recentActivities: await this.getRecentActivities(caller, db) };
-    } catch (error) {
-      throw new Error('Failed to fetch employee dashboard data');
+    // ── Headcount trend (active employees at each month end) ─────────
+    const months: Array<{ month: string; total: number }> = [];
+    for (let i = 5; i >= 0; i--) {
+      const ref = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const monthEnd = endOfMonth(ref.getFullYear(), ref.getMonth());
+      const total = employeesForTrend.filter(
+        (e) => e.startDate <= monthEnd && (!e.endDate || e.endDate > monthEnd),
+      ).length;
+      months.push({ month: MONTH_SHORT[ref.getMonth()] ?? '', total });
     }
+    const hires = employeesForTrend.filter((e) => e.startDate >= sixMonthsAgo).length;
+    const attrition = employeesForTrend.filter((e) => e.endDate && e.endDate >= sixMonthsAgo).length;
+
+    // ── Department distribution ───────────────────────────────────────
+    let departments: Array<{ name: string; value: number }>;
+    if (departmentsWithCounts) {
+      departments = departmentsWithCounts.map((d) => ({ name: d.name, value: d._count.employees }));
+    } else {
+      const counts = new Map<string, number>();
+      for (const e of employeesForTrend) {
+        if (e.status !== 'ACTIVE' || !e.department) continue;
+        counts.set(e.department.name, (counts.get(e.department.name) ?? 0) + 1);
+      }
+      departments = Array.from(counts, ([name, value]) => ({ name, value }));
+    }
+    departments.sort((a, b) => b.value - a.value);
+
+    // ── Org health: attendance rate blended with team-pulse engagement ─
+    const engagementAvg =
+      recentPulse.length > 0
+        ? (recentPulse.reduce((s, r) => s + r.score, 0) / recentPulse.length) * 10
+        : null;
+    const orgScore =
+      engagementAvg !== null
+        ? Math.round(0.6 * percent + 0.4 * engagementAvg)
+        : Math.round(percent);
+    // No historical health snapshots yet — derive a gentle ramp anchored at
+    // the current score so the sparkline stays meaningful.
+    const orgTrend = months.map((_, i) => Math.max(0, orgScore - (5 - i)));
+
+    // ── Birthdays in the next 30 days ─────────────────────────────────
+    // Deliberately NOT scope-filtered: birthdays are company-social info that
+    // every role's dashboard is meant to show, and the payload carries no
+    // sensitive field (name + day + avatar only).
+    const horizon = new Date(todayStart.getTime() + 30 * 86_400_000);
+    const birthdays = birthdayEmployees
+      .flatMap((e) => {
+        const dob = e.dateOfBirth;
+        if (!dob || Number.isNaN(dob.getTime())) return [];
+        const next = nextBirthday(dob.getMonth(), dob.getDate(), now);
+        if (next > horizon) return [];
+        return [{
+          name: `${e.firstName} ${e.lastName}`,
+          date: next.toISOString(),
+          avatarUrl: e.avatarUrl,
+          sortKey: next.getTime(),
+        }];
+      })
+      .sort((a, b) => a.sortKey - b.sortKey)
+      .slice(0, 5)
+      .map(({ sortKey: _sortKey, ...rest }) => rest);
+
+    const me = await this.getMySummary(viewer.employeeId, workspaceId, now, todayDate, monthStartDate, db);
+
+    return {
+      orgHealth: { score: orgScore, trend: orgTrend },
+      attendanceToday,
+      payroll: latestPayrollRun
+        ? {
+            // Enum values are UPPER_CASE in the DB; the UI renders lowercase labels.
+            status: latestPayrollRun.status.toLowerCase(),
+            period: latestPayrollRun.period,
+            runDate: latestPayrollRun.runDate.toISOString(),
+          }
+        : null,
+      approvals: {
+        total: pendingLeave + pendingExpense + pendingOvertime,
+        leave: pendingLeave,
+        expense: pendingExpense,
+        overtime: pendingOvertime,
+      },
+      headcountTrend: { months, total: activeEmployeeCount, hires, attrition },
+      departments,
+      recentActivity: recentAudit
+        ? recentAudit.map((a) => ({
+            actorName: a.actorName,
+            action: a.action,
+            resource: a.resource,
+            summary: a.summary,
+            timestamp: a.timestamp.toISOString(),
+          }))
+        : null,
+      birthdays,
+      announcement: latestAnnouncement
+        ? {
+            title: latestAnnouncement.title,
+            body: latestAnnouncement.body,
+            category: latestAnnouncement.category,
+            publishDate: latestAnnouncement.publishDate.toISOString(),
+          }
+        : null,
+      projects: { active: activeProjects },
+      performance: { pendingReviews, activeCycle: activeCycle?.name ?? null },
+      onboarding: { onboarding: onboardingActive, offboarding: offboardingActive },
+      // baseSalary is stored in cents — convert to major currency units, same
+      // convention as payrollService.
+      compensation: compensationRows
+        ? {
+            headcount: compensationRows.length,
+            totalMonthly: compensationRows.reduce((s, c) => s + c.baseSalary, 0) / 100,
+          }
+        : null,
+      me,
+    };
   }
 
-  private async getRecentActivities(caller: PermissionUser, db: PrismaClient): Promise<DashboardActivity[]> {
-    try {
-      const activities: DashboardActivity[] = [];
+  /* ── Self-service block — the viewer's own records, never anyone else's ── */
 
-      const leaveWhere: any = {};
-      if (!hasPermission(caller, 'leave:view_all')) {
-        if (hasPermission(caller, 'leave:view_team')) {
-          leaveWhere.user = { managerId: caller.userId };
-        } else {
-          leaveWhere.userId = caller.userId;
-        }
-      }
+  private async getMySummary(
+    employeeId: string | null,
+    workspaceId: string,
+    now: Date,
+    todayDate: Date,
+    monthStartDate: Date,
+    db: PrismaClient,
+  ): Promise<MySummary | null> {
+    if (!employeeId) return null;
 
-      const recentLeaves = await db.leaveRequest.findMany({
-        where: leaveWhere, take: 3, orderBy: { createdAt: 'desc' },
-        include: { user: { select: { firstName: true, lastName: true } } },
-      });
-      for (const leave of recentLeaves) {
-        activities.push({
-          id: leave.id,
-          action: `Leave request ${leave.status.toLowerCase()}`,
-          user: `${leave.user.firstName} ${leave.user.lastName}`,
-          time: this.getTimeAgo(leave.createdAt),
-          type: leave.status === 'APPROVED' ? 'success' : leave.status === 'REJECTED' ? 'error' : 'info',
-        });
-      }
+    const [
+      todayRow,
+      monthRows,
+      balances,
+      myLeave,
+      myExpense,
+      myOvertime,
+      myTasks,
+      myReview,
+      myOnboarding,
+      myPayslip,
+    ] = await Promise.all([
+      db.attendance.findFirst({
+        where: { workspaceId, employeeId, date: todayDate, deletedAt: null },
+        select: { checkIn: true, checkOut: true, status: true, totalHours: true },
+      }),
+      db.attendance.findMany({
+        where: {
+          workspaceId,
+          employeeId,
+          date: { gte: monthStartDate, lte: todayDate },
+          deletedAt: null,
+        },
+        select: { status: true, totalHours: true },
+      }),
+      db.leaveBalance.findMany({
+        where: { workspaceId, employeeId, year: now.getFullYear() },
+        select: {
+          allocated: true,
+          used: true,
+          remaining: true,
+          leaveType: { select: { name: true, color: true, isActive: true } },
+        },
+      }),
+      db.leaveRequest.count({
+        where: { workspaceId, employeeId, status: { in: [...PENDING_LEAVE_STATUSES] }, deletedAt: null },
+      }),
+      db.expense.count({ where: { workspaceId, employeeId, status: 'PENDING', deletedAt: null } }),
+      db.overtime.count({ where: { workspaceId, employeeId, status: 'PENDING', deletedAt: null } }),
+      db.task.findMany({
+        where: { workspaceId, deletedAt: null, isComplete: false, assigneeIds: { has: employeeId } },
+        select: { dueDate: true },
+      }),
+      db.performanceReview.findFirst({
+        where: { workspaceId, employeeId, deletedAt: null, cycle: { status: 'ACTIVE' } },
+        orderBy: { dueDate: 'asc' },
+        select: { status: true, score: true, dueDate: true, cycle: { select: { name: true } } },
+      }),
+      db.onboardingProcess.findFirst({
+        where: { workspaceId, userId: employeeId, deletedAt: null, status: { in: ['PENDING', 'IN_PROGRESS'] } },
+        select: { tasks: { where: { deletedAt: null }, select: { completedAt: true } } },
+      }),
+      db.payrollItem.findFirst({
+        where: { employeeId, payrollRun: { workspaceId, deletedAt: null } },
+        orderBy: { payrollRun: { runDate: 'desc' } },
+        select: { netPay: true, payrollRun: { select: { period: true, status: true } } },
+      }),
+    ]);
 
-      const attendanceWhere: any = {};
-      if (!hasPermission(caller, 'attendance:view_all')) {
-        if (hasPermission(caller, 'attendance:view_team')) {
-          attendanceWhere.user = { managerId: caller.userId };
-        } else {
-          attendanceWhere.userId = caller.userId;
-        }
-      }
+    const month = {
+      label: `${MONTH_SHORT[now.getMonth()] ?? ''} ${now.getFullYear()}`,
+      present: monthRows.filter((r) => r.status === 'PRESENT' || r.status === 'HALF_DAY').length,
+      late: monthRows.filter((r) => r.status === 'LATE').length,
+      absent: monthRows.filter((r) => r.status === 'ABSENT').length,
+      onLeave: monthRows.filter((r) => r.status === 'ON_LEAVE').length,
+      hours: Math.round(monthRows.reduce((s, r) => s + decimal(r.totalHours), 0) * 10) / 10,
+    };
 
-      const recentAttendance = await db.attendance.findMany({
-        where: attendanceWhere, take: 2, orderBy: { checkIn: 'desc' },
-        include: { user: { select: { firstName: true, lastName: true } } },
-      });
-      for (const a of recentAttendance) {
-        activities.push({
-          id: a.id, action: 'Checked in',
-          user: `${a.user.firstName} ${a.user.lastName}`,
-          time: this.getTimeAgo(a.checkIn!), type: 'success',
-        });
-      }
-
-      return activities.slice(0, 5);
-    } catch {
-      return [];
-    }
+    return {
+      today: todayRow
+        ? {
+            checkIn: todayRow.checkIn?.toISOString() ?? null,
+            checkOut: todayRow.checkOut?.toISOString() ?? null,
+            status: todayRow.status,
+            totalHours: decimal(todayRow.totalHours),
+          }
+        : null,
+      month,
+      leaveBalances: balances
+        .filter((b) => b.leaveType.isActive)
+        .map((b) => ({
+          type: b.leaveType.name,
+          color: b.leaveType.color,
+          allocated: decimal(b.allocated),
+          used: decimal(b.used),
+          remaining: decimal(b.remaining),
+        }))
+        .sort((a, b) => b.allocated - a.allocated)
+        .slice(0, 4),
+      requests: {
+        leave: myLeave,
+        expense: myExpense,
+        overtime: myOvertime,
+        total: myLeave + myExpense + myOvertime,
+      },
+      tasks: {
+        open: myTasks.length,
+        overdue: myTasks.filter((t) => t.dueDate && t.dueDate < now).length,
+      },
+      performanceReview: myReview
+        ? {
+            status: myReview.status,
+            score: myReview.score == null ? null : decimal(myReview.score),
+            dueDate: myReview.dueDate.toISOString(),
+            cycleName: myReview.cycle.name,
+          }
+        : null,
+      onboarding: myOnboarding
+        ? {
+            progress:
+              myOnboarding.tasks.length > 0
+                ? Math.round((myOnboarding.tasks.filter((t) => t.completedAt).length / myOnboarding.tasks.length) * 100)
+                : 0,
+            tasksDone: myOnboarding.tasks.filter((t) => t.completedAt).length,
+            tasksTotal: myOnboarding.tasks.length,
+          }
+        : null,
+      payslip: myPayslip
+        ? {
+            netPay: myPayslip.netPay / 100,
+            period: myPayslip.payrollRun.period,
+            status: myPayslip.payrollRun.status.toLowerCase(),
+          }
+        : null,
+    };
   }
 
-  private getTimeAgo(date: Date): string {
-    const diffInMinutes = Math.floor((Date.now() - date.getTime()) / 60000);
-    if (diffInMinutes < 60) return `${diffInMinutes} minutes ago`;
-    if (diffInMinutes < 1440) { const h = Math.floor(diffInMinutes / 60); return `${h} hour${h > 1 ? 's' : ''} ago`; }
-    const d = Math.floor(diffInMinutes / 1440); return `${d} day${d > 1 ? 's' : ''} ago`;
+  /* ── Panel configuration (DashboardPanelConfig) ───────────────────── */
+
+  async getPanelConfig(roleId: string, db: PrismaClient): Promise<string[]> {
+    const rows = await db.dashboardPanelConfig.findMany({
+      where: { roleId, isEnabled: true, deletedAt: null },
+      orderBy: { displayOrder: 'asc' },
+      select: { panelId: true },
+    });
+    return rows.map((r) => r.panelId);
+  }
+
+  async savePanelConfig(
+    roleId: string,
+    panels: Array<{ id: string; title?: string; category?: string }>,
+    db: PrismaClient,
+  ): Promise<string[]> {
+    const role = await db.role.findUnique({ where: { id: roleId }, select: { id: true } });
+    if (!role) throw new Error('Role not found');
+
+    await db.$transaction([
+      db.dashboardPanelConfig.deleteMany({ where: { roleId } }),
+      db.dashboardPanelConfig.createMany({
+        data: panels.map((p, i) => ({
+          roleId,
+          panelId: p.id,
+          panelTitle: p.title ?? p.id,
+          panelCategory: p.category ?? 'general',
+          displayOrder: i,
+          isEnabled: true,
+        })),
+      }),
+    ]);
+    return panels.map((p) => p.id);
   }
 }
+
+export const dashboardService = new DashboardService();

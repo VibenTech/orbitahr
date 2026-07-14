@@ -6,7 +6,6 @@ import {
   renderAssetAssignedEmail,
   renderInterviewScheduledEmail,
   renderInviteEmail,
-  renderProjectGuestInviteEmail,
   renderLeaveApprovedEmail,
   renderLeaveRejectedEmail,
   renderOfferLetterEmail,
@@ -71,11 +70,6 @@ class EmailService {
 
   async sendInvite(to: string, firstName: string, inviteUrl: string, expiryDays: number): Promise<void> {
     const { subject, html } = renderInviteEmail(firstName, inviteUrl, expiryDays);
-    await this.send(to, subject, html);
-  }
-
-  async sendProjectGuestInvite(to: string, projectName: string, inviteUrl: string, expiryDays: number): Promise<void> {
-    const { subject, html } = renderProjectGuestInviteEmail(projectName, inviteUrl, expiryDays);
     await this.send(to, subject, html);
   }
 

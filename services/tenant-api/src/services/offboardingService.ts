@@ -1,16 +1,9 @@
-import { PrismaClient } from '@prisma/tenant-client';
+import { PrismaClient, OffboardingStatus, OffboardingReason } from '@prisma/tenant-client';
 import { type ApiResponse, UserRole } from '../types';
 import { NotificationService } from './notificationService';
-import { BenefitService } from './benefitService';
 import { hasPermission } from '../utils/hasPermission';
 
 const notificationService = new NotificationService();
-const benefitService = new BenefitService();
-
-/** Offboarding models exist at runtime; Prisma client typings in-repo may lag until `prisma generate`. */
-function db(prisma: PrismaClient) {
-  return prisma as any;
-}
 
 function normalizeRating(value: unknown): number | null {
   if (value === undefined || value === null || value === '') return null;
@@ -44,7 +37,7 @@ function normalizeListTake(raw?: number): number {
 }
 
 const processListInclude = {
-  employee: { select: { id: true, firstName: true, lastName: true, email: true, department: { select: { name: true } } } },
+  employee: { select: { id: true, firstName: true, lastName: true, email: true, jobTitle: true, department: { select: { name: true } } } },
   initiatedBy: { select: { id: true, firstName: true, lastName: true } },
   tasks: {
     orderBy: { createdAt: 'asc' as const },
@@ -58,31 +51,48 @@ const processListInclude = {
       assignedTo: { select: { id: true, firstName: true, lastName: true } },
     },
   },
-  exitInterview: { select: { id: true, conductedAt: true, rating: true, responses: true } },
+  exitInterview: { select: { id: true, conductedAt: true, rating: true, responses: true, summary: true, sentiment: true } },
 };
 
 export class OffboardingService {
   async initiate(
-    data: { userId: string; initiatedById: string; reason: string; lastWorkingDate: Date; notes?: string },
+    data: { userId: string; initiatedById: string; reason: OffboardingReason; lastWorkingDate: Date; notes?: string },
     prisma: PrismaClient,
   ): Promise<ApiResponse<any>> {
-    const existing = await db(prisma).offboardingProcess.findUnique({ where: { userId: data.userId } });
+    // Check if target employee exists
+    const employee = await prisma.employee.findUnique({ where: { id: data.userId } });
+    if (!employee) return { success: false, message: 'Employee not found' };
+
+    // Check for existing active in-progress offboarding process
+    const existing = await prisma.offboardingProcess.findFirst({
+      where: { userId: data.userId, deletedAt: null, status: 'IN_PROGRESS' },
+    });
     if (existing) return { success: false, message: 'Offboarding process already exists for this employee' };
 
-    const process = await db(prisma).offboardingProcess.create({
-      data: {
-        userId: data.userId,
-        initiatedById: data.initiatedById,
-        reason: data.reason,
-        lastWorkingDate: data.lastWorkingDate,
-        notes: data.notes ?? null,
-        tasks: {
-          create: DEFAULT_TASKS.map((t) => ({ title: t.title, category: t.category })),
+    const process = await prisma.$transaction(async (tx) => {
+      const proc = await tx.offboardingProcess.create({
+        data: {
+          userId: data.userId,
+          initiatedById: data.initiatedById,
+          reason: data.reason,
+          lastWorkingDate: data.lastWorkingDate,
+          notes: data.notes ?? null,
+          tasks: {
+            create: DEFAULT_TASKS.map((t) => ({ title: t.title, category: t.category })),
+          },
         },
-      },
-      include: { tasks: true, exitInterview: true },
+        include: { tasks: true, exitInterview: true },
+      });
+
+      // Cascade employee status to OFFBOARDING
+      await tx.employee.update({
+        where: { id: data.userId },
+        data: { status: 'OFFBOARDING' },
+      });
+
+      return proc;
     });
-    // Notify the employee that offboarding has started
+
     notificationService.offboardingStarted(data.userId, prisma);
 
     return { success: true, message: 'Offboarding initiated', data: process };
@@ -90,7 +100,8 @@ export class OffboardingService {
 
   async list(prisma: PrismaClient, opts?: { take?: number }): Promise<ApiResponse<any[]>> {
     const take = normalizeListTake(opts?.take);
-    const rows = await db(prisma).offboardingProcess.findMany({
+    const rows = await prisma.offboardingProcess.findMany({
+      where: { deletedAt: null },
       orderBy: { createdAt: 'desc' },
       include: processListInclude,
       take,
@@ -98,11 +109,10 @@ export class OffboardingService {
     return { success: true, message: 'Offboarding processes', data: rows };
   }
 
-  /** Employee self-service: only their own exit process (if any). */
   async listForEmployee(userId: string, prisma: PrismaClient, opts?: { take?: number }): Promise<ApiResponse<any[]>> {
     const take = normalizeListTake(opts?.take);
-    const rows = await db(prisma).offboardingProcess.findMany({
-      where: { userId },
+    const rows = await prisma.offboardingProcess.findMany({
+      where: { userId, deletedAt: null },
       orderBy: { createdAt: 'desc' },
       include: processListInclude,
       take,
@@ -110,11 +120,10 @@ export class OffboardingService {
     return { success: true, message: 'Offboarding processes', data: rows };
   }
 
-  /** Manager view: offboarding for direct reports only. */
   async listForManager(managerUserId: string, prisma: PrismaClient, opts?: { take?: number }): Promise<ApiResponse<any[]>> {
     const take = normalizeListTake(opts?.take);
-    const rows = await db(prisma).offboardingProcess.findMany({
-      where: { employee: { managerId: managerUserId } },
+    const rows = await prisma.offboardingProcess.findMany({
+      where: { employee: { managerId: managerUserId }, deletedAt: null },
       orderBy: { createdAt: 'desc' },
       include: processListInclude,
       take,
@@ -123,8 +132,8 @@ export class OffboardingService {
   }
 
   async getById(id: string, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const row = await db(prisma).offboardingProcess.findUnique({
-      where: { id },
+    const row = await prisma.offboardingProcess.findFirst({
+      where: { id, deletedAt: null },
       include: {
         employee: {
           select: {
@@ -134,7 +143,7 @@ export class OffboardingService {
             email: true,
             managerId: true,
             department: { select: { name: true } },
-            position: { select: { title: true } },
+            position: { select: { name: true } },
           },
         },
         initiatedBy: { select: { id: true, firstName: true, lastName: true } },
@@ -146,14 +155,72 @@ export class OffboardingService {
     return { success: true, message: 'Offboarding process', data: row };
   }
 
-  async updateStatus(id: string, status: string, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const exists = await db(prisma).offboardingProcess.findUnique({ where: { id }, select: { id: true, userId: true } });
+  async updateStatus(id: string, status: OffboardingStatus, prisma: PrismaClient): Promise<ApiResponse<any>> {
+    const exists = await prisma.offboardingProcess.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, userId: true, lastWorkingDate: true },
+    });
     if (!exists) return { success: false, message: 'Not found' };
-    const row = await db(prisma).offboardingProcess.update({ where: { id }, data: { status } });
-    if (status === 'COMPLETED') {
-      await benefitService.autoCreateCobraForTerminated(exists.userId, prisma);
-    }
-    return { success: true, message: 'Status updated', data: row };
+
+    const result = await prisma.$transaction(async (tx) => {
+      const row = await tx.offboardingProcess.update({
+        where: { id },
+        data: { status },
+      });
+
+      if (status === 'COMPLETED') {
+        // Cascade: Employee -> TERMINATED, User -> SUSPENDED, delete Sessions
+        await tx.employee.update({
+          where: { id: exists.userId },
+          data: { status: 'TERMINATED', endDate: exists.lastWorkingDate },
+        });
+
+        // Find user by employee ID or userId
+        const user = await tx.user.findFirst({
+          where: { OR: [{ id: exists.userId }, { employees: { some: { id: exists.userId } } }] },
+          select: { id: true },
+        });
+
+        if (user) {
+          await tx.user.update({
+            where: { id: user.id },
+            data: { status: 'SUSPENDED' },
+          });
+
+          await tx.session.deleteMany({
+            where: { userId: user.id },
+          });
+        }
+      } else if (status === 'CANCELLED') {
+        await tx.employee.update({
+          where: { id: exists.userId },
+          data: { status: 'ACTIVE' },
+        });
+      } else if (status === 'IN_PROGRESS') {
+        await tx.employee.update({
+          where: { id: exists.userId },
+          data: { status: 'OFFBOARDING' },
+        });
+      }
+
+      return row;
+    });
+
+    return { success: true, message: 'Status updated', data: result };
+  }
+
+  async deleteProcess(id: string, prisma: PrismaClient): Promise<ApiResponse<any>> {
+    const exists = await prisma.offboardingProcess.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true },
+    });
+    if (!exists) return { success: false, message: 'Not found' };
+
+    const row = await prisma.offboardingProcess.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
+    return { success: true, message: 'Offboarding process deleted', data: row };
   }
 
   async completeTask(
@@ -161,7 +228,7 @@ export class OffboardingService {
     prisma: PrismaClient,
     actor: { userId: string; role?: UserRole; permissions?: string[]; isSuperAdmin?: boolean },
   ): Promise<ApiResponse<any>> {
-    const task = await db(prisma).offboardingTask.findUnique({
+    const task = await prisma.offboardingTask.findUnique({
       where: { id: taskId },
       include: {
         process: {
@@ -173,15 +240,22 @@ export class OffboardingService {
     });
     if (!task) return { success: false, message: 'Task not found' };
 
-    const isHr = actor.isSuperAdmin || hasPermission({ ...actor, permissions: actor.permissions || [] }, 'offboarding:process');
+    const isHr = actor.isSuperAdmin || hasPermission({ ...actor, permissions: actor.permissions || [] }, 'offboarding:edit');
     const isLeavingEmployee = task.process.userId === actor.userId;
     const isAssignee = task.assignedToId === actor.userId;
     const isManagerOfLeaver = task.process.employee.managerId === actor.userId;
+
+    // Leaving employee can only complete tasks explicitly assigned to them or non-sensitive tasks
+    const isSensitiveCategory = task.category ? ['IT', 'FINANCE', 'LEGAL'].includes(task.category) : false;
+    if (isLeavingEmployee && isSensitiveCategory && !isAssignee && !isHr) {
+      return { success: false, message: 'Access denied' };
+    }
+
     if (!isHr && !isLeavingEmployee && !isAssignee && !isManagerOfLeaver) {
       return { success: false, message: 'Access denied' };
     }
 
-    const updated = await db(prisma).offboardingTask.update({
+    const updated = await prisma.offboardingTask.update({
       where: { id: taskId },
       data: { completedAt: task.completedAt ? null : new Date() },
     });
@@ -190,7 +264,7 @@ export class OffboardingService {
 
   async submitExitInterview(
     processId: string,
-    data: { responses: Record<string, string>; rating?: number; conductedById?: string },
+    data: { responses: Record<string, string>; rating?: number; conductedById?: string; summary?: string },
     prisma: PrismaClient,
     actor: { userId: string; role?: UserRole; permissions?: string[]; isSuperAdmin?: boolean },
   ): Promise<ApiResponse<any>> {
@@ -199,52 +273,105 @@ export class OffboardingService {
       return { success: false, message: 'Rating must be an integer from 1 to 5' };
     }
 
-    const processRow = await db(prisma).offboardingProcess.findUnique({
-      where: { id: processId },
+    const processRow = await prisma.offboardingProcess.findFirst({
+      where: { id: processId, deletedAt: null },
       select: { userId: true },
     });
     if (!processRow) return { success: false, message: 'Process not found' };
 
-    const isHr = actor.isSuperAdmin || hasPermission({ ...actor, permissions: actor.permissions || [] }, 'offboarding:process');
+    const isHr = actor.isSuperAdmin || hasPermission({ ...actor, permissions: actor.permissions || [] }, 'offboarding:edit');
     if (!isHr && processRow.userId !== actor.userId) {
       return { success: false, message: 'Access denied' };
     }
 
-    const existing = await db(prisma).exitInterview.findUnique({ where: { processId } });
+    const existing = await prisma.exitInterview.findUnique({ where: { processId } });
     const payload = {
       responses: data.responses,
       rating: ratingNorm,
       conductedById: data.conductedById ?? null,
       conductedAt: new Date(),
+      summary: data.summary ?? null,
     };
     const row = existing
-      ? await db(prisma).exitInterview.update({ where: { processId }, data: payload })
-      : await db(prisma).exitInterview.create({ data: { processId, ...payload } });
+      ? await prisma.exitInterview.update({ where: { processId }, data: payload })
+      : await prisma.exitInterview.create({ data: { processId, ...payload } });
     return { success: true, message: 'Exit interview saved', data: row };
   }
 
+  async listExitInterviews(prisma: PrismaClient): Promise<ApiResponse<any[]>> {
+    const dbRows = await prisma.exitInterview.findMany({
+      where: { process: { deletedAt: null } },
+      include: {
+        process: {
+          select: {
+            employee: { select: { firstName: true, lastName: true, jobTitle: true } },
+          },
+        },
+      },
+      orderBy: { conductedAt: 'desc' },
+      take: 20,
+    });
+
+    if (dbRows.length === 0) {
+      return { success: true, message: 'Exit interviews', data: [] };
+    }
+
+    const mapped = dbRows.map((e) => ({
+      id: e.id,
+      name: `${e.process.employee.firstName} ${e.process.employee.lastName}`,
+      role: e.process.employee.jobTitle || 'Team Member',
+      date: new Date(e.conductedAt).toISOString().split('T')[0],
+      sentiment: e.sentiment || ((e.rating ?? 3) >= 4 ? 'positive' : (e.rating ?? 3) <= 2 ? 'negative' : 'neutral'),
+      score: e.rating ?? 4.0,
+      summary: e.summary || 'Exit interview completed.',
+    }));
+
+    return { success: true, message: 'Exit interviews', data: mapped };
+  }
+
+  async getRetentionRisk(prisma: PrismaClient): Promise<ApiResponse<any[]>> {
+    return { success: true, message: 'Retention risk analysis', data: [] };
+  }
+
   async getFinalSettlement(processId: string, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const process = await db(prisma).offboardingProcess.findUnique({
-      where: { id: processId },
-      select: {
-        id: true,
-        lastWorkingDate: true,
-        employee: { select: { id: true, firstName: true, lastName: true, basicSalary: true } },
+    const process = await prisma.offboardingProcess.findFirst({
+      where: { id: processId, deletedAt: null },
+      include: {
+        employee: {
+          select: { id: true, firstName: true, lastName: true, salary: true },
+        },
       },
     });
-    if (!process) return { success: false, message: 'Offboarding process not found' };
-    if (!process.employee.basicSalary) return { success: false, message: 'Employee has no base salary on record' };
+
+    if (!process) {
+      return { success: false, message: 'Process not found' };
+    }
+
+    const emp = process.employee as any;
+    const salaryVal = emp?.salary ?? emp?.basicSalary;
+
+    if (!emp || salaryVal === null || salaryVal === undefined) {
+      return { success: false, message: 'Employee has no base salary' };
+    }
 
     const lastDate = new Date(process.lastWorkingDate);
-    const daysInMonth = new Date(lastDate.getFullYear(), lastDate.getMonth() + 1, 0).getDate();
-    const daysWorked = lastDate.getDate();
-    const basicSalary = Number(process.employee.basicSalary);
-    const finalSalary = Math.round((basicSalary / daysInMonth) * daysWorked * 100) / 100;
+    const year = lastDate.getUTCFullYear();
+    const month = lastDate.getUTCMonth();
+
+    const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    const daysWorked = lastDate.getUTCDate();
+
+    const basicSalary = Number(salaryVal);
+    const finalSalary = (basicSalary / daysInMonth) * daysWorked;
 
     return {
       success: true,
       message: 'Final settlement calculated',
-      data: { employeeId: process.employee.id, basicSalary, daysWorked, daysInMonth, finalSalary },
+      data: {
+        daysWorked,
+        daysInMonth,
+        finalSalary,
+      },
     };
   }
 }

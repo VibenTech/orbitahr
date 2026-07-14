@@ -1,177 +1,181 @@
-import { Prisma } from '@prisma/tenant-client';
-import type { PrismaClient } from '@prisma/tenant-client';
-import type { ApiResponse, PaginatedResponse } from '../types';
+import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 
-export interface CreateDepartmentData {
+/* ────────────────────────────────────────────────────────────────────
+   Department service — enterprise (workspace-scoped) schema.
+   Workspace master data: org units employees are assigned to.
+──────────────────────────────────────────────────────────────────── */
+
+const DEPARTMENT_INCLUDE = {
+  head: { select: { id: true, firstName: true, lastName: true } },
+  parent: { select: { id: true, name: true } },
+  _count: { select: { employees: { where: { deletedAt: null } } } },
+} satisfies Prisma.DepartmentInclude;
+
+type DepartmentWithRelations = Prisma.DepartmentGetPayload<{ include: typeof DEPARTMENT_INCLUDE }>;
+
+export interface DepartmentRow {
+  id: string;
+  name: string;
+  description: string | null;
+  headEmployeeId: string | null;
+  head: string | null;
+  parentId: string | null;
+  parent: string | null;
+  employeeCount: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+}
+
+function toDepartmentRow(d: DepartmentWithRelations): DepartmentRow {
+  return {
+    id: d.id,
+    name: d.name,
+    description: d.description,
+    headEmployeeId: d.headEmployeeId,
+    head: d.head ? `${d.head.firstName} ${d.head.lastName}`.trim() : null,
+    parentId: d.parentId,
+    parent: d.parent?.name ?? null,
+    employeeCount: d._count.employees,
+    createdAt: d.createdAt.toISOString(),
+    updatedAt: d.updatedAt.toISOString(),
+    deletedAt: d.deletedAt?.toISOString() ?? null,
+  };
+}
+
+export interface DepartmentListFilters {
+  search?: string;
+}
+
+export interface CreateDepartmentInput {
   name: string;
   description?: string;
-  managerId?: string;
+  headEmployeeId?: string;
+  parentId?: string;
 }
-
-export interface UpdateDepartmentData {
-  name?: string;
-  description?: string;
-  managerId?: string;
-  isActive?: boolean;
-}
-
-export interface DepartmentFilters {
-  search?: string;
-  isActive?: boolean;
-}
-
-function mapDepartment(dept: any) {
-  if (!dept) return dept;
-  const mapped = { ...dept };
-  if (mapped.manager) {
-    mapped.manager = {
-      ...mapped.manager,
-      role: mapped.manager.roleRef?.name || '',
-    };
-  }
-  if (mapped.users) {
-    mapped.users = mapped.users.map((u: any) => ({
-      ...u,
-      role: u.roleRef?.name || '',
-    }));
-  }
-  return mapped;
-}
-
-const DEPT_INCLUDE = {
-  manager: { select: { id: true, firstName: true, lastName: true, email: true, roleRef: { select: { name: true } } } },
-  _count: { select: { users: true } },
-} as const;
 
 export class DepartmentService {
-  async createDepartment(data: CreateDepartmentData, db: PrismaClient): Promise<ApiResponse<unknown>> {
-    const existing = await db.department.findFirst({ where: { name: data.name } });
-    if (existing) return { success: false, message: 'Department with this name already exists' };
-
-    const department = await db.department.create({
-      data: { name: data.name, description: data.description, managerId: data.managerId, isActive: true },
-      include: DEPT_INCLUDE as any,
+  async list(filters: DepartmentListFilters, workspaceId: string, db: PrismaClient): Promise<DepartmentRow[]> {
+    const where: Prisma.DepartmentWhereInput = { workspaceId, deletedAt: null };
+    if (filters.search?.trim()) {
+      const q = filters.search.trim();
+      where.OR = [
+        { name: { contains: q, mode: 'insensitive' } },
+        { description: { contains: q, mode: 'insensitive' } },
+      ];
+    }
+    const departments = await db.department.findMany({
+      where,
+      include: DEPARTMENT_INCLUDE,
+      orderBy: { name: 'asc' },
     });
-    return { success: true, message: 'Department created successfully', data: mapDepartment(department) };
+    return departments.map(toDepartmentRow);
   }
 
-  async getDepartments(
-    page = 1,
-    limit = 10,
-    filters: DepartmentFilters = {},
-    db: PrismaClient,
-  ): Promise<PaginatedResponse<unknown>> {
-    const where: Prisma.DepartmentWhereInput = {
-      ...(filters.search && {
-        OR: [
-          { name: { contains: filters.search, mode: 'insensitive' } },
-          { description: { contains: filters.search, mode: 'insensitive' } },
-        ],
-      }),
-      ...(filters.isActive !== undefined && { isActive: filters.isActive }),
-    };
+  async getById(id: string, workspaceId: string, db: PrismaClient): Promise<DepartmentRow | null> {
+    const d = await db.department.findFirst({
+      where: { id, workspaceId, deletedAt: null },
+      include: DEPARTMENT_INCLUDE,
+    });
+    return d ? toDepartmentRow(d) : null;
+  }
 
-    const skip = (page - 1) * limit;
-    const [data, total] = await Promise.all([
-      db.department.findMany({ where, include: DEPT_INCLUDE as any, orderBy: { name: 'asc' }, skip, take: limit }),
-      db.department.count({ where }),
+  private async resolveHead(workspaceId: string, headEmployeeId: string | undefined, db: PrismaClient): Promise<string | null> {
+    if (!headEmployeeId) return null;
+    const emp = await db.employee.findFirst({ where: { id: headEmployeeId, workspaceId, deletedAt: null }, select: { id: true } });
+    return emp?.id ?? null;
+  }
+
+  private async resolveParent(
+    workspaceId: string,
+    parentId: string | undefined,
+    selfId: string | undefined,
+    db: PrismaClient,
+  ): Promise<string | null> {
+    if (!parentId || parentId === selfId) return null;
+    const parent = await db.department.findFirst({ where: { id: parentId, workspaceId, deletedAt: null }, select: { id: true } });
+    return parent?.id ?? null;
+  }
+
+  async create(input: CreateDepartmentInput, workspaceId: string, db: PrismaClient): Promise<DepartmentRow> {
+    if (!input.name?.trim()) throw new Error('Department name is required');
+
+    const existing = await db.department.findFirst({
+      where: { workspaceId, name: { equals: input.name.trim(), mode: 'insensitive' }, deletedAt: null },
+      select: { id: true },
+    });
+    if (existing) throw new Error('A department with this name already exists');
+
+    const [headEmployeeId, parentId] = await Promise.all([
+      this.resolveHead(workspaceId, input.headEmployeeId, db),
+      this.resolveParent(workspaceId, input.parentId, undefined, db),
     ]);
 
-    return {
-      success: true,
-      message: 'Departments retrieved successfully',
-      data: data.map(mapDepartment),
-      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
-    };
-  }
-
-  async getDepartmentById(departmentId: string, db: PrismaClient): Promise<ApiResponse<unknown>> {
-    const department = await db.department.findUnique({
-      where: { id: departmentId },
-      include: {
-        ...DEPT_INCLUDE,
-        users: { select: { id: true, firstName: true, lastName: true, email: true, roleRef: { select: { name: true } }, isActive: true } },
-      } as any,
+    const department = await db.department.create({
+      data: {
+        workspaceId,
+        name: input.name.trim(),
+        description: input.description,
+        headEmployeeId,
+        parentId,
+      },
+      include: DEPARTMENT_INCLUDE,
     });
-    if (!department) return { success: false, message: 'Department not found' };
-    return { success: true, message: 'Department retrieved successfully', data: mapDepartment(department) };
+    return toDepartmentRow(department);
   }
 
-  async updateDepartment(departmentId: string, data: UpdateDepartmentData, db: PrismaClient): Promise<ApiResponse<unknown>> {
-    const existing = await db.department.findUnique({ where: { id: departmentId } });
-    if (!existing) return { success: false, message: 'Department not found' };
+  async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<DepartmentRow> {
+    const existing = await db.department.findFirst({ where: { id, workspaceId }, select: { id: true } });
+    if (!existing) throw new Error('Department not found');
 
-    if (data.name && data.name !== existing.name) {
-      const nameConflict = await db.department.findFirst({ where: { name: data.name, id: { not: departmentId } } });
-      if (nameConflict) return { success: false, message: 'Department with this name already exists' };
-    }
-
-    const updateData: Prisma.DepartmentUpdateInput = {
-      ...(data.name && { name: data.name }),
-      ...(data.description !== undefined && { description: data.description }),
-      ...(data.managerId !== undefined && { managerId: data.managerId }),
-      ...(data.isActive !== undefined && { isActive: data.isActive }),
-    };
-
-    const updated = await db.department.update({ where: { id: departmentId }, data: updateData, include: DEPT_INCLUDE as any });
-    return { success: true, message: 'Department updated successfully', data: mapDepartment(updated) };
-  }
-
-  async deleteDepartment(departmentId: string, db: PrismaClient): Promise<ApiResponse<null>> {
-    const existing = await db.department.findUnique({
-      where: { id: departmentId },
-      include: { _count: { select: { users: true, projects: true, positions: true } } } as any,
-    });
-    if (!existing) return { success: false, message: 'Department not found' };
-    if ((existing as any)._count?.users > 0) {
-      return { success: false, message: 'Cannot delete department with users. Please reassign users first.' };
-    }
-
-    await db.$transaction(async (tx) => {
-      // Remove projects under this department. Project -> tasks/comments/task_users
-      // are deleted automatically via existing onDelete: Cascade relations.
-      await tx.project.deleteMany({ where: { departmentId } });
-
-      // Deactivate and detach positions that belonged to the deleted department.
-      await tx.position.updateMany({
-        where: { departmentId },
-        data: { isActive: false, departmentId: null } as any,
+    const data: Prisma.DepartmentUpdateInput = {};
+    if (typeof patch.name === 'string' && patch.name.trim()) {
+      const nameConflict = await db.department.findFirst({
+        where: { workspaceId, name: { equals: patch.name.trim(), mode: 'insensitive' }, deletedAt: null, id: { not: id } },
+        select: { id: true },
       });
+      if (nameConflict) throw new Error('A department with this name already exists');
+      data.name = patch.name.trim();
+    }
+    if (patch.description !== undefined) data.description = patch.description as string | null;
+    if (patch.headEmployeeId !== undefined) {
+      const headEmployeeId = await this.resolveHead(workspaceId, patch.headEmployeeId as string | undefined, db);
+      data.head = headEmployeeId ? { connect: { id: headEmployeeId } } : { disconnect: true };
+    }
+    if (patch.parentId !== undefined) {
+      const parentId = await this.resolveParent(workspaceId, patch.parentId as string | undefined, id, db);
+      data.parent = parentId ? { connect: { id: parentId } } : { disconnect: true };
+    }
+    if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null;
+    if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date();
 
-      // Soft delete department itself.
-      await tx.department.update({ where: { id: departmentId }, data: { isActive: false } as any });
-    });
-
-    return { success: true, message: 'Department deleted successfully with related records cleanup' };
+    const department = await db.department.update({ where: { id }, data, include: DEPARTMENT_INCLUDE });
+    return toDepartmentRow(department);
   }
 
-  async getDepartmentManagers(db: PrismaClient): Promise<ApiResponse<unknown[]>> {
-    const managers = await db.user.findMany({
-      where: {
-        roleRef: {
-          name: {
-            in: ['ADMIN', 'MANAGER', 'HR'],
-          },
-        },
-        isActive: true,
-      },
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-        email: true,
-        roleRef: {
-          select: {
-            name: true,
-          },
-        },
-      },
-      orderBy: [{ roleRef: { name: 'asc' } }, { firstName: 'asc' }],
+  async softDelete(id: string, workspaceId: string, db: PrismaClient): Promise<void> {
+    const existing = await db.department.findFirst({
+      where: { id, workspaceId, deletedAt: null },
+      select: { id: true, _count: { select: { employees: { where: { deletedAt: null } } } } },
     });
-    const formatted = managers.map((user: any) => ({
-      ...user,
-      role: user.roleRef?.name || '',
-    }));
-    return { success: true, message: 'Department managers retrieved successfully', data: formatted };
+    if (!existing) throw new Error('Department not found');
+    if (existing._count.employees > 0) {
+      throw new Error('Cannot delete a department with active employees — reassign them first');
+    }
+    await db.department.update({ where: { id }, data: { deletedAt: new Date() } });
+  }
+
+  async bulkAction(ids: string[], action: 'delete' | 'archive' | 'restore', workspaceId: string, db: PrismaClient): Promise<number> {
+    if (action === 'restore') {
+      const res = await db.department.updateMany({ where: { id: { in: ids }, workspaceId }, data: { deletedAt: null } });
+      return res.count;
+    }
+    const res = await db.department.updateMany({
+      where: { id: { in: ids }, workspaceId, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
+    return res.count;
   }
 }
+
+export const departmentService = new DepartmentService();

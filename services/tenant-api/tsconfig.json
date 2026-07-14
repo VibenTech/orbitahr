@@ -25,5 +25,14 @@
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "noPropertyAccessFromIndexSignature": false
-  }
+  },
+  // Schema migration (new_ui): only the live import graph is type-checked.
+  // Legacy controllers/services/routes still target the old tenant schema and
+  // are parked (not mounted in app.ts, not compiled) until they are ported.
+  "include": [
+    "src/server.ts",
+    "src/utils/seed.ts",
+    "src/types/express.d.ts",
+    "src/types/declarations.d.ts"
+  ]
 }

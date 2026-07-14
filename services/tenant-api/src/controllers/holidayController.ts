@@ -1,91 +1,119 @@
 import type { Request, Response } from 'express';
-import { HolidayService } from '../services/holidayService';
+import { holidayService } from '../services/holidayService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
+import { logApiError } from '../lib/logger';
+import { publicServerErrorMessage } from '../utils/publicError';
 
-const holidayService = new HolidayService();
+function firstString(v: unknown): string | undefined {
+  if (typeof v === 'string' && v.trim()) return v;
+  if (Array.isArray(v) && typeof v[0] === 'string') return v[0];
+  return undefined;
+}
 
 export class HolidayController {
-  getHolidays = async (req: Request, res: Response): Promise<void> => {
+  // GET /api/public-holidays
+  async list(req: Request, res: Response): Promise<void> {
     try {
-      const { page = '1', limit = '10', search, year, isRecurring } = req.query;
-      const result = await holidayService.getHolidays(
-        {
-          page: parseInt(page as string),
-          limit: parseInt(limit as string),
-          search: search as string,
-          year: year ? parseInt(year as string) : undefined,
-          isRecurring: isRecurring !== undefined ? isRecurring === 'true' : undefined,
-        },
+      const year = firstString(req.query.year);
+      const rows = await holidayService.list(
+        { year: year ? Number(year) : undefined, search: firstString(req.query.search) },
+        req.user!.workspaceId!,
         getDb(req),
       );
-      res.json({ success: true, message: 'Holidays retrieved successfully', data: result.holidays, pagination: result.pagination });
+      res.json({ success: true, data: rows });
     } catch (error) {
-      res.status(500).json(errorResponse('Failed to retrieve holidays'));
+      logApiError(req, 'holidays.list', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load holidays')));
     }
-  };
+  }
 
-  getHolidayById = async (req: Request, res: Response): Promise<void> => {
+  // GET /api/public-holidays/upcoming
+  async upcoming(req: Request, res: Response): Promise<void> {
     try {
-      const holiday = await holidayService.getHolidayById(req.params['id'] as string, getDb(req));
-      if (!holiday) {
+      const limit = firstString(req.query.limit);
+      const rows = await holidayService.getUpcoming(limit ? Number(limit) : 5, req.user!.workspaceId!, getDb(req));
+      res.json({ success: true, data: rows });
+    } catch (error) {
+      logApiError(req, 'holidays.upcoming', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load upcoming holidays')));
+    }
+  }
+
+  // GET /api/public-holidays/:id
+  async getById(req: Request, res: Response): Promise<void> {
+    try {
+      const row = await holidayService.getById(req.params.id as string, req.user!.workspaceId!, getDb(req));
+      if (!row) {
         res.status(404).json(errorResponse('Holiday not found'));
         return;
       }
-      res.json({ success: true, message: 'Holiday retrieved successfully', data: holiday });
+      res.json({ success: true, data: row });
     } catch (error) {
-      res.status(500).json(errorResponse('Failed to retrieve holiday'));
+      logApiError(req, 'holidays.get', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load holiday')));
     }
-  };
+  }
 
-  createHoliday = async (req: Request, res: Response): Promise<void> => {
+  // POST /api/public-holidays
+  async create(req: Request, res: Response): Promise<void> {
     try {
-      const { name, startDate, endDate, description, isRecurring } = req.body;
-      const holiday = await holidayService.createHoliday(
-        { name, startDate, endDate: endDate || startDate, description, isRecurring: isRecurring || false },
+      const body = req.body ?? {};
+      const row = await holidayService.create(
+        { name: body.name, date: body.date, region: body.region, type: body.type },
+        req.user!.workspaceId!,
         getDb(req),
       );
-      res.status(201).json({ success: true, message: 'Holiday created successfully', data: holiday });
-    } catch (error: any) {
-      const isValidation = error?.message?.includes('endDate must be');
-      res.status(isValidation ? 400 : 500).json(errorResponse(isValidation ? error.message : 'Failed to create holiday'));
+      res.status(201).json({ success: true, message: 'Holiday created', data: row });
+    } catch (error) {
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create holiday'));
     }
-  };
+  }
 
-  updateHoliday = async (req: Request, res: Response): Promise<void> => {
+  // PATCH/PUT /api/public-holidays/:id
+  async update(req: Request, res: Response): Promise<void> {
     try {
-      const holiday = await holidayService.updateHoliday(req.params['id'] as string, req.body, getDb(req));
-      if (!holiday) {
-        res.status(404).json(errorResponse('Holiday not found'));
+      const row = await holidayService.update(req.params.id as string, req.body ?? {}, req.user!.workspaceId!, getDb(req));
+      res.json({ success: true, message: 'Holiday updated', data: row });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to update holiday';
+      res.status(message === 'Holiday not found' ? 404 : 400).json(errorResponse(message));
+    }
+  }
+
+  // DELETE /api/public-holidays/:id
+  async remove(req: Request, res: Response): Promise<void> {
+    try {
+      const id = req.params.id as string;
+      await holidayService.softDelete(id, req.user!.workspaceId!, getDb(req));
+      res.json({ success: true, message: 'Holiday deleted', data: { id } });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to delete holiday';
+      res.status(message === 'Holiday not found' ? 404 : 400).json(errorResponse(message));
+    }
+  }
+
+  // POST /api/public-holidays/bulk
+  async bulk(req: Request, res: Response): Promise<void> {
+    try {
+      const ids = req.body?.ids;
+      const action = req.body?.action;
+      if (!Array.isArray(ids) || ids.length === 0 || ids.some((i: unknown) => typeof i !== 'string')) {
+        res.status(400).json(errorResponse('ids must be a non-empty array of strings'));
         return;
       }
-      res.json({ success: true, message: 'Holiday updated successfully', data: holiday });
-    } catch (error: any) {
-      const isValidation = error?.message?.includes('endDate must be');
-      res.status(isValidation ? 400 : 500).json(errorResponse(isValidation ? error.message : 'Failed to update holiday'));
-    }
-  };
-
-  deleteHoliday = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const deleted = await holidayService.deleteHoliday(req.params['id'] as string, getDb(req));
-      if (!deleted) {
-        res.status(404).json(errorResponse('Holiday not found'));
+      if (!['delete', 'archive', 'restore'].includes(action)) {
+        res.status(400).json(errorResponse('action must be delete, archive or restore'));
         return;
       }
-      res.json({ success: true, message: 'Holiday deleted successfully' });
+      const count = await holidayService.bulkAction(ids, action, req.user!.workspaceId!, getDb(req));
+      res.json({ success: true, message: `Bulk ${action} complete`, data: { count } });
     } catch (error) {
-      res.status(500).json(errorResponse('Failed to delete holiday'));
+      logApiError(req, 'holidays.bulk', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Bulk action failed')));
     }
-  };
-
-  getUpcomingHolidays = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const limit = req.query['limit'] ? parseInt(req.query['limit'] as string) : 5;
-      const holidays = await holidayService.getUpcomingHolidays(limit, getDb(req));
-      res.json({ success: true, message: 'Upcoming holidays retrieved successfully', data: holidays });
-    } catch (error) {
-      res.status(500).json(errorResponse('Failed to retrieve upcoming holidays'));
-    }
-  };
+  }
 }
+
+const holidayController = new HolidayController();
+export default holidayController;

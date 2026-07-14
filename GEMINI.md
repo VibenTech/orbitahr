@@ -22,3 +22,9 @@ Rules:
 - Whenever changes are made to `services/tenant-api` or `apps/tenant-web`, you MUST run `bunx tsc` (in the api directory) or `bunx tsc --noEmit` (in the web directory) to verify type safety.
 - You are responsible for fixing any TypeScript compilation errors introduced by your changes.
 - Do not consider a task complete until both packages pass their respective type checks.
+
+## database-migrations
+
+Rules:
+- Whenever changes are made to `packages/prisma-tenant/schema.prisma` (or any Prisma schema in the repository), you MUST create a corresponding migration SQL file under `packages/prisma-tenant/migrations/<timestamp>_<migration_name>/migration.sql`.
+- You MUST run `bunx prisma generate --schema=schema.prisma` to keep generated client types in sync whenever schema modifications are made.

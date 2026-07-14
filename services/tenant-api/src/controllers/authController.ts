@@ -2,9 +2,8 @@ import type { Request, Response } from 'express';
 import { AuthService } from '../services/authService';
 import { auditService } from '../services/auditService';
 import { config } from '../config/server';
-import type { CreateUserRequest, LoginRequest } from '../types';
+import type { LoginRequest } from '../types';
 import { redis } from '../lib/redis';
-import { publicServerErrorMessage } from '../utils/publicError';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 
@@ -26,18 +25,22 @@ function getSlug(req: Request): string {
   return req.tenant?.slug ?? '';
 }
 
-function getFrontendUrl(req: Request): string {
-  return config.frontendUrl || `${req.protocol}://${req.hostname}`;
-}
-
 export class AuthController {
   // POST /api/auth/login
   async login(req: Request, res: Response): Promise<void> {
     try {
       const data: LoginRequest = req.body;
-      const { authResponse, rawRefreshToken } = await authService.login(data, getDb(req), getSlug(req));
+      const ctx = auditService.fromReq(req);
+      const { authResponse, rawRefreshToken } = await authService.login(
+        data,
+        getDb(req),
+        getSlug(req),
+        { ipAddress: ctx.ipAddress, userAgent: ctx.userAgent },
+      );
       res.cookie(REFRESH_COOKIE, rawRefreshToken, REFRESH_COOKIE_OPTS);
-      auditService.log(getDb(req), auditService.fromReq(req), 'LOGIN', 'Auth', authResponse.user.id).catch((err) => console.warn('[audit] log failed:', err));
+      auditService
+        .log(getDb(req), { ...ctx, actorId: authResponse.user.id, actorName: authResponse.user.email }, 'Login', 'Auth', authResponse.user.id)
+        .catch((err) => console.warn('[audit] log failed:', err));
       if (redis) {
         const slug = getSlug(req);
         const d = new Date();
@@ -50,7 +53,8 @@ export class AuthController {
     }
   }
 
-  // POST /api/auth/refresh — reads httpOnly cookie, returns new access token
+  // POST /api/auth/refresh — reads httpOnly cookie, returns new access token.
+  // Optional body.workspaceId keeps the session in the caller's current workspace.
   async refresh(req: Request, res: Response): Promise<void> {
     try {
       const rawToken: string | undefined = req.cookies?.[REFRESH_COOKIE] ?? req.body?.refreshToken;
@@ -58,7 +62,9 @@ export class AuthController {
         res.status(401).json(errorResponse('Refresh token required'));
         return;
       }
-      const { token, rawRefreshToken } = await authService.rotateRefreshToken(rawToken, getDb(req), getSlug(req));
+      const preferredWorkspaceId =
+        typeof req.body?.workspaceId === 'string' ? req.body.workspaceId : undefined;
+      const { token, rawRefreshToken } = await authService.rotateRefreshToken(rawToken, getDb(req), getSlug(req), preferredWorkspaceId);
       res.cookie(REFRESH_COOKIE, rawRefreshToken, REFRESH_COOKIE_OPTS);
       res.json({ success: true, message: 'Token refreshed', data: { token } });
     } catch (error) {
@@ -77,27 +83,37 @@ export class AuthController {
     } catch {
       // ignore DB errors on logout
     }
-    auditService.log(getDb(req), auditService.fromReq(req), 'LOGOUT', 'Auth').catch((err) => console.warn('[audit] log failed:', err));
+    auditService.log(getDb(req), auditService.fromReq(req), 'Logout', 'Auth').catch((err) => console.warn('[audit] log failed:', err));
     res.clearCookie(REFRESH_COOKIE, { path: '/api/auth' });
     res.json({ success: true, message: 'Logout successful' });
   }
 
-  // POST /api/auth/create-user (admin/HR)
-  async createUser(req: Request, res: Response): Promise<void> {
+  // POST /api/auth/switch-workspace — re-scope the session to another workspace
+  async switchWorkspace(req: Request, res: Response): Promise<void> {
     try {
-      const data: CreateUserRequest = req.body;
-      const { authResponse, rawRefreshToken } = await authService.createUser(data, getDb(req), getSlug(req));
-      res.cookie(REFRESH_COOKIE, rawRefreshToken, REFRESH_COOKIE_OPTS);
-      res.status(201).json({ success: true, message: 'User created successfully', data: authResponse });
+      const workspaceId = typeof req.body?.workspaceId === 'string' ? req.body.workspaceId.trim() : '';
+      if (!workspaceId) {
+        res.status(400).json(errorResponse('workspaceId is required'));
+        return;
+      }
+      const authResponse = await authService.switchWorkspace(
+        req.user!.userId,
+        workspaceId,
+        getDb(req),
+        getSlug(req),
+      );
+      res.json({ success: true, message: 'Workspace switched', data: authResponse });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'User creation failed'));
+      const message = error instanceof Error ? error.message : 'Failed to switch workspace';
+      const status = message.includes('not a member') ? 403 : 400;
+      res.status(status).json(errorResponse(message));
     }
   }
 
   // GET /api/auth/profile
   async getProfile(req: Request, res: Response): Promise<void> {
     try {
-      const profile = await authService.getUserProfile(req.user!.userId, getDb(req));
+      const profile = await authService.getUserProfile(req.user!.userId, req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Profile retrieved successfully', data: profile });
     } catch (error) {
       res.status(404).json(errorResponse(error instanceof Error ? error.message : 'Failed to retrieve profile'));
@@ -107,30 +123,10 @@ export class AuthController {
   // PUT /api/auth/profile
   async updateProfile(req: Request, res: Response): Promise<void> {
     try {
-      const profile = await authService.updateUserProfile(req.user!.userId, req.body, getDb(req));
+      const profile = await authService.updateUserProfile(req.user!.userId, req.user!.workspaceId!, req.body, getDb(req));
       res.json({ success: true, message: 'Profile updated successfully', data: profile });
     } catch (error) {
       res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update profile'));
-    }
-  }
-
-  // GET /api/auth/my-data  (GDPR export)
-  async getMyData(req: Request, res: Response): Promise<void> {
-    try {
-      const data = await authService.getMyData(req.user!.userId, getDb(req));
-      res.json({ success: true, data });
-    } catch (error) {
-      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Export failed')));
-    }
-  }
-
-  // DELETE /api/auth/my-data  (GDPR erasure)
-  async eraseMyData(req: Request, res: Response): Promise<void> {
-    try {
-      const result = await authService.eraseMyData(req.user!.userId, getDb(req));
-      res.json({ success: true, message: result.message });
-    } catch (error) {
-      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Erasure failed')));
     }
   }
 
@@ -139,27 +135,11 @@ export class AuthController {
     try {
       const { currentPassword, newPassword } = req.body;
       await authService.changePassword(req.user!.userId, currentPassword, newPassword, getDb(req));
+      auditService.log(getDb(req), auditService.fromReq(req), 'PasswordChange', 'Auth', req.user!.userId).catch((err) => console.warn('[audit] log failed:', err));
       res.clearCookie(REFRESH_COOKIE, { path: '/api/auth' });
       res.json({ success: true, message: 'Password changed successfully' });
     } catch (error) {
       res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to change password'));
-    }
-  }
-
-  // POST /api/auth/admin-reset-password/:userId (admin/HR)
-  async adminResetPassword(req: Request, res: Response): Promise<void> {
-    try {
-      const userId = req.params.userId as string;
-      const newPassword = req.body.newPassword as string | undefined;
-      const result = await authService.adminResetPassword(userId, newPassword, req.user!.userId, getDb(req));
-      auditService.log(getDb(req), auditService.fromReq(req), 'ADMIN_PASSWORD_RESET', 'Auth', userId).catch((err) => console.warn('[audit] log failed:', err));
-      res.json({
-        success: true,
-        message: result.message,
-        data: result.temporaryPassword ? { temporaryPassword: result.temporaryPassword } : undefined,
-      });
-    } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to reset password'));
     }
   }
 
@@ -172,55 +152,6 @@ export class AuthController {
       res.json({ success: true, message: 'Token is valid', data: decoded });
     } catch (error) {
       res.status(401).json(errorResponse(error instanceof Error ? error.message : 'Token verification failed'));
-    }
-  }
-
-  // POST /api/auth/forgot-password
-  async forgotPassword(req: Request, res: Response): Promise<void> {
-    try {
-      const { email } = req.body;
-      await authService.forgotPassword(email, getDb(req), getFrontendUrl(req));
-      auditService.log(getDb(req), auditService.fromReq(req), 'PASSWORD_RESET_REQUEST', 'Auth').catch((err) => console.warn('[audit] log failed:', err));
-      // Always 200 — never reveal whether email exists
-      res.json({ success: true, message: 'If that email is registered, a reset link has been sent' });
-    } catch (error) {
-      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to process request')));
-    }
-  }
-
-  // POST /api/auth/reset-password
-  async resetPassword(req: Request, res: Response): Promise<void> {
-    try {
-      const { token, newPassword } = req.body;
-      await authService.resetPassword(token, newPassword, getDb(req));
-      res.json({ success: true, message: 'Password has been reset successfully' });
-    } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Password reset failed'));
-    }
-  }
-
-  // POST /api/auth/invite (HR/Admin)
-  async inviteEmployee(req: Request, res: Response): Promise<void> {
-    try {
-      const data: CreateUserRequest = req.body;
-      await authService.inviteEmployee(data, req.user!.userId, getDb(req), getFrontendUrl(req));
-      res.status(201).json({ success: true, message: 'Invite sent successfully' });
-    } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to send invite'));
-    }
-  }
-
-  // POST /api/auth/accept-invite (public)
-  async acceptInvite(req: Request, res: Response): Promise<void> {
-    try {
-      const { token, newPassword, ...profileData } = req.body;
-      const { authResponse, rawRefreshToken } = await authService.acceptInvite(
-        token, newPassword, profileData, getDb(req), getSlug(req),
-      );
-      res.cookie(REFRESH_COOKIE, rawRefreshToken, REFRESH_COOKIE_OPTS);
-      res.json({ success: true, message: 'Account activated successfully', data: authResponse });
-    } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to accept invite'));
     }
   }
 }

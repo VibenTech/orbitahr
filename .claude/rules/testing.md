@@ -40,6 +40,11 @@ cd apps/tenant-web && bunx tsc --noEmit
 - Component tests with `@testing-library/react` if added
 - No tests for shadcn/ui primitives — they're already tested upstream
 
+## Browser / Live UI Testing — Do Not Do This Unless Asked
+- Do NOT start dev servers, open the Browser pane, log in, or click through the app to "verify" a change unless the user explicitly asks for it in that conversation turn.
+- `bunx tsc --noEmit` (and `bun test` where applicable) is the default verification step for a change — treat that as sufficient unless told otherwise.
+- If a change genuinely seems worth a live UI check, ask the user first instead of just doing it.
+
 ## Running Tests
 ```bash
 cd backend && bun test

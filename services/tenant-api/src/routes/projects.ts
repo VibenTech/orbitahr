@@ -1,65 +1,320 @@
 import { Router } from 'express';
+import type { Request, Response } from 'express';
 import { body, param } from 'express-validator';
-import { ProjectController } from '../controllers/projectController';
-import { GuestInviteController } from '../controllers/guestInviteController';
 import { authenticateToken, requirePermission } from '../middleware/auth';
-import { requireProjectAccess } from '../middleware/projectAuth';
 import { validateRequest } from '../middleware/validation';
+import { getDb } from '../utils/getDb';
+import { logApiError } from '../lib/logger';
+import { successResponse, errorResponse } from '../utils/response';
 
 const router = Router();
-const projectController = new ProjectController();
-const guestInviteController = new GuestInviteController();
+router.use(authenticateToken);
 
-
-const validateCreate = [
-  body('name').notEmpty().trim().isLength({ min: 1, max: 200 }).withMessage('Project name is required'),
-  body('description').optional().trim().isLength({ max: 1000 }),
-  body('status').optional().isIn(['PLANNING', 'ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED', 'ARCHIVED']),
-  body('departmentId').optional().isString(),
-  body('startDate').optional().isISO8601().withMessage('Start date must be a valid date'),
-  body('endDate').optional().isISO8601().withMessage('Due date must be a valid date'),
-  body('budget').optional().isNumeric(),
-  validateRequest,
+const DEFAULT_KANBAN_COLUMNS = [
+  { id: 'col-todo', label: 'To Do', color: 'secondary' },
+  { id: 'col-progress', label: 'In Progress', color: 'primary' },
+  { id: 'col-review', label: 'In Review', color: 'warning' },
+  { id: 'col-done', label: 'Done', color: 'success' },
 ];
 
-const validateUpdate = [
-  body('name').optional().trim().isLength({ min: 1, max: 200 }),
-  body('description').optional().trim().isLength({ max: 1000 }),
-  body('status').optional().isIn(['PLANNING', 'ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED', 'ARCHIVED']),
-  body('departmentId').optional(),
-  body('startDate').optional().isISO8601(),
-  body('endDate').optional().isISO8601(),
-  body('budget').optional().isNumeric(),
-  validateRequest,
-];
+const employeeSelect = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  avatarUrl: true,
+  jobTitle: true,
+  department: { select: { name: true } },
+};
 
-const validateId = [
-  param('id').isLength({ min: 1 }).withMessage('Valid project ID is required'),
-  validateRequest,
-];
+function memberShape(m: any) {
+  return {
+    id: m.id,
+    employeeId: m.employeeId,
+    roleInProject: m.roleInProject,
+    name: m.employee ? `${m.employee.firstName} ${m.employee.lastName}` : null,
+    avatarUrl: m.employee?.avatarUrl ?? null,
+    jobTitle: m.employee?.jobTitle ?? null,
+    department: m.employee?.department?.name ?? null,
+  };
+}
 
-const validateMember = [
-  body('userId').isString().isLength({ min: 1 }).withMessage('Valid userId is required'),
-  body('role').optional().isString().isLength({ min: 1, max: 50 }),
-  validateRequest,
-];
+function transformProject(row: any) {
+  const members = (row.members ?? []).map(memberShape);
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    spaceId: row.spaceId,
+    client: row.client,
+    status: row.status,
+    progress: row.progress,
+    priority: row.priority,
+    budget: row.budget,
+    startDate: row.startDate?.toISOString?.()?.slice(0, 10) ?? row.startDate ?? null,
+    dueDate: row.dueDate?.toISOString?.()?.slice(0, 10) ?? null,
+    endDate: row.dueDate?.toISOString?.()?.slice(0, 10) ?? null,
+    kanbanColumns: row.kanbanColumns ?? DEFAULT_KANBAN_COLUMNS,
+    taskPriorities: row.taskPriorities ?? null,
+    ownerEmployeeId: row.ownerEmployeeId,
+    createdById: row.createdByEmployeeId,
+    createdByEmployeeId: row.createdByEmployeeId,
+    owner: row.owner ? `${row.owner.firstName} ${row.owner.lastName}` : null,
+    members,
+    memberIds: members.map((m: any) => m.employeeId),
+    taskCount: row._count?.tasks ?? undefined,
+    createdAt: row.createdAt?.toISOString?.() ?? row.createdAt,
+    updatedAt: row.updatedAt?.toISOString?.() ?? row.updatedAt,
+    deletedAt: row.deletedAt?.toISOString?.() ?? null,
+  };
+}
 
-const validateMemberId = [
-  param('userId').isLength({ min: 1 }).withMessage('Valid user ID is required'),
-  validateRequest,
-];
+const projectInclude = {
+  owner: { select: employeeSelect },
+  members: { include: { employee: { select: employeeSelect } } },
+  _count: { select: { tasks: true } },
+};
 
-router.get('/my-tasks', authenticateToken, projectController.getMyTasks);
-router.get('/', authenticateToken, projectController.getProjects);
-router.post('/', authenticateToken, requirePermission('projects:create'), validateCreate, projectController.createProject);
-router.get('/:id', authenticateToken, validateId, requireProjectAccess('VIEWER'), projectController.getProjectById);
-router.put('/:id', authenticateToken, requireProjectAccess('OWNER'), validateId, validateUpdate, projectController.updateProject);
-router.patch('/:id/kanban-columns', authenticateToken, requireProjectAccess('OWNER'), validateId, projectController.updateKanbanColumns);
-router.patch('/:id/task-priorities', authenticateToken, requireProjectAccess('OWNER'), validateId, projectController.updateTaskPriorities);
-router.post('/:id/members', authenticateToken, requireProjectAccess('OWNER'), validateId, validateMember, projectController.addProjectMember);
-router.post('/:id/invite-guest', authenticateToken, requireProjectAccess('OWNER'), validateId, guestInviteController.inviteGuest);
-router.delete('/:id/invites/:inviteId', authenticateToken, requireProjectAccess('OWNER'), validateId, guestInviteController.revokeInvite);
-router.delete('/:id/members/:userId', authenticateToken, requireProjectAccess('OWNER'), validateId, validateMemberId, projectController.removeProjectMember);
-router.delete('/:id', authenticateToken, requirePermission('projects:delete'), validateId, projectController.deleteProject);
+// GET /api/projects — flat list
+router.get(
+  '/',
+  requirePermission('projects:view'),
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const { spaceId } = req.query as Record<string, string | undefined>;
+      const where: any = { deletedAt: null };
+      if (spaceId) where.spaceId = spaceId;
+      const rows = await (db as any).project.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        include: projectInclude,
+      });
+      res.json(successResponse(rows.map(transformProject), 'Projects'));
+    } catch (err) {
+      logApiError(req, 'projects.GET_list', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
+);
+
+// GET /api/projects/:id
+router.get(
+  '/:id',
+  requirePermission('projects:view'),
+  param('id').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const row = await (db as any).project.findFirst({
+        where: { id: String(req.params['id']), deletedAt: null },
+        include: projectInclude,
+      });
+      if (!row) { res.status(404).json(errorResponse('Project not found')); return; }
+      res.json(successResponse(transformProject(row), 'Project'));
+    } catch (err) {
+      logApiError(req, 'projects.GET_one', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
+);
+
+// POST /api/projects
+router.post(
+  '/',
+  requirePermission('projects:create'),
+  body('name').notEmpty().withMessage('name is required'),
+  body('spaceId').optional().isString(),
+  body('memberIds').optional().isArray(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const workspaceId = req.user!.workspaceId!;
+      const createdByEmployeeId = req.user!.employeeId ?? null;
+      const {
+        name, description, spaceId, client, status, priority = 'MEDIUM',
+        startDate, dueDate, budget, memberIds = [], kanbanColumns,
+      } = req.body;
+
+      // Build member set — always include creator
+      const memberSet = new Set<string>(Array.isArray(memberIds) ? memberIds : []);
+      if (createdByEmployeeId) memberSet.add(createdByEmployeeId);
+
+      const row = await (db as any).project.create({
+        data: {
+          workspaceId,
+          name,
+          description: description ?? null,
+          spaceId: spaceId ?? null,
+          client: client ?? null,
+          status: status ?? 'ON_TRACK',
+          priority,
+          budget: budget != null ? Number(budget) : null,
+          startDate: startDate ? new Date(startDate) : new Date(),
+          dueDate: dueDate ? new Date(dueDate) : null,
+          kanbanColumns: kanbanColumns ?? DEFAULT_KANBAN_COLUMNS,
+          ownerEmployeeId: createdByEmployeeId,
+          createdByEmployeeId,
+          members: {
+            create: [...memberSet].map((eid) => ({
+              employeeId: eid,
+              roleInProject: eid === createdByEmployeeId ? 'owner' : 'member',
+            })),
+          },
+        },
+        include: projectInclude,
+      });
+      res.status(201).json(successResponse(transformProject(row), 'Project created'));
+    } catch (err) {
+      logApiError(req, 'projects.POST', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
+);
+
+// PATCH/PUT /api/projects/:id
+const updateProject = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const id = String(req.params['id']);
+    const existing = await (db as any).project.findFirst({ where: { id, deletedAt: null } });
+    if (!existing) { res.status(404).json(errorResponse('Project not found')); return; }
+
+    const { name, description, spaceId, client, status, priority, progress, budget, startDate, dueDate, kanbanColumns, taskPriorities } = req.body;
+    const data: any = {};
+    if (name !== undefined) data.name = name;
+    if (description !== undefined) data.description = description;
+    if (spaceId !== undefined) data.spaceId = spaceId;
+    if (client !== undefined) data.client = client;
+    if (status !== undefined) data.status = status;
+    if (priority !== undefined) data.priority = priority;
+    if (progress !== undefined) data.progress = Number(progress);
+    if (budget !== undefined) data.budget = budget != null ? Number(budget) : null;
+    if (startDate !== undefined) data.startDate = startDate ? new Date(startDate) : existing.startDate;
+    if (dueDate !== undefined) data.dueDate = dueDate ? new Date(dueDate) : null;
+    if (kanbanColumns !== undefined) data.kanbanColumns = kanbanColumns;
+    if (taskPriorities !== undefined) data.taskPriorities = taskPriorities;
+
+    const row = await (db as any).project.update({ where: { id }, data, include: projectInclude });
+    res.json(successResponse(transformProject(row), 'Project updated'));
+  } catch (err) {
+    logApiError(req, 'projects.UPDATE', err);
+    res.status(500).json(errorResponse('Internal server error'));
+  }
+};
+router.patch('/:id', requirePermission('projects:edit'), param('id').notEmpty(), validateRequest, updateProject);
+router.put('/:id', requirePermission('projects:edit'), param('id').notEmpty(), validateRequest, updateProject);
+
+// PATCH /api/projects/:id/kanban-columns
+router.patch(
+  '/:id/kanban-columns',
+  requirePermission('projects:edit'),
+  param('id').notEmpty(),
+  body('kanbanColumns').isArray().withMessage('kanbanColumns must be an array'),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const id = String(req.params['id']);
+      const existing = await (db as any).project.findFirst({ where: { id, deletedAt: null } });
+      if (!existing) { res.status(404).json(errorResponse('Project not found')); return; }
+      const row = await (db as any).project.update({
+        where: { id }, data: { kanbanColumns: req.body.kanbanColumns }, include: projectInclude,
+      });
+      res.json(successResponse(transformProject(row), 'Columns updated'));
+    } catch (err) {
+      logApiError(req, 'projects.kanban', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
+);
+
+// POST /api/projects/:id/members — invite/add member
+router.post(
+  '/:id/members',
+  requirePermission('projects:edit'),
+  param('id').notEmpty(),
+  body('employeeId').notEmpty().withMessage('employeeId is required'),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const projectId = String(req.params['id']);
+      const workspaceId = req.user!.workspaceId!;
+      const { employeeId, roleInProject = 'member' } = req.body;
+
+      const project = await (db as any).project.findFirst({ where: { id: projectId, deletedAt: null } });
+      if (!project) { res.status(404).json(errorResponse('Project not found')); return; }
+
+      const employee = await (db as any).employee.findFirst({
+        where: { id: employeeId, workspaceId, deletedAt: null }, select: { id: true },
+      });
+      if (!employee) { res.status(404).json(errorResponse('Employee not found')); return; }
+
+      const existing = await (db as any).projectMember.findUnique({
+        where: { projectId_employeeId: { projectId, employeeId } },
+      });
+      if (existing) { res.status(409).json(errorResponse('Already a member')); return; }
+
+      await (db as any).projectMember.create({ data: { projectId, employeeId, roleInProject } });
+
+      const row = await (db as any).project.findFirst({ where: { id: projectId }, include: projectInclude });
+      res.status(201).json(successResponse(transformProject(row), 'Member added'));
+    } catch (err) {
+      logApiError(req, 'projects.addMember', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
+);
+
+// DELETE /api/projects/:id/members/:employeeId
+router.delete(
+  '/:id/members/:employeeId',
+  requirePermission('projects:edit'),
+  param('id').notEmpty(),
+  param('employeeId').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const projectId = String(req.params['id']);
+      const employeeId = String(req.params['employeeId']);
+      const existing = await (db as any).projectMember.findUnique({
+        where: { projectId_employeeId: { projectId, employeeId } },
+      });
+      if (!existing) { res.status(404).json(errorResponse('Member not found')); return; }
+      await (db as any).projectMember.delete({
+        where: { projectId_employeeId: { projectId, employeeId } },
+      });
+      const row = await (db as any).project.findFirst({ where: { id: projectId }, include: projectInclude });
+      res.json(successResponse(transformProject(row), 'Member removed'));
+    } catch (err) {
+      logApiError(req, 'projects.removeMember', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
+);
+
+// DELETE /api/projects/:id — soft delete
+router.delete(
+  '/:id',
+  requirePermission('projects:delete'),
+  param('id').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const id = String(req.params['id']);
+      const existing = await (db as any).project.findFirst({ where: { id, deletedAt: null } });
+      if (!existing) { res.status(404).json(errorResponse('Project not found')); return; }
+      await (db as any).project.update({ where: { id }, data: { deletedAt: new Date() } });
+      res.json(successResponse(null, 'Project deleted'));
+    } catch (err) {
+      logApiError(req, 'projects.DELETE', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
+);
 
 export default router;

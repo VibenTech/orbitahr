@@ -1,457 +1,365 @@
-import { getDb } from '../utils/getDb';
-import type{ Request, Response } from 'express';
-import { PayrollService } from '../services/payrollService';
+import type { Request, Response } from 'express';
+import { payrollService, type PayrollRunRow, type PayrollItemRow, type PayrollItemComponentRow, type PayslipData } from '../services/payrollService';
+import { streamPayslipPdf } from '../services/payslipPdfService';
 import { auditService } from '../services/auditService';
-import { successResponse, errorResponse } from '../utils/response';
-import { generatePayslipPdfBuffer } from '../services/payslipPdfService';
+import { getDb, getTenantSlug } from '../utils/getDb';
+import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
-import { hasPermission } from '../utils/hasPermission';
+import { publicServerErrorMessage } from '../utils/publicError';
+import { disallowedWriteFields, expandFieldRule, filterFields, getFieldRule, type FieldRule } from '../utils/fieldAccess';
+import { loadModulePolicy } from '../utils/fieldPolicyLoader';
+import { isEmployeeInScope, resolveEmployeeScope, type EmployeeScopeContext } from '../utils/employeeScope';
+import { jsonToCsv } from '../utils/csv';
 
-const payrollService = new PayrollService();
+const PAYROLL_READ_ALWAYS_KEEP = [
+  'id', 'workspaceId', 'period', 'type', 'status', 'runDate', 'employeeCount',
+  'createdAt', 'updatedAt', 'deletedAt', 'employeeId', 'payrollRunId', 'employee', 'components'
+];
+
+const PAYROLL_WRITE_ALWAYS_ALLOW = [
+  'period', 'type', 'runDate', 'status'
+];
+
+function isConcreteFieldVisible(field: string, rule: FieldRule): boolean {
+  if (rule.mode === 'all') return true;
+  if (rule.mode === 'include') {
+    return rule.list.includes(field);
+  }
+  // exclude
+  return !rule.list.includes(field);
+}
+
+function shouldKeepComponentAmount(componentType: string, rule: FieldRule): boolean {
+  if (componentType === 'EARNING') {
+    return isConcreteFieldVisible('grossPay', rule);
+  }
+  return isConcreteFieldVisible('deductionsTotal', rule);
+}
+
+function filterPayroll(data: PayrollRunRow[], rule: FieldRule): any[];
+function filterPayroll(data: PayrollRunRow, rule: FieldRule): any;
+function filterPayroll(data: PayrollRunRow | PayrollRunRow[], rule: FieldRule): any {
+  if (!data) return data;
+  if (Array.isArray(data)) {
+    return data.map((d) => filterPayrollOne(d, rule));
+  }
+  return filterPayrollOne(data, rule);
+}
+
+function filterPayrollOne(run: PayrollRunRow, rule: FieldRule): any {
+  const filtered = filterFields(run, rule, PAYROLL_READ_ALWAYS_KEEP) as any;
+  if (run.items && Array.isArray(run.items)) {
+    filtered.items = run.items.map((item: PayrollItemRow) => {
+      const filteredItem = filterFields(item, rule, PAYROLL_READ_ALWAYS_KEEP) as any;
+      if (item.components && Array.isArray(item.components)) {
+        filteredItem.components = item.components.map((c: PayrollItemComponentRow) => {
+          const keepAmount = shouldKeepComponentAmount(c.componentType, rule);
+          const alwaysKeepKeys = [...PAYROLL_READ_ALWAYS_KEEP, 'componentId', 'componentName', 'componentCode', 'componentType'];
+          if (keepAmount) {
+            alwaysKeepKeys.push('amount');
+          }
+          return filterFields(c, rule, alwaysKeepKeys);
+        });
+      }
+      return filteredItem;
+    });
+  }
+  return filtered;
+}
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+/**
+ * Second RBAC layer. `requirePermission('payroll:view')` only proves the caller
+ * may open the module; the row scope they hold it at (own/team/department/all)
+ * still has to be applied, or a line manager with `payroll:view` reads every
+ * executive's net pay and bank account off the run's items.
+ *
+ * A PayrollRun header is a workspace-level batch, so the run itself stays
+ * visible — but the per-employee items are narrowed, and the totals are
+ * re-derived from what survives. Without that, an 'own'-scoped employee still
+ * reads the company-wide payroll cost straight off the header.
+ */
+function applyRowScope(run: PayrollRunRow, ctx: EmployeeScopeContext): PayrollRunRow {
+  if (ctx.employeeIds === null) return run; // 'all' — nothing to narrow
+  const items = run.items.filter((i) => isEmployeeInScope(ctx, i.employeeId));
+  return {
+    ...run,
+    items,
+    employeeCount: items.length,
+    grossTotal: round2(items.reduce((s, i) => s + i.grossPay, 0)),
+    deductionsTotal: round2(items.reduce((s, i) => s + i.deductionsTotal, 0)),
+    netTotal: round2(items.reduce((s, i) => s + i.netPay, 0)),
+  };
+}
+
+/**
+ * Shared guard for both payslip endpoints: fetch the slip, then apply the
+ * caller's row scope. An employee holding `payroll:view` at 'own' can pull their
+ * own payslip and nobody else's. Answers the response and returns null when
+ * access is refused.
+ *
+ * Module-level, not a method: the routes pass handlers unbound
+ * (`controller.getPayslip`), so `this` is undefined inside them.
+ */
+async function loadScopedPayslip(req: Request, res: Response): Promise<PayslipData | null> {
+  const scope = await resolveEmployeeScope(req, 'payroll', 'view');
+  if (!scope) {
+    res.status(403).json(errorResponse('Insufficient permissions'));
+    return null;
+  }
+  const slip = await payrollService.getPayslip(req.params.itemId as string, req.user!.workspaceId!, getDb(req));
+  if (!slip) {
+    res.status(404).json(errorResponse('Payslip not found'));
+    return null;
+  }
+  if (!isEmployeeInScope(scope, slip.employeeId)) {
+    // 404, not 403: a scoped viewer must not be able to confirm that another
+    // employee's payslip exists.
+    res.status(404).json(errorResponse('Payslip not found'));
+    return null;
+  }
+  return slip;
+}
 
 export class PayrollController {
-  async createPayroll(req: Request, res: Response) {
+  // GET /api/payroll
+  async list(req: Request, res: Response): Promise<void> {
     try {
-      const {
-        userId,
-        month,
-        year,
-        baseSalary,
-        allowances,
-        deductions,
-        overtime,
-        bonus
-      } = req.body;
-
-      const result = await payrollService.createPayroll({
-        userId,
-        month,
-        year,
-        baseSalary,
-        allowances,
-        deductions,
-        overtime,
-        bonus
-      }, getDb(req));
-
-      if (!result.success) {
-        return res.status(400).json(errorResponse(result.message));
+      const rows = await payrollService.list(req.user!.workspaceId!, getDb(req));
+      const scope = await resolveEmployeeScope(req, 'payroll', 'view');
+      if (!scope) {
+        res.status(403).json(errorResponse('Insufficient permissions'));
+        return;
       }
-
-      return res.status(201).json(successResponse(result.data, result.message));
+      const { read } = await loadModulePolicy(getTenantSlug(req), 'payroll', getDb(req));
+      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
+      const scoped = rows.map((r) => applyRowScope(r, scope));
+      res.json({ success: true, data: filterPayroll(scoped, rule) });
     } catch (error) {
-      logApiError(req, 'payroll.createPayroll', error);
-      return res.status(500).json(errorResponse('Internal server error', undefined, req));
+      logApiError(req, 'payroll.list', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load payroll runs')));
     }
   }
 
-  async getPayrolls(req: Request, res: Response) {
+  // GET /api/payroll/:id
+  async getById(req: Request, res: Response): Promise<void> {
     try {
-      if (!req.user?.userId) {
-        return res.status(401).json(errorResponse('Authentication required', undefined, req));
+      const row = await payrollService.getById(req.params.id as string, req.user!.workspaceId!, getDb(req));
+      if (!row) {
+        res.status(404).json(errorResponse('Payroll run not found'));
+        return;
       }
-
-      const {
-        userId,
-        month,
-        year,
-        status,
-        departmentId,
-        managerId,
-        page,
-        limit
-      } = req.query;
-
-      // Safe integer parsers
-      const parseSafeInt = (val: any): number | undefined => {
-        if (val === undefined || val === null || String(val).trim() === '') return undefined;
-        const parsed = parseInt(String(val));
-        return isNaN(parsed) ? undefined : parsed;
-      };
-
-      // Filter sanitization to handle 'all', 'undefined', 'null', or empty strings as no-filter (undefined)
-      const sanitizeFilterString = (val: any): string | undefined => {
-        if (val === undefined || val === null) return undefined;
-        const s = String(val).trim();
-        if (s === '' || s === 'all' || s === 'undefined' || s === 'null') {
-          return undefined;
-        }
-        return s;
-      };
-
-      // Safe pagination fallback
-      const parsedPage = parseSafeInt(page);
-      const parsedLimit = parseSafeInt(limit);
-      const safePage = parsedPage !== undefined && parsedPage > 0 ? parsedPage : 1;
-      const safeLimit = parsedLimit !== undefined && parsedLimit > 0 ? parsedLimit : 10;
-
-      // Role-based access control
-      const currentUserId = req.user?.userId;
-
-      let filters: any = {
-        month: parseSafeInt(month),
-        year: parseSafeInt(year),
-        status: sanitizeFilterString(status),
-        departmentId: sanitizeFilterString(departmentId),
-        managerId: sanitizeFilterString(managerId)
-      };
-
-      const isSuper = req.user?.isSuperAdmin || hasPermission(req.user!, 'payroll:view_all');
-      const isManager = hasPermission(req.user!, 'payroll:view_team');
-      const isEmployee = hasPermission(req.user!, 'payroll:view_own');
-
-      if (isSuper) {
-        const sanitizedUserId = sanitizeFilterString(userId);
-        if (sanitizedUserId) {
-          filters.userId = sanitizedUserId;
-        }
-      } else if (isManager) {
-        filters.managerId = currentUserId;
-        delete filters.departmentId;
-      } else if (isEmployee) {
-        filters.userId = currentUserId;
-      } else {
-        return res.status(403).json(errorResponse('Access denied', undefined, req));
+      const scope = await resolveEmployeeScope(req, 'payroll', 'view');
+      if (!scope) {
+        res.status(403).json(errorResponse('Insufficient permissions'));
+        return;
       }
+      const { read } = await loadModulePolicy(getTenantSlug(req), 'payroll', getDb(req));
+      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
+      res.json({ success: true, data: filterPayroll(applyRowScope(row, scope), rule) });
+    } catch (error) {
+      logApiError(req, 'payroll.get', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load payroll run')));
+    }
+  }
 
-      const result = await payrollService.getPayrolls(
-        filters,
-        safePage,
-        safeLimit,
-        getDb(req)
+  // POST /api/payroll
+  async create(req: Request, res: Response): Promise<void> {
+    try {
+      const body = req.body ?? {};
+      const { read, write } = await loadModulePolicy(getTenantSlug(req), 'payroll', getDb(req));
+      const createRule = expandFieldRule(getFieldRule(req, 'payroll', 'create'), write);
+      const violations = disallowedWriteFields(body, createRule, PAYROLL_WRITE_ALWAYS_ALLOW);
+      if (violations.length > 0) {
+        res.status(403).json(errorResponse(`Not permitted to edit: ${violations.join(', ')}`));
+        return;
+      }
+      const row = await payrollService.create(
+        { period: body.period, type: body.type, runDate: body.runDate },
+        req.user!.workspaceId!,
+        getDb(req),
       );
-
-      if (!result.success) {
-        return res.status(400).json(errorResponse(result.message));
-      }
-
-      return res.status(200).json(successResponse(result.data, result.message, result.pagination));
+      auditService.log(getDb(req), auditService.fromReq(req), 'Create', 'PayrollRun', row.id, `Created payroll run ${row.period}`).catch(() => null);
+      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
+      res.status(201).json({ success: true, message: 'Payroll run created', data: filterPayroll(row, rule) });
     } catch (error) {
-      logApiError(req, 'payroll.getPayrolls', error);
-      return res.status(500).json(errorResponse('Internal server error', undefined, req));
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create payroll run'));
     }
   }
 
-  async getPayrollById(req: Request, res: Response) {
+  // DELETE /api/payroll/:id
+  async remove(req: Request, res: Response): Promise<void> {
     try {
-      const id = req.params['id'] as string;
-      const currentUserId = req.user?.userId;
-
-      if (!id) {
-        return res.status(400).json(errorResponse('ID is required'));
-      }
-
-      const result = await payrollService.getPayrollById(id, getDb(req));
-
-      if (!result.success) {
-        return res.status(404).json(errorResponse(result.message));
-      }
-
-      // Role-based access control
-      // result.data is Payroll base type; service includes user relation at runtime
-      const payrollData = result.data as any;
-
-      const isSuper = req.user?.isSuperAdmin || hasPermission(req.user!, 'payroll:view_all');
-      const isManager = hasPermission(req.user!, 'payroll:view_team');
-      const isEmployee = hasPermission(req.user!, 'payroll:view_own');
-
-      if (isSuper) {
-        return res.status(200).json(successResponse(result.data, result.message));
-      }
-
-      if (isEmployee) {
-        if (payrollData.userId !== currentUserId) {
-          return res.status(403).json(errorResponse('Access denied'));
-        }
-        return res.status(200).json(successResponse(result.data, result.message));
-      }
-
-      if (isManager) {
-        if (payrollData.user?.managerId !== currentUserId) {
-          return res.status(403).json(errorResponse('Access denied'));
-        }
-        return res.status(200).json(successResponse(result.data, result.message));
-      }
-
-      return res.status(403).json(errorResponse('Access denied'));
+      const id = req.params.id as string;
+      await payrollService.softDelete(id, req.user!.workspaceId!, getDb(req));
+      res.json({ success: true, message: 'Payroll run deleted', data: { id } });
     } catch (error) {
-      logApiError(req, 'payroll.getPayrollById', error);
-      return res.status(500).json(errorResponse('Internal server error', undefined, req));
+      const message = error instanceof Error ? error.message : 'Failed to delete payroll run';
+      res.status(message === 'Payroll run not found' ? 404 : 400).json(errorResponse(message));
     }
   }
 
-  async updatePayroll(req: Request, res: Response) {
+  // PATCH/PUT /api/payroll/:id — generic status-change entry point
+  async update(req: Request, res: Response): Promise<void> {
     try {
-      const id = req.params['id'] as string;
-      // Only HR and Admin can update payrolls
-      if (!req.user?.isSuperAdmin && !hasPermission(req.user!, 'payroll:edit')) {
-        return res.status(403).json(errorResponse('Access denied. Only HR and Admin can update payrolls'));
+      const id = req.params.id as string;
+      const { read, write } = await loadModulePolicy(getTenantSlug(req), 'payroll', getDb(req));
+      const editRule = expandFieldRule(getFieldRule(req, 'payroll', 'edit'), write);
+      const violations = disallowedWriteFields(req.body ?? {}, editRule, PAYROLL_WRITE_ALWAYS_ALLOW);
+      if (violations.length > 0) {
+        res.status(403).json(errorResponse(`Not permitted to edit: ${violations.join(', ')}`));
+        return;
       }
-
-      const {
-        baseSalary,
-        allowances,
-        deductions,
-        overtime,
-        bonus,
-        status
-      } = req.body;
-
-      if (!id) {
-        return res.status(400).json(errorResponse('ID is required'));
-      }
-
       const db = getDb(req);
-      const result = await payrollService.updatePayroll(
-        id,
-        { baseSalary, allowances, deductions, overtime, bonus, status },
-        db,
-      );
-
-      if (!result.success) {
-        return res.status(400).json(errorResponse(result.message));
-      }
-
-      const auditAction = status === 'PROCESSED' || status === 'PAID' ? 'PAYROLL_PROCESS' : 'PAYROLL_UPDATE';
-      auditService.log(db, auditService.fromReq(req), auditAction, 'Payroll', id, null, { status }).catch((err) => console.warn('[audit] log failed:', err));
-
-      return res.status(200).json(successResponse(result.data, result.message));
+      const row = await payrollService.update(id, req.body ?? {}, req.user!.workspaceId!, db);
+      auditService.log(db, auditService.fromReq(req), 'Update', 'PayrollRun', id, `Payroll run set to ${row.status}`).catch(() => null);
+      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
+      res.json({ success: true, message: 'Payroll run updated', data: filterPayroll(row, rule) });
     } catch (error) {
-      logApiError(req, 'payroll.updatePayroll', error);
-      return res.status(500).json(errorResponse('Internal server error', undefined, req));
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update payroll run'));
     }
   }
 
-  async deletePayroll(req: Request, res: Response) {
+  // POST /api/payroll/:id/generate — builds PayrollItem rows from EmployeeCompensation, DRAFT → PROCESSING
+  async generate(req: Request, res: Response): Promise<void> {
     try {
-      const id = req.params['id'] as string;
-      // Only HR and Admin can delete payrolls
-      if (!req.user?.isSuperAdmin && !hasPermission(req.user!, 'payroll:delete')) {
-        return res.status(403).json(errorResponse('Access denied. Only HR and Admin can delete payrolls'));
-      }
-      if (!id) {
-        return res.status(400).json(errorResponse('ID is required'));
-      }
-
-      const result = await payrollService.deletePayroll(id, getDb(req));
-
-      if (!result.success) {
-        return res.status(400).json(errorResponse(result.message));
-      }
-
-      return res.status(200).json(successResponse(null, result.message));
-    } catch (error) {
-      logApiError(req, 'payroll.deletePayroll', error);
-      return res.status(500).json(errorResponse('Internal server error', undefined, req));
-    }
-  }
-
-  async getPayrollStats(req: Request, res: Response) {
-    try {
-      // Only HR and Admin can view payroll statistics
-      if (!req.user?.isSuperAdmin && !hasPermission(req.user!, 'payroll:view_all')) {
-        return res.status(403).json(errorResponse('Access denied. Only HR and Admin can view payroll statistics'));
-      }
-
-      const { year } = req.query;
-
-      const result = await payrollService.getPayrollStats(getDb(req), year ? parseInt(year as string) : undefined);
-
-      if (!result.success) {
-        return res.status(400).json(errorResponse(result.message));
-      }
-
-      return res.status(200).json(successResponse(result.data, result.message));
-    } catch (error) {
-      logApiError(req, 'payroll.getPayrollStats', error);
-      return res.status(500).json(errorResponse('Internal server error', undefined, req));
-    }
-  }
-
-  async bulkProcessPayrolls(req: Request, res: Response) {
-    try {
-      // Only HR and Admin can process payrolls
-      if (!req.user?.isSuperAdmin && !hasPermission(req.user!, 'payroll:process')) {
-        return res.status(403).json(errorResponse('Access denied. Only HR and Admin can process payrolls'));
-      }
-
-      const { payrollIds } = req.body;
-
-      if (!Array.isArray(payrollIds) || payrollIds.length === 0) {
-        return res.status(400).json(errorResponse('Payroll IDs array is required'));
-      }
-
-      const result = await payrollService.bulkProcessPayrolls(payrollIds, getDb(req));
-
-      if (!result.success) {
-        return res.status(400).json(errorResponse(result.message));
-      }
-
-      return res.status(200).json(successResponse(result.data, result.message));
-    } catch (error) {
-      logApiError(req, 'payroll.bulkProcessPayrolls', error);
-      return res.status(500).json(errorResponse('Internal server error', undefined, req));
-    }
-  }
-
-  async bulkPayPayrolls(req: Request, res: Response) {
-    try {
-      // Only HR and Admin can mark payrolls as paid
-      if (!req.user?.isSuperAdmin && !hasPermission(req.user!, 'payroll:mark_paid')) {
-        return res.status(403).json(errorResponse('Access denied. Only HR and Admin can mark payrolls as paid'));
-      }
-
-      const { payrollIds } = req.body;
-
-      if (!Array.isArray(payrollIds) || payrollIds.length === 0) {
-        return res.status(400).json(errorResponse('Payroll IDs array is required'));
-      }
-
-      const result = await payrollService.bulkPayPayrolls(payrollIds, getDb(req));
-
-      if (!result.success) {
-        return res.status(400).json(errorResponse(result.message));
-      }
-
-      return res.status(200).json(successResponse(result.data, result.message));
-    } catch (error) {
-      logApiError(req, 'payroll.bulkPayPayrolls', error);
-      return res.status(500).json(errorResponse('Internal server error', undefined, req));
-    }
-  }
-
-  async sendPayrollEmail(req: Request, res: Response) {
-    try {
-      // Only HR and Admin can send payroll emails
-      if (!req.user?.isSuperAdmin && !hasPermission(req.user!, 'payroll:send_emails')) {
-        return res.status(403).json(errorResponse('Access denied. Only HR and Admin can send payroll emails'));
-      }
-
-      const id = req.params['id'] as string;
-      if (!id) {
-        return res.status(400).json(errorResponse('ID is required'));
-      }
-
-      const result = await payrollService.sendPayrollEmail(id, getDb(req));
-
-      if (!result.success) {
-        return res.status(400).json(errorResponse(result.message));
-      }
-
-      return res.status(200).json(successResponse(result.data, result.message));
-    } catch (error) {
-      logApiError(req, 'payroll.sendPayrollEmail', error);
-      return res.status(500).json(errorResponse('Internal server error', undefined, req));
-    }
-  }
-
-  async generatePayrolls(req: Request, res: Response) {
-    try {
-      // Only users with payroll:edit permission can generate payrolls
-      if (!hasPermission(req.user!, 'payroll:edit')) {
-        return res.status(403).json(errorResponse('Access denied. Insufficient permissions to generate payrolls'));
-      }
-
-      const result = await payrollService.generatePayrollsForCompany(getDb(req));
-
-      if (!result.success) {
-        return res.status(400).json(errorResponse(result.message));
-      }
-
-      return res.status(201).json(successResponse(result.data, result.message));
-    } catch (error) {
-      logApiError(req, 'payroll.generatePayrolls', error);
-      return res.status(500).json(errorResponse('Internal server error', undefined, req));
-    }
-  }
-
-  async processPayrolls(req: Request, res: Response) {
-    try {
-      // Only users with payroll:edit permission can process payrolls
-      if (!hasPermission(req.user!, 'payroll:edit')) {
-        return res.status(403).json(errorResponse('Access denied. Insufficient permissions to process payrolls'));
-      }
-
-      const result = await payrollService.processPayrollsForCompany(getDb(req));
-
-      if (!result.success) {
-        return res.status(400).json(errorResponse(result.message));
-      }
-
-      return res.status(200).json(successResponse(result.data, result.message));
-    } catch (error) {
-      logApiError(req, 'payroll.processPayrolls', error);
-      return res.status(500).json(errorResponse('Internal server error', undefined, req));
-    }
-  }
-
-  async downloadPayslip(req: Request, res: Response) {
-    try {
-      if (!req.user?.userId) {
-        return res.status(401).json(errorResponse('Authentication required', undefined, req));
-      }
-
-      const id = req.params['id'] as string;
-      const currentUserId = req.user?.userId;
-
-      const result = await payrollService.getPayrollById(id, getDb(req));
-      if (!result.success) {
-        return res.status(404).json(errorResponse(result.message));
-      }
-
-      // Service includes user relation at runtime; cast to any to access joined fields
-      const payroll = result.data as any;
-
-      if (!payroll.user) {
-        return res.status(400).json(errorResponse('Payroll user data not found'));
-      }
-
-      const isSuper = req.user?.isSuperAdmin || hasPermission(req.user!, 'payroll:view_all');
-      const isManager = hasPermission(req.user!, 'payroll:view_team');
-      const isEmployee = hasPermission(req.user!, 'payroll:view_own');
-
-      if (!isSuper) {
-        if (isEmployee && payroll.userId !== currentUserId) {
-          return res.status(403).json(errorResponse('Access denied'));
-        }
-        if (isManager && payroll.user?.managerId !== currentUserId) {
-          return res.status(403).json(errorResponse('Access denied'));
-        }
-        if (!isEmployee && !isManager) {
-          return res.status(403).json(errorResponse('Access denied'));
-        }
-      }
-
+      const id = req.params.id as string;
       const db = getDb(req);
-      const settings = await (db as any).payrollSettings.findFirst();
-      const currency: string = settings?.currency ?? 'USD';
+      const row = await payrollService.generate(id, req.user!.workspaceId!, db);
+      auditService.log(db, auditService.fromReq(req), 'Update', 'PayrollRun', id, `Generated ${row.employeeCount} payslip(s)`).catch(() => null);
+      const { read } = await loadModulePolicy(getTenantSlug(req), 'payroll', db);
+      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
+      res.json({ success: true, message: 'Payroll run generated', data: filterPayroll(row, rule) });
+    } catch (error) {
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to generate payroll run'));
+    }
+  }
 
-      const pdf = await generatePayslipPdfBuffer({
-        employeeName: `${payroll.user?.firstName ?? ''} ${payroll.user?.lastName ?? ''}`.trim(),
-        email: payroll.user?.email ?? '',
-        department: payroll.user?.department?.name ?? null,
-        position: payroll.user?.position?.title ?? null,
-        month: payroll.month,
-        year: payroll.year,
-        baseSalary: Number(payroll.baseSalary),
-        allowances: Number(payroll.allowances ?? 0),
-        deductions: Number(payroll.deductions ?? 0),
-        netSalary: Number(payroll.netSalary),
-        status: payroll.status,
-        payDate: payroll.payDate ? new Date(payroll.payDate) : null,
-        currency,
+  // GET /api/payroll/items/:itemId/payslip — JSON, for the in-app viewer
+  async getPayslip(req: Request, res: Response): Promise<void> {
+    try {
+      const slip = await loadScopedPayslip(req, res);
+      if (!slip) return; // loadScopedPayslip already answered (404/403)
+      res.json({ success: true, data: slip });
+    } catch (error) {
+      logApiError(req, 'payroll.payslip', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load payslip')));
+    }
+  }
+
+  // GET /api/payroll/items/:itemId/payslip.pdf — the downloadable document
+  async getPayslipPdf(req: Request, res: Response): Promise<void> {
+    try {
+      const slip = await loadScopedPayslip(req, res);
+      if (!slip) return;
+      const db = getDb(req);
+      const workspace = await db.workspace.findFirst({
+        where: { id: req.user!.workspaceId! },
+        select: { name: true },
       });
-
-      const monthName = new Date(payroll.year, payroll.month - 1).toLocaleString('default', { month: 'long' });
-      const filename = `payslip-${monthName}-${payroll.year}.pdf`;
-
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-      res.setHeader('Content-Length', pdf.length);
-      return res.send(pdf);
+      auditService
+        .log(db, auditService.fromReq(req), 'Export', 'PayrollItem', slip.itemId, `Downloaded payslip — ${slip.employeeName}, ${slip.period}`)
+        .catch(() => null);
+      streamPayslipPdf(slip, res, workspace?.name ?? 'Payslip');
     } catch (error) {
-      logApiError(req, 'payroll.downloadPayslip', error);
-      return res.status(500).json(errorResponse('Internal server error', undefined, req));
+      logApiError(req, 'payroll.payslip.pdf', error);
+      // Headers may already be on the wire once the PDF starts streaming; only
+      // send a JSON error if nothing has been flushed yet.
+      if (!res.headersSent) {
+        res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to generate payslip')));
+      } else {
+        res.end();
+      }
+    }
+  }
+
+  // GET /api/payroll/:id/export — CSV of the run's payslips, row-scoped
+  async exportRun(req: Request, res: Response): Promise<void> {
+    try {
+      const scope = await resolveEmployeeScope(req, 'payroll', 'view');
+      if (!scope) {
+        res.status(403).json(errorResponse('Insufficient permissions'));
+        return;
+      }
+      const id = req.params.id as string;
+      const workspaceId = req.user!.workspaceId!;
+      const db = getDb(req);
+
+      const run = await payrollService.getById(id, workspaceId, db);
+      if (!run) {
+        res.status(404).json(errorResponse('Payroll run not found'));
+        return;
+      }
+
+      const slips = (await payrollService.listPayslips(id, workspaceId, db))
+        .filter((s) => isEmployeeInScope(scope, s.employeeId));
+
+      // Amount columns are dropped entirely for a viewer whose field policy
+      // hides them — a CSV export must not become a way around the same
+      // redaction the table applies.
+      const rule = expandFieldRule(
+        getFieldRule(req, 'payroll', 'view'),
+        (await loadModulePolicy(getTenantSlug(req), 'payroll', db)).read,
+      );
+      const showGross = isConcreteFieldVisible('grossPay', rule);
+      const showDeductions = isConcreteFieldVisible('deductionsTotal', rule);
+      const showNet = isConcreteFieldVisible('netPay', rule);
+
+      const columns = [
+        { key: 'employeeName', label: 'Employee' },
+        { key: 'employeeEmail', label: 'Email' },
+        { key: 'department', label: 'Department' },
+        { key: 'jobTitle', label: 'Job Title' },
+        { key: 'period', label: 'Period' },
+        { key: 'currencyCode', label: 'Currency' },
+        ...(showGross ? [{ key: 'grossPay', label: 'Gross Pay' }] : []),
+        ...(showDeductions ? [{ key: 'deductionsTotal', label: 'Deductions' }] : []),
+        ...(showNet ? [{ key: 'netPay', label: 'Net Pay' }] : []),
+        { key: 'runStatus', label: 'Status' },
+      ];
+
+      const csv = jsonToCsv(
+        slips.map((s) => ({
+          ...s,
+          grossPay: s.grossPay.toFixed(2),
+          deductionsTotal: s.deductionsTotal.toFixed(2),
+          netPay: s.netPay.toFixed(2),
+        })),
+        columns,
+      );
+
+      const slug = run.period.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      auditService
+        .log(db, auditService.fromReq(req), 'Export', 'PayrollRun', id, `Exported ${slips.length} payslip(s) — ${run.period}`)
+        .catch(() => null);
+
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="payroll-${slug || id}.csv"`);
+      res.send(csv);
+    } catch (error) {
+      logApiError(req, 'payroll.export', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to export payroll run')));
+    }
+  }
+
+  // POST /api/payroll/:id/approve | mark-paid | reopen
+  async transition(req: Request, res: Response, next: 'APPROVED' | 'PAID' | 'DRAFT'): Promise<void> {
+    try {
+      const id = req.params.id as string;
+      const db = getDb(req);
+      const row = await payrollService.transitionStatus(id, next, req.user!.workspaceId!, db);
+      auditService.log(db, auditService.fromReq(req), 'Update', 'PayrollRun', id, `Payroll run set to ${next}`).catch(() => null);
+      const { read } = await loadModulePolicy(getTenantSlug(req), 'payroll', db);
+      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
+      res.json({ success: true, message: `Payroll run set to ${next.toLowerCase()}`, data: filterPayroll(row, rule) });
+    } catch (error) {
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update payroll run status'));
     }
   }
 }
+
+const payrollController = new PayrollController();
+export default payrollController;

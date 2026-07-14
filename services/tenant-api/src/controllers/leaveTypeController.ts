@@ -1,134 +1,103 @@
 import type { Request, Response } from 'express';
-import type { CreateLeaveTypeData, LeaveTypeFilters, UpdateLeaveTypeData } from '../services/leaveTypeService';
-import { LeaveTypeService } from '../services/leaveTypeService';
+import { leaveTypeService } from '../services/leaveTypeService';
 import { getDb } from '../utils/getDb';
-import { errorResponse, successResponse } from '../utils/response';
-import { hasPermission } from '../utils/hasPermission';
-
-const leaveTypeService = new LeaveTypeService();
+import { errorResponse } from '../utils/response';
+import { logApiError } from '../lib/logger';
+import { publicServerErrorMessage } from '../utils/publicError';
 
 export class LeaveTypeController {
-  createLeaveType = async (req: Request, res: Response): Promise<void> => {
+  // GET /api/leave-types
+  async list(req: Request, res: Response): Promise<void> {
     try {
-      const isHr = req.user?.isSuperAdmin || hasPermission(req.user!, 'settings:edit');
-      if (!isHr) {
-        res.status(403).json(errorResponse('Access denied. Only admin and HR can manage leave types.'));
+      const rows = await leaveTypeService.list(req.user!.workspaceId!, getDb(req));
+      res.json({ success: true, data: rows });
+    } catch (error) {
+      logApiError(req, 'leaveTypes.list', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load leave types')));
+    }
+  }
+
+  // GET /api/leave-types/:id
+  async getById(req: Request, res: Response): Promise<void> {
+    try {
+      const row = await leaveTypeService.getById(req.params.id as string, getDb(req));
+      if (!row) {
+        res.status(404).json(errorResponse('Leave type not found'));
         return;
       }
-
-      const leaveTypeData: CreateLeaveTypeData = {
-        name: req.body.name,
-        description: req.body.description,
-        maxDaysPerYear: req.body.maxDaysPerYear,
-        isPaid: req.body.isPaid ?? true,
-        requiresApproval: req.body.requiresApproval ?? true,
-        isActive: req.body.isActive ?? true,
-      };
-
-      const result = await leaveTypeService.createLeaveType(leaveTypeData, getDb(req));
-      res.status(result.success ? 201 : 400).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message, result.error),
-      );
+      res.json({ success: true, data: row });
     } catch (error) {
-      res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'leaveTypes.get', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load leave type')));
     }
-  };
+  }
 
-  getLeaveTypes = async (req: Request, res: Response): Promise<void> => {
+  // POST /api/leave-types
+  async create(req: Request, res: Response): Promise<void> {
     try {
-      const isHr = req.user?.isSuperAdmin || hasPermission(req.user!, 'settings:edit');
-      if (!isHr) {
-        res.status(403).json(errorResponse('Access denied. Only admin and HR can view leave type management.'));
+      const body = req.body ?? {};
+      const row = await leaveTypeService.create(
+        {
+          code: body.code,
+          name: body.name,
+          isPaid: body.isPaid,
+          isEncashable: body.isEncashable,
+          color: body.color,
+          icon: body.icon,
+          sortOrder: body.sortOrder,
+        },
+        getDb(req),
+      );
+      res.status(201).json({ success: true, message: 'Leave type created', data: row });
+    } catch (error) {
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create leave type'));
+    }
+  }
+
+  // PATCH/PUT /api/leave-types/:id
+  async update(req: Request, res: Response): Promise<void> {
+    try {
+      const row = await leaveTypeService.update(req.params.id as string, req.body ?? {}, getDb(req));
+      res.json({ success: true, message: 'Leave type updated', data: row });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to update leave type';
+      res.status(message === 'Leave type not found' ? 404 : 400).json(errorResponse(message));
+    }
+  }
+
+  // DELETE /api/leave-types/:id
+  async remove(req: Request, res: Response): Promise<void> {
+    try {
+      const id = req.params.id as string;
+      await leaveTypeService.softDelete(id, getDb(req));
+      res.json({ success: true, message: 'Leave type deleted', data: { id } });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to delete leave type';
+      res.status(message === 'Leave type not found' ? 404 : 400).json(errorResponse(message));
+    }
+  }
+
+  // POST /api/leave-types/bulk
+  async bulk(req: Request, res: Response): Promise<void> {
+    try {
+      const ids = req.body?.ids;
+      const action = req.body?.action;
+      if (!Array.isArray(ids) || ids.length === 0 || ids.some((i: unknown) => typeof i !== 'string')) {
+        res.status(400).json(errorResponse('ids must be a non-empty array of strings'));
         return;
       }
-
-      const filters: LeaveTypeFilters = {
-        isActive: req.query['isActive'] !== undefined ? req.query['isActive'] === 'true' : undefined,
-        search: req.query['search'] as string,
-      };
-
-      const result = await leaveTypeService.getLeaveTypes(filters, getDb(req));
-      res.status(result.success ? 200 : 400).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message, result.error),
-      );
-    } catch (error) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  getLeaveTypeById = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const isHr = req.user?.isSuperAdmin || hasPermission(req.user!, 'settings:edit');
-      if (!isHr) {
-        res.status(403).json(errorResponse('Access denied. Only admin and HR can view leave type details.'));
+      if (!['delete', 'archive', 'restore'].includes(action)) {
+        res.status(400).json(errorResponse('action must be delete, archive or restore'));
         return;
       }
-
-      const result = await leaveTypeService.getLeaveTypeById(req.params['id'] as string, getDb(req));
-      res.status(result.success ? 200 : 404).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
-      );
+      const count = await leaveTypeService.bulkAction(ids, action, getDb(req));
+      res.json({ success: true, message: `Bulk ${action} complete`, data: { count } });
     } catch (error) {
-      res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'leaveTypes.bulk', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Bulk action failed')));
     }
-  };
-
-  updateLeaveType = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const isHr = req.user?.isSuperAdmin || hasPermission(req.user!, 'settings:edit');
-      if (!isHr) {
-        res.status(403).json(errorResponse('Access denied. Only admin and HR can update leave types.'));
-        return;
-      }
-
-      const updateData: UpdateLeaveTypeData = {
-        name: req.body.name,
-        description: req.body.description,
-        maxDaysPerYear: req.body.maxDaysPerYear,
-        isPaid: req.body.isPaid,
-        requiresApproval: req.body.requiresApproval,
-        isActive: req.body.isActive,
-      };
-
-      const result = await leaveTypeService.updateLeaveType(req.params['id'] as string, updateData, getDb(req));
-      res.status(result.success ? 200 : 400).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message, result.error),
-      );
-    } catch (error) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  deleteLeaveType = async (req: Request, res: Response): Promise<void> => {
-    try {
-      if (!req.user?.isSuperAdmin) {
-        res.status(403).json(errorResponse('Access denied. Only admin can delete leave types.'));
-        return;
-      }
-
-      const result = await leaveTypeService.deleteLeaveType(req.params['id'] as string, getDb(req));
-      res.status(result.success ? 200 : 400).json(
-        result.success ? successResponse(null, result.message) : errorResponse(result.message, result.error),
-      );
-    } catch (error) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  getLeaveTypeUsageStats = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const isHr = req.user?.isSuperAdmin || hasPermission(req.user!, 'settings:edit');
-      if (!isHr) {
-        res.status(403).json(errorResponse('Access denied. Only admin and HR can view leave type usage stats.'));
-        return;
-      }
-
-      const result = await leaveTypeService.getLeaveTypeUsageStats(getDb(req));
-      res.status(result.success ? 200 : 400).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message, result.error),
-      );
-    } catch (error) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
+  }
 }
+
+const leaveTypeController = new LeaveTypeController();
+export default leaveTypeController;

@@ -1,21 +1,13 @@
-import type { PrismaClient, UserRole, BiometricDevice } from '@prisma/tenant-client';
-import type { TenantContext } from '@orbitahr/shared-types';
+import type { PrismaClient, BiometricDevice } from '@prisma/tenant-client';
+import type { TenantContext, JwtPayload } from '@orbitahr/shared-types';
 
 declare global {
   namespace Express {
     interface Request {
       /** Stable per-request id (see requestId middleware); echoed as X-Request-Id. */
       requestId?: string;
-      user?: {
-        userId: string;
-        email: string;
-        role: UserRole;
-        roleId: string;
-        departmentId?: string | null;
-        permissions: string[];
-        tenantSlug: string;
-        isSuperAdmin: boolean;
-      };
+      /** Set by authenticateToken — reloaded from the tenant DB on every request. */
+      user?: JwtPayload;
       db?: PrismaClient;
       tenant?: TenantContext;
       /** Populated by deviceAuth middleware on iClock routes. */
@@ -25,4 +17,3 @@ declare global {
 }
 
 export { };
-

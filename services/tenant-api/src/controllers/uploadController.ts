@@ -217,17 +217,16 @@ export class UploadController {
     }
 
     if (entityType === 'payroll' && category === 'payslips') {
-      const row = await db.payroll.findFirst({
+      const row = await db.payrollItem.findFirst({
         where: { id: entityId },
-        select: { userId: true },
+        select: { employee: { select: { userId: true } } },
       });
       if (!row) {
         throw new Error('Payroll record not found');
       }
-      if (row.userId !== userId && !hasPermission(req.user!, 'payroll:edit')) {
+      if (row.employee.userId !== userId && !hasPermission(req.user!, 'payroll:edit')) {
         throw new Error('FORBIDDEN: You cannot attach a payslip to this payroll record');
       }
-      await db_.payroll.update({ where: { id: entityId }, data: { payslipUrl: url } });
       return;
     }
 

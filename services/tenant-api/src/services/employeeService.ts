@@ -1,809 +1,1017 @@
-import { Prisma } from '@prisma/tenant-client';
-import type { PrismaClient } from '@prisma/tenant-client';
+import type { Prisma, PrismaClient, EmployeeStatus, EmploymentType, JobType } from '@prisma/tenant-client';
 import bcrypt from 'bcryptjs';
-import { randomBytes } from 'crypto';
-import type { ApiResponse, PaginatedResponse } from '../types';
-import { config } from '../config/server';
+import type { PermissionScope } from '../utils/permissionScope';
 
-function generateTempPassword(): string {
-  // 16 random bytes → base64 → first 20 chars, always contains mixed chars
-  return randomBytes(16).toString('base64').slice(0, 20);
+/* ────────────────────────────────────────────────────────────────────
+   Employee service — enterprise (workspace-scoped) schema.
+   List rows are flattened to the shape the tenant-web data table reads.
+   All queries are additionally scoped to workspaceId — that is the
+   tenant-internal isolation boundary in the multi-workspace schema.
+──────────────────────────────────────────────────────────────────── */
+
+const EMPLOYEE_INCLUDE = {
+  department: { select: { id: true, name: true } },
+  position: { select: { id: true, name: true } },
+  currency: { select: { id: true, code: true, symbol: true } },
+  manager: { select: { id: true, firstName: true, lastName: true } },
+  user: {
+    select: {
+      id: true,
+      email: true,
+      status: true,
+      // Current active role assignment (org-wide or this workspace) — one active
+      // role per user, enforced by roleService.assign(). Powers the wizard's
+      // Role field prefill in edit mode.
+      roleAssignments: { select: { roleId: true }, take: 1, orderBy: { createdAt: 'desc' } },
+    },
+  },
+  // Current (open) compensation record — the payroll engine's source of
+  // truth for pay. Employee.salary is a legacy fallback only; nothing in
+  // the payroll flow writes to it once a real EmployeeCompensation exists.
+  compensations: {
+    where: { effectiveTo: null },
+    select: { baseSalary: true, payFrequency: true, currency: { select: { code: true, symbol: true } } },
+    take: 1,
+  },
+} satisfies Prisma.EmployeeInclude;
+
+/** Deliberately permissive — a format sanity check, not an RFC 5322 parser.
+ *  Its job is to stop "not-an-email" reaching the User login record. */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const PAY_PERIODS_PER_YEAR: Record<string, number> = {
+  MONTHLY: 12,
+  SEMI_MONTHLY: 24,
+  BIWEEKLY: 26,
+  WEEKLY: 52,
+};
+
+type EmployeeWithRelations = Prisma.EmployeeGetPayload<{ include: typeof EMPLOYEE_INCLUDE }>;
+
+/** DB enum → UI token (matches the tenant-web STATUS_TONE/STATUS_LABEL keys). */
+const STATUS_TO_ROW: Record<EmployeeStatus, string> = {
+  ONBOARDING: 'onboarding',
+  ACTIVE: 'active',
+  ON_LEAVE: 'on-leave',
+  NOTICE: 'notice',
+  OFFBOARDING: 'offboarding',
+  TERMINATED: 'terminated',
+};
+const ROW_TO_STATUS: Record<string, EmployeeStatus> = {
+  onboarding: 'ONBOARDING',
+  active: 'ACTIVE',
+  'on-leave': 'ON_LEAVE',
+  on_leave: 'ON_LEAVE',
+  notice: 'NOTICE',
+  offboarding: 'OFFBOARDING',
+  terminated: 'TERMINATED',
+};
+
+const EMPLOYEE_STATUSES: EmployeeStatus[] = [
+  'ONBOARDING', 'ACTIVE', 'ON_LEAVE', 'NOTICE', 'OFFBOARDING', 'TERMINATED',
+];
+
+function normalizeStatus(input: unknown): EmployeeStatus {
+  if (typeof input !== 'string' || !input.trim()) return 'ACTIVE';
+  const upper = input.trim().toUpperCase().replace(/-/g, '_');
+  if ((EMPLOYEE_STATUSES as string[]).includes(upper)) {
+    return upper as EmployeeStatus;
+  }
+  return ROW_TO_STATUS[input.trim().toLowerCase()] ?? 'ACTIVE';
 }
 
-export interface CreateEmployeeData {
-  email: string;
-  password?: string;
+function normalizeEmploymentType(input: unknown): EmploymentType {
+  if (typeof input !== 'string' || !input.trim()) return 'FULL_TIME';
+  const upper = input.trim().toUpperCase().replace(/-/g, '_');
+  if (['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERN'].includes(upper)) {
+    return upper as EmploymentType;
+  }
+  return 'FULL_TIME';
+}
+
+/** Work mode (onsite/remote/hybrid). Unlike status/employmentType this has no
+ *  sensible default — an unset value stays null rather than guessing "onsite". */
+function normalizeJobType(input: unknown): JobType | null {
+  if (typeof input !== 'string' || !input.trim()) return null;
+  const upper = input.trim().toUpperCase().replace(/-/g, '_');
+  return ['ONSITE', 'REMOTE', 'HYBRID'].includes(upper) ? (upper as JobType) : null;
+}
+
+/** Parses a date-ish input, rejecting garbage rather than storing `Invalid Date`. */
+function parseDate(input: unknown, field: string): Date {
+  const d = new Date(input as string);
+  if (Number.isNaN(d.getTime())) throw new Error(`${field} is not a valid date`);
+  return d;
+}
+
+export interface EmployeeRow {
+  id: string;
+  employeeNumber: string | null;
+  name: string;
   firstName: string;
   lastName: string;
-  role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
-  roleId?: string;
-  departmentId?: string;
-  positionId?: string;
-  phone?: string;
-  address?: string;
-  city?: string;
-  country?: string;
-  dateOfBirth?: string;
+  email: string;
+  phone: string | null;
+  avatarUrl: string | null;
+  /** department display name (resolved from the relation) */
+  department: string;
+  departmentId: string | null;
+  position: string | null;
+  positionId: string | null;
+  /** job title (frontend column key is `role`) */
+  role: string;
+  jobTitle: string;
+  employmentType: EmploymentType;
+  /** work mode — ONSITE | REMOTE | HYBRID */
+  jobType: JobType | null;
+  status: string;
+  workingHours: number;
+  /** work location shown in the directory — NOT the home address */
+  location: string | null;
+  city: string | null;
+  country: string | null;
+  manager: string | null;
+  managerId: string | null;
+  startDate: string;
   hireDate: string;
-  probationEndDate?: string;
-  contractEndDate?: string;
-  jobType?: 'ONSITE' | 'REMOTE' | 'HYBRID';
-  employmentType?: 'FULL_TIME' | 'PART_TIME' | 'CONTRACTOR' | 'INTERN';
-  workingHours?: number;
-  basicSalary?: number;
-  salary?: number;
-  currencyId?: string;
-  allowances?: Array<{ name: string; amount: number }>;
-  managerId?: string;
-  biometricId?: string | null;
-  avatarUrl?: string | null;
+  endDate: string | null;
+  probationEndDate: string | null;
+  contractEndDate: string | null;
+  birthday: string | null;
+  /** annual salary in major currency units */
+  salary: number | null;
+  currency: string;
+  currencySymbol: string;
+  currencyId: string | null;
+  bankAccountNumber: string | null;
+  bankName: string | null;
+  bankBranchCode: string | null;
+  bio: string | null;
+  linkedinUrl: string | null;
+  githubUrl: string | null;
+  websiteUrl: string | null;
+  /** private home address — governed by the sensitive "address" catalog field */
+  address: string | null;
+  biometricId: string | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  emergencyContactRelation: string | null;
+  userId: string | null;
+  membershipId: string | null;
+  /** Currently assigned RBAC role, if the linked user has one. */
+  roleId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
 }
 
-export interface UpdateEmployeeData {
-  firstName?: string;
-  lastName?: string;
-  email?: string;
-  role?: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
-  roleId?: string;
-  departmentId?: string | null;
-  positionId?: string | null;
-  phone?: string;
-  address?: string;
+function resolveAnnualSalary(
+  e: EmployeeWithRelations,
+): { salary: number | null; currency: string | null; symbol: string | null } {
+  const comp = e.compensations[0];
+  if (comp) {
+    const periods = PAY_PERIODS_PER_YEAR[comp.payFrequency] ?? 12;
+    return {
+      salary: Math.round((comp.baseSalary * periods) / 100),
+      currency: comp.currency?.code ?? null,
+      symbol: comp.currency?.symbol ?? null,
+    };
+  }
+  if (e.salary !== null) return { salary: Math.round(e.salary / 100), currency: null, symbol: null };
+  return { salary: null, currency: null, symbol: null };
+}
+
+export function toEmployeeRow(e: EmployeeWithRelations): EmployeeRow {
+  const resolvedSalary = resolveAnnualSalary(e);
+  return {
+    id: e.id,
+    employeeNumber: e.employeeNumber,
+    name: `${e.firstName} ${e.lastName}`.trim(),
+    firstName: e.firstName,
+    lastName: e.lastName,
+    email: e.email,
+    phone: e.phone,
+    avatarUrl: e.avatarUrl,
+    department: e.department?.name ?? 'Unassigned',
+    departmentId: e.departmentId,
+    position: e.position?.name ?? null,
+    positionId: e.positionId,
+    role: e.jobTitle,
+    jobTitle: e.jobTitle,
+    employmentType: e.employmentType,
+    jobType: e.jobType,
+    status: STATUS_TO_ROW[e.status],
+    workingHours: e.workingHours,
+    location: e.location,
+    city: e.city,
+    country: e.country,
+    manager: e.manager ? `${e.manager.firstName} ${e.manager.lastName}`.trim() : null,
+    managerId: e.managerId,
+    startDate: e.startDate.toISOString(),
+    hireDate: e.startDate.toISOString(),
+    endDate: e.endDate?.toISOString() ?? null,
+    probationEndDate: e.probationEndDate?.toISOString() ?? null,
+    contractEndDate: e.contractEndDate?.toISOString() ?? null,
+    birthday: e.dateOfBirth?.toISOString() ?? null,
+    salary: resolvedSalary.salary,
+    currency: resolvedSalary.currency ?? e.currency?.code ?? 'USD',
+    currencySymbol: resolvedSalary.symbol ?? e.currency?.symbol ?? '$',
+    currencyId: e.currencyId,
+    bankAccountNumber: e.bankAccountNumber,
+    bankName: e.bankName,
+    bankBranchCode: e.bankBranchCode,
+    bio: e.bio,
+    linkedinUrl: e.linkedinUrl,
+    githubUrl: e.githubUrl,
+    websiteUrl: e.websiteUrl,
+    address: e.address,
+    biometricId: e.biometricId,
+    emergencyContactName: e.emergencyContactName,
+    emergencyContactPhone: e.emergencyContactPhone,
+    emergencyContactRelation: e.emergencyContactRelation,
+    userId: e.userId,
+    membershipId: e.membershipId,
+    roleId: e.user?.roleAssignments[0]?.roleId ?? null,
+    createdAt: e.createdAt.toISOString(),
+    updatedAt: e.updatedAt.toISOString(),
+    deletedAt: e.deletedAt?.toISOString() ?? null,
+  };
+}
+
+export interface BulkImportReport {
+  created: number;
+  updated: number;
+  skipped: number;
+  failed: number;
+  errors: { row: number; email?: string; message: string }[];
+}
+
+export interface EmployeeListFilters {
+  search?: string;
+  status?: string;
+  departmentId?: string;
+  department?: string;
+  employmentType?: string;
+  /** direct reports of the given employee — powers the "My Team" view */
+  managerId?: string;
+  /** 1-based page number */
+  page?: number;
+  /** rows per page (clamped to MAX_PAGE_SIZE) */
+  limit?: number;
+}
+
+export interface Pagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface EmployeeListResult {
+  rows: EmployeeRow[];
+  pagination: Pagination;
+}
+
+/** Unchanged from the pre-pagination behaviour, so callers that don't pass
+ *  page/limit (org chart, manager pickers, direct reports) keep the same rows.
+ *  The difference is that `pagination.total` now tells the caller when the
+ *  page it got is not the whole set, instead of truncating silently. */
+const DEFAULT_PAGE_SIZE = 500;
+const MAX_PAGE_SIZE = 500;
+
+export interface EmployeeViewer {
+  employeeId: string | null;
+  departmentId: string | null;
+  scope: PermissionScope;
+}
+
+export interface CreateEmployeeInput {
+  firstName: string;
+  lastName: string;
+  email: string;
+  jobTitle: string;
+  phone: string;
+  departmentId?: string;
+  /** department display name — resolved to departmentId when no id given */
+  department?: string;
+  positionId?: string;
+  employmentType?: string;
+  /** work mode — ONSITE | REMOTE | HYBRID */
+  jobType?: string;
+  status?: string;
+  workingHours?: number;
+  /** work location shown in the directory (e.g. "San Francisco, US") */
+  location: string;
   city?: string;
   country?: string;
+  /** private home address */
+  address?: string;
+  bio?: string;
+  managerId?: string;
+  startDate?: string;
   dateOfBirth?: string;
+  endDate?: string;
   probationEndDate?: string;
   contractEndDate?: string;
-  managerId?: string | null;
-  isActive?: boolean;
-  jobType?: 'ONSITE' | 'REMOTE' | 'HYBRID';
-  employmentType?: 'FULL_TIME' | 'PART_TIME' | 'CONTRACTOR' | 'INTERN';
-  workingHours?: number;
-  basicSalary?: number;
-  salary?: number;
+  /** annual salary in major currency units */
+  salary: number;
   currencyId?: string;
-  allowances?: Array<{ name: string; amount: number }>;
+  /** currency code (e.g. "USD") — resolved to currencyId when no id given */
+  currency?: string;
+  bankAccountNumber?: string;
+  bankName?: string;
+  bankBranchCode?: string;
+  avatarUrl?: string;
+  linkedinUrl?: string;
+  githubUrl?: string;
+  websiteUrl?: string;
+  biometricId?: string;
   emergencyContactName?: string;
   emergencyContactPhone?: string;
   emergencyContactRelation?: string;
-  biometricId?: string | null;
-  avatarUrl?: string | null;
+  userId?: string;
+  membershipId?: string;
+  /** Initial login password. Omit to create an INVITED account with no password yet. */
+  password?: string;
+  /** Whether to create/link a login account for this employee. Defaults to true. */
+  createLogin?: boolean;
 }
 
-export interface EmployeeFilters {
-  departmentId?: string;
-  role?: string;
-  isActive?: boolean;
-  search?: string;
-  managerId?: string;
-}
+const UPDATABLE_FIELDS = [
+  'firstName', 'lastName', 'email', 'phone', 'jobTitle', 'workingHours',
+  'location', 'city', 'country', 'address', 'bio', 'linkedinUrl', 'githubUrl',
+  'websiteUrl', 'avatarUrl', 'employeeNumber', 'bankAccountNumber',
+  'bankName', 'bankBranchCode', 'biometricId', 'emergencyContactName',
+  'emergencyContactPhone', 'emergencyContactRelation',
+] as const;
 
-export interface OrgChartNode {
-  id: string;
-  name: string;
-  title: string | null;
-  departmentName: string | null;
-  managerId: string | null;
-  children: OrgChartNode[];
-}
-
-interface DeleteEmployeeActor {
-  userId: string;
-  role?: string;
-  isSuperAdmin?: boolean;
-}
-
-const USER_SELECT = {
-  id: true, email: true, firstName: true, lastName: true,
-  avatar: true, avatarUrl: true, phone: true, address: true, city: true, country: true,
-  dateOfBirth: true, hireDate: true,
-  probationEndDate: true, contractEndDate: true,
-  isActive: true, departmentId: true, positionId: true, biometricId: true,
-  emergencyContactName: true, emergencyContactPhone: true, emergencyContactRelation: true,
-  employmentType: true, jobType: true, workingHours: true, basicSalary: true, salary: true,
-  currency: true, currencyId: true,
-  createdAt: true, updatedAt: true,
-  currencyRef: { select: { id: true, code: true, name: true, symbol: true } },
-  department: { select: { id: true, name: true } },
-  position: { select: { id: true, title: true } },
-  manager: { select: { id: true, firstName: true, lastName: true, email: true } },
-  salaryAllowances: { where: { isActive: true } },
-  roleRef: { select: { id: true, name: true, label: true, isSuperAdmin: true } },
-};
-
-function calculateDiff(oldObj: any, newObj: any): { oldValues: any; newValues: any } {
-  const oldValues: any = {};
-  const newValues: any = {};
-  
-  for (const key in newObj) {
-    if (Object.prototype.hasOwnProperty.call(newObj, key)) {
-      const oldVal = oldObj[key];
-      const newVal = newObj[key];
-
-      // Deep compare for simple values or dates/decimals
-      const isDate = oldVal instanceof Date || newVal instanceof Date;
-      const isDecimal = (oldVal && oldVal.toNumber) || (newVal && newVal.toNumber);
-
-      let changed = false;
-      if (isDate) {
-        changed = new Date(oldVal).getTime() !== new Date(newVal).getTime();
-      } else if (isDecimal) {
-        changed = String(oldVal) !== String(newVal);
-      } else {
-        changed = JSON.stringify(oldVal) !== JSON.stringify(newVal);
-      }
-
-      if (changed) {
-        oldValues[key] = oldVal;
-        newValues[key] = newVal;
-      }
-    }
-  }
-  return { oldValues, newValues };
-}
+/** Pay frequency the wizard's monthly "basic salary" implies, and the divisor
+ *  used to derive it back out of the annual figure the form submits. */
+const DEFAULT_PAY_FREQUENCY = 'MONTHLY';
 
 export class EmployeeService {
-  async createEmployee(
-    data: CreateEmployeeData,
+  async list(
+    filters: EmployeeListFilters,
+    viewer: EmployeeViewer,
+    workspaceId: string,
     db: PrismaClient,
-    tenantSlug?: string,
-  ): Promise<ApiResponse<unknown>> {
-    const existing = await db.user.findUnique({ where: { email: data.email } });
-    if (existing) return { success: false, message: 'User with this email already exists' };
+  ): Promise<EmployeeListResult> {
+    const where: Prisma.EmployeeWhereInput = { workspaceId, deletedAt: null };
 
-    if (data.departmentId) {
-      const dept = await db.department.findUnique({ where: { id: data.departmentId } });
-      if (!dept) return { success: false, message: 'Department not found' };
+    if (viewer.scope === 'own') {
+      where.id = viewer.employeeId ?? '__none__';
+    } else if (viewer.scope === 'team') {
+      // Own record + direct reports
+      where.OR = [
+        { id: viewer.employeeId ?? '__none__' },
+        { managerId: viewer.employeeId ?? '__none__' },
+      ];
+    } else if (viewer.scope === 'department') {
+      where.OR = [
+        { id: viewer.employeeId ?? '__none__' },
+        { departmentId: viewer.departmentId ?? '__none__' },
+      ];
     }
 
-    // ── Date Validation ──────────────────────────────────────────────────────
-    const dob = data.dateOfBirth ? new Date(data.dateOfBirth) : null;
-    const hire = new Date(data.hireDate);
-    const today = new Date();
-
-    if (dob && dob > today) return { success: false, message: 'Date of birth cannot be in the future' };
-    if (hire < (dob || new Date(0))) return { success: false, message: 'Hire date cannot be before date of birth' };
-    
-    // Minimum age check (e.g. 16 years)
-    if (dob) {
-      const age = today.getFullYear() - dob.getFullYear();
-      if (age < 16) return { success: false, message: 'Employee must be at least 16 years old' };
+    if (filters.status) where.status = normalizeStatus(filters.status);
+    if (filters.employmentType) where.employmentType = normalizeEmploymentType(filters.employmentType);
+    if (filters.managerId) where.managerId = filters.managerId;
+    if (filters.departmentId) {
+      where.departmentId = filters.departmentId;
+    } else if (filters.department) {
+      where.department = { is: { name: { in: filters.department.split(','), mode: 'insensitive' } } };
     }
-
-    const plainPassword = data.password?.trim() || generateTempPassword();
-    const hashedPassword = await bcrypt.hash(plainPassword, 12);
-    // ... rest same
-
-    let roleEnum = data.role;
-    let roleId = data.roleId;
-
-    // Synchronize role enum and roleId model reference
-    if (roleId) {
-      const roleModel = await db.role.findUnique({ where: { id: roleId } });
-      if (roleModel) {
-        roleEnum = roleModel.name as any;
-      }
-    } else if (roleEnum) {
-      const roleModel = await db.role.findUnique({ where: { name: roleEnum } });
-      if (roleModel) {
-        roleId = roleModel.id;
-      }
-    }
-
-    // Resolve the selected currency (keep the `currency` string in sync with the FK)
-    const currencyFields = await this.resolveCurrencyFields(data.currencyId, db);
-
-    const user = await db.user.create({
-      data: {
-        email: data.email,
-        password: hashedPassword,
-        firstName: data.firstName,
-        lastName: data.lastName,
-        roleId: roleId,
-        departmentId: data.departmentId,
-        positionId: data.positionId,
-        ...currencyFields,
-// ... rest of data object
-        phone: data.phone,
-        address: data.address,
-        city: data.city,
-        country: data.country,
-        dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
-        hireDate: new Date(data.hireDate),
-        probationEndDate: data.probationEndDate ? new Date(data.probationEndDate) : null,
-        contractEndDate: data.contractEndDate ? new Date(data.contractEndDate) : null,
-        managerId: data.managerId,
-        jobType: data.jobType ?? 'ONSITE',
-        employmentType: data.employmentType ?? 'FULL_TIME',
-        workingHours: data.workingHours ?? 40,
-        basicSalary: data.basicSalary ? new Prisma.Decimal(data.basicSalary) : null,
-        salary: data.salary ? new Prisma.Decimal(data.salary) : null,
-        isActive: true,
-        biometricId: data.biometricId || null,
-        avatarUrl: data.avatarUrl || null,
-      } as any,
-      select: USER_SELECT,
-    }) as any;
-
-    if (data.allowances?.length) {
-      await db.salaryAllowance.createMany({
-        data: data.allowances.map((a) => ({
-          userId: user.id,
-          name: a.name,
-          amount: new Prisma.Decimal(a.amount),
-          isActive: true,
-        })),
-      });
-    }
-
-    await this.createEmployeeLeaveBalances(user.id, db);
-
-    // Send onboarding welcome email to the employee
-    if (tenantSlug && process.env.NODE_ENV !== 'test') {
-      try {
-        const MasterPrisma = await import('@prisma/master-client');
-        const masterDb = new MasterPrisma.PrismaClient({
-          datasources: { db: { url: process.env['MASTER_DATABASE_URL'] } },
-        });
-        const tenant = await masterDb.tenant.findUnique({ where: { slug: tenantSlug } });
-        const companyName = tenant?.name || tenantSlug.charAt(0).toUpperCase() + tenantSlug.slice(1);
-        await masterDb.$disconnect();
-
-        const baseUrl = (config.frontendUrl || '').split(',')[0]?.trim() || 'http://localhost:3000';
-        let tenantUrl = baseUrl;
-        
-        try {
-          const urlObj = new URL(baseUrl);
-          if (tenant?.customDomain) {
-            urlObj.hostname = tenant.customDomain;
-          } else {
-            const subdomainPrefix = tenant?.subdomain || tenantSlug;
-            if (urlObj.hostname === 'localhost' || urlObj.hostname === '127.0.0.1') {
-              urlObj.hostname = `${subdomainPrefix}.localhost`;
-            } else {
-              urlObj.hostname = `${subdomainPrefix}.${urlObj.hostname}`;
-            }
-          }
-          tenantUrl = urlObj.origin;
-        } catch (e) {
-          console.error('[employeeService] Failed to parse frontendUrl:', e);
-          tenantUrl = `http://${tenantSlug}.localhost:3000`;
-        }
-
-        const loginUrl = `${tenantUrl.replace(/\/$/, '')}/login`;
-
-        const { emailService } = await import('./emailService');
-        await emailService.sendEmployeeWelcome(
-          user.email,
-          user.firstName,
-          user.email,
-          plainPassword,
-          loginUrl,
-          companyName,
-        );
-      } catch (err) {
-        console.error('[employeeService] Failed to send welcome email:', err);
-      }
-    }
-
-    const formatted = {
-      ...user,
-      role: (user as any).roleRef?.name || (user as any).role || '',
-    };
-    return { success: true, message: 'Employee created successfully', data: formatted };
-  }
-
-  async getEmployees(
-    page = 1,
-    limit = 10,
-    filters: EmployeeFilters = {},
-    db: PrismaClient,
-  ): Promise<PaginatedResponse<unknown>> {
-    const where: Prisma.UserWhereInput = {
-      isActive: filters.isActive !== undefined ? filters.isActive : true,
-      ...(filters.departmentId && { departmentId: filters.departmentId }),
-      ...(filters.role && { roleRef: { name: filters.role } }),
-      ...(filters.managerId && { managerId: filters.managerId }),
-      ...(filters.search && {
+    if (filters.search?.trim()) {
+      const q = filters.search.trim();
+      where.AND = [{
         OR: [
-          { firstName: { contains: filters.search, mode: 'insensitive' } },
-          { lastName: { contains: filters.search, mode: 'insensitive' } },
-          { email: { contains: filters.search, mode: 'insensitive' } },
+          { firstName: { contains: q, mode: 'insensitive' } },
+          { lastName: { contains: q, mode: 'insensitive' } },
+          { email: { contains: q, mode: 'insensitive' } },
+          { jobTitle: { contains: q, mode: 'insensitive' } },
+          { department: { is: { name: { contains: q, mode: 'insensitive' } } } },
         ],
-      }),
-    };
+      }];
+    }
 
-    const skip = (page - 1) * limit;
-    const [data, total] = await Promise.all([
-      db.user.findMany({ where, select: USER_SELECT, orderBy: { createdAt: 'desc' }, skip, take: limit }),
-      db.user.count({ where }),
+    const limit = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.trunc(filters.limit ?? DEFAULT_PAGE_SIZE)));
+    const page = Math.max(1, Math.trunc(filters.page ?? 1));
+
+    const [total, employees] = await Promise.all([
+      db.employee.count({ where }),
+      db.employee.findMany({
+        where,
+        include: EMPLOYEE_INCLUDE,
+        orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
     ]);
 
-    const formatted = data.map((user: any) => ({
-      ...user,
-      role: user.roleRef?.name || user.role || '',
-    }));
-
     return {
-      success: true,
-      message: 'Employees retrieved successfully',
-      data: formatted,
-      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      rows: employees.map(toEmployeeRow),
+      pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
     };
   }
 
-  async getEmployeeById(employeeId: string, db: PrismaClient): Promise<ApiResponse<unknown>> {
-    const employee = await db.user.findUnique({ where: { id: employeeId }, select: USER_SELECT });
-    if (!employee) return { success: false, message: 'Employee not found' };
-    const formatted = {
-      ...employee,
-      role: (employee as any).roleRef?.name || (employee as any).role || '',
-    };
-    return { success: true, message: 'Employee retrieved successfully', data: formatted };
-  }
-
-  async updateEmployee(employeeId: string, data: UpdateEmployeeData, db: PrismaClient): Promise<ApiResponse<unknown>> {
-    const existing = await db.user.findUnique({ where: { id: employeeId } });
-    if (!existing) return { success: false, message: 'Employee not found' };
-
-    if (data.managerId) {
-      if (data.managerId === employeeId) {
-        return { success: false, message: 'An employee cannot be their own manager' };
-      }
-      const hasCycle = await this.wouldCreateManagerCycle(employeeId, data.managerId, db);
-      if (hasCycle) {
-        return { success: false, message: 'This assignment would create a circular management chain' };
-      }
-    }
-
-    let roleEnum = data.role;
-    let roleId = data.roleId;
-
-    if (roleId) {
-      const roleModel = await db.role.findUnique({ where: { id: roleId } });
-      if (roleModel) {
-        roleEnum = roleModel.name as any;
-      }
-    } else if (roleEnum) {
-      const roleModel = await db.role.findUnique({ where: { name: roleEnum } });
-      if (roleModel) {
-        roleId = roleModel.id;
-      }
-    }
-
-    // Guardrail check: prevent deactivating or demoting the last active super admin
-    if (data.isActive === false || roleId !== undefined) {
-      const activeWillBe = data.isActive !== undefined ? data.isActive : (existing.isActive ?? true);
-      const { GuardrailService } = require('./guardrailService');
-      const guard = await GuardrailService.checkUserDeactivationOrRoleChange(
-        employeeId,
-        activeWillBe,
-        roleId !== undefined ? roleId : existing.roleId,
-        db
-      );
-      if (!guard.allowed) {
-        return { success: false, message: guard.message || 'Action blocked by guardrails' };
-      }
-    }
-
-    const updateData: Prisma.UserUpdateInput = {
-      ...(data.firstName !== undefined && { firstName: data.firstName }),
-      ...(data.lastName !== undefined && { lastName: data.lastName }),
-      ...(data.email !== undefined && { email: data.email }),
-      ...(roleId && { roleId: roleId }),
-      ...(data.departmentId !== undefined && { departmentId: data.departmentId || null }),
-      ...(data.positionId !== undefined && { positionId: data.positionId || null }),
-      ...(data.phone !== undefined && { phone: data.phone }),
-      ...(data.address !== undefined && { address: data.address }),
-      ...(data.city !== undefined && { city: data.city }),
-      ...(data.country !== undefined && { country: data.country }),
-      ...(data.dateOfBirth && { dateOfBirth: new Date(data.dateOfBirth) }),
-      ...(data.probationEndDate !== undefined && { probationEndDate: data.probationEndDate ? new Date(data.probationEndDate) : null }),
-      ...(data.contractEndDate !== undefined && { contractEndDate: data.contractEndDate ? new Date(data.contractEndDate) : null }),
-      ...(data.managerId !== undefined && { managerId: data.managerId }),
-      ...(data.jobType && { jobType: data.jobType }),
-      ...(data.employmentType && { employmentType: data.employmentType }),
-      ...(data.workingHours && { workingHours: data.workingHours }),
-      ...(data.basicSalary && { basicSalary: new Prisma.Decimal(data.basicSalary) }),
-      ...(data.salary && { salary: new Prisma.Decimal(data.salary) }),
-      ...(data.isActive !== undefined && { isActive: data.isActive }),
-      ...(data.emergencyContactName !== undefined && { emergencyContactName: data.emergencyContactName }),
-      ...(data.emergencyContactPhone !== undefined && { emergencyContactPhone: data.emergencyContactPhone }),
-      ...(data.emergencyContactRelation !== undefined && { emergencyContactRelation: data.emergencyContactRelation }),
-      ...(data.biometricId !== undefined && { biometricId: data.biometricId || null }),
-      ...(data.avatarUrl !== undefined && { avatarUrl: data.avatarUrl }),
-    };
-
-    // Keep the `currency` string in sync with the selected currency FK
-    if (data.currencyId !== undefined) {
-      const currencyFields = await this.resolveCurrencyFields(data.currencyId, db);
-      Object.assign(updateData, currencyFields);
-    }
-
-    // ── Auto log career mobility if role/department changed ────────────────
-    try {
-      const { successionService } = await import('./successionService');
-      await successionService.autoLogMobilityIfChanged(employeeId, data.positionId, data.departmentId, db);
-    } catch (err) {
-      console.warn('[employeeService] autoLogMobilityIfChanged failed:', err);
-    }
-
-    const updated = await db.user.update({ where: { id: employeeId }, data: updateData, select: USER_SELECT });
-
-    // ── Explicit ROLE_CHANGE audit entry ─────────────────────────────────────
-    const oldRoleModel = existing.roleId ? await db.role.findUnique({ where: { id: existing.roleId } }) : null;
-    const oldRoleName = oldRoleModel?.name || (existing as any).role || '';
-    if (roleEnum && oldRoleName !== roleEnum) {
-      try {
-        await (db as any).auditLog.create({
-          data: {
-            action: 'ROLE_CHANGE',
-            entity: 'Employee',
-            entityId: employeeId,
-            userId: employeeId,
-            oldValues: { role: oldRoleName },
-            newValues: { role: roleEnum },
-          },
-        });
-      } catch (err) {
-        console.warn('[employeeService] ROLE_CHANGE audit failed:', err);
-      }
-    }
-
-    // ── Audit Diffing ────────────────────────────────────────────────────────
-    try {
-      const { oldValues, newValues } = calculateDiff(existing, updateData);
-      if (Object.keys(newValues).length > 0) {
-        import('./auditService').then(({ auditService }) => {
-          auditService.log(db, { userId: employeeId }, 'UPDATE', 'Employee', employeeId, oldValues, newValues).catch(() => null);
-        });
-      }
-    } catch (err) {
-      console.warn('[employeeService] Audit diff failed:', err);
-    }
-
-    if (data.allowances) {
-      await db.salaryAllowance.updateMany({ where: { userId: employeeId }, data: { isActive: false } });
-      if (data.allowances.length) {
-        await db.salaryAllowance.createMany({
-          data: data.allowances.map((a) => ({
-            userId: employeeId,
-            name: a.name,
-            amount: new Prisma.Decimal(a.amount),
-            isActive: true,
-          })),
-        });
-      }
-    }
-
-    const formatted = {
-      ...updated,
-      role: (updated as any).roleRef?.name || (updated as any).role || '',
-    };
-
-    return { success: true, message: 'Employee updated successfully', data: formatted };
-  }
-
-  async deleteEmployee(employeeId: string, actor: DeleteEmployeeActor, db: PrismaClient): Promise<ApiResponse<null>> {
-    const existing = await db.user.findUnique({
-      where: { id: employeeId },
-      include: { roleRef: { select: { isSuperAdmin: true } } }
-    });
-    if (!existing) return { success: false, message: 'Employee not found' };
-
-    if (actor.userId === employeeId) {
-      return { success: false, message: 'You cannot delete your own account.' };
-    }
-
-    // Guardrail Check: prevent deleting the last active super admin
-    const { GuardrailService } = require('./guardrailService');
-    const guard = await GuardrailService.checkUserDeactivationOrRoleChange(
-      employeeId,
-      false, // Deletion deactivates
-      undefined,
-      db
-    );
-    if (!guard.allowed) {
-      return { success: false, message: guard.message || 'Action blocked by guardrails' };
-    }
-
-    if (!actor.isSuperAdmin && existing.roleRef?.isSuperAdmin) {
-      return { success: false, message: 'Non-admin users cannot delete super admin accounts.' };
-    }
-
-    if (existing.roleRef?.isSuperAdmin) {
-      const adminCount = await db.user.count({ where: { roleRef: { isSuperAdmin: true }, isActive: true } });
-      if (adminCount <= 1) {
-        return { success: false, message: 'Cannot delete the last admin. At least one admin must remain.' };
-      }
-    }
-
-    const timestamp = Math.floor(Date.now() / 1000);
-    const deletedEmail = `deleted_${timestamp}_${existing.email}`;
-
-    await db.user.update({ 
-      where: { id: employeeId }, 
-      data: { 
-        isActive: false,
-        email: deletedEmail
-      } 
-    });
-    return { success: true, message: 'Employee deleted successfully' };
-  }
-
-  async importEmployees(csvData: string, db: PrismaClient): Promise<ApiResponse<{ count: number; errors: string[] }>> {
-    const { parseCsv } = await import('../utils/csv');
-    const rows = parseCsv(csvData);
-    if (rows.length === 0) return { success: false, message: 'No valid data found in CSV' };
-
-    let count = 0;
-    const errors: string[] = [];
-
-    for (const [index, row] of rows.entries()) {
-      try {
-        const email = row.email || row.Email;
-        if (!email) {
-          errors.push(`Row ${index + 1}: Missing email`);
-          continue;
-        }
-
-        const existing = await db.user.findUnique({ where: { email } });
-        if (existing) {
-          errors.push(`Row ${index + 1}: Email ${email} already exists`);
-          continue;
-        }
-
-        const firstName = row.firstName || row.FirstName || row['First Name'] || '';
-        const lastName = row.lastName || row.LastName || row['Last Name'] || '';
-        const role = (row.role || row.Role || 'EMPLOYEE').toUpperCase() as any;
-        const departmentName = row.department || row.Department || '';
-        const positionTitle = row.position || row.Position || '';
-        const hireDateVal = (row.hireDate || row.HireDate || row['Hire Date']) as string;
-        const hireDate = hireDateVal ? new Date(hireDateVal) : new Date();
-        const probationEndDateVal = (row.probationEndDate || row.ProbationEndDate || row['Probation End Date']) as string;
-        const probationEndDate = probationEndDateVal ? new Date(probationEndDateVal) : null;
-        const contractEndDateVal = (row.contractEndDate || row.ContractEndDate || row['Contract End Date']) as string;
-        const contractEndDate = contractEndDateVal ? new Date(contractEndDateVal) : null;
-
-        // Find or create department
-        let departmentId: string | undefined;
-        if (departmentName) {
-          let dept = await db.department.findFirst({ where: { name: departmentName } });
-          if (!dept) {
-            dept = await db.department.create({ data: { name: departmentName, isActive: true } });
-          }
-          departmentId = dept.id;
-        }
-
-        // Find or create position
-        let positionId: string | undefined;
-        if (positionTitle) {
-          let pos = await db.position.findFirst({ where: { title: positionTitle, departmentId } });
-          if (!pos) {
-            pos = await db.position.create({ data: { title: positionTitle, departmentId, isActive: true } });
-          }
-          positionId = pos.id;
-        }
-
-        const tempPassword = randomBytes(8).toString('hex');
-        const hashedPassword = await bcrypt.hash(tempPassword, 10);
-
-        const targetRoleName = ['ADMIN', 'MANAGER', 'HR', 'EMPLOYEE'].includes(role) ? role : 'EMPLOYEE';
-        const roleRecord = await db.role.findUnique({ where: { name: targetRoleName } });
-
-        await db.user.create({
-          data: {
-            email,
-            password: hashedPassword,
-            firstName,
-            lastName,
-            roleId: roleRecord?.id || null,
-            departmentId,
-            positionId,
-            hireDate,
-            probationEndDate,
-            contractEndDate,
-            isActive: true,
-          },
-        });
-
-        count++;
-        
-        // Log temp password for now (in production we'd send an email)
-        console.log(`Imported ${email} with temp password: ${tempPassword}`);
-      } catch (err: any) {
-        errors.push(`Row ${index + 1}: ${err.message}`);
-      }
-    }
-
-    return {
-      success: true,
-      message: `Successfully imported ${count} employees`,
-      data: { count, errors },
-    };
-  }
-
-  async getDepartments(db: PrismaClient): Promise<ApiResponse<unknown[]>> {
-    const departments = await db.department.findMany({
-      where: { isActive: true },
-      select: { id: true, name: true, description: true },
-      orderBy: { name: 'asc' },
-    });
-    return { success: true, message: 'Departments retrieved successfully', data: departments };
-  }
-
-  /** Cap prevents unbounded manager directory responses on large tenants. */
-  private static readonly MANAGER_LIST_MAX = 2000;
-
-  async getManagers(db: PrismaClient): Promise<ApiResponse<unknown[]>> {
-    const managers = await db.user.findMany({
-      where: {
-        roleRef: {
-          name: {
-            in: ['ADMIN', 'MANAGER', 'HR'],
-          },
-        },
-        isActive: true,
-      },
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-        email: true,
-        roleRef: {
-          select: {
-            name: true,
-          },
-        },
-        department: { select: { id: true, name: true } },
-      },
-      orderBy: [{ roleRef: { name: 'asc' } }, { firstName: 'asc' }],
-      take: EmployeeService.MANAGER_LIST_MAX,
-    });
-    const formatted = managers.map((user: any) => ({
-      ...user,
-      role: user.roleRef?.name || '',
-    }));
-    return { success: true, message: 'Managers retrieved successfully', data: formatted };
-  }
-
-  async getEmployeeAllowances(userId: string, db: PrismaClient): Promise<ApiResponse<unknown[]>> {
-    const user = await db.user.findUnique({ where: { id: userId }, select: { id: true } });
-    if (!user) return { success: false, message: 'Employee not found' };
-    const allowances = await db.salaryAllowance.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'asc' },
-    });
-    return { success: true, message: 'Allowances retrieved successfully', data: allowances };
-  }
-
-  async addAllowance(
-    userId: string,
-    data: { name: string; amount: number },
+  async getById(
+    id: string,
+    viewer: EmployeeViewer,
+    workspaceId: string,
     db: PrismaClient,
-  ): Promise<ApiResponse<unknown>> {
-    const user = await db.user.findUnique({ where: { id: userId }, select: { id: true } });
-    if (!user) return { success: false, message: 'Employee not found' };
-    const allowance = await db.salaryAllowance.create({
-      data: { userId, name: data.name.trim(), amount: new Prisma.Decimal(data.amount), isActive: true },
+  ): Promise<EmployeeRow | null> {
+    const e = await db.employee.findFirst({
+      where: { id, workspaceId, deletedAt: null },
+      include: EMPLOYEE_INCLUDE,
     });
-    return { success: true, message: 'Allowance added successfully', data: allowance };
-  }
-
-  async updateAllowance(
-    userId: string,
-    allowanceId: string,
-    data: { name?: string; amount?: number; isActive?: boolean },
-    db: PrismaClient,
-  ): Promise<ApiResponse<unknown>> {
-    const existing = await db.salaryAllowance.findFirst({ where: { id: allowanceId, userId } });
-    if (!existing) return { success: false, message: 'Allowance not found' };
-    const allowance = await db.salaryAllowance.update({
-      where: { id: allowanceId },
-      data: {
-        ...(data.name !== undefined && { name: data.name.trim() }),
-        ...(data.amount !== undefined && { amount: new Prisma.Decimal(data.amount) }),
-        ...(data.isActive !== undefined && { isActive: data.isActive }),
-      },
-    });
-    return { success: true, message: 'Allowance updated successfully', data: allowance };
-  }
-
-  async deleteAllowance(userId: string, allowanceId: string, db: PrismaClient): Promise<ApiResponse<null>> {
-    const existing = await db.salaryAllowance.findFirst({ where: { id: allowanceId, userId } });
-    if (!existing) return { success: false, message: 'Allowance not found' };
-    await db.salaryAllowance.delete({ where: { id: allowanceId } });
-    return { success: true, message: 'Allowance deleted successfully' };
-  }
-
-  private async wouldCreateManagerCycle(employeeId: string, proposedManagerId: string, db: PrismaClient): Promise<boolean> {
-    let cursor: string | null = proposedManagerId;
-    const seen = new Set<string>();
-    while (cursor && !seen.has(cursor)) {
-      seen.add(cursor);
-      const node: { managerId: string | null } | null = await db.user.findUnique({ where: { id: cursor }, select: { managerId: true } });
-      if (!node) break;
-      cursor = node.managerId;
-      if (cursor === employeeId) return true;
+    if (!e) return null;
+    if (viewer.scope === 'own' && e.id !== viewer.employeeId) return null;
+    if (viewer.scope === 'team' && e.id !== viewer.employeeId && e.managerId !== viewer.employeeId) return null;
+    if (
+      viewer.scope === 'department' &&
+      e.id !== viewer.employeeId &&
+      (!viewer.departmentId || e.departmentId !== viewer.departmentId)
+    ) {
+      return null;
     }
-    return false;
+    return toEmployeeRow(e);
+  }
+
+  private async resolveDepartment(
+    workspaceId: string,
+    input: { departmentId?: string; department?: string },
+    db: PrismaClient,
+  ): Promise<string | null> {
+    if (input.departmentId) {
+      const dept = await db.department.findFirst({
+        where: { id: input.departmentId, workspaceId, deletedAt: null },
+        select: { id: true },
+      });
+      if (dept) return dept.id;
+    }
+    if (input.department) {
+      const dept = await db.department.findFirst({
+        where: { name: { equals: input.department, mode: 'insensitive' }, workspaceId, deletedAt: null },
+        select: { id: true },
+      });
+      if (dept) return dept.id;
+    }
+    return null;
+  }
+
+  private async resolvePosition(positionId: string | undefined, db: PrismaClient): Promise<string | null> {
+    if (!positionId) return null;
+    const position = await db.position.findFirst({ where: { id: positionId, deletedAt: null }, select: { id: true } });
+    return position?.id ?? null;
+  }
+
+  private async resolveCurrency(
+    input: { currencyId?: string; currency?: string },
+    db: PrismaClient,
+  ): Promise<string | null> {
+    if (input.currencyId) {
+      const currency = await db.currency.findFirst({ where: { id: input.currencyId, deletedAt: null }, select: { id: true } });
+      if (currency) return currency.id;
+    }
+    if (input.currency) {
+      const currency = await db.currency.findFirst({
+        where: { code: { equals: input.currency, mode: 'insensitive' }, deletedAt: null },
+        select: { id: true },
+      });
+      if (currency) return currency.id;
+    }
+    return null;
   }
 
   /**
-   * Resolve the currency FK into the fields persisted on the user.
-   * Returns both `currencyId` and the in-sync `currency` (ISO code) so existing
-   * consumers that read `user.currency` keep working. Invalid/empty ids are a no-op.
+   * Resolves a manager id to a real, in-workspace employee.
+   * An absent id means "no manager" (null). An id that doesn't resolve is an
+   * error, not a silent no-op — quietly dropping it left the caller believing
+   * they had assigned a manager when they hadn't.
    */
-  private async resolveCurrencyFields(
-    currencyId: string | undefined | null,
+  private async resolveManager(
+    workspaceId: string,
+    managerId: string | undefined,
     db: PrismaClient,
-  ): Promise<{ currencyId: string; currency: string } | Record<string, never>> {
-    if (!currencyId) return {};
-    const currency = await db.currency.findUnique({ where: { id: currencyId } });
-    if (!currency) return {};
-    return { currencyId: currency.id, currency: currency.code };
-  }
-
-  private async createEmployeeLeaveBalances(userId: string, db: PrismaClient): Promise<void> {
-    const leaveTypes = await db.leaveType.findMany({ where: { isActive: true } });
-    if (!leaveTypes.length) return;
-
-    const currentYear = new Date().getFullYear();
-    await db.employeeLeaveBalance.createMany({
-      data: leaveTypes.map((lt) => ({
-        userId,
-        leaveTypeId: lt.id,
-        year: currentYear,
-        totalDays: lt.maxDaysPerYear,
-        usedDays: 0,
-        remainingDays: lt.maxDaysPerYear,
-        isActive: true,
-      })),
-      skipDuplicates: true,
+  ): Promise<string | null> {
+    if (!managerId) return null;
+    const manager = await db.employee.findFirst({
+      where: { id: managerId, workspaceId, deletedAt: null },
+      select: { id: true },
     });
+    if (!manager) throw new Error('Manager not found');
+    return manager.id;
   }
 
-  async getOrgChart(db: PrismaClient): Promise<ApiResponse<{ roots: OrgChartNode[] }>> {
-    const users = await db.user.findMany({
-      where: { isActive: true },
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-        managerId: true,
-        department: { select: { name: true } },
-        position: { select: { title: true } },
+  private async nextEmployeeNumber(workspaceId: string, db: PrismaClient): Promise<string> {
+    const count = await db.employee.count({ where: { workspaceId } });
+    return `EMP-${String(count + 1).padStart(3, '0')}`;
+  }
+
+  private hashPassword(password: string): Promise<string> {
+    return bcrypt.hash(password, 12);
+  }
+
+  /**
+   * Keeps the employee's open EmployeeCompensation row in step with the annual
+   * salary on the Employee record.
+   *
+   * Payroll reads EmployeeCompensation, never Employee.salary — so without this,
+   * a salary edit made through the employee form would be visible in the HR UI
+   * while payroll quietly kept paying the old figure.
+   *
+   * The existing row's payFrequency is preserved (an employee paid biweekly
+   * stays biweekly); only a brand-new row defaults to MONTHLY.
+   */
+  private async syncOpenCompensation(
+    tx: Prisma.TransactionClient,
+    employeeId: string,
+    workspaceId: string,
+    annualSalaryCents: number,
+    currencyId: string | null,
+    effectiveFrom: Date,
+    reason: string,
+  ): Promise<void> {
+    const open = await tx.employeeCompensation.findFirst({
+      where: { employeeId, workspaceId, effectiveTo: null },
+      select: { id: true, payFrequency: true },
+      orderBy: { effectiveFrom: 'desc' },
+    });
+
+    const frequency = open?.payFrequency ?? DEFAULT_PAY_FREQUENCY;
+    const periods = PAY_PERIODS_PER_YEAR[frequency] ?? 12;
+    const baseSalary = Math.round(annualSalaryCents / periods);
+
+    if (open) {
+      await tx.employeeCompensation.update({
+        where: { id: open.id },
+        data: { baseSalary, currencyId },
+      });
+      return;
+    }
+
+    await tx.employeeCompensation.create({
+      data: {
+        workspaceId,
+        employeeId,
+        baseSalary,
+        payFrequency: DEFAULT_PAY_FREQUENCY,
+        currencyId,
+        effectiveFrom,
+        reason,
       },
     });
+  }
 
-    const byId = new Map<string, OrgChartNode>();
-    for (const u of users) {
-      byId.set(u.id, {
-        id: u.id,
-        name: `${u.firstName} ${u.lastName}`.trim(),
-        title: u.position?.title ?? null,
-        departmentName: u.department?.name ?? null,
-        managerId: u.managerId,
-        children: [],
+  /**
+   * Finds (by email) or creates the User account backing an employee's login,
+   * and ensures a WorkspaceMembership exists for this workspace. An existing
+   * account (e.g. someone already employed in another workspace of this tenant)
+   * is reused rather than duplicated — email is unique per tenant DB.
+   */
+  private async resolveOrCreateUser(
+    email: string,
+    firstName: string,
+    lastName: string,
+    workspaceId: string,
+    password: string | undefined,
+    db: PrismaClient,
+  ): Promise<{ userId: string; membershipId: string }> {
+    const trimmedEmail = email.trim();
+    let user = await db.user.findFirst({
+      where: { email: { equals: trimmedEmail, mode: 'insensitive' } },
+      select: { id: true, passwordHash: true },
+    });
+    if (!user) {
+      user = await db.user.create({
+        data: {
+          email: trimmedEmail,
+          name: `${firstName} ${lastName}`.trim(),
+          passwordHash: password ? await this.hashPassword(password) : null,
+          status: password ? 'ACTIVE' : 'INVITED',
+        },
+        select: { id: true, passwordHash: true },
+      });
+    } else if (password && !user.passwordHash) {
+      await db.user.update({
+        where: { id: user.id },
+        data: { passwordHash: await this.hashPassword(password), status: 'ACTIVE' },
       });
     }
 
-    const roots: OrgChartNode[] = [];
-    for (const node of byId.values()) {
-      if (node.managerId && byId.has(node.managerId)) {
-        byId.get(node.managerId)!.children.push(node);
-      } else {
-        roots.push(node);
+    const membership = await db.workspaceMembership.upsert({
+      where: { userId_workspaceId: { userId: user.id, workspaceId } },
+      update: { status: 'ACTIVE' },
+      create: { userId: user.id, workspaceId, status: 'ACTIVE' },
+      select: { id: true },
+    });
+
+    return { userId: user.id, membershipId: membership.id };
+  }
+
+  /**
+   * Ensures an existing employee has a login account, creating one on demand
+   * (e.g. when a role is being assigned to an employee created before this
+   * feature existed, or without one). No-op if the employee already has one.
+   */
+  async ensureLoginAccount(
+    employeeId: string,
+    workspaceId: string,
+    password: string | undefined,
+    db: PrismaClient,
+  ): Promise<{ userId: string; membershipId: string }> {
+    const employee = await db.employee.findFirst({
+      where: { id: employeeId, workspaceId },
+      select: { userId: true, membershipId: true, email: true, firstName: true, lastName: true },
+    });
+    if (!employee) throw new Error('Employee not found');
+    if (employee.userId && employee.membershipId) {
+      if (password) {
+        await db.user.update({
+          where: { id: employee.userId },
+          data: { passwordHash: await this.hashPassword(password), status: 'ACTIVE' },
+        });
+      }
+      return { userId: employee.userId, membershipId: employee.membershipId };
+    }
+
+    const ids = await this.resolveOrCreateUser(employee.email, employee.firstName, employee.lastName, workspaceId, password, db);
+    await db.employee.update({ where: { id: employeeId }, data: { userId: ids.userId, membershipId: ids.membershipId } });
+    return ids;
+  }
+
+  async create(input: CreateEmployeeInput, workspaceId: string, db: PrismaClient): Promise<EmployeeRow> {
+    if (!input.firstName?.trim() || !input.lastName?.trim()) throw new Error('First and last name are required');
+    if (!input.email?.trim()) throw new Error('Email is required');
+    if (!EMAIL_RE.test(input.email.trim())) throw new Error('Email is not a valid address');
+    if (!input.jobTitle?.trim()) throw new Error('Job title is required');
+    if (!input.phone?.trim()) throw new Error('Phone is required');
+    if (!input.location?.trim()) throw new Error('Location is required');
+    if (!input.departmentId && !input.department) throw new Error('Department is required');
+    const annualSalary = Number(input.salary);
+    if (input.salary === undefined || input.salary === null || Number.isNaN(annualSalary)) {
+      throw new Error('Salary is required');
+    }
+    if (annualSalary < 0) throw new Error('Salary cannot be negative');
+
+    const existing = await db.employee.findFirst({
+      where: { workspaceId, email: { equals: input.email.trim(), mode: 'insensitive' }, deletedAt: null },
+      select: { id: true },
+    });
+    if (existing) throw new Error('An employee with this email already exists');
+
+    const [departmentId, positionId, currencyId, managerId] = await Promise.all([
+      this.resolveDepartment(workspaceId, input, db),
+      this.resolvePosition(input.positionId, db),
+      this.resolveCurrency(input, db),
+      this.resolveManager(workspaceId, input.managerId, db),
+    ]);
+    if (!departmentId) throw new Error('Department not found');
+
+    // Every new employee gets a login by default, so they can be assigned a
+    // role and sign in — password is optional (INVITED account otherwise).
+    const login = input.createLogin === false
+      ? null
+      : await this.resolveOrCreateUser(input.email, input.firstName, input.lastName, workspaceId, input.password, db);
+
+    const employeeNumber = await this.nextEmployeeNumber(workspaceId, db);
+    const startDate = input.startDate ? parseDate(input.startDate, 'Start date') : new Date();
+    const salaryCents = Math.round(annualSalary * 100);
+
+    // The employee record and its opening compensation row are written
+    // together: payroll reads EmployeeCompensation, so a new hire that got one
+    // without the other would be invisible to (or double-counted by) payroll.
+    const employee = await db.$transaction(async (tx) => {
+      const created = await tx.employee.create({
+        data: {
+          workspaceId,
+          userId: login?.userId ?? input.userId,
+          membershipId: login?.membershipId ?? input.membershipId,
+          employeeNumber,
+          firstName: input.firstName.trim(),
+          lastName: input.lastName.trim(),
+          email: input.email.trim(),
+          phone: input.phone.trim(),
+          departmentId,
+          positionId,
+          jobTitle: input.jobTitle.trim(),
+          employmentType: normalizeEmploymentType(input.employmentType),
+          jobType: normalizeJobType(input.jobType),
+          status: normalizeStatus(input.status),
+          workingHours: input.workingHours ?? 40,
+          location: input.location.trim(),
+          city: input.city,
+          country: input.country,
+          address: input.address,
+          bio: input.bio,
+          managerId,
+          startDate,
+          endDate: input.endDate ? parseDate(input.endDate, 'End date') : undefined,
+          probationEndDate: input.probationEndDate ? parseDate(input.probationEndDate, 'Probation end date') : undefined,
+          contractEndDate: input.contractEndDate ? parseDate(input.contractEndDate, 'Contract end date') : undefined,
+          dateOfBirth: input.dateOfBirth ? parseDate(input.dateOfBirth, 'Date of birth') : undefined,
+          salary: salaryCents,
+          currencyId,
+          bankAccountNumber: input.bankAccountNumber,
+          bankName: input.bankName,
+          bankBranchCode: input.bankBranchCode,
+          avatarUrl: input.avatarUrl,
+          linkedinUrl: input.linkedinUrl,
+          githubUrl: input.githubUrl,
+          websiteUrl: input.websiteUrl,
+          biometricId: input.biometricId,
+          emergencyContactName: input.emergencyContactName,
+          emergencyContactPhone: input.emergencyContactPhone,
+          emergencyContactRelation: input.emergencyContactRelation,
+        },
+        include: EMPLOYEE_INCLUDE,
+      });
+
+      await this.syncOpenCompensation(
+        tx, created.id, workspaceId, salaryCents, currencyId, startDate, 'Initial compensation on hire',
+      );
+
+      // Re-read so the returned row carries the compensation we just wrote
+      // (EMPLOYEE_INCLUDE resolves salary from it, not from the legacy column).
+      return tx.employee.findUniqueOrThrow({ where: { id: created.id }, include: EMPLOYEE_INCLUDE });
+    });
+
+    return toEmployeeRow(employee);
+  }
+
+  async update(
+    id: string,
+    patch: Record<string, unknown>,
+    workspaceId: string,
+    db: PrismaClient,
+  ): Promise<EmployeeRow> {
+    const existing = await db.employee.findFirst({
+      where: { id, workspaceId },
+      select: { id: true, deletedAt: true, email: true, userId: true, updatedAt: true },
+    });
+    if (!existing) throw new Error('Employee not found');
+
+    // Optimistic concurrency: a client that read the record and sends back the
+    // updatedAt it saw gets a conflict instead of silently clobbering an edit
+    // someone else made in between. Clients that omit it keep the old
+    // last-write-wins behaviour.
+    if (typeof patch.expectedUpdatedAt === 'string') {
+      const seen = new Date(patch.expectedUpdatedAt).getTime();
+      if (!Number.isNaN(seen) && seen < existing.updatedAt.getTime()) {
+        throw new Error('This employee was changed by someone else — reload and try again');
       }
     }
 
-    const sortTree = (n: OrgChartNode) => {
-      n.children.sort((a, b) => a.name.localeCompare(b.name));
-      n.children.forEach(sortTree);
-    };
-    roots.sort((a, b) => a.name.localeCompare(b.name));
-    roots.forEach(sortTree);
+    if ('phone' in patch && !String(patch.phone ?? '').trim()) throw new Error('Phone is required');
+    if ('location' in patch && !String(patch.location ?? '').trim()) throw new Error('Location is required');
 
-    return { success: true, message: 'Organization chart', data: { roots } };
+    // Email changes: validate, then reject collisions with a readable message
+    // rather than letting Prisma's unique-constraint error surface raw.
+    const newEmail = typeof patch.email === 'string' ? patch.email.trim() : null;
+    const emailChanged = !!newEmail && newEmail.toLowerCase() !== existing.email.toLowerCase();
+    if (newEmail !== null) {
+      if (!newEmail) throw new Error('Email is required');
+      if (!EMAIL_RE.test(newEmail)) throw new Error('Email is not a valid address');
+      if (emailChanged) {
+        const clash = await db.employee.findFirst({
+          where: { workspaceId, email: { equals: newEmail, mode: 'insensitive' }, deletedAt: null, id: { not: id } },
+          select: { id: true },
+        });
+        if (clash) throw new Error('An employee with this email already exists');
+
+        // User.email is unique tenant-wide, so a login owned by someone in
+        // another workspace also blocks the change — fail before writing the
+        // employee row rather than leaving login and profile out of sync.
+        if (existing.userId) {
+          const loginClash = await db.user.findFirst({
+            where: { email: { equals: newEmail, mode: 'insensitive' }, id: { not: existing.userId } },
+            select: { id: true },
+          });
+          if (loginClash) throw new Error('Another login account already uses this email');
+        }
+      }
+    }
+
+    const data: Prisma.EmployeeUpdateInput = {};
+    for (const field of UPDATABLE_FIELDS) {
+      if (field in patch) (data as Record<string, unknown>)[field] = patch[field];
+    }
+    if (newEmail) data.email = newEmail;
+    // Frontend column alias: role → jobTitle
+    if (typeof patch.role === 'string' && patch.role.trim()) data.jobTitle = patch.role.trim();
+    if (patch.status !== undefined) data.status = normalizeStatus(patch.status);
+    if (patch.employmentType !== undefined) data.employmentType = normalizeEmploymentType(patch.employmentType);
+    if (patch.jobType !== undefined) data.jobType = normalizeJobType(patch.jobType);
+    if (typeof patch.startDate === 'string' && patch.startDate) data.startDate = parseDate(patch.startDate, 'Start date');
+    else if (typeof patch.hireDate === 'string' && patch.hireDate) data.startDate = parseDate(patch.hireDate, 'Hire date');
+    if (patch.endDate !== undefined) data.endDate = patch.endDate ? parseDate(patch.endDate, 'End date') : null;
+    if (patch.probationEndDate !== undefined) {
+      data.probationEndDate = patch.probationEndDate ? parseDate(patch.probationEndDate, 'Probation end date') : null;
+    }
+    if (patch.contractEndDate !== undefined) {
+      data.contractEndDate = patch.contractEndDate ? parseDate(patch.contractEndDate, 'Contract end date') : null;
+    }
+    if (typeof patch.dateOfBirth === 'string') data.dateOfBirth = patch.dateOfBirth ? parseDate(patch.dateOfBirth, 'Date of birth') : null;
+    else if (typeof patch.birthday === 'string') data.dateOfBirth = patch.birthday ? parseDate(patch.birthday, 'Birthday') : null;
+    let newSalaryCents: number | null = null;
+    if (patch.salary !== undefined) {
+      const salary = Number(patch.salary);
+      if (patch.salary === null || Number.isNaN(salary)) throw new Error('Salary is required');
+      if (salary < 0) throw new Error('Salary cannot be negative');
+      newSalaryCents = Math.round(salary * 100);
+      data.salary = newSalaryCents;
+    }
+    if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null; // restore
+    if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date(); // archive alias
+
+    if (patch.departmentId !== undefined || patch.department !== undefined) {
+      const departmentId = await this.resolveDepartment(
+        workspaceId,
+        { departmentId: patch.departmentId as string | undefined, department: patch.department as string | undefined },
+        db,
+      );
+      if (!departmentId) throw new Error('Department not found');
+      data.department = { connect: { id: departmentId } };
+    }
+    if (patch.positionId !== undefined) {
+      const positionId = await this.resolvePosition(patch.positionId as string | undefined, db);
+      data.position = positionId ? { connect: { id: positionId } } : { disconnect: true };
+    }
+    let newCurrencyId: string | null | undefined;
+    if (patch.currencyId !== undefined || patch.currency !== undefined) {
+      newCurrencyId = await this.resolveCurrency(
+        { currencyId: patch.currencyId as string | undefined, currency: patch.currency as string | undefined },
+        db,
+      );
+      data.currency = newCurrencyId ? { connect: { id: newCurrencyId } } : { disconnect: true };
+    }
+    if (patch.managerId !== undefined) {
+      if (patch.managerId === id) throw new Error('An employee cannot be their own manager');
+      const managerId = await this.resolveManager(workspaceId, patch.managerId as string | undefined, db);
+      data.manager = managerId ? { connect: { id: managerId } } : { disconnect: true };
+    }
+
+    const employee = await db.$transaction(async (tx) => {
+      const updated = await tx.employee.update({ where: { id }, data, include: EMPLOYEE_INCLUDE });
+
+      // The linked User row is the actual login identity — leaving it behind
+      // means the employee keeps signing in (and receiving password resets and
+      // notifications) at their old address while HR sees the new one.
+      if (emailChanged && existing.userId) {
+        await tx.user.update({ where: { id: existing.userId }, data: { email: newEmail! } });
+      }
+
+      // A salary (or currency) edit must reach payroll, which reads
+      // EmployeeCompensation and never Employee.salary.
+      if (newSalaryCents !== null || newCurrencyId !== undefined) {
+        const salaryCents = newSalaryCents ?? updated.salary;
+        const currencyId = newCurrencyId !== undefined ? newCurrencyId : updated.currencyId;
+        await this.syncOpenCompensation(
+          tx, id, workspaceId, salaryCents, currencyId, updated.startDate, 'Salary updated',
+        );
+      }
+
+      if (newSalaryCents !== null || newCurrencyId !== undefined) {
+        // Re-read so the returned row reflects the compensation we just synced.
+        return tx.employee.findUniqueOrThrow({ where: { id }, include: EMPLOYEE_INCLUDE });
+      }
+      return updated;
+    });
+
+    return toEmployeeRow(employee);
+  }
+
+  async softDelete(id: string, workspaceId: string, db: PrismaClient): Promise<void> {
+    const existing = await db.employee.findFirst({ where: { id, workspaceId, deletedAt: null }, select: { id: true } });
+    if (!existing) throw new Error('Employee not found');
+    await db.employee.update({ where: { id }, data: { deletedAt: new Date() } });
+  }
+
+  /**
+   * Copies an employee as a draft for a similar hire. The copy gets a
+   * plus-addressed placeholder email (deliverable, and unique per workspace)
+   * and no login account — the caller is expected to send the user straight to
+   * the edit form to set a real email. Sensitive fields (bank details,
+   * emergency contact, home address, biometric id) are deliberately not copied.
+   */
+  async duplicate(id: string, workspaceId: string, db: PrismaClient): Promise<EmployeeRow> {
+    const src = await db.employee.findFirst({ where: { id, workspaceId, deletedAt: null } });
+    if (!src) throw new Error('Employee not found');
+
+    const [local, domain] = src.email.split('@');
+    const suffix = String(Date.now()).slice(-6);
+    const copyEmail = domain ? `${local}+copy${suffix}@${domain}` : `copy${suffix}.${src.email}`;
+    const employeeNumber = await this.nextEmployeeNumber(workspaceId, db);
+    const startDate = new Date();
+
+    const copy = await db.$transaction(async (tx) => {
+      const created = await tx.employee.create({
+        data: {
+          workspaceId,
+          employeeNumber,
+          firstName: src.firstName,
+          lastName: `${src.lastName} (copy)`,
+          email: copyEmail,
+          phone: src.phone,
+          departmentId: src.departmentId,
+          positionId: src.positionId,
+          jobTitle: src.jobTitle,
+          employmentType: src.employmentType,
+          jobType: src.jobType,
+          status: 'ACTIVE',
+          workingHours: src.workingHours,
+          location: src.location,
+          city: src.city,
+          country: src.country,
+          managerId: src.managerId,
+          startDate,
+          salary: src.salary,
+          currencyId: src.currencyId,
+        },
+        include: EMPLOYEE_INCLUDE,
+      });
+
+      // Same contract as create(): payroll reads EmployeeCompensation, so a copy
+      // without one would be a salaried employee payroll cannot see.
+      await this.syncOpenCompensation(
+        tx, created.id, workspaceId, src.salary, src.currencyId, startDate, 'Duplicated from existing employee',
+      );
+
+      return tx.employee.findUniqueOrThrow({ where: { id: created.id }, include: EMPLOYEE_INCLUDE });
+    });
+
+    return toEmployeeRow(copy);
+  }
+
+  /**
+   * Bulk import employees from a parsed spreadsheet (CSV/Excel).
+   * Each row is processed independently — a single bad row never aborts the
+   * batch. When `updateExisting` is set, a row whose email matches an existing
+   * (non-deleted) employee updates that record instead of creating a new one;
+   * otherwise such rows are skipped. Returns a per-row report.
+   */
+  async bulkImport(
+    rows: CreateEmployeeInput[],
+    options: { updateExisting?: boolean },
+    workspaceId: string,
+    db: PrismaClient,
+  ): Promise<BulkImportReport> {
+    const report: BulkImportReport = { created: 0, updated: 0, skipped: 0, failed: 0, errors: [] };
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i]!;
+      // rowNumber is 1-based and offset by the header row, matching what the
+      // user sees in their spreadsheet (row 1 = header, first data row = 2).
+      const rowNumber = i + 2;
+      try {
+        const email = row.email?.trim();
+        if (!email) throw new Error('Email is required');
+
+        const existing = await db.employee.findFirst({
+          where: { workspaceId, email: { equals: email, mode: 'insensitive' }, deletedAt: null },
+          select: { id: true },
+        });
+
+        if (existing) {
+          if (!options.updateExisting) {
+            report.skipped++;
+            continue;
+          }
+          await this.update(existing.id, row as unknown as Record<string, unknown>, workspaceId, db);
+          report.updated++;
+        } else {
+          await this.create(row, workspaceId, db);
+          report.created++;
+        }
+      } catch (error) {
+        report.failed++;
+        report.errors.push({
+          row: rowNumber,
+          email: typeof row.email === 'string' ? row.email : undefined,
+          message: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
+    }
+
+    return report;
+  }
+
+  async bulkAction(
+    ids: string[],
+    action: 'delete' | 'archive' | 'restore',
+    workspaceId: string,
+    db: PrismaClient,
+  ): Promise<number> {
+    if (action === 'restore') {
+      const res = await db.employee.updateMany({ where: { id: { in: ids }, workspaceId }, data: { deletedAt: null } });
+      return res.count;
+    }
+    const res = await db.employee.updateMany({
+      where: { id: { in: ids }, workspaceId, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
+    return res.count;
   }
 }
+
+export const employeeService = new EmployeeService();

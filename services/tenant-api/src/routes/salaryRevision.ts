@@ -1,16 +1,13 @@
 import { Router } from 'express';
+import { SalaryRevisionController } from '../controllers/salaryRevisionController';
 import { authenticateToken, requirePermission } from '../middleware/auth';
-import {
-  createRevision,
-  getAllRevisions,
-  getRevisionsForUser,
-} from '../controllers/salaryRevisionController';
 
 const router = Router();
+const controller = new SalaryRevisionController();
 
-// All salary revision endpoints require authentication and dynamic permissions
-router.get('/', authenticateToken, requirePermission('payroll:view_all'), getAllRevisions);
-router.get('/:userId', authenticateToken, requirePermission('payroll:view_all'), getRevisionsForUser);
-router.post('/', authenticateToken, requirePermission('payroll:edit'), createRevision);
+router.use(authenticateToken);
+
+router.get('/', requirePermission('payroll:view'), controller.list);
+router.post('/', requirePermission('payroll:edit'), controller.create);
 
 export default router;

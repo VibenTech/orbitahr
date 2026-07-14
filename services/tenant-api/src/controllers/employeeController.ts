@@ -1,312 +1,483 @@
 import type { Request, Response } from 'express';
-import { EmployeeService } from '../services/employeeService';
-import type { CreateEmployeeData, UpdateEmployeeData, EmployeeFilters } from '../services/employeeService';
+import type { PrismaClient } from '@prisma/tenant-client';
+import { employeeService, type EmployeeViewer, type CreateEmployeeInput } from '../services/employeeService';
+import { AuthService } from '../services/authService';
+import { roleService } from '../services/roleService';
 import { auditService } from '../services/auditService';
-import { successResponse, errorResponse } from '../utils/response';
-import { getDb } from '../utils/getDb';
-import { UserRole } from '../types';
-import { jsonToCsv } from '../utils/csv';
+import { resolveWidestScope } from '../utils/permissionScope';
+import { getDb, getTenantSlug } from '../utils/getDb';
+import { errorResponse } from '../utils/response';
+import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
-import { hasPermission } from '../utils/hasPermission';
+import { disallowedWriteFields, expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+import { loadModulePolicy } from '../utils/fieldPolicyLoader';
 
-const employeeService = new EmployeeService();
+const authService = new AuthService();
+
+/* ────────────────────────────────────────────────────────────────────
+   Field-level enforcement for the employee module — reference wiring
+   for the fieldAccess.ts engine. The field→wire-key maps now come from
+   the field_policies table via loadModulePolicy (falling back to
+   FIELD_POLICY_REGISTRY in fieldPolicyMaps.ts); catalog ids
+   (MODULES["employee"].fields in tenant-web's rbac.ts, what the Role
+   Builder's field picker uses) don't line up 1:1 with EmployeeRow's DTO
+   keys or the request body's accepted keys, so each direction has its own
+   alias map.
+──────────────────────────────────────────────────────────────────── */
+
+/** Structural/relational keys not exposed in the field catalog — always
+ *  visible/writable regardless of field-level restriction, so restricting
+ *  catalog fields can't silently break profile pictures, edit-form
+ *  prefills, or other UI chrome the Role Builder has no control over.
+ *  Anything a customer might reasonably want to restrict belongs in the
+ *  catalog (rbac.ts MODULES + fieldPolicyMaps.ts) instead of here —
+ *  emergency contact and bank details were moved out for exactly that reason. */
+const EMPLOYEE_READ_ALWAYS_KEEP = [
+  'id', 'employeeNumber', 'firstName', 'lastName', 'avatarUrl', 'departmentId', 'positionId', 'managerId',
+  'employmentType', 'workingHours', 'endDate', 'bio', 'linkedinUrl', 'githubUrl', 'websiteUrl',
+  'currencyId', 'biometricId',
+  'userId', 'membershipId', 'roleId', 'createdAt', 'updatedAt', 'deletedAt',
+];
+/** `password` is create-only (employeeService.create → resolveOrCreateUser);
+ *  update() ignores it, and password changes go through /set-password. */
+const EMPLOYEE_WRITE_ALWAYS_ALLOW = [
+  'positionId', 'employmentType', 'workingHours', 'endDate', 'avatarUrl', 'bio',
+  'linkedinUrl', 'githubUrl', 'websiteUrl', 'biometricId', 'createLogin',
+  'roleId', 'password', 'expectedUpdatedAt',
+];
+
+/** Thrown by employeeService.update() when the caller's `expectedUpdatedAt`
+ *  is older than the stored row — a concurrent edit, which is a 409. */
+const CONFLICT_MESSAGE = 'This employee was changed by someone else — reload and try again';
+
+/**
+ * Assigns a role to the employee's linked login as part of a create/update
+ * request — mirrors what Team & Roles' role picker does, but inline in the
+ * employee wizard. Requires settings:edit (role assignment is a permissions
+ * action, not an employee-record edit) — skipped otherwise so an
+ * employee:create/edit-only actor can't grant roles through this side door.
+ * Auto-creates a login for the employee if they don't have one yet.
+ *
+ * Returns 'skipped' when the actor lacks settings:edit so the caller can say so
+ * in the response — the rest of the save succeeded, but the role did not stick,
+ * and reporting a bare "Updated successfully" would be a lie.
+ */
+async function applyRoleAssignment(
+  req: Request,
+  employeeId: string,
+  userId: string | null,
+  roleIdRaw: unknown,
+  db: PrismaClient,
+): Promise<'assigned' | 'skipped' | 'noop'> {
+  if (typeof roleIdRaw !== 'string' || !roleIdRaw.trim() || roleIdRaw === '__none__') return 'noop';
+  const user = req.user!;
+  if (!user.isSuperAdmin && !user.permissions.includes('settings:edit')) return 'skipped';
+
+  let uid = userId;
+  if (!uid) {
+    const login = await employeeService.ensureLoginAccount(employeeId, user.workspaceId!, undefined, db);
+    uid = login.userId;
+  }
+  await roleService.assign(
+    { userId: uid, roleId: roleIdRaw.trim() },
+    { userId: user.userId, workspaceId: user.workspaceId!, isSuperAdmin: !!user.isSuperAdmin },
+    db,
+  );
+  return 'assigned';
+}
+
+const ROLE_SKIPPED_NOTE = 'the role was not changed (requires Settings: edit permission)';
+
+const SCOPE_RANK: Record<string, number> = { own: 1, team: 2, department: 3, all: 4 };
+
+async function viewerFor(req: Request, action: string, modules: string[] = ['employee']): Promise<EmployeeViewer> {
+  const user = req.user!;
+  if (user.isSuperAdmin) return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: 'all' };
+  const db = getDb(req);
+  let maxRank = 0;
+  let widestScope: 'own' | 'team' | 'department' | 'all' = 'own';
+  for (const mod of modules) {
+    const s = await resolveWidestScope(user.userId, user.workspaceId!, mod, action, db);
+    const rank = s ? (SCOPE_RANK[s] ?? 0) : 0;
+    if (rank > maxRank) {
+      maxRank = rank;
+      widestScope = s as 'own' | 'team' | 'department' | 'all';
+    }
+  }
+  return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: widestScope };
+}
+
+function firstString(v: unknown): string | undefined {
+  if (typeof v === 'string' && v.trim()) return v;
+  if (Array.isArray(v) && typeof v[0] === 'string') return v[0];
+  return undefined;
+}
+
+function firstNumber(v: unknown): number | undefined {
+  const raw = firstString(v);
+  if (raw === undefined) return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+/**
+ * Write guard: own-scope holders may only touch their own record; team-scope
+ * holders their own record + direct reports; department-scope holders their
+ * own record + their department; only all-scope may touch anyone.
+ * `targetId` is undefined for create/bulk, which therefore require the given
+ * minimum scope outright.
+ */
+async function assertWriteScope(
+  req: Request,
+  action: string,
+  targetId: string | undefined,
+  minScopeForNewRecords: 'team' | 'all',
+): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
+  const user = req.user!;
+  if (user.isSuperAdmin) return { ok: true };
+  const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'employee', action, getDb(req));
+  if (!scope) return { ok: false, status: 403, message: 'Insufficient permissions' };
+  if (scope === 'all') return { ok: true };
+
+  if (!targetId) {
+    return { ok: false, status: 403, message: `Creating records requires ${minScopeForNewRecords} scope or higher` };
+  }
+
+  const target = await getDb(req).employee.findFirst({
+    where: { id: targetId, workspaceId: user.workspaceId!, deletedAt: null },
+    select: { id: true, managerId: true, departmentId: true },
+  });
+  if (!target) return { ok: false, status: 404, message: 'Employee not found' };
+
+  if (target.id === user.employeeId) return { ok: true };
+
+  if (scope === 'team' && target.managerId === user.employeeId) return { ok: true };
+  if (scope === 'department' && user.departmentId && target.departmentId === user.departmentId) return { ok: true };
+
+  return { ok: false, status: 403, message: `Access denied (${scope}-scoped write attempt outside scope)` };
+}
+
+/** Maps a raw request/import body to the CreateEmployeeInput shape.
+ *  Every key the Add/Edit Employee wizard submits must be represented here —
+ *  a key that isn't read is silently dropped, which is worse than rejecting it. */
+function toEmployeeInput(body: Record<string, any>): CreateEmployeeInput {
+  const hasSalary = body.salary !== undefined && body.salary !== null && body.salary !== '';
+  const hasWorkingHours = body.workingHours !== undefined && body.workingHours !== null && body.workingHours !== '';
+  return {
+    firstName: body.firstName,
+    lastName: body.lastName,
+    email: body.email,
+    jobTitle: body.jobTitle ?? body.role,
+    phone: body.phone,
+    departmentId: body.departmentId,
+    department: body.department,
+    positionId: body.positionId,
+    employmentType: body.employmentType,
+    jobType: body.jobType,
+    status: body.status,
+    // Work location for the directory. Spreadsheet imports often carry only
+    // city/country columns, so compose one when no explicit location is given.
+    location: body.location ?? (body.city && body.country ? `${body.city}, ${body.country}` : undefined),
+    city: body.city,
+    country: body.country,
+    address: body.address,
+    bio: body.bio,
+    // `manager` on an EmployeeRow is a display name, not an id — never treat it
+    // as one. Only an explicit managerId assigns a manager.
+    managerId: body.managerId,
+    startDate: body.startDate ?? body.hireDate,
+    dateOfBirth: body.dateOfBirth ?? body.birthday,
+    endDate: body.endDate,
+    probationEndDate: body.probationEndDate,
+    contractEndDate: body.contractEndDate,
+    currencyId: body.currencyId,
+    currency: body.currency,
+    bankAccountNumber: body.bankAccountNumber,
+    bankName: body.bankName,
+    bankBranchCode: body.bankBranchCode,
+    avatarUrl: body.avatarUrl,
+    linkedinUrl: body.linkedinUrl ?? body.linkedin,
+    githubUrl: body.githubUrl ?? body.github,
+    websiteUrl: body.websiteUrl ?? body.website,
+    biometricId: body.biometricId,
+    emergencyContactName: body.emergencyContactName,
+    emergencyContactPhone: body.emergencyContactPhone,
+    emergencyContactRelation: body.emergencyContactRelation,
+    password: body.password || undefined,
+    ...(hasSalary ? { salary: Number(body.salary) } : {}),
+    ...(hasWorkingHours ? { workingHours: Number(body.workingHours) } : {}),
+  } as CreateEmployeeInput;
+}
 
 export class EmployeeController {
-  createEmployee = async (req: Request, res: Response): Promise<void> => {
+  // GET /api/employees
+  async list(req: Request, res: Response): Promise<void> {
     try {
-      const db = getDb(req);
-      const data = req.body as CreateEmployeeData;
-
-      const result = await employeeService.createEmployee(data, db, req.tenant?.slug);
-
-      if (result.success) {
-        auditService.log(db, auditService.fromReq(req), 'CREATE', 'Employee', (result.data as any)?.id, null, req.body).catch((err) => console.warn('[audit] log failed:', err));
-      }
-      res.status(result.success ? 201 : 400).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
-      );
-    } catch (err) {
-      console.error('[EmployeeController] Error in createEmployee:', err);
-      res.status(500).json(errorResponse(err instanceof Error ? err.message : 'Internal server error'));
-    }
-  };
-
-  getEmployees = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const db = getDb(req);
-      if (!req.user) {
-        res.status(401).json(errorResponse('Authentication required'));
-        return;
-      }
-
-      const page = parseInt(req.query['page'] as string) || 1;
-      const limit = parseInt(req.query['limit'] as string) || 10;
-      const filters: EmployeeFilters = {
-        departmentId: req.query['departmentId'] as string | undefined,
-        role: req.query['role'] as string | undefined,
-        isActive: req.query['isActive'] !== undefined ? req.query['isActive'] === 'true' : undefined,
-        search: req.query['search'] as string | undefined,
-        managerId: req.query['managerId'] as string | undefined,
-      };
-
-      const canViewAll = hasPermission(req.user, 'employees:view');
-      const canViewTeam = hasPermission(req.user, 'team:view');
-
-      if (!canViewAll && canViewTeam) {
-        filters.managerId = req.user.userId;
-      } else if (!canViewAll && !canViewTeam) {
-        const me = await db.user.findUnique({
-          where: { id: req.user.userId },
-          select: { departmentId: true },
-        });
-        if (!me?.departmentId) {
-          res.json(
-            successResponse([], 'Employees retrieved successfully', {
-              page,
-              limit,
-              total: 0,
-              totalPages: 0,
-            }),
-          );
-          return;
-        }
-        filters.departmentId = me.departmentId;
-        filters.managerId = undefined;
-      }
-
-      const result = await employeeService.getEmployees(page, limit, filters, db);
-      let rows = result.data;
-      if (!canViewAll && !canViewTeam && Array.isArray(rows)) {
-        const selfId = req.user.userId;
-        rows = rows.map((row: unknown) => {
-          const r = row as Record<string, unknown>;
-          return r['id'] === selfId
-            ? r
-            : { ...r, basicSalary: undefined, salary: undefined, salaryAllowances: [] };
-        });
-      }
-
-      res.json(successResponse(rows, result.message, result.pagination));
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  getEmployeeById = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const db = getDb(req);
-      const result = await employeeService.getEmployeeById(req.params['id'] as string, db);
-      res.status(result.success ? 200 : 404).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
-      );
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  updateEmployee = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const db = getDb(req);
-      const employeeId = req.params['id'] as string;
-      const result = await employeeService.updateEmployee(employeeId, req.body as UpdateEmployeeData, db);
-      res.status(result.success ? 200 : 400).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
-      );
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  updateMyProfile = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const db = getDb(req);
-      const userId = req.user!.userId;
-      
-      const { phone, address, city, country, emergencyContactName, emergencyContactPhone, emergencyContactRelation } = req.body;
-      const data: UpdateEmployeeData = { 
-        phone, address, city, country, 
-        ...(emergencyContactName && { emergencyContactName } as any),
-        ...(emergencyContactPhone && { emergencyContactPhone } as any),
-        ...(emergencyContactRelation && { emergencyContactRelation } as any)
-      };
-
-      const result = await employeeService.updateEmployee(userId, data, db);
-      res.status(result.success ? 200 : 400).json(
-        result.success ? successResponse(result.data, 'Profile updated') : errorResponse(result.message),
-      );
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  exportEmployees = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const db = getDb(req);
-      const result = await employeeService.getEmployees(1, 10000, { isActive: true }, db);
-      if (!result.success) {
-         res.status(400).json(errorResponse(result.message));
-         return;
-      }
-
-      const csv = jsonToCsv(result.data as any[], [
-        { key: 'id', label: 'Employee ID' },
-        { key: 'firstName', label: 'First Name' },
-        { key: 'lastName', label: 'Last Name' },
-        { key: 'email', label: 'Email' },
-        { key: 'role', label: 'Role' },
-        { key: 'department.name', label: 'Department' },
-        { key: 'hireDate', label: 'Hire Date' },
-        { key: 'employmentType', label: 'Employment Type' },
-        { key: 'jobType', label: 'Job Type' },
-        { key: 'phone', label: 'Phone' },
-        { key: 'isActive', label: 'Active' },
-      ]);
-
-      res.header('Content-Type', 'text/csv');
-      res.attachment(`employees_export_${new Date().toISOString().split('T')[0]}.csv`);
-      res.send(csv);
-    } catch (err) {
-      res.status(500).json(errorResponse('Export failed'));
-    }
-  };
-
-  deleteEmployee = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const db = getDb(req);
-      if (!req.user) {
-        res.status(401).json(errorResponse('Authentication required'));
-        return;
-      }
-
-      const employeeId = req.params['id'] as string;
-      const result = await employeeService.deleteEmployee(
-        employeeId,
-        { userId: req.user.userId, role: req.user.role as any, isSuperAdmin: req.user.isSuperAdmin },
-        db,
-      );
-      if (result.success) {
-        auditService.log(db, auditService.fromReq(req), 'DELETE', 'Employee', employeeId).catch((err) => console.warn('[audit] log failed:', err));
-      }
-      res.status(result.success ? 200 : 404).json(
-        result.success ? successResponse(null, result.message) : errorResponse(result.message),
-      );
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  importEmployees = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const db = getDb(req);
-      if (!req.file) {
-        res.status(400).json(errorResponse('No CSV file uploaded'));
-        return;
-      }
-      const csvData = req.file.buffer.toString('utf-8');
-      const result = await employeeService.importEmployees(csvData, db);
-      res.status(result.success ? 200 : 400).json(result);
-    } catch (err) {
-      res.status(500).json(errorResponse(publicServerErrorMessage(err, 'Import failed')));
-    }
-  };
-
-  getDepartments = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const result = await employeeService.getDepartments(getDb(req));
-      res.json(successResponse(result.data, result.message));
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  getManagers = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const result = await employeeService.getManagers(getDb(req));
-      res.json(successResponse(result.data, result.message));
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  getAllowances = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const result = await employeeService.getEmployeeAllowances(req.params['id'] as string, getDb(req));
-      res.status(result.success ? 200 : 404).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
-      );
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  addAllowance = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const result = await employeeService.addAllowance(
-        req.params['id'] as string,
-        req.body as { name: string; amount: number },
+      const viewer = await viewerFor(req, 'view', ['employee', 'org-chart']);
+      const { rows, pagination } = await employeeService.list(
+        {
+          search: firstString(req.query.search),
+          status: firstString(req.query.status),
+          departmentId: firstString(req.query.departmentId),
+          department: firstString(req.query.department),
+          employmentType: firstString(req.query.employmentType),
+          managerId: firstString(req.query.managerId),
+          page: firstNumber(req.query.page),
+          limit: firstNumber(req.query.limit),
+        },
+        viewer,
+        req.user!.workspaceId!,
         getDb(req),
       );
-      res.status(result.success ? 201 : 400).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
-      );
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
+      const { read } = await loadModulePolicy(getTenantSlug(req), 'employee', getDb(req));
+      const rule = expandFieldRule(getFieldRule(req, 'employee', 'view'), read);
+      res.json({ success: true, data: filterFields(rows, rule, EMPLOYEE_READ_ALWAYS_KEEP), pagination });
+    } catch (error) {
+      logApiError(req, 'employees.list', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load employees')));
     }
-  };
+  }
 
-  updateAllowance = async (req: Request, res: Response): Promise<void> => {
+  // GET /api/employees/:id
+  async getById(req: Request, res: Response): Promise<void> {
     try {
-      const result = await employeeService.updateAllowance(
-        req.params['id'] as string,
-        req.params['allowanceId'] as string,
-        req.body as { name?: string; amount?: number; isActive?: boolean },
-        getDb(req),
-      );
-      res.status(result.success ? 200 : 404).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
-      );
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  deleteAllowance = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const result = await employeeService.deleteAllowance(
-        req.params['id'] as string,
-        req.params['allowanceId'] as string,
-        getDb(req),
-      );
-      res.status(result.success ? 200 : 404).json(
-        result.success ? successResponse(null, result.message) : errorResponse(result.message),
-      );
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  getOrgChart = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const result = await employeeService.getOrgChart(getDb(req));
-      res.status(200).json(successResponse(result.data, result.message));
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  bulkDeactivate = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const { ids } = req.body as { ids: string[] };
-      if (!Array.isArray(ids) || ids.length === 0) {
-        res.status(400).json(errorResponse('ids must be a non-empty array'));
+      const viewer = await viewerFor(req, 'view');
+      const row = await employeeService.getById(req.params.id as string, viewer, req.user!.workspaceId!, getDb(req));
+      if (!row) {
+        res.status(404).json(errorResponse('Employee not found'));
         return;
       }
-      const actorId = req.user!.userId;
-      const filteredIds = ids.filter((id) => id !== actorId);
-      await getDb(req).user.updateMany({ where: { id: { in: filteredIds } }, data: { isActive: false } });
-      res.json(successResponse({ deactivated: filteredIds.length }, `${filteredIds.length} employee(s) deactivated`));
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
+      const { read } = await loadModulePolicy(getTenantSlug(req), 'employee', getDb(req));
+      const rule = expandFieldRule(getFieldRule(req, 'employee', 'view'), read);
+      res.json({ success: true, data: filterFields(row, rule, EMPLOYEE_READ_ALWAYS_KEEP) });
+    } catch (error) {
+      logApiError(req, 'employees.get', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load employee')));
     }
-  };
+  }
+
+  // POST /api/employees
+  async create(req: Request, res: Response): Promise<void> {
+    try {
+      const guard = await assertWriteScope(req, 'create', undefined, 'team');
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
+      const body = req.body ?? {};
+      const { write } = await loadModulePolicy(getTenantSlug(req), 'employee', getDb(req));
+      const createRule = expandFieldRule(getFieldRule(req, 'employee', 'create'), write);
+      const createViolations = disallowedWriteFields(body, createRule, EMPLOYEE_WRITE_ALWAYS_ALLOW);
+      if (createViolations.length > 0) {
+        res.status(403).json(errorResponse(`Not permitted to set: ${createViolations.join(', ')}`));
+        return;
+      }
+      const row = await employeeService.create(
+        toEmployeeInput(body),
+        req.user!.workspaceId!,
+        getDb(req),
+      );
+      let roleOutcome: 'assigned' | 'skipped' | 'noop' = 'noop';
+      if (body.roleId) {
+        roleOutcome = await applyRoleAssignment(req, row.id, row.userId, body.roleId, getDb(req))
+          .catch((err) => {
+            logApiError(req, 'employees.create.assignRole', err);
+            return 'skipped' as const;
+          });
+      }
+      auditService
+        .log(getDb(req), auditService.fromReq(req), 'Create', 'Employee', row.id, `Created employee ${row.name}`)
+        .catch(() => null);
+      res.status(201).json({
+        success: true,
+        message: roleOutcome === 'skipped' ? `Employee created — ${ROLE_SKIPPED_NOTE}` : 'Employee created',
+        data: row,
+      });
+    } catch (error) {
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create employee'));
+    }
+  }
+
+  // PATCH/PUT /api/employees/:id
+  async update(req: Request, res: Response): Promise<void> {
+    try {
+      const id = req.params.id as string;
+      const guard = await assertWriteScope(req, 'edit', id, 'all');
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
+      const { write } = await loadModulePolicy(getTenantSlug(req), 'employee', getDb(req));
+      const editRule = expandFieldRule(getFieldRule(req, 'employee', 'edit'), write);
+      const editViolations = disallowedWriteFields(req.body ?? {}, editRule, EMPLOYEE_WRITE_ALWAYS_ALLOW);
+      if (editViolations.length > 0) {
+        res.status(403).json(errorResponse(`Not permitted to edit: ${editViolations.join(', ')}`));
+        return;
+      }
+      const row = await employeeService.update(id, req.body ?? {}, req.user!.workspaceId!, getDb(req));
+      let roleOutcome: 'assigned' | 'skipped' | 'noop' = 'noop';
+      if (req.body?.roleId) {
+        roleOutcome = await applyRoleAssignment(req, id, row.userId, req.body.roleId, getDb(req))
+          .catch((err) => {
+            logApiError(req, 'employees.update.assignRole', err);
+            return 'skipped' as const;
+          });
+      }
+      auditService
+        .log(getDb(req), auditService.fromReq(req), 'Update', 'Employee', id, `Updated employee ${row.name}`)
+        .catch(() => null);
+      res.json({
+        success: true,
+        message: roleOutcome === 'skipped' ? `Employee updated — ${ROLE_SKIPPED_NOTE}` : 'Employee updated',
+        data: row,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to update employee';
+      const status = message === 'Employee not found' ? 404 : message === CONFLICT_MESSAGE ? 409 : 400;
+      res.status(status).json(errorResponse(message));
+    }
+  }
+
+  // POST /api/employees/:id/set-password — admin/HR sets or resets the employee's login password
+  async setPassword(req: Request, res: Response): Promise<void> {
+    try {
+      const id = req.params.id as string;
+      const guard = await assertWriteScope(req, 'edit', id, 'all');
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
+      const employee = await getDb(req).employee.findFirst({
+        where: { id, workspaceId: req.user!.workspaceId! },
+        select: { userId: true, firstName: true, lastName: true },
+      });
+      if (!employee) {
+        res.status(404).json(errorResponse('Employee not found'));
+        return;
+      }
+      if (!employee.userId) {
+        res.status(400).json(errorResponse('This employee has no login account to set a password for'));
+        return;
+      }
+      const newPassword = req.body?.newPassword as string;
+      await authService.setPasswordForUser(employee.userId, newPassword, getDb(req));
+      auditService
+        .log(getDb(req), auditService.fromReq(req), 'Update', 'Employee', id, `Set password for ${employee.firstName} ${employee.lastName}`)
+        .catch(() => null);
+      res.json({ success: true, message: 'Password updated successfully' });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to set password';
+      res.status(message === 'User not found' ? 404 : 400).json(errorResponse(message));
+    }
+  }
+
+  // DELETE /api/employees/:id — soft delete
+  async remove(req: Request, res: Response): Promise<void> {
+    try {
+      const id = req.params.id as string;
+      const guard = await assertWriteScope(req, 'delete', id, 'all');
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
+      await employeeService.softDelete(id, req.user!.workspaceId!, getDb(req));
+      auditService
+        .log(getDb(req), auditService.fromReq(req), 'Delete', 'Employee', id, 'Deleted employee')
+        .catch(() => null);
+      res.json({ success: true, message: 'Employee deleted', data: { id } });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to delete employee';
+      res.status(message === 'Employee not found' ? 404 : 400).json(errorResponse(message));
+    }
+  }
+
+  // POST /api/employees/:id/duplicate
+  async duplicate(req: Request, res: Response): Promise<void> {
+    try {
+      const guard = await assertWriteScope(req, 'create', undefined, 'team');
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
+      const row = await employeeService.duplicate(req.params.id as string, req.user!.workspaceId!, getDb(req));
+      res.status(201).json({ success: true, message: 'Employee duplicated', data: row });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to duplicate employee';
+      res.status(message === 'Employee not found' ? 404 : 400).json(errorResponse(message));
+    }
+  }
+
+  // POST /api/employees/import — { rows: [...], updateExisting?: boolean }
+  async import(req: Request, res: Response): Promise<void> {
+    try {
+      const guard = await assertWriteScope(req, 'create', undefined, 'all');
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
+      const rows = req.body?.rows;
+      if (!Array.isArray(rows) || rows.length === 0) {
+        res.status(400).json(errorResponse('rows must be a non-empty array'));
+        return;
+      }
+      if (rows.length > 2000) {
+        res.status(400).json(errorResponse('Too many rows — import at most 2000 at a time'));
+        return;
+      }
+      const inputs = rows.map((r: Record<string, any>) => toEmployeeInput(r ?? {}));
+      const report = await employeeService.bulkImport(
+        inputs,
+        { updateExisting: req.body?.updateExisting === true },
+        req.user!.workspaceId!,
+        getDb(req),
+      );
+      auditService
+        .log(getDb(req), auditService.fromReq(req), 'Create', 'Employee', undefined, `Imported employees: ${report.created} created, ${report.updated} updated, ${report.failed} failed`)
+        .catch(() => null);
+      res.json({ success: true, message: 'Import complete', data: report });
+    } catch (error) {
+      logApiError(req, 'employees.import', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Import failed')));
+    }
+  }
+
+  // POST /api/employees/bulk — { ids, action }
+  async bulk(req: Request, res: Response): Promise<void> {
+    try {
+      const ids = req.body?.ids;
+      const action = req.body?.action;
+      if (!Array.isArray(ids) || ids.length === 0 || ids.some((i: unknown) => typeof i !== 'string')) {
+        res.status(400).json(errorResponse('ids must be a non-empty array of strings'));
+        return;
+      }
+      if (!['delete', 'archive', 'restore'].includes(action)) {
+        res.status(400).json(errorResponse('action must be delete, archive or restore'));
+        return;
+      }
+      // Archiving/restoring is a lesser act than deleting and is gated on `edit`
+      // here, matching the single-record row-menu path (row-actions.tsx). Only a
+      // real bulk delete demands `employee:delete`.
+      const requiredAction = action === 'delete' ? 'delete' : 'edit';
+      if (!req.user!.isSuperAdmin && !req.user!.permissions.includes(`employee:${requiredAction}`)) {
+        res.status(403).json(errorResponse('Insufficient permissions'));
+        return;
+      }
+      const guard = await assertWriteScope(req, requiredAction, undefined, 'all');
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
+      const count = await employeeService.bulkAction(ids, action, req.user!.workspaceId!, getDb(req));
+      auditService
+        .log(getDb(req), auditService.fromReq(req), action === 'restore' ? 'Restore' : 'Delete', 'Employee', undefined, `Bulk ${action}: ${count} employees`)
+        .catch(() => null);
+      res.json({ success: true, message: `Bulk ${action} complete`, data: { count } });
+    } catch (error) {
+      logApiError(req, 'employees.bulk', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Bulk action failed')));
+    }
+  }
 }
+
+const employeeController = new EmployeeController();
+export default employeeController;

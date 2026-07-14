@@ -27,25 +27,16 @@ export interface CreateGroupData {
 
 export class CommunicationService {
   async getTeammates(db: PrismaClient): Promise<ApiResponse<any[]>> {
-    const users = await db.user.findMany({
-      where: { isActive: true },
+    const users = await (db as Db).user.findMany({
+      where: { status: 'ACTIVE', deletedAt: null },
       select: {
         id: true,
-        firstName: true,
-        lastName: true,
+        name: true,
         email: true,
-        avatar: true,
         avatarUrl: true,
-        roleRef: { select: { name: true } },
-        department: { select: { name: true } },
-        position: { select: { title: true } },
       },
     });
-    const formatted = users.map((u: any) => ({
-      ...u,
-      role: u.roleRef?.name || '',
-    }));
-    return { success: true, message: 'Teammates retrieved', data: formatted };
+    return { success: true, message: 'Teammates retrieved', data: users };
   }
 
   /** Recent DM partners with last message preview and unread counts (for inbox). */
@@ -58,14 +49,14 @@ export class CommunicationService {
       orderBy: { createdAt: 'desc' },
       take: 800,
       include: {
-        sender: { select: { id: true, firstName: true, lastName: true, avatar: true } },
-        receiver: { select: { id: true, firstName: true, lastName: true, avatar: true } },
+        sender: { select: { id: true, name: true, avatarUrl: true } },
+        receiver: { select: { id: true, name: true, avatarUrl: true } },
       },
     });
 
     const threadByPeer = new Map<
       string,
-      (typeof recent)[0] & { peer: { id: string; firstName: string; lastName: string; avatar: string | null } }
+      (typeof recent)[0] & { peer: { id: string; name: string | null; avatarUrl: string | null } }
     >();
     for (const m of recent) {
       const peerId = m.senderId === userId ? m.receiverId! : m.senderId;
@@ -123,7 +114,7 @@ export class CommunicationService {
         group: {
           include: {
             members: {
-              include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } },
+              include: { user: { select: { id: true, name: true, avatarUrl: true } } },
             },
             department: { select: { id: true, name: true } },
             project: { select: { id: true, name: true } },
@@ -158,8 +149,8 @@ export class CommunicationService {
         skip,
         take: limit,
         include: {
-          sender: { select: { id: true, firstName: true, lastName: true, avatar: true } },
-          receiver: { select: { id: true, firstName: true, lastName: true, avatar: true } },
+          sender: { select: { id: true, name: true, avatarUrl: true } },
+          receiver: { select: { id: true, name: true, avatarUrl: true } },
         },
       }),
       db.message.count({ where }),
@@ -216,13 +207,13 @@ export class CommunicationService {
         groupId: data.groupId ?? null,
       },
       include: {
-        sender: { select: { id: true, firstName: true, lastName: true, avatar: true } },
-        receiver: { select: { id: true, firstName: true, lastName: true, avatar: true } },
+        sender: { select: { id: true, name: true, avatarUrl: true } },
+        receiver: { select: { id: true, name: true, avatarUrl: true } },
       },
     });
 
     const senderName =
-      `${message.sender.firstName} ${message.sender.lastName}`.trim() || 'Someone';
+      message.sender.name?.trim() || 'Someone';
     const preview = data.content.length > 80 ? `${data.content.slice(0, 77)}…` : data.content;
     const FIVE_MIN_AGO = new Date(Date.now() - 5 * 60 * 1000);
 
@@ -231,7 +222,7 @@ export class CommunicationService {
       if (data.receiverId) {
         // Throttle: skip if we already sent a DM notification from this sender
         // to this receiver in the last 5 minutes (don't spam on fast chats).
-        const recentNotif = await db.inAppNotification.findFirst({
+        const recentNotif = await (db as Db).notification.findFirst({
           where: {
             userId: data.receiverId,
             category: 'communication',
@@ -244,7 +235,7 @@ export class CommunicationService {
         if (recentNotif) {
           // Update the existing in-app notification with the latest message content
           // and reset to unread. Push is always sent regardless of the throttle.
-          await db.inAppNotification.update({
+          await (db as Db).notification.update({
             where: { id: recentNotif.id },
             data: { message: preview, isRead: false },
           });
@@ -287,17 +278,16 @@ export class CommunicationService {
         if (data.content.includes('@')) {
           const users = await db.user.findMany({
             where: { id: { in: others.map((m) => m.userId) } },
-            select: { id: true, firstName: true, lastName: true },
+            select: { id: true, name: true },
           });
           for (const u of users) {
-            const fullName = `${u.firstName} ${u.lastName}`.toLowerCase();
-            const firstName = u.firstName.toLowerCase();
+            const nameLower = ((u as any).name ?? '').toLowerCase().trim();
             const contentLower = data.content.toLowerCase();
-            if (
-              contentLower.includes(`@${firstName}`) ||
-              contentLower.includes(`@${fullName.replace(' ', '_')}`) ||
-              contentLower.includes(`@${fullName}`)
-            ) {
+            if (nameLower && (
+              contentLower.includes(`@${nameLower}`) ||
+              contentLower.includes(`@${nameLower.replace(' ', '_')}`) ||
+              contentLower.includes(`@${nameLower.split(' ')[0]}`)
+            )) {
               mentionedUserIds.add(u.id);
             }
           }
@@ -324,7 +314,7 @@ export class CommunicationService {
         const nonMentionedOthers = others.filter((m) => !mentionedUserIds.has(m.userId));
         if (nonMentionedOthers.length > 0) {
           // Check which members already got a group notification in last 5 min
-          const recentlySent = await db.inAppNotification.findMany({
+          const recentlySent = await (db as Db).notification.findMany({
             where: {
               userId: { in: nonMentionedOthers.map((m) => m.userId) },
               category: 'communication',
@@ -333,14 +323,14 @@ export class CommunicationService {
             },
             select: { id: true, userId: true },
           });
-          const alreadyNotifiedMap = new Map(recentlySent.map((n) => [n.userId, n.id]));
+          const alreadyNotifiedMap = new Map(recentlySent.map((n: any) => [n.userId, n.id]));
           const toNotify = nonMentionedOthers.filter((m) => !alreadyNotifiedMap.has(m.userId));
           const toUpdate = recentlySent;
 
           await Promise.all([
             // Update existing in-app notifications + always push
-            ...toUpdate.map((n) =>
-              db.inAppNotification.update({
+            ...toUpdate.map((n: any) =>
+              (db as Db).notification.update({
                 where: { id: n.id },
                 data: { message: `${senderName}: ${preview}`, isRead: false },
               })
@@ -412,7 +402,7 @@ export class CommunicationService {
         group: {
           include: {
             members: {
-              include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } },
+              include: { user: { select: { id: true, name: true, avatarUrl: true } } },
             },
           },
         },
@@ -442,7 +432,7 @@ export class CommunicationService {
       } as Db,
       include: {
         members: {
-          include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } },
+          include: { user: { select: { id: true, name: true, avatarUrl: true } } },
         },
       },
     });
@@ -495,9 +485,9 @@ export class CommunicationService {
         skip,
         take: limit,
         include: {
-          sender: { select: { id: true, firstName: true, lastName: true, avatar: true } },
+          sender: { select: { id: true, name: true, avatarUrl: true } },
           readReceipts: {
-            include: { user: { select: { id: true, firstName: true, lastName: true } } },
+            include: { user: { select: { id: true, name: true } } },
           },
         },
       } as Db),
@@ -570,7 +560,7 @@ export class CommunicationService {
 
     const member = await db.groupMember.create({
       data: { groupId, userId, role: 'member' },
-      include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } },
+      include: { user: { select: { id: true, name: true, avatarUrl: true } } },
     });
 
     // Notify the newly added member
@@ -631,35 +621,42 @@ export class CommunicationService {
 
   /** Ensures a single department channel exists and syncs active department members. */
   async ensureDepartmentChannel(departmentId: string, actorId: string, db: PrismaClient): Promise<ApiResponse<any>> {
-    const dept = await db.department.findUnique({
+    const dept = await (db as Db).department.findUnique({
       where: { id: departmentId },
-      include: { users: { where: { isActive: true }, select: { id: true } } },
+      include: { employees: { where: { status: 'ACTIVE', deletedAt: null }, select: { userId: true } } },
     });
     if (!dept) return { success: false, message: 'Department not found' };
 
-    let group: Db = await db.group.findFirst({
-      where: { departmentId, channelType: 'DEPARTMENT' } as Db,
+    const memberIds = new Set<string>((dept.employees ?? []).map((e: any) => e.userId).filter(Boolean));
+    if (dept.headEmployeeId) memberIds.add(dept.headEmployeeId);
+
+    // The actor must actually belong to this department — without this check
+    // any authenticated user could join (and, if the channel doesn't exist
+    // yet, become admin of) an arbitrary department's internal channel.
+    if (!memberIds.has(actorId)) {
+      return { success: false, message: 'You are not a member of this department' };
+    }
+
+    let group: Db = await (db as Db).group.findFirst({
+      where: { departmentId, channelType: 'DEPARTMENT' },
       include: { members: true },
     });
 
-    const memberIds = new Set(dept.users.map((u) => u.id));
-    if (dept.managerId) memberIds.add(dept.managerId);
-    memberIds.add(actorId);
-
     if (!group) {
-      group = await db.group.create({
+      group = await (db as Db).group.create({
         data: {
           name: `${dept.name} — channel`,
           description: `Department channel for ${dept.name}`,
           channelType: 'DEPARTMENT',
           departmentId,
+          workspaceId: dept.workspaceId,
           members: {
-            create: [...memberIds].map((uid) => ({
+            create: [...memberIds].map((uid: string) => ({
               userId: uid,
               role: uid === actorId ? 'admin' : 'member',
             })),
           },
-        } as Db,
+        },
         include: { members: true },
       });
       return { success: true, message: 'Department channel created', data: group };
@@ -668,50 +665,58 @@ export class CommunicationService {
     const existingIds = new Set(group.members.map((m: { userId: string }) => m.userId));
     const toAdd = [...memberIds].filter((id) => !existingIds.has(id));
     if (toAdd.length) {
-      await db.groupMember.createMany({
-        data: toAdd.map((uid) => ({ groupId: group!.id, userId: uid, role: 'member' })),
+      await (db as Db).groupMember.createMany({
+        data: toAdd.map((uid: string) => ({ groupId: group!.id, userId: uid, role: 'member' })),
         skipDuplicates: true,
       });
     }
-    const refreshed = await db.group.findUnique({
+    const refreshed = await (db as Db).group.findUnique({
       where: { id: group.id },
-      include: { members: { include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } } } },
+      include: { members: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } } },
     });
     return { success: true, message: 'Department channel ready', data: refreshed };
   }
 
   async ensureProjectChannel(projectId: string, actorId: string, db: PrismaClient): Promise<ApiResponse<any>> {
-    const project = await db.project.findUnique({
+    const project = await (db as Db).project.findUnique({
       where: { id: projectId },
-      include: { users: { include: { user: { select: { id: true, isActive: true } } } } },
+      include: { members: { include: { employee: { select: { id: true, userId: true, status: true } } } } },
     });
     if (!project) return { success: false, message: 'Project not found' };
 
-    let group: Db = await db.group.findFirst({
-      where: { projectId, channelType: 'PROJECT' } as Db,
+    const memberIds = new Set<string>(
+      (project.members ?? [])
+        .filter((pu: any) => pu.employee?.status === 'ACTIVE' && pu.employee?.userId)
+        .map((pu: any) => pu.employee.userId as string),
+    );
+
+    // The actor must actually be a project member — without this check any
+    // authenticated user could join (and, if the channel doesn't exist yet,
+    // become admin of) an arbitrary project's internal channel.
+    if (!memberIds.has(actorId)) {
+      return { success: false, message: 'You are not a member of this project' };
+    }
+
+    let group: Db = await (db as Db).group.findFirst({
+      where: { projectId, channelType: 'PROJECT' },
       include: { members: true },
     });
 
-    const memberIds = new Set(
-      project.users.filter((pu) => pu.user.isActive).map((pu) => pu.userId),
-    );
-    memberIds.add(project.createdById);
-    memberIds.add(actorId);
-
     if (!group) {
-      group = await db.group.create({
+      group = await (db as Db).group.create({
         data: {
           name: `${project.name} — project`,
           description: `Project channel`,
           channelType: 'PROJECT',
           projectId,
+          workspaceId: project.workspaceId,
           members: {
-            create: [...memberIds].map((uid) => ({
+            create: [...memberIds].map((uid: string) => ({
               userId: uid,
               role: uid === actorId ? 'admin' : 'member',
             })),
           },
-        } as Db,
+        },
         include: { members: true },
       });
       return { success: true, message: 'Project channel created', data: group };
@@ -720,14 +725,14 @@ export class CommunicationService {
     const existingIds = new Set(group.members.map((m: { userId: string }) => m.userId));
     const toAdd = [...memberIds].filter((id) => !existingIds.has(id));
     if (toAdd.length) {
-      await db.groupMember.createMany({
-        data: toAdd.map((uid) => ({ groupId: group!.id, userId: uid, role: 'member' })),
+      await (db as Db).groupMember.createMany({
+        data: toAdd.map((uid: string) => ({ groupId: group!.id, userId: uid, role: 'member' })),
         skipDuplicates: true,
       });
     }
-    const refreshed = await db.group.findUnique({
+    const refreshed = await (db as Db).group.findUnique({
       where: { id: group.id },
-      include: { members: { include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } } } },
+      include: { members: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } } },
     });
     return { success: true, message: 'Project channel ready', data: refreshed };
   }
@@ -762,7 +767,7 @@ export class CommunicationService {
     const membership = await db.groupMember.findUnique({
       where: { groupId_userId: { groupId, userId: actorId } },
     });
-    const isAdmin = membership?.role === 'admin' || userPermissions.includes('communication:channel:edit');
+    const isAdmin = membership?.role === 'admin' || userPermissions.includes('communication:edit');
     if (!isAdmin) {
       return { success: false, message: 'Only channel admins can edit channel settings' };
     }
@@ -776,7 +781,7 @@ export class CommunicationService {
       },
       include: {
         members: {
-          include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } },
+          include: { user: { select: { id: true, name: true, avatarUrl: true } } },
         },
       },
     });
@@ -795,7 +800,7 @@ export class CommunicationService {
     const membership = await db.groupMember.findUnique({
       where: { groupId_userId: { groupId, userId: actorId } },
     });
-    const isAdmin = membership?.role === 'admin' || userPermissions.includes('communication:channel:delete');
+    const isAdmin = membership?.role === 'admin' || userPermissions.includes('communication:delete');
     if (!isAdmin) {
       return { success: false, message: 'Only channel admins can delete this channel' };
     }
