@@ -549,8 +549,17 @@ model TenantConfig {
   logoUrl         String?
   timezone        String   @default("UTC")
   locale          String   @default("en-US")
+  dateFormat      String   @default("MM/DD/YYYY")
+  firstDayOfWeek  String   @default("mon")
+  legalName       String?
+  ein             String?
+  industry        String?
+  companySize     String?
   fiscalYearStart String   @default("01-01")
+  holidayCalendar String?  @default("us")
   workingDays     String   @default("mon,tue,wed,thu,fri")
+  standardHours   Float    @default(8.0)
+  probationMonths Int      @default(3)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 }

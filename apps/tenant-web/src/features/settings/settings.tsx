@@ -19,6 +19,7 @@ import {
   Database,
   AlertTriangle,
   Check,
+  Loader2,
   LayoutDashboard,
   Sun,
   Moon,
@@ -61,6 +62,7 @@ import { usePositions, useEmployees } from "@/hooks/use-entities";
 import { useTeamMembers, useRoles, useAssignRole, useUnassignRole } from "@/hooks/use-rbac";
 import type { TeamMemberRow } from "@/lib/api/rbac";
 import { useActiveWorkspaceId } from "@/lib/stores/auth-store";
+import { useGeneralSettings, useOrganizationSettings } from "@/hooks/use-settings";
 
 /* ----------------------------------------------------------------------------
  * Nav config
@@ -358,6 +360,68 @@ export function SettingsModule() {
  * -------------------------------------------------------------------------- */
 
 function GeneralSection() {
+  const { settings, isLoading, isUpdating, updateSettings } = useGeneralSettings();
+
+  const [name, setName] = React.useState("");
+  const [slug, setSlug] = React.useState("");
+  const [logoUrl, setLogoUrl] = React.useState<string | null>(null);
+  const [timezone, setTimezone] = React.useState("UTC");
+  const [locale, setLocale] = React.useState("en");
+  const [dateFormat, setDateFormat] = React.useState("mdy");
+  const [firstDayOfWeek, setFirstDayOfWeek] = React.useState("mon");
+
+  React.useEffect(() => {
+    if (settings) {
+      setName(settings.name || "");
+      setSlug(settings.slug || "");
+      setLogoUrl(settings.logoUrl || null);
+      setTimezone(settings.timezone || "pst");
+      setLocale(settings.locale || "en");
+      setDateFormat(settings.dateFormat || "mdy");
+      setFirstDayOfWeek(settings.firstDayOfWeek || "mon");
+    }
+  }, [settings]);
+
+  const handleReset = () => {
+    if (settings) {
+      setName(settings.name || "");
+      setSlug(settings.slug || "");
+      setLogoUrl(settings.logoUrl || null);
+      setTimezone(settings.timezone || "pst");
+      setLocale(settings.locale || "en");
+      setDateFormat(settings.dateFormat || "mdy");
+      setFirstDayOfWeek(settings.firstDayOfWeek || "mon");
+    }
+    toast("Changes discarded");
+  };
+
+  const handleSave = async () => {
+    if (!name.trim()) {
+      toast.error("Workspace name cannot be empty");
+      return;
+    }
+    await updateSettings({
+      name: name.trim(),
+      slug: slug.trim(),
+      logoUrl,
+      timezone,
+      locale,
+      dateFormat,
+      firstDayOfWeek,
+    });
+  };
+
+  if (isLoading) {
+    return (
+      <Card>
+        <CardContent className="flex items-center justify-center py-16">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          <span className="ml-2 text-sm text-muted-foreground">Loading general settings…</span>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -367,38 +431,56 @@ function GeneralSection() {
       <CardContent className="space-y-5">
         {/* Logo + name */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-indigo-600 text-2xl font-semibold text-white shadow-md">
-            O
-          </div>
+          {logoUrl ? (
+            <img src={logoUrl} alt="Workspace Logo" className="h-16 w-16 shrink-0 rounded-2xl object-cover shadow-md" />
+          ) : (
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-indigo-600 text-2xl font-semibold text-white shadow-md">
+              {name ? name.charAt(0).toUpperCase() : "O"}
+            </div>
+          )}
           <div className="flex-1 space-y-2">
             <Label>Workspace logo</Label>
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" className="gap-1.5">
-                <Upload className="h-3.5 w-3.5" /> Upload
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => {
+                  const url = prompt("Enter logo image URL:", logoUrl || "");
+                  if (url !== null) {
+                    setLogoUrl(url.trim() || null);
+                  }
+                }}
+              >
+                <Upload className="h-3.5 w-3.5" /> Upload URL
               </Button>
-              <Button variant="ghost" size="sm" className="text-[13px] text-muted-foreground">
-                Remove
-              </Button>
+              {logoUrl && (
+                <Button variant="ghost" size="sm" className="text-[13px] text-muted-foreground" onClick={() => setLogoUrl(null)}>
+                  Remove
+                </Button>
+              )}
             </div>
-            <p className="text-[12px] text-muted-foreground">PNG or SVG, at least 64×64px</p>
+            <p className="text-[12px] text-muted-foreground">PNG or SVG logo image URL</p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field label="Workspace name" description="Shown in the sidebar and on invites">
-            <Input defaultValue="OrbitaHR HQ" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. OrbitaHR HQ" />
           </Field>
           <Field label="Workspace URL" description="Your team's unique OrbitaHR URL">
             <div className="flex items-center rounded-md border border-input bg-transparent shadow-xs">
               <span className="border-r border-input px-3 py-2 text-[13px] text-muted-foreground">orbitahr.com/</span>
               <input
-                defaultValue="orbita-hq"
+                value={slug}
+                onChange={(e) => setSlug(e.target.value)}
+                placeholder="orbita-hq"
                 className="h-9 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground"
               />
             </div>
           </Field>
           <Field label="Timezone" description="Used for scheduling and notifications">
-            <Select defaultValue="pst">
+            <Select value={timezone} onValueChange={setTimezone}>
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -407,14 +489,14 @@ function GeneralSection() {
                 <SelectItem value="mst">(GMT-07:00) Mountain Time — Denver</SelectItem>
                 <SelectItem value="cst">(GMT-06:00) Central Time — Chicago</SelectItem>
                 <SelectItem value="est">(GMT-05:00) Eastern Time — New York</SelectItem>
-                <SelectItem value="gmt">(GMT+00:00) UTC — London</SelectItem>
+                <SelectItem value="UTC">(GMT+00:00) UTC — London</SelectItem>
                 <SelectItem value="cet">(GMT+01:00) Central European — Berlin</SelectItem>
                 <SelectItem value="jst">(GMT+09:00) Japan Standard — Tokyo</SelectItem>
               </SelectContent>
             </Select>
           </Field>
           <Field label="Language" description="Default language for new users">
-            <Select defaultValue="en">
+            <Select value={locale} onValueChange={setLocale}>
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -430,7 +512,7 @@ function GeneralSection() {
             </Select>
           </Field>
           <Field label="Date format" description="How dates are displayed across the app">
-            <Select defaultValue="mdy">
+            <Select value={dateFormat} onValueChange={setDateFormat}>
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -443,7 +525,7 @@ function GeneralSection() {
             </Select>
           </Field>
           <Field label="First day of week" description="Used in calendar and time-off views">
-            <Select defaultValue="mon">
+            <Select value={firstDayOfWeek} onValueChange={setFirstDayOfWeek}>
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -457,9 +539,12 @@ function GeneralSection() {
         </div>
       </CardContent>
       <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30">
-        <Button variant="ghost" size="sm" onClick={() => toast("Changes discarded")}>Cancel</Button>
-        <Button size="sm" className="gap-1.5" onClick={() => toast.success("Settings saved")}>
-          <Check className="h-4 w-4" /> Save changes
+        <Button variant="ghost" size="sm" onClick={handleReset} disabled={isUpdating}>
+          Cancel
+        </Button>
+        <Button size="sm" className="gap-1.5" onClick={handleSave} disabled={isUpdating}>
+          {isUpdating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+          Save changes
         </Button>
       </CardFooter>
     </Card>
@@ -471,15 +556,98 @@ function GeneralSection() {
  * -------------------------------------------------------------------------- */
 
 function OrganizationSection() {
-  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const [workingDays, setWorkingDays] = React.useState<Set<string>>(new Set(["Mon", "Tue", "Wed", "Thu", "Fri"]));
-  const toggle = (d: string) =>
+  const { settings, isLoading, isUpdating, updateSettings } = useOrganizationSettings();
+
+  const dayOptions = [
+    { label: "Sun", value: "sun" },
+    { label: "Mon", value: "mon" },
+    { label: "Tue", value: "tue" },
+    { label: "Wed", value: "wed" },
+    { label: "Thu", value: "thu" },
+    { label: "Fri", value: "fri" },
+    { label: "Sat", value: "sat" },
+  ];
+
+  const [legalName, setLegalName] = React.useState("");
+  const [ein, setEin] = React.useState("");
+  const [industry, setIndustry] = React.useState("software");
+  const [companySize, setCompanySize] = React.useState("200-500");
+  const [fiscalYearStart, setFiscalYearStart] = React.useState("jan");
+  const [holidayCalendar, setHolidayCalendar] = React.useState("us");
+  const [workingDays, setWorkingDays] = React.useState<Set<string>>(new Set(["mon", "tue", "wed", "thu", "fri"]));
+  const [standardHours, setStandardHours] = React.useState<number>(8);
+  const [probationMonths, setProbationMonths] = React.useState<number>(3);
+
+  React.useEffect(() => {
+    if (settings) {
+      setLegalName(settings.legalName || "");
+      setEin(settings.ein || "");
+      setIndustry(settings.industry || "software");
+      setCompanySize(settings.companySize || "200-500");
+      setFiscalYearStart(settings.fiscalYearStart || "jan");
+      setHolidayCalendar(settings.holidayCalendar || "us");
+      setStandardHours(settings.standardHours ?? 8);
+      setProbationMonths(settings.probationMonths ?? 3);
+
+      if (settings.workingDays) {
+        const parsed = settings.workingDays.split(",").map((d) => d.trim().toLowerCase());
+        setWorkingDays(new Set(parsed));
+      }
+    }
+  }, [settings]);
+
+  const toggleDay = (d: string) => {
     setWorkingDays((prev) => {
       const next = new Set(prev);
       if (next.has(d)) next.delete(d);
       else next.add(d);
       return next;
     });
+  };
+
+  const handleReset = () => {
+    if (settings) {
+      setLegalName(settings.legalName || "");
+      setEin(settings.ein || "");
+      setIndustry(settings.industry || "software");
+      setCompanySize(settings.companySize || "200-500");
+      setFiscalYearStart(settings.fiscalYearStart || "jan");
+      setHolidayCalendar(settings.holidayCalendar || "us");
+      setStandardHours(settings.standardHours ?? 8);
+      setProbationMonths(settings.probationMonths ?? 3);
+      if (settings.workingDays) {
+        const parsed = settings.workingDays.split(",").map((d) => d.trim().toLowerCase());
+        setWorkingDays(new Set(parsed));
+      }
+    }
+    toast("Changes discarded");
+  };
+
+  const handleSave = async () => {
+    const workingDaysStr = Array.from(workingDays).join(",");
+    await updateSettings({
+      legalName: legalName.trim() || null,
+      ein: ein.trim() || null,
+      industry,
+      companySize,
+      fiscalYearStart,
+      holidayCalendar,
+      workingDays: workingDaysStr,
+      standardHours,
+      probationMonths,
+    });
+  };
+
+  if (isLoading) {
+    return (
+      <Card>
+        <CardContent className="flex items-center justify-center py-16">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          <span className="ml-2 text-sm text-muted-foreground">Loading organization settings…</span>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card>
@@ -490,13 +658,13 @@ function OrganizationSection() {
       <CardContent className="space-y-5">
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field label="Legal entity name" description="Used on contracts and tax documents">
-            <Input defaultValue="Orbita Labs, Inc." />
+            <Input value={legalName} onChange={(e) => setLegalName(e.target.value)} placeholder="e.g. Orbita Labs, Inc." />
           </Field>
           <Field label="Employer ID (EIN)" description="Tax identification number">
-            <Input defaultValue="84-2913847" />
+            <Input value={ein} onChange={(e) => setEin(e.target.value)} placeholder="e.g. 84-2913847" />
           </Field>
           <Field label="Industry" description="Sector your company operates in">
-            <Select defaultValue="software">
+            <Select value={industry} onValueChange={setIndustry}>
               <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="software">Software / SaaS</SelectItem>
@@ -509,7 +677,7 @@ function OrganizationSection() {
             </Select>
           </Field>
           <Field label="Company size" description="Headcount range">
-            <Select defaultValue="200-500">
+            <Select value={companySize} onValueChange={setCompanySize}>
               <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="1-10">1–10</SelectItem>
@@ -521,7 +689,7 @@ function OrganizationSection() {
             </Select>
           </Field>
           <Field label="Fiscal year start" description="First month of your fiscal year">
-            <Select defaultValue="jan">
+            <Select value={fiscalYearStart} onValueChange={setFiscalYearStart}>
               <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="jan">January</SelectItem>
@@ -532,7 +700,7 @@ function OrganizationSection() {
             </Select>
           </Field>
           <Field label="Holiday calendar" description="Country/region for public holidays">
-            <Select defaultValue="us">
+            <Select value={holidayCalendar} onValueChange={setHolidayCalendar}>
               <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="us">United States</SelectItem>
@@ -550,13 +718,13 @@ function OrganizationSection() {
           <Label>Working days</Label>
           <p className="mb-2 mt-1 text-[12px] text-muted-foreground">Days your organization is operational</p>
           <div className="flex flex-wrap gap-2">
-            {days.map((d) => {
-              const on = workingDays.has(d);
+            {dayOptions.map((d) => {
+              const on = workingDays.has(d.value);
               return (
                 <button
-                  key={d}
+                  key={d.value}
                   type="button"
-                  onClick={() => toggle(d)}
+                  onClick={() => toggleDay(d.value)}
                   className={cn(
                     "h-10 w-12 rounded-lg border text-[13px] font-medium transition-colors",
                     on
@@ -564,7 +732,7 @@ function OrganizationSection() {
                       : "border-border bg-card text-muted-foreground hover:border-primary/30 hover:text-foreground",
                   )}
                 >
-                  {d}
+                  {d.label}
                 </button>
               );
             })}
@@ -573,17 +741,32 @@ function OrganizationSection() {
 
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field label="Standard hours / day" description="Default hours for full-time employees">
-            <Input type="number" defaultValue="8" />
+            <Input
+              type="number"
+              value={standardHours}
+              onChange={(e) => setStandardHours(Number(e.target.value) || 0)}
+              min={1}
+              max={24}
+            />
           </Field>
           <Field label="Probation period (months)" description="Default probation for new hires">
-            <Input type="number" defaultValue="3" />
+            <Input
+              type="number"
+              value={probationMonths}
+              onChange={(e) => setProbationMonths(Number(e.target.value) || 0)}
+              min={0}
+              max={36}
+            />
           </Field>
         </div>
       </CardContent>
       <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30">
-        <Button variant="ghost" size="sm" onClick={() => toast("Changes discarded")}>Cancel</Button>
-        <Button size="sm" className="gap-1.5" onClick={() => toast.success("Settings saved")}>
-          <Check className="h-4 w-4" /> Save changes
+        <Button variant="ghost" size="sm" onClick={handleReset} disabled={isUpdating}>
+          Cancel
+        </Button>
+        <Button size="sm" className="gap-1.5" onClick={handleSave} disabled={isUpdating}>
+          {isUpdating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+          Save changes
         </Button>
       </CardFooter>
     </Card>

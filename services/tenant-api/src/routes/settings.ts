@@ -41,6 +41,27 @@ const validateLeaveApprovalPolicy = [
   validateRequest,
 ];
 
+const validateGeneralSettings = [
+  body('name').optional().isString().trim().notEmpty().withMessage('Workspace name cannot be empty'),
+  body('slug').optional().isString().trim().notEmpty().withMessage('Workspace slug cannot be empty'),
+  body('timezone').optional().isString().trim().notEmpty().withMessage('Timezone cannot be empty'),
+  body('locale').optional().isString().trim().notEmpty().withMessage('Locale cannot be empty'),
+  body('dateFormat').optional().isString().trim().notEmpty().withMessage('Date format cannot be empty'),
+  body('firstDayOfWeek').optional().isString().trim().notEmpty().withMessage('First day of week cannot be empty'),
+  validateRequest,
+];
+
+const validateOrganizationSettings = [
+  body('standardHours').optional().isFloat({ min: 1, max: 24 }).withMessage('Standard hours per day must be between 1 and 24'),
+  body('probationMonths').optional().isInt({ min: 0, max: 36 }).withMessage('Probation months must be between 0 and 36'),
+  validateRequest,
+];
+
+router.get('/general', authenticateToken, requirePermission('settings:view'), settingsController.getGeneralSettings);
+router.put('/general', authenticateToken, requirePermission('settings:edit'), validateGeneralSettings, settingsController.updateGeneralSettings);
+
+router.get('/organization', authenticateToken, requirePermission('settings:view'), settingsController.getOrganizationSettings);
+router.put('/organization', authenticateToken, requirePermission('settings:edit'), validateOrganizationSettings, settingsController.updateOrganizationSettings);
 
 router.get('/attendance-rules', authenticateToken, settingsController.getAttendanceRules);
 
