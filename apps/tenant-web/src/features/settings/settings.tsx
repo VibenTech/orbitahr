@@ -366,8 +366,8 @@ function GeneralSection() {
   const [slug, setSlug] = React.useState("");
   const [logoUrl, setLogoUrl] = React.useState<string | null>(null);
   const [timezone, setTimezone] = React.useState("UTC");
-  const [locale, setLocale] = React.useState("en");
-  const [dateFormat, setDateFormat] = React.useState("mdy");
+  const [locale, setLocale] = React.useState("en-US");
+  const [dateFormat, setDateFormat] = React.useState("MM/DD/YYYY");
   const [firstDayOfWeek, setFirstDayOfWeek] = React.useState("mon");
 
   React.useEffect(() => {
@@ -376,8 +376,8 @@ function GeneralSection() {
       setSlug(settings.slug || "");
       setLogoUrl(settings.logoUrl || null);
       setTimezone(settings.timezone || "pst");
-      setLocale(settings.locale || "en");
-      setDateFormat(settings.dateFormat || "mdy");
+      setLocale(settings.locale || "en-US");
+      setDateFormat(settings.dateFormat || "MM/DD/YYYY");
       setFirstDayOfWeek(settings.firstDayOfWeek || "mon");
     }
   }, [settings]);
@@ -388,8 +388,8 @@ function GeneralSection() {
       setSlug(settings.slug || "");
       setLogoUrl(settings.logoUrl || null);
       setTimezone(settings.timezone || "pst");
-      setLocale(settings.locale || "en");
-      setDateFormat(settings.dateFormat || "mdy");
+      setLocale(settings.locale || "en-US");
+      setDateFormat(settings.dateFormat || "MM/DD/YYYY");
       setFirstDayOfWeek(settings.firstDayOfWeek || "mon");
     }
     toast("Changes discarded");
@@ -501,13 +501,13 @@ function GeneralSection() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="en">English (US)</SelectItem>
-                <SelectItem value="en-gb">English (UK)</SelectItem>
-                <SelectItem value="es">Español</SelectItem>
-                <SelectItem value="fr">Français</SelectItem>
-                <SelectItem value="de">Deutsch</SelectItem>
-                <SelectItem value="ja">日本語</SelectItem>
-                <SelectItem value="pt">Português</SelectItem>
+                <SelectItem value="en-US">English (US)</SelectItem>
+                <SelectItem value="en-GB">English (UK)</SelectItem>
+                <SelectItem value="es-ES">Español</SelectItem>
+                <SelectItem value="fr-FR">Français</SelectItem>
+                <SelectItem value="de-DE">Deutsch</SelectItem>
+                <SelectItem value="ja-JP">日本語</SelectItem>
+                <SelectItem value="pt-PT">Português</SelectItem>
               </SelectContent>
             </Select>
           </Field>
@@ -517,9 +517,9 @@ function GeneralSection() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="mdy">MM/DD/YYYY (04/16/2025)</SelectItem>
-                <SelectItem value="dmy">DD/MM/YYYY (16/04/2025)</SelectItem>
-                <SelectItem value="ymd">YYYY-MM-DD (2025-04-16)</SelectItem>
+                <SelectItem value="MM/DD/YYYY">MM/DD/YYYY (04/16/2025)</SelectItem>
+                <SelectItem value="DD/MM/YYYY">DD/MM/YYYY (16/04/2025)</SelectItem>
+                <SelectItem value="YYYY-MM-DD">YYYY-MM-DD (2025-04-16)</SelectItem>
                 <SelectItem value="long">April 16, 2025</SelectItem>
               </SelectContent>
             </Select>
@@ -572,7 +572,7 @@ function OrganizationSection() {
   const [ein, setEin] = React.useState("");
   const [industry, setIndustry] = React.useState("software");
   const [companySize, setCompanySize] = React.useState("200-500");
-  const [fiscalYearStart, setFiscalYearStart] = React.useState("jan");
+  const [fiscalYearStart, setFiscalYearStart] = React.useState("01-01");
   const [holidayCalendar, setHolidayCalendar] = React.useState("us");
   const [workingDays, setWorkingDays] = React.useState<Set<string>>(new Set(["mon", "tue", "wed", "thu", "fri"]));
   const [standardHours, setStandardHours] = React.useState<number>(8);
@@ -584,7 +584,7 @@ function OrganizationSection() {
       setEin(settings.ein || "");
       setIndustry(settings.industry || "software");
       setCompanySize(settings.companySize || "200-500");
-      setFiscalYearStart(settings.fiscalYearStart || "jan");
+      setFiscalYearStart(settings.fiscalYearStart || "01-01");
       setHolidayCalendar(settings.holidayCalendar || "us");
       setStandardHours(settings.standardHours ?? 8);
       setProbationMonths(settings.probationMonths ?? 3);
@@ -611,7 +611,7 @@ function OrganizationSection() {
       setEin(settings.ein || "");
       setIndustry(settings.industry || "software");
       setCompanySize(settings.companySize || "200-500");
-      setFiscalYearStart(settings.fiscalYearStart || "jan");
+      setFiscalYearStart(settings.fiscalYearStart || "01-01");
       setHolidayCalendar(settings.holidayCalendar || "us");
       setStandardHours(settings.standardHours ?? 8);
       setProbationMonths(settings.probationMonths ?? 3);
@@ -692,10 +692,10 @@ function OrganizationSection() {
             <Select value={fiscalYearStart} onValueChange={setFiscalYearStart}>
               <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="jan">January</SelectItem>
-                <SelectItem value="apr">April</SelectItem>
-                <SelectItem value="jul">July</SelectItem>
-                <SelectItem value="oct">October</SelectItem>
+                <SelectItem value="01-01">January</SelectItem>
+                <SelectItem value="04-01">April</SelectItem>
+                <SelectItem value="07-01">July</SelectItem>
+                <SelectItem value="10-01">October</SelectItem>
               </SelectContent>
             </Select>
           </Field>

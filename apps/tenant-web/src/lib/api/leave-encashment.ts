@@ -14,4 +14,11 @@ export const leaveEncashmentApi = {
   cancel(id: string) {
     return apiRequest(`/api/leave-encashment/${id}/cancel`, { method: "POST" });
   },
+
+  bulk(ids: string[], action: "approve" | "reject" | "delete" | "archive" | "restore") {
+    return apiRequest<{ count: number; skipped: number }>("/api/leave-encashment/bulk", {
+      method: "POST",
+      body: JSON.stringify({ ids, action }),
+    });
+  },
 };

@@ -46,7 +46,8 @@ import { performBulkDelete, performStatusChange } from "@/services/crud-dispatch
 import { toast } from "sonner";
 import { useLeaveEncashment, useEmployeeLeaveBalances, useLeaveTypes } from "@/hooks/use-entities";
 import { useAuthStore } from "@/lib/stores/auth-store";
-import { useCan } from "@/hooks/use-permission";
+import { leaveEncashmentApi } from "@/lib/api/leave-encashment";
+import { useCan, usePermission } from "@/hooks/use-permission";
 import type { LeaveEncashment, EmployeeLeaveBalance, LeaveType } from "@/types";
 
 /* ------------------------------------------------------------------ */
@@ -151,6 +152,9 @@ export function LeaveEncashmentModule() {
   // ─── TanStack Query data ────────────────────────────────────
   const { items: encashments, isLoading } = useLeaveEncashment();
   const { items: myBalances } = useEmployeeLeaveBalances(employeeId ? { employeeId } : undefined);
+  const viewPerm = usePermission("leave-encashment", "view");
+  const canSeeAmount = !viewPerm.hiddenFields.includes("amount");
+  const canSeeRate = !viewPerm.hiddenFields.includes("rate");
 
   // ─── KPI stats (computed from live data) ─────────────────────
   const pendingCount = encashments.filter((e) => e.status === "pending").length;
@@ -194,8 +198,8 @@ export function LeaveEncashmentModule() {
             </div>
           }
         />
-        <StatCard label="Approved" value={money(approvedAmount)} icon={DollarSign} tone="success" />
-        <StatCard label="Avg Rate" value={avgRate > 0 ? `${money(avgRate)}/d` : "—"} icon={Coins} tone="primary" />
+        <StatCard label="Approved" value={canSeeAmount ? money(approvedAmount) : "••••"} icon={DollarSign} tone="success" />
+        <StatCard label="Avg Rate" value={canSeeRate ? (avgRate > 0 ? `${money(avgRate)}/d` : "—") : "••••"} icon={Coins} tone="primary" />
         <StatCard label="Total Encashed" value={`${totalDays}d`} icon={History} tone="info" />
       </div>
 
@@ -227,11 +231,11 @@ export function LeaveEncashmentModule() {
 /* ------------------------------------------------------------------ */
 
 function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoading: boolean }) {
-  // Approve/Reject were previously rendered for anyone who could see the list —
-  // including a plain Employee, whose click always 403s. Gate on the permission
-  // the API actually requires, the way the main Leave table does.
   const canApprove = useCan("leave-encashment", "approve");
   const canDelete = useCan("leave-encashment", "delete");
+  const viewPerm = usePermission("leave-encashment", "view");
+  const canSeeRate = !viewPerm.hiddenFields.includes("rate");
+  const canSeeAmount = !viewPerm.hiddenFields.includes("amount");
 
   const columns: Column<LeaveEncashment>[] = [
     {
@@ -270,7 +274,7 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
       header: "Rate / day",
       align: "right",
       sortValue: (r) => r.ratePerDay,
-      cell: (r) => <span className="tabular-nums text-foreground">{money(r.ratePerDay)}</span>,
+      cell: (r) => <span className="tabular-nums text-foreground">{canSeeRate ? money(r.ratePerDay) : "••••"}</span>,
       width: "110px",
     },
     {
@@ -279,7 +283,7 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
       align: "right",
       sortValue: (r) => r.amount,
       cell: (r) => (
-        <span className="tabular-nums font-semibold text-foreground">{money(r.amount)}</span>
+        <span className="tabular-nums font-semibold text-foreground">{canSeeAmount ? money(r.amount) : "••••"}</span>
       ),
       width: "120px",
     },
@@ -365,8 +369,14 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
                 icon: Check,
                 variant: "default" as const,
                 onClick: async (sel: LeaveEncashment[]) => {
-                  await Promise.all(sel.map((r) => performStatusChange("leave-encashment", r.id, "approved")));
-                  toast.success(`${sel.length} approved`);
+                  try {
+                    const res = await leaveEncashmentApi.bulk(sel.map((r) => r.id), "approve");
+                    const qc = (window as any).__orbitaQueryClient;
+                    if (qc) qc.invalidateQueries({ queryKey: ["leave-encashment"] });
+                    toast.success(`${res.data?.count ?? sel.length} approved ✓`);
+                  } catch {
+                    toast.error("Failed to approve requests");
+                  }
                 },
               },
               {
@@ -377,8 +387,14 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
                   title: `Reject ${sel.length} request${sel.length > 1 ? "s" : ""}?`,
                   tone: "destructive",
                   onConfirm: async () => {
-                    await Promise.all(sel.map((r) => performStatusChange("leave-encashment", r.id, "rejected")));
-                    toast.success("Rejected");
+                    try {
+                      const res = await leaveEncashmentApi.bulk(sel.map((r) => r.id), "reject");
+                      const qc = (window as any).__orbitaQueryClient;
+                      if (qc) qc.invalidateQueries({ queryKey: ["leave-encashment"] });
+                      toast.success(`${res.data?.count ?? sel.length} rejected`);
+                    } catch {
+                      toast.error("Failed to reject requests");
+                    }
                   },
                 }),
               },
@@ -407,6 +423,10 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
 /* ------------------------------------------------------------------ */
 
 function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoading: boolean }) {
+  const viewPerm = usePermission("leave-encashment", "view");
+  const canSeeRate = !viewPerm.hiddenFields.includes("rate");
+  const canSeeAmount = !viewPerm.hiddenFields.includes("amount");
+
   const columns: Column<LeaveEncashment>[] = [
     {
       key: "employeeName",
@@ -444,7 +464,7 @@ function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadin
       header: "Rate / day",
       align: "right",
       sortValue: (r) => r.ratePerDay,
-      cell: (r) => <span className="tabular-nums text-foreground">{money(r.ratePerDay)}</span>,
+      cell: (r) => <span className="tabular-nums text-foreground">{canSeeRate ? money(r.ratePerDay) : "••••"}</span>,
       width: "110px",
     },
     {
@@ -452,7 +472,7 @@ function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadin
       header: "Amount",
       align: "right",
       sortValue: (r) => r.amount,
-      cell: (r) => <span className="tabular-nums font-semibold text-foreground">{money(r.amount)}</span>,
+      cell: (r) => <span className="tabular-nums font-semibold text-foreground">{canSeeAmount ? money(r.amount) : "••••"}</span>,
       width: "120px",
     },
     {

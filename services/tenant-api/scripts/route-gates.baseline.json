@@ -2169,28 +2169,43 @@
   },
   {
     "method": "GET",
-    "path": "/api/leave-encashments",
+    "path": "/api/leave-encashment",
     "gates": []
   },
   {
     "method": "POST",
-    "path": "/api/leave-encashments",
+    "path": "/api/leave-encashment",
     "gates": [
       "middleware",
       "middleware",
       "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/leave-encashment/bulk",
+    "gates": [
       "middleware",
       "handleValidationErrors"
     ]
   },
   {
     "method": "DELETE",
-    "path": "/api/leave-encashments/:id",
+    "path": "/api/leave-encashment/:id",
     "gates": []
   },
   {
     "method": "POST",
-    "path": "/api/leave-encashments/:id/approve",
+    "path": "/api/leave-encashment/:id/cancel",
+    "gates": [
+      "middleware"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/leave-encashment/:id/approve",
     "gates": [
       "middleware",
       "handleValidationErrors"
@@ -2198,7 +2213,7 @@
   },
   {
     "method": "POST",
-    "path": "/api/leave-encashments/:id/reject",
+    "path": "/api/leave-encashment/:id/reject",
     "gates": [
       "middleware",
       "handleValidationErrors"

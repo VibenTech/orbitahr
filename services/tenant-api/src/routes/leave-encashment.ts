@@ -19,13 +19,14 @@ const validateCreate = [
   body('days').isFloat({ gt: 0 }).withMessage('Days must be greater than zero'),
   body('ratePerDay').isFloat({ gt: 0 }).withMessage('Rate per day must be greater than zero'),
   body('employeeId').optional().isString().trim().notEmpty().withMessage('employeeId must be a non-empty string'),
+  body('notes').optional().isString().trim().isLength({ max: 500 }).withMessage('Notes must be at most 500 characters'),
   validateRequest,
 ];
 
 const validateBulk = [
   body('ids').isArray({ min: 1 }).withMessage('ids must be a non-empty array'),
   body('ids.*').isString().trim().notEmpty().withMessage('each id must be a non-empty string'),
-  body('action').isIn(['delete', 'archive', 'restore']).withMessage('action must be delete, archive or restore'),
+  body('action').isIn(['delete', 'archive', 'restore', 'approve', 'reject']).withMessage('action must be delete, archive, restore, approve or reject'),
   validateRequest,
 ];
 

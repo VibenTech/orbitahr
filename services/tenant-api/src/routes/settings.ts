@@ -44,14 +44,22 @@ const validateLeaveApprovalPolicy = [
 const validateGeneralSettings = [
   body('name').optional().isString().trim().notEmpty().withMessage('Workspace name cannot be empty'),
   body('slug').optional().isString().trim().notEmpty().withMessage('Workspace slug cannot be empty'),
-  body('timezone').optional().isString().trim().notEmpty().withMessage('Timezone cannot be empty'),
-  body('locale').optional().isString().trim().notEmpty().withMessage('Locale cannot be empty'),
-  body('dateFormat').optional().isString().trim().notEmpty().withMessage('Date format cannot be empty'),
-  body('firstDayOfWeek').optional().isString().trim().notEmpty().withMessage('First day of week cannot be empty'),
+  body('timezone').optional().isString().withMessage('Timezone must be a string'),
+  body('locale').optional().isString().withMessage('Locale must be a string'),
+  body('dateFormat').optional().isString().withMessage('Date format must be a string'),
+  body('firstDayOfWeek').optional().isString().withMessage('First day of week must be a string'),
+  body('logoUrl').optional({ nullable: true }).custom((val) => val === null || typeof val === 'string').withMessage('Logo URL must be string or null'),
   validateRequest,
 ];
 
 const validateOrganizationSettings = [
+  body('legalName').optional({ nullable: true }).custom((val) => val === null || typeof val === 'string').withMessage('Legal name must be string or null'),
+  body('ein').optional({ nullable: true }).custom((val) => val === null || typeof val === 'string').withMessage('EIN must be string or null'),
+  body('industry').optional({ nullable: true }).custom((val) => val === null || typeof val === 'string').withMessage('Industry must be string or null'),
+  body('companySize').optional({ nullable: true }).custom((val) => val === null || typeof val === 'string').withMessage('Company size must be string or null'),
+  body('fiscalYearStart').optional().isString().withMessage('Fiscal year start must be a string'),
+  body('holidayCalendar').optional({ nullable: true }).custom((val) => val === null || typeof val === 'string').withMessage('Holiday calendar must be string or null'),
+  body('workingDays').optional().isString().withMessage('Working days must be a string'),
   body('standardHours').optional().isFloat({ min: 1, max: 24 }).withMessage('Standard hours per day must be between 1 and 24'),
   body('probationMonths').optional().isInt({ min: 0, max: 36 }).withMessage('Probation months must be between 0 and 36'),
   validateRequest,

@@ -398,6 +398,8 @@ export type LeaveEncashment = BaseEntity & {
   ratePerDay: number;
   /** Major currency units (e.g. dollars). */
   amount: number;
+  notes?: string | null;
+  rejectionReason?: string | null;
   status: "pending" | "approved" | "rejected";
   requestedDate: string;
 };

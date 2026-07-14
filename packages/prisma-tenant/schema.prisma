@@ -1931,19 +1931,21 @@ model Expense {
 }
 
 model LeaveEncashment {
-  id            String         @id @default(cuid())
-  workspaceId   String
-  employeeId    String
-  leaveTypeId   String
-  days          Decimal        @db.Decimal(5, 2)
-  ratePerDay    Int
-  amount        Int
+  id              String         @id @default(cuid())
+  workspaceId     String
+  employeeId      String
+  leaveTypeId     String
+  days            Decimal        @db.Decimal(5, 2)
+  ratePerDay      Int
+  amount          Int
+  notes           String?
+  rejectionReason String?
   /// Outcome mirror of the ApprovalRequest targeting this row.
-  status        ApprovalStatus @default(PENDING)
-  requestedDate DateTime       @default(now())
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  deletedAt     DateTime?
+  status          ApprovalStatus @default(PENDING)
+  requestedDate   DateTime       @default(now())
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  deletedAt       DateTime?
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Restrict)

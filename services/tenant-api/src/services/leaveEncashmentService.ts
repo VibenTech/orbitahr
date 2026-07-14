@@ -22,8 +22,8 @@ type EncashmentWithRelations = Prisma.LeaveEncashmentGetPayload<{ include: typeo
 
 const VALID_TRANSITIONS: Record<ApprovalStatus, ApprovalStatus[]> = {
   PENDING: ['APPROVED', 'REJECTED'],
-  APPROVED: [],
-  REJECTED: [],
+  APPROVED: ['REJECTED', 'PENDING'],
+  REJECTED: ['APPROVED', 'PENDING'],
 };
 
 export interface LeaveEncashmentRow {
@@ -39,6 +39,8 @@ export interface LeaveEncashmentRow {
   ratePerDay: number;
   /** Major currency units (e.g. dollars). */
   amount: number;
+  notes: string | null;
+  rejectionReason: string | null;
   /** Lowercase display status ("pending" | "approved" | "rejected"). */
   status: string;
   requestedDate: string;
@@ -59,6 +61,8 @@ function toRow(e: EncashmentWithRelations): LeaveEncashmentRow {
     days: Number(e.days),
     ratePerDay: e.ratePerDay / 100,
     amount: e.amount / 100,
+    notes: e.notes ?? null,
+    rejectionReason: e.rejectionReason ?? null,
     status: e.status.toLowerCase(),
     requestedDate: e.requestedDate.toISOString(),
     createdAt: e.createdAt.toISOString(),
@@ -83,6 +87,8 @@ export interface CreateEncashmentInput {
   leaveTypeId: string;
   days: number;
   ratePerDay: number;
+  notes?: string;
+  requestedDate?: string;
 }
 
 function normalizeStatus(input: unknown): ApprovalStatus | undefined {
@@ -134,31 +140,45 @@ export class LeaveEncashmentService {
     if (!input.days || input.days <= 0) throw new Error('Days must be greater than zero');
     if (!input.ratePerDay || input.ratePerDay <= 0) throw new Error('Rate per day must be greater than zero');
 
+    const roundedDays = Math.round(input.days * 100) / 100;
     const leaveType = await db.leaveType.findFirst({ where: { id: input.leaveTypeId, deletedAt: null } });
     if (!leaveType) throw new Error('Leave type not found');
     if (!leaveType.isEncashable) throw new Error(`${leaveType.name} is not eligible for encashment`);
 
-    const year = new Date().getUTCFullYear();
+    const reqDate = input.requestedDate ? new Date(input.requestedDate) : new Date();
+    const year = reqDate.getUTCFullYear();
+
     const balance = await db.leaveBalance.findUnique({
       where: { employeeId_leaveTypeId_year: { employeeId, leaveTypeId: input.leaveTypeId, year } },
     });
     const remaining = balance ? Number(balance.remaining) : 0;
-    if (remaining < input.days) {
-      throw new Error(`Insufficient balance. You have ${remaining} day(s) remaining.`);
+
+    // CRIT-03: Deduct pending unapproved encashment requests to prevent double spending
+    const pendingAgg = await db.leaveEncashment.aggregate({
+      _sum: { days: true },
+      where: { workspaceId, employeeId, leaveTypeId: input.leaveTypeId, status: 'PENDING', deletedAt: null },
+    });
+    const pendingDays = pendingAgg._sum.days ? Number(pendingAgg._sum.days) : 0;
+    const effectiveRemaining = remaining - pendingDays;
+
+    if (effectiveRemaining < roundedDays) {
+      throw new Error(`Insufficient balance. You have ${remaining} day(s) total remaining, but ${pendingDays} day(s) are pending approval.`);
     }
 
     // Stored in cents; `input.ratePerDay` arrives in major currency units (dollars).
     const ratePerDayCents = Math.round(input.ratePerDay * 100);
-    const amountCents = Math.round(ratePerDayCents * input.days);
+    const amountCents = Math.round(ratePerDayCents * roundedDays);
     const encashment = await db.leaveEncashment.create({
       data: {
         workspaceId,
         employeeId,
         leaveTypeId: input.leaveTypeId,
-        days: input.days,
+        days: roundedDays,
         ratePerDay: ratePerDayCents,
         amount: amountCents,
+        notes: input.notes?.trim() || null,
         status: 'PENDING',
+        requestedDate: reqDate,
       },
       include: ENCASHMENT_INCLUDE,
     });
@@ -184,13 +204,20 @@ export class LeaveEncashmentService {
     }
     const status = normalizeStatus(patch.status);
     if (!status) throw new Error('A valid status (pending, approved, or rejected) is required');
-    return this.transitionStatus(id, status, workspaceId, db);
+    const rejectionReason = typeof patch.rejectionReason === 'string' ? patch.rejectionReason : undefined;
+    return this.transitionStatus(id, status, workspaceId, db, rejectionReason);
   }
 
-  async transitionStatus(id: string, next: ApprovalStatus, workspaceId: string, db: PrismaClient): Promise<LeaveEncashmentRow> {
+  async transitionStatus(
+    id: string,
+    next: ApprovalStatus,
+    workspaceId: string,
+    db: PrismaClient,
+    rejectionReason?: string,
+  ): Promise<LeaveEncashmentRow> {
     const existing = await db.leaveEncashment.findFirst({
       where: { id, workspaceId },
-      select: { id: true, status: true, employeeId: true, leaveTypeId: true, days: true },
+      select: { id: true, status: true, employeeId: true, leaveTypeId: true, days: true, requestedDate: true },
     });
     if (!existing) throw new Error('Encashment request not found');
     if (existing.status === next) {
@@ -201,9 +228,10 @@ export class LeaveEncashmentService {
       throw new Error(`Cannot transition encashment from ${existing.status} to ${next}`);
     }
 
+    const year = existing.requestedDate.getUTCFullYear();
+    const days = Number(existing.days);
+
     if (next === 'APPROVED') {
-      const year = new Date().getUTCFullYear();
-      const days = Number(existing.days);
       const balance = await db.leaveBalance.findUnique({
         where: { employeeId_leaveTypeId_year: { employeeId: existing.employeeId, leaveTypeId: existing.leaveTypeId, year } },
       });
@@ -227,10 +255,47 @@ export class LeaveEncashmentService {
             note: 'Leave encashment approved',
           },
         }),
-        db.leaveEncashment.update({ where: { id }, data: { status: 'APPROVED' } }),
+        db.leaveEncashment.update({ where: { id }, data: { status: 'APPROVED', rejectionReason: null } }),
       ]);
+    } else if (existing.status === 'APPROVED' && (next === 'REJECTED' || next === 'PENDING')) {
+      // MED-05: Reverting an APPROVED encashment restores the leave balance and records a ledger reversal
+      const balance = await db.leaveBalance.findUnique({
+        where: { employeeId_leaveTypeId_year: { employeeId: existing.employeeId, leaveTypeId: existing.leaveTypeId, year } },
+      });
+      if (balance) {
+        await db.$transaction([
+          db.leaveBalance.update({
+            where: { id: balance.id },
+            data: { used: { decrement: days }, remaining: { increment: days } },
+          }),
+          db.leaveLedgerEntry.create({
+            data: {
+              workspaceId,
+              employeeId: existing.employeeId,
+              leaveTypeId: existing.leaveTypeId,
+              entryType: 'ENCASHMENT',
+              days: days,
+              year,
+              encashmentId: existing.id,
+              note: `Leave encashment approval reversed to ${next.toLowerCase()}`,
+            },
+          }),
+          db.leaveEncashment.update({
+            where: { id },
+            data: { status: next, rejectionReason: next === 'REJECTED' ? rejectionReason || null : null },
+          }),
+        ]);
+      } else {
+        await db.leaveEncashment.update({
+          where: { id },
+          data: { status: next, rejectionReason: next === 'REJECTED' ? rejectionReason || null : null },
+        });
+      }
     } else {
-      await db.leaveEncashment.update({ where: { id }, data: { status: next } });
+      await db.leaveEncashment.update({
+        where: { id },
+        data: { status: next, rejectionReason: next === 'REJECTED' ? rejectionReason || null : null },
+      });
     }
 
     const updated = await db.leaveEncashment.findFirstOrThrow({ where: { id }, include: ENCASHMENT_INCLUDE });
@@ -272,13 +337,32 @@ export class LeaveEncashmentService {
     return rows.map((r) => r.id);
   }
 
-  async bulkAction(ids: string[], action: 'delete' | 'archive' | 'restore', workspaceId: string, db: PrismaClient): Promise<number> {
+  async bulkAction(ids: string[], action: 'delete' | 'archive' | 'restore' | 'approve' | 'reject', workspaceId: string, db: PrismaClient): Promise<number> {
+    if (action === 'approve') {
+      return this.bulkTransition(ids, 'APPROVED', workspaceId, db);
+    }
+    if (action === 'reject') {
+      return this.bulkTransition(ids, 'REJECTED', workspaceId, db);
+    }
     if (action === 'restore') {
       const res = await db.leaveEncashment.updateMany({ where: { id: { in: ids }, workspaceId }, data: { deletedAt: null } });
       return res.count;
     }
     const res = await db.leaveEncashment.updateMany({ where: { id: { in: ids }, workspaceId, deletedAt: null }, data: { deletedAt: new Date() } });
     return res.count;
+  }
+
+  async bulkTransition(ids: string[], status: ApprovalStatus, workspaceId: string, db: PrismaClient): Promise<number> {
+    let count = 0;
+    for (const id of ids) {
+      try {
+        await this.transitionStatus(id, status, workspaceId, db);
+        count++;
+      } catch {
+        // Skip records that fail validation during bulk processing
+      }
+    }
+    return count;
   }
 }
 

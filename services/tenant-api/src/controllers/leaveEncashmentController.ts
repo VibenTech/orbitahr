@@ -56,27 +56,52 @@ export class LeaveEncashmentController {
     try {
       const user = req.user!;
       const body = req.body ?? {};
+      const db = getDb(req);
+
       if (body.employeeId && body.employeeId !== user.employeeId && !user.isSuperAdmin) {
-        const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'leave-encashment', 'create', getDb(req));
-        if (scope !== 'team' && scope !== 'department' && scope !== 'all') {
+        const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'leave-encashment', 'create', db);
+        if (!scope || scope === 'own') {
           res.status(403).json(errorResponse('You can only create encashment requests for yourself'));
           return;
         }
+
+        const targetEmp = await db.employee.findUnique({
+          where: { id: body.employeeId },
+          select: { id: true, managerId: true, departmentId: true, workspaceId: true },
+        });
+
+        if (!targetEmp || targetEmp.workspaceId !== user.workspaceId) {
+          res.status(404).json(errorResponse('Target employee not found'));
+          return;
+        }
+
+        if (scope === 'team' && targetEmp.managerId !== user.employeeId && targetEmp.id !== user.employeeId) {
+          res.status(403).json(errorResponse('Access denied: Target employee is not in your direct team'));
+          return;
+        }
+
+        if (scope === 'department' && targetEmp.departmentId !== user.departmentId && targetEmp.id !== user.employeeId) {
+          res.status(403).json(errorResponse('Access denied: Target employee is not in your department'));
+          return;
+        }
       }
+
       const row = await leaveEncashmentService.create(
         {
           employeeId: body.employeeId,
           leaveTypeId: body.leaveTypeId,
           days: Number(body.days),
           ratePerDay: Number(body.ratePerDay ?? body.rate),
+          notes: typeof body.notes === 'string' ? body.notes : undefined,
+          requestedDate: typeof body.requestedDate === 'string' ? body.requestedDate : undefined,
         },
         user.employeeId ?? '',
         user.workspaceId!,
-        getDb(req),
+        db,
       );
       auditService
-        .log(getDb(req), auditService.fromReq(req), 'Create', 'LeaveEncashment', row.id, `Requested encashment: ${row.days} day(s)`)
-        .catch(() => null);
+        .log(db, auditService.fromReq(req), 'Create', 'LeaveEncashment', row.id, `Requested encashment: ${row.days} day(s)`)
+        .catch((err) => logApiError(req, 'auditService.log.create', err));
       res.status(201).json({ success: true, message: 'Encashment request created', data: row });
     } catch (error) {
       res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create encashment request'));
@@ -91,7 +116,7 @@ export class LeaveEncashmentController {
       const row = await leaveEncashmentService.update(id, req.body ?? {}, req.user!.workspaceId!, db);
       auditService
         .log(db, auditService.fromReq(req), 'Update', 'LeaveEncashment', id, `Encashment set to ${row.status}`)
-        .catch(() => null);
+        .catch((err) => logApiError(req, 'auditService.log.update', err));
       res.json({ success: true, message: 'Encashment request updated', data: row });
     } catch (error) {
       res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update encashment request'));
@@ -106,7 +131,7 @@ export class LeaveEncashmentController {
       const row = await leaveEncashmentService.transitionStatus(id, next, req.user!.workspaceId!, db);
       auditService
         .log(db, auditService.fromReq(req), 'Update', 'LeaveEncashment', id, `Encashment ${next.toLowerCase()}`)
-        .catch(() => null);
+        .catch((err) => logApiError(req, 'auditService.log.transition', err));
       res.json({ success: true, message: `Encashment request ${next.toLowerCase()}`, data: row });
     } catch (error) {
       res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update encashment status'));
@@ -128,8 +153,6 @@ export class LeaveEncashmentController {
   async remove(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id as string;
-      // The route guard only proves `leave-encashment:delete` at *some* scope —
-      // confirm this particular row is inside it before touching it.
       const viewer = await viewerFor(req, 'delete');
       const permitted = await leaveEncashmentService.idsInScope([id], viewer, req.user!.workspaceId!, getDb(req));
       if (permitted.length === 0) {
@@ -153,18 +176,24 @@ export class LeaveEncashmentController {
         res.status(400).json(errorResponse('ids must be a non-empty array of strings'));
         return;
       }
-      if (!['delete', 'archive', 'restore'].includes(action)) {
-        res.status(400).json(errorResponse('action must be delete, archive or restore'));
+      const allowedActions = ['delete', 'archive', 'restore', 'approve', 'reject'];
+      if (!allowedActions.includes(action)) {
+        res.status(400).json(errorResponse('action must be delete, archive, restore, approve or reject'));
         return;
       }
-      // Archiving/restoring is edit-grade; only a hard delete needs the delete permission.
-      const viewer = await viewerFor(req, action === 'delete' ? 'delete' : 'edit');
+      
+      const requiredPermissionAction = ['approve', 'reject'].includes(action)
+        ? 'approve'
+        : action === 'delete'
+        ? 'delete'
+        : 'edit';
+      const viewer = await viewerFor(req, requiredPermissionAction);
       const permitted = await leaveEncashmentService.idsInScope(ids, viewer, req.user!.workspaceId!, getDb(req));
       if (permitted.length === 0) {
         res.status(403).json(errorResponse('Access denied: no selected records are in your scope'));
         return;
       }
-      const count = await leaveEncashmentService.bulkAction(permitted, action, req.user!.workspaceId!, getDb(req));
+      const count = await leaveEncashmentService.bulkAction(permitted, action as 'delete' | 'archive' | 'restore' | 'approve' | 'reject', req.user!.workspaceId!, getDb(req));
       const skipped = ids.length - permitted.length;
       res.json({
         success: true,
