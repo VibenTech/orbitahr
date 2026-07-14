@@ -24,15 +24,17 @@ import {
   CalendarClock,
 } from "lucide-react";
 import * as React from "react";
-import { openActionById } from "@/lib/orbita/action-registry";
-import { RowActions, RowActionPresets } from "@/components/shared/row-actions";
+import { openActionById, openEditSheet } from "@/lib/orbita/action-registry";
+import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
 import { useEmployees, useOneOnOnes } from "@/hooks/use-entities";
 import { useAuthStore } from "@/lib/stores/auth-store";
+import { usePermission } from "@/hooks/use-permission";
 import { openEmployeeProfile } from "@/components/shell/employee-profile-sheet";
 import { openOneOnOneCalendar } from "@/components/shell/one-on-one-calendar-sheet";
 import { exportEmployees } from "@/lib/employee-io";
 import { exportOneOnOneReport } from "@/lib/one-on-one-report";
+import Link from "next/link";
 
 const STATUS_TONE: Record<string, "success" | "warning" | "destructive" | "info" | "secondary"> = {
   active: "success",
@@ -50,13 +52,15 @@ const STATUS_LABEL: Record<string, string> = {
   terminated: "Terminated",
 };
 
-/** Average tenure across a set of employees, formatted like "2.4y". */
+/** Average tenure across active direct reports, formatted like "2.4y". */
 function averageTenure(members: Array<any>): string {
-  if (members.length === 0) return "—";
+  const activeMembers = members.filter((m) => m.status !== "terminated" && m.status !== "offboarding");
+  if (activeMembers.length === 0) return "—";
   const now = Date.now();
-  const years = members.map((m) => {
+  const years = activeMembers.map((m) => {
     const start = new Date(m.startDate ?? m.hireDate ?? now).getTime();
-    return (now - start) / (365.25 * 86_400_000);
+    const diff = Math.max(0, now - start);
+    return diff / (365.25 * 86_400_000);
   });
   const avg = years.reduce((s, y) => s + y, 0) / years.length;
   return `${avg.toFixed(1)}y`;
@@ -66,9 +70,14 @@ export function TeamModule() {
   const user = useAuthStore((s) => s.user);
   const managerId = user?.employeeId ?? undefined;
 
-  // Direct reports of the signed-in manager — the backend intersects this
-  // with the caller's own employee:view permission scope.
-  const { items: reports, isLoading } = useEmployees(managerId ? { managerId } : undefined);
+  const canExport = usePermission("employee", "export").allowed || usePermission("team", "export").allowed;
+  const canCreateEmployee = usePermission("employee", "create").allowed;
+
+  // Direct reports of the signed-in manager — only fetched if managerId exists
+  const { items: reports, isLoading, error, refetch } = useEmployees(
+    managerId ? { managerId } : undefined,
+    { enabled: !!managerId },
+  );
   const team = managerId ? reports : [];
 
   // Full 1:1 history (any status) — powers the upcoming card and the cadence report.
@@ -100,6 +109,12 @@ export function TeamModule() {
 
   const scheduleOneOnOne = (attendeeId?: string) =>
     openActionById("create-one-on-one", attendeeId ? { initialValues: { attendeeId } } : undefined);
+
+  const rescheduleOneOnOne = (meetingId: string, attendeeName: string) => {
+    openEditSheet("create-one-on-one", meetingId, "oneOnOnes", {
+      title: `Reschedule 1:1 with ${attendeeName}`,
+    });
+  };
 
   // Next upcoming scheduled 1:1 per report, for the upcoming card.
   const nextByAttendee = React.useMemo(() => {
@@ -172,7 +187,13 @@ export function TeamModule() {
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
-          <RowActions items={RowActionPresets.generic(r.name)} />
+          <EntityRowActions
+            entity="employees"
+            id={r.id}
+            name={r.name}
+            module="employee"
+            editActionId="create-employee"
+          />
         </div>
       ),
     },
@@ -187,59 +208,63 @@ export function TeamModule() {
         breadcrumbs={[{ label: "People" }, { label: "My Team" }]}
         actions={
           <>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="gap-1.5">
-                  <Download className="h-4 w-4" /> Export <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuLabel>Team roster</DropdownMenuLabel>
-                <DropdownMenuItem onClick={() => handleExport("xlsx")} className="gap-2">
-                  <FileSpreadsheet className="h-4 w-4" /> Roster — Excel (.xlsx)
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleExport("csv")} className="gap-2">
-                  <FileText className="h-4 w-4" /> Roster — CSV
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>1:1 cadence report</DropdownMenuLabel>
-                <DropdownMenuItem onClick={() => handleReportExport("xlsx")} className="gap-2">
-                  <CalendarClock className="h-4 w-4" /> 1:1 report — Excel (.xlsx)
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleReportExport("csv")} className="gap-2">
-                  <CalendarClock className="h-4 w-4" /> 1:1 report — CSV
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {canExport && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className="gap-1.5">
+                    <Download className="h-4 w-4" /> Export <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuLabel>Team roster</DropdownMenuLabel>
+                  <DropdownMenuItem onClick={() => handleExport("xlsx")} className="gap-2">
+                    <FileSpreadsheet className="h-4 w-4" /> Roster — Excel (.xlsx)
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleExport("csv")} className="gap-2">
+                    <FileText className="h-4 w-4" /> Roster — CSV
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>1:1 cadence report</DropdownMenuLabel>
+                  <DropdownMenuItem onClick={() => handleReportExport("xlsx")} className="gap-2">
+                    <CalendarClock className="h-4 w-4" /> 1:1 report — Excel (.xlsx)
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleReportExport("csv")} className="gap-2">
+                    <CalendarClock className="h-4 w-4" /> 1:1 report — CSV
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => scheduleOneOnOne()}>
               <Calendar className="h-4 w-4" /> Schedule 1:1
             </Button>
-            <Button
-              variant="gradient"
-              size="sm"
-              className="gap-1.5"
-              onClick={() =>
-                openActionById(
-                  "create-employee",
-                  managerId
-                    ? {
-                        title: "Add Direct Report",
-                        description: "Create a new employee reporting to you.",
-                        initialValues: { managerId },
-                      }
-                    : undefined,
-                )
-              }
-            >
-              <UsersRound className="h-4 w-4" /> Add report
-            </Button>
+            {canCreateEmployee && (
+              <Button
+                variant="gradient"
+                size="sm"
+                className="gap-1.5"
+                onClick={() =>
+                  openActionById(
+                    "create-employee",
+                    managerId
+                      ? {
+                          title: "Add Direct Report",
+                          description: "Create a new employee reporting to you.",
+                          initialValues: { managerId },
+                        }
+                      : undefined,
+                  )
+                }
+              >
+                <UsersRound className="h-4 w-4" /> Add report
+              </Button>
+            )}
           </>
         }
       />
 
       {/* KPI row — computed from live data */}
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Team Size" value={team.length} icon={UsersRound} tone="primary" />
+        <StatCard label="Team Size" value={team.filter((m: any) => m.status !== "terminated").length} icon={UsersRound} tone="primary" />
         <StatCard label="Avg Tenure" value={averageTenure(team)} icon={Calendar} tone="info" />
         <StatCard label="On Leave" value={team.filter((m: any) => m.status === "on-leave").length} icon={Calendar} tone="warning" />
         <StatCard label="Active" value={team.filter((m: any) => m.status === "active").length} icon={UsersRound} tone="success" />
@@ -261,6 +286,14 @@ export function TeamModule() {
                 <div className="flex items-center justify-center py-16">
                   <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
                 </div>
+              ) : error ? (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <p className="text-[14px] font-medium text-destructive">Failed to load team members</p>
+                  <p className="mt-1 text-[13px] text-muted-foreground">{error.message || "An error occurred while fetching your team."}</p>
+                  <Button variant="outline" size="sm" className="mt-4" onClick={() => refetch()}>
+                    Retry
+                  </Button>
+                </div>
               ) : team.length === 0 ? (
                 <EmptyState
                   icon={UsersRound}
@@ -278,9 +311,20 @@ export function TeamModule() {
                   pageSize={8}
                   defaultSort={{ key: "name", dir: "asc" }}
                   exportable={false}
-                  bulkActions={[
-                    { label: "Export", icon: Download, onClick: (rows: any[]) => { exportEmployees(rows, "xlsx"); toast.success(`Exported ${rows.length} member${rows.length === 1 ? "" : "s"}`); } },
-                  ]}
+                  bulkActions={
+                    canExport
+                      ? [
+                          {
+                            label: "Export",
+                            icon: Download,
+                            onClick: (rows: any[]) => {
+                              exportEmployees(rows, "xlsx");
+                              toast.success(`Exported ${rows.length} member${rows.length === 1 ? "" : "s"}`);
+                            },
+                          },
+                        ]
+                      : undefined
+                  }
                   caption="Team members"
                 />
               )}
@@ -288,7 +332,7 @@ export function TeamModule() {
           </Card>
         </div>
 
-        {/* Right rail — pulse/OKRs/1:1 tracking isn't backed by a module yet. */}
+        {/* Right rail */}
         <div className="flex flex-col gap-6">
           <Card className="border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card">
             <CardHeader className="flex-row items-center gap-2">
@@ -297,13 +341,18 @@ export function TeamModule() {
               </div>
               <div>
                 <CardTitle className="text-[15px]">Team Pulse</CardTitle>
-                <CardDescription className="text-xs">Coming soon</CardDescription>
+                <CardDescription className="text-xs">Continuous Feedback</CardDescription>
               </div>
             </CardHeader>
             <CardContent className="pt-0">
               <p className="text-[13px] text-muted-foreground">
-                Pulse surveys for this team will show here once the Team Pulse module is wired up.
+                Monitor team engagement, sentiment trends, and anonymous survey results.
               </p>
+              <div className="mt-3">
+                <Button variant="outline" size="sm" asChild className="gap-1.5 text-xs">
+                  <Link href="/pulse">View Pulse Dashboard</Link>
+                </Button>
+              </div>
             </CardContent>
           </Card>
 
@@ -338,7 +387,7 @@ export function TeamModule() {
                         variant={next ? "ghost" : "outline"}
                         size="sm"
                         className="shrink-0 text-[11px]"
-                        onClick={() => scheduleOneOnOne(m.id)}
+                        onClick={() => (next ? rescheduleOneOnOne(next.id, m.name) : scheduleOneOnOne(m.id))}
                       >
                         {next ? "Reschedule" : "Schedule"}
                       </Button>

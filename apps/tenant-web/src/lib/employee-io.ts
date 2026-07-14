@@ -13,6 +13,7 @@
  * `toEmployeeInput` mapping on tenant-api.
  */
 import * as XLSX from "xlsx";
+import { sanitizeCellValue } from "@/lib/spreadsheet";
 
 export type ImportFieldType = "text" | "email" | "number" | "date" | "enum";
 
@@ -83,13 +84,22 @@ function formatDateCell(v: unknown): string {
 }
 
 /** Build a worksheet from employee rows and trigger a browser download. */
-export function exportEmployees(rows: any[], format: "csv" | "xlsx"): void {
+export function exportEmployees(
+  rows: any[],
+  format: "csv" | "xlsx",
+  options?: { includeSensitive?: boolean },
+): void {
+  const sensitiveHeaders = new Set(["Annual salary", "Bank name", "Bank account number"]);
+  const columns = options?.includeSensitive
+    ? EXPORT_COLUMNS
+    : EXPORT_COLUMNS.filter((c) => !sensitiveHeaders.has(c.header));
+
   const data = rows.map((e) => {
     const record: Record<string, unknown> = {};
-    for (const col of EXPORT_COLUMNS) record[col.header] = col.get(e);
+    for (const col of columns) record[col.header] = sanitizeCellValue(col.get(e));
     return record;
   });
-  const headers = EXPORT_COLUMNS.map((c) => c.header);
+  const headers = columns.map((c) => c.header);
   // json_to_sheet drops headers when there are no data rows, so build a
   // header-only sheet explicitly for the template case.
   const worksheet =

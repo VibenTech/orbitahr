@@ -23,7 +23,8 @@ function errorMessage(err: unknown, fallback: string): string {
 export type CrudHooks<T extends BaseEntity> = {
   items: T[];
   isLoading: boolean;
-  error: unknown;
+  error: Error | null;
+  refetch: () => void;
   query: UseQueryResult<T[]>;
   create: (data: Partial<T>) => Promise<T>;
   update: (id: string, patch: Partial<T>) => Promise<T>;
@@ -229,7 +230,8 @@ export function useCrud<T extends BaseEntity>(
   return {
     items: query.data ?? [],
     isLoading: query.isLoading,
-    error: query.error,
+    error: (query.error as Error) ?? null,
+    refetch: () => query.refetch(),
     query,
     create: (data) => createMut.mutateAsync(data),
     update: (id, patch) => updateMut.mutateAsync({ id, patch }),

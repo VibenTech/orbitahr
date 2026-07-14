@@ -99,6 +99,12 @@ const SELF_SERVICE_MODULES = ['leave', 'attendance', 'expense', 'document', 'ove
 // not a generic "create" grant.
 const READ_ONLY_MODULES = ['employee', 'dashboard', 'announcements', 'notifications', 'payroll', 'benefits'] as const;
 
+// Modules a People Manager reads across their direct reports.
+const MANAGER_TEAM_MODULES = [
+  'employee', 'leave', 'attendance', 'performance', 'expense',
+  'document', 'team', 'overtime', 'leave-encashment', 'payroll', 'benefits',
+] as const;
+
 // Asset catalog fields marked `sensitive: true` in rbac.ts (value, purchase
 // cost, vendor, depreciation) — hidden by default from the plain Employee
 // role so an employee sees their assigned equipment without its price.
@@ -134,13 +140,24 @@ export function buildSystemRoles(): SeedRole[] {
       isSystem: true,
       canonicalRole: 'MANAGER',
       permissions: [
-        ...perms(
-          ['employee', 'leave', 'attendance', 'performance', 'expense', 'document', 'team', 'overtime', 'leave-encashment', 'payroll', 'benefits'],
-          ['view', 'approve'],
-          'team',
-        ),
+        ...perms(MANAGER_TEAM_MODULES, ['view', 'approve'], 'team'),
         ...perms(['recognition'], ['view', 'create'], 'all'),
-        ...perms(READ_ONLY_MODULES, ['view'], 'own'),
+        // A manager's dashboard aggregates their direct reports, not just
+        // themselves — dashboardService resolves row visibility from this grant.
+        ...perms(['dashboard'], ['view'], 'team'),
+        // Only the read-only modules NOT already granted at 'team' above. Permission
+        // is unique on (roleId, module, action), so listing a module here as well as
+        // in MANAGER_TEAM_MODULES makes the seed's upsert overwrite the 'team' scope
+        // with 'own' — which is how employee/payroll/benefits:view silently became
+        // own-scoped for managers.
+        ...perms(
+          READ_ONLY_MODULES.filter(
+            (m) => m !== 'dashboard' && !(MANAGER_TEAM_MODULES as readonly string[]).includes(m),
+          ),
+          ['view'],
+          'own',
+        ),
+        { module: 'org-chart', action: 'view', scope: 'all' },
         // Team-scope asset visibility (equipment assigned to the manager or
         // their direct reports) — full field detail, no default restriction.
         { module: 'asset', action: 'view', scope: 'team' },
@@ -155,6 +172,7 @@ export function buildSystemRoles(): SeedRole[] {
       permissions: [
         ...perms(SELF_SERVICE_MODULES, ['view', 'create'], 'own'),
         ...perms(READ_ONLY_MODULES, ['view'], 'own'),
+        { module: 'org-chart', action: 'view', scope: 'all' },
         // Own-scope asset visibility (equipment currently assigned to them),
         // with price/vendor/depreciation hidden by default.
         { module: 'asset', action: 'view', scope: 'own', fieldMode: 'exclude', fieldList: ASSET_SENSITIVE_FIELDS },

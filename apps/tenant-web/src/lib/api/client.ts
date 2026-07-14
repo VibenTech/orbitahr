@@ -120,7 +120,9 @@ export async function apiRequest<T>(
         redirectToLogin();
       }
 
-      throw new Error(errorMessage);
+      const err = new Error(errorMessage);
+      (err as any).status = response.status;
+      throw err;
     }
 
     return (await response.json()) as ApiResponse<T>;

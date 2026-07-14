@@ -1,34 +1,41 @@
 import { Router } from 'express';
+import { body } from 'express-validator';
 import { OneOnOneController } from '../controllers/oneOnOneController';
-import { authenticateToken, requirePermission } from '../middleware/auth';
+import { authenticateToken, requireAnyPermission } from '../middleware/auth';
+import { validateRequest } from '../middleware/validation';
 
 const router = Router();
 const controller = new OneOnOneController();
 
 router.use(authenticateToken);
 
-// Read — any authenticated workspace member; the service limits rows to
-// meetings the caller is a party to unless they hold a broader scope.
-//
-// RBAC-B6: writes stay on employee:view rather than employee:create/edit/delete
-// on purpose — the default seed (rbacSeed.ts) grants People Manager only
-// view+approve on the employee module and Employee only view, so switching
-// these to create/edit/delete would lock the primary users of this feature
-// (managers and their reports scheduling their own 1:1s) out of it without a
-// seeding change. The actual gap this closes is ownership enforcement:
-// update/softDelete/bulkAction previously had none (any employee:view holder
-// could edit or cancel any other pair's meeting) — oneOnOneService now
-// requires the caller be the organizer or attendee (or hold the super-admin
-// "see all" override) for every write, matching what create already did.
-router.get('/', requirePermission('employee:view'), controller.list);
-router.get('/:id', requirePermission('employee:view'), controller.getById);
+const validateCreate = [
+  body('attendeeId').optional().isString().bail().trim().notEmpty().withMessage('Attendee is required'),
+  body('employeeId').optional().isString().bail().trim().notEmpty().withMessage('Attendee is required'),
+  body('time').optional().matches(/^\d{1,2}:\d{2}$/).withMessage('Time must be in HH:mm format'),
+  body('durationMinutes').optional().isInt({ min: 1, max: 1440 }).withMessage('Duration must be between 1 and 1440 minutes'),
+  body('meetingLink').optional({ values: 'falsy' }).isURL().withMessage('Meeting link must be a valid URL'),
+  body('agenda').optional().isString().isLength({ max: 5000 }).withMessage('Agenda cannot exceed 5000 characters'),
+  body('notes').optional().isString().isLength({ max: 5000 }).withMessage('Notes cannot exceed 5000 characters'),
+  validateRequest,
+];
 
-// Write — scheduling a 1:1 is a basic team action; the organizer is always
-// forced to the caller's own employee record server-side.
-router.post('/', requirePermission('employee:view'), controller.create);
-router.post('/bulk', requirePermission('employee:view'), controller.bulk);
-router.patch('/:id', requirePermission('employee:view'), controller.update);
-router.put('/:id', requirePermission('employee:view'), controller.update);
-router.delete('/:id', requirePermission('employee:view'), controller.remove);
+const validateUpdate = [
+  body('time').optional().matches(/^\d{1,2}:\d{2}$/).withMessage('Time must be in HH:mm format'),
+  body('durationMinutes').optional().isInt({ min: 1, max: 1440 }).withMessage('Duration must be between 1 and 1440 minutes'),
+  body('meetingLink').optional({ values: 'falsy' }).isURL().withMessage('Meeting link must be a valid URL'),
+  body('agenda').optional().isString().isLength({ max: 5000 }).withMessage('Agenda cannot exceed 5000 characters'),
+  body('notes').optional().isString().isLength({ max: 5000 }).withMessage('Notes cannot exceed 5000 characters'),
+  validateRequest,
+];
+
+router.get('/', requireAnyPermission(['employee:view', 'team:view']), controller.list);
+router.get('/:id', requireAnyPermission(['employee:view', 'team:view']), controller.getById);
+
+router.post('/', requireAnyPermission(['employee:view', 'team:view']), validateCreate, controller.create);
+router.post('/bulk', requireAnyPermission(['employee:view', 'team:view']), controller.bulk);
+router.patch('/:id', requireAnyPermission(['employee:view', 'team:view']), validateUpdate, controller.update);
+router.put('/:id', requireAnyPermission(['employee:view', 'team:view']), validateUpdate, controller.update);
+router.delete('/:id', requireAnyPermission(['employee:view', 'team:view']), controller.remove);
 
 export default router;

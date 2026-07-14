@@ -61,8 +61,8 @@ const validateUpdateEmployee = [
 ];
 
 // Read — row visibility is additionally scoped (all/team/own) in the service.
-router.get('/', requireAnyPermission(['employee:view', 'org-chart:view']), controller.list);
-router.get('/:id', requireAnyPermission(['employee:view', 'org-chart:view']), controller.getById);
+router.get('/', requireAnyPermission(['employee:view', 'team:view', 'org-chart:view']), controller.list);
+router.get('/:id', requireAnyPermission(['employee:view', 'team:view', 'org-chart:view']), controller.getById);
 
 // Write
 router.post('/', requirePermission('employee:create'), validateCreateEmployee, controller.create);

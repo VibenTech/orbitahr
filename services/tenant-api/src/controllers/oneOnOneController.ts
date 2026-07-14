@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { oneOnOneService } from '../services/oneOnOneService';
+import { resolveWidestScope } from '../utils/permissionScope';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
@@ -57,6 +58,12 @@ export class OneOnOneController {
   async create(req: Request, res: Response): Promise<void> {
     try {
       const body = req.body ?? {};
+      const db = getDb(req);
+      const user = req.user!;
+      const scope = user.isSuperAdmin
+        ? 'all'
+        : ((await resolveWidestScope(user.userId, user.workspaceId!, 'employee', 'view', db)) ?? 'team');
+
       const row = await oneOnOneService.create(
         {
           attendeeId: body.attendeeId ?? body.employeeId,
@@ -69,9 +76,10 @@ export class OneOnOneController {
           agenda: body.agenda,
           notes: body.notes,
         },
-        req.user!.employeeId ?? null,
-        req.user!.workspaceId!,
-        getDb(req),
+        user.employeeId ?? null,
+        scope as 'own' | 'team' | 'department' | 'all',
+        user.workspaceId!,
+        db,
       );
       res.status(201).json({ success: true, message: '1:1 scheduled', data: row });
     } catch (error) {

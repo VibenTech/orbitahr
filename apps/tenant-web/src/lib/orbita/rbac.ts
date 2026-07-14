@@ -235,10 +235,10 @@ export const MODULES: ModuleDef[] = [
     fields: [
       { id: "member", label: "Member" },
       { id: "role", label: "Role" },
-      { id: "utilization", label: "Utilization" },
-      { id: "project", label: "Current Project" },
-      { id: "last_1on1", label: "Last 1:1" },
-      { id: "engagement", label: "Engagement Score", sensitive: true },
+      { id: "department", label: "Department" },
+      { id: "status", label: "Status" },
+      { id: "employmentType", label: "Employment Type" },
+      { id: "startDate", label: "Start Date" },
     ],
   },
   {

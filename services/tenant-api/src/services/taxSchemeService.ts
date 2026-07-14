@@ -161,13 +161,20 @@ export class TaxSchemeService {
     await db.taxScheme.update({ where: { id }, data: { deletedAt: new Date() } });
   }
 
-  /** Resolve the tax owed on `annualTaxableIncome` (cents) through the bracket ladder. */
+  /** Resolve the tax owed on `annualTaxableIncome` (cents) through the bracket
+   *  ladder. Brackets are independent marginal slices, so order doesn't matter.
+   *
+   *  `exemption` is a flat deduction belonging to the slab the income lands in.
+   *  Slabs fully below the income are consumed at their whole width — applying
+   *  their exemption too would discount the same allowance once per slab. */
   calculateTax(brackets: TaxBracketRow[], annualTaxableIncome: number): number {
     let tax = 0;
     for (const b of brackets) {
       if (annualTaxableIncome <= b.lowerBound) continue;
       const upper = b.upperBound ?? Infinity;
-      const taxableInBracket = Math.min(annualTaxableIncome, upper) - b.lowerBound - b.exemption;
+      const slice = Math.min(annualTaxableIncome, upper) - b.lowerBound;
+      const incomeLandsInThisSlab = annualTaxableIncome <= upper;
+      const taxableInBracket = incomeLandsInThisSlab ? slice - b.exemption : slice;
       if (taxableInBracket > 0) tax += taxableInBracket * (b.ratePercent / 100);
     }
     return Math.max(0, Math.round(tax));

@@ -57,8 +57,8 @@ import type {
   Award, RewardItem, RewardRedemption,
 } from "@/types";
 
-export function useEmployees(filters?: Record<string, unknown>): CrudHooks<Employee> {
-  return useCrud("employees", employeeService, { filters });
+export function useEmployees(filters?: Record<string, unknown>, options?: { enabled?: boolean }): CrudHooks<Employee> {
+  return useCrud("employees", employeeService, { filters, enabled: options?.enabled });
 }
 export function useLeave(filters?: Record<string, unknown>): CrudHooks<LeaveRequest> {
   return useCrud("leave", leaveService, { filters });
@@ -102,8 +102,8 @@ export function useInterviewPanels(filters?: Record<string, unknown>): CrudHooks
 export function useInterviewTemplates(filters?: Record<string, unknown>): CrudHooks<InterviewTemplate> {
   return useCrud("interviewTemplates", interviewTemplateService, { filters });
 }
-export function useOneOnOnes(filters?: Record<string, unknown>): CrudHooks<OneOnOne> {
-  return useCrud("oneOnOnes", oneOnOneService, { filters });
+export function useOneOnOnes(filters?: Record<string, unknown>, options?: { enabled?: boolean }): CrudHooks<OneOnOne> {
+  return useCrud("oneOnOnes", oneOnOneService, { filters, enabled: options?.enabled });
 }
 export function useOvertime(filters?: Record<string, unknown>): CrudHooks<Overtime> {
   return useCrud("overtime", overtimeService, { filters });
