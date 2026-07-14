@@ -13,6 +13,7 @@ const ADMIN_PANELS = [
   "greeting",
   "punch-clock",
   "kpi-org-health", "kpi-attendance", "kpi-payroll", "kpi-approvals",
+  "kpi-projects", "kpi-performance", "kpi-onboarding", "kpi-compensation",
   "headcount-trend", "attendance-today",
   "department-overview", "birthdays",
   "recent-activity", "announcement",
@@ -23,6 +24,7 @@ const MANAGER_PANELS = [
   "greeting",
   "punch-clock",
   "kpi-attendance", "kpi-approvals", "my-attendance",
+  "kpi-projects", "kpi-performance", "kpi-onboarding", "kpi-compensation",
   "attendance-today", "birthdays",
   "announcement", "quick-actions",
 ];
@@ -33,6 +35,7 @@ const EMPLOYEE_PANELS = [
   "greeting",
   "punch-clock",
   "my-attendance", "my-requests", "my-leave-balance",
+  "my-tasks", "my-performance", "my-onboarding", "my-payslip",
   "birthdays", "announcement",
   "quick-actions",
 ];

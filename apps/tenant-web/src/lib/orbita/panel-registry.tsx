@@ -5,6 +5,7 @@ import {
   Heart, Clock, Wallet, Activity, TrendingUp, Users, CalendarDays,
   Gift, Megaphone, Sun, UserPlus, Receipt, Briefcase, FileText,
   ArrowRight, ChevronRight, ShieldCheck, CalendarClock, LogIn, Plane, Inbox,
+  FolderKanban, Star, DollarSign, ListChecks,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -20,6 +21,8 @@ import { openActionById } from "@/lib/orbita/action-registry";
 import { useDashboardSummary } from "@/features/dashboard/dashboard-data";
 import { useUser } from "@/lib/stores/auth-store";
 import { LivePunchCard } from "@/features/attendance/live-punch-card";
+import { useCan, usePermissions } from "@/hooks/use-permission";
+import { formatCurrency } from "@/lib/format-currency";
 
 /* ------------------------------------------------------------------ */
 /* Panel type                                                          */
@@ -122,6 +125,7 @@ function timeAgo(iso: string): string {
 
 function GreetingPanel() {
   const user = useUser();
+  const canCreateEmployee = useCan("employee", "create");
   // Use a fixed greeting on server render, then update on client mount
   // This prevents hydration mismatch when server/client timezones differ
   const [greeting, setGreeting] = React.useState("Good morning");
@@ -155,9 +159,11 @@ function GreetingPanel() {
         <Button variant="outline" size="sm" className="gap-1.5" onClick={() => window.location.href = "/attendance"}>
           <CalendarDays className="h-4 w-4" /> Attendance
         </Button>
-        <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-employee")}>
-          <UserPlus className="h-4 w-4" /> Add employee
-        </Button>
+        {canCreateEmployee && (
+          <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-employee")}>
+            <UserPlus className="h-4 w-4" /> Add employee
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -254,6 +260,122 @@ function KpiApprovals() {
         <button className="font-medium text-primary hover:underline" onClick={() => window.location.href = "/leave"}>
           Review →
         </button>
+      </div>
+    </Card>
+  );
+}
+
+/** Active project count — scoped to the viewer's team/department/org by the backend. */
+function KpiProjects() {
+  const canView = useCan("projects", "view");
+  const { summary, isLoading } = useDashboardSummary();
+  if (!canView) return null;
+  if (isLoading || !summary) return <KpiSkeleton />;
+  const p = summary.projects;
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[13px] font-medium text-muted-foreground">Active Projects</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums">{p.active}</p>
+        </div>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-info/10 text-info ring-1 ring-info/20">
+          <FolderKanban className="h-5 w-5" />
+        </div>
+      </div>
+      <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3 text-[13px]">
+        <span className="text-muted-foreground">Not yet marked done</span>
+        <button className="font-medium text-primary hover:underline" onClick={() => window.location.href = "/projects"}>
+          View →
+        </button>
+      </div>
+    </Card>
+  );
+}
+
+/** Pending reviews in the active cycle — scoped to the viewer's team/department/org. */
+function KpiPerformance() {
+  const canView = useCan("performance", "view");
+  const { summary, isLoading } = useDashboardSummary();
+  if (!canView) return null;
+  if (isLoading || !summary) return <KpiSkeleton />;
+  const p = summary.performance;
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[13px] font-medium text-muted-foreground">Reviews Due</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums">{p.pendingReviews}</p>
+        </div>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning ring-1 ring-warning/25">
+          <Star className="h-5 w-5" />
+        </div>
+      </div>
+      <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3 text-[13px]">
+        <span className="text-muted-foreground">{p.activeCycle ?? "No active cycle"}</span>
+        {p.pendingReviews === 0 && <Badge variant="success" size="sm" dot>All clear</Badge>}
+      </div>
+    </Card>
+  );
+}
+
+/** Active onboarding + offboarding processes — scoped to the viewer's team/department/org. */
+function KpiOnboarding() {
+  const permissions = usePermissions([
+    { module: "onboarding", action: "view" },
+    { module: "offboarding", action: "view" },
+  ]);
+  const canOnboarding = permissions["onboarding:view"]?.allowed ?? false;
+  const canOffboarding = permissions["offboarding:view"]?.allowed ?? false;
+  const { summary, isLoading } = useDashboardSummary();
+  if (!canOnboarding && !canOffboarding) return null;
+  if (isLoading || !summary) return <KpiSkeleton />;
+  const o = summary.onboarding;
+  const total = (canOnboarding ? o.onboarding : 0) + (canOffboarding ? o.offboarding : 0);
+  const parts = [
+    canOnboarding ? `${o.onboarding} onboarding` : null,
+    canOffboarding ? `${o.offboarding} offboarding` : null,
+  ].filter(Boolean);
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[13px] font-medium text-muted-foreground">Onboarding &amp; Offboarding</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums">{total}</p>
+        </div>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-success/10 text-success ring-1 ring-success/20">
+          <LogIn className="h-5 w-5" />
+        </div>
+      </div>
+      <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3 text-[13px]">
+        <span className="text-muted-foreground">{parts.length > 0 ? parts.join(" · ") : "None active"}</span>
+      </div>
+    </Card>
+  );
+}
+
+/** Monthly compensation cost — team/all scope only; an own-scope employee sees
+ *  their own pay via MyPayslipPanel instead. */
+function KpiCompensation() {
+  const canView = useCan("payroll", "view");
+  const { summary, isLoading } = useDashboardSummary();
+  if (!canView) return null;
+  if (isLoading || !summary) return <KpiSkeleton />;
+  if (!summary.compensation) return null;
+  const c = summary.compensation;
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[13px] font-medium text-muted-foreground">Monthly Compensation Cost</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums">{formatCurrency(c.totalMonthly)}</p>
+        </div>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15">
+          <DollarSign className="h-5 w-5" />
+        </div>
+      </div>
+      <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3 text-[13px]">
+        <span className="text-muted-foreground">{c.headcount} employee{c.headcount === 1 ? "" : "s"}</span>
       </div>
     </Card>
   );
@@ -500,14 +622,25 @@ function AnnouncementPanel() {
 }
 
 function QuickActionsPanel() {
-  const actions = [
-    { icon: UserPlus, label: "Add employee", tone: "primary", id: "create-employee" },
-    { icon: CalendarDays, label: "Request leave", tone: "warning", id: "create-leave" },
-    { icon: Receipt, label: "Submit expense", tone: "info", id: "create-expense" },
-    { icon: Briefcase, label: "Post a job", tone: "success", id: "create-job" },
-    { icon: FileText, label: "New review", tone: "default", id: "create-review" },
-    { icon: Megaphone, label: "Announce", tone: "emerald", id: "create-announcement" },
-  ] as const;
+  const permissions = usePermissions([
+    { module: "employee", action: "create" },
+    { module: "leave", action: "create" },
+    { module: "expense", action: "create" },
+    { module: "job", action: "create" },
+    { module: "performance", action: "create" },
+    { module: "announcements", action: "create" },
+  ]);
+  const actions = (
+    [
+      { icon: UserPlus, label: "Add employee", tone: "primary", id: "create-employee", module: "employee" },
+      { icon: CalendarDays, label: "Request leave", tone: "warning", id: "create-leave", module: "leave" },
+      { icon: Receipt, label: "Submit expense", tone: "info", id: "create-expense", module: "expense" },
+      { icon: Briefcase, label: "Post a job", tone: "success", id: "create-job", module: "job" },
+      { icon: FileText, label: "New review", tone: "default", id: "create-review", module: "performance" },
+      { icon: Megaphone, label: "Announce", tone: "emerald", id: "create-announcement", module: "announcements" },
+    ] as const
+  ).filter((a) => permissions[`${a.module}:create`]?.allowed);
+  if (actions.length === 0) return null;
   return (
     <Card>
       <CardHeader><CardTitle>Quick Actions</CardTitle><CardDescription>Jump straight into common tasks</CardDescription></CardHeader>
@@ -649,6 +782,113 @@ function MyRequestsPanel() {
   );
 }
 
+function MyTasksPanel() {
+  const canView = useCan("projects", "view");
+  const { summary, isLoading } = useDashboardSummary();
+  if (!canView) return null;
+  if (isLoading || !summary) return <KpiSkeleton />;
+  if (!summary.me) return <NoEmployeeNote what="your tasks" />;
+  const t = summary.me.tasks;
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[13px] font-medium text-muted-foreground">My Tasks</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums">{t.open}</p>
+        </div>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-info/10 text-info ring-1 ring-info/20">
+          <ListChecks className="h-5 w-5" />
+        </div>
+      </div>
+      <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3 text-[13px]">
+        <span className="text-muted-foreground">open across your projects</span>
+        {t.overdue > 0 && <Badge variant="destructive" size="sm">{t.overdue} overdue</Badge>}
+      </div>
+    </Card>
+  );
+}
+
+function MyPerformancePanel() {
+  const canView = useCan("performance", "view");
+  const { summary, isLoading } = useDashboardSummary();
+  if (!canView) return null;
+  if (isLoading || !summary) return <KpiSkeleton />;
+  if (!summary.me) return <NoEmployeeNote what="your review status" />;
+  const r = summary.me.performanceReview;
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[13px] font-medium text-muted-foreground">My Review</p>
+          <p className="mt-1.5 text-2xl font-semibold capitalize">
+            {r ? r.status.toLowerCase().replace(/_/g, " ") : "None due"}
+          </p>
+        </div>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning ring-1 ring-warning/25">
+          <Star className="h-5 w-5" />
+        </div>
+      </div>
+      <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3 text-[13px]">
+        <span className="text-muted-foreground">
+          {r ? `${r.cycleName}${r.dueDate ? ` · due ${formatDay(r.dueDate)}` : ""}` : "No active review cycle"}
+        </span>
+      </div>
+    </Card>
+  );
+}
+
+function MyOnboardingPanel() {
+  const canView = useCan("onboarding", "view");
+  const { summary, isLoading } = useDashboardSummary();
+  if (!canView) return null;
+  if (isLoading || !summary) return <KpiSkeleton />;
+  if (!summary.me) return <NoEmployeeNote what="your onboarding checklist" />;
+  const o = summary.me.onboarding;
+  if (!o) return null;
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[13px] font-medium text-muted-foreground">My Onboarding</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums">{o.progress}%</p>
+        </div>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-success/10 text-success ring-1 ring-success/20">
+          <LogIn className="h-5 w-5" />
+        </div>
+      </div>
+      <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3 text-[13px]">
+        <span className="text-muted-foreground">{o.tasksDone} of {o.tasksTotal} tasks done</span>
+      </div>
+    </Card>
+  );
+}
+
+function MyPayslipPanel() {
+  const canView = useCan("payroll", "view");
+  const { summary, isLoading } = useDashboardSummary();
+  if (!canView) return null;
+  if (isLoading || !summary) return <KpiSkeleton />;
+  if (!summary.me) return <NoEmployeeNote what="your payslip" />;
+  const p = summary.me.payslip;
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[13px] font-medium text-muted-foreground">My Last Payslip</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums">{p ? formatCurrency(p.netPay) : "—"}</p>
+        </div>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15">
+          <Wallet className="h-5 w-5" />
+        </div>
+      </div>
+      <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3 text-[13px]">
+        <span className="text-muted-foreground">{p ? p.period : "No payroll history yet"}</span>
+        {p && <Badge variant="info" dot className="capitalize">{p.status}</Badge>}
+      </div>
+    </Card>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Registry                                                            */
 /* ------------------------------------------------------------------ */
@@ -661,12 +901,20 @@ export const PANEL_REGISTRY: PanelDef[] = [
   { id: "my-attendance", title: "My Attendance", description: "Your own present/late/absent days this month", icon: CalendarClock, category: "kpi", span: "1col", render: MyAttendancePanel },
   { id: "my-leave-balance", title: "My Leave Balance", description: "Your remaining days per leave type", icon: Plane, category: "list", span: "1col", render: MyLeaveBalancePanel },
   { id: "my-requests", title: "My Pending Requests", description: "Your leave, expense and overtime requests awaiting a decision", icon: Inbox, category: "kpi", span: "1col", render: MyRequestsPanel },
+  { id: "my-tasks", title: "My Tasks", description: "Your open and overdue tasks across projects", icon: ListChecks, category: "kpi", span: "1col", render: MyTasksPanel },
+  { id: "my-performance", title: "My Review", description: "Your review status in the active performance cycle", icon: Star, category: "kpi", span: "1col", render: MyPerformancePanel },
+  { id: "my-onboarding", title: "My Onboarding", description: "Your onboarding checklist progress", icon: LogIn, category: "kpi", span: "1col", render: MyOnboardingPanel },
+  { id: "my-payslip", title: "My Last Payslip", description: "Net pay and status of your most recent payslip", icon: Wallet, category: "kpi", span: "1col", render: MyPayslipPanel },
 
   // Org-scoped — the payload behind these is filtered to the viewer's scope.
   { id: "kpi-org-health", title: "Org Health Score", description: "Attendance + engagement composite score", icon: Heart, category: "kpi", span: "1col", render: KpiOrgHealth },
   { id: "kpi-attendance", title: "Attendance Today", description: "KPI card with attendance %", icon: Clock, category: "kpi", span: "1col", render: KpiAttendance },
   { id: "kpi-payroll", title: "Payroll Status", description: "KPI card with the latest payroll run", icon: Wallet, category: "kpi", span: "1col", render: KpiPayroll },
   { id: "kpi-approvals", title: "Pending Approvals", description: "Leave, expense and overtime requests waiting", icon: Activity, category: "kpi", span: "1col", render: KpiApprovals },
+  { id: "kpi-projects", title: "Active Projects", description: "Count of active projects, scoped to your team/org", icon: FolderKanban, category: "kpi", span: "1col", render: KpiProjects },
+  { id: "kpi-performance", title: "Reviews Due", description: "Pending reviews in the active performance cycle", icon: Star, category: "kpi", span: "1col", render: KpiPerformance },
+  { id: "kpi-onboarding", title: "Onboarding & Offboarding", description: "Active onboarding and offboarding processes", icon: LogIn, category: "kpi", span: "1col", render: KpiOnboarding },
+  { id: "kpi-compensation", title: "Monthly Compensation Cost", description: "Total active compensation cost, scoped to your team/org", icon: DollarSign, category: "kpi", span: "1col", render: KpiCompensation },
   { id: "headcount-trend", title: "Headcount Trend", description: "6-month area chart of total employees", icon: TrendingUp, category: "chart", span: "2col", render: HeadcountTrendPanel },
   { id: "department-overview", title: "Department Overview", description: "Bar chart of headcount by department", icon: Users, category: "chart", span: "2col", render: DepartmentOverviewPanel },
   { id: "recent-activity", title: "Recent Activity", description: "Latest audit-log events across the org", icon: Activity, category: "list", span: "2col", render: RecentActivityPanel },

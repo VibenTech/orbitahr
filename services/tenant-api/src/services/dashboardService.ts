@@ -54,6 +54,18 @@ export interface MySummary {
     remaining: number;
   }>;
   requests: { leave: number; expense: number; overtime: number; total: number };
+  tasks: { open: number; overdue: number };
+  /** null when there's no review for the signed-in employee in the active cycle. */
+  performanceReview: {
+    status: string;
+    score: number | null;
+    dueDate: string | null;
+    cycleName: string;
+  } | null;
+  /** null when the signed-in employee has no active onboarding process. */
+  onboarding: { progress: number; tasksDone: number; tasksTotal: number } | null;
+  /** null when the signed-in employee has no payroll history yet. */
+  payslip: { netPay: number; period: string; status: string } | null;
 }
 
 export interface DashboardSummary {
@@ -82,6 +94,12 @@ export interface DashboardSummary {
     category: string;
     publishDate: string;
   } | null;
+  projects: { active: number };
+  performance: { pendingReviews: number; activeCycle: string | null };
+  onboarding: { onboarding: number; offboarding: number };
+  /** Per-employee compensation cost is a team/all-scope aggregate — an
+   *  'own'-scope viewer sees their own pay via `me.payslip` instead. */
+  compensation: { headcount: number; totalMonthly: number } | null;
   /** null when the signed-in user has no employee record (e.g. a bare admin login). */
   me: MySummary | null;
 }
@@ -127,6 +145,13 @@ const decimal = (v: unknown): number => (v == null ? 0 : Number(v));
 
 const PENDING_LEAVE_STATUSES = ['PENDING', 'PENDING_MANAGER', 'PENDING_HR'] as const;
 
+/** Row-visibility filter for Project — it has no direct `employee` field, so scope
+ *  through ownership or team membership instead of the shared `ownedByScope` helper. */
+function projectScopeWhere(viewer: DashboardViewer, empWhere: Prisma.EmployeeWhereInput): Prisma.ProjectWhereInput {
+  if (viewer.scope === 'all') return {};
+  return { OR: [{ owner: empWhere }, { members: { some: { employee: empWhere } } }] };
+}
+
 export class DashboardService {
   async getSummary(
     opts: { includeActivity: boolean; workspaceId: string; viewer: DashboardViewer },
@@ -163,6 +188,12 @@ export class DashboardService {
       latestAnnouncement,
       recentAudit,
       recentPulse,
+      activeProjects,
+      pendingReviews,
+      activeCycle,
+      onboardingActive,
+      offboardingActive,
+      compensationRows,
     ] = await Promise.all([
       db.employee.count({ where: { workspaceId, status: 'ACTIVE', deletedAt: null, ...empWhere } }),
       db.attendance.groupBy({
@@ -248,6 +279,37 @@ export class DashboardService {
             take: 500,
           })
         : Promise.resolve([]),
+      db.project.count({
+        where: { workspaceId, deletedAt: null, status: { not: 'DONE' }, ...projectScopeWhere(viewer, empWhere) },
+      }),
+      db.performanceReview.count({
+        where: {
+          workspaceId,
+          deletedAt: null,
+          status: { in: ['NOT_STARTED', 'IN_PROGRESS'] },
+          cycle: { status: 'ACTIVE' },
+          ...ownedByScope,
+        },
+      }),
+      db.performanceCycle.findFirst({
+        where: { workspaceId, status: 'ACTIVE', deletedAt: null },
+        orderBy: { startDate: 'desc' },
+        select: { name: true },
+      }),
+      db.onboardingProcess.count({
+        where: { workspaceId, deletedAt: null, status: { in: ['PENDING', 'IN_PROGRESS'] }, ...ownedByScope },
+      }),
+      db.offboardingProcess.count({
+        where: { workspaceId, deletedAt: null, status: 'IN_PROGRESS', ...ownedByScope },
+      }),
+      // Compensation cost is a team/all-scope aggregate — an own-scope viewer's
+      // pay is surfaced through `me.payslip` instead, not this rollup.
+      viewer.scope === 'own'
+        ? Promise.resolve(null)
+        : db.employeeCompensation.findMany({
+            where: { workspaceId, effectiveTo: null, ...ownedByScope },
+            select: { baseSalary: true },
+          }),
     ]);
 
     // ── Attendance today ──────────────────────────────────────────────
@@ -368,6 +430,17 @@ export class DashboardService {
             publishDate: latestAnnouncement.publishDate.toISOString(),
           }
         : null,
+      projects: { active: activeProjects },
+      performance: { pendingReviews, activeCycle: activeCycle?.name ?? null },
+      onboarding: { onboarding: onboardingActive, offboarding: offboardingActive },
+      // baseSalary is stored in cents — convert to major currency units, same
+      // convention as payrollService.
+      compensation: compensationRows
+        ? {
+            headcount: compensationRows.length,
+            totalMonthly: compensationRows.reduce((s, c) => s + c.baseSalary, 0) / 100,
+          }
+        : null,
       me,
     };
   }
@@ -384,7 +457,18 @@ export class DashboardService {
   ): Promise<MySummary | null> {
     if (!employeeId) return null;
 
-    const [todayRow, monthRows, balances, myLeave, myExpense, myOvertime] = await Promise.all([
+    const [
+      todayRow,
+      monthRows,
+      balances,
+      myLeave,
+      myExpense,
+      myOvertime,
+      myTasks,
+      myReview,
+      myOnboarding,
+      myPayslip,
+    ] = await Promise.all([
       db.attendance.findFirst({
         where: { workspaceId, employeeId, date: todayDate, deletedAt: null },
         select: { checkIn: true, checkOut: true, status: true, totalHours: true },
@@ -412,6 +496,24 @@ export class DashboardService {
       }),
       db.expense.count({ where: { workspaceId, employeeId, status: 'PENDING', deletedAt: null } }),
       db.overtime.count({ where: { workspaceId, employeeId, status: 'PENDING', deletedAt: null } }),
+      db.task.findMany({
+        where: { workspaceId, deletedAt: null, isComplete: false, assigneeIds: { has: employeeId } },
+        select: { dueDate: true },
+      }),
+      db.performanceReview.findFirst({
+        where: { workspaceId, employeeId, deletedAt: null, cycle: { status: 'ACTIVE' } },
+        orderBy: { dueDate: 'asc' },
+        select: { status: true, score: true, dueDate: true, cycle: { select: { name: true } } },
+      }),
+      db.onboardingProcess.findFirst({
+        where: { workspaceId, userId: employeeId, deletedAt: null, status: { in: ['PENDING', 'IN_PROGRESS'] } },
+        select: { tasks: { where: { deletedAt: null }, select: { completedAt: true } } },
+      }),
+      db.payrollItem.findFirst({
+        where: { employeeId, payrollRun: { workspaceId, deletedAt: null } },
+        orderBy: { payrollRun: { runDate: 'desc' } },
+        select: { netPay: true, payrollRun: { select: { period: true, status: true } } },
+      }),
     ]);
 
     const month = {
@@ -450,6 +552,35 @@ export class DashboardService {
         overtime: myOvertime,
         total: myLeave + myExpense + myOvertime,
       },
+      tasks: {
+        open: myTasks.length,
+        overdue: myTasks.filter((t) => t.dueDate && t.dueDate < now).length,
+      },
+      performanceReview: myReview
+        ? {
+            status: myReview.status,
+            score: myReview.score == null ? null : decimal(myReview.score),
+            dueDate: myReview.dueDate.toISOString(),
+            cycleName: myReview.cycle.name,
+          }
+        : null,
+      onboarding: myOnboarding
+        ? {
+            progress:
+              myOnboarding.tasks.length > 0
+                ? Math.round((myOnboarding.tasks.filter((t) => t.completedAt).length / myOnboarding.tasks.length) * 100)
+                : 0,
+            tasksDone: myOnboarding.tasks.filter((t) => t.completedAt).length,
+            tasksTotal: myOnboarding.tasks.length,
+          }
+        : null,
+      payslip: myPayslip
+        ? {
+            netPay: myPayslip.netPay / 100,
+            period: myPayslip.payrollRun.period,
+            status: myPayslip.payrollRun.status.toLowerCase(),
+          }
+        : null,
     };
   }
 

@@ -11,7 +11,10 @@ CREATE TYPE "MembershipStatus" AS ENUM ('ACTIVE', 'INVITED', 'SUSPENDED', 'REVOK
 CREATE TYPE "EmploymentType" AS ENUM ('FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERN');
 
 -- CreateEnum
-CREATE TYPE "EmployeeStatus" AS ENUM ('ACTIVE', 'ON_LEAVE', 'NOTICE', 'OFFBOARDING', 'TERMINATED');
+CREATE TYPE "EmployeeStatus" AS ENUM ('ONBOARDING', 'ACTIVE', 'ON_LEAVE', 'NOTICE', 'OFFBOARDING', 'TERMINATED');
+
+-- CreateEnum
+CREATE TYPE "JobType" AS ENUM ('ONSITE', 'REMOTE', 'HYBRID');
 
 -- CreateEnum
 CREATE TYPE "RoleKind" AS ENUM ('ORGANIZATION', 'WORKSPACE');
@@ -20,13 +23,16 @@ CREATE TYPE "RoleKind" AS ENUM ('ORGANIZATION', 'WORKSPACE');
 CREATE TYPE "PermissionScope" AS ENUM ('OWN', 'TEAM', 'DEPARTMENT', 'WORKSPACE', 'ORGANIZATION', 'ALL');
 
 -- CreateEnum
-CREATE TYPE "PermissionAction" AS ENUM ('VIEW', 'CREATE', 'EDIT', 'DELETE', 'APPROVE', 'EXPORT', 'MANAGE');
+CREATE TYPE "PermissionAction" AS ENUM ('VIEW', 'CREATE', 'EDIT', 'DELETE', 'APPROVE', 'EXPORT', 'IMPORT', 'MANAGE');
 
 -- CreateEnum
 CREATE TYPE "PermissionEffect" AS ENUM ('ALLOW', 'DENY');
 
 -- CreateEnum
 CREATE TYPE "FieldMode" AS ENUM ('ALL', 'INCLUDE', 'EXCLUDE');
+
+-- CreateEnum
+CREATE TYPE "RbacModule" AS ENUM ('asset', 'employee', 'payroll', 'leave', 'expense', 'attendance', 'performance', 'document', 'compliance', 'job', 'dashboard', 'team', 'org-chart', 'onboarding', 'offboarding', 'biometric', 'overtime', 'schedules', 'leave-encashment', 'benefits', 'wellness', 'succession', 'workforce', 'team-pulse', 'recognition', 'disciplinary', 'interviews', 'projects', 'communication', 'announcements', 'analytics', 'notifications', 'audit-logs', 'settings', 'workspace');
 
 -- CreateEnum
 CREATE TYPE "ApprovalStatus" AS ENUM ('PENDING', 'APPROVED', 'REJECTED');
@@ -53,10 +59,13 @@ CREATE TYPE "PunchMethod" AS ENUM ('FINGERPRINT', 'FACE', 'RFID', 'PIN', 'OTHER'
 CREATE TYPE "PunchState" AS ENUM ('PENDING', 'MATCHED', 'UNMATCHED', 'IGNORED');
 
 -- CreateEnum
-CREATE TYPE "LeaveStatus" AS ENUM ('PENDING', 'APPROVED', 'REJECTED', 'CANCELLED');
+CREATE TYPE "LeaveStatus" AS ENUM ('PENDING', 'PENDING_MANAGER', 'PENDING_HR', 'APPROVED', 'REJECTED', 'CANCELLED');
 
 -- CreateEnum
 CREATE TYPE "DeviceStatus" AS ENUM ('ONLINE', 'OFFLINE', 'MAINTENANCE');
+
+-- CreateEnum
+CREATE TYPE "DeviceCommandStatus" AS ENUM ('PENDING', 'SENT', 'ACKED', 'FAILED');
 
 -- CreateEnum
 CREATE TYPE "HolidayType" AS ENUM ('PUBLIC', 'COMPANY', 'REGIONAL');
@@ -86,6 +95,21 @@ CREATE TYPE "ReviewType" AS ENUM ('SELF', 'MANAGER', 'PEER', 'THREE_SIXTY');
 CREATE TYPE "ReviewStatus" AS ENUM ('NOT_STARTED', 'IN_PROGRESS', 'SUBMITTED', 'COMPLETED');
 
 -- CreateEnum
+CREATE TYPE "PerformanceCycleType" AS ENUM ('QUARTERLY', 'ANNUAL', 'MID_YEAR', 'CUSTOM');
+
+-- CreateEnum
+CREATE TYPE "PerformanceCycleStatus" AS ENUM ('DRAFT', 'ACTIVE', 'CLOSED');
+
+-- CreateEnum
+CREATE TYPE "PerformanceConfidence" AS ENUM ('LOW', 'MEDIUM', 'HIGH');
+
+-- CreateEnum
+CREATE TYPE "PerformanceObjectiveStatus" AS ENUM ('ON_TRACK', 'AT_RISK', 'OFF_TRACK', 'COMPLETED');
+
+-- CreateEnum
+CREATE TYPE "PerformanceBoxRating" AS ENUM ('LOW', 'CORE', 'HIGH');
+
+-- CreateEnum
 CREATE TYPE "Readiness" AS ENUM ('READY_NOW', 'ONE_TO_TWO_YEARS', 'THREE_TO_FIVE_YEARS', 'NO_SUCCESSOR');
 
 -- CreateEnum
@@ -99,6 +123,9 @@ CREATE TYPE "CaseSeverity" AS ENUM ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL');
 
 -- CreateEnum
 CREATE TYPE "CaseStatus" AS ENUM ('OPEN', 'INVESTIGATING', 'ACTION_TAKEN', 'RESOLVED');
+
+-- CreateEnum
+CREATE TYPE "DisciplinaryStatus" AS ENUM ('ACTIVE', 'RESOLVED', 'APPEALED', 'WITHDRAWN');
 
 -- CreateEnum
 CREATE TYPE "ProgramStatus" AS ENUM ('ACTIVE', 'PAUSED', 'ENDED');
@@ -116,16 +143,34 @@ CREATE TYPE "InterviewType" AS ENUM ('SCREENING', 'TECHNICAL', 'SYSTEM_DESIGN', 
 CREATE TYPE "InterviewStatus" AS ENUM ('SCHEDULED', 'COMPLETED', 'CANCELLED', 'NO_SHOW');
 
 -- CreateEnum
+CREATE TYPE "InterviewRecommendation" AS ENUM ('STRONG_HIRE', 'HIRE', 'NO_HIRE', 'STRONG_NO_HIRE');
+
+-- CreateEnum
+CREATE TYPE "OneOnOneStatus" AS ENUM ('SCHEDULED', 'COMPLETED', 'CANCELLED');
+
+-- CreateEnum
 CREATE TYPE "AssetStatus" AS ENUM ('AVAILABLE', 'ASSIGNED', 'IN_REPAIR', 'RETIRED');
 
 -- CreateEnum
 CREATE TYPE "DocumentVisibility" AS ENUM ('PRIVATE', 'TEAM', 'WORKSPACE', 'ORGANIZATION');
 
 -- CreateEnum
+CREATE TYPE "DocumentSignatureStatus" AS ENUM ('NONE', 'AWAITING', 'SIGNED', 'DECLINED', 'EXPIRED');
+
+-- CreateEnum
 CREATE TYPE "ProjectStatus" AS ENUM ('ON_TRACK', 'AT_RISK', 'DELAYED', 'DONE');
 
 -- CreateEnum
 CREATE TYPE "Priority" AS ENUM ('LOW', 'MEDIUM', 'HIGH', 'URGENT');
+
+-- CreateEnum
+CREATE TYPE "OnboardingStatus" AS ENUM ('PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED');
+
+-- CreateEnum
+CREATE TYPE "OffboardingStatus" AS ENUM ('IN_PROGRESS', 'COMPLETED', 'CANCELLED');
+
+-- CreateEnum
+CREATE TYPE "OffboardingReason" AS ENUM ('RESIGNATION', 'TERMINATION', 'CONTRACT_END', 'RETIREMENT');
 
 -- CreateEnum
 CREATE TYPE "ChannelType" AS ENUM ('PUBLIC', 'PRIVATE', 'ANNOUNCE');
@@ -141,6 +186,12 @@ CREATE TYPE "LogSeverity" AS ENUM ('INFO', 'WARNING', 'CRITICAL');
 
 -- CreateEnum
 CREATE TYPE "NotificationCategory" AS ENUM ('SYSTEM', 'MENTION', 'APPROVAL', 'ALERT');
+
+-- CreateEnum
+CREATE TYPE "ApplicationStage" AS ENUM ('APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED', 'REJECTED');
+
+-- CreateEnum
+CREATE TYPE "ComplianceDocStatus" AS ENUM ('PENDING', 'UNDER_REVIEW', 'VERIFIED', 'REJECTED', 'EXPIRED');
 
 -- CreateEnum
 CREATE TYPE "AccrualBasis" AS ENUM ('MONTHLY', 'UPFRONT', 'ON_REQUEST', 'PER_EVENT');
@@ -160,8 +211,17 @@ CREATE TABLE "TenantConfig" (
     "logoUrl" TEXT,
     "timezone" TEXT NOT NULL DEFAULT 'UTC',
     "locale" TEXT NOT NULL DEFAULT 'en-US',
+    "dateFormat" TEXT NOT NULL DEFAULT 'MM/DD/YYYY',
+    "firstDayOfWeek" TEXT NOT NULL DEFAULT 'mon',
+    "legalName" TEXT,
+    "ein" TEXT,
+    "industry" TEXT,
+    "companySize" TEXT,
     "fiscalYearStart" TEXT NOT NULL DEFAULT '01-01',
+    "holidayCalendar" TEXT DEFAULT 'us',
     "workingDays" TEXT NOT NULL DEFAULT 'mon,tue,wed,thu,fri',
+    "standardHours" DOUBLE PRECISION NOT NULL DEFAULT 8.0,
+    "probationMonths" INTEGER NOT NULL DEFAULT 3,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -248,7 +308,7 @@ CREATE TABLE "Role" (
 CREATE TABLE "Permission" (
     "id" TEXT NOT NULL,
     "roleId" TEXT NOT NULL,
-    "module" TEXT NOT NULL,
+    "module" "RbacModule" NOT NULL,
     "action" "PermissionAction" NOT NULL,
     "scope" "PermissionScope" NOT NULL DEFAULT 'WORKSPACE',
     "effect" "PermissionEffect" NOT NULL DEFAULT 'ALLOW',
@@ -302,7 +362,7 @@ CREATE TABLE "Position" (
 CREATE TABLE "PositionPermission" (
     "id" TEXT NOT NULL,
     "positionId" TEXT NOT NULL,
-    "module" TEXT NOT NULL,
+    "module" "RbacModule" NOT NULL,
     "action" "PermissionAction" NOT NULL,
     "scope" "PermissionScope" NOT NULL DEFAULT 'WORKSPACE',
     "effect" "PermissionEffect" NOT NULL DEFAULT 'ALLOW',
@@ -320,7 +380,7 @@ CREATE TABLE "FieldPermission" (
     "roleId" TEXT,
     "positionId" TEXT,
     "userId" TEXT,
-    "module" TEXT NOT NULL,
+    "module" "RbacModule" NOT NULL,
     "action" "PermissionAction" NOT NULL DEFAULT 'VIEW',
     "scope" "PermissionScope" NOT NULL DEFAULT 'WORKSPACE',
     "fieldMode" "FieldMode" NOT NULL DEFAULT 'ALL',
@@ -330,6 +390,20 @@ CREATE TABLE "FieldPermission" (
     "deletedAt" TIMESTAMP(3),
 
     CONSTRAINT "FieldPermission_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "field_policies" (
+    "id" TEXT NOT NULL,
+    "module" "RbacModule" NOT NULL,
+    "field" TEXT NOT NULL,
+    "readKeys" JSONB NOT NULL DEFAULT '[]',
+    "writeKeys" JSONB NOT NULL DEFAULT '[]',
+    "minAction" "PermissionAction" NOT NULL DEFAULT 'VIEW',
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "field_policies_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -357,6 +431,7 @@ CREATE TABLE "Currency" (
     "symbol" TEXT NOT NULL DEFAULT '$',
     "exchangeRate" DECIMAL(18,8) NOT NULL DEFAULT 1,
     "isBase" BOOLEAN NOT NULL DEFAULT false,
+    "isEnabled" BOOLEAN NOT NULL DEFAULT false,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "deletedAt" TIMESTAMP(3),
@@ -365,11 +440,35 @@ CREATE TABLE "Currency" (
 );
 
 -- CreateTable
+CREATE TABLE "Country" (
+    "id" TEXT NOT NULL,
+    "code" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "phoneCode" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "Country_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "City" (
+    "id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "countryId" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "City_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "LeaveType" (
     "id" TEXT NOT NULL,
     "code" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "isPaid" BOOLEAN NOT NULL DEFAULT true,
+    "isEncashable" BOOLEAN NOT NULL DEFAULT false,
     "color" TEXT NOT NULL DEFAULT 'blue',
     "icon" TEXT,
     "isActive" BOOLEAN NOT NULL DEFAULT true,
@@ -450,19 +549,27 @@ CREATE TABLE "Employee" (
     "firstName" TEXT NOT NULL,
     "lastName" TEXT NOT NULL,
     "email" TEXT NOT NULL,
-    "phone" TEXT,
-    "departmentId" TEXT,
+    "phone" TEXT NOT NULL,
+    "departmentId" TEXT NOT NULL,
     "positionId" TEXT,
     "jobTitle" TEXT NOT NULL,
     "employmentType" "EmploymentType" NOT NULL DEFAULT 'FULL_TIME',
+    "jobType" "JobType",
     "status" "EmployeeStatus" NOT NULL DEFAULT 'ACTIVE',
     "workingHours" INTEGER NOT NULL DEFAULT 40,
-    "location" TEXT,
+    "location" TEXT NOT NULL,
+    "city" TEXT,
+    "country" TEXT,
+    "officeId" TEXT,
+    "nationalityCountryCode" TEXT,
+    "isExpat" BOOLEAN NOT NULL DEFAULT false,
     "managerId" TEXT,
     "startDate" DATE NOT NULL,
     "endDate" DATE,
+    "probationEndDate" DATE,
+    "contractEndDate" DATE,
     "dateOfBirth" DATE,
-    "salary" INTEGER,
+    "salary" INTEGER NOT NULL,
     "currencyId" TEXT,
     "bankAccountNumber" TEXT,
     "bankName" TEXT,
@@ -473,6 +580,7 @@ CREATE TABLE "Employee" (
     "githubUrl" TEXT,
     "websiteUrl" TEXT,
     "address" TEXT,
+    "biometricId" TEXT,
     "emergencyContactName" TEXT,
     "emergencyContactPhone" TEXT,
     "emergencyContactRelation" TEXT,
@@ -645,7 +753,12 @@ CREATE TABLE "LeaveRequest" (
     "days" DECIMAL(5,2) NOT NULL,
     "halfDay" BOOLEAN NOT NULL DEFAULT false,
     "reason" TEXT,
-    "status" "LeaveStatus" NOT NULL DEFAULT 'PENDING',
+    "documentUrl" TEXT,
+    "status" "LeaveStatus" NOT NULL DEFAULT 'PENDING_MANAGER',
+    "managerApprovedBy" TEXT,
+    "managerApprovedAt" TIMESTAMP(3),
+    "hrApprovedBy" TEXT,
+    "hrApprovedAt" TIMESTAMP(3),
     "appliedDate" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
@@ -698,6 +811,7 @@ CREATE TABLE "Schedule" (
     "endTime" TEXT NOT NULL,
     "color" TEXT NOT NULL DEFAULT 'blue',
     "recurrence" TEXT NOT NULL DEFAULT 'weekdays',
+    "publishedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "deletedAt" TIMESTAMP(3),
@@ -719,22 +833,96 @@ CREATE TABLE "ScheduleAssignment" (
 );
 
 -- CreateTable
+CREATE TABLE "ShiftTemplate" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "description" TEXT,
+    "icon" TEXT NOT NULL DEFAULT 'Sun',
+    "tone" TEXT NOT NULL DEFAULT 'primary',
+    "cycleWeeks" INTEGER NOT NULL DEFAULT 1,
+    "slots" JSONB NOT NULL DEFAULT '[]',
+    "isActive" BOOLEAN NOT NULL DEFAULT true,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "ShiftTemplate_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "Roster" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "departmentId" TEXT,
+    "employeeIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "scheduleIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "isActive" BOOLEAN NOT NULL DEFAULT true,
+    "lastAppliedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "Roster_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "BiometricDevice" (
     "id" TEXT NOT NULL,
     "workspaceId" TEXT NOT NULL,
     "officeId" TEXT,
     "name" TEXT NOT NULL,
+    "serialNumber" TEXT NOT NULL,
     "model" TEXT,
     "type" "PunchMethod" NOT NULL DEFAULT 'FINGERPRINT',
     "status" "DeviceStatus" NOT NULL DEFAULT 'ONLINE',
     "ipAddress" TEXT,
     "lastSyncAt" TIMESTAMP(3),
     "enrolledCount" INTEGER NOT NULL DEFAULT 0,
+    "commKeyHash" TEXT,
+    "isActive" BOOLEAN NOT NULL DEFAULT true,
+    "lastSeen" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "deletedAt" TIMESTAMP(3),
 
     CONSTRAINT "BiometricDevice_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "BiometricDeviceLog" (
+    "id" TEXT NOT NULL,
+    "deviceId" TEXT,
+    "serialNumber" TEXT,
+    "event" TEXT NOT NULL,
+    "method" TEXT NOT NULL,
+    "path" TEXT NOT NULL,
+    "queryParams" JSONB,
+    "rawBody" TEXT,
+    "ipAddress" TEXT,
+    "responseCode" INTEGER NOT NULL,
+    "durationMs" INTEGER,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "BiometricDeviceLog_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "DeviceCommand" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "deviceId" TEXT NOT NULL,
+    "cmdId" SERIAL NOT NULL,
+    "command" TEXT NOT NULL,
+    "status" "DeviceCommandStatus" NOT NULL DEFAULT 'PENDING',
+    "returnCode" INTEGER,
+    "sentAt" TIMESTAMP(3),
+    "ackedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "DeviceCommand_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -851,6 +1039,8 @@ CREATE TABLE "LeaveEncashment" (
     "days" DECIMAL(5,2) NOT NULL,
     "ratePerDay" INTEGER NOT NULL,
     "amount" INTEGER NOT NULL,
+    "notes" TEXT,
+    "rejectionReason" TEXT,
     "status" "ApprovalStatus" NOT NULL DEFAULT 'PENDING',
     "requestedDate" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -895,12 +1085,45 @@ CREATE TABLE "BenefitEnrollment" (
 );
 
 -- CreateTable
+CREATE TABLE "PerformanceCycle" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "type" "PerformanceCycleType" NOT NULL DEFAULT 'QUARTERLY',
+    "status" "PerformanceCycleStatus" NOT NULL DEFAULT 'DRAFT',
+    "startDate" DATE NOT NULL,
+    "endDate" DATE NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "PerformanceCycle_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "PerformanceReviewTemplate" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "description" TEXT,
+    "type" "ReviewType" NOT NULL DEFAULT 'MANAGER',
+    "questions" JSONB NOT NULL,
+    "isDefault" BOOLEAN NOT NULL DEFAULT false,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "PerformanceReviewTemplate_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "PerformanceReview" (
     "id" TEXT NOT NULL,
     "workspaceId" TEXT NOT NULL,
     "employeeId" TEXT NOT NULL,
     "reviewerId" TEXT,
-    "cycle" TEXT NOT NULL,
+    "cycleId" TEXT NOT NULL,
+    "templateId" TEXT,
     "type" "ReviewType" NOT NULL,
     "status" "ReviewStatus" NOT NULL DEFAULT 'NOT_STARTED',
     "score" DECIMAL(4,2),
@@ -915,15 +1138,63 @@ CREATE TABLE "PerformanceReview" (
 );
 
 -- CreateTable
+CREATE TABLE "PerformanceObjective" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "ownerId" TEXT NOT NULL,
+    "cycleId" TEXT,
+    "title" TEXT NOT NULL,
+    "confidence" "PerformanceConfidence" NOT NULL DEFAULT 'MEDIUM',
+    "status" "PerformanceObjectiveStatus" NOT NULL DEFAULT 'ON_TRACK',
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "PerformanceObjective_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "PerformanceKeyResult" (
+    "id" TEXT NOT NULL,
+    "objectiveId" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "targetValue" DECIMAL(12,2) NOT NULL,
+    "currentValue" DECIMAL(12,2) NOT NULL DEFAULT 0,
+    "unit" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "PerformanceKeyResult_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "PerformanceCalibrationEntry" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "cycleId" TEXT NOT NULL,
+    "employeeId" TEXT NOT NULL,
+    "performanceRating" "PerformanceBoxRating" NOT NULL DEFAULT 'CORE',
+    "potentialRating" "PerformanceBoxRating" NOT NULL DEFAULT 'CORE',
+    "notes" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "PerformanceCalibrationEntry_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "SuccessionPlan" (
     "id" TEXT NOT NULL,
     "workspaceId" TEXT NOT NULL,
+    "code" TEXT NOT NULL,
     "role" TEXT NOT NULL,
     "holderEmployeeId" TEXT,
-    "successorEmployeeId" TEXT,
-    "readiness" "Readiness" NOT NULL DEFAULT 'READY_NOW',
+    "departmentId" TEXT,
+    "readiness" "Readiness" NOT NULL DEFAULT 'NO_SUCCESSOR',
     "riskLevel" "RiskLevel" NOT NULL DEFAULT 'LOW',
-    "department" TEXT,
+    "riskScore" INTEGER,
+    "riskReason" TEXT,
+    "mitigationSteps" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "lastReviewedAt" TIMESTAMP(3),
     "notes" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -931,6 +1202,20 @@ CREATE TABLE "SuccessionPlan" (
     "deletedAt" TIMESTAMP(3),
 
     CONSTRAINT "SuccessionPlan_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "SuccessionCandidate" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "planId" TEXT NOT NULL,
+    "employeeId" TEXT NOT NULL,
+    "lane" "Readiness" NOT NULL DEFAULT 'READY_NOW',
+    "readinessPct" INTEGER NOT NULL DEFAULT 50,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "SuccessionCandidate_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -988,11 +1273,75 @@ CREATE TABLE "Recognition" (
     "badge" TEXT NOT NULL,
     "message" TEXT,
     "points" INTEGER NOT NULL DEFAULT 0,
+    "isPublic" BOOLEAN NOT NULL DEFAULT true,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "deletedAt" TIMESTAMP(3),
 
     CONSTRAINT "Recognition_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "Award" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "description" TEXT NOT NULL,
+    "criteria" TEXT,
+    "iconName" TEXT,
+    "tone" TEXT NOT NULL DEFAULT 'primary',
+    "isActive" BOOLEAN NOT NULL DEFAULT true,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "Award_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "AwardNomination" (
+    "id" TEXT NOT NULL,
+    "awardId" TEXT NOT NULL,
+    "nomineeId" TEXT NOT NULL,
+    "nominatedById" TEXT NOT NULL,
+    "note" TEXT,
+    "status" TEXT NOT NULL DEFAULT 'PENDING',
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "AwardNomination_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "RewardItem" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "description" TEXT,
+    "pointsCost" INTEGER NOT NULL,
+    "isActive" BOOLEAN NOT NULL DEFAULT true,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "RewardItem_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "RewardRedemption" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "employeeId" TEXT NOT NULL,
+    "rewardItemId" TEXT NOT NULL,
+    "pointsSpent" INTEGER NOT NULL,
+    "status" TEXT NOT NULL DEFAULT 'PENDING',
+    "note" TEXT,
+    "processedAt" TIMESTAMP(3),
+    "processedById" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "RewardRedemption_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -1003,11 +1352,15 @@ CREATE TABLE "DisciplinaryCase" (
     "employeeId" TEXT NOT NULL,
     "type" TEXT NOT NULL,
     "severity" "CaseSeverity" NOT NULL DEFAULT 'LOW',
-    "status" "CaseStatus" NOT NULL DEFAULT 'OPEN',
+    "status" "DisciplinaryStatus" NOT NULL DEFAULT 'ACTIVE',
     "reportedDate" DATE NOT NULL,
+    "actionDate" DATE,
+    "issuedByEmployeeId" TEXT,
     "investigatorId" TEXT,
     "description" TEXT,
+    "notes" TEXT,
     "resolution" TEXT,
+    "resolvedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "deletedAt" TIMESTAMP(3),
@@ -1023,7 +1376,9 @@ CREATE TABLE "WellnessProgram" (
     "type" TEXT NOT NULL,
     "description" TEXT,
     "startDate" DATE NOT NULL,
+    "endDate" DATE,
     "durationWeeks" INTEGER NOT NULL DEFAULT 4,
+    "isActive" BOOLEAN NOT NULL DEFAULT true,
     "status" "ProgramStatus" NOT NULL DEFAULT 'ACTIVE',
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
@@ -1039,6 +1394,8 @@ CREATE TABLE "WellnessParticipation" (
     "employeeId" TEXT NOT NULL,
     "score" DECIMAL(6,2) DEFAULT 0,
     "streak" INTEGER NOT NULL DEFAULT 0,
+    "participationStatus" TEXT NOT NULL DEFAULT 'ENROLLED',
+    "lastActivity" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP,
     "joinedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -1060,6 +1417,8 @@ CREATE TABLE "Job" (
     "salaryMax" INTEGER,
     "skills" JSONB NOT NULL DEFAULT '[]',
     "status" "JobStatus" NOT NULL DEFAULT 'OPEN',
+    "isRemote" BOOLEAN NOT NULL DEFAULT false,
+    "deadline" TIMESTAMP(3),
     "hiringManagerId" TEXT,
     "applicantsCount" INTEGER NOT NULL DEFAULT 0,
     "postedDate" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -1075,6 +1434,7 @@ CREATE TABLE "Interview" (
     "id" TEXT NOT NULL,
     "workspaceId" TEXT NOT NULL,
     "jobId" TEXT,
+    "applicationId" TEXT,
     "candidateName" TEXT NOT NULL,
     "candidateEmail" TEXT,
     "role" TEXT NOT NULL,
@@ -1084,11 +1444,100 @@ CREATE TABLE "Interview" (
     "status" "InterviewStatus" NOT NULL DEFAULT 'SCHEDULED',
     "rating" INTEGER,
     "notes" TEXT,
+    "location" TEXT,
+    "meetingUrl" TEXT,
+    "feedback" TEXT,
+    "recommendation" "InterviewRecommendation",
+    "interviewerId" TEXT,
+    "interviewerNames" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "deletedAt" TIMESTAMP(3),
 
     CONSTRAINT "Interview_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "InterviewPanel" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "stage" TEXT NOT NULL,
+    "members" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "rubric" TEXT,
+    "tone" TEXT NOT NULL DEFAULT 'primary',
+    "scheduledCount" INTEGER NOT NULL DEFAULT 0,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "InterviewPanel_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "InterviewTemplate" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "type" "InterviewType" NOT NULL,
+    "stages" INTEGER NOT NULL DEFAULT 1,
+    "criteria" JSONB NOT NULL DEFAULT '[]',
+    "tone" TEXT NOT NULL DEFAULT 'primary',
+    "usesCount" INTEGER NOT NULL DEFAULT 0,
+    "lastUsedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "InterviewTemplate_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "JobApplication" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "jobId" TEXT NOT NULL,
+    "candidateName" TEXT NOT NULL,
+    "candidateEmail" TEXT,
+    "candidatePhone" TEXT,
+    "source" TEXT,
+    "resumeUrl" TEXT,
+    "coverLetter" TEXT,
+    "stage" "ApplicationStage" NOT NULL DEFAULT 'APPLIED',
+    "score" INTEGER,
+    "rating" INTEGER,
+    "notes" TEXT,
+    "rejectionReason" TEXT,
+    "appliedDate" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "hiredAt" TIMESTAMP(3),
+    "rejectedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "JobApplication_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "JobTemplate" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "departmentId" TEXT,
+    "employmentType" "EmploymentType" NOT NULL DEFAULT 'FULL_TIME',
+    "level" "JobLevel" NOT NULL DEFAULT 'MID',
+    "location" TEXT,
+    "salaryMin" INTEGER,
+    "salaryMax" INTEGER,
+    "skills" JSONB NOT NULL DEFAULT '[]',
+    "description" TEXT,
+    "isRemote" BOOLEAN NOT NULL DEFAULT false,
+    "usageCount" INTEGER NOT NULL DEFAULT 0,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "JobTemplate_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -1105,16 +1554,52 @@ CREATE TABLE "InterviewPanelist" (
 );
 
 -- CreateTable
-CREATE TABLE "OnboardingTask" (
+CREATE TABLE "OneOnOneMeeting" (
     "id" TEXT NOT NULL,
     "workspaceId" TEXT NOT NULL,
-    "employeeId" TEXT NOT NULL,
-    "taskName" TEXT NOT NULL,
-    "assignee" TEXT NOT NULL,
-    "dueOffsetDays" INTEGER NOT NULL DEFAULT 1,
-    "priority" "Priority" NOT NULL DEFAULT 'MEDIUM',
-    "isCompleted" BOOLEAN NOT NULL DEFAULT false,
+    "organizerId" TEXT NOT NULL,
+    "attendeeId" TEXT NOT NULL,
+    "scheduledAt" TIMESTAMP(3) NOT NULL,
+    "durationMinutes" INTEGER NOT NULL DEFAULT 30,
+    "location" TEXT,
+    "meetingLink" TEXT,
+    "agenda" TEXT,
+    "notes" TEXT,
+    "status" "OneOnOneStatus" NOT NULL DEFAULT 'SCHEDULED',
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "OneOnOneMeeting_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "OnboardingProcess" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT,
+    "userId" TEXT NOT NULL,
+    "initiatedById" TEXT,
+    "startDate" TIMESTAMP(3) NOT NULL,
+    "targetDate" TIMESTAMP(3),
+    "status" "OnboardingStatus" NOT NULL DEFAULT 'IN_PROGRESS',
+    "notes" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "OnboardingProcess_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "OnboardingTask" (
+    "id" TEXT NOT NULL,
+    "processId" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "category" TEXT,
+    "dueDate" TIMESTAMP(3),
     "completedAt" TIMESTAMP(3),
+    "notes" TEXT,
+    "assignedToId" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "deletedAt" TIMESTAMP(3),
@@ -1123,19 +1608,89 @@ CREATE TABLE "OnboardingTask" (
 );
 
 -- CreateTable
-CREATE TABLE "OffboardingChecklist" (
+CREATE TABLE "OffboardingProcess" (
     "id" TEXT NOT NULL,
-    "workspaceId" TEXT NOT NULL,
-    "employeeId" TEXT NOT NULL,
-    "itemName" TEXT NOT NULL,
-    "isCompleted" BOOLEAN NOT NULL DEFAULT false,
-    "completedAt" TIMESTAMP(3),
+    "workspaceId" TEXT,
+    "userId" TEXT NOT NULL,
+    "initiatedById" TEXT,
+    "reason" "OffboardingReason" NOT NULL DEFAULT 'RESIGNATION',
+    "lastWorkingDate" TIMESTAMP(3) NOT NULL,
+    "status" "OffboardingStatus" NOT NULL DEFAULT 'IN_PROGRESS',
     "notes" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "deletedAt" TIMESTAMP(3),
 
-    CONSTRAINT "OffboardingChecklist_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "OffboardingProcess_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "OffboardingTask" (
+    "id" TEXT NOT NULL,
+    "processId" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "category" TEXT,
+    "dueDate" TIMESTAMP(3),
+    "completedAt" TIMESTAMP(3),
+    "assignedToId" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "OffboardingTask_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "ExitInterview" (
+    "id" TEXT NOT NULL,
+    "processId" TEXT NOT NULL,
+    "responses" JSONB NOT NULL DEFAULT '{}',
+    "rating" INTEGER,
+    "conductedById" TEXT,
+    "conductedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "summary" TEXT,
+    "sentiment" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "ExitInterview_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "OnboardingTemplate" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "description" TEXT,
+    "stagesCount" INTEGER NOT NULL DEFAULT 3,
+    "duration" TEXT NOT NULL DEFAULT '4 weeks',
+    "tasksCount" INTEGER NOT NULL DEFAULT 0,
+    "usedCount" INTEGER NOT NULL DEFAULT 0,
+    "defaultTasks" JSONB NOT NULL DEFAULT '[]',
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "OnboardingTemplate_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "OffboardingTemplate" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "description" TEXT,
+    "stagesCount" INTEGER NOT NULL DEFAULT 2,
+    "duration" TEXT NOT NULL DEFAULT '2 weeks',
+    "tasksCount" INTEGER NOT NULL DEFAULT 0,
+    "usedCount" INTEGER NOT NULL DEFAULT 0,
+    "defaultTasks" JSONB NOT NULL DEFAULT '[]',
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "OffboardingTemplate_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -1155,11 +1710,51 @@ CREATE TABLE "Asset" (
     "purchaseDate" DATE,
     "vendor" TEXT,
     "condition" TEXT,
+    "assignedAt" TIMESTAMP(3),
+    "assignedByEmployeeId" TEXT,
+    "expectedReturnDate" DATE,
+    "notes" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "deletedAt" TIMESTAMP(3),
 
     CONSTRAINT "Asset_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "AssetHistory" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "assetId" TEXT NOT NULL,
+    "action" TEXT NOT NULL,
+    "employeeId" TEXT,
+    "byEmployeeId" TEXT,
+    "previousStatus" TEXT,
+    "newStatus" TEXT,
+    "condition" TEXT,
+    "notes" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "AssetHistory_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "AssetMaintenance" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "assetId" TEXT NOT NULL,
+    "type" TEXT NOT NULL DEFAULT 'Repair',
+    "status" TEXT NOT NULL DEFAULT 'Scheduled',
+    "scheduledDate" DATE,
+    "completedDate" DATE,
+    "cost" INTEGER NOT NULL DEFAULT 0,
+    "vendor" TEXT,
+    "notes" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "AssetMaintenance_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -1169,12 +1764,21 @@ CREATE TABLE "Document" (
     "name" TEXT NOT NULL,
     "folder" TEXT NOT NULL DEFAULT 'General',
     "ownerEmployeeId" TEXT,
+    "uploadedByEmployeeId" TEXT,
     "visibility" "DocumentVisibility" NOT NULL DEFAULT 'PRIVATE',
     "fileType" TEXT NOT NULL,
     "fileSize" INTEGER NOT NULL DEFAULT 0,
     "fileUrl" TEXT,
+    "objectKey" TEXT,
+    "mimeType" TEXT,
     "tags" JSONB NOT NULL DEFAULT '[]',
     "requireSignature" BOOLEAN NOT NULL DEFAULT false,
+    "signatureStatus" "DocumentSignatureStatus" NOT NULL DEFAULT 'NONE',
+    "signerEmployeeId" TEXT,
+    "signerName" TEXT,
+    "sentAt" TIMESTAMP(3),
+    "expiresAt" TIMESTAMP(3),
+    "signedAt" TIMESTAMP(3),
     "uploadedDate" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
@@ -1184,12 +1788,79 @@ CREATE TABLE "Document" (
 );
 
 -- CreateTable
-CREATE TABLE "Project" (
+CREATE TABLE "DocumentFolder" (
     "id" TEXT NOT NULL,
     "workspaceId" TEXT NOT NULL,
     "name" TEXT NOT NULL,
+    "description" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "DocumentFolder_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "DocumentTemplate" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "category" TEXT NOT NULL DEFAULT 'General',
+    "body" TEXT NOT NULL,
+    "usageCount" INTEGER NOT NULL DEFAULT 0,
+    "isActive" BOOLEAN NOT NULL DEFAULT true,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "DocumentTemplate_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "EmployeeDocument" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "employeeId" TEXT NOT NULL,
+    "category" TEXT NOT NULL DEFAULT 'OTHER',
+    "title" TEXT NOT NULL,
+    "fileUrl" TEXT NOT NULL,
+    "objectKey" TEXT,
+    "mimeType" TEXT,
+    "sizeBytes" INTEGER,
+    "expiryDate" DATE,
+    "isVerified" BOOLEAN NOT NULL DEFAULT false,
+    "uploadedById" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "EmployeeDocument_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "Space" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "description" TEXT,
+    "icon" TEXT NOT NULL DEFAULT 'code',
+    "color" TEXT NOT NULL DEFAULT 'blue',
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "Space_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "Project" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "spaceId" TEXT,
+    "name" TEXT NOT NULL,
     "client" TEXT,
     "ownerEmployeeId" TEXT,
+    "createdByEmployeeId" TEXT,
     "status" "ProjectStatus" NOT NULL DEFAULT 'ON_TRACK',
     "progress" INTEGER NOT NULL DEFAULT 0,
     "priority" "Priority" NOT NULL DEFAULT 'MEDIUM',
@@ -1197,11 +1868,56 @@ CREATE TABLE "Project" (
     "dueDate" DATE,
     "budget" INTEGER,
     "description" TEXT,
+    "kanbanColumns" JSONB,
+    "taskPriorities" JSONB,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "deletedAt" TIMESTAMP(3),
 
     CONSTRAINT "Project_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "Task" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "parentTaskId" TEXT,
+    "title" TEXT NOT NULL,
+    "description" TEXT,
+    "status" TEXT NOT NULL DEFAULT 'TODO',
+    "priority" TEXT NOT NULL DEFAULT 'MEDIUM',
+    "columnId" TEXT,
+    "position" INTEGER NOT NULL DEFAULT 0,
+    "taskNumber" TEXT,
+    "assigneeIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "tags" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "storyPoints" INTEGER,
+    "timeEstimate" INTEGER,
+    "timeSpent" INTEGER,
+    "startDate" DATE,
+    "dueDate" DATE,
+    "isComplete" BOOLEAN NOT NULL DEFAULT false,
+    "completedAt" TIMESTAMP(3),
+    "createdByEmployeeId" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "Task_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "TaskComment" (
+    "id" TEXT NOT NULL,
+    "taskId" TEXT NOT NULL,
+    "authorEmployeeId" TEXT,
+    "content" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "TaskComment_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -1213,6 +1929,52 @@ CREATE TABLE "ProjectMember" (
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "ProjectMember_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "Message" (
+    "id" TEXT NOT NULL,
+    "senderId" TEXT NOT NULL,
+    "receiverId" TEXT,
+    "groupId" TEXT,
+    "content" TEXT NOT NULL,
+    "type" TEXT NOT NULL DEFAULT 'text',
+    "isRead" BOOLEAN NOT NULL DEFAULT false,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "Message_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "Group" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "description" TEXT,
+    "channelType" TEXT NOT NULL DEFAULT 'CUSTOM',
+    "departmentId" TEXT,
+    "projectId" TEXT,
+    "onlyAdminsCanPost" BOOLEAN NOT NULL DEFAULT false,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "Group_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "GroupMember" (
+    "groupId" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "role" TEXT NOT NULL DEFAULT 'member',
+    "joinedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- CreateTable
+CREATE TABLE "MessageRead" (
+    "messageId" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "readAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- CreateTable
@@ -1255,6 +2017,30 @@ CREATE TABLE "Announcement" (
 );
 
 -- CreateTable
+CREATE TABLE "AnnouncementReaction" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "announcementId" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "emoji" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "AnnouncementReaction_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "AnnouncementView" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "announcementId" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "departmentId" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "AnnouncementView_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "CompliancePolicy" (
     "id" TEXT NOT NULL,
     "workspaceId" TEXT NOT NULL,
@@ -1267,11 +2053,166 @@ CREATE TABLE "CompliancePolicy" (
     "ownerId" TEXT,
     "body" TEXT,
     "requireAck" BOOLEAN NOT NULL DEFAULT true,
+    "frequency" TEXT,
+    "description" TEXT,
+    "requirements" TEXT,
+    "lastCheckedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "deletedAt" TIMESTAMP(3),
 
     CONSTRAINT "CompliancePolicy_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "ComplianceDocument" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "docType" TEXT NOT NULL DEFAULT 'PDF',
+    "category" TEXT,
+    "fileUrl" TEXT,
+    "sizeLabel" TEXT,
+    "status" TEXT NOT NULL DEFAULT 'Active',
+    "expiresAt" DATE,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "ComplianceDocument_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "ComplianceTraining" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "category" TEXT,
+    "mandatory" BOOLEAN NOT NULL DEFAULT false,
+    "assignedCount" INTEGER NOT NULL DEFAULT 0,
+    "completedCount" INTEGER NOT NULL DEFAULT 0,
+    "dueDate" DATE,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "ComplianceTraining_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "EmployeeCertification" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "userId" TEXT,
+    "employeeName" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "issuer" TEXT,
+    "issuedAt" DATE,
+    "expiresAt" DATE,
+    "status" TEXT NOT NULL DEFAULT 'Valid',
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "EmployeeCertification_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "DocumentRequirement" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "countryCode" TEXT NOT NULL,
+    "officeId" TEXT,
+    "name" TEXT NOT NULL,
+    "category" TEXT NOT NULL DEFAULT 'IDENTITY',
+    "description" TEXT,
+    "isMandatory" BOOLEAN NOT NULL DEFAULT true,
+    "isExpatOnly" BOOLEAN NOT NULL DEFAULT false,
+    "requiresExpiry" BOOLEAN NOT NULL DEFAULT true,
+    "expiryNoticeDays" INTEGER NOT NULL DEFAULT 60,
+    "isCustomByAdmin" BOOLEAN NOT NULL DEFAULT false,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "DocumentRequirement_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "EmployeeComplianceDoc" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "employeeId" TEXT NOT NULL,
+    "requirementId" TEXT,
+    "name" TEXT NOT NULL,
+    "category" TEXT NOT NULL DEFAULT 'IDENTITY',
+    "documentNumber" TEXT,
+    "issueDate" DATE,
+    "expiryDate" DATE,
+    "hijriExpiryDate" TEXT,
+    "verificationStatus" "ComplianceDocStatus" NOT NULL DEFAULT 'PENDING',
+    "fileUrl" TEXT,
+    "fileUrlBack" TEXT,
+    "notes" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "EmployeeComplianceDoc_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "EmployeeVisaRecord" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "employeeId" TEXT NOT NULL,
+    "visaType" TEXT NOT NULL,
+    "visaNumber" TEXT,
+    "sponsorName" TEXT,
+    "issueDate" DATE,
+    "expiryDate" DATE,
+    "status" TEXT NOT NULL DEFAULT 'ACTIVE',
+    "notes" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "EmployeeVisaRecord_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "AuditFinding" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "category" TEXT,
+    "severity" TEXT NOT NULL DEFAULT 'Medium',
+    "status" TEXT NOT NULL DEFAULT 'Open',
+    "ownerId" TEXT,
+    "ownerName" TEXT,
+    "dueDate" DATE,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "AuditFinding_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "ComplianceReport" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "period" TEXT,
+    "findingsCount" INTEGER NOT NULL DEFAULT 0,
+    "status" TEXT NOT NULL DEFAULT 'Draft',
+    "fileUrl" TEXT,
+    "generatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "ComplianceReport_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -1316,16 +2257,30 @@ CREATE TABLE "Notification" (
     "id" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
     "title" TEXT NOT NULL,
-    "body" TEXT NOT NULL,
-    "category" "NotificationCategory" NOT NULL DEFAULT 'SYSTEM',
+    "message" TEXT NOT NULL,
+    "type" TEXT NOT NULL DEFAULT 'info',
+    "category" TEXT NOT NULL DEFAULT 'general',
     "icon" TEXT,
     "isRead" BOOLEAN NOT NULL DEFAULT false,
     "actionUrl" TEXT,
+    "archivedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "deletedAt" TIMESTAMP(3),
 
     CONSTRAINT "Notification_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "PushSubscription" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "endpoint" TEXT NOT NULL,
+    "p256dh" TEXT NOT NULL,
+    "auth" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "PushSubscription_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -1400,16 +2355,35 @@ CREATE TABLE "AttendancePolicy" (
     "workspaceId" TEXT,
     "name" TEXT NOT NULL,
     "description" TEXT,
+    "standardCheckIn" TEXT NOT NULL DEFAULT '09:00',
+    "standardCheckOut" TEXT NOT NULL DEFAULT '17:00',
+    "flexibleTimings" BOOLEAN NOT NULL DEFAULT false,
     "graceLateMinutes" INTEGER NOT NULL DEFAULT 10,
     "graceEarlyLeaveMinutes" INTEGER NOT NULL DEFAULT 10,
     "fullDayHours" DECIMAL(4,2) NOT NULL DEFAULT 8,
     "halfDayUnderHours" DECIMAL(4,2) NOT NULL DEFAULT 4,
     "autoCheckoutAfterHours" DECIMAL(4,2),
     "roundingRules" JSONB NOT NULL DEFAULT '{}',
+    "accessWindowStart" TEXT,
+    "accessWindowEnd" TEXT,
+    "autoAbsentHours" DECIMAL(4,2),
+    "workingDays" TEXT NOT NULL DEFAULT 'mon,tue,wed,thu,fri',
+    "allowWeekendWork" BOOLEAN NOT NULL DEFAULT false,
+    "allowHolidayWork" BOOLEAN NOT NULL DEFAULT false,
+    "remoteWorkAllowed" BOOLEAN NOT NULL DEFAULT false,
+    "standardBreakMinutes" INTEGER NOT NULL DEFAULT 60,
+    "overtimeTriggerHours" DECIMAL(4,2) NOT NULL DEFAULT 8,
+    "overtimeMultiplier" DECIMAL(4,2) NOT NULL DEFAULT 1.5,
     "allowedSources" "AttendanceSource"[],
     "requireGeofence" BOOLEAN NOT NULL DEFAULT false,
     "geofenceRadiusM" INTEGER,
+    "officeLatitude" DOUBLE PRECISION,
+    "officeLongitude" DOUBLE PRECISION,
     "weekendDays" TEXT NOT NULL DEFAULT 'sat,sun',
+    "lateNotifications" BOOLEAN NOT NULL DEFAULT true,
+    "overtimeAlerts" BOOLEAN NOT NULL DEFAULT true,
+    "autoCheckoutEnabled" BOOLEAN NOT NULL DEFAULT false,
+    "autoCheckoutTime" TEXT,
     "appliesToAll" BOOLEAN NOT NULL DEFAULT true,
     "employmentTypes" "EmploymentType"[],
     "minTenureMonths" INTEGER NOT NULL DEFAULT 0,
@@ -1633,6 +2607,12 @@ CREATE INDEX "FieldPermission_userId_idx" ON "FieldPermission"("userId");
 CREATE INDEX "FieldPermission_module_action_idx" ON "FieldPermission"("module", "action");
 
 -- CreateIndex
+CREATE INDEX "field_policies_module_idx" ON "field_policies"("module");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "field_policies_module_field_key" ON "field_policies"("module", "field");
+
+-- CreateIndex
 CREATE INDEX "DashboardPanelConfig_roleId_idx" ON "DashboardPanelConfig"("roleId");
 
 -- CreateIndex
@@ -1640,6 +2620,18 @@ CREATE UNIQUE INDEX "DashboardPanelConfig_roleId_panelId_key" ON "DashboardPanel
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Currency_code_key" ON "Currency"("code");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Country_code_key" ON "Country"("code");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Country_name_key" ON "Country"("name");
+
+-- CreateIndex
+CREATE INDEX "City_countryId_idx" ON "City"("countryId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "City_countryId_name_key" ON "City"("countryId", "name");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "LeaveType_code_key" ON "LeaveType"("code");
@@ -1798,10 +2790,43 @@ CREATE INDEX "ScheduleAssignment_employeeId_idx" ON "ScheduleAssignment"("employ
 CREATE UNIQUE INDEX "ScheduleAssignment_scheduleId_employeeId_startDate_key" ON "ScheduleAssignment"("scheduleId", "employeeId", "startDate");
 
 -- CreateIndex
+CREATE INDEX "ShiftTemplate_workspaceId_idx" ON "ShiftTemplate"("workspaceId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "ShiftTemplate_workspaceId_name_key" ON "ShiftTemplate"("workspaceId", "name");
+
+-- CreateIndex
+CREATE INDEX "Roster_workspaceId_idx" ON "Roster"("workspaceId");
+
+-- CreateIndex
+CREATE INDEX "Roster_departmentId_idx" ON "Roster"("departmentId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Roster_workspaceId_name_key" ON "Roster"("workspaceId", "name");
+
+-- CreateIndex
 CREATE INDEX "BiometricDevice_workspaceId_idx" ON "BiometricDevice"("workspaceId");
 
 -- CreateIndex
 CREATE INDEX "BiometricDevice_officeId_idx" ON "BiometricDevice"("officeId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "BiometricDevice_workspaceId_serialNumber_key" ON "BiometricDevice"("workspaceId", "serialNumber");
+
+-- CreateIndex
+CREATE INDEX "BiometricDeviceLog_deviceId_createdAt_idx" ON "BiometricDeviceLog"("deviceId", "createdAt");
+
+-- CreateIndex
+CREATE INDEX "BiometricDeviceLog_createdAt_idx" ON "BiometricDeviceLog"("createdAt");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "DeviceCommand_cmdId_key" ON "DeviceCommand"("cmdId");
+
+-- CreateIndex
+CREATE INDEX "DeviceCommand_deviceId_status_idx" ON "DeviceCommand"("deviceId", "status");
+
+-- CreateIndex
+CREATE INDEX "DeviceCommand_workspaceId_idx" ON "DeviceCommand"("workspaceId");
 
 -- CreateIndex
 CREATE INDEX "Holiday_workspaceId_date_idx" ON "Holiday"("workspaceId", "date");
@@ -1870,7 +2895,13 @@ CREATE INDEX "BenefitEnrollment_employeeId_idx" ON "BenefitEnrollment"("employee
 CREATE UNIQUE INDEX "BenefitEnrollment_benefitPlanId_employeeId_effectiveDate_key" ON "BenefitEnrollment"("benefitPlanId", "employeeId", "effectiveDate");
 
 -- CreateIndex
-CREATE INDEX "PerformanceReview_workspaceId_cycle_idx" ON "PerformanceReview"("workspaceId", "cycle");
+CREATE INDEX "PerformanceCycle_workspaceId_status_idx" ON "PerformanceCycle"("workspaceId", "status");
+
+-- CreateIndex
+CREATE INDEX "PerformanceReviewTemplate_workspaceId_idx" ON "PerformanceReviewTemplate"("workspaceId");
+
+-- CreateIndex
+CREATE INDEX "PerformanceReview_workspaceId_cycleId_idx" ON "PerformanceReview"("workspaceId", "cycleId");
 
 -- CreateIndex
 CREATE INDEX "PerformanceReview_employeeId_idx" ON "PerformanceReview"("employeeId");
@@ -1879,13 +2910,43 @@ CREATE INDEX "PerformanceReview_employeeId_idx" ON "PerformanceReview"("employee
 CREATE INDEX "PerformanceReview_status_idx" ON "PerformanceReview"("status");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "PerformanceReview_employeeId_cycle_type_reviewerId_key" ON "PerformanceReview"("employeeId", "cycle", "type", "reviewerId");
+CREATE UNIQUE INDEX "PerformanceReview_employeeId_cycleId_type_reviewerId_key" ON "PerformanceReview"("employeeId", "cycleId", "type", "reviewerId");
+
+-- CreateIndex
+CREATE INDEX "PerformanceObjective_workspaceId_idx" ON "PerformanceObjective"("workspaceId");
+
+-- CreateIndex
+CREATE INDEX "PerformanceObjective_ownerId_idx" ON "PerformanceObjective"("ownerId");
+
+-- CreateIndex
+CREATE INDEX "PerformanceObjective_cycleId_idx" ON "PerformanceObjective"("cycleId");
+
+-- CreateIndex
+CREATE INDEX "PerformanceKeyResult_objectiveId_idx" ON "PerformanceKeyResult"("objectiveId");
+
+-- CreateIndex
+CREATE INDEX "PerformanceCalibrationEntry_workspaceId_cycleId_idx" ON "PerformanceCalibrationEntry"("workspaceId", "cycleId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "PerformanceCalibrationEntry_cycleId_employeeId_key" ON "PerformanceCalibrationEntry"("cycleId", "employeeId");
 
 -- CreateIndex
 CREATE INDEX "SuccessionPlan_workspaceId_idx" ON "SuccessionPlan"("workspaceId");
 
 -- CreateIndex
 CREATE INDEX "SuccessionPlan_holderEmployeeId_idx" ON "SuccessionPlan"("holderEmployeeId");
+
+-- CreateIndex
+CREATE INDEX "SuccessionPlan_departmentId_idx" ON "SuccessionPlan"("departmentId");
+
+-- CreateIndex
+CREATE INDEX "SuccessionCandidate_workspaceId_planId_idx" ON "SuccessionCandidate"("workspaceId", "planId");
+
+-- CreateIndex
+CREATE INDEX "SuccessionCandidate_employeeId_idx" ON "SuccessionCandidate"("employeeId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "SuccessionCandidate_planId_employeeId_key" ON "SuccessionCandidate"("planId", "employeeId");
 
 -- CreateIndex
 CREATE INDEX "WorkforceScenario_workspaceId_idx" ON "WorkforceScenario"("workspaceId");
@@ -1909,6 +2970,24 @@ CREATE INDEX "Recognition_recipientEmployeeId_idx" ON "Recognition"("recipientEm
 CREATE INDEX "Recognition_giverEmployeeId_idx" ON "Recognition"("giverEmployeeId");
 
 -- CreateIndex
+CREATE INDEX "Award_workspaceId_idx" ON "Award"("workspaceId");
+
+-- CreateIndex
+CREATE INDEX "AwardNomination_awardId_idx" ON "AwardNomination"("awardId");
+
+-- CreateIndex
+CREATE INDEX "AwardNomination_nomineeId_idx" ON "AwardNomination"("nomineeId");
+
+-- CreateIndex
+CREATE INDEX "RewardItem_workspaceId_idx" ON "RewardItem"("workspaceId");
+
+-- CreateIndex
+CREATE INDEX "RewardRedemption_workspaceId_idx" ON "RewardRedemption"("workspaceId");
+
+-- CreateIndex
+CREATE INDEX "RewardRedemption_employeeId_idx" ON "RewardRedemption"("employeeId");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "DisciplinaryCase_caseId_key" ON "DisciplinaryCase"("caseId");
 
 -- CreateIndex
@@ -1916,6 +2995,9 @@ CREATE INDEX "DisciplinaryCase_workspaceId_status_idx" ON "DisciplinaryCase"("wo
 
 -- CreateIndex
 CREATE INDEX "DisciplinaryCase_employeeId_idx" ON "DisciplinaryCase"("employeeId");
+
+-- CreateIndex
+CREATE INDEX "DisciplinaryCase_issuedByEmployeeId_idx" ON "DisciplinaryCase"("issuedByEmployeeId");
 
 -- CreateIndex
 CREATE INDEX "WellnessProgram_workspaceId_status_idx" ON "WellnessProgram"("workspaceId", "status");
@@ -1942,22 +3024,85 @@ CREATE INDEX "Interview_jobId_idx" ON "Interview"("jobId");
 CREATE INDEX "Interview_status_idx" ON "Interview"("status");
 
 -- CreateIndex
+CREATE INDEX "InterviewPanel_workspaceId_idx" ON "InterviewPanel"("workspaceId");
+
+-- CreateIndex
+CREATE INDEX "InterviewTemplate_workspaceId_idx" ON "InterviewTemplate"("workspaceId");
+
+-- CreateIndex
+CREATE INDEX "JobApplication_workspaceId_stage_idx" ON "JobApplication"("workspaceId", "stage");
+
+-- CreateIndex
+CREATE INDEX "JobApplication_jobId_idx" ON "JobApplication"("jobId");
+
+-- CreateIndex
+CREATE INDEX "JobTemplate_workspaceId_idx" ON "JobTemplate"("workspaceId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "JobTemplate_workspaceId_title_key" ON "JobTemplate"("workspaceId", "title");
+
+-- CreateIndex
 CREATE INDEX "InterviewPanelist_employeeId_idx" ON "InterviewPanelist"("employeeId");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "InterviewPanelist_interviewId_employeeId_key" ON "InterviewPanelist"("interviewId", "employeeId");
 
 -- CreateIndex
-CREATE INDEX "OnboardingTask_workspaceId_idx" ON "OnboardingTask"("workspaceId");
+CREATE INDEX "OneOnOneMeeting_workspaceId_scheduledAt_idx" ON "OneOnOneMeeting"("workspaceId", "scheduledAt");
 
 -- CreateIndex
-CREATE INDEX "OnboardingTask_employeeId_isCompleted_idx" ON "OnboardingTask"("employeeId", "isCompleted");
+CREATE INDEX "OneOnOneMeeting_organizerId_idx" ON "OneOnOneMeeting"("organizerId");
 
 -- CreateIndex
-CREATE INDEX "OffboardingChecklist_workspaceId_idx" ON "OffboardingChecklist"("workspaceId");
+CREATE INDEX "OneOnOneMeeting_attendeeId_idx" ON "OneOnOneMeeting"("attendeeId");
 
 -- CreateIndex
-CREATE INDEX "OffboardingChecklist_employeeId_isCompleted_idx" ON "OffboardingChecklist"("employeeId", "isCompleted");
+CREATE INDEX "OneOnOneMeeting_status_idx" ON "OneOnOneMeeting"("status");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "OnboardingProcess_userId_key" ON "OnboardingProcess"("userId");
+
+-- CreateIndex
+CREATE INDEX "OnboardingProcess_workspaceId_status_idx" ON "OnboardingProcess"("workspaceId", "status");
+
+-- CreateIndex
+CREATE INDEX "OnboardingProcess_userId_idx" ON "OnboardingProcess"("userId");
+
+-- CreateIndex
+CREATE INDEX "OnboardingTask_processId_completedAt_idx" ON "OnboardingTask"("processId", "completedAt");
+
+-- CreateIndex
+CREATE INDEX "OnboardingTask_assignedToId_idx" ON "OnboardingTask"("assignedToId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "OffboardingProcess_userId_key" ON "OffboardingProcess"("userId");
+
+-- CreateIndex
+CREATE INDEX "OffboardingProcess_workspaceId_status_idx" ON "OffboardingProcess"("workspaceId", "status");
+
+-- CreateIndex
+CREATE INDEX "OffboardingProcess_userId_idx" ON "OffboardingProcess"("userId");
+
+-- CreateIndex
+CREATE INDEX "OffboardingTask_processId_completedAt_idx" ON "OffboardingTask"("processId", "completedAt");
+
+-- CreateIndex
+CREATE INDEX "OffboardingTask_assignedToId_idx" ON "OffboardingTask"("assignedToId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "ExitInterview_processId_key" ON "ExitInterview"("processId");
+
+-- CreateIndex
+CREATE INDEX "OnboardingTemplate_workspaceId_idx" ON "OnboardingTemplate"("workspaceId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "OnboardingTemplate_workspaceId_name_key" ON "OnboardingTemplate"("workspaceId", "name");
+
+-- CreateIndex
+CREATE INDEX "OffboardingTemplate_workspaceId_idx" ON "OffboardingTemplate"("workspaceId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "OffboardingTemplate_workspaceId_name_key" ON "OffboardingTemplate"("workspaceId", "name");
 
 -- CreateIndex
 CREATE INDEX "Asset_workspaceId_status_idx" ON "Asset"("workspaceId", "status");
@@ -1975,22 +3120,103 @@ CREATE INDEX "Asset_officeId_idx" ON "Asset"("officeId");
 CREATE UNIQUE INDEX "Asset_workspaceId_tag_key" ON "Asset"("workspaceId", "tag");
 
 -- CreateIndex
+CREATE INDEX "AssetHistory_workspaceId_idx" ON "AssetHistory"("workspaceId");
+
+-- CreateIndex
+CREATE INDEX "AssetHistory_assetId_createdAt_idx" ON "AssetHistory"("assetId", "createdAt");
+
+-- CreateIndex
+CREATE INDEX "AssetMaintenance_workspaceId_idx" ON "AssetMaintenance"("workspaceId");
+
+-- CreateIndex
+CREATE INDEX "AssetMaintenance_assetId_idx" ON "AssetMaintenance"("assetId");
+
+-- CreateIndex
 CREATE INDEX "Document_workspaceId_folder_idx" ON "Document"("workspaceId", "folder");
 
 -- CreateIndex
 CREATE INDEX "Document_ownerEmployeeId_idx" ON "Document"("ownerEmployeeId");
 
 -- CreateIndex
+CREATE INDEX "Document_uploadedByEmployeeId_idx" ON "Document"("uploadedByEmployeeId");
+
+-- CreateIndex
+CREATE INDEX "Document_signerEmployeeId_idx" ON "Document"("signerEmployeeId");
+
+-- CreateIndex
+CREATE INDEX "DocumentFolder_workspaceId_idx" ON "DocumentFolder"("workspaceId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "DocumentFolder_workspaceId_name_key" ON "DocumentFolder"("workspaceId", "name");
+
+-- CreateIndex
+CREATE INDEX "DocumentTemplate_workspaceId_idx" ON "DocumentTemplate"("workspaceId");
+
+-- CreateIndex
+CREATE INDEX "EmployeeDocument_workspaceId_employeeId_idx" ON "EmployeeDocument"("workspaceId", "employeeId");
+
+-- CreateIndex
+CREATE INDEX "EmployeeDocument_workspaceId_category_idx" ON "EmployeeDocument"("workspaceId", "category");
+
+-- CreateIndex
+CREATE INDEX "Space_workspaceId_idx" ON "Space"("workspaceId");
+
+-- CreateIndex
 CREATE INDEX "Project_workspaceId_status_idx" ON "Project"("workspaceId", "status");
 
 -- CreateIndex
+CREATE INDEX "Project_spaceId_idx" ON "Project"("spaceId");
+
+-- CreateIndex
 CREATE INDEX "Project_ownerEmployeeId_idx" ON "Project"("ownerEmployeeId");
+
+-- CreateIndex
+CREATE INDEX "Task_workspaceId_idx" ON "Task"("workspaceId");
+
+-- CreateIndex
+CREATE INDEX "Task_projectId_status_idx" ON "Task"("projectId", "status");
+
+-- CreateIndex
+CREATE INDEX "Task_parentTaskId_idx" ON "Task"("parentTaskId");
+
+-- CreateIndex
+CREATE INDEX "TaskComment_taskId_idx" ON "TaskComment"("taskId");
 
 -- CreateIndex
 CREATE INDEX "ProjectMember_employeeId_idx" ON "ProjectMember"("employeeId");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "ProjectMember_projectId_employeeId_key" ON "ProjectMember"("projectId", "employeeId");
+
+-- CreateIndex
+CREATE INDEX "Message_senderId_idx" ON "Message"("senderId");
+
+-- CreateIndex
+CREATE INDEX "Message_receiverId_idx" ON "Message"("receiverId");
+
+-- CreateIndex
+CREATE INDEX "Message_groupId_createdAt_idx" ON "Message"("groupId", "createdAt");
+
+-- CreateIndex
+CREATE INDEX "Group_workspaceId_idx" ON "Group"("workspaceId");
+
+-- CreateIndex
+CREATE INDEX "Group_departmentId_idx" ON "Group"("departmentId");
+
+-- CreateIndex
+CREATE INDEX "Group_projectId_idx" ON "Group"("projectId");
+
+-- CreateIndex
+CREATE INDEX "GroupMember_userId_idx" ON "GroupMember"("userId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "GroupMember_groupId_userId_key" ON "GroupMember"("groupId", "userId");
+
+-- CreateIndex
+CREATE INDEX "MessageRead_userId_idx" ON "MessageRead"("userId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "MessageRead_messageId_userId_key" ON "MessageRead"("messageId", "userId");
 
 -- CreateIndex
 CREATE INDEX "Channel_workspaceId_idx" ON "Channel"("workspaceId");
@@ -2005,10 +3231,64 @@ CREATE INDEX "Announcement_workspaceId_status_idx" ON "Announcement"("workspaceI
 CREATE INDEX "Announcement_publishDate_idx" ON "Announcement"("publishDate");
 
 -- CreateIndex
+CREATE INDEX "AnnouncementReaction_announcementId_idx" ON "AnnouncementReaction"("announcementId");
+
+-- CreateIndex
+CREATE INDEX "AnnouncementReaction_workspaceId_idx" ON "AnnouncementReaction"("workspaceId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "AnnouncementReaction_announcementId_userId_emoji_key" ON "AnnouncementReaction"("announcementId", "userId", "emoji");
+
+-- CreateIndex
+CREATE INDEX "AnnouncementView_announcementId_idx" ON "AnnouncementView"("announcementId");
+
+-- CreateIndex
+CREATE INDEX "AnnouncementView_workspaceId_createdAt_idx" ON "AnnouncementView"("workspaceId", "createdAt");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "AnnouncementView_announcementId_userId_key" ON "AnnouncementView"("announcementId", "userId");
+
+-- CreateIndex
 CREATE INDEX "CompliancePolicy_workspaceId_status_idx" ON "CompliancePolicy"("workspaceId", "status");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "CompliancePolicy_workspaceId_name_version_key" ON "CompliancePolicy"("workspaceId", "name", "version");
+
+-- CreateIndex
+CREATE INDEX "ComplianceDocument_workspaceId_status_idx" ON "ComplianceDocument"("workspaceId", "status");
+
+-- CreateIndex
+CREATE INDEX "ComplianceTraining_workspaceId_idx" ON "ComplianceTraining"("workspaceId");
+
+-- CreateIndex
+CREATE INDEX "EmployeeCertification_workspaceId_status_idx" ON "EmployeeCertification"("workspaceId", "status");
+
+-- CreateIndex
+CREATE INDEX "DocumentRequirement_workspaceId_countryCode_idx" ON "DocumentRequirement"("workspaceId", "countryCode");
+
+-- CreateIndex
+CREATE INDEX "DocumentRequirement_officeId_idx" ON "DocumentRequirement"("officeId");
+
+-- CreateIndex
+CREATE INDEX "EmployeeComplianceDoc_workspaceId_employeeId_idx" ON "EmployeeComplianceDoc"("workspaceId", "employeeId");
+
+-- CreateIndex
+CREATE INDEX "EmployeeComplianceDoc_expiryDate_idx" ON "EmployeeComplianceDoc"("expiryDate");
+
+-- CreateIndex
+CREATE INDEX "EmployeeComplianceDoc_expiryDate_verificationStatus_idx" ON "EmployeeComplianceDoc"("expiryDate", "verificationStatus");
+
+-- CreateIndex
+CREATE INDEX "EmployeeVisaRecord_workspaceId_employeeId_idx" ON "EmployeeVisaRecord"("workspaceId", "employeeId");
+
+-- CreateIndex
+CREATE INDEX "EmployeeVisaRecord_expiryDate_idx" ON "EmployeeVisaRecord"("expiryDate");
+
+-- CreateIndex
+CREATE INDEX "AuditFinding_workspaceId_status_idx" ON "AuditFinding"("workspaceId", "status");
+
+-- CreateIndex
+CREATE INDEX "ComplianceReport_workspaceId_idx" ON "ComplianceReport"("workspaceId");
 
 -- CreateIndex
 CREATE INDEX "AuditLog_workspaceId_timestamp_idx" ON "AuditLog"("workspaceId", "timestamp");
@@ -2039,6 +3319,15 @@ CREATE INDEX "ActivityLog_timestamp_idx" ON "ActivityLog"("timestamp");
 
 -- CreateIndex
 CREATE INDEX "Notification_userId_isRead_idx" ON "Notification"("userId", "isRead");
+
+-- CreateIndex
+CREATE INDEX "Notification_userId_archivedAt_idx" ON "Notification"("userId", "archivedAt");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "PushSubscription_endpoint_key" ON "PushSubscription"("endpoint");
+
+-- CreateIndex
+CREATE INDEX "PushSubscription_userId_idx" ON "PushSubscription"("userId");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Setting_key_key" ON "Setting"("key");
@@ -2167,6 +3456,9 @@ ALTER TABLE "FieldPermission" ADD CONSTRAINT "FieldPermission_userId_fkey" FOREI
 ALTER TABLE "DashboardPanelConfig" ADD CONSTRAINT "DashboardPanelConfig_roleId_fkey" FOREIGN KEY ("roleId") REFERENCES "Role"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "City" ADD CONSTRAINT "City_countryId_fkey" FOREIGN KEY ("countryId") REFERENCES "Country"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "Department" ADD CONSTRAINT "Department_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
@@ -2188,10 +3480,13 @@ ALTER TABLE "Employee" ADD CONSTRAINT "Employee_userId_fkey" FOREIGN KEY ("userI
 ALTER TABLE "Employee" ADD CONSTRAINT "Employee_membershipId_fkey" FOREIGN KEY ("membershipId") REFERENCES "WorkspaceMembership"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "Employee" ADD CONSTRAINT "Employee_departmentId_fkey" FOREIGN KEY ("departmentId") REFERENCES "Department"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "Employee" ADD CONSTRAINT "Employee_departmentId_fkey" FOREIGN KEY ("departmentId") REFERENCES "Department"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Employee" ADD CONSTRAINT "Employee_positionId_fkey" FOREIGN KEY ("positionId") REFERENCES "Position"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Employee" ADD CONSTRAINT "Employee_officeId_fkey" FOREIGN KEY ("officeId") REFERENCES "Office"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Employee" ADD CONSTRAINT "Employee_currencyId_fkey" FOREIGN KEY ("currencyId") REFERENCES "Currency"("id") ON DELETE SET NULL ON UPDATE CASCADE;
@@ -2299,10 +3594,28 @@ ALTER TABLE "ScheduleAssignment" ADD CONSTRAINT "ScheduleAssignment_scheduleId_f
 ALTER TABLE "ScheduleAssignment" ADD CONSTRAINT "ScheduleAssignment_employeeId_fkey" FOREIGN KEY ("employeeId") REFERENCES "Employee"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "ShiftTemplate" ADD CONSTRAINT "ShiftTemplate_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Roster" ADD CONSTRAINT "Roster_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Roster" ADD CONSTRAINT "Roster_departmentId_fkey" FOREIGN KEY ("departmentId") REFERENCES "Department"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "BiometricDevice" ADD CONSTRAINT "BiometricDevice_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "BiometricDevice" ADD CONSTRAINT "BiometricDevice_officeId_fkey" FOREIGN KEY ("officeId") REFERENCES "Office"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "BiometricDeviceLog" ADD CONSTRAINT "BiometricDeviceLog_deviceId_fkey" FOREIGN KEY ("deviceId") REFERENCES "BiometricDevice"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "DeviceCommand" ADD CONSTRAINT "DeviceCommand_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "DeviceCommand" ADD CONSTRAINT "DeviceCommand_deviceId_fkey" FOREIGN KEY ("deviceId") REFERENCES "BiometricDevice"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Holiday" ADD CONSTRAINT "Holiday_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -2356,6 +3669,12 @@ ALTER TABLE "BenefitEnrollment" ADD CONSTRAINT "BenefitEnrollment_benefitPlanId_
 ALTER TABLE "BenefitEnrollment" ADD CONSTRAINT "BenefitEnrollment_employeeId_fkey" FOREIGN KEY ("employeeId") REFERENCES "Employee"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "PerformanceCycle" ADD CONSTRAINT "PerformanceCycle_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "PerformanceReviewTemplate" ADD CONSTRAINT "PerformanceReviewTemplate_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "PerformanceReview" ADD CONSTRAINT "PerformanceReview_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
@@ -2365,13 +3684,49 @@ ALTER TABLE "PerformanceReview" ADD CONSTRAINT "PerformanceReview_employeeId_fke
 ALTER TABLE "PerformanceReview" ADD CONSTRAINT "PerformanceReview_reviewerId_fkey" FOREIGN KEY ("reviewerId") REFERENCES "Employee"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "PerformanceReview" ADD CONSTRAINT "PerformanceReview_cycleId_fkey" FOREIGN KEY ("cycleId") REFERENCES "PerformanceCycle"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "PerformanceReview" ADD CONSTRAINT "PerformanceReview_templateId_fkey" FOREIGN KEY ("templateId") REFERENCES "PerformanceReviewTemplate"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "PerformanceObjective" ADD CONSTRAINT "PerformanceObjective_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "PerformanceObjective" ADD CONSTRAINT "PerformanceObjective_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "Employee"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "PerformanceObjective" ADD CONSTRAINT "PerformanceObjective_cycleId_fkey" FOREIGN KEY ("cycleId") REFERENCES "PerformanceCycle"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "PerformanceKeyResult" ADD CONSTRAINT "PerformanceKeyResult_objectiveId_fkey" FOREIGN KEY ("objectiveId") REFERENCES "PerformanceObjective"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "PerformanceCalibrationEntry" ADD CONSTRAINT "PerformanceCalibrationEntry_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "PerformanceCalibrationEntry" ADD CONSTRAINT "PerformanceCalibrationEntry_cycleId_fkey" FOREIGN KEY ("cycleId") REFERENCES "PerformanceCycle"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "PerformanceCalibrationEntry" ADD CONSTRAINT "PerformanceCalibrationEntry_employeeId_fkey" FOREIGN KEY ("employeeId") REFERENCES "Employee"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "SuccessionPlan" ADD CONSTRAINT "SuccessionPlan_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "SuccessionPlan" ADD CONSTRAINT "SuccessionPlan_holderEmployeeId_fkey" FOREIGN KEY ("holderEmployeeId") REFERENCES "Employee"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "SuccessionPlan" ADD CONSTRAINT "SuccessionPlan_successorEmployeeId_fkey" FOREIGN KEY ("successorEmployeeId") REFERENCES "Employee"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "SuccessionPlan" ADD CONSTRAINT "SuccessionPlan_departmentId_fkey" FOREIGN KEY ("departmentId") REFERENCES "Department"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "SuccessionCandidate" ADD CONSTRAINT "SuccessionCandidate_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "SuccessionCandidate" ADD CONSTRAINT "SuccessionCandidate_planId_fkey" FOREIGN KEY ("planId") REFERENCES "SuccessionPlan"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "SuccessionCandidate" ADD CONSTRAINT "SuccessionCandidate_employeeId_fkey" FOREIGN KEY ("employeeId") REFERENCES "Employee"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "WorkforceScenario" ADD CONSTRAINT "WorkforceScenario_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -2395,10 +3750,40 @@ ALTER TABLE "Recognition" ADD CONSTRAINT "Recognition_giverEmployeeId_fkey" FORE
 ALTER TABLE "Recognition" ADD CONSTRAINT "Recognition_recipientEmployeeId_fkey" FOREIGN KEY ("recipientEmployeeId") REFERENCES "Employee"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "Award" ADD CONSTRAINT "Award_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "AwardNomination" ADD CONSTRAINT "AwardNomination_awardId_fkey" FOREIGN KEY ("awardId") REFERENCES "Award"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "AwardNomination" ADD CONSTRAINT "AwardNomination_nomineeId_fkey" FOREIGN KEY ("nomineeId") REFERENCES "Employee"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "AwardNomination" ADD CONSTRAINT "AwardNomination_nominatedById_fkey" FOREIGN KEY ("nominatedById") REFERENCES "Employee"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "RewardItem" ADD CONSTRAINT "RewardItem_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "RewardRedemption" ADD CONSTRAINT "RewardRedemption_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "RewardRedemption" ADD CONSTRAINT "RewardRedemption_employeeId_fkey" FOREIGN KEY ("employeeId") REFERENCES "Employee"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "RewardRedemption" ADD CONSTRAINT "RewardRedemption_rewardItemId_fkey" FOREIGN KEY ("rewardItemId") REFERENCES "RewardItem"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "RewardRedemption" ADD CONSTRAINT "RewardRedemption_processedById_fkey" FOREIGN KEY ("processedById") REFERENCES "Employee"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "DisciplinaryCase" ADD CONSTRAINT "DisciplinaryCase_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "DisciplinaryCase" ADD CONSTRAINT "DisciplinaryCase_employeeId_fkey" FOREIGN KEY ("employeeId") REFERENCES "Employee"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "DisciplinaryCase" ADD CONSTRAINT "DisciplinaryCase_issuedByEmployeeId_fkey" FOREIGN KEY ("issuedByEmployeeId") REFERENCES "Employee"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "WellnessProgram" ADD CONSTRAINT "WellnessProgram_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -2416,10 +3801,34 @@ ALTER TABLE "Job" ADD CONSTRAINT "Job_workspaceId_fkey" FOREIGN KEY ("workspaceI
 ALTER TABLE "Job" ADD CONSTRAINT "Job_departmentId_fkey" FOREIGN KEY ("departmentId") REFERENCES "Department"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "Job" ADD CONSTRAINT "Job_hiringManagerId_fkey" FOREIGN KEY ("hiringManagerId") REFERENCES "Employee"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "Interview" ADD CONSTRAINT "Interview_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Interview" ADD CONSTRAINT "Interview_jobId_fkey" FOREIGN KEY ("jobId") REFERENCES "Job"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Interview" ADD CONSTRAINT "Interview_applicationId_fkey" FOREIGN KEY ("applicationId") REFERENCES "JobApplication"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "InterviewPanel" ADD CONSTRAINT "InterviewPanel_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "InterviewTemplate" ADD CONSTRAINT "InterviewTemplate_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "JobApplication" ADD CONSTRAINT "JobApplication_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "JobApplication" ADD CONSTRAINT "JobApplication_jobId_fkey" FOREIGN KEY ("jobId") REFERENCES "Job"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "JobTemplate" ADD CONSTRAINT "JobTemplate_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "JobTemplate" ADD CONSTRAINT "JobTemplate_departmentId_fkey" FOREIGN KEY ("departmentId") REFERENCES "Department"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "InterviewPanelist" ADD CONSTRAINT "InterviewPanelist_interviewId_fkey" FOREIGN KEY ("interviewId") REFERENCES "Interview"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -2428,16 +3837,55 @@ ALTER TABLE "InterviewPanelist" ADD CONSTRAINT "InterviewPanelist_interviewId_fk
 ALTER TABLE "InterviewPanelist" ADD CONSTRAINT "InterviewPanelist_employeeId_fkey" FOREIGN KEY ("employeeId") REFERENCES "Employee"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "OnboardingTask" ADD CONSTRAINT "OnboardingTask_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "OneOnOneMeeting" ADD CONSTRAINT "OneOnOneMeeting_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "OnboardingTask" ADD CONSTRAINT "OnboardingTask_employeeId_fkey" FOREIGN KEY ("employeeId") REFERENCES "Employee"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "OneOnOneMeeting" ADD CONSTRAINT "OneOnOneMeeting_organizerId_fkey" FOREIGN KEY ("organizerId") REFERENCES "Employee"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "OffboardingChecklist" ADD CONSTRAINT "OffboardingChecklist_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "OneOnOneMeeting" ADD CONSTRAINT "OneOnOneMeeting_attendeeId_fkey" FOREIGN KEY ("attendeeId") REFERENCES "Employee"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "OffboardingChecklist" ADD CONSTRAINT "OffboardingChecklist_employeeId_fkey" FOREIGN KEY ("employeeId") REFERENCES "Employee"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "OnboardingProcess" ADD CONSTRAINT "OnboardingProcess_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "OnboardingProcess" ADD CONSTRAINT "OnboardingProcess_userId_fkey" FOREIGN KEY ("userId") REFERENCES "Employee"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "OnboardingProcess" ADD CONSTRAINT "OnboardingProcess_initiatedById_fkey" FOREIGN KEY ("initiatedById") REFERENCES "Employee"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "OnboardingTask" ADD CONSTRAINT "OnboardingTask_processId_fkey" FOREIGN KEY ("processId") REFERENCES "OnboardingProcess"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "OnboardingTask" ADD CONSTRAINT "OnboardingTask_assignedToId_fkey" FOREIGN KEY ("assignedToId") REFERENCES "Employee"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "OffboardingProcess" ADD CONSTRAINT "OffboardingProcess_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "OffboardingProcess" ADD CONSTRAINT "OffboardingProcess_userId_fkey" FOREIGN KEY ("userId") REFERENCES "Employee"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "OffboardingProcess" ADD CONSTRAINT "OffboardingProcess_initiatedById_fkey" FOREIGN KEY ("initiatedById") REFERENCES "Employee"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "OffboardingTask" ADD CONSTRAINT "OffboardingTask_processId_fkey" FOREIGN KEY ("processId") REFERENCES "OffboardingProcess"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "OffboardingTask" ADD CONSTRAINT "OffboardingTask_assignedToId_fkey" FOREIGN KEY ("assignedToId") REFERENCES "Employee"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ExitInterview" ADD CONSTRAINT "ExitInterview_processId_fkey" FOREIGN KEY ("processId") REFERENCES "OffboardingProcess"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ExitInterview" ADD CONSTRAINT "ExitInterview_conductedById_fkey" FOREIGN KEY ("conductedById") REFERENCES "Employee"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "OnboardingTemplate" ADD CONSTRAINT "OnboardingTemplate_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "OffboardingTemplate" ADD CONSTRAINT "OffboardingTemplate_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Asset" ADD CONSTRAINT "Asset_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -2452,16 +3900,67 @@ ALTER TABLE "Asset" ADD CONSTRAINT "Asset_assignedToEmployeeId_fkey" FOREIGN KEY
 ALTER TABLE "Asset" ADD CONSTRAINT "Asset_officeId_fkey" FOREIGN KEY ("officeId") REFERENCES "Office"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "AssetHistory" ADD CONSTRAINT "AssetHistory_assetId_fkey" FOREIGN KEY ("assetId") REFERENCES "Asset"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "AssetMaintenance" ADD CONSTRAINT "AssetMaintenance_assetId_fkey" FOREIGN KEY ("assetId") REFERENCES "Asset"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "Document" ADD CONSTRAINT "Document_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Document" ADD CONSTRAINT "Document_ownerEmployeeId_fkey" FOREIGN KEY ("ownerEmployeeId") REFERENCES "Employee"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "Document" ADD CONSTRAINT "Document_uploadedByEmployeeId_fkey" FOREIGN KEY ("uploadedByEmployeeId") REFERENCES "Employee"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Document" ADD CONSTRAINT "Document_signerEmployeeId_fkey" FOREIGN KEY ("signerEmployeeId") REFERENCES "Employee"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "DocumentFolder" ADD CONSTRAINT "DocumentFolder_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "DocumentTemplate" ADD CONSTRAINT "DocumentTemplate_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "EmployeeDocument" ADD CONSTRAINT "EmployeeDocument_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "EmployeeDocument" ADD CONSTRAINT "EmployeeDocument_employeeId_fkey" FOREIGN KEY ("employeeId") REFERENCES "Employee"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "EmployeeDocument" ADD CONSTRAINT "EmployeeDocument_uploadedById_fkey" FOREIGN KEY ("uploadedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Space" ADD CONSTRAINT "Space_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "Project" ADD CONSTRAINT "Project_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "Project" ADD CONSTRAINT "Project_spaceId_fkey" FOREIGN KEY ("spaceId") REFERENCES "Space"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "Project" ADD CONSTRAINT "Project_ownerEmployeeId_fkey" FOREIGN KEY ("ownerEmployeeId") REFERENCES "Employee"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Project" ADD CONSTRAINT "Project_createdByEmployeeId_fkey" FOREIGN KEY ("createdByEmployeeId") REFERENCES "Employee"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Task" ADD CONSTRAINT "Task_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Task" ADD CONSTRAINT "Task_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "Project"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Task" ADD CONSTRAINT "Task_parentTaskId_fkey" FOREIGN KEY ("parentTaskId") REFERENCES "Task"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "TaskComment" ADD CONSTRAINT "TaskComment_taskId_fkey" FOREIGN KEY ("taskId") REFERENCES "Task"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "TaskComment" ADD CONSTRAINT "TaskComment_authorEmployeeId_fkey" FOREIGN KEY ("authorEmployeeId") REFERENCES "Employee"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "ProjectMember" ADD CONSTRAINT "ProjectMember_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "Project"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -2470,13 +3969,76 @@ ALTER TABLE "ProjectMember" ADD CONSTRAINT "ProjectMember_projectId_fkey" FOREIG
 ALTER TABLE "ProjectMember" ADD CONSTRAINT "ProjectMember_employeeId_fkey" FOREIGN KEY ("employeeId") REFERENCES "Employee"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "Message" ADD CONSTRAINT "Message_senderId_fkey" FOREIGN KEY ("senderId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Message" ADD CONSTRAINT "Message_receiverId_fkey" FOREIGN KEY ("receiverId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Message" ADD CONSTRAINT "Message_groupId_fkey" FOREIGN KEY ("groupId") REFERENCES "Group"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Group" ADD CONSTRAINT "Group_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "GroupMember" ADD CONSTRAINT "GroupMember_groupId_fkey" FOREIGN KEY ("groupId") REFERENCES "Group"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "GroupMember" ADD CONSTRAINT "GroupMember_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "MessageRead" ADD CONSTRAINT "MessageRead_messageId_fkey" FOREIGN KEY ("messageId") REFERENCES "Message"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "MessageRead" ADD CONSTRAINT "MessageRead_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "Channel" ADD CONSTRAINT "Channel_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Announcement" ADD CONSTRAINT "Announcement_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "AnnouncementReaction" ADD CONSTRAINT "AnnouncementReaction_announcementId_fkey" FOREIGN KEY ("announcementId") REFERENCES "Announcement"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "AnnouncementView" ADD CONSTRAINT "AnnouncementView_announcementId_fkey" FOREIGN KEY ("announcementId") REFERENCES "Announcement"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "CompliancePolicy" ADD CONSTRAINT "CompliancePolicy_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ComplianceDocument" ADD CONSTRAINT "ComplianceDocument_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ComplianceTraining" ADD CONSTRAINT "ComplianceTraining_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "EmployeeCertification" ADD CONSTRAINT "EmployeeCertification_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "DocumentRequirement" ADD CONSTRAINT "DocumentRequirement_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "EmployeeComplianceDoc" ADD CONSTRAINT "EmployeeComplianceDoc_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "EmployeeComplianceDoc" ADD CONSTRAINT "EmployeeComplianceDoc_employeeId_fkey" FOREIGN KEY ("employeeId") REFERENCES "Employee"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "EmployeeComplianceDoc" ADD CONSTRAINT "EmployeeComplianceDoc_requirementId_fkey" FOREIGN KEY ("requirementId") REFERENCES "DocumentRequirement"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "EmployeeVisaRecord" ADD CONSTRAINT "EmployeeVisaRecord_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "EmployeeVisaRecord" ADD CONSTRAINT "EmployeeVisaRecord_employeeId_fkey" FOREIGN KEY ("employeeId") REFERENCES "Employee"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "AuditFinding" ADD CONSTRAINT "AuditFinding_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ComplianceReport" ADD CONSTRAINT "ComplianceReport_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "AuditLog" ADD CONSTRAINT "AuditLog_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE SET NULL ON UPDATE CASCADE;
@@ -2492,6 +4054,9 @@ ALTER TABLE "ActivityLog" ADD CONSTRAINT "ActivityLog_actorId_fkey" FOREIGN KEY 
 
 -- AddForeignKey
 ALTER TABLE "Notification" ADD CONSTRAINT "Notification_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "PushSubscription" ADD CONSTRAINT "PushSubscription_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "LeavePolicy" ADD CONSTRAINT "LeavePolicy_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -2556,124 +4121,3 @@ ALTER TABLE "TaxScheme" ADD CONSTRAINT "TaxScheme_workspaceId_fkey" FOREIGN KEY 
 -- AddForeignKey
 ALTER TABLE "TaxBracket" ADD CONSTRAINT "TaxBracket_schemeId_fkey" FOREIGN KEY ("schemeId") REFERENCES "TaxScheme"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
-
--- ═══════════════════════════════════════════════════════════════
--- Hand-written enforcement (not expressible in Prisma schema)
--- Invariants documented in schema.prisma header. Keep in sync.
--- ═══════════════════════════════════════════════════════════════
-
--- ─── Singleton ───
-ALTER TABLE "TenantConfig"
-  ADD CONSTRAINT tenant_config_singleton CHECK (id = 1);
-
--- ─── RBAC invariants ───
--- WORKSPACE roles must be pinned to a workspace; ORGANIZATION roles must not.
-ALTER TABLE "Role"
-  ADD CONSTRAINT role_kind_workspace CHECK ((kind = 'WORKSPACE') = ("workspaceId" IS NOT NULL));
-
--- A field override targets exactly one subject: role, position or user.
-ALTER TABLE "FieldPermission"
-  ADD CONSTRAINT field_permission_subject CHECK (num_nonnulls("roleId", "positionId", "userId") = 1);
-
--- NULL-safe uniqueness: Postgres treats NULLs as distinct, so the
--- Prisma @@unique constraints with nullable workspaceId do not stop
--- duplicates at the org-wide (workspaceId IS NULL) level.
-CREATE UNIQUE INDEX role_org_name_uq
-  ON "Role" ("name") WHERE "workspaceId" IS NULL;
-CREATE UNIQUE INDEX role_assignment_org_uq
-  ON "RoleAssignment" ("userId", "roleId") WHERE "workspaceId" IS NULL;
-CREATE UNIQUE INDEX permission_cache_org_uq
-  ON "EffectivePermissionCache" ("userId") WHERE "workspaceId" IS NULL;
-
--- ─── Value ranges ───
-ALTER TABLE "Project"
-  ADD CONSTRAINT project_progress_range CHECK ("progress" BETWEEN 0 AND 100);
-ALTER TABLE "TeamPulseResponse"
-  ADD CONSTRAINT pulse_score_range CHECK ("score" BETWEEN 1 AND 10);
-ALTER TABLE "TaxBracket"
-  ADD CONSTRAINT tax_bracket_range CHECK ("upperBound" IS NULL OR "upperBound" > "lowerBound");
-
--- ─── Effective-dated period sanity ───
-ALTER TABLE "EmployeeAssignment"
-  ADD CONSTRAINT assignment_period CHECK ("effectiveTo" IS NULL OR "effectiveTo" > "effectiveFrom");
-ALTER TABLE "EmployeeCompensation"
-  ADD CONSTRAINT compensation_period CHECK ("effectiveTo" IS NULL OR "effectiveTo" > "effectiveFrom");
-ALTER TABLE "LeavePolicy"
-  ADD CONSTRAINT leave_policy_period CHECK ("effectiveTo" IS NULL OR "effectiveTo" > "effectiveFrom");
-ALTER TABLE "AttendancePolicy"
-  ADD CONSTRAINT attendance_policy_period CHECK ("effectiveTo" IS NULL OR "effectiveTo" > "effectiveFrom");
-ALTER TABLE "OvertimePolicy"
-  ADD CONSTRAINT overtime_policy_period CHECK ("effectiveTo" IS NULL OR "effectiveTo" > "effectiveFrom");
-ALTER TABLE "TaxScheme"
-  ADD CONSTRAINT tax_scheme_period CHECK ("effectiveTo" IS NULL OR "effectiveTo" > "effectiveFrom");
-
--- ─── Policy engine: one active policy per scope ───
--- COALESCE folds the tenant-wide (NULL workspace) scope into the index.
-CREATE UNIQUE INDEX leave_policy_active_uq
-  ON "LeavePolicy" ("leaveTypeId", COALESCE("workspaceId", ''))
-  WHERE "isActive" AND "deletedAt" IS NULL;
-
--- One open (current) compensation row per employee.
-CREATE UNIQUE INDEX employee_compensation_open_uq
-  ON "EmployeeCompensation" ("employeeId") WHERE "effectiveTo" IS NULL;
-
--- One open (current) assignment row per employee.
-CREATE UNIQUE INDEX employee_assignment_open_uq
-  ON "EmployeeAssignment" ("employeeId") WHERE "effectiveTo" IS NULL;
-
--- ─── Business singletons ───
-CREATE UNIQUE INDEX workspace_default_uq
-  ON "Workspace" ((TRUE)) WHERE "isDefault" AND "deletedAt" IS NULL;
-CREATE UNIQUE INDEX currency_base_uq
-  ON "Currency" ((TRUE)) WHERE "isBase" AND "deletedAt" IS NULL;
-CREATE UNIQUE INDEX membership_default_uq
-  ON "WorkspaceMembership" ("userId") WHERE "isDefault" AND "deletedAt" IS NULL;
-
--- ─── Tenant-drift guards ───
--- The denormalized workspaceId on employee-owned rows must match the
--- employee's own workspace. Composite FKs enforce it at the database
--- level. (MATCH SIMPLE: rows with NULL employeeId pass, matching the
--- SetNull semantics of the single-column FK.)
-ALTER TABLE "Employee"
-  ADD CONSTRAINT employee_workspace_id_uq UNIQUE ("workspaceId", "id");
-
-ALTER TABLE "Attendance"
-  ADD CONSTRAINT attendance_employee_ws_fkey
-  FOREIGN KEY ("workspaceId", "employeeId") REFERENCES "Employee"("workspaceId", "id")
-  ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "PunchEvent"
-  ADD CONSTRAINT punch_event_employee_ws_fkey
-  FOREIGN KEY ("workspaceId", "employeeId") REFERENCES "Employee"("workspaceId", "id")
-  ON UPDATE CASCADE;
-ALTER TABLE "LeaveRequest"
-  ADD CONSTRAINT leave_request_employee_ws_fkey
-  FOREIGN KEY ("workspaceId", "employeeId") REFERENCES "Employee"("workspaceId", "id")
-  ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "LeaveBalance"
-  ADD CONSTRAINT leave_balance_employee_ws_fkey
-  FOREIGN KEY ("workspaceId", "employeeId") REFERENCES "Employee"("workspaceId", "id")
-  ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "LeaveLedgerEntry"
-  ADD CONSTRAINT leave_ledger_employee_ws_fkey
-  FOREIGN KEY ("workspaceId", "employeeId") REFERENCES "Employee"("workspaceId", "id")
-  ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "Overtime"
-  ADD CONSTRAINT overtime_employee_ws_fkey
-  FOREIGN KEY ("workspaceId", "employeeId") REFERENCES "Employee"("workspaceId", "id")
-  ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "Expense"
-  ADD CONSTRAINT expense_employee_ws_fkey
-  FOREIGN KEY ("workspaceId", "employeeId") REFERENCES "Employee"("workspaceId", "id")
-  ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "LeaveEncashment"
-  ADD CONSTRAINT leave_encashment_employee_ws_fkey
-  FOREIGN KEY ("workspaceId", "employeeId") REFERENCES "Employee"("workspaceId", "id")
-  ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "SalaryRevision"
-  ADD CONSTRAINT salary_revision_employee_ws_fkey
-  FOREIGN KEY ("workspaceId", "employeeId") REFERENCES "Employee"("workspaceId", "id")
-  ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "EmployeeCompensation"
-  ADD CONSTRAINT employee_compensation_employee_ws_fkey
-  FOREIGN KEY ("workspaceId", "employeeId") REFERENCES "Employee"("workspaceId", "id")
-  ON DELETE RESTRICT ON UPDATE CASCADE;

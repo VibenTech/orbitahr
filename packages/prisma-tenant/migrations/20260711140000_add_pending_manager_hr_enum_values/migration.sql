@@ -1,3 +1,0 @@
--- AlterEnum
-ALTER TYPE "LeaveStatus" ADD VALUE 'PENDING_MANAGER';
-ALTER TYPE "LeaveStatus" ADD VALUE 'PENDING_HR';

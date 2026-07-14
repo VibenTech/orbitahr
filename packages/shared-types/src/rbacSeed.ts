@@ -103,6 +103,7 @@ const READ_ONLY_MODULES = ['employee', 'dashboard', 'announcements', 'notificati
 const MANAGER_TEAM_MODULES = [
   'employee', 'leave', 'attendance', 'performance', 'expense',
   'document', 'team', 'overtime', 'leave-encashment', 'payroll', 'benefits', 'offboarding',
+  'projects', 'onboarding',
 ] as const;
 
 // Asset catalog fields marked `sensitive: true` in rbac.ts (value, purchase
@@ -174,6 +175,11 @@ export function buildSystemRoles(): SeedRole[] {
         ...perms(READ_ONLY_MODULES, ['view'], 'own'),
         { module: 'org-chart', action: 'view', scope: 'all' },
         { module: 'offboarding', action: 'view', scope: 'own' },
+        // Dashboard "own" widgets (my tasks, my review, my onboarding checklist) —
+        // employees only ever see their own record of these, never a create grant.
+        { module: 'projects', action: 'view', scope: 'own' },
+        { module: 'performance', action: 'view', scope: 'own' },
+        { module: 'onboarding', action: 'view', scope: 'own' },
         // Own-scope asset visibility (equipment currently assigned to them),
         // with price/vendor/depreciation hidden by default.
         { module: 'asset', action: 'view', scope: 'own', fieldMode: 'exclude', fieldList: ASSET_SENSITIVE_FIELDS },

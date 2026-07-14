@@ -36,6 +36,18 @@ export interface MySummary {
     remaining: number;
   }>;
   requests: { leave: number; expense: number; overtime: number; total: number };
+  tasks: { open: number; overdue: number };
+  /** null when there's no review for the signed-in employee in the active cycle. */
+  performanceReview: {
+    status: string;
+    score: number | null;
+    dueDate: string | null;
+    cycleName: string;
+  } | null;
+  /** null when the signed-in employee has no active onboarding process. */
+  onboarding: { progress: number; tasksDone: number; tasksTotal: number } | null;
+  /** null when the signed-in employee has no payroll history yet. */
+  payslip: { netPay: number; period: string; status: string } | null;
 }
 
 export interface DashboardSummary {
@@ -64,6 +76,12 @@ export interface DashboardSummary {
     category: string;
     publishDate: string;
   } | null;
+  projects: { active: number };
+  performance: { pendingReviews: number; activeCycle: string | null };
+  onboarding: { onboarding: number; offboarding: number };
+  /** Team/all-scope aggregate only — an 'own'-scope viewer sees their own pay
+   *  via `me.payslip` instead, so this is null for them. */
+  compensation: { headcount: number; totalMonthly: number } | null;
   /** null when the signed-in user has no employee record. */
   me: MySummary | null;
 }
