@@ -88,6 +88,22 @@ cd "${DEPLOY_DIR}"
 docker inspect orbitahr-master-db --format '{{.State.Status}}' 2>/dev/null | grep -q running \
   || die "orbitahr-master-db is not running. Start infra: docker compose -f docker-compose.infra.yml up -d"
 
+# ── Guard: stray entries in migrations folders ────────────────────
+# prisma migrate deploy treats EVERY subdirectory as a migration — including
+# dot-dirs (e.g. a manual `.backup_*` squash leftover), which sort before
+# 0_init and get applied first against the wrong schema. Fail fast with a
+# clear message instead of letting Prisma execute stray SQL on live DBs.
+for MIG_DIR in \
+  "${DEPLOY_DIR}/packages/prisma-master/migrations" \
+  "${DEPLOY_DIR}/packages/prisma-tenant/migrations"; do
+  STRAYS=$(find "${MIG_DIR}" -mindepth 1 -maxdepth 1 -type d \
+    \( -name '.*' -o ! -exec test -f '{}/migration.sql' \; \) -print 2>/dev/null || true)
+  if [[ -n "${STRAYS}" ]]; then
+    die "Stray entries inside ${MIG_DIR} — move them OUT of the migrations folder (e.g. to ${DEPLOY_DIR}/backups/) and re-run:
+${STRAYS}"
+  fi
+done
+
 # Load env vars we need directly
 MASTER_DB_USER="${MASTER_DB_USER:-}"
 TENANT_DB_USER="${TENANT_DB_USER:-}"
