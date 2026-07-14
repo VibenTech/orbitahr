@@ -68,6 +68,30 @@ function toWorkspaceSummaries(memberships: MembershipRow[]): WorkspaceSummary[] 
   }));
 }
 
+/** Whether this session may see (and switch into) every workspace, not just
+ *  its own memberships — the same gate as GET /api/workspaces. */
+function canAdministerWorkspaces(resolved: EffectivePermissions): boolean {
+  return resolved.isSuperAdmin || resolved.permissions.includes('workspace:view');
+}
+
+/** Workspaces for the auth payload (feeds the sidebar switcher). Members see
+ *  their memberships; workspace admins see every active workspace, so the
+ *  switcher matches Settings → Workspaces. */
+async function listWorkspaceSummaries(
+  memberships: MembershipRow[],
+  resolved: EffectivePermissions,
+  db: PrismaClient,
+): Promise<WorkspaceSummary[]> {
+  if (!canAdministerWorkspaces(resolved)) return toWorkspaceSummaries(memberships);
+  const defaults = new Map(memberships.map((m) => [m.workspace.id, m.isDefault]));
+  const all = await db.workspace.findMany({
+    where: { deletedAt: null },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, name: true, slug: true },
+  });
+  return all.map((w) => ({ ...w, isDefault: defaults.get(w.id) ?? false }));
+}
+
 function pickActiveWorkspace(
   memberships: MembershipRow[],
   preferredWorkspaceId?: string,
@@ -149,7 +173,7 @@ async function toAuthUser(
     positionId: employee?.positionId ?? null,
     status: user.status,
     workspaceId,
-    workspaces: toWorkspaceSummaries(user.memberships),
+    workspaces: await listWorkspaceSummaries(user.memberships, resolved, db),
   };
 }
 
@@ -331,8 +355,29 @@ export class AuthService {
     });
     if (!user || user.deletedAt || user.status !== 'ACTIVE') throw new Error('User not found');
 
-    const target = user.memberships.find((m) => m.workspace.id === workspaceId);
-    if (!target) throw new Error('You are not a member of this workspace');
+    let target = user.memberships.find((m) => m.workspace.id === workspaceId);
+    if (!target) {
+      // Workspace admins can switch into any workspace they can see in
+      // Settings → Workspaces, not just their memberships. Permissions are
+      // resolved against the TARGET workspace, so only tenant-wide grants
+      // (workspaceId = null assignments) carry over; entering enrolls them
+      // as an active member so refresh/login keeps the session stable.
+      const workspace = await db.workspace.findFirst({
+        where: { id: workspaceId, deletedAt: null },
+        select: { id: true, name: true, slug: true },
+      });
+      if (!workspace) throw new Error('Workspace not found');
+      const resolved = await resolveEffectivePermissions(user.id, workspace.id, db);
+      if (!canAdministerWorkspaces(resolved)) {
+        throw new Error('You are not a member of this workspace');
+      }
+      await db.workspaceMembership.upsert({
+        where: { userId_workspaceId: { userId: user.id, workspaceId: workspace.id } },
+        create: { userId: user.id, workspaceId: workspace.id, status: 'ACTIVE', isDefault: false },
+        update: { status: 'ACTIVE', deletedAt: null },
+      });
+      target = { isDefault: false, workspace };
+    }
 
     const employeeRecord = await db.employee.findFirst({
       where: { userId: user.id, workspaceId: target.workspace.id },

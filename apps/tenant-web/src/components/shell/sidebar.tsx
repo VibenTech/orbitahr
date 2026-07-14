@@ -3,16 +3,14 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { toast } from "sonner";
 import { useUiStore } from "@/lib/stores/ui-store";
 import {
-  useUser,
   useWorkspaces,
   useActiveWorkspaceId,
   useSwitchWorkspace,
 } from "@/lib/stores/auth-store";
 import { NAV_GROUPS, ALL_NAV_ITEMS, NAV_ITEM_MAP } from "@/config/nav-config";
-import { usePermissions } from "@/hooks/use-permission";
+import { useCan, usePermissions } from "@/hooks/use-permission";
 import { getModuleForNavItem } from "@/lib/orbita/nav-access";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
@@ -38,10 +36,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { workspacesApi } from "@/lib/api/workspaces";
+import { CreateWorkspaceDialog } from "@/components/workspace/create-workspace-dialog";
 import { useTheme } from "next-themes";
 
 const WORKSPACE_COLORS = [
@@ -72,7 +67,7 @@ export function Sidebar() {
     setAiOpen,
   } = useUiStore();
 
-  const user = useUser();
+  const canCreateWorkspace = useCan("workspace", "create");
   const workspaces = useWorkspaces();
   const activeWorkspaceId = useActiveWorkspaceId();
   const switchWorkspace = useSwitchWorkspace();
@@ -198,7 +193,7 @@ export function Sidebar() {
                 {w.id === activeWorkspaceId && <span className="h-2 w-2 rounded-full bg-primary" />}
               </DropdownMenuItem>
             ))}
-            {user?.isSuperAdmin && (
+            {canCreateWorkspace && (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
@@ -348,90 +343,6 @@ export function Sidebar() {
         </div>
       )}
     </>
-  );
-}
-
-function CreateWorkspaceDialog({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const switchWorkspace = useSwitchWorkspace();
-  const [name, setName] = React.useState("");
-  const [description, setDescription] = React.useState("");
-  const [saving, setSaving] = React.useState(false);
-
-  const reset = () => {
-    setName("");
-    setDescription("");
-    setSaving(false);
-  };
-
-  const handleOpenChange = (v: boolean) => {
-    if (!v) reset();
-    onOpenChange(v);
-  };
-
-  const canSubmit = name.trim().length > 0 && !saving;
-
-  const handleSubmit = async () => {
-    if (!canSubmit) return;
-    setSaving(true);
-    try {
-      const res = await workspacesApi.create({ name: name.trim(), description: description.trim() || undefined });
-      if (!res.success || !res.data) throw new Error(res.message || "Failed to create workspace");
-      await switchWorkspace(res.data.id);
-      toast.success(`${res.data.name} created`);
-      handleOpenChange(false);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Failed to create workspace");
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Create Workspace</DialogTitle>
-          <DialogDescription>
-            A new workspace for a separate team, office, or division within your organization.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="create-workspace-name">Name</Label>
-            <Input
-              id="create-workspace-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Berlin Office"
-              autoFocus
-              onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="create-workspace-description">Description (optional)</Label>
-            <Input
-              id="create-workspace-description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="What's this workspace for?"
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={saving}>
-            Cancel
-          </Button>
-          <Button onClick={handleSubmit} disabled={!canSubmit}>
-            {saving ? "Creating..." : "Create workspace"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 

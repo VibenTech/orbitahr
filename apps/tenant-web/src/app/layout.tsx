@@ -25,9 +25,9 @@ export const metadata: Metadata = {
     "OrbitaHR is a modern AI-powered HRMS platform for managing people, time, payroll, performance, and compliance — built for the enterprise of 2026.",
   keywords: ["HRMS", "HR Software", "OrbitaHR", "Human Resources", "Payroll", "Attendance", "Performance"],
   authors: [{ name: "OrbitaHR" }],
-  icons: {
-    icon: "/logo.svg",
-  },
+  // Favicon + apple-touch icon come from the file convention: src/app/icon.png
+  // and src/app/apple-icon.png (generated from the brand mark). No manual
+  // `icons` entry — the old one pointed at a non-existent /logo.svg.
 };
 
 export default function RootLayout({
