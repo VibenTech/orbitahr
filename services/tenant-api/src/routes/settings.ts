@@ -63,16 +63,6 @@ router.put('/general', authenticateToken, requirePermission('settings:edit'), va
 router.get('/organization', authenticateToken, requirePermission('settings:view'), settingsController.getOrganizationSettings);
 router.put('/organization', authenticateToken, requirePermission('settings:edit'), validateOrganizationSettings, settingsController.updateOrganizationSettings);
 
-router.get('/attendance-rules', authenticateToken, settingsController.getAttendanceRules);
-
-
-router.put('/attendance-rules', authenticateToken, requirePermission('settings:edit'), validateAttendanceRules, settingsController.updateAttendanceRules);
-
-
-router.post('/attendance-rules/reset', authenticateToken, requirePermission('settings:edit'), settingsController.resetAttendanceRules);
-router.get('/leave-approval-policy', authenticateToken, settingsController.getLeaveApprovalPolicy);
-router.put('/leave-approval-policy', authenticateToken, requirePermission('settings:edit'), validateLeaveApprovalPolicy, settingsController.updateLeaveApprovalPolicy);
-
 router.get('/job-board', authenticateToken, requirePermission('settings:view'), jobBoardSettingsController.getStatus);
 router.put(
   '/job-board/cors-origins',

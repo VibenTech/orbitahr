@@ -68,7 +68,7 @@ export function normalizeJobBoardCorsOrigins(raw: unknown): string[] {
 
 export class JobBoardSettingsService {
   async getOrCreate(db: PrismaClient): Promise<JobBoardSettingsRow> {
-    return db.jobBoardSettings.upsert({
+    return (db as any).jobBoardSettings.upsert({
       where: { id: SETTINGS_ID },
       create: { id: SETTINGS_ID },
       update: {},
@@ -76,7 +76,7 @@ export class JobBoardSettingsService {
   }
 
   async updateAllowedCorsOrigins(db: PrismaClient, origins: string[]): Promise<JobBoardSettingsRow> {
-    return db.jobBoardSettings.upsert({
+    return (db as any).jobBoardSettings.upsert({
       where: { id: SETTINGS_ID },
       create: { id: SETTINGS_ID, allowedCorsOrigins: origins },
       update: { allowedCorsOrigins: origins },
@@ -89,7 +89,7 @@ export class JobBoardSettingsService {
     const hash = await bcrypt.hash(plain, 12);
     const prefix = `${plain.slice(0, Math.min(12, plain.length))}…`;
 
-    const row = await db.jobBoardSettings.upsert({
+    const row = await (db as any).jobBoardSettings.upsert({
       where: { id: SETTINGS_ID },
       create: {
         id: SETTINGS_ID,

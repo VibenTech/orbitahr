@@ -104,6 +104,7 @@ import offboardingRoutes from './routes/offboarding';
 import auditLogRoutes from './routes/audit-logs';
 import countryComplianceRoutes from './routes/countryComplianceRoutes';
 import internalJobsRoutes from './routes/internalJobs';
+import settingsRoutes from './routes/settings';
 
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
@@ -276,6 +277,7 @@ app.use('/api/onboarding-processes', onboardingRoutes);
 app.use('/api/offboarding', offboardingRoutes);
 app.use('/api/offboarding-processes', offboardingRoutes);
 app.use('/api/audit-logs', auditLogRoutes);
+app.use('/api/settings', settingsRoutes);
 
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
