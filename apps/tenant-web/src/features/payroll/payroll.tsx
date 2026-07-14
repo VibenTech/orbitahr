@@ -253,7 +253,7 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
       header: "Gross",
       align: "right",
       sortValue: (r) => r.grossTotal ?? 0,
-      cell: (r) => <span className="tabular-nums text-[13px] text-foreground">{money(r.grossTotal ?? 0, baseCurrency.symbol)}</span>,
+      cell: (r) => <span className="tabular-nums text-[13px] text-foreground">{money(r.grossTotal ?? 0, r.currencySymbol ?? baseCurrency.symbol)}</span>,
       width: "130px",
     },
     {
@@ -261,7 +261,7 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
       header: "Deductions",
       align: "right",
       sortValue: (r) => r.deductionsTotal ?? 0,
-      cell: (r) => <span className="tabular-nums text-destructive">−{money(r.deductionsTotal ?? 0, baseCurrency.symbol)}</span>,
+      cell: (r) => <span className="tabular-nums text-destructive">−{money(r.deductionsTotal ?? 0, r.currencySymbol ?? baseCurrency.symbol)}</span>,
       width: "130px",
     },
     {
@@ -269,7 +269,7 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
       header: "Net Pay",
       align: "right",
       sortValue: (r) => r.netTotal ?? 0,
-      cell: (r) => <span className="tabular-nums font-semibold text-foreground">{money(r.netTotal ?? 0, baseCurrency.symbol)}</span>,
+      cell: (r) => <span className="tabular-nums font-semibold text-foreground">{money(r.netTotal ?? 0, r.currencySymbol ?? baseCurrency.symbol)}</span>,
       width: "130px",
     },
     {
@@ -442,7 +442,7 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
 
     <RunPayslipsDialog
       run={payslipsFor}
-      symbol={baseCurrency.symbol}
+      symbol={payslipsFor?.currencySymbol ?? baseCurrency.symbol}
       open={!!payslipsFor}
       onOpenChange={(o) => !o && setPayslipsFor(null)}
     />
@@ -883,7 +883,7 @@ function HistoryView({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boole
       header: "Net Pay",
       align: "right",
       sortValue: (r) => r.netTotal ?? 0,
-      cell: (r) => <span className="tabular-nums font-semibold text-foreground">{money(r.netTotal ?? 0, baseCurrency.symbol)}</span>,
+      cell: (r) => <span className="tabular-nums font-semibold text-foreground">{money(r.netTotal ?? 0, r.currencySymbol ?? baseCurrency.symbol)}</span>,
       width: "130px",
     },
     {

@@ -36,6 +36,11 @@ const RUN_INCLUDE = {
 
 type RunWithItems = Prisma.PayrollRunGetPayload<{ include: typeof RUN_INCLUDE }>;
 
+/** The pay head that stands for the employee's contracted base pay. A FIXED
+ *  component with this code and no configured amount mirrors baseSalary; any
+ *  other unconfigured fixed earning is a misconfiguration, not a zero. */
+const BASE_PAY_CODE = 'basic';
+
 const PAY_PERIODS_PER_YEAR: Record<string, number> = {
   MONTHLY: 12,
   SEMI_MONTHLY: 24,
@@ -85,6 +90,11 @@ export interface PayrollRunRow {
   status: string;
   runDate: string;
   employeeCount: number;
+  /** The currency every payslip in this run is denominated in. A run is
+   *  single-currency by construction (generate() refuses a mixed one), so the
+   *  totals below are unambiguous. Null when the run has no payslips yet. */
+  currency: string | null;
+  currencySymbol: string | null;
   /** Major currency units (e.g. dollars). */
   grossTotal: number;
   /** Major currency units (e.g. dollars). */
@@ -105,6 +115,10 @@ function toRow(r: RunWithItems): PayrollRunRow {
     status: r.status.toLowerCase(),
     runDate: r.runDate.toISOString(),
     employeeCount: r.employeeCount,
+    // Every payslip in a run shares one currency (see generate()), so the first
+    // item speaks for all of them.
+    currency: r.items[0]?.employee.currency?.code ?? null,
+    currencySymbol: r.items[0]?.employee.currency?.symbol ?? null,
     grossTotal: r.grossTotal / 100,
     netTotal: r.netTotal / 100,
     deductionsTotal: r.deductionsTotal / 100,
@@ -361,11 +375,27 @@ export class PayrollService {
 
       let resolvedAmount = 0;
       if (calcType === 'FIXED') {
-        // The "basic" pay head represents the employee's contracted base pay
-        // itself — if no explicit amount is configured anywhere (override /
-        // structure component / component default), it mirrors baseSalary
-        // 1:1 rather than resolving to zero.
-        resolvedAmount = amount ?? (sc.component.code === 'basic' ? compensation.baseSalary : 0);
+        if (amount != null) {
+          resolvedAmount = amount;
+        } else if (sc.component.code === BASE_PAY_CODE) {
+          // The "basic" pay head represents the employee's contracted base pay
+          // itself, so with no explicit amount configured anywhere (override /
+          // structure component / component default) it mirrors baseSalary 1:1.
+          resolvedAmount = compensation.baseSalary;
+        } else if (sc.component.type === 'EARNING') {
+          // A FIXED *earning* with no amount configured anywhere is a
+          // misconfiguration, and resolving it to 0 would silently underpay the
+          // employee. Fail the run instead — a loud error beats a wrong payslip.
+          throw new Error(
+            `Component "${sc.component.code}" is a fixed earning with no amount configured. ` +
+              `Set an amount on the component or on the salary structure` +
+              `${sc.component.code === BASE_PAY_CODE ? '' : `, or code it "${BASE_PAY_CODE}" to mirror the base salary`}.`,
+          );
+        } else {
+          // Deductions / taxes / employer contributions may legitimately be 0
+          // in a given period (e.g. a loan repayment that has finished).
+          resolvedAmount = 0;
+        }
       } else if (calcType === 'PERCENT_OF_BASE') {
         resolvedAmount = Math.round(compensation.baseSalary * ((percent ?? 0) / 100));
       } else if (calcType === 'PROGRESSIVE') {
@@ -419,16 +449,40 @@ export class PayrollService {
       where: { workspaceId, status: 'ACTIVE', deletedAt: null },
       select: {
         id: true,
+        currency: { select: { code: true } },
         compensations: {
           where: { effectiveTo: null },
           select: {
             id: true, baseSalary: true, payFrequency: true, structureId: true,
+            currency: { select: { code: true } },
             overrides: { select: { componentId: true, amount: true, percentOfBase: true } },
           },
           take: 1,
         },
       },
     });
+
+    // A run's grossTotal/netTotal are plain integer sums of its payslips, so
+    // they only mean anything if every payslip is in the same currency —
+    // otherwise the header would be adding, say, USD cents to EUR cents and
+    // reporting the result as money. Refuse the run rather than publish a
+    // number that is silently wrong.
+    //
+    // (Paying one workspace in several currencies needs a currency on
+    // PayrollRun and per-currency totals — a schema change. Until then, this
+    // fails loudly instead of quietly.)
+    const currencies = new Set(
+      employees
+        .filter((e) => e.compensations[0])
+        .map((e) => e.compensations[0]?.currency?.code ?? e.currency?.code ?? null)
+        .filter((c): c is string => c !== null),
+    );
+    if (currencies.size > 1) {
+      throw new Error(
+        `This workspace pays employees in more than one currency (${[...currencies].sort().join(', ')}). ` +
+          'A payroll run must be single-currency, because its totals are a straight sum of its payslips.',
+      );
+    }
 
     const structureIds = [...new Set(
       employees
@@ -491,15 +545,24 @@ export class PayrollService {
 
     // One transaction: a failure part-way through leaves the run untouched
     // rather than half-generated.
-    await db.$transaction([
-      db.payrollItem.deleteMany({ where: { payrollRunId: runId } }),
-      db.payrollItem.createMany({ data: itemRows }),
-      db.payrollItemComponent.createMany({ data: componentRows }),
-      db.payrollRun.update({
-        where: { id: runId },
+    await db.$transaction(async (tx) => {
+      // Claim the run by flipping DRAFT → PROCESSING as a conditional update.
+      // The status check at the top of this method is a fast fail, not a lock:
+      // two generate() calls racing on the same run would both have read DRAFT
+      // there. Whoever loses this update matches 0 rows and aborts, so only one
+      // writer ever builds the payslips.
+      const claimed = await tx.payrollRun.updateMany({
+        where: { id: runId, workspaceId, deletedAt: null, status: 'DRAFT' },
         data: { status: 'PROCESSING', employeeCount: itemRows.length, grossTotal, deductionsTotal, netTotal },
-      }),
-    ]);
+      });
+      if (claimed.count === 0) {
+        throw new Error('Payroll run is already being generated or is no longer a draft');
+      }
+
+      await tx.payrollItem.deleteMany({ where: { payrollRunId: runId } });
+      await tx.payrollItem.createMany({ data: itemRows });
+      await tx.payrollItemComponent.createMany({ data: componentRows });
+    });
 
     const updated = await db.payrollRun.findFirstOrThrow({ where: { id: runId }, include: RUN_INCLUDE });
     return toRow(updated);

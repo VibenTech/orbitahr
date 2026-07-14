@@ -1450,6 +1450,10 @@ export type PayrollRun = BaseEntity & {
   status: string;
   runDate: string;
   employeeCount: number;
+  /** The currency this run's payslips (and therefore its totals) are in. A run
+   *  is single-currency by construction. Null before payslips are generated. */
+  currency: string | null;
+  currencySymbol: string | null;
   /** Major currency units (e.g. dollars). */
   grossTotal: number;
   /** Major currency units (e.g. dollars). */
