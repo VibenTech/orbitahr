@@ -158,13 +158,34 @@ export class ExpenseService {
     const category = await db.expenseCategory.findFirst({ where: { id: input.categoryId, deletedAt: null } });
     if (!category) throw new Error('Expense category not found');
 
+    let resolvedCurrencyId: string | null = null;
+    if (input.currencyId) {
+      const foundCurrency = await db.currency.findFirst({
+        where: {
+          deletedAt: null,
+          OR: [{ id: input.currencyId }, { code: input.currencyId.trim().toUpperCase() }],
+        },
+      });
+      if (foundCurrency) {
+        resolvedCurrencyId = foundCurrency.id;
+      }
+    }
+
+    if (!resolvedCurrencyId) {
+      const defaultCurrency =
+        (await db.currency.findFirst({ where: { isBase: true, deletedAt: null } })) ||
+        (await db.currency.findFirst({ where: { isEnabled: true, deletedAt: null } })) ||
+        (await db.currency.findFirst({ where: { deletedAt: null } }));
+      resolvedCurrencyId = defaultCurrency?.id ?? null;
+    }
+
     const expense = await db.expense.create({
       data: {
         workspaceId,
         employeeId,
         categoryId: input.categoryId,
         amount: Math.round(numAmount * 100),
-        currencyId: input.currencyId,
+        currencyId: resolvedCurrencyId,
         date: new Date(input.date),
         merchant: input.merchant,
         description: input.description,
@@ -195,7 +216,18 @@ export class ExpenseService {
       if (isNaN(num) || num <= 0) throw new Error('Amount must be greater than zero');
       data.amount = Math.round(num * 100);
     }
-    if (typeof patch.currencyId === 'string') data.currency = { connect: { id: patch.currencyId } };
+    if (typeof patch.currencyId === 'string' || typeof patch.currency === 'string') {
+      const curVal = String(patch.currencyId || patch.currency);
+      const foundCurrency = await db.currency.findFirst({
+        where: {
+          deletedAt: null,
+          OR: [{ id: curVal }, { code: curVal.trim().toUpperCase() }],
+        },
+      });
+      if (foundCurrency) {
+        data.currency = { connect: { id: foundCurrency.id } };
+      }
+    }
     if (typeof patch.date === 'string') data.date = new Date(patch.date);
     if (typeof patch.merchant === 'string') data.merchant = patch.merchant;
     if (typeof patch.description === 'string') data.description = patch.description;

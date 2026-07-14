@@ -83,7 +83,7 @@ export class ExpenseController {
           employeeId: body.employeeId,
           categoryId: body.categoryId,
           amount: Number(body.amount),
-          currencyId: body.currencyId,
+          currencyId: body.currencyId ?? body.currency,
           date: body.date,
           merchant: body.merchant,
           description: body.description,
