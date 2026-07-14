@@ -21,7 +21,7 @@ import type {
   User, Department, Position, Role, LegalEntity, Currency, Country, City,
   Attendance, AttendanceRules, ScheduleAssignment, PublicHoliday,
   BiometricRawAttendance, BiometricEnrolledUser, DeviceCommand,
-  LeaveType, LeavePolicy, EmployeeLeaveBalance, LeaveApprovalDelegation,
+  LeaveType, LeavePolicy, EmployeeLeaveBalance,
   SalaryRevision, SalaryAllowance,
   ExpenseItem, ExpensePolicy,
   AssetHistory,
@@ -218,7 +218,6 @@ export const deviceCommandService = createCrudService<DeviceCommand>("deviceComm
 export const leaveTypeService = createCrudService<LeaveType>("leaveTypes", "lt");
 export const leavePolicyService = createCrudService<LeavePolicy>("leavePolicies", "lp");
 export const employeeLeaveBalanceService = createCrudService<EmployeeLeaveBalance>("employeeLeaveBalances", "elb");
-export const leaveApprovalDelegationService = createCrudService<LeaveApprovalDelegation>("leaveApprovalDelegations", "lad");
 export const salaryRevisionService = createCrudService<SalaryRevision>("salaryRevisions", "sr");
 export const salaryAllowanceService = createCrudService<SalaryAllowance>("salaryAllowances", "sa");
 export const expenseItemService = createCrudService<ExpenseItem>("expenseItems", "ei");

@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
+import { closeSupersededRow, planCompensationTransition } from '../utils/compensationPeriod';
 
 /* ────────────────────────────────────────────────────────────────────
    Salary revision service — append-only compensation change log.
@@ -86,20 +87,80 @@ export class SalaryRevisionService {
       ? Math.round(((newSalaryCents - previous.salary) / previous.salary) * 10000) / 100
       : null;
 
-    const revision = await db.salaryRevision.create({
-      data: {
+    const effectiveDate = input.effectiveDate ? new Date(input.effectiveDate) : new Date();
+
+    // A revision is created APPROVED, and the payroll engine reads only
+    // EmployeeCompensation — so writing the log without advancing compensation
+    // would mean an approved raise never reaches anyone's payslip. Both writes
+    // happen in one transaction: the audit trail and the figure payroll pays
+    // must never disagree.
+    const revision = await db.$transaction(async (tx) => {
+      const current = await tx.employeeCompensation.findFirst({
+        where: { employeeId: input.employeeId, workspaceId, effectiveTo: null },
+        select: {
+          id: true, effectiveFrom: true, structureId: true, payFrequency: true, currencyId: true,
+          overrides: { select: { componentId: true, amount: true, percentOfBase: true } },
+        },
+      });
+
+      // The DB forbids effectiveTo <= effectiveFrom, so a same-day or back-dated
+      // raise cannot just close the open row — see utils/compensationPeriod.
+      const plan = planCompensationTransition(current, effectiveDate);
+
+      // A raise changes the salary, not the pay design — carry the employee's
+      // structure, frequency, currency and per-employee overrides forward, or
+      // the raise would silently strip them off their payslip.
+      const compensation = {
         workspaceId,
         employeeId: input.employeeId,
-        salary: newSalaryCents,
-        currencyId: input.currencyId,
-        effectiveDate: input.effectiveDate ? new Date(input.effectiveDate) : new Date(),
-        reason: input.reason,
-        changePercent,
-        notes: input.notes,
-        status: 'APPROVED',
-      },
-      include: REVISION_INCLUDE,
+        baseSalary: newSalaryCents,
+        structureId: current?.structureId ?? null,
+        payFrequency: current?.payFrequency ?? 'MONTHLY',
+        currencyId: input.currencyId ?? current?.currencyId ?? null,
+        effectiveFrom: effectiveDate,
+        reason: input.reason ?? 'Salary revision',
+      };
+
+      if (plan.action === 'replace') {
+        // Same-day correction: overwrite the open row, leaving its overrides in
+        // place (they already belong to this record).
+        await tx.employeeCompensation.update({ where: { id: plan.replaceId }, data: compensation });
+      } else {
+        await closeSupersededRow(tx, plan, effectiveDate);
+        await tx.employeeCompensation.create({
+          data: {
+            ...compensation,
+            ...(current?.overrides.length
+              ? {
+                  overrides: {
+                    create: current.overrides.map((o) => ({
+                      componentId: o.componentId,
+                      amount: o.amount,
+                      percentOfBase: o.percentOfBase,
+                    })),
+                  },
+                }
+              : {}),
+          },
+        });
+      }
+
+      return tx.salaryRevision.create({
+        data: {
+          workspaceId,
+          employeeId: input.employeeId,
+          salary: newSalaryCents,
+          currencyId: input.currencyId,
+          effectiveDate,
+          reason: input.reason,
+          changePercent,
+          notes: input.notes,
+          status: 'APPROVED',
+        },
+        include: REVISION_INCLUDE,
+      });
     });
+
     return toRow(revision);
   }
 }

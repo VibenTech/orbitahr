@@ -366,6 +366,8 @@ export type LeaveRequest = BaseEntity & {
   days: number;
   halfDay: boolean;
   reason?: string | null;
+  /** Supporting document (doctor's note etc.) — required by policies that set documentRequiredAfterDays. */
+  documentUrl?: string | null;
   status: LeaveStatus;
   appliedDate: string;
 };
@@ -382,14 +384,6 @@ export type EmployeeLeaveBalance = BaseEntity & {
   used: number;
   carryOver: number;
   remaining: number;
-};
-
-export type LeaveApprovalDelegation = BaseEntity & {
-  managerId: string;
-  delegateId: string;
-  startDate: string;
-  endDate: string;
-  isActive: boolean;
 };
 
 export type LeaveEncashment = BaseEntity & {
@@ -1597,8 +1591,46 @@ export type Overtime = BaseEntity & {
 };
 export type BenefitPlan = BaseEntity & { [key: string]: any };
 export type BenefitEnrollment = BaseEntity & { [key: string]: any };
-export type PayrollComponent = BaseEntity & { [key: string]: any };
-export type SalaryStructure = BaseEntity & { [key: string]: any };
+/** A master pay head (Basic, HRA, Income Tax…). Amounts are major currency units. */
+export type PayrollComponent = BaseEntity & {
+  code: string;
+  name: string;
+  /** EARNING | DEDUCTION | EMPLOYER_CONTRIBUTION | TAX */
+  type: string;
+  /** FIXED | PERCENT_OF_BASE | FORMULA | PROGRESSIVE */
+  calcType: string;
+  defaultAmount: number | null;
+  defaultPercent: number | null;
+  formula: string | null;
+  taxSchemeId: string | null;
+  taxable: boolean;
+  isActive: boolean;
+  sortOrder: number;
+  [key: string]: any;
+};
+
+/** One pay head inside a structure, with the parameters overriding the head's defaults. */
+export type SalaryStructureComponent = {
+  id: string;
+  componentId: string;
+  componentCode: string;
+  componentName: string;
+  componentType: string;
+  calcType: string | null;
+  /** Major currency units. Meaningful when calcType is FIXED. */
+  amount: number | null;
+  percentOfBase: number | null;
+  formula: string | null;
+  sortOrder: number;
+};
+
+export type SalaryStructure = BaseEntity & {
+  name: string;
+  description: string | null;
+  isActive: boolean;
+  components: SalaryStructureComponent[];
+  [key: string]: any;
+};
 export type EmployeeCompensation = BaseEntity & { [key: string]: any };
 export type TaxScheme = BaseEntity & { [key: string]: any };
 export type Channel = BaseEntity & { [key: string]: any };

@@ -7,10 +7,18 @@ const controller = new PayrollController();
 
 router.use(authenticateToken);
 
-// Read — row visibility (own payslip vs all) is enforced per-item by the
-// caller's role; the list itself is workspace-wide since a PayrollRun is a
-// company-level batch, not an individual record.
+// Read — the list itself is workspace-wide (a PayrollRun is a company-level
+// batch, not an individual record), but per-employee items are narrowed to the
+// caller's row scope inside the controller. See applyRowScope().
 router.get('/', requirePermission('payroll:view'), controller.list);
+
+// Payslips. Declared before '/:id' so "items" is never swallowed as a run id.
+// Row-scoped in loadScopedPayslip(): an employee holding payroll:view at 'own'
+// can pull their own slip and nobody else's.
+router.get('/items/:itemId/payslip', requirePermission('payroll:view'), controller.getPayslip);
+router.get('/items/:itemId/payslip.pdf', requirePermission('payroll:view'), controller.getPayslipPdf);
+
+router.get('/:id/export', requirePermission('payroll:export'), controller.exportRun);
 router.get('/:id', requirePermission('payroll:view'), controller.getById);
 
 // Write — HR/Admin only.

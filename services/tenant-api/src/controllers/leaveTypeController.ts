@@ -37,7 +37,15 @@ export class LeaveTypeController {
     try {
       const body = req.body ?? {};
       const row = await leaveTypeService.create(
-        { code: body.code, name: body.name, isPaid: body.isPaid, color: body.color, icon: body.icon, sortOrder: body.sortOrder },
+        {
+          code: body.code,
+          name: body.name,
+          isPaid: body.isPaid,
+          isEncashable: body.isEncashable,
+          color: body.color,
+          icon: body.icon,
+          sortOrder: body.sortOrder,
+        },
         getDb(req),
       );
       res.status(201).json({ success: true, message: 'Leave type created', data: row });

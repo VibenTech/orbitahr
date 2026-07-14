@@ -29,6 +29,23 @@ router.get(
         : isManager
           ? await svc.listForManager(req.user!.userId, getDb(req), { take })
           : await svc.listForEmployee(req.user!.userId, getDb(req), { take });
+      
+      // Restrict responses if not HR
+      if (!isHr && Array.isArray(r.data)) {
+        r.data = r.data.map((row) => {
+          if (row.exitInterview) {
+            return {
+              ...row,
+              exitInterview: {
+                ...row.exitInterview,
+                responses: undefined,
+              },
+            };
+          }
+          return row;
+        });
+      }
+
       res.json(successResponse(r.data, r.message));
     } catch (err) {
       logApiError(req, 'offboarding.GET_list', err);
@@ -37,25 +54,53 @@ router.get(
   },
 );
 
-router.get('/exit-interviews', async (req: Request, res: Response): Promise<void> => {
-  try {
-    const r = await svc.listExitInterviews(getDb(req));
-    res.json(successResponse(r.data, r.message));
-  } catch (err) {
-    logApiError(req, 'offboarding.GET_exit_interviews', err);
-    res.status(500).json(errorResponse('Internal server error', undefined, req));
-  }
-});
+router.get(
+  '/exit-interviews',
+  requirePermission('offboarding:view'),
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const r = await svc.listExitInterviews(getDb(req));
+      res.json(successResponse(r.data, r.message));
+    } catch (err) {
+      logApiError(req, 'offboarding.GET_exit_interviews', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
 
-router.get('/retention-risk', async (req: Request, res: Response): Promise<void> => {
-  try {
-    const r = await svc.getRetentionRisk(getDb(req));
-    res.json(successResponse(r.data, r.message));
-  } catch (err) {
-    logApiError(req, 'offboarding.GET_retention_risk', err);
-    res.status(500).json(errorResponse('Internal server error', undefined, req));
-  }
-});
+router.get(
+  '/retention-risk',
+  requirePermission('offboarding:view'),
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const r = await svc.getRetentionRisk(getDb(req));
+      res.json(successResponse(r.data, r.message));
+    } catch (err) {
+      logApiError(req, 'offboarding.GET_retention_risk', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+router.get(
+  '/:id/settlement',
+  requirePermission('offboarding:view'),
+  param('id').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const r = await svc.getFinalSettlement(req.params['id'] as string, getDb(req));
+      if (!r.success) {
+        res.status(r.message === 'Process not found' ? 404 : 400).json(errorResponse(r.message));
+        return;
+      }
+      res.json(successResponse(r.data, r.message));
+    } catch (err) {
+      logApiError(req, 'offboarding.GET_settlement', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
 
 router.get(
   '/:id',
@@ -68,13 +113,17 @@ router.get(
         res.status(404).json(errorResponse(r.message));
         return;
       }
-      const row = r.data as { userId: string; employee: { managerId: string | null } };
+      const row = r.data as { userId: string; employee: { managerId: string | null }; exitInterview?: any };
       const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'offboarding:edit');
       const isSelf = row.userId === req.user!.userId;
       const isManager = row.employee?.managerId === req.user!.userId;
       if (!isHr && !isSelf && !isManager) {
         res.status(403).json(errorResponse('Access denied'));
         return;
+      }
+      // Strip responses if non-HR
+      if (!isHr && row.exitInterview) {
+        row.exitInterview.responses = undefined;
       }
       res.json(successResponse(r.data, r.message));
     } catch (err) {
@@ -87,9 +136,12 @@ router.get(
 router.post(
   '/',
   requirePermission('offboarding:create'),
-  body('userId').notEmpty(),
-  body('reason').notEmpty(),
-  body('lastWorkingDate').isISO8601(),
+  body('userId').notEmpty().withMessage('userId is required'),
+  body('reason')
+    .notEmpty()
+    .isIn(['RESIGNATION', 'TERMINATION', 'CONTRACT_END', 'RETIREMENT'])
+    .withMessage('Valid reason is required'),
+  body('lastWorkingDate').isISO8601().withMessage('Valid ISO date is required for lastWorkingDate'),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
@@ -118,6 +170,60 @@ router.patch(
       res.status(r.success ? 200 : 404).json(r.success ? successResponse(r.data, r.message) : errorResponse(r.message));
     } catch (err) {
       logApiError(req, 'offboarding.PATCH_status', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+// General edit endpoint for CRUD operations (e.g. PATCH /api/offboarding-processes/:id or PATCH /api/offboarding/:id)
+router.patch(
+  '/:id',
+  requirePermission('offboarding:edit'),
+  param('id').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { status, reason, lastWorkingDate, notes } = req.body;
+      if (status) {
+        const r = await svc.updateStatus(req.params['id'] as string, status, getDb(req));
+        if (!r.success) {
+          res.status(400).json(errorResponse(r.message));
+          return;
+        }
+      }
+      const dataToUpdate: Record<string, any> = {};
+      if (reason) dataToUpdate['reason'] = reason;
+      if (lastWorkingDate) dataToUpdate['lastWorkingDate'] = new Date(lastWorkingDate);
+      if (notes !== undefined) dataToUpdate['notes'] = notes;
+
+      if (Object.keys(dataToUpdate).length > 0) {
+        const row = await getDb(req).offboardingProcess.update({
+          where: { id: req.params['id'] as string },
+          data: dataToUpdate,
+        });
+        res.json(successResponse(row, 'Process updated'));
+        return;
+      }
+      const existing = await svc.getById(req.params['id'] as string, getDb(req));
+      res.json(successResponse(existing.data, 'Process updated'));
+    } catch (err) {
+      logApiError(req, 'offboarding.PATCH_update', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+router.delete(
+  '/:id',
+  requirePermission('offboarding:delete'),
+  param('id').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const r = await svc.deleteProcess(req.params['id'] as string, getDb(req));
+      res.status(r.success ? 200 : 404).json(r.success ? successResponse(r.data, r.message) : errorResponse(r.message));
+    } catch (err) {
+      logApiError(req, 'offboarding.DELETE_process', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
   },
@@ -154,11 +260,11 @@ router.post(
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const { responses, rating } = req.body;
+      const { responses, rating, summary } = req.body;
       const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'offboarding:edit');
       const r = await svc.submitExitInterview(
         req.params['id'] as string,
-        { responses, rating, conductedById: isHr ? req.user!.userId : undefined },
+        { responses, rating, summary, conductedById: isHr ? req.user!.userId : undefined },
         getDb(req),
         { userId: req.user!.userId, permissions: req.userPermissions, isSuperAdmin: req.user!.isSuperAdmin },
       );

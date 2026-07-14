@@ -129,7 +129,10 @@ export const MODULES: ModuleDef[] = [
       { id: "start_date", label: "Start Date" },
       { id: "end_date", label: "End Date" },
       { id: "days", label: "Days" },
-      { id: "reason", label: "Reason" },
+      // Can carry medical/personal detail (sick leave), so it's field-gated the
+      // same way expense's receipt and payroll's bank_account are.
+      { id: "reason", label: "Reason", sensitive: true },
+      { id: "document", label: "Supporting Document", sensitive: true },
       { id: "approver", label: "Approver" },
       { id: "status", label: "Status" },
     ],

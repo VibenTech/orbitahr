@@ -1,15 +1,19 @@
 import { Router } from 'express';
 import { PayrollComponentController } from '../controllers/payrollComponentController';
-import { authenticateToken, requirePermission } from '../middleware/auth';
+import { authenticateToken, requireAnyPermission, requirePermission } from '../middleware/auth';
 
 const router = Router();
 const controller = new PayrollComponentController();
 
 router.use(authenticateToken);
 
-// Read — open to any authenticated workspace member (populates structure builders).
-router.get('/', controller.list);
-router.get('/:id', controller.getById);
+// Read — the pay-head catalog carries default amounts/percentages, so it is not
+// open to every authenticated member. `settings:edit` is accepted alongside
+// `payroll:view` because this is what populates the structure builders, which
+// are settings-side.
+const canReadCatalog = requireAnyPermission(['payroll:view', 'settings:edit']);
+router.get('/', canReadCatalog, controller.list);
+router.get('/:id', canReadCatalog, controller.getById);
 
 // Write — HR/Admin (settings:edit — component catalog is tenant-wide config).
 router.post('/', requirePermission('settings:edit'), controller.create);

@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { Check, ChevronLeft, ChevronRight, ShieldCheck } from "lucide-react";
 import type { FieldDef } from "@/components/shared/form-field";
 import { useCrud } from "@/hooks/use-crud";
-import { departmentService, positionService, employeeService, currencyService, leaveTypeService, scheduleService, roleService, performanceCycleService, performanceTemplateService, countryService, cityService, jobService, documentFolderService, benefitService, expenseCategoryService } from "@/services/crud";
+import { departmentService, positionService, employeeService, currencyService, leaveTypeService, scheduleService, roleService, performanceCycleService, performanceTemplateService, countryService, cityService, jobService, documentFolderService, benefitService, expenseCategoryService, salaryStructureService, taxSchemeService } from "@/services/crud";
 import { usePermission } from "@/hooks/use-permission";
 import { isFieldSensitive } from "@/lib/orbita/rbac";
 import type { ActionId } from "@/lib/orbita/rbac";
@@ -104,6 +104,8 @@ export function ModalHost() {
   const { items: folderCandidates } = useCrud("documentFolders", documentFolderService, { enabled: wants("documentFolders") });
   const { items: benefitCandidates } = useCrud("benefits", benefitService, { enabled: wants("benefits") });
   const { items: expenseCategoryCandidates } = useCrud("expenseCategories", expenseCategoryService, { enabled: wants("expenseCategories") });
+  const { items: salaryStructureCandidates } = useCrud("salaryStructures", salaryStructureService, { enabled: wants("salaryStructures") });
+  const { items: taxSchemeCandidates } = useCrud("taxSchemes", taxSchemeService, { enabled: wants("taxSchemes") });
 
   const liveOptions = React.useMemo(() => {
     const employees = (employeeCandidates as any[])
@@ -129,8 +131,11 @@ export function ModalHost() {
       cities: (cityCandidates as any[]).map((c) => ({ label: c.name, value: c.name, countryCode: c.countryCode })),
       jobs: (jobCandidates as any[]).map((j) => ({ label: j.title, value: j.id })),
       documentFolders: (folderCandidates as any[]).map((f) => ({ label: f.name, value: f.name })),
+      // Both are optional on their forms, so each offers an explicit "none".
+      salaryStructures: [NONE_OPTION, ...(salaryStructureCandidates as any[]).filter((s) => s.isActive !== false).map((s) => ({ label: s.name, value: s.id }))],
+      taxSchemes: [NONE_OPTION, ...(taxSchemeCandidates as any[]).filter((t) => t.isActive !== false).map((t) => ({ label: t.name, value: t.id }))],
     };
-  }, [departments, positions, currencies, employeeCandidates, leaveTypeCandidates, scheduleCandidates, roleCandidates, cycleCandidates, templateCandidates, countryCandidates, cityCandidates, jobCandidates, folderCandidates, benefitCandidates, expenseCategoryCandidates, action?.editId]);
+  }, [departments, positions, currencies, employeeCandidates, leaveTypeCandidates, scheduleCandidates, roleCandidates, cycleCandidates, templateCandidates, countryCandidates, cityCandidates, jobCandidates, folderCandidates, benefitCandidates, expenseCategoryCandidates, salaryStructureCandidates, taxSchemeCandidates, action?.editId]);
 
   const withLiveOptions = React.useCallback(
     (fields: FieldDef[]): FieldDef[] =>

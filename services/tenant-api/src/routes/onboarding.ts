@@ -20,7 +20,7 @@ router.get(
   requirePermission('onboarding:view'),
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'employee:create') || hasPermission(req.user!, 'employee:edit');
+      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'onboarding:edit') || hasPermission(req.user!, 'employee:edit');
       const isManager = hasPermission(req.user!, 'team:view');
       const r = isHr
         ? await svc.list(getDb(req))
@@ -35,7 +35,7 @@ router.get(
   },
 );
 
-router.get('/templates', async (req: Request, res: Response): Promise<void> => {
+router.get('/templates', requirePermission('onboarding:view'), async (req: Request, res: Response): Promise<void> => {
   try {
     const r = await svc.listTemplates(getDb(req), req.user!.workspaceId);
     res.json(successResponse(r.data, r.message));
@@ -45,7 +45,7 @@ router.get('/templates', async (req: Request, res: Response): Promise<void> => {
   }
 });
 
-router.get('/today-tasks', async (req: Request, res: Response): Promise<void> => {
+router.get('/today-tasks', requirePermission('onboarding:view'), async (req: Request, res: Response): Promise<void> => {
   try {
     const r = await svc.getTodayTasks(getDb(req));
     res.json(successResponse(r.data, r.message));
@@ -55,7 +55,7 @@ router.get('/today-tasks', async (req: Request, res: Response): Promise<void> =>
   }
 });
 
-router.get('/upcoming-starts', async (req: Request, res: Response): Promise<void> => {
+router.get('/upcoming-starts', requirePermission('onboarding:view'), async (req: Request, res: Response): Promise<void> => {
   try {
     const r = await svc.getUpcomingStarts(getDb(req));
     res.json(successResponse(r.data, r.message));
@@ -67,6 +67,7 @@ router.get('/upcoming-starts', async (req: Request, res: Response): Promise<void
 
 router.get(
   '/:id',
+  requirePermission('onboarding:view'),
   param('id').notEmpty(),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
@@ -77,7 +78,7 @@ router.get(
         return;
       }
       const row = r.data as { userId: string; employee: { managerId: string | null } };
-      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'employee:create') || hasPermission(req.user!, 'employee:edit');
+      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'onboarding:edit') || hasPermission(req.user!, 'employee:edit');
       const isSelf = row.userId === req.user!.userId;
       const isManager = row.employee?.managerId === req.user!.userId;
       if (!isHr && !isSelf && !isManager) {
@@ -94,6 +95,7 @@ router.get(
 
 router.get(
   '/employee/:userId',
+  requirePermission('onboarding:view'),
   param('userId').notEmpty(),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
@@ -104,7 +106,7 @@ router.get(
         return;
       }
       const row = r.data as { userId: string; employee: { managerId: string | null } };
-      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'employee:create') || hasPermission(req.user!, 'employee:edit');
+      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'onboarding:edit') || hasPermission(req.user!, 'employee:edit');
       const isSelf = row.userId === req.user!.userId;
       const isManager = row.employee?.managerId === req.user!.userId;
       if (!isHr && !isSelf && !isManager) {
@@ -169,7 +171,63 @@ router.patch(
 );
 
 router.patch(
+  '/:id',
+  requirePermission('onboarding:edit'),
+  param('id').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { status, startDate, targetDate, notes } = req.body;
+      if (status) {
+        const r = await svc.updateStatus(req.params['id'] as string, status, getDb(req));
+        if (!r.success) {
+          res.status(400).json(errorResponse(r.message));
+          return;
+        }
+      }
+      const dataToUpdate: Record<string, any> = {};
+      if (startDate) dataToUpdate['startDate'] = new Date(startDate);
+      if (targetDate) dataToUpdate['targetDate'] = new Date(targetDate);
+      if (notes !== undefined) dataToUpdate['notes'] = notes;
+
+      if (Object.keys(dataToUpdate).length > 0) {
+        const row = await getDb(req).onboardingProcess.update({
+          where: { id: req.params['id'] as string },
+          data: dataToUpdate,
+        });
+        res.json(successResponse(row, 'Process updated'));
+        return;
+      }
+      const existing = await svc.getById(req.params['id'] as string, getDb(req));
+      res.json(successResponse(existing.data, 'Process updated'));
+    } catch (err) {
+      logApiError(req, 'onboarding.PATCH_update', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+router.delete(
+  '/:id',
+  requirePermission('onboarding:delete'),
+  param('id').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const r = await svc.deleteProcess(req.params['id'] as string, getDb(req));
+      res.status(r.success ? 200 : 404).json(
+        r.success ? successResponse(r.data, r.message) : errorResponse(r.message),
+      );
+    } catch (err) {
+      logApiError(req, 'onboarding.DELETE_process', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+router.patch(
   '/tasks/:taskId/toggle',
+  requirePermission('onboarding:edit'),
   param('taskId').notEmpty(),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
@@ -177,6 +235,8 @@ router.patch(
       const r = await svc.toggleTask(req.params['taskId'] as string, getDb(req), {
         userId: req.user!.userId,
         role: req.user!.role,
+        permissions: req.userPermissions ?? req.user!.permissions,
+        isSuperAdmin: req.user!.isSuperAdmin,
       });
       if (!r.success && r.message === 'Access denied') {
         res.status(403).json(errorResponse(r.message));

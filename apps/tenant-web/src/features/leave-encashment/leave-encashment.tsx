@@ -44,9 +44,10 @@ import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { performBulkDelete, performStatusChange } from "@/services/crud-dispatcher";
 import { toast } from "sonner";
-import { useLeaveEncashment, useEmployeeLeaveBalances } from "@/hooks/use-entities";
+import { useLeaveEncashment, useEmployeeLeaveBalances, useLeaveTypes } from "@/hooks/use-entities";
 import { useAuthStore } from "@/lib/stores/auth-store";
-import type { LeaveEncashment, EmployeeLeaveBalance } from "@/types";
+import { useCan } from "@/hooks/use-permission";
+import type { LeaveEncashment, EmployeeLeaveBalance, LeaveType } from "@/types";
 
 /* ------------------------------------------------------------------ */
 /*  Display helpers                                                     */
@@ -84,8 +85,10 @@ const statusVariant: Record<string, "warning" | "info" | "destructive" | "succes
 };
 
 /* ------------------------------------------------------------------ */
-/*  Static reference data — encashment policy has no schema model yet;   */
-/*  these cards describe the program in general terms.                  */
+/*  Rules the backend actually enforces on an encashment request.        */
+/*  There is no schema-backed encashment policy (no annual cap, tenure   */
+/*  rule or SLA exists anywhere in the API), so this tab states only     */
+/*  what leaveEncashmentService.create/transitionStatus really check.    */
 /* ------------------------------------------------------------------ */
 
 interface PolicyRule {
@@ -98,13 +101,43 @@ interface PolicyRule {
   description: string;
 }
 
-const POLICY_RULES: PolicyRule[] = [
-  { id: "r1", name: "Max days / year", icon: CalendarDays, tone: "default", value: "15 days", detail: "Annual + Carryover", description: "Employees may encash up to 15 leave days per calendar year, drawn from annual or carryover balances." },
-  { id: "r2", name: "Eligibility", icon: Shield, tone: "success", value: "12 months", detail: "Min tenure", description: "Must have completed 12 months of continuous service before first encashment request." },
-  { id: "r3", name: "Payout formula", icon: Calculator, tone: "info", value: "Days × Daily rate", detail: "Set per request", description: "The requester (or HR on their behalf) sets the daily rate when submitting the request." },
-  { id: "r4", name: "Schedule", icon: CalendarClock, tone: "warning", value: "Payroll cycle", detail: "Next scheduled run", description: "Approved encashments are paid in the next scheduled monthly payroll run, not as off-cycle payments." },
-  { id: "r5", name: "Tax treatment", icon: Percent, tone: "destructive", value: "Taxable", detail: "Added to gross", description: "Encashment amounts are fully taxable and added to the employee's gross for that payroll period." },
-  { id: "r6", name: "Approval SLA", icon: Clock, tone: "secondary", value: "5 business days", detail: "Manager + HR", description: "Managers must respond within 5 business days; HR completes final review before payroll cut-off." },
+const ENFORCED_RULES: PolicyRule[] = [
+  {
+    id: "r1",
+    name: "Eligible leave types",
+    icon: Shield,
+    tone: "success",
+    value: "Encashable only",
+    detail: "Set per leave type",
+    description: "Only leave types an admin has marked Encashable can be converted to cash. The types available to you are listed below.",
+  },
+  {
+    id: "r2",
+    name: "Available days",
+    icon: CalendarDays,
+    tone: "default",
+    value: "Your remaining balance",
+    detail: "Checked twice",
+    description: "You cannot request more days than you have remaining, and the balance is re-checked at approval — an approval that would overdraw your balance is rejected.",
+  },
+  {
+    id: "r3",
+    name: "Payout formula",
+    icon: Calculator,
+    tone: "info",
+    value: "Days × Daily rate",
+    detail: "Set per request",
+    description: "The requester (or HR on their behalf) sets the daily rate when submitting the request; the amount is computed from it.",
+  },
+  {
+    id: "r4",
+    name: "Approval",
+    icon: CalendarClock,
+    tone: "warning",
+    value: "HR review",
+    detail: "Single stage",
+    description: "A pending request is approved or rejected by a user holding the leave-encashment approve permission. Approval deducts the days from your balance.",
+  },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -128,7 +161,6 @@ export function LeaveEncashmentModule() {
   // ─── Split live items into active vs history ─────────────────
   const requests = React.useMemo(() => encashments.filter((e) => e.status === "pending"), [encashments]);
   const history = React.useMemo(() => encashments.filter((e) => e.status === "approved" || e.status === "rejected"), [encashments]);
-  const availableBalance = (myBalances as EmployeeLeaveBalance[]).reduce((s, b) => s + b.remaining, 0);
 
   return (
     <ModuleScaffold>
@@ -183,7 +215,7 @@ export function LeaveEncashmentModule() {
         </TabsContent>
 
         <TabsContent value="policy" className="space-y-4">
-          <PolicyView availableBalance={availableBalance} />
+          <PolicyView balances={myBalances as EmployeeLeaveBalance[]} />
         </TabsContent>
       </Tabs>
     </ModuleScaffold>
@@ -195,6 +227,12 @@ export function LeaveEncashmentModule() {
 /* ------------------------------------------------------------------ */
 
 function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoading: boolean }) {
+  // Approve/Reject were previously rendered for anyone who could see the list —
+  // including a plain Employee, whose click always 403s. Gate on the permission
+  // the API actually requires, the way the main Leave table does.
+  const canApprove = useCan("leave-encashment", "approve");
+  const canDelete = useCan("leave-encashment", "delete");
+
   const columns: Column<LeaveEncashment>[] = [
     {
       key: "employeeName",
@@ -266,7 +304,7 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-          {r.status === "pending" && (
+          {r.status === "pending" && canApprove && (
             <>
               <Button variant="ghost" size="icon-sm" aria-label="Approve" className="text-success hover:text-success hover:bg-success/10" onClick={() => performStatusChange("leave-encashment", r.id, "approved").then(() => toast.success("Approved ✓"))}>
                 <Check className="h-4 w-4" />
@@ -281,8 +319,8 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
             id={r.id}
             name={`${r.employeeName} encashment`}
             editActionId="create-encashment"
-            approveStatus="approved"
-            rejectStatus="rejected"
+            approveStatus={canApprove ? "approved" : undefined}
+            rejectStatus={canApprove ? "rejected" : undefined}
           />
         </div>
       ),
@@ -320,36 +358,44 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
       defaultSort={{ key: "requestedDate", dir: "desc" }}
       pageSize={8}
       bulkActions={[
-        {
-          label: "Approve",
-          icon: Check,
-          variant: "default",
-          onClick: async (sel) => {
-            await Promise.all(sel.map((r) => performStatusChange("leave-encashment", r.id, "approved")));
-            toast.success(`${sel.length} approved`);
-          },
-        },
-        {
-          label: "Reject",
-          icon: X,
-          variant: "destructive",
-          onClick: (sel) => openConfirm({
-            title: `Reject ${sel.length} request${sel.length > 1 ? "s" : ""}?`,
-            tone: "destructive",
-            onConfirm: async () => {
-              await Promise.all(sel.map((r) => performStatusChange("leave-encashment", r.id, "rejected")));
-              toast.success("Rejected");
-            },
-          }),
-        },
-        { label: "Export", icon: Download, variant: "outline", onClick: () => quickExport("encashment-requests") },
-        {
-          label: "Delete",
-          variant: "destructive",
-          onClick: async (sel) => {
-            await performBulkDelete("leave-encashment", sel.map((r) => r.id));
-          },
-        },
+        ...(canApprove
+          ? [
+              {
+                label: "Approve",
+                icon: Check,
+                variant: "default" as const,
+                onClick: async (sel: LeaveEncashment[]) => {
+                  await Promise.all(sel.map((r) => performStatusChange("leave-encashment", r.id, "approved")));
+                  toast.success(`${sel.length} approved`);
+                },
+              },
+              {
+                label: "Reject",
+                icon: X,
+                variant: "destructive" as const,
+                onClick: (sel: LeaveEncashment[]) => openConfirm({
+                  title: `Reject ${sel.length} request${sel.length > 1 ? "s" : ""}?`,
+                  tone: "destructive",
+                  onConfirm: async () => {
+                    await Promise.all(sel.map((r) => performStatusChange("leave-encashment", r.id, "rejected")));
+                    toast.success("Rejected");
+                  },
+                }),
+              },
+            ]
+          : []),
+        { label: "Export", icon: Download, variant: "outline" as const, onClick: () => quickExport("encashment-requests") },
+        ...(canDelete
+          ? [
+              {
+                label: "Delete",
+                variant: "destructive" as const,
+                onClick: async (sel: LeaveEncashment[]) => {
+                  await performBulkDelete("leave-encashment", sel.map((r) => r.id));
+                },
+              },
+            ]
+          : []),
       ]}
       caption="Leave encashment requests"
     />
@@ -552,7 +598,21 @@ function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadin
 /*  Policy view                                                         */
 /* ------------------------------------------------------------------ */
 
-function PolicyView({ availableBalance }: { availableBalance: number }) {
+function PolicyView({ balances }: { balances: EmployeeLeaveBalance[] }) {
+  const { items: leaveTypes } = useLeaveTypes();
+
+  // Only balances whose leave type an admin actually marked Encashable can be
+  // converted — this is the one eligibility rule the API enforces.
+  const encashableTypeIds = React.useMemo(
+    () => new Set((leaveTypes as LeaveType[]).filter((t) => t.isEncashable).map((t) => t.id)),
+    [leaveTypes],
+  );
+  const encashable = React.useMemo(
+    () => balances.filter((b) => encashableTypeIds.has(b.leaveTypeId) && b.remaining > 0),
+    [balances, encashableTypeIds],
+  );
+  const encashableTotal = encashable.reduce((s, b) => s + b.remaining, 0);
+
   const toneMap: Record<PolicyRule["tone"], string> = {
     default: "bg-primary/10 text-primary ring-primary/15",
     success: "bg-success/10 text-success ring-success/20",
@@ -561,6 +621,7 @@ function PolicyView({ availableBalance }: { availableBalance: number }) {
     destructive: "bg-destructive/10 text-destructive ring-destructive/20",
     secondary: "bg-secondary text-foreground ring-border",
   };
+
   return (
     <>
       <Card className="border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card">
@@ -570,20 +631,18 @@ function PolicyView({ availableBalance }: { availableBalance: number }) {
               <Banknote className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-foreground">Leave Encashment Policy</p>
-              <p className="text-[13px] text-muted-foreground">Owned by People Ops & Finance</p>
+              <p className="text-sm font-semibold text-foreground">How encashment works</p>
+              <p className="text-[13px] text-muted-foreground">The rules below are the ones the system enforces on every request</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("encashment-policy")}>
-              <Download className="h-4 w-4" /> Download
-            </Button>
-          </div>
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("leave-encashment")}>
+            <Download className="h-4 w-4" /> Export requests
+          </Button>
         </CardContent>
       </Card>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {POLICY_RULES.map((r) => (
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {ENFORCED_RULES.map((r) => (
           <Card key={r.id} interactive>
             <CardHeader className="flex-row items-start justify-between">
               <div className="flex items-center gap-3">
@@ -598,7 +657,7 @@ function PolicyView({ availableBalance }: { availableBalance: number }) {
             </CardHeader>
             <CardContent className="space-y-3 pt-0">
               <div className="rounded-lg border border-border bg-muted/30 px-3 py-2.5">
-                <p className="text-lg font-semibold tabular-nums text-foreground">{r.value}</p>
+                <p className="text-[15px] font-semibold text-foreground">{r.value}</p>
               </div>
               <p className="text-[13px] leading-snug text-muted-foreground">{r.description}</p>
             </CardContent>
@@ -609,18 +668,36 @@ function PolicyView({ availableBalance }: { availableBalance: number }) {
       <Card className="mt-4">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Calculator className="h-4 w-4 text-primary" /> Your Available Balance
+            <Calculator className="h-4 w-4 text-primary" /> What you can encash
           </CardTitle>
-          <CardDescription>Leave days you could request to encash, across all leave types</CardDescription>
+          <CardDescription>Your remaining balance on leave types marked encashable</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="rounded-lg border border-primary/30 bg-primary/5 p-4">
-            <p className="text-[12px] text-primary">Available balance</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">{availableBalance.toFixed(1)} days</p>
-          </div>
-          <p className="mt-3 text-[12px] text-muted-foreground">
-            Set your rate per day and days to encash in the request form — the payout is computed from what you enter.
-          </p>
+          {encashable.length === 0 ? (
+            <EmptyState
+              icon={Coins}
+              title="Nothing available to encash"
+              description="You have no remaining balance on any leave type marked encashable. Ask an admin which types are eligible."
+            />
+          ) : (
+            <>
+              <div className="rounded-lg border border-primary/30 bg-primary/5 p-4">
+                <p className="text-[12px] text-primary">Encashable balance</p>
+                <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">{encashableTotal.toFixed(1)} days</p>
+              </div>
+              <div className="mt-3 divide-y divide-border rounded-lg border border-border">
+                {encashable.map((b) => (
+                  <div key={b.id} className="flex items-center justify-between px-4 py-2.5">
+                    <Badge variant={colorTone(b.color)} size="sm">{b.leaveTypeName}</Badge>
+                    <span className="text-[13px] font-medium tabular-nums text-foreground">{b.remaining.toFixed(1)} days</span>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-[12px] text-muted-foreground">
+                Set your rate per day and days to encash in the request form — the payout is computed from what you enter.
+              </p>
+            </>
+          )}
         </CardContent>
       </Card>
     </>

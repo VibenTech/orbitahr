@@ -1521,6 +1521,11 @@ model LeaveRequest {
   days              Decimal     @db.Decimal(5, 2)
   halfDay           Boolean     @default(false)
   reason            String?
+  /// Supporting document (doctor's note etc.) backing this request. Holds the
+  /// MinIO object key returned by /api/uploads — same convention (and same
+  /// name-vs-content quirk) as Expense.receiptUrl.
+  /// Required when the LeavePolicy sets documentRequiredAfterDays.
+  documentUrl       String?
   /// Two-stage approval outcome: PENDING_MANAGER → PENDING_HR → APPROVED
   /// (no generic ApprovalWorkflow wiring — flat status field, same
   /// convention as Expense/LeaveEncashment).

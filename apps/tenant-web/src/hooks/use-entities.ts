@@ -3,7 +3,7 @@
  * Import these in module components: `const { items, create, update, remove } = useEmployees();`
  */
 import { useCrud, type CrudHooks } from "./use-crud";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api/client";
 import { employeesApi } from "@/lib/api/employees";
 import { attendanceApi } from "@/lib/api/attendance";
@@ -21,7 +21,7 @@ import {
   countryService, cityService,
   attendanceService, attendanceRulesService, scheduleAssignmentService, publicHolidayService,
   biometricRawAttendanceService, biometricEnrolledUserService, deviceCommandService,
-  leaveTypeService, leavePolicyService, employeeLeaveBalanceService, leaveApprovalDelegationService,
+  leaveTypeService, leavePolicyService, employeeLeaveBalanceService,
   salaryRevisionService, salaryAllowanceService,
   expenseItemService, expensePolicyService,
   assetHistoryService,
@@ -297,6 +297,22 @@ export function useOnboardingTemplates() {
   });
 }
 
+export function useToggleOnboardingTask() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (taskId: string) => {
+      const res = await apiRequest<any>(`/api/onboarding/tasks/${taskId}/toggle`, {
+        method: "PATCH",
+      });
+      return res.data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["onboardingProcesses"] });
+      qc.invalidateQueries({ queryKey: ["onboarding", "today-tasks"] });
+    },
+  });
+}
+
 export function useExitInterviewsList() {
   return useQuery({
     queryKey: ["offboarding", "exit-interviews"],
@@ -316,3 +332,19 @@ export function useRetentionRisk() {
     },
   });
 }
+
+export function useToggleOffboardingTask() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (taskId: string) => {
+      const res = await apiRequest<any>(`/api/offboarding/tasks/${taskId}/toggle`, {
+        method: "PATCH",
+      });
+      return res.data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["offboardingProcesses"] });
+    },
+  });
+}
+

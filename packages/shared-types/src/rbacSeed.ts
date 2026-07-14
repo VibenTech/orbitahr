@@ -102,7 +102,7 @@ const READ_ONLY_MODULES = ['employee', 'dashboard', 'announcements', 'notificati
 // Modules a People Manager reads across their direct reports.
 const MANAGER_TEAM_MODULES = [
   'employee', 'leave', 'attendance', 'performance', 'expense',
-  'document', 'team', 'overtime', 'leave-encashment', 'payroll', 'benefits',
+  'document', 'team', 'overtime', 'leave-encashment', 'payroll', 'benefits', 'offboarding',
 ] as const;
 
 // Asset catalog fields marked `sensitive: true` in rbac.ts (value, purchase
@@ -173,6 +173,7 @@ export function buildSystemRoles(): SeedRole[] {
         ...perms(SELF_SERVICE_MODULES, ['view', 'create'], 'own'),
         ...perms(READ_ONLY_MODULES, ['view'], 'own'),
         { module: 'org-chart', action: 'view', scope: 'all' },
+        { module: 'offboarding', action: 'view', scope: 'own' },
         // Own-scope asset visibility (equipment currently assigned to them),
         // with price/vendor/depreciation hidden by default.
         { module: 'asset', action: 'view', scope: 'own', fieldMode: 'exclude', fieldList: ASSET_SENSITIVE_FIELDS },

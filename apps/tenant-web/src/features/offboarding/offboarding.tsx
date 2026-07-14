@@ -20,13 +20,15 @@ import {
   MessageSquare,
   FileText,
   Shield,
+  XCircle,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { openActionById } from "@/lib/orbita/action-registry";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
-import { useOffboardingProcesses, useEmployees, useExitInterviewsList, useRetentionRisk } from "@/hooks/use-entities";
+import { useOffboardingProcesses, useExitInterviewsList, useRetentionRisk, useToggleOffboardingTask } from "@/hooks/use-entities";
+import { useCan } from "@/hooks/use-permission";
 import type { OffboardingProcess, OffboardingReason, OffboardingStatus } from "@/types";
 
 /* ----------------------------------------------------------------------------
@@ -84,89 +86,108 @@ const daysUntil = (iso: string) => {
 };
 
 /* ----------------------------------------------------------------------------
- * Static reference data (exit interviews, retention risk)
- * -------------------------------------------------------------------------- */
-
-
-
-/* ----------------------------------------------------------------------------
  * Module
  * -------------------------------------------------------------------------- */
 
 export function OffboardingModule() {
-  // ─── TanStack Query data ────────────────────────────────────
-  const { items: processes, isLoading } = useOffboardingProcesses();
-  const { items: employees } = useEmployees();
+  const canView = useCan("offboarding", "view");
+  const canCreate = useCan("offboarding", "create");
+  const canExport = useCan("offboarding", "export");
+
+  // ─── Data Hooks ──────────────────────────────────────────────
+  const { items: processes, isLoading, error } = useOffboardingProcesses();
   const { data: exitInterviews } = useExitInterviewsList();
+  const toggleTaskMutation = useToggleOffboardingTask();
 
-  // Map userId → employee details
-  const nameMap = React.useMemo(() => {
-    const m = new Map<string, { name: string; role: string; department: string; manager: string }>();
-    for (const e of employees) {
-      m.set(e.id, { name: e.name, role: e.role, department: e.department, manager: e.manager });
-    }
-    return m;
-  }, [employees]);
-
-  const displayName = (userId: string) => nameMap.get(userId)?.name ?? `Employee ${userId.slice(-4).toUpperCase()}`;
-  const displayRole = (userId: string) => nameMap.get(userId)?.role ?? "—";
-  const displayDept = (userId: string) => nameMap.get(userId)?.department ?? "—";
-  const displayManager = (userId: string) => nameMap.get(userId)?.manager ?? "—";
-
-  // Tasks per process — the process list endpoint embeds each process's tasks
-  // (see offboardingService.processListInclude), so counts/checklist come from
-  // there rather than a separate task-list call.
+  // Tasks per process
   const tasksByProcess = React.useMemo(() => {
-    const m = new Map<string, { total: number; done: number; items: { label: string; done: boolean }[] }>();
+    const m = new Map<string, { total: number; done: number; items: { id: string; label: string; done: boolean; category: string }[] }>();
     for (const p of processes) {
-      const pTasks: Array<{ title: string; completedAt?: string | null }> = (p as any).tasks ?? [];
+      const pTasks: Array<{ id: string; title: string; completedAt?: string | null; category?: string }> = (p as any).tasks ?? [];
       m.set(p.id, {
         total: pTasks.length,
         done: pTasks.filter((t) => !!t.completedAt).length,
-        items: pTasks.map((t) => ({ label: t.title, done: !!t.completedAt })),
+        items: pTasks.map((t) => ({ id: t.id, label: t.title, done: !!t.completedAt, category: t.category || 'HR' })),
       });
     }
     return m;
   }, [processes]);
 
-  // Default checklist when no tasks exist (preserves the 4-step canonical list)
-  const DEFAULT_CHECKLIST = [
-    { label: "Asset return", done: false },
-    { label: "Knowledge transfer", done: false },
-    { label: "Final pay", done: false },
-    { label: "Exit interview", done: false },
-  ];
+  // Derive display rows using embedded employee / initiator relations
+  const rows = React.useMemo(() => {
+    return processes.map((p: any) => {
+      const emp = p.employee;
+      const initBy = p.initiatedBy;
+      const empName = emp ? `${emp.firstName || ""} ${emp.lastName || ""}`.trim() : `Employee ${p.userId?.slice(-4).toUpperCase() || "?"}`;
+      const initName = initBy ? `${initBy.firstName || ""} ${initBy.lastName || ""}`.trim() : (p.initiatedById ? `User ${p.initiatedById.slice(-4).toUpperCase()}` : "System");
+      const taskStats = tasksByProcess.get(p.id);
+      const checklist = taskStats?.items ?? [];
 
-  // Derive display rows
-  const rows = processes.map((p) => {
-    const taskStats = tasksByProcess.get(p.id);
-    const checklist = taskStats?.items?.length ? taskStats.items : DEFAULT_CHECKLIST;
-    return {
-      id: p.id,
-      userId: p.userId,
-      name: displayName(p.userId),
-      role: displayRole(p.userId),
-      department: displayDept(p.userId),
-      initiatedById: p.initiatedById ?? "",
-      initiatedByName: displayName(p.initiatedById ?? ""),
-      lastWorkingDate: p.lastWorkingDate,
-      exitDate: p.lastWorkingDate,
-      reason: p.reason,
-      manager: displayManager(p.userId),
-      status: p.status,
-      checklist,
-      notes: p.notes ?? "",
-    };
-  });
+      return {
+        id: p.id,
+        userId: p.userId,
+        name: empName,
+        role: emp?.jobTitle ?? "—",
+        department: emp?.department?.name ?? "—",
+        initiatedById: p.initiatedById ?? "",
+        initiatedByName: initName,
+        lastWorkingDate: p.lastWorkingDate,
+        exitDate: p.lastWorkingDate,
+        reason: p.reason as OffboardingReason,
+        status: p.status as OffboardingStatus,
+        checklist,
+        rawTasks: p.tasks ?? [],
+        notes: p.notes ?? "",
+      };
+    });
+  }, [processes, tasksByProcess]);
 
-  // Scheduled: in-progress with exit date in the future (more than 14 days out)
-  const scheduled = rows.filter((r) => r.status === "IN_PROGRESS" && daysUntil(r.exitDate) > 14);
-  const inProgress = rows.filter((r) => r.status === "IN_PROGRESS" && daysUntil(r.exitDate) <= 14);
-  const completed = rows.filter((r) => r.status === "COMPLETED");
+  // Buckets
+  const scheduled = React.useMemo(() => rows.filter((r) => r.status === "IN_PROGRESS" && daysUntil(r.exitDate) > 14), [rows]);
+  const inProgress = React.useMemo(() => rows.filter((r) => r.status === "IN_PROGRESS" && daysUntil(r.exitDate) <= 14), [rows]);
+  const completed = React.useMemo(() => rows.filter((r) => r.status === "COMPLETED"), [rows]);
+  const cancelled = React.useMemo(() => rows.filter((r) => r.status === "CANCELLED"), [rows]);
 
   // Selected employee for checklist panel
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
-  const selected = inProgress.find((r) => r.id === selectedId) ?? inProgress[0];
+  const activeExits = React.useMemo(() => [...inProgress, ...scheduled], [inProgress, scheduled]);
+  const selected = activeExits.find((r) => r.id === selectedId) ?? activeExits[0];
+
+  if (!canView) {
+    return (
+      <ModuleScaffold>
+        <PageHeader title="Offboarding" description="Access restricted" icon={<LogOut className="h-5 w-5" />} />
+        <div className="mt-6 flex flex-col items-center justify-center py-16">
+          <EmptyState
+            icon={Shield}
+            title="Access Denied"
+            description="You do not have permission to view offboarding records."
+          />
+        </div>
+      </ModuleScaffold>
+    );
+  }
+
+  const handleToggleTask = (taskId: string) => {
+    toggleTaskMutation.mutate(taskId, {
+      onSuccess: () => {
+        toast.success("Task updated");
+      },
+      onError: (err: any) => {
+        toast.error(err?.message || "Failed to update task");
+      },
+    });
+  };
+
+  const handleAdvanceChecklist = () => {
+    if (!selected) return;
+    const pendingTask = selected.checklist.find((c) => !c.done);
+    if (pendingTask) {
+      handleToggleTask(pendingTask.id);
+    } else {
+      toast.info("All tasks for this exit process are already completed.");
+    }
+  };
 
   const inProgressColumns: Column<typeof rows[number]>[] = [
     {
@@ -179,7 +200,7 @@ export function OffboardingModule() {
           <Avatar name={r.name} size="sm" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-medium text-foreground">{r.name}</p>
-            <p className="truncate font-mono text-[11px] text-muted-foreground">{r.userId}</p>
+            <p className="truncate text-[11px] text-muted-foreground">{r.role} · {r.department}</p>
           </div>
         </div>
       ),
@@ -215,10 +236,7 @@ export function OffboardingModule() {
       cell: (r) => (
         <div className="flex items-center gap-2">
           <Avatar name={r.initiatedByName || "?"} size="xs" />
-          <div className="min-w-0">
-            <p className="truncate text-[13px] text-foreground">{r.initiatedByName || "—"}</p>
-            <p className="truncate font-mono text-[11px] text-muted-foreground">{r.initiatedById || "—"}</p>
-          </div>
+          <p className="truncate text-[13px] text-foreground">{r.initiatedByName}</p>
         </div>
       ),
     },
@@ -229,22 +247,23 @@ export function OffboardingModule() {
       sortValue: (r) => r.checklist.filter((c) => c.done).length,
       cell: (r) => {
         const done = r.checklist.filter((c) => c.done).length;
-        const pct = r.checklist.length === 0 ? 0 : Math.round((done / r.checklist.length) * 100);
+        const total = r.checklist.length;
+        const pct = total === 0 ? 0 : Math.round((done / total) * 100);
         return (
           <div className="flex items-center gap-3">
             <div className="flex gap-1">
               {r.checklist.map((c) => (
                 <span
-                  key={c.label}
+                  key={c.id}
                   title={c.label}
                   className={cn(
-                    "h-2 w-6 rounded-full",
+                    "h-2 w-4 rounded-full transition-colors",
                     c.done ? "bg-success" : "bg-muted-foreground/30",
                   )}
                 />
               ))}
             </div>
-            <span className="text-[12px] font-medium tabular-nums text-foreground">{pct}%</span>
+            <span className="text-[12px] font-medium tabular-nums text-foreground">{pct}% ({done}/{total})</span>
           </div>
         );
       },
@@ -261,7 +280,7 @@ export function OffboardingModule() {
             variant={selected?.id === r.id ? "subtle" : "ghost"}
             size="sm"
             className="text-[12px]"
-            onClick={() => { setSelectedId(r.id); toast.success(`Selected ${r.name}`); }}
+            onClick={() => setSelectedId(r.id)}
           >
             {selected?.id === r.id ? "Selected" : "View"}
           </Button>
@@ -289,7 +308,7 @@ export function OffboardingModule() {
           <Avatar name={r.name} size="sm" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-medium text-foreground">{r.name}</p>
-            <p className="truncate font-mono text-[11px] text-muted-foreground">{r.userId}</p>
+            <p className="truncate text-[11px] text-muted-foreground">{r.role} · {r.department}</p>
           </div>
         </div>
       ),
@@ -325,10 +344,7 @@ export function OffboardingModule() {
       cell: (r) => (
         <div className="flex items-center gap-2">
           <Avatar name={r.initiatedByName || "?"} size="xs" />
-          <div className="min-w-0">
-            <p className="truncate text-[13px] text-foreground">{r.initiatedByName || "—"}</p>
-            <p className="truncate font-mono text-[11px] text-muted-foreground">{r.initiatedById || "—"}</p>
-          </div>
+          <p className="truncate text-[13px] text-foreground">{r.initiatedByName}</p>
         </div>
       ),
     },
@@ -355,27 +371,26 @@ export function OffboardingModule() {
     <ModuleScaffold>
       <PageHeader
         title="Offboarding"
-        description={`${isLoading ? "Loading" : inProgress.length + scheduled.length} in progress · ${completed.length} completed this quarter`}
+        description={`${isLoading ? "Loading..." : `${inProgress.length + scheduled.length} active exits · ${completed.length} completed`}`}
         icon={<LogOut className="h-5 w-5" />}
         breadcrumbs={[{ label: "People" }, { label: "Offboarding" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success("Templates — opened")}>
-              <FileText className="h-4 w-4" /> Templates
-            </Button>
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-offboarding")}>
-              <LogOut className="h-4 w-4" /> Start exit
-            </Button>
+            {canCreate && (
+              <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-offboarding")}>
+                <LogOut className="h-4 w-4" /> Start exit
+              </Button>
+            )}
           </React.Fragment>
         }
       />
 
-      {/* KPI row — computed from live data */}
+      {/* KPI row */}
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="In Progress" value={isLoading ? "—" : inProgress.length} change={0} changeLabel={`${scheduled.length} wrap-ups this week`} icon={LogOut} tone="primary" trend={[2, 3, 3, inProgress.length]} />
-        <StatCard label="Scheduled" value={isLoading ? "—" : scheduled.length} change={100} changeLabel="next 60 days" icon={CalendarClock} tone="info" trend={[1, 1, 2, scheduled.length]} />
-        <StatCard label="Completed (90d)" value={isLoading ? "—" : completed.length} change={22} changeLabel="vs prior 90d" icon={CheckCircle2} tone="success" trend={[7, 8, 10, completed.length]} />
-        <StatCard label="Avg Exit Time" value="14d" change={-7} changeLabel="notice to last day" icon={Timer} tone="warning" trend={[18, 16, 15, 14]} />
+        <StatCard label="In Progress" value={isLoading ? "—" : inProgress.length} change={0} changeLabel="Active exits within 14 days" icon={LogOut} tone="primary" />
+        <StatCard label="Scheduled" value={isLoading ? "—" : scheduled.length} change={0} changeLabel="Exits > 14 days out" icon={CalendarClock} tone="info" />
+        <StatCard label="Completed" value={isLoading ? "—" : completed.length} change={0} changeLabel="Fully offboarded" icon={CheckCircle2} tone="success" />
+        <StatCard label="Cancelled" value={isLoading ? "—" : cancelled.length} change={0} changeLabel="Cancelled processes" icon={XCircle} tone="warning" />
       </div>
 
       {/* Main: tabs + right rail */}
@@ -386,6 +401,7 @@ export function OffboardingModule() {
               <TabsTrigger value="in-progress">In Progress <Badge variant="default" size="sm" className="ml-1">{inProgress.length}</Badge></TabsTrigger>
               <TabsTrigger value="scheduled">Scheduled <Badge variant="info" size="sm" className="ml-1">{scheduled.length}</Badge></TabsTrigger>
               <TabsTrigger value="completed">Completed <Badge variant="success" size="sm" className="ml-1">{completed.length}</Badge></TabsTrigger>
+              <TabsTrigger value="cancelled">Cancelled <Badge variant="destructive" size="sm" className="ml-1">{cancelled.length}</Badge></TabsTrigger>
               <TabsTrigger value="interviews">Exit Interviews <Badge variant="secondary" size="sm" className="ml-1">{exitInterviews?.length ?? 0}</Badge></TabsTrigger>
             </TabsList>
 
@@ -394,31 +410,37 @@ export function OffboardingModule() {
                 <div className="flex items-center justify-center py-16">
                   <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
                 </div>
+              ) : error ? (
+                <EmptyState
+                  icon={AlertTriangle}
+                  title="Failed to load offboarding processes"
+                  description={(error as any)?.message || "An unexpected error occurred while loading offboarding records."}
+                />
               ) : inProgress.length === 0 ? (
                 <EmptyState
                   icon={LogOut}
                   title="No exits in progress"
                   description="Start an offboarding process to track an employee's exit."
-                  primaryLabel="Start exit"
-                  primaryAction={() => openActionById("create-offboarding")}
+                  primaryLabel={canCreate ? "Start exit" : undefined}
+                  primaryAction={canCreate ? () => openActionById("create-offboarding") : undefined}
                 />
               ) : (
                 <DataTable
                   columns={inProgressColumns}
                   data={inProgress}
                   getRowId={(r) => r.id}
-                  searchKeys={["name", "userId", "role", "manager", "department", "initiatedByName", "initiatedById", "reason", "status"]}
+                  searchKeys={["name", "userId", "role", "department", "initiatedByName", "reason", "status"]}
                   searchPlaceholder="Search exiting employees…"
                   pageSize={10}
                   defaultSort={{ key: "lastWorkingDate", dir: "asc" }}
-                  exportable={false}
+                  exportable={canExport}
                   caption="Exits in progress"
                 />
               )}
             </TabsContent>
 
             <TabsContent value="scheduled">
-              <ScheduledList employees={scheduled} />
+              <ScheduledList employees={scheduled} onSelect={(id) => setSelectedId(id)} />
             </TabsContent>
 
             <TabsContent value="completed">
@@ -437,11 +459,38 @@ export function OffboardingModule() {
                   columns={completedColumns}
                   data={completed}
                   getRowId={(r) => r.id}
-                  searchKeys={["name", "userId", "role", "manager", "department", "initiatedByName", "initiatedById", "reason", "status"]}
+                  searchKeys={["name", "userId", "role", "department", "initiatedByName", "reason", "status"]}
                   searchPlaceholder="Search completed exits…"
                   pageSize={8}
                   defaultSort={{ key: "lastWorkingDate", dir: "desc" }}
+                  exportable={canExport}
                   caption="Completed exits"
+                />
+              )}
+            </TabsContent>
+
+            <TabsContent value="cancelled">
+              {isLoading ? (
+                <div className="flex items-center justify-center py-16">
+                  <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+                </div>
+              ) : cancelled.length === 0 ? (
+                <EmptyState
+                  icon={XCircle}
+                  title="No cancelled exits"
+                  description="Cancelled offboarding processes will appear here."
+                />
+              ) : (
+                <DataTable
+                  columns={completedColumns}
+                  data={cancelled}
+                  getRowId={(r) => r.id}
+                  searchKeys={["name", "userId", "role", "department", "initiatedByName", "reason", "status"]}
+                  searchPlaceholder="Search cancelled exits…"
+                  pageSize={8}
+                  defaultSort={{ key: "lastWorkingDate", dir: "desc" }}
+                  exportable={canExport}
+                  caption="Cancelled exits"
                 />
               )}
             </TabsContent>
@@ -459,18 +508,15 @@ export function OffboardingModule() {
             <CardHeader className="flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-[15px]">Exit Checklist</CardTitle>
-                <CardDescription className="text-xs">Selected employee</CardDescription>
+                <CardDescription className="text-xs">Selected employee exit tasks</CardDescription>
               </div>
-              <Button variant="ghost" size="icon-sm" onClick={() => toast.success("Exit document — opened")}>
-                <FileText className="h-4 w-4" />
-              </Button>
             </CardHeader>
             <CardContent className="pt-0">
               {!selected ? (
                 <EmptyState
                   icon={CheckCircle2}
-                  title="No employee selected"
-                  description="Select an in-progress exit to view its checklist."
+                  title="No exit selected"
+                  description="Select an exit process to view its checklist tasks."
                 />
               ) : (
                 <React.Fragment>
@@ -489,50 +535,63 @@ export function OffboardingModule() {
                   {/* Overall progress */}
                   {(() => {
                     const done = selected.checklist.filter((c) => c.done).length;
-                    const pct = selected.checklist.length === 0 ? 0 : Math.round((done / selected.checklist.length) * 100);
+                    const total = selected.checklist.length;
+                    const pct = total === 0 ? 0 : Math.round((done / total) * 100);
                     return (
                       <div className="mt-4">
                         <div className="mb-1.5 flex items-center justify-between text-[12px]">
                           <span className="text-muted-foreground">Overall progress</span>
-                          <span className="font-medium tabular-nums text-foreground">{pct}%</span>
+                          <span className="font-medium tabular-nums text-foreground">{pct}% ({done}/{total})</span>
                         </div>
                         <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                          <div className="h-full rounded-full bg-gradient-to-r from-primary to-indigo-500" style={{ width: `${pct}%` }} />
+                          <div className="h-full rounded-full bg-gradient-to-r from-primary to-indigo-500 transition-all duration-300" style={{ width: `${pct}%` }} />
                         </div>
                       </div>
                     );
                   })()}
 
-                  <div className="mt-4 space-y-2">
+                  <div className="mt-4 space-y-2 max-h-[360px] overflow-y-auto pr-1">
                     {selected.checklist.map((c) => (
-                      <div
-                        key={c.label}
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => handleToggleTask(c.id)}
+                        disabled={toggleTaskMutation.isPending}
                         className={cn(
-                          "flex items-center gap-3 rounded-lg border p-2.5",
+                          "flex w-full items-center gap-3 rounded-lg border p-2.5 text-left transition-colors hover:bg-muted/40",
                           c.done ? "border-success/20 bg-success/5" : "border-border",
                         )}
                       >
                         <span
                           className={cn(
-                            "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border",
+                            "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors",
                             c.done ? "border-success bg-success text-white" : "border-border bg-card",
                           )}
                         >
                           {c.done && <CheckCircle2 className="h-3.5 w-3.5" />}
                         </span>
-                        <span className={cn("flex-1 text-[13px]", c.done ? "text-muted-foreground" : "text-foreground font-medium")}>
-                          {c.label}
-                        </span>
+                        <div className="flex-1 min-w-0">
+                          <p className={cn("text-[13px] truncate", c.done ? "text-muted-foreground line-through" : "text-foreground font-medium")}>
+                            {c.label}
+                          </p>
+                          <span className="text-[10px] text-muted-foreground uppercase tracking-wider">{c.category}</span>
+                        </div>
                         {c.done ? (
                           <Badge variant="success" size="sm">Done</Badge>
                         ) : (
                           <Badge variant="warning" size="sm" dot>Pending</Badge>
                         )}
-                      </div>
+                      </button>
                     ))}
                   </div>
 
-                  <Button variant="gradient" size="sm" className="mt-4 w-full gap-1.5" onClick={() => toast.success("Checklist advanced")}>
+                  <Button
+                    variant="gradient"
+                    size="sm"
+                    className="mt-4 w-full gap-1.5"
+                    onClick={handleAdvanceChecklist}
+                    disabled={toggleTaskMutation.isPending}
+                  >
                     Advance checklist <LogOut className="h-3.5 w-3.5" />
                   </Button>
                 </React.Fragment>
@@ -550,13 +609,19 @@ export function OffboardingModule() {
 
 /* ---------------- Scheduled list ---------------- */
 
-function ScheduledList({ employees }: { employees: { id: string; name: string; role: string; department: string; exitDate: string; reason: OffboardingReason; manager: string }[] }) {
+function ScheduledList({
+  employees,
+  onSelect,
+}: {
+  employees: { id: string; name: string; role: string; department: string; exitDate: string; reason: OffboardingReason; checklist: any[] }[];
+  onSelect?: (id: string) => void;
+}) {
   if (employees.length === 0) {
     return (
       <EmptyState
         icon={CalendarClock}
         title="No scheduled exits"
-        description="Future-dated exits will appear here once they're scheduled."
+        description="Future-dated exits (>14 days out) will appear here."
       />
     );
   }
@@ -564,6 +629,8 @@ function ScheduledList({ employees }: { employees: { id: string; name: string; r
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       {employees.map((e) => {
         const days = daysUntil(e.exitDate);
+        const doneCount = e.checklist.filter((c) => c.done).length;
+        const totalCount = e.checklist.length;
         return (
           <Card key={e.id} className="p-5">
             <div className="flex items-start justify-between gap-3">
@@ -586,16 +653,17 @@ function ScheduledList({ employees }: { employees: { id: string; name: string; r
                 <p className="text-[13px] font-medium text-primary">{days}d</p>
               </div>
               <div>
-                <p className="text-[11px] text-muted-foreground">Manager</p>
-                <p className="text-[13px] font-medium text-foreground">{e.manager}</p>
-              </div>
-              <div>
                 <p className="text-[11px] text-muted-foreground">Checklist</p>
-                <p className="text-[13px] font-medium text-foreground">0/4 started</p>
+                <p className="text-[13px] font-medium text-foreground">{doneCount}/{totalCount} completed</p>
               </div>
             </div>
-            <Button variant="outline" size="sm" className="mt-4 w-full gap-1.5" onClick={() => toast.success("Exit process started")}>
-              <FileText className="h-3.5 w-3.5" /> Start exit process
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-4 w-full gap-1.5"
+              onClick={() => onSelect?.(e.id)}
+            >
+              <FileText className="h-3.5 w-3.5" /> View Exit Tasks
             </Button>
           </Card>
         );
@@ -670,6 +738,16 @@ function ExitInterviewsList() {
     neutral: { tone: "warning", label: "Neutral" },
     negative: { tone: "destructive", label: "Negative" },
   };
+
+  if (interviewsList.length === 0) {
+    return (
+      <EmptyState
+        icon={MessageSquare}
+        title="No exit interviews"
+        description="Completed exit interviews will appear here."
+      />
+    );
+  }
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

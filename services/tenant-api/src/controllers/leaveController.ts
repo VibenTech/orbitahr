@@ -7,11 +7,12 @@ import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
 
-async function viewerFor(req: Request, action: string): Promise<LeaveViewer> {
+/** `granted` distinguishes "holds this action at some scope" from the read fallback to 'own'. */
+async function viewerFor(req: Request, action: string): Promise<LeaveViewer & { granted: boolean }> {
   const user = req.user!;
-  if (user.isSuperAdmin) return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: 'all' };
+  if (user.isSuperAdmin) return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: 'all', granted: true };
   const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'leave', action, getDb(req));
-  return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: scope ?? 'own' };
+  return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: scope ?? 'own', granted: !!scope };
 }
 
 function firstString(v: unknown): string | undefined {
@@ -44,17 +45,30 @@ export class LeaveController {
   async list(req: Request, res: Response): Promise<void> {
     try {
       const viewer = await viewerFor(req, 'view');
-      const rows = await leaveService.list(
+      const limit = firstString(req.query.limit);
+      const offset = firstString(req.query.offset);
+      const result = await leaveService.list(
         {
           employeeId: firstString(req.query.employeeId) ?? firstString(req.query.userId),
           status: firstString(req.query.status),
           leaveTypeId: firstString(req.query.leaveTypeId),
+          limit: limit ? Number(limit) : undefined,
+          offset: offset ? Number(offset) : undefined,
         },
         viewer,
         req.user!.workspaceId!,
         getDb(req),
       );
-      res.json({ success: true, data: rows });
+      res.json({
+        success: true,
+        data: result.items,
+        pagination: {
+          total: result.total,
+          limit: result.limit,
+          offset: result.offset,
+          returned: result.items.length,
+        },
+      });
     } catch (error) {
       logApiError(req, 'leave.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load leave requests')));
@@ -95,6 +109,7 @@ export class LeaveController {
           endDate: body.endDate,
           halfDay: body.halfDay ?? body.isHalfDay,
           reason: body.reason ?? body.notes,
+          documentUrl: body.documentUrl ?? body.attachmentUrl,
         },
         req.user!.employeeId ?? '',
         req.user!.workspaceId!,
@@ -174,6 +189,19 @@ export class LeaveController {
   async remove(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id as string;
+      const existing = await getDb(req).leaveRequest.findFirst({
+        where: { id, workspaceId: req.user!.workspaceId! },
+        select: { employeeId: true },
+      });
+      if (!existing) {
+        res.status(404).json(errorResponse('Leave request not found'));
+        return;
+      }
+      const guard = await assertWriteScope(req, 'delete', existing.employeeId);
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
       await leaveService.softDelete(id, req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Leave request deleted', data: { id } });
     } catch (error) {
@@ -195,8 +223,26 @@ export class LeaveController {
         res.status(400).json(errorResponse('action must be delete, archive or restore'));
         return;
       }
-      const count = await leaveService.bulkAction(ids, action, req.user!.workspaceId!, getDb(req));
-      res.json({ success: true, message: `Bulk ${action} complete`, data: { count } });
+      // Archiving/restoring is an edit-grade action; only a hard delete needs leave:delete.
+      const viewer = await viewerFor(req, action === 'delete' ? 'delete' : 'edit');
+      if (!viewer.granted) {
+        res.status(403).json(errorResponse('Insufficient permissions'));
+        return;
+      }
+      // Narrow the batch to the rows this actor's scope actually covers, so a
+      // team/department-scoped role can't reach workspace-wide via /bulk.
+      const permitted = await leaveService.idsInScope(ids, viewer, req.user!.workspaceId!, getDb(req));
+      if (permitted.length === 0) {
+        res.status(403).json(errorResponse('Access denied: no selected records are in your scope'));
+        return;
+      }
+      const count = await leaveService.bulkAction(permitted, action, req.user!.workspaceId!, getDb(req));
+      const skipped = ids.length - permitted.length;
+      res.json({
+        success: true,
+        message: skipped > 0 ? `Bulk ${action} complete — ${skipped} out of scope and skipped` : `Bulk ${action} complete`,
+        data: { count, skipped },
+      });
     } catch (error) {
       logApiError(req, 'leave.bulk', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Bulk action failed')));

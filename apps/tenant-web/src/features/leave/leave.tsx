@@ -117,8 +117,10 @@ export function LeaveModule() {
   const employeeId = user?.employeeId ?? undefined;
 
   const [tab, setTab] = React.useState("requests");
-  const canEditLeaveTypes = useCan("leave", "edit");
-  const canDeleteLeaveTypes = useCan("leave", "delete");
+  // Leave types, policies and holidays are workspace master data — the API gates
+  // all three on `settings:edit`, not on `leave:*`. Gate the buttons on what the
+  // backend actually enforces so nothing visible here can 403.
+  const canManageMasterData = useCan("settings", "edit");
 
   // ─── TanStack Query data ────────────────────────────────────
   const { items: leaveRequests, isLoading } = useLeave();
@@ -318,9 +320,11 @@ export function LeaveModule() {
                 <CardTitle>Leave Types</CardTitle>
                 <CardDescription>Categories employees can request against</CardDescription>
               </div>
-              <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-leave-type")}>
-                <Plus className="h-4 w-4" /> New leave type
-              </Button>
+              {canManageMasterData && (
+                <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-leave-type")}>
+                  <Plus className="h-4 w-4" /> New leave type
+                </Button>
+              )}
             </CardHeader>
             <CardContent className="pt-0">
               {leaveTypes.length === 0 ? (
@@ -328,8 +332,8 @@ export function LeaveModule() {
                   icon={Tag}
                   title="No leave types configured"
                   description="Create your first leave type (e.g. Annual, Sick) to start building policies."
-                  primaryLabel="New leave type"
-                  primaryAction={() => openActionById("create-leave-type")}
+                  primaryLabel={canManageMasterData ? "New leave type" : undefined}
+                  primaryAction={canManageMasterData ? () => openActionById("create-leave-type") : undefined}
                 />
               ) : (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -359,7 +363,7 @@ export function LeaveModule() {
                             </div>
                           </div>
                           <div className="flex shrink-0 items-center gap-0.5">
-                            {canEditLeaveTypes && (
+                            {canManageMasterData && (
                               <button
                                 className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                                 title="Edit leave type"
@@ -368,7 +372,7 @@ export function LeaveModule() {
                                 <Pencil className="h-3.5 w-3.5" />
                               </button>
                             )}
-                            {canDeleteLeaveTypes && (
+                            {canManageMasterData && (
                               <button
                                 className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                                 title="Delete leave type"
@@ -403,15 +407,19 @@ export function LeaveModule() {
                           </div>
                         ) : (
                           <div className="mt-4 border-t border-border pt-3">
-                            <p className="text-[13px] text-muted-foreground">No policy configured for this leave type yet.</p>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="mt-2 gap-1.5"
-                              onClick={() => openActionById("create-leave-policy", { initialValues: { leaveTypeId: t.id } })}
-                            >
-                              <Plus className="h-3.5 w-3.5" /> Add policy
-                            </Button>
+                            <p className="text-[13px] text-muted-foreground">
+                              No policy configured for this leave type yet — requests against it are approved manually and draw no standing balance.
+                            </p>
+                            {canManageMasterData && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="mt-2 gap-1.5"
+                                onClick={() => openActionById("create-leave-policy", { initialValues: { leaveTypeId: t.id } })}
+                              >
+                                <Plus className="h-3.5 w-3.5" /> Add policy
+                              </Button>
+                            )}
                           </div>
                         )}
                       </Card>
@@ -426,14 +434,16 @@ export function LeaveModule() {
             <CardHeader className="flex-row items-center justify-between">
               <div>
                 <CardTitle>Leave Policies</CardTitle>
-                <CardDescription>Accrual, carryover & eligibility rules — most specific scope wins</CardDescription>
+                <CardDescription>Accrual, carryover & eligibility rules — enforced when a request is submitted</CardDescription>
               </div>
-              <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-leave-policy")}>
-                <Plus className="h-4 w-4" /> New leave policy
-              </Button>
+              {canManageMasterData && (
+                <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-leave-policy")}>
+                  <Plus className="h-4 w-4" /> New leave policy
+                </Button>
+              )}
             </CardHeader>
             <CardContent>
-              <PoliciesTable policies={leavePolicies as LeavePolicy[]} isLoading={policiesLoading} />
+              <PoliciesTable policies={leavePolicies as LeavePolicy[]} isLoading={policiesLoading} canManage={canManageMasterData} />
             </CardContent>
           </Card>
         </TabsContent>
@@ -444,11 +454,13 @@ export function LeaveModule() {
             <CardHeader className="flex-row items-center justify-between">
               <div>
                 <CardTitle>Public & Company Holidays</CardTitle>
-                <CardDescription>This workspace's holiday calendar</CardDescription>
+                <CardDescription>Holidays inside a leave range aren't charged against the employee's balance</CardDescription>
               </div>
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-holiday")}>
-                <Plus className="h-4 w-4" /> Add holiday
-              </Button>
+              {canManageMasterData && (
+                <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-holiday")}>
+                  <Plus className="h-4 w-4" /> Add holiday
+                </Button>
+              )}
             </CardHeader>
             <CardContent className="pt-0">
               {holidaysLoading ? (
@@ -510,6 +522,9 @@ function Row({ label, value }: { label: string; value: string }) {
 
 function RequestsTable({ items, isLoading }: { items: LeaveRequest[]; isLoading: boolean }) {
   const user = useAuthStore((s) => s.user);
+  // The default HR Manager role holds no `delete` on any module — showing an
+  // ungated bulk Delete guarantees a 403 on the first thing they try.
+  const canDelete = useCan("leave", "delete");
   const columns: Column<LeaveRequest>[] = [
     {
       key: "employeeName",
@@ -692,13 +707,17 @@ function RequestsTable({ items, isLoading }: { items: LeaveRequest[]; isLoading:
             }),
         },
         { label: "Export", icon: Download, onClick: () => quickExport("leave-requests"), variant: "outline" },
-        {
-          label: "Delete",
-          variant: "destructive",
-          onClick: async (sel) => {
-            await performBulkDelete("leave", sel.map((r) => r.id));
-          },
-        },
+        ...(canDelete
+          ? [
+              {
+                label: "Delete",
+                variant: "destructive" as const,
+                onClick: async (sel: LeaveRequest[]) => {
+                  await performBulkDelete("leave", sel.map((r) => r.id));
+                },
+              },
+            ]
+          : []),
       ]}
     />
   );
@@ -793,7 +812,7 @@ function BalancesTable({ balances }: { balances: EmployeeLeaveBalance[] }) {
   );
 }
 
-function PoliciesTable({ policies, isLoading }: { policies: LeavePolicy[]; isLoading: boolean }) {
+function PoliciesTable({ policies, isLoading, canManage }: { policies: LeavePolicy[]; isLoading: boolean; canManage: boolean }) {
   const columns: Column<LeavePolicy>[] = [
     {
       key: "leaveTypeName",
@@ -883,7 +902,7 @@ function PoliciesTable({ policies, isLoading }: { policies: LeavePolicy[]; isLoa
       hideable: false,
       cell: (p) => (
         <div onClick={(e) => e.stopPropagation()}>
-          <EntityRowActions entity="leavePolicies" module="leave" id={p.id} name={p.name} editActionId="create-leave-policy" />
+          <EntityRowActions entity="leavePolicies" module="settings" id={p.id} name={p.name} editActionId="create-leave-policy" />
         </div>
       ),
     },
@@ -903,8 +922,8 @@ function PoliciesTable({ policies, isLoading }: { policies: LeavePolicy[]; isLoa
         icon={BookOpen}
         title="No leave policies configured"
         description="Create a policy to define accrual, carryover and eligibility rules for a leave type."
-        primaryLabel="New leave policy"
-        primaryAction={() => openActionById("create-leave-policy")}
+        primaryLabel={canManage ? "New leave policy" : undefined}
+        primaryAction={canManage ? () => openActionById("create-leave-policy") : undefined}
       />
     );
   }
@@ -918,16 +937,20 @@ function PoliciesTable({ policies, isLoading }: { policies: LeavePolicy[]; isLoa
       searchPlaceholder="Search policies..."
       defaultSort={{ key: "leaveTypeName", dir: "asc" }}
       pageSize={10}
-      bulkActions={[
-        {
-          label: "Delete",
-          variant: "destructive",
-          onClick: async (sel) => {
-            await performBulkDelete("leavePolicies", sel.map((p) => p.id));
-            toast.success(`${sel.length} polic${sel.length > 1 ? "ies" : "y"} deleted`);
-          },
-        },
-      ]}
+      bulkActions={
+        canManage
+          ? [
+              {
+                label: "Delete",
+                variant: "destructive" as const,
+                onClick: async (sel: LeavePolicy[]) => {
+                  await performBulkDelete("leavePolicies", sel.map((p) => p.id));
+                  toast.success(`${sel.length} polic${sel.length > 1 ? "ies" : "y"} deleted`);
+                },
+              },
+            ]
+          : []
+      }
     />
   );
 }

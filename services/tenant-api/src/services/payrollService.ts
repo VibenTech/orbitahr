@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient, PayrollRunStatus, PayComponentType } from '@prisma/tenant-client';
-import { taxSchemeService } from './taxSchemeService';
+import { taxSchemeService, type TaxBracketRow } from './taxSchemeService';
+import { evaluateFormula, FormulaError } from '../utils/formula';
 
 /* ────────────────────────────────────────────────────────────────────
    Payroll run service — component-based (enterprise schema).
@@ -145,6 +147,108 @@ interface ResolvedLine {
   amount: number;
 }
 
+const STRUCTURE_COMPONENT_INCLUDE = { component: true } satisfies Prisma.SalaryStructureComponentInclude;
+type StructureComponentWithHead = Prisma.SalaryStructureComponentGetPayload<{ include: typeof STRUCTURE_COMPONENT_INCLUDE }>;
+
+/** The employee's live compensation row, as selected by generate(). */
+interface CompensationSnapshot {
+  id: string;
+  baseSalary: number;
+  payFrequency: string;
+  structureId: string | null;
+  overrides: Array<{ componentId: string; amount: number | null; percentOfBase: unknown }>;
+}
+
+/** Every structure/tax row a generate() pass can touch, fetched once up front so
+ *  resolving an employee's lines costs no further round-trips. */
+interface PayrollRefData {
+  /** structureId → its component rows, each with the master pay head. */
+  componentsByStructure: Map<string, StructureComponentWithHead[]>;
+  /** taxSchemeId → bracket ladder in cents (the unit the engine's math uses). */
+  bracketsByScheme: Map<string, TaxBracketRow[]>;
+}
+
+/* ── Payslip ─────────────────────────────────────────────────────────
+   One employee's slip for one run, grouped into the sections a payslip
+   document actually prints. Amounts are major currency units. */
+
+export interface PayslipLine {
+  code: string;
+  name: string;
+  amount: number;
+}
+
+export interface PayslipData {
+  itemId: string;
+  employeeId: string;
+  employeeName: string;
+  employeeEmail: string;
+  jobTitle: string | null;
+  department: string | null;
+  period: string;
+  runDate: string;
+  runStatus: string;
+  currencyCode: string | null;
+  currencySymbol: string | null;
+  bankAccount: string | null;
+  earnings: PayslipLine[];
+  deductions: PayslipLine[];
+  employerContributions: PayslipLine[];
+  grossPay: number;
+  deductionsTotal: number;
+  netPay: number;
+}
+
+const PAYSLIP_INCLUDE = {
+  payrollRun: { select: { id: true, period: true, runDate: true, status: true, workspaceId: true, deletedAt: true } },
+  employee: {
+    select: {
+      id: true, firstName: true, lastName: true, email: true, jobTitle: true,
+      department: { select: { name: true } },
+      currency: { select: { code: true, symbol: true } },
+    },
+  },
+  components: {
+    include: { component: { select: { code: true, name: true, type: true, sortOrder: true } } },
+  },
+} satisfies Prisma.PayrollItemInclude;
+
+type ItemWithPayslip = Prisma.PayrollItemGetPayload<{ include: typeof PAYSLIP_INCLUDE }>;
+
+function toPayslip(item: ItemWithPayslip): PayslipData {
+  const lines = [...item.components].sort(
+    (a, b) => a.component.sortOrder - b.component.sortOrder || a.component.name.localeCompare(b.component.name),
+  );
+  const section = (...types: string[]): PayslipLine[] =>
+    lines
+      .filter((c) => types.includes(c.component.type))
+      .map((c) => ({ code: c.component.code, name: c.component.name, amount: c.amount / 100 }));
+
+  return {
+    itemId: item.id,
+    employeeId: item.employeeId,
+    employeeName: `${item.employee.firstName} ${item.employee.lastName}`.trim(),
+    employeeEmail: item.employee.email,
+    jobTitle: item.employee.jobTitle,
+    department: item.employee.department?.name ?? null,
+    period: item.payrollRun.period,
+    runDate: item.payrollRun.runDate.toISOString(),
+    runStatus: item.payrollRun.status.toLowerCase(),
+    currencyCode: item.employee.currency?.code ?? null,
+    currencySymbol: item.employee.currency?.symbol ?? null,
+    bankAccount: item.bankAccount,
+    // TAX reduces the employee's pay; EMPLOYER_CONTRIBUTION is a company cost
+    // and must never reduce net pay, so it prints in its own section — the same
+    // split generate() uses when totalling.
+    earnings: section('EARNING'),
+    deductions: section('DEDUCTION', 'TAX'),
+    employerContributions: section('EMPLOYER_CONTRIBUTION'),
+    grossPay: item.grossPay / 100,
+    deductionsTotal: item.deductionsTotal / 100,
+    netPay: item.netPay / 100,
+  };
+}
+
 export class PayrollService {
   async list(workspaceId: string, db: PrismaClient): Promise<PayrollRunRow[]> {
     const rows = await db.payrollRun.findMany({
@@ -183,28 +287,68 @@ export class PayrollService {
     await db.payrollRun.update({ where: { id }, data: { deletedAt: new Date() } });
   }
 
-  /** Resolve one employee's compensation into typed component lines. */
-  private async resolveEmployeeLines(
-    compensation: {
-      id: string;
-      baseSalary: number;
-      payFrequency: string;
-      structureId: string | null;
-      overrides: Array<{ componentId: string; amount: number | null; percentOfBase: unknown }>;
-    },
-    db: PrismaClient,
-  ): Promise<ResolvedLine[]> {
+  /** Fetch every structure component and tax ladder the run can touch, in two
+   *  queries — regardless of headcount. */
+  private async loadRefData(structureIds: string[], db: PrismaClient): Promise<PayrollRefData> {
+    const componentsByStructure = new Map<string, StructureComponentWithHead[]>();
+    const bracketsByScheme = new Map<string, TaxBracketRow[]>();
+    if (structureIds.length === 0) return { componentsByStructure, bracketsByScheme };
+
+    // sortOrder matters: components resolve in this order, and a FORMULA line
+    // may reference the codes of lines resolved before it.
+    const structureComponents = await db.salaryStructureComponent.findMany({
+      where: { structureId: { in: structureIds } },
+      include: STRUCTURE_COMPONENT_INCLUDE,
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    });
+    for (const sc of structureComponents) {
+      const existing = componentsByStructure.get(sc.structureId);
+      if (existing) existing.push(sc);
+      else componentsByStructure.set(sc.structureId, [sc]);
+    }
+
+    const schemeIds = [...new Set(
+      structureComponents
+        .map((sc) => sc.component.taxSchemeId)
+        .filter((id): id is string => Boolean(id)),
+    )];
+    if (schemeIds.length > 0) {
+      const schemes = await db.taxScheme.findMany({ where: { id: { in: schemeIds } }, include: { brackets: true } });
+      for (const scheme of schemes) {
+        bracketsByScheme.set(scheme.id, scheme.brackets.map((b) => ({
+          id: b.id,
+          lowerBound: b.lowerBound,
+          upperBound: b.upperBound,
+          ratePercent: Number(b.ratePercent),
+          exemption: b.exemption,
+        })));
+      }
+    }
+    return { componentsByStructure, bracketsByScheme };
+  }
+
+  /** Resolve one employee's compensation into typed component lines. Pure —
+   *  everything it reads comes from the pre-fetched `ref`. */
+  private resolveEmployeeLines(compensation: CompensationSnapshot, ref: PayrollRefData): ResolvedLine[] {
     if (!compensation.structureId) {
       // No structure assigned — fall back to a single unbroken base-salary line.
       // (No PayrollComponent to attach a breakdown row to.)
       return [];
     }
-    const structureComponents = await db.salaryStructureComponent.findMany({
-      where: { structureId: compensation.structureId },
-      include: { component: true },
-    });
+    const structureComponents = ref.componentsByStructure.get(compensation.structureId) ?? [];
     const overrideByComponent = new Map(compensation.overrides.map((o) => [o.componentId, o]));
     const periodsPerYear = PAY_PERIODS_PER_YEAR[compensation.payFrequency] ?? 12;
+
+    // Variables a FORMULA line can reference. Major currency units — see
+    // utils/formula.ts. Grows as each line resolves, so a formula sees every
+    // component ordered before it, and nothing after (no forward references,
+    // hence no cycles).
+    const scope: Record<string, number> = {
+      base: compensation.baseSalary / 100,
+      periods: periodsPerYear,
+      gross: 0,
+    };
+    let grossSoFar = 0;
 
     const lines: ResolvedLine[] = [];
     for (const sc of structureComponents) {
@@ -225,24 +369,37 @@ export class PayrollService {
       } else if (calcType === 'PERCENT_OF_BASE') {
         resolvedAmount = Math.round(compensation.baseSalary * ((percent ?? 0) / 100));
       } else if (calcType === 'PROGRESSIVE') {
-        if (sc.component.taxSchemeId) {
-          const scheme = await db.taxScheme.findFirst({
-            where: { id: sc.component.taxSchemeId },
-            include: { brackets: true },
-          });
-          if (scheme) {
-            const annualIncome = compensation.baseSalary * periodsPerYear;
-            const annualTax = taxSchemeService.calculateTax(
-              scheme.brackets.map((b) => ({ id: b.id, lowerBound: b.lowerBound, upperBound: b.upperBound, ratePercent: Number(b.ratePercent), exemption: b.exemption })),
-              annualIncome,
-            );
-            resolvedAmount = Math.round(annualTax / periodsPerYear);
-          }
+        const brackets = sc.component.taxSchemeId ? ref.bracketsByScheme.get(sc.component.taxSchemeId) : undefined;
+        if (brackets) {
+          const annualIncome = compensation.baseSalary * periodsPerYear;
+          const annualTax = taxSchemeService.calculateTax(brackets, annualIncome);
+          resolvedAmount = Math.round(annualTax / periodsPerYear);
         }
       } else {
-        // FORMULA — no expression engine in this pass; fall back to the
-        // component's configured default so payroll can still be generated.
-        resolvedAmount = amount ?? 0;
+        // FORMULA — evaluated against the lines already resolved above (hence
+        // the sortOrder). The evaluator works in major units, which is what an
+        // admin writing `base * 0.1 + 500` means; convert the result back to
+        // cents. A broken formula fails the run loudly rather than silently
+        // paying the wrong number.
+        const expression = sc.formula ?? sc.component.formula;
+        if (!expression?.trim()) {
+          throw new Error(`Component "${sc.component.code}" is FORMULA but has no formula configured`);
+        }
+        try {
+          const major = evaluateFormula(expression, scope);
+          resolvedAmount = Math.round(major * 100);
+        } catch (error) {
+          const reason = error instanceof FormulaError ? error.message : 'Invalid formula';
+          throw new Error(`Component "${sc.component.code}": ${reason}`);
+        }
+      }
+
+      // Expose this line to any formula that follows it, by its component code
+      // (`basic`, `hra`, …) and as a running `gross` of earnings so far.
+      scope[sc.component.code] = resolvedAmount / 100;
+      if (sc.component.type === 'EARNING') {
+        grossSoFar += resolvedAmount;
+        scope.gross = grossSoFar / 100;
       }
 
       lines.push({ componentId: sc.componentId, type: sc.component.type, amount: resolvedAmount });
@@ -273,46 +430,78 @@ export class PayrollService {
       },
     });
 
+    const structureIds = [...new Set(
+      employees
+        .map((e) => e.compensations[0]?.structureId)
+        .filter((id): id is string => Boolean(id)),
+    )];
+    const ref = await this.loadRefData(structureIds, db);
+
+    const itemRows: Prisma.PayrollItemCreateManyInput[] = [];
+    const componentRows: Prisma.PayrollItemComponentCreateManyInput[] = [];
     let grossTotal = 0;
     let deductionsTotal = 0;
     let netTotal = 0;
-    let employeeCount = 0;
-
-    await db.payrollItem.deleteMany({ where: { payrollRunId: runId } });
 
     for (const employee of employees) {
       const compensation = employee.compensations[0];
       if (!compensation) continue; // no compensation on file — cannot generate a payslip
 
-      const lines = await this.resolveEmployeeLines(compensation, db);
-      const gross = lines.filter((l) => l.type === 'EARNING').reduce((s, l) => s + l.amount, 0) || compensation.baseSalary;
-      const deductions = lines.filter((l) => l.type === 'DEDUCTION' || l.type === 'TAX').reduce((s, l) => s + l.amount, 0);
+      const lines = this.resolveEmployeeLines(compensation, ref);
+
+      // Every amount is already an integer number of cents, so these sums are
+      // exact — the payslip's line items always reconcile to its totals.
+      //
+      // The base-salary fallback applies only when the employee has NO earning
+      // lines at all (no structure assigned, so there is no pay head to hang a
+      // breakdown on). It deliberately does not use `|| baseSalary`: a structure
+      // whose earnings legitimately resolve to 0 must pay 0, not silently fall
+      // back to the base salary.
+      const earnings = lines.filter((l) => l.type === 'EARNING');
+      const gross = earnings.length > 0
+        ? earnings.reduce((s, l) => s + l.amount, 0)
+        : compensation.baseSalary;
+      // EMPLOYER_CONTRIBUTION is a company cost, not money withheld — it is
+      // excluded here on purpose so it can never reduce an employee's net pay.
+      const deductions = lines
+        .filter((l) => l.type === 'DEDUCTION' || l.type === 'TAX')
+        .reduce((s, l) => s + l.amount, 0);
       const net = gross - deductions;
 
-      await db.payrollItem.create({
-        data: {
-          payrollRunId: runId,
-          employeeId: employee.id,
-          grossPay: gross,
-          deductionsTotal: deductions,
-          netPay: net,
-          components: lines.length
-            ? { create: lines.map((l) => ({ componentId: l.componentId, amount: l.amount })) }
-            : undefined,
-        },
+      // Ids are assigned here rather than by the DB default so the component
+      // rows can point at their item within the same bulk insert — createMany
+      // cannot nest writes.
+      const itemId = randomUUID();
+      itemRows.push({
+        id: itemId,
+        payrollRunId: runId,
+        employeeId: employee.id,
+        grossPay: gross,
+        deductionsTotal: deductions,
+        netPay: net,
       });
+      for (const line of lines) {
+        componentRows.push({ payrollItemId: itemId, componentId: line.componentId, amount: line.amount });
+      }
 
       grossTotal += gross;
       deductionsTotal += deductions;
       netTotal += net;
-      employeeCount += 1;
     }
 
-    const updated = await db.payrollRun.update({
-      where: { id: runId },
-      data: { status: 'PROCESSING', employeeCount, grossTotal, deductionsTotal, netTotal },
-      include: RUN_INCLUDE,
-    });
+    // One transaction: a failure part-way through leaves the run untouched
+    // rather than half-generated.
+    await db.$transaction([
+      db.payrollItem.deleteMany({ where: { payrollRunId: runId } }),
+      db.payrollItem.createMany({ data: itemRows }),
+      db.payrollItemComponent.createMany({ data: componentRows }),
+      db.payrollRun.update({
+        where: { id: runId },
+        data: { status: 'PROCESSING', employeeCount: itemRows.length, grossTotal, deductionsTotal, netTotal },
+      }),
+    ]);
+
+    const updated = await db.payrollRun.findFirstOrThrow({ where: { id: runId }, include: RUN_INCLUDE });
     return toRow(updated);
   }
 
@@ -325,7 +514,35 @@ export class PayrollService {
     const upper = patch.status.trim().toUpperCase();
     const valid = (['DRAFT', 'PROCESSING', 'APPROVED', 'PAID'] as const).includes(upper as PayrollRunStatus);
     if (!valid) throw new Error('A valid status (draft, processing, approved, or paid) is required');
+    // PROCESSING means "payslips exist". Only generate() can establish that, so
+    // it is not reachable by patching the status directly — otherwise a run
+    // could be pushed to APPROVED/PAID carrying zero items and zero totals.
+    if (upper === 'PROCESSING') {
+      throw new Error('Use POST /api/payroll/:id/generate to process a payroll run');
+    }
     return this.transitionStatus(id, upper as PayrollRunStatus, workspaceId, db);
+  }
+
+  /** One employee's payslip for one run, grouped for printing. Returns null if
+   *  the item doesn't exist in this workspace — the caller is still responsible
+   *  for the row-scope check (an employee may only pull their own). */
+  async getPayslip(itemId: string, workspaceId: string, db: PrismaClient): Promise<PayslipData | null> {
+    const item = await db.payrollItem.findFirst({
+      where: { id: itemId, payrollRun: { workspaceId, deletedAt: null } },
+      include: PAYSLIP_INCLUDE,
+    });
+    return item ? toPayslip(item) : null;
+  }
+
+  /** Every payslip in a run, for CSV export — one query, not one per slip.
+   *  Row-scoping is applied by the caller. */
+  async listPayslips(runId: string, workspaceId: string, db: PrismaClient): Promise<PayslipData[]> {
+    const items = await db.payrollItem.findMany({
+      where: { payrollRunId: runId, payrollRun: { workspaceId, deletedAt: null } },
+      include: PAYSLIP_INCLUDE,
+      orderBy: { id: 'asc' },
+    });
+    return items.map(toPayslip);
   }
 
   async transitionStatus(id: string, next: PayrollRunStatus, workspaceId: string, db: PrismaClient): Promise<PayrollRunRow> {

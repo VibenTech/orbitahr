@@ -134,29 +134,6 @@ function employeeCsvRow(u: {
   ];
 }
 
-function payrollCsvRow(p: {
-  user: { firstName: string; lastName: string; email: string };
-  month: number;
-  year: number;
-  baseSalary: unknown;
-  allowances: unknown;
-  deductions: unknown;
-  netSalary: unknown;
-  status: string;
-}): string[] {
-  return [
-    `${p.user.firstName} ${p.user.lastName}`,
-    p.user.email,
-    String(p.month),
-    String(p.year),
-    Number(p.baseSalary).toFixed(2),
-    Number(p.allowances).toFixed(2),
-    Number(p.deductions).toFixed(2),
-    Number(p.netSalary).toFixed(2),
-    p.status,
-  ];
-}
-
 // ── Export functions ───────────────────────────────────────────────────────────
 
 export async function exportEmployees(format: 'csv' | 'pdf', res: Response, db: PrismaClient): Promise<void> {
@@ -231,82 +208,6 @@ export async function exportEmployees(format: 'csv' | 'pdf', res: Response, db: 
     idCursorPdf = batch[batch.length - 1]?.id;
   }
   pdfDocEmp.end();
-}
-
-export async function exportPayroll(
-  format: 'csv' | 'pdf',
-  res: Response,
-  db: PrismaClient,
-  filters: { month?: number; year?: number; userId?: string },
-): Promise<void> {
-  const where: Prisma.PayrollWhereInput = {};
-  if (filters.month !== undefined && filters.month !== null) where.month = filters.month;
-  if (filters.year !== undefined && filters.year !== null) where.year = filters.year;
-  if (filters.userId) where.userId = filters.userId;
-
-  const headers = ['Employee', 'Email', 'Month', 'Year', 'Base Salary', 'Allowances', 'Deductions', 'Net Salary', 'Status'];
-
-  const monthName = filters.month ? new Date(filters.year ?? 2024, filters.month - 1).toLocaleString('default', { month: 'long' }) : 'All';
-  const label = `${monthName}${filters.year ? ` ${filters.year}` : ''}`;
-
-  if (format === 'csv') {
-    beginStreamingCsv(res, `payroll-${label}.csv`, headers);
-    let cursor: string | undefined;
-    // eslint-disable-next-line no-constant-condition
-    while (true) {
-      const batch = await db.payroll.findMany({
-        where,
-        include: { user: { select: { firstName: true, lastName: true, email: true } } },
-        orderBy: [{ id: 'asc' }],
-        take: EXPORT_BATCH_SIZE,
-        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-      });
-      if (batch.length === 0) break;
-      for (const p of batch) {
-        res.write(csvRow(payrollCsvRow(p)) + '\n');
-      }
-      cursor = batch[batch.length - 1]?.id;
-    }
-    res.end();
-    return;
-  }
-
-  res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename="payroll-${label}.pdf"`);
-  const pdfPay = new PDFDocument({ margin: 50, size: 'A4' });
-  pdfPay.pipe(res);
-  pdfPay.font('Helvetica-Bold').fontSize(16).text(`Payroll Report — ${label}`, { align: 'center' });
-  pdfPay.moveDown();
-  pdfPay.fontSize(10).text(`Generated: ${new Date().toLocaleString()}`, { align: 'right' });
-  pdfPay.moveDown();
-
-  let gridPay: (PdfGridLayout & { startY: number }) | null = null;
-  const cursorYPay = { y: pdfPay.y };
-
-  const flushPayrollPdfBatch = (rows: string[][]) => {
-    if (!gridPay) {
-      const g = pdfDrawTableHeader(pdfPay, headers);
-      gridPay = g;
-      cursorYPay.y = g.startY;
-    }
-    pdfAppendGridRows(pdfPay, gridPay, rows, cursorYPay);
-  };
-
-  let idCursorPay: string | undefined;
-  // eslint-disable-next-line no-constant-condition
-  while (true) {
-    const batch = await db.payroll.findMany({
-      where,
-      include: { user: { select: { firstName: true, lastName: true, email: true } } },
-      orderBy: [{ id: 'asc' }],
-      take: EXPORT_BATCH_SIZE,
-      ...(idCursorPay ? { cursor: { id: idCursorPay }, skip: 1 } : {}),
-    });
-    if (batch.length === 0) break;
-    flushPayrollPdfBatch(batch.map((p) => payrollCsvRow(p)));
-    idCursorPay = batch[batch.length - 1]?.id;
-  }
-  pdfPay.end();
 }
 
 export async function exportAttendance(

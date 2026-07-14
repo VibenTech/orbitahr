@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
+import { closeSupersededRow, planCompensationTransition } from '../utils/compensationPeriod';
 
 /* ────────────────────────────────────────────────────────────────────
    Employee compensation service — effective-dated. THE input the
@@ -115,25 +116,35 @@ export class EmployeeCompensationService {
     const effectiveFrom = input.effectiveFrom ? new Date(input.effectiveFrom) : new Date();
 
     const created = await db.$transaction(async (tx) => {
-      // Close the prior open row (partial unique index allows only one
-      // effectiveTo=NULL row per employee).
-      await tx.employeeCompensation.updateMany({
+      const open = await tx.employeeCompensation.findFirst({
         where: { employeeId: input.employeeId, workspaceId, effectiveTo: null },
-        data: { effectiveTo: effectiveFrom },
+        select: { id: true, effectiveFrom: true },
       });
-      return tx.employeeCompensation.create({
-        data: {
-          workspaceId,
-          employeeId: input.employeeId,
-          structureId: input.structureId,
-          baseSalary: Math.round(input.baseSalary * 100),
-          payFrequency: (input.payFrequency as Prisma.EmployeeCompensationCreateInput['payFrequency']) ?? 'MONTHLY',
-          currencyId: input.currencyId,
-          effectiveFrom,
-          reason: input.reason,
-        },
-        include: COMPENSATION_INCLUDE,
-      });
+      // The DB forbids effectiveTo <= effectiveFrom, so a same-day or back-dated
+      // change cannot simply close the open row — see utils/compensationPeriod.
+      const plan = planCompensationTransition(open, effectiveFrom);
+
+      const data = {
+        workspaceId,
+        employeeId: input.employeeId,
+        structureId: input.structureId ?? null,
+        baseSalary: Math.round(input.baseSalary * 100),
+        payFrequency: (input.payFrequency as Prisma.EmployeeCompensationCreateInput['payFrequency']) ?? 'MONTHLY',
+        currencyId: input.currencyId ?? null,
+        effectiveFrom,
+        reason: input.reason ?? null,
+      };
+
+      if (plan.action === 'replace') {
+        return tx.employeeCompensation.update({
+          where: { id: plan.replaceId },
+          data,
+          include: COMPENSATION_INCLUDE,
+        });
+      }
+
+      await closeSupersededRow(tx, plan, effectiveFrom);
+      return tx.employeeCompensation.create({ data, include: COMPENSATION_INCLUDE });
     });
     return toRow(created);
   }

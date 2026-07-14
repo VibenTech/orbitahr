@@ -5,9 +5,23 @@ import { OffboardingService } from '../services/offboardingService';
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
 function makeDb(overrides: Record<string, any> = {}) {
+  const mockEmployee = { id: 'user-1', firstName: 'Test', lastName: 'User', status: 'ACTIVE' };
+  
   const base = {
+    employee: {
+      findUnique: mock(async () => mockEmployee),
+      update: mock(async ({ data }: any) => ({ ...mockEmployee, ...data })),
+    },
+    user: {
+      findFirst: mock(async () => null),
+      update: mock(async ({ data }: any) => data),
+    },
+    session: {
+      deleteMany: mock(async () => ({ count: 0 })),
+    },
     offboardingProcess: {
       findUnique: mock(async () => null),
+      findFirst: mock(async () => null),
       findMany: mock(async () => []),
       create: mock(async ({ data }: any) => ({
         id: 'offb-proc-1',
@@ -26,6 +40,7 @@ function makeDb(overrides: Record<string, any> = {}) {
     },
     exitInterview: {
       findUnique: mock(async () => null),
+      findFirst: mock(async () => null),
       create: mock(async ({ data }: any) => ({ id: 'exit-1', ...data })),
       update: mock(async ({ data }: any) => ({ id: 'exit-1', ...data })),
     },
@@ -33,7 +48,12 @@ function makeDb(overrides: Record<string, any> = {}) {
       create: mock(async (d: any) => d),
     },
   };
-  return { ...base, ...overrides } as any;
+
+  const dbObj = { ...base, ...overrides } as any;
+  if (!dbObj.$transaction) {
+    dbObj.$transaction = mock(async (cb: any) => cb(dbObj));
+  }
+  return dbObj;
 }
 
 const service = new OffboardingService();
@@ -47,7 +67,7 @@ describe('OffboardingService.initiate — happy path', () => {
       {
         userId: 'user-1',
         initiatedById: 'hr-1',
-        reason: 'Resignation',
+        reason: 'RESIGNATION' as any,
         lastWorkingDate: new Date('2024-03-31'),
       },
       db,
@@ -61,11 +81,11 @@ describe('OffboardingService.initiate — happy path', () => {
     const db = makeDb();
     const lastWorkingDate = new Date('2024-04-30');
     await service.initiate(
-      { userId: 'user-1', initiatedById: 'hr-1', reason: 'Contract end', lastWorkingDate },
+      { userId: 'user-1', initiatedById: 'hr-1', reason: 'CONTRACT_END' as any, lastWorkingDate },
       db,
     );
     const createCall = db.offboardingProcess.create.mock.calls[0][0];
-    expect(createCall.data.reason).toBe('Contract end');
+    expect(createCall.data.reason).toBe('CONTRACT_END');
     expect(createCall.data.lastWorkingDate).toEqual(lastWorkingDate);
   });
 
@@ -75,7 +95,7 @@ describe('OffboardingService.initiate — happy path', () => {
       {
         userId: 'user-1',
         initiatedById: 'hr-1',
-        reason: 'Resignation',
+        reason: 'RESIGNATION' as any,
         lastWorkingDate: new Date('2024-03-31'),
         notes: 'Amicable departure',
       },
@@ -93,14 +113,14 @@ describe('OffboardingService.initiate — duplicate prevention', () => {
     const db = makeDb({
       offboardingProcess: {
         ...makeDb().offboardingProcess,
-        findUnique: mock(async () => ({ id: 'offb-existing', userId: 'user-1' })),
+        findFirst: mock(async () => ({ id: 'offb-existing', userId: 'user-1' })),
       },
     });
     const result = await service.initiate(
       {
         userId: 'user-1',
         initiatedById: 'hr-1',
-        reason: 'Resignation',
+        reason: 'RESIGNATION' as any,
         lastWorkingDate: new Date('2024-03-31'),
       },
       db,
@@ -121,7 +141,7 @@ describe('OffboardingService.submitExitInterview — rating validation', () => {
       const db = makeDb({
         offboardingProcess: {
           ...makeDb().offboardingProcess,
-          findUnique: mock(async () => processRow),
+          findFirst: mock(async () => processRow),
         },
       });
       const result = await service.submitExitInterview(
@@ -138,7 +158,7 @@ describe('OffboardingService.submitExitInterview — rating validation', () => {
     const db = makeDb({
       offboardingProcess: {
         ...makeDb().offboardingProcess,
-        findUnique: mock(async () => processRow),
+        findFirst: mock(async () => processRow),
       },
     });
     const result = await service.submitExitInterview(
@@ -155,7 +175,7 @@ describe('OffboardingService.submitExitInterview — rating validation', () => {
     const db = makeDb({
       offboardingProcess: {
         ...makeDb().offboardingProcess,
-        findUnique: mock(async () => processRow),
+        findFirst: mock(async () => processRow),
       },
     });
     const result = await service.submitExitInterview(
@@ -172,7 +192,7 @@ describe('OffboardingService.submitExitInterview — rating validation', () => {
     const db = makeDb({
       offboardingProcess: {
         ...makeDb().offboardingProcess,
-        findUnique: mock(async () => processRow),
+        findFirst: mock(async () => processRow),
       },
     });
     const result = await service.submitExitInterview(
@@ -189,7 +209,7 @@ describe('OffboardingService.submitExitInterview — rating validation', () => {
     const db = makeDb({
       offboardingProcess: {
         ...makeDb().offboardingProcess,
-        findUnique: mock(async () => processRow),
+        findFirst: mock(async () => processRow),
       },
     });
     const result = await service.submitExitInterview(
@@ -209,7 +229,7 @@ describe('OffboardingService.submitExitInterview — access control', () => {
     const db = makeDb({
       offboardingProcess: {
         ...makeDb().offboardingProcess,
-        findUnique: mock(async () => ({ userId: 'user-1' })),
+        findFirst: mock(async () => ({ userId: 'user-1' })),
       },
     });
     const result = await service.submitExitInterview(
@@ -225,14 +245,14 @@ describe('OffboardingService.submitExitInterview — access control', () => {
     const db = makeDb({
       offboardingProcess: {
         ...makeDb().offboardingProcess,
-        findUnique: mock(async () => ({ userId: 'user-1' })),
+        findFirst: mock(async () => ({ userId: 'user-1' })),
       },
     });
     const result = await service.submitExitInterview(
       'proc-1',
       { responses: { q1: 'Conducted by HR' }, rating: 3 },
       db,
-      { userId: 'hr-user', role: 'HR' as any, permissions: ['offboarding:process'] },
+      { userId: 'hr-user', role: 'HR' as any, permissions: ['offboarding:edit'] },
     );
     expect(result.success).toBe(true);
   });
@@ -241,7 +261,7 @@ describe('OffboardingService.submitExitInterview — access control', () => {
     const db = makeDb({
       offboardingProcess: {
         ...makeDb().offboardingProcess,
-        findUnique: mock(async () => ({ userId: 'user-1' })),
+        findFirst: mock(async () => ({ userId: 'user-1' })),
       },
     });
     const result = await service.submitExitInterview(
@@ -260,7 +280,7 @@ describe('OffboardingService.submitExitInterview — access control', () => {
       'ghost-proc',
       { responses: { q1: 'test' } },
       db,
-      { userId: 'user-1', role: 'HR' as any, permissions: ['offboarding:process'] },
+      { userId: 'user-1', role: 'HR' as any, permissions: ['offboarding:edit'] },
     );
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/not found/i);
@@ -276,6 +296,7 @@ describe('OffboardingService.completeTask', () => {
       processId: 'proc-1',
       completedAt: null,
       assignedToId: null,
+      category: 'HR',
       process: {
         userId: 'user-99',
         employee: { managerId: 'mgr-99' },
@@ -287,7 +308,7 @@ describe('OffboardingService.completeTask', () => {
         update: mock(async ({ data }: any) => ({ id: 'task-1', completedAt: data.completedAt ?? new Date() })),
       },
     });
-    const result = await service.completeTask('task-1', db, { userId: 'hr-user', role: 'HR' as any, permissions: ['offboarding:process'] });
+    const result = await service.completeTask('task-1', db, { userId: 'hr-user', role: 'HR' as any, permissions: ['offboarding:edit'] });
     expect(result.success).toBe(true);
     expect(db.offboardingTask.update).toHaveBeenCalledTimes(1);
   });
@@ -299,7 +320,7 @@ describe('OffboardingService.completeTask', () => {
         update: mock(async (d: any) => d),
       },
     });
-    const result = await service.completeTask('ghost-task', db, { userId: 'hr-user', role: 'HR' as any, permissions: ['offboarding:process'] });
+    const result = await service.completeTask('ghost-task', db, { userId: 'hr-user', role: 'HR' as any, permissions: ['offboarding:edit'] });
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/not found/i);
   });
@@ -310,6 +331,7 @@ describe('OffboardingService.completeTask', () => {
       processId: 'proc-1',
       completedAt: null,
       assignedToId: null,
+      category: 'HR',
       process: {
         userId: 'user-1',
         employee: { managerId: 'mgr-1' },
@@ -335,7 +357,7 @@ describe('OffboardingService.getFinalSettlement', () => {
     const db = makeDb({
       offboardingProcess: {
         ...makeDb().offboardingProcess,
-        findUnique: mock(async () => ({
+        findFirst: mock(async () => ({
           id: 'proc-1',
           lastWorkingDate: new Date('2025-06-15'), // day 15 of a 30-day month
           employee: { id: 'emp-1', firstName: 'Alice', lastName: 'Smith', basicSalary: 60000 },
@@ -353,7 +375,7 @@ describe('OffboardingService.getFinalSettlement', () => {
     const db = makeDb({
       offboardingProcess: {
         ...makeDb().offboardingProcess,
-        findUnique: mock(async () => ({
+        findFirst: mock(async () => ({
           id: 'proc-2',
           lastWorkingDate: new Date('2025-07-31'),
           employee: { id: 'emp-2', firstName: 'Bob', lastName: 'Jones', basicSalary: 90000 },
@@ -371,7 +393,7 @@ describe('OffboardingService.getFinalSettlement', () => {
     const db = makeDb({
       offboardingProcess: {
         ...makeDb().offboardingProcess,
-        findUnique: mock(async () => null),
+        findFirst: mock(async () => null),
       },
     });
     const result = await service.getFinalSettlement('nonexistent', db);
@@ -383,7 +405,7 @@ describe('OffboardingService.getFinalSettlement', () => {
     const db = makeDb({
       offboardingProcess: {
         ...makeDb().offboardingProcess,
-        findUnique: mock(async () => ({
+        findFirst: mock(async () => ({
           id: 'proc-3',
           lastWorkingDate: new Date('2025-06-15'),
           employee: { id: 'emp-3', firstName: 'Charlie', lastName: 'Brown', basicSalary: null },

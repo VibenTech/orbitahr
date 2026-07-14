@@ -13,7 +13,9 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import type { Column } from "@/components/shared/data-table";
 import { cn } from "@/lib/utils";
-import { openActionById, quickExport } from "@/lib/orbita/action-registry";
+import { openActionById } from "@/lib/orbita/action-registry";
+import { StructuresTab } from "./structures-tab";
+import { RunPayslipsDialog } from "./payslip-dialog";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { performStatusChange } from "@/services/crud-dispatcher";
@@ -50,6 +52,7 @@ import {
   Banknote,
   Percent,
   Sparkles,
+  FileText,
   type LucideIcon,
 } from "lucide-react";
 
@@ -91,6 +94,27 @@ export function PayrollModule() {
   const baseCurrency = useBaseCurrency();
   const { items: runs, isLoading } = usePayroll();
   const rows = runs as PayrollRun[];
+  const canExport = useCan("payroll", "export");
+
+  // Export acts on the most recent run — that's what the page's headline
+  // figures describe, so exporting anything else would surprise the user.
+  const latestRun = rows[0];
+  const [exporting, setExporting] = React.useState(false);
+  const exportLatest = async () => {
+    if (!latestRun) {
+      toast.error("No payroll run to export");
+      return;
+    }
+    setExporting(true);
+    try {
+      await payrollApi.exportRun(latestRun.id, latestRun.period);
+      toast.success(`${latestRun.period} exported`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Export failed");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const processingRun = rows.find((r) => r.status === "processing");
   const activeNet = rows
@@ -107,9 +131,17 @@ export function PayrollModule() {
         breadcrumbs={[{ label: "Compensation" }, { label: "Payroll" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("payroll")}>
-              <Download className="h-4 w-4" /> Export
-            </Button>
+            {canExport && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={exportLatest}
+                disabled={exporting || !latestRun}
+              >
+                <Download className="h-4 w-4" /> {exporting ? "Exporting..." : "Export"}
+              </Button>
+            )}
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-payroll-run")}>
               <Plus className="h-4 w-4" /> New run
             </Button>
@@ -139,6 +171,7 @@ export function PayrollModule() {
         <TabsList scrollable>
           <TabsTrigger value="runs">Runs</TabsTrigger>
           <TabsTrigger value="salary">Salary Details</TabsTrigger>
+          <TabsTrigger value="structures">Structures</TabsTrigger>
           <TabsTrigger value="components">Components</TabsTrigger>
           <TabsTrigger value="tax">Tax</TabsTrigger>
           <TabsTrigger value="history">History</TabsTrigger>
@@ -149,6 +182,9 @@ export function PayrollModule() {
         </TabsContent>
         <TabsContent value="salary" className="space-y-4">
           <SalaryTable />
+        </TabsContent>
+        <TabsContent value="structures" className="space-y-4">
+          <StructuresTab />
         </TabsContent>
         <TabsContent value="components" className="space-y-4">
           <ComponentsGrid />
@@ -172,6 +208,9 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
   const baseCurrency = useBaseCurrency();
   const canEditPayroll = useCan("payroll", "edit");
   const canApprovePayroll = useCan("payroll", "approve");
+  // The run whose payslips are open. `run.items` is already narrowed to what
+  // the caller may see, so for an employee this is just their own slip.
+  const [payslipsFor, setPayslipsFor] = React.useState<PayrollRun | null>(null);
   const generate = async (id: string, period: string) => {
     try {
       await payrollApi.generate(id);
@@ -254,6 +293,16 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+          {(r.items?.length ?? 0) > 0 && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="View payslips"
+              onClick={() => setPayslipsFor(r)}
+            >
+              <FileText className="h-4 w-4" />
+            </Button>
+          )}
           {r.status === "draft" && canEditPayroll && (
             <Button
               variant="ghost"
@@ -358,17 +407,46 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
   }
 
   return (
+    <>
     <DataTable
       columns={columns}
       data={runs}
       getRowId={(r) => r.id}
+      onRowClick={(r) => setPayslipsFor(r)}
       searchPlaceholder="Search by period, status..."
       searchKeys={[(r) => r.period, (r) => r.id, (r) => r.status, (r) => r.type]}
       defaultSort={{ key: "runDate", dir: "desc" }}
       pageSize={8}
-      bulkActions={[{ label: "Export", icon: Download, variant: "outline", onClick: () => quickExport("payroll-runs") }]}
+      bulkActions={[
+        {
+          label: "Export",
+          icon: Download,
+          variant: "outline",
+          // One CSV per selected run — the API exports a run at a time, since a
+          // payslip only means anything in the context of its period.
+          onClick: async (selected) => {
+            for (const run of selected) {
+              try {
+                await payrollApi.exportRun(run.id, run.period);
+              } catch (e) {
+                toast.error(e instanceof Error ? e.message : `Failed to export ${run.period}`);
+                return;
+              }
+            }
+            toast.success(`Exported ${selected.length} run${selected.length === 1 ? "" : "s"}`);
+          },
+        },
+      ]}
       caption="Payroll runs"
     />
+
+    <RunPayslipsDialog
+      run={payslipsFor}
+      symbol={baseCurrency.symbol}
+      open={!!payslipsFor}
+      onOpenChange={(o) => !o && setPayslipsFor(null)}
+    />
+    </>
   );
 }
 
@@ -525,7 +603,9 @@ function SalaryTable() {
         defaultSort={{ key: "baseSalary", dir: "desc" }}
         pageSize={14}
         stickyFirstColumn
-        bulkActions={[{ label: "Export", icon: Download, variant: "outline", onClick: () => quickExport("salary-details") }]}
+        // No bulk export here: there is no compensation export endpoint, and the
+        // previous button only faked a download. Payslip data is exported per
+        // run from the Runs tab, which is a real, row-scoped CSV.
         toolbar={deptToolbar || undefined}
         caption="Employee compensation"
       />

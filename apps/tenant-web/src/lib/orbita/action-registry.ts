@@ -193,13 +193,17 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
       { name: "endDate", label: "End date", type: "date", required: true },
       { name: "halfDay", label: "Half day", type: "toggle" },
       { name: "reason", label: "Reason / notes", type: "textarea", placeholder: "Brief reason for your leave...", colSpan: 2, rows: 3 },
+      { name: "documentUrl", label: "Supporting document", type: "file", catalogField: "document", uploadCategory: "documents", accept: "image/*,application/pdf", colSpan: 2, helper: "Required by some policies for longer absences (e.g. a doctor's note)" },
     ],
-    onSubmit: () => `Leave request submitted. Approver notified — you'll hear back within 2 business days.`,
+    onSubmit: () => `Leave request submitted — your approver has been notified.`,
   },
 
+  // Leave types and policies are workspace master data: the API gates them on
+  // `settings:edit` (same as Departments/Positions), so the UI must gate on the
+  // same permission or it shows buttons that always 403.
   "create-leave-type": {
     id: "create-leave-type",
-    module: "leave",
+    module: "settings",
     title: "New Leave Type",
     description: "Add a leave category employees can request against.",
     icon: Tag,
@@ -227,7 +231,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-leave-policy": {
     id: "create-leave-policy",
-    module: "leave",
+    module: "settings",
     title: "New Leave Policy",
     description: "Define accrual, carryover and eligibility rules for a leave type.",
     icon: BookOpen,
@@ -402,6 +406,10 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     onSubmit: () => `Announcement saved. Tracking engagement now.`,
   },
 
+  // A run is a batch, not a payslip: it carries only the period it covers.
+  // Every employee's amounts are derived from their EmployeeCompensation when
+  // the run is generated (POST /api/payroll/:id/generate), so there are no
+  // salary fields to capture here.
   "create-payroll-run": {
     id: "create-payroll-run",
     module: "payroll",
@@ -409,62 +417,94 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     description: "Start a new payroll cycle for a period.",
     icon: Wallet,
     iconTone: "primary",
-    size: "lg",
-    submitLabel: "Start payroll run",
+    size: "default",
+    submitLabel: "Create payroll run",
     fields: [
-      { name: "userId", label: "Employee", type: "select", options: [
-        { label: "Alex Morgan", value: "e1" },
-        { label: "Sarah Chen", value: "e2" },
-        { label: "Marcus Reid", value: "e3" },
-        { label: "Priya Patel", value: "e4" },
-        { label: "Diego Torres", value: "e5" },
-      ], required: true },
-      { name: "month", label: "Month", type: "select", options: [
-        { label: "January", value: "1" },
-        { label: "February", value: "2" },
-        { label: "March", value: "3" },
-        { label: "April", value: "4" },
-        { label: "May", value: "5" },
-        { label: "June", value: "6" },
-        { label: "July", value: "7" },
-        { label: "August", value: "8" },
-        { label: "September", value: "9" },
-        { label: "October", value: "10" },
-        { label: "November", value: "11" },
-        { label: "December", value: "12" },
-      ], required: true },
-      { name: "year", label: "Year", type: "number", placeholder: "2025", required: true },
-      { name: "baseSalary", label: "Base salary", type: "number", placeholder: "18166", required: true, catalogField: "base_salary" },
-      { name: "allowances", label: "Allowances", type: "number", placeholder: "2000", default: 0 },
-      { name: "deductions", label: "Deductions", type: "number", placeholder: "5000", default: 0 },
-      { name: "netSalary", label: "Net salary (computed)", type: "number", placeholder: "15166", helper: "base + allowances − deductions", catalogField: "net_pay" },
-      { name: "currency", label: "Currency", type: "select", options: [
-        { label: "USD ($)", value: "USD" },
-        { label: "EUR (€)", value: "EUR" },
-        { label: "GBP (£)", value: "GBP" },
-      ], default: "USD", required: true },
-      { name: "period", label: "Pay period", type: "select", options: [
-        { label: "April 2025 (Monthly)", value: "apr-2025" },
-        { label: "May 2025 (Monthly)", value: "may-2025" },
-        { label: "Off-cycle bonus", value: "offcycle-bonus" },
-      ], required: true },
+      { name: "period", label: "Pay period", type: "text", placeholder: "July 2026", required: true, colSpan: 2, helper: "The cycle this run covers — e.g. \"July 2026\"." },
       { name: "type", label: "Run type", type: "select", options: [
-        { label: "Monthly", value: "Monthly" },
-        { label: "Off-cycle", value: "Off-cycle" },
-        { label: "Bonus", value: "Bonus" },
-        { label: "Final", value: "Final" },
-      ], default: "Monthly" },
+        { label: "Monthly", value: "MONTHLY" },
+        { label: "Off-cycle", value: "OFF_CYCLE" },
+      ], default: "MONTHLY", required: true },
       { name: "runDate", label: "Run date", type: "date", required: true },
-      { name: "status", label: "Status", type: "select", options: [
-        { label: "Pending", value: "PENDING" },
-        { label: "Processed", value: "PROCESSED" },
-        { label: "Paid", value: "PAID" },
-      ], default: "PENDING" },
-      { name: "includeContractors", label: "Include contractors", type: "toggle" },
-      { name: "notes", label: "Notes", type: "textarea", placeholder: "Any special instructions...", colSpan: 2 },
     ],
-    fieldMap: { period: "period", runDate: "payDate" },
-    onSubmit: () => `Payroll run initiated. 248 payslips queued — review by Apr 26, payout Apr 28.`,
+  },
+
+  // The payroll engine reads EmployeeCompensation, and only the open row
+  // (effectiveTo = null) counts — saving this closes the employee's previous
+  // row and opens a new one from `effectiveFrom`.
+  "create-employee-compensation": {
+    id: "create-employee-compensation",
+    module: "payroll",
+    title: "Set Compensation",
+    description: "Record an employee's base pay and salary structure.",
+    icon: Banknote,
+    iconTone: "emerald",
+    size: "lg",
+    submitLabel: "Save compensation",
+    fields: [
+      { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", required: true, colSpan: 2 },
+      { name: "baseSalary", label: "Base salary", type: "number", placeholder: "5000", required: true, helper: "Per pay period, not annual.", catalogField: "base_salary" },
+      { name: "payFrequency", label: "Pay frequency", type: "select", options: [
+        { label: "Monthly", value: "MONTHLY" },
+        { label: "Semi-monthly", value: "SEMI_MONTHLY" },
+        { label: "Biweekly", value: "BIWEEKLY" },
+        { label: "Weekly", value: "WEEKLY" },
+      ], default: "MONTHLY", required: true },
+      { name: "structureId", label: "Salary structure", type: "select", optionsSource: "salaryStructures", helper: "Supplies the payslip breakdown. Without one, the payslip is a single base-pay line." },
+      { name: "effectiveFrom", label: "Effective from", type: "date", helper: "Defaults to today." },
+      { name: "reason", label: "Reason", type: "text", placeholder: "Annual review, promotion…", colSpan: 2 },
+    ],
+  },
+
+  "create-salary-structure": {
+    id: "create-salary-structure",
+    module: "payroll",
+    title: "New Salary Structure",
+    description: "A named template of pay heads, assigned to employees.",
+    icon: LayoutTemplate,
+    iconTone: "primary",
+    size: "default",
+    submitLabel: "Create structure",
+    fields: [
+      { name: "name", label: "Name", type: "text", placeholder: "Standard — Full Time", required: true, colSpan: 2 },
+      { name: "description", label: "Description", type: "textarea", placeholder: "Who this structure applies to…", colSpan: 2, rows: 2 },
+    ],
+    // Components are added afterwards from the Structures tab — the builder
+    // needs the structure to exist before it can PUT its component set.
+  },
+
+  "create-payroll-component": {
+    id: "create-payroll-component",
+    module: "payroll",
+    title: "Add Pay Component",
+    description: "Define a pay head — an earning, deduction, or tax line.",
+    icon: Tag,
+    iconTone: "info",
+    size: "lg",
+    submitLabel: "Add component",
+    fields: [
+      { name: "code", label: "Code", type: "text", placeholder: "hra", required: true, helper: "Unique, lowercase. Used by salary structures — \"basic\" mirrors the employee's base salary." },
+      { name: "name", label: "Name", type: "text", placeholder: "House Rent Allowance", required: true },
+      { name: "type", label: "Type", type: "select", options: [
+        { label: "Earning", value: "EARNING" },
+        { label: "Deduction", value: "DEDUCTION" },
+        { label: "Employer contribution", value: "EMPLOYER_CONTRIBUTION" },
+        { label: "Tax", value: "TAX" },
+      ], required: true },
+      // FORMULA is deliberately not offered: the payroll engine has no
+      // expression evaluator, so such a component silently resolves to its
+      // default amount. Add it here once resolveEmployeeLines() can evaluate one.
+      { name: "calcType", label: "Calculation", type: "select", options: [
+        { label: "Fixed amount", value: "FIXED" },
+        { label: "Percent of base", value: "PERCENT_OF_BASE" },
+        { label: "Progressive (tax brackets)", value: "PROGRESSIVE" },
+      ], default: "FIXED", required: true },
+      { name: "defaultAmount", label: "Default amount", type: "number", placeholder: "200", helper: "Used when calculation is Fixed amount." },
+      { name: "defaultPercent", label: "Default percent", type: "number", placeholder: "40", helper: "Used when calculation is Percent of base." },
+      { name: "taxSchemeId", label: "Tax scheme", type: "select", optionsSource: "taxSchemes", helper: "Required when calculation is Progressive." },
+      { name: "taxable", label: "Taxable", type: "toggle", default: true },
+      { name: "sortOrder", label: "Sort order", type: "number", default: 0, helper: "Order on the payslip." },
+    ],
   },
 
   "create-asset": {
@@ -827,6 +867,8 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
 
   "create-holiday": {
     id: "create-holiday",
+    // Holiday calendar is workspace master data — the API gates writes on `settings:edit`.
+    module: "settings",
     title: "Add Holiday",
     description: "Add a public or company holiday to the calendar.",
     icon: CalendarDays,
@@ -1410,22 +1452,34 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     iconTone: "warning",
     submitLabel: "Start offboarding",
     fields: [
-      { name: "employee", label: "Employee", type: "select", options: [
-        { label: "Sarah Chen", value: "sarah" },
-        { label: "Marcus Reid", value: "marcus" },
-        { label: "Diego Torres", value: "diego" },
-      ], required: true },
-      { name: "exitDate", label: "Last working day", type: "date", required: true },
+      { name: "userId", label: "Employee", type: "select", optionsSource: "employees", required: true },
+      { name: "lastWorkingDate", label: "Last working day", type: "date", required: true },
       { name: "reason", label: "Exit reason", type: "select", options: [
-        { label: "Resignation", value: "resignation" },
-        { label: "Termination", value: "termination" },
-        { label: "End of contract", value: "contract" },
-        { label: "Retirement", value: "retirement" },
+        { label: "Resignation", value: "RESIGNATION" },
+        { label: "Termination", value: "TERMINATION" },
+        { label: "End of contract", value: "CONTRACT_END" },
+        { label: "Retirement", value: "RETIREMENT" },
       ], required: true },
-      { name: "exitInterview", label: "Schedule exit interview", type: "toggle", default: true },
       { name: "notes", label: "Notes", type: "textarea", colSpan: 2 },
     ],
     onSubmit: () => `Offboarding initiated. Checklist created and assigned.`,
+  },
+
+  "initiate-onboarding": {
+    id: "initiate-onboarding",
+    module: "onboarding",
+    title: "Start Onboarding Process",
+    description: "Initiate an onboarding process and task checklist for a new hire.",
+    icon: LogIn,
+    iconTone: "primary",
+    submitLabel: "Start onboarding",
+    fields: [
+      { name: "userId", label: "Employee", type: "select", optionsSource: "employees", required: true },
+      { name: "startDate", label: "Start date", type: "date", required: true },
+      { name: "targetDate", label: "Target completion date", type: "date" },
+      { name: "notes", label: "Notes", type: "textarea", colSpan: 2 },
+    ],
+    onSubmit: () => `Onboarding process initiated.`,
   },
 
   "create-onboarding-task": {
@@ -1547,6 +1601,9 @@ const ACTION_ENTITY_MAP: Record<string, { entity: string; mode: "create" | "upda
   "create-job-application": { entity: "jobApplications", mode: "create" },
   "create-announcement": { entity: "announcements", mode: "create" },
   "create-payroll-run": { entity: "payroll", mode: "create" },
+  "create-employee-compensation": { entity: "employeeCompensation", mode: "create" },
+  "create-payroll-component": { entity: "payrollComponents", mode: "create" },
+  "create-salary-structure": { entity: "salaryStructures", mode: "create" },
   "upload-document": { entity: "documents", mode: "create" },
   "create-document-folder": { entity: "documentFolders", mode: "create" },
   "create-document-template": { entity: "documentTemplates", mode: "create" },
@@ -1575,7 +1632,8 @@ const ACTION_ENTITY_MAP: Record<string, { entity: string; mode: "create" | "upda
   "add-succession-candidate": { entity: "successionCandidates", mode: "create" },
   "create-workforce-scenario": { entity: "workforce", mode: "create" },
   "create-incident": { entity: "disciplinary", mode: "create" },
-  "create-offboarding": { entity: "employees", mode: "update" },
+  "create-offboarding": { entity: "offboardingProcesses", mode: "create" },
+  "initiate-onboarding": { entity: "onboardingProcesses", mode: "create" },
   "create-channel": { entity: "channels", mode: "create" },
   "create-kudos": { entity: "recognition", mode: "create" },
   "create-one-on-one": { entity: "oneOnOnes", mode: "create" },

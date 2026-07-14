@@ -72,17 +72,28 @@ export interface UpsertLeaveBalanceInput {
   carryOver?: number;
 }
 
+/** Row-visibility filter for a viewer's scope — shared by list() and idsInScope(). */
+function scopeWhere(viewer: LeaveBalanceViewer): Prisma.LeaveBalanceWhereInput {
+  if (viewer.scope === 'own') return { employeeId: viewer.employeeId ?? '__none__' };
+  if (viewer.scope === 'team') {
+    return { employee: { OR: [{ id: viewer.employeeId ?? '__none__' }, { managerId: viewer.employeeId ?? '__none__' }] } };
+  }
+  if (viewer.scope === 'department') {
+    return { employee: { OR: [{ id: viewer.employeeId ?? '__none__' }, { departmentId: viewer.departmentId ?? '__none__' }] } };
+  }
+  return {};
+}
+
+/** A balance is a count of days — none of its components may go negative. */
+function assertNonNegative(field: string, value: number): number {
+  if (!Number.isFinite(value)) throw new Error(`${field} must be a number`);
+  if (value < 0) throw new Error(`${field} cannot be negative`);
+  return value;
+}
+
 export class LeaveBalanceService {
   async list(filters: LeaveBalanceListFilters, viewer: LeaveBalanceViewer, workspaceId: string, db: PrismaClient): Promise<LeaveBalanceRow[]> {
-    const where: Prisma.LeaveBalanceWhereInput = { workspaceId };
-
-    if (viewer.scope === 'own') {
-      where.employeeId = viewer.employeeId ?? '__none__';
-    } else if (viewer.scope === 'team') {
-      where.employee = { OR: [{ id: viewer.employeeId ?? '__none__' }, { managerId: viewer.employeeId ?? '__none__' }] };
-    } else if (viewer.scope === 'department') {
-      where.employee = { OR: [{ id: viewer.employeeId ?? '__none__' }, { departmentId: viewer.departmentId ?? '__none__' }] };
-    }
+    const where: Prisma.LeaveBalanceWhereInput = { workspaceId, ...scopeWhere(viewer) };
 
     if (filters.employeeId) where.employeeId = filters.employeeId;
     if (filters.leaveTypeId) where.leaveTypeId = filters.leaveTypeId;
@@ -101,9 +112,12 @@ export class LeaveBalanceService {
     if (!input.employeeId) throw new Error('Employee is required');
     if (!input.leaveTypeId) throw new Error('Leave type is required');
     const year = input.year ?? new Date().getFullYear();
-    const allocated = input.allocated ?? 0;
-    const used = input.used ?? 0;
-    const carryOver = input.carryOver ?? 0;
+    const allocated = assertNonNegative('Allocated', Number(input.allocated ?? 0));
+    const used = assertNonNegative('Used', Number(input.used ?? 0));
+    const carryOver = assertNonNegative('Carryover', Number(input.carryOver ?? 0));
+    if (used > allocated + carryOver) {
+      throw new Error(`Used (${used}) cannot exceed allocated + carryover (${allocated + carryOver})`);
+    }
 
     const balance = await db.leaveBalance.upsert({
       where: { employeeId_leaveTypeId_year: { employeeId: input.employeeId, leaveTypeId: input.leaveTypeId, year } },
@@ -118,9 +132,12 @@ export class LeaveBalanceService {
     const existing = await db.leaveBalance.findFirst({ where: { id, workspaceId } });
     if (!existing) throw new Error('Leave balance not found');
 
-    const allocated = typeof patch.allocated === 'number' ? patch.allocated : Number(existing.allocated);
-    const used = typeof patch.used === 'number' ? patch.used : Number(existing.used);
-    const carryOver = typeof patch.carryOver === 'number' ? patch.carryOver : Number(existing.carryOver);
+    const allocated = assertNonNegative('Allocated', typeof patch.allocated === 'number' ? patch.allocated : Number(existing.allocated));
+    const used = assertNonNegative('Used', typeof patch.used === 'number' ? patch.used : Number(existing.used));
+    const carryOver = assertNonNegative('Carryover', typeof patch.carryOver === 'number' ? patch.carryOver : Number(existing.carryOver));
+    if (used > allocated + carryOver) {
+      throw new Error(`Used (${used}) cannot exceed allocated + carryover (${allocated + carryOver})`);
+    }
 
     const balance = await db.leaveBalance.update({
       where: { id },
@@ -134,6 +151,15 @@ export class LeaveBalanceService {
     const existing = await db.leaveBalance.findFirst({ where: { id, workspaceId }, select: { id: true } });
     if (!existing) throw new Error('Leave balance not found');
     await db.leaveBalance.delete({ where: { id } });
+  }
+
+  /** Rows the viewer's scope actually permits them to write to — the guard for bulk actions. */
+  async idsInScope(ids: string[], viewer: LeaveBalanceViewer, workspaceId: string, db: PrismaClient): Promise<string[]> {
+    const rows = await db.leaveBalance.findMany({
+      where: { id: { in: ids }, workspaceId, ...scopeWhere(viewer) },
+      select: { id: true },
+    });
+    return rows.map((r) => r.id);
   }
 
   async bulkAction(ids: string[], action: 'delete' | 'archive' | 'restore', workspaceId: string, db: PrismaClient): Promise<number> {

@@ -22,17 +22,10 @@ router.get('/employees', authenticateToken, requirePermission('employee:export')
 });
 
 
-router.get('/payroll', authenticateToken, requirePermission('payroll:export') as any, async (req: Request, res: Response): Promise<void> => {
-  try {
-    await exportService.exportPayroll(getFormat(req), res, getDb(req), {
-      month: req.query.month ? parseInt(req.query.month as string) : undefined,
-      year: req.query.year ? parseInt(req.query.year as string) : undefined,
-      userId: req.query.userId as string | undefined,
-    });
-  } catch (err) {
-    res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Export failed') });
-  }
-});
+// Payroll export lives on the payroll router now: GET /api/payroll/:id/export.
+// It is row-scoped and field-redacted, which this legacy router was not — and
+// it queries the current schema (PayrollRun/PayrollItem) rather than the
+// long-removed `Payroll` model this handler was written against.
 
 
 router.get('/attendance', authenticateToken, requirePermission('attendance:view_all') as any, async (req: Request, res: Response): Promise<void> => {

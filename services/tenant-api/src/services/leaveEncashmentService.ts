@@ -1,5 +1,8 @@
 import type { Prisma, PrismaClient, ApprovalStatus } from '@prisma/tenant-client';
 import type { PermissionScope } from '../utils/permissionScope';
+import { NotificationService } from './notificationService';
+
+const notificationService = new NotificationService();
 
 /* ────────────────────────────────────────────────────────────────────
    Leave encashment service — enterprise (workspace-scoped) schema.
@@ -11,7 +14,7 @@ import type { PermissionScope } from '../utils/permissionScope';
 ──────────────────────────────────────────────────────────────────── */
 
 const ENCASHMENT_INCLUDE = {
-  employee: { select: { id: true, firstName: true, lastName: true, departmentId: true, managerId: true } },
+  employee: { select: { id: true, firstName: true, lastName: true, userId: true, departmentId: true, managerId: true } },
   leaveType: { select: { id: true, name: true, code: true, color: true } },
 } satisfies Prisma.LeaveEncashmentInclude;
 
@@ -231,6 +234,23 @@ export class LeaveEncashmentService {
     }
 
     const updated = await db.leaveEncashment.findFirstOrThrow({ where: { id }, include: ENCASHMENT_INCLUDE });
+
+    // Tell the requester how their payout request was decided.
+    if (updated.employee.userId && (next === 'APPROVED' || next === 'REJECTED')) {
+      const amount = (updated.amount / 100).toFixed(2);
+      notificationService
+        .create(
+          updated.employee.userId,
+          `Encashment request ${next.toLowerCase()}`,
+          next === 'APPROVED'
+            ? `Your request to encash ${Number(updated.days)} day(s) of ${updated.leaveType.name} was approved — ${amount} will be paid in the next payroll run.`
+            : `Your request to encash ${Number(updated.days)} day(s) of ${updated.leaveType.name} was rejected.`,
+          db,
+          { type: next === 'APPROVED' ? 'success' : 'error', category: 'leave', actionUrl: '/leave-encashment' },
+        )
+        .catch(() => null);
+    }
+
     return toRow(updated);
   }
 
@@ -241,6 +261,15 @@ export class LeaveEncashmentService {
     if (existing.employeeId !== actingEmployeeId) throw new Error('You can only cancel your own request');
     if (existing.status !== 'PENDING') throw new Error('Only pending requests can be cancelled');
     await db.leaveEncashment.update({ where: { id }, data: { deletedAt: new Date() } });
+  }
+
+  /** Rows the viewer's scope actually permits them to write to — the guard for delete/bulk. */
+  async idsInScope(ids: string[], viewer: EncashmentViewer, workspaceId: string, db: PrismaClient): Promise<string[]> {
+    const rows = await db.leaveEncashment.findMany({
+      where: { id: { in: ids }, workspaceId, ...scopeWhere(viewer) },
+      select: { id: true },
+    });
+    return rows.map((r) => r.id);
   }
 
   async bulkAction(ids: string[], action: 'delete' | 'archive' | 'restore', workspaceId: string, db: PrismaClient): Promise<number> {

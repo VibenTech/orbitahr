@@ -128,7 +128,15 @@ export class LeaveEncashmentController {
   async remove(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id as string;
-      await leaveEncashmentService.bulkAction([id], 'delete', req.user!.workspaceId!, getDb(req));
+      // The route guard only proves `leave-encashment:delete` at *some* scope —
+      // confirm this particular row is inside it before touching it.
+      const viewer = await viewerFor(req, 'delete');
+      const permitted = await leaveEncashmentService.idsInScope([id], viewer, req.user!.workspaceId!, getDb(req));
+      if (permitted.length === 0) {
+        res.status(403).json(errorResponse('Access denied: encashment request out of scope'));
+        return;
+      }
+      await leaveEncashmentService.bulkAction(permitted, 'delete', req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Encashment request deleted', data: { id } });
     } catch (error) {
       logApiError(req, 'leave-encashment.remove', error);
@@ -149,8 +157,20 @@ export class LeaveEncashmentController {
         res.status(400).json(errorResponse('action must be delete, archive or restore'));
         return;
       }
-      const count = await leaveEncashmentService.bulkAction(ids, action, req.user!.workspaceId!, getDb(req));
-      res.json({ success: true, message: `Bulk ${action} complete`, data: { count } });
+      // Archiving/restoring is edit-grade; only a hard delete needs the delete permission.
+      const viewer = await viewerFor(req, action === 'delete' ? 'delete' : 'edit');
+      const permitted = await leaveEncashmentService.idsInScope(ids, viewer, req.user!.workspaceId!, getDb(req));
+      if (permitted.length === 0) {
+        res.status(403).json(errorResponse('Access denied: no selected records are in your scope'));
+        return;
+      }
+      const count = await leaveEncashmentService.bulkAction(permitted, action, req.user!.workspaceId!, getDb(req));
+      const skipped = ids.length - permitted.length;
+      res.json({
+        success: true,
+        message: skipped > 0 ? `Bulk ${action} complete — ${skipped} out of scope and skipped` : `Bulk ${action} complete`,
+        data: { count, skipped },
+      });
     } catch (error) {
       logApiError(req, 'leave-encashment.bulk', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Bulk action failed')));
