@@ -504,7 +504,7 @@ function GeneralSection() {
         )}
       </CardContent>
       {canEdit && (
-        <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30">
+        <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30 py-4 rounded-b-xl">
           <Button variant="ghost" size="sm" onClick={handleReset} disabled={isUpdating}>
             Cancel
           </Button>
@@ -823,7 +823,7 @@ function OrganizationSection() {
           </Field>
         </div>
       </CardContent>
-      <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30">
+      <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30 py-4 rounded-b-xl">
         <Button variant="ghost" size="sm" onClick={handleReset} disabled={isUpdating}>
           Cancel
         </Button>
@@ -1259,7 +1259,7 @@ function NotificationsSection() {
           </div>
         ))}
       </CardContent>
-      <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30">
+      <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30 py-4 rounded-b-xl">
         <Button variant="ghost" size="sm" onClick={() => toast("Changes discarded")}>Cancel</Button>
         <Button size="sm" className="gap-1.5" onClick={() => toast.success("Settings saved")}>
           <Check className="h-4 w-4" /> Save changes
@@ -1384,7 +1384,7 @@ function AppearanceSection() {
         settingKey="show-ai-assistant"
           />
       </CardContent>
-      <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30">
+      <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30 py-4 rounded-b-xl">
         <Button variant="ghost" size="sm" onClick={() => toast("Changes discarded")}>Cancel</Button>
         <Button size="sm" className="gap-1.5" onClick={() => toast.success("Settings saved")}>
           <Check className="h-4 w-4" /> Save changes
@@ -1539,7 +1539,7 @@ function PrivacySection() {
           settingKey="auto-export-payroll-data-monthly"
           />
         </CardContent>
-        <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30">
+        <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30 py-4 rounded-b-xl">
           <Button variant="ghost" size="sm" onClick={() => toast("Changes discarded")}>Cancel</Button>
           <Button size="sm" className="gap-1.5" onClick={() => toast.success("Settings saved")}>
             <Check className="h-4 w-4" /> Save changes
