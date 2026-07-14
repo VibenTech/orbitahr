@@ -41,18 +41,25 @@ const validateLeaveApprovalPolicy = [
   validateRequest,
 ];
 
+// General = the active WORKSPACE (name/description/timezone). Slug is
+// immutable and logo/locale/date preferences are tenant-level — they live
+// on /settings/organization now.
 const validateGeneralSettings = [
-  body('name').optional().isString().trim().notEmpty().withMessage('Workspace name cannot be empty'),
-  body('slug').optional().isString().trim().notEmpty().withMessage('Workspace slug cannot be empty'),
-  body('timezone').optional().isString().withMessage('Timezone must be a string'),
-  body('locale').optional().isString().withMessage('Locale must be a string'),
-  body('dateFormat').optional().isString().withMessage('Date format must be a string'),
-  body('firstDayOfWeek').optional().isString().withMessage('First day of week must be a string'),
-  body('logoUrl').optional({ nullable: true }).custom((val) => val === null || typeof val === 'string').withMessage('Logo URL must be string or null'),
+  body('name').optional().isString().trim().notEmpty().withMessage('Workspace name cannot be empty').isLength({ max: 100 }).withMessage('Workspace name must be 100 characters or fewer'),
+  body('description').optional({ nullable: true }).custom((val) => val === null || typeof val === 'string').withMessage('Description must be string or null'),
+  body('timezone').optional({ nullable: true }).custom((val) => val === null || typeof val === 'string').withMessage('Timezone must be string or null'),
+  body('slug').not().exists().withMessage('Workspace slug cannot be changed'),
   validateRequest,
 ];
 
 const validateOrganizationSettings = [
+  body('name').optional().isString().trim().notEmpty().withMessage('Company name cannot be empty'),
+  body('slug').not().exists().withMessage('Tenant slug cannot be changed'),
+  body('logoUrl').optional({ nullable: true }).custom((val) => val === null || typeof val === 'string').withMessage('Logo URL must be string or null'),
+  body('timezone').optional().isString().withMessage('Timezone must be a string'),
+  body('locale').optional().isString().withMessage('Locale must be a string'),
+  body('dateFormat').optional().isString().withMessage('Date format must be a string'),
+  body('firstDayOfWeek').optional().isString().withMessage('First day of week must be a string'),
   body('legalName').optional({ nullable: true }).custom((val) => val === null || typeof val === 'string').withMessage('Legal name must be string or null'),
   body('ein').optional({ nullable: true }).custom((val) => val === null || typeof val === 'string').withMessage('EIN must be string or null'),
   body('industry').optional({ nullable: true }).custom((val) => val === null || typeof val === 'string').withMessage('Industry must be string or null'),
@@ -66,7 +73,9 @@ const validateOrganizationSettings = [
 ];
 
 router.get('/general', authenticateToken, requirePermission('settings:view'), settingsController.getGeneralSettings);
-router.put('/general', authenticateToken, requirePermission('settings:edit'), validateGeneralSettings, settingsController.updateGeneralSettings);
+// PUT /general edits the active Workspace row — that's a workspace action,
+// so it's gated by workspace:edit rather than settings:edit.
+router.put('/general', authenticateToken, requirePermission('workspace:edit'), validateGeneralSettings, settingsController.updateGeneralSettings);
 
 router.get('/organization', authenticateToken, requirePermission('settings:view'), settingsController.getOrganizationSettings);
 router.put('/organization', authenticateToken, requirePermission('settings:edit'), validateOrganizationSettings, settingsController.updateOrganizationSettings);

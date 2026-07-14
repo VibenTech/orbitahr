@@ -1,11 +1,76 @@
 import type { Request, Response } from 'express';
 import { masterPrisma } from '../app';
 import { invalidateTenantCache } from '@orbitahr/shared-middleware';
+import { workspaceService } from '../services/workspaceService';
+import { auditService } from '../services/auditService';
 import { getDb } from '../utils/getDb';
 import { errorResponse, successResponse } from '../utils/response';
+import { sendControllerError } from '../utils/httpError';
+
+/* ────────────────────────────────────────────────────────────────────
+   Settings split:
+   • /settings/general      → the ACTIVE WORKSPACE (Workspace row for
+     req.user.workspaceId): name, description, timezone; slug and
+     isDefault are read-only context.
+   • /settings/organization → the TENANT (TenantConfig singleton, id=1):
+     company identity (name, logo, locale/date preferences) plus the
+     legal/fiscal fields. Company name/logo also sync to the master-DB
+     Tenant row so platform surfaces stay consistent.
+──────────────────────────────────────────────────────────────────── */
 
 export class SettingsController {
   getGeneralSettings = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const workspace = await workspaceService.getById(req.user!.workspaceId!, getDb(req));
+      res.json(
+        successResponse(
+          {
+            id: workspace.id,
+            name: workspace.name,
+            slug: workspace.slug,
+            description: workspace.description,
+            timezone: workspace.timezone,
+            isDefault: workspace.isDefault,
+            counts: workspace.counts,
+          },
+          'General settings retrieved successfully',
+        ),
+      );
+    } catch (error) {
+      sendControllerError(req, res, error, 'Failed to load general settings');
+    }
+  };
+
+  updateGeneralSettings = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { name, description, timezone } = req.body;
+      const updated = await workspaceService.update(
+        req.user!.workspaceId!,
+        { name, description, timezone },
+        getDb(req),
+      );
+      auditService
+        .log(getDb(req), auditService.fromReq(req), 'Update', 'Workspace', updated.id, `Updated workspace ${updated.name} from Settings`)
+        .catch(() => null);
+      res.json(
+        successResponse(
+          {
+            id: updated.id,
+            name: updated.name,
+            slug: updated.slug,
+            description: updated.description,
+            timezone: updated.timezone,
+            isDefault: updated.isDefault,
+          },
+          'General settings updated successfully',
+        ),
+      );
+    } catch (error) {
+      sendControllerError(req, res, error, 'Failed to update general settings');
+    }
+  };
+
+  getOrganizationSettings = async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
       let config = await db.tenantConfig.findUnique({ where: { id: 1 } });
@@ -22,14 +87,23 @@ export class SettingsController {
         successResponse(
           {
             name: config.name,
-            slug: config.slug,
+            slug: config.slug, // read-only: the tenant subdomain is platform infrastructure
             logoUrl: config.logoUrl,
             timezone: config.timezone,
             locale: config.locale,
             dateFormat: config.dateFormat,
             firstDayOfWeek: config.firstDayOfWeek,
+            legalName: config.legalName,
+            ein: config.ein,
+            industry: config.industry,
+            companySize: config.companySize,
+            fiscalYearStart: config.fiscalYearStart,
+            holidayCalendar: config.holidayCalendar,
+            workingDays: config.workingDays,
+            standardHours: config.standardHours,
+            probationMonths: config.probationMonths,
           },
-          'General settings retrieved successfully',
+          'Organization settings retrieved successfully',
         ),
       );
     } catch (error) {
@@ -37,19 +111,43 @@ export class SettingsController {
     }
   };
 
-  updateGeneralSettings = async (req: Request, res: Response): Promise<void> => {
+  updateOrganizationSettings = async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const { name, slug, logoUrl, timezone, locale, dateFormat, firstDayOfWeek } = req.body;
+      const {
+        name,
+        logoUrl,
+        timezone,
+        locale,
+        dateFormat,
+        firstDayOfWeek,
+        legalName,
+        ein,
+        industry,
+        companySize,
+        fiscalYearStart,
+        holidayCalendar,
+        workingDays,
+        standardHours,
+        probationMonths,
+      } = req.body;
 
       const dataToUpdate: Record<string, any> = {};
       if (typeof name === 'string' && name.trim()) dataToUpdate.name = name.trim();
-      if (typeof slug === 'string' && slug.trim()) dataToUpdate.slug = slug.trim();
       if (logoUrl !== undefined) dataToUpdate.logoUrl = logoUrl ? String(logoUrl).trim() : null;
       if (typeof timezone === 'string' && timezone.trim()) dataToUpdate.timezone = timezone.trim();
       if (typeof locale === 'string' && locale.trim()) dataToUpdate.locale = locale.trim();
       if (typeof dateFormat === 'string' && dateFormat.trim()) dataToUpdate.dateFormat = dateFormat.trim();
       if (typeof firstDayOfWeek === 'string' && firstDayOfWeek.trim()) dataToUpdate.firstDayOfWeek = firstDayOfWeek.trim();
+      if (legalName !== undefined) dataToUpdate.legalName = legalName ? String(legalName).trim() : null;
+      if (ein !== undefined) dataToUpdate.ein = ein ? String(ein).trim() : null;
+      if (industry !== undefined) dataToUpdate.industry = industry ? String(industry).trim() : null;
+      if (companySize !== undefined) dataToUpdate.companySize = companySize ? String(companySize).trim() : null;
+      if (typeof fiscalYearStart === 'string' && fiscalYearStart.trim()) dataToUpdate.fiscalYearStart = fiscalYearStart.trim();
+      if (holidayCalendar !== undefined) dataToUpdate.holidayCalendar = holidayCalendar ? String(holidayCalendar).trim() : null;
+      if (typeof workingDays === 'string') dataToUpdate.workingDays = workingDays.trim();
+      if (typeof standardHours === 'number' && standardHours > 0) dataToUpdate.standardHours = standardHours;
+      if (typeof probationMonths === 'number' && probationMonths >= 0) dataToUpdate.probationMonths = probationMonths;
 
       const updated = await db.tenantConfig.upsert({
         where: { id: 1 },
@@ -57,12 +155,14 @@ export class SettingsController {
         create: {
           id: 1,
           name: dataToUpdate.name ?? req.tenant?.name ?? 'OrbitaHR',
-          slug: dataToUpdate.slug ?? req.tenant?.slug ?? 'workspace',
+          slug: req.tenant?.slug ?? 'workspace',
           ...dataToUpdate,
         },
       });
 
-      if (req.tenant?.slug) {
+      // Sync company identity to the master-DB Tenant row (platform surfaces
+      // read name/logo from there). Soft-fail in single-tenant/standalone mode.
+      if (req.tenant?.slug && (dataToUpdate.name || logoUrl !== undefined)) {
         try {
           await masterPrisma.tenant.update({
             where: { slug: req.tenant.slug },
@@ -87,89 +187,6 @@ export class SettingsController {
             locale: updated.locale,
             dateFormat: updated.dateFormat,
             firstDayOfWeek: updated.firstDayOfWeek,
-          },
-          'General settings updated successfully',
-        ),
-      );
-    } catch (error) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  getOrganizationSettings = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const db = getDb(req);
-      let config = await db.tenantConfig.findUnique({ where: { id: 1 } });
-      if (!config) {
-        config = await db.tenantConfig.create({
-          data: {
-            id: 1,
-            name: req.tenant?.name ?? 'OrbitaHR',
-            slug: req.tenant?.slug ?? 'workspace',
-          },
-        });
-      }
-      res.json(
-        successResponse(
-          {
-            legalName: config.legalName,
-            ein: config.ein,
-            industry: config.industry,
-            companySize: config.companySize,
-            fiscalYearStart: config.fiscalYearStart,
-            holidayCalendar: config.holidayCalendar,
-            workingDays: config.workingDays,
-            standardHours: config.standardHours,
-            probationMonths: config.probationMonths,
-          },
-          'Organization settings retrieved successfully',
-        ),
-      );
-    } catch (error) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  updateOrganizationSettings = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const db = getDb(req);
-      const {
-        legalName,
-        ein,
-        industry,
-        companySize,
-        fiscalYearStart,
-        holidayCalendar,
-        workingDays,
-        standardHours,
-        probationMonths,
-      } = req.body;
-
-      const dataToUpdate: Record<string, any> = {};
-      if (legalName !== undefined) dataToUpdate.legalName = legalName ? String(legalName).trim() : null;
-      if (ein !== undefined) dataToUpdate.ein = ein ? String(ein).trim() : null;
-      if (industry !== undefined) dataToUpdate.industry = industry ? String(industry).trim() : null;
-      if (companySize !== undefined) dataToUpdate.companySize = companySize ? String(companySize).trim() : null;
-      if (typeof fiscalYearStart === 'string' && fiscalYearStart.trim()) dataToUpdate.fiscalYearStart = fiscalYearStart.trim();
-      if (holidayCalendar !== undefined) dataToUpdate.holidayCalendar = holidayCalendar ? String(holidayCalendar).trim() : null;
-      if (typeof workingDays === 'string') dataToUpdate.workingDays = workingDays.trim();
-      if (typeof standardHours === 'number' && standardHours > 0) dataToUpdate.standardHours = standardHours;
-      if (typeof probationMonths === 'number' && probationMonths >= 0) dataToUpdate.probationMonths = probationMonths;
-
-      const updated = await db.tenantConfig.upsert({
-        where: { id: 1 },
-        update: dataToUpdate,
-        create: {
-          id: 1,
-          name: req.tenant?.name ?? 'OrbitaHR',
-          slug: req.tenant?.slug ?? 'workspace',
-          ...dataToUpdate,
-        },
-      });
-
-      res.json(
-        successResponse(
-          {
             legalName: updated.legalName,
             ein: updated.ein,
             industry: updated.industry,
@@ -188,4 +205,3 @@ export class SettingsController {
     }
   };
 }
-

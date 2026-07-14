@@ -4,6 +4,7 @@ import { create, type StateCreator } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { toast } from "sonner";
 import { authApi, type User, type WorkspaceSummary } from "@/lib/api";
+import { setWorkspaceAccessRevokedHandler } from "@/lib/api/client";
 import { redirectToLogin } from "@/lib/auth-redirect";
 import { clearAllQueries } from "@/services/crud-dispatcher";
 
@@ -217,6 +218,50 @@ export const useAuthStore = create<AuthState>()(
     },
   ),
 );
+
+// Recovery for a session whose workspace was deleted out from under it
+// (another admin removed it): every authenticated call 403s — including
+// /api/auth/profile — so the only way back is a token refresh, which
+// re-anchors the session on the user's default membership, then a profile
+// refetch against the fresh token. Registered on the transport hook to
+// avoid a client → store circular import.
+let revokedRecoveryInFlight = false;
+setWorkspaceAccessRevokedHandler(() => {
+  if (revokedRecoveryInFlight) return;
+  revokedRecoveryInFlight = true;
+  void (async () => {
+    try {
+      const refreshed = await fetch("/api/auth/refresh", { method: "POST", credentials: "same-origin" })
+        .then((r) => r.ok)
+        .catch(() => false);
+      if (!refreshed) {
+        await useAuthStore.getState().logout();
+        redirectToLogin();
+        return;
+      }
+      const profile = await authApi.getProfile();
+      const user = profile.success ? profile.data : null;
+      if (!user) {
+        await useAuthStore.getState().logout();
+        redirectToLogin();
+        return;
+      }
+      useAuthStore.setState({ user, isAuthenticated: true });
+      clearAllQueries();
+      const landed = user.workspaces?.find((w) => w.id === user.workspaceId)?.name;
+      toast.error(
+        landed
+          ? `Your workspace was removed — you were switched to ${landed}.`
+          : "Your workspace was removed — you were switched to another workspace.",
+      );
+    } catch {
+      await useAuthStore.getState().logout();
+      redirectToLogin();
+    } finally {
+      revokedRecoveryInFlight = false;
+    }
+  })();
+});
 
 // Selectors (stable references avoid unnecessary re-renders).
 export const useUser = () => useAuthStore((s) => s.user);

@@ -1,13 +1,34 @@
 import type { Request, Response } from 'express';
-import { workspaceService } from '../services/workspaceService';
-import { auditService } from '../services/auditService';
+import { workspaceService, type DeleteWorkspaceOptions, type EmployeeConflict } from '../services/workspaceService';
+import { auditService, type AuditContext } from '../services/auditService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
+import { sendControllerError } from '../utils/httpError';
 
 export class WorkspaceController {
-  // POST /api/workspaces — gated by workspace:create (requirePermission on
-  // the route); Super Admins bypass automatically.
-  async create(req: Request, res: Response): Promise<void> {
+  // GET /api/workspaces — workspace:view
+  list = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const rows = await workspaceService.list(getDb(req));
+      res.json({ success: true, message: 'Workspaces retrieved', data: rows });
+    } catch (error) {
+      sendControllerError(req, res, error, 'Failed to list workspaces');
+    }
+  };
+
+  // GET /api/workspaces/current — any authenticated member; feeds the
+  // Settings → General tab with the active workspace's details.
+  current = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const row = await workspaceService.getById(req.user!.workspaceId!, getDb(req));
+      res.json({ success: true, message: 'Workspace retrieved', data: row });
+    } catch (error) {
+      sendControllerError(req, res, error, 'Failed to load current workspace');
+    }
+  };
+
+  // POST /api/workspaces — workspace:create
+  create = async (req: Request, res: Response): Promise<void> => {
     try {
       const body = req.body ?? {};
       const row = await workspaceService.create(
@@ -23,5 +44,98 @@ export class WorkspaceController {
       const message = error instanceof Error ? error.message : 'Failed to create workspace';
       res.status(400).json(errorResponse(message));
     }
-  }
+  };
+
+  // PATCH /api/workspaces/:id — workspace:edit (slug is immutable)
+  update = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const body = req.body ?? {};
+      const row = await workspaceService.update(
+        req.params.id as string,
+        { name: body.name, description: body.description, timezone: body.timezone },
+        getDb(req),
+      );
+      auditService
+        .log(getDb(req), auditService.fromReq(req), 'Update', 'Workspace', row.id, `Updated workspace ${row.name}`)
+        .catch(() => null);
+      res.json({ success: true, message: 'Workspace updated', data: row });
+    } catch (error) {
+      sendControllerError(req, res, error, 'Failed to update workspace');
+    }
+  };
+
+  // POST /api/workspaces/:id/set-default — workspace:edit
+  setDefault = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const row = await workspaceService.setDefault(req.params.id as string, getDb(req));
+      auditService
+        .log(getDb(req), auditService.fromReq(req), 'Update', 'Workspace', row.id, `Set default workspace to ${row.name}`)
+        .catch(() => null);
+      res.json({ success: true, message: 'Default workspace updated', data: row });
+    } catch (error) {
+      sendControllerError(req, res, error, 'Failed to set default workspace');
+    }
+  };
+
+  // GET /api/workspaces/:id/delete-impact?targetId= — workspace:delete
+  deleteImpact = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const targetId = typeof req.query.targetId === 'string' && req.query.targetId ? req.query.targetId : undefined;
+      const impact = await workspaceService.getDeleteImpact(req.params.id as string, targetId, getDb(req));
+      res.json({ success: true, message: 'Delete impact computed', data: impact });
+    } catch (error) {
+      sendControllerError(req, res, error, 'Failed to compute delete impact');
+    }
+  };
+
+  // DELETE /api/workspaces/:id — workspace:delete
+  remove = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const body = req.body ?? {};
+      const opts: DeleteWorkspaceOptions =
+        body.mode === 'migrate'
+          ? { mode: 'migrate', targetWorkspaceId: body.targetWorkspaceId }
+          : { mode: 'purge' };
+
+      const result = await workspaceService.remove(req.params.id as string, opts, getDb(req));
+
+      // The audit row is written after the workspace is gone. fromReq()'s
+      // workspaceId may point at the deleted workspace — its AuditLog FK
+      // insert would fail silently — so anchor the entry to a surviving
+      // workspace (migrate target) or leave it tenant-wide (null).
+      const ctx: AuditContext = {
+        ...auditService.fromReq(req),
+        workspaceId:
+          result.mode === 'migrate'
+            ? result.targetWorkspaceId
+            : req.user!.workspaceId! === result.deletedWorkspaceId
+              ? undefined
+              : req.user!.workspaceId!,
+      };
+      auditService
+        .log(
+          getDb(req),
+          ctx,
+          'Delete',
+          'Workspace',
+          result.deletedWorkspaceId,
+          `Deleted workspace ${result.deletedWorkspaceName} (mode=${result.mode})`,
+          'WARNING',
+        )
+        .catch(() => null);
+
+      res.json({ success: true, message: 'Workspace deleted', data: result });
+    } catch (error) {
+      const conflicts = (error as { conflicts?: EmployeeConflict[] })?.conflicts;
+      if (conflicts) {
+        res.status(409).json({
+          success: false,
+          message: error instanceof Error ? error.message : 'Employee conflicts prevent migration',
+          data: { conflicts },
+        });
+        return;
+      }
+      sendControllerError(req, res, error, 'Failed to delete workspace');
+    }
+  };
 }

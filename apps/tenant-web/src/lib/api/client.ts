@@ -44,6 +44,16 @@ export interface SortQuery {
 
 export type FilterQuery = Record<string, string | number | boolean | undefined>;
 
+// Fired when the backend reports the session's workspace no longer exists
+// (403 "Workspace access revoked" — e.g. another admin deleted it). The
+// auth store registers a handler that switches the session to a surviving
+// workspace; registration avoids a client → store circular import.
+let onWorkspaceAccessRevoked: (() => void) | null = null;
+
+export function setWorkspaceAccessRevokedHandler(handler: () => void): void {
+  onWorkspaceAccessRevoked = handler;
+}
+
 // Singleton refresh promise so concurrent 401s trigger only one refresh call.
 let refreshPromise: Promise<boolean> | null = null;
 
@@ -105,9 +115,10 @@ export async function apiRequest<T>(
       }
 
       let errorMessage = `HTTP error! status: ${response.status}`;
+      let errorBody: unknown = null;
       try {
-        const errorData = await response.json();
-        errorMessage = errorData.message || errorMessage;
+        errorBody = await response.json();
+        errorMessage = (errorBody as { message?: string })?.message || errorMessage;
       } catch {
         errorMessage = response.statusText || errorMessage;
       }
@@ -120,8 +131,17 @@ export async function apiRequest<T>(
         redirectToLogin();
       }
 
+      if (response.status === 403 && /workspace access revoked/i.test(errorMessage)) {
+        // Fire-and-forget: the request still fails, but the registered
+        // handler re-anchors the session on a surviving workspace.
+        onWorkspaceAccessRevoked?.();
+      }
+
       const err = new Error(errorMessage);
       (err as any).status = response.status;
+      // Full parsed body — mutation error handlers read structured payloads
+      // from here (e.g. the 409 migrate-conflict list).
+      (err as any).data = errorBody;
       throw err;
     }
 

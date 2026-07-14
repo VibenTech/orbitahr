@@ -1,5 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { settingsApi, type GeneralSettingsPayload, type OrganizationSettingsPayload } from "@/lib/api/settings";
+import {
+  settingsApi,
+  type GeneralSettingsPayload,
+  type GeneralSettingsUpdate,
+  type OrganizationSettingsUpdate,
+} from "@/lib/api/settings";
+import { useAuthStore } from "@/lib/stores/auth-store";
 import { toast } from "sonner";
 
 export const SETTINGS_QUERY_KEYS = {
@@ -22,15 +28,21 @@ export function useGeneralSettings() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async (payload: Partial<GeneralSettingsPayload>) => {
+    mutationFn: async (payload: GeneralSettingsUpdate) => {
       const res = await settingsApi.updateGeneralSettings(payload);
       if (!res.success || !res.data) {
         throw new Error(res.message || "Failed to update general settings");
       }
       return res.data;
     },
-    onSuccess: (data) => {
-      queryClient.setQueryData(SETTINGS_QUERY_KEYS.general, data);
+    onSuccess: (data: GeneralSettingsPayload) => {
+      queryClient.setQueryData(SETTINGS_QUERY_KEYS.general, (prev: GeneralSettingsPayload | undefined) =>
+        prev ? { ...prev, ...data } : data,
+      );
+      // General edits the active Workspace row — the Workspaces tab and the
+      // sidebar switcher (auth payload) both show its name.
+      queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+      void useAuthStore.getState().refreshPermissions();
       toast.success("General settings saved successfully");
     },
     onError: (err: Error) => {
@@ -64,7 +76,7 @@ export function useOrganizationSettings() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async (payload: Partial<OrganizationSettingsPayload>) => {
+    mutationFn: async (payload: OrganizationSettingsUpdate) => {
       const res = await settingsApi.updateOrganizationSettings(payload);
       if (!res.success || !res.data) {
         throw new Error(res.message || "Failed to update organization settings");

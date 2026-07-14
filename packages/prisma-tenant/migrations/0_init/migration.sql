@@ -4121,3 +4121,30 @@ ALTER TABLE "TaxScheme" ADD CONSTRAINT "TaxScheme_workspaceId_fkey" FOREIGN KEY 
 -- AddForeignKey
 ALTER TABLE "TaxBracket" ADD CONSTRAINT "TaxBracket_schemeId_fkey" FOREIGN KEY ("schemeId") REFERENCES "TaxScheme"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
+
+-- ─────────────────────────────────────────────────────────────────────
+-- Partial / expression unique indexes.
+-- Prisma's schema language cannot express these, so `prisma migrate diff`
+-- neither generates nor detects them — they MUST be maintained here by
+-- hand. They enforce single-default / single-active invariants that the
+-- service layer relies on (e.g. exactly one default Workspace).
+-- ─────────────────────────────────────────────────────────────────────
+
+-- Org-wide roles (workspaceId IS NULL) get the name uniqueness that the
+-- composite unique [workspaceId, name] cannot enforce for NULLs.
+CREATE UNIQUE INDEX "role_org_name_uq" ON "Role" ("name") WHERE ("workspaceId" IS NULL);
+CREATE UNIQUE INDEX "role_assignment_org_uq" ON "RoleAssignment" ("userId", "roleId") WHERE ("workspaceId" IS NULL);
+CREATE UNIQUE INDEX "permission_cache_org_uq" ON "EffectivePermissionCache" ("userId") WHERE ("workspaceId" IS NULL);
+
+-- One active policy per leave type per scope (workspace or tenant-wide).
+CREATE UNIQUE INDEX "leave_policy_active_uq" ON "LeavePolicy" ("leaveTypeId", COALESCE("workspaceId", '')) WHERE ("isActive" AND "deletedAt" IS NULL);
+
+-- One open (effectiveTo IS NULL) row per employee.
+CREATE UNIQUE INDEX "employee_compensation_open_uq" ON "EmployeeCompensation" ("employeeId") WHERE ("effectiveTo" IS NULL);
+CREATE UNIQUE INDEX "employee_assignment_open_uq" ON "EmployeeAssignment" ("employeeId") WHERE ("effectiveTo" IS NULL);
+
+-- Exactly one live default Workspace / base Currency tenant-wide, and one
+-- default membership per user.
+CREATE UNIQUE INDEX "workspace_default_uq" ON "Workspace" ((true)) WHERE ("isDefault" AND "deletedAt" IS NULL);
+CREATE UNIQUE INDEX "currency_base_uq" ON "Currency" ((true)) WHERE ("isBase" AND "deletedAt" IS NULL);
+CREATE UNIQUE INDEX "membership_default_uq" ON "WorkspaceMembership" ("userId") WHERE ("isDefault" AND "deletedAt" IS NULL);
