@@ -844,20 +844,21 @@ function MyOnboardingPanel() {
   if (isLoading || !summary) return <KpiSkeleton />;
   if (!summary.me) return <NoEmployeeNote what="your onboarding checklist" />;
   const o = summary.me.onboarding;
-  if (!o) return null;
   return (
     <Card className="p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[13px] font-medium text-muted-foreground">My Onboarding</p>
-          <p className="mt-1.5 text-2xl font-semibold tabular-nums">{o.progress}%</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums">{o ? `${o.progress}%` : "—"}</p>
         </div>
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-success/10 text-success ring-1 ring-success/20">
           <LogIn className="h-5 w-5" />
         </div>
       </div>
       <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3 text-[13px]">
-        <span className="text-muted-foreground">{o.tasksDone} of {o.tasksTotal} tasks done</span>
+        <span className="text-muted-foreground">
+          {o ? `${o.tasksDone} of ${o.tasksTotal} tasks done` : "No active onboarding"}
+        </span>
       </div>
     </Card>
   );
