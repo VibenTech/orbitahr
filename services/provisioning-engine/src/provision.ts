@@ -3,56 +3,25 @@ import fs from 'fs';
 import path from 'path';
 import { Client as PgClient } from 'pg';
 import { PrismaClient } from '@prisma/master-client';
-import { PrismaClient as TenantPrismaClient, type RbacModule } from '@prisma/tenant-client';
-import { buildSystemRoles, SUPER_ADMIN_ROLE_NAME } from '@orbitahr/shared-types';
+import {
+  PrismaClient as TenantPrismaClient,
+  type RbacModule,
+  type PermissionAction,
+  type PermissionScope,
+} from '@prisma/tenant-client';
+import {
+  buildSystemRoles,
+  SUPER_ADMIN_ROLE_NAME,
+  seedCurrencies,
+  COUNTRY_SEED,
+  CITY_SEED,
+  type SeedRole,
+} from '@orbitahr/shared-types';
 import bcrypt from 'bcryptjs';
 
 const masterPrisma = new PrismaClient({
   datasources: { db: { url: process.env['MASTER_DATABASE_URL'] } },
 });
-
-// Canonical currency list seeded into every new tenant DB.
-// Keep in sync with services/tenant-api/src/utils/currencies.ts and the
-// `add_currency_table_and_user_fk` Prisma migration (the authoritative seed).
-const DEFAULT_CURRENCY_CODE = 'USD';
-const CURRENCY_SEED: Array<{ code: string; name: string; symbol: string }> = [
-  { code: 'USD', name: 'US Dollar', symbol: '$' },
-  { code: 'EUR', name: 'Euro', symbol: '€' },
-  { code: 'GBP', name: 'British Pound', symbol: '£' },
-  { code: 'PKR', name: 'Pakistani Rupee', symbol: '₨' },
-  { code: 'INR', name: 'Indian Rupee', symbol: '₹' },
-  { code: 'AED', name: 'UAE Dirham', symbol: 'د.إ' },
-  { code: 'SAR', name: 'Saudi Riyal', symbol: '﷼' },
-  { code: 'CAD', name: 'Canadian Dollar', symbol: 'C$' },
-  { code: 'AUD', name: 'Australian Dollar', symbol: 'A$' },
-  { code: 'JPY', name: 'Japanese Yen', symbol: '¥' },
-  { code: 'CNY', name: 'Chinese Yuan', symbol: '¥' },
-  { code: 'CHF', name: 'Swiss Franc', symbol: 'CHF' },
-  { code: 'SGD', name: 'Singapore Dollar', symbol: 'S$' },
-  { code: 'HKD', name: 'Hong Kong Dollar', symbol: 'HK$' },
-  { code: 'NZD', name: 'New Zealand Dollar', symbol: 'NZ$' },
-  { code: 'ZAR', name: 'South African Rand', symbol: 'R' },
-  { code: 'BRL', name: 'Brazilian Real', symbol: 'R$' },
-  { code: 'MXN', name: 'Mexican Peso', symbol: '$' },
-  { code: 'SEK', name: 'Swedish Krona', symbol: 'kr' },
-  { code: 'NOK', name: 'Norwegian Krone', symbol: 'kr' },
-  { code: 'DKK', name: 'Danish Krone', symbol: 'kr' },
-  { code: 'TRY', name: 'Turkish Lira', symbol: '₺' },
-  { code: 'MYR', name: 'Malaysian Ringgit', symbol: 'RM' },
-  { code: 'IDR', name: 'Indonesian Rupiah', symbol: 'Rp' },
-  { code: 'THB', name: 'Thai Baht', symbol: '฿' },
-  { code: 'PHP', name: 'Philippine Peso', symbol: '₱' },
-  { code: 'BDT', name: 'Bangladeshi Taka', symbol: '৳' },
-  { code: 'LKR', name: 'Sri Lankan Rupee', symbol: 'Rs' },
-  { code: 'EGP', name: 'Egyptian Pound', symbol: 'E£' },
-  { code: 'NGN', name: 'Nigerian Naira', symbol: '₦' },
-  { code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' },
-  { code: 'QAR', name: 'Qatari Riyal', symbol: '﷼' },
-  { code: 'KWD', name: 'Kuwaiti Dinar', symbol: 'د.ك' },
-  { code: 'BHD', name: 'Bahraini Dinar', symbol: '.د.ب' },
-  { code: 'OMR', name: 'Omani Rial', symbol: '﷼' },
-  { code: 'PLN', name: 'Polish Zloty', symbol: 'zł' },
-];
 
 // ─── Utilities ───────────────────────────────────────────
 
@@ -279,6 +248,32 @@ interface SeedTenantInput {
   adminPassword: string;
 }
 
+// Catalog → schema enum mapping (same rules as tenant-api utils/seed.ts):
+// the shared RBAC catalog uses lowercase/kebab-case ids, the Prisma enums
+// use UPPERCASE/underscored values.
+function toAction(action: string): PermissionAction {
+  return action.toUpperCase() as PermissionAction;
+}
+
+function toModule(module: string): RbacModule {
+  return module.replace(/-/g, '_') as RbacModule;
+}
+
+function toScope(scope: string): PermissionScope {
+  if (scope === 'own') return 'OWN';
+  if (scope === 'team') return 'TEAM';
+  // Only the Super Admin role is seeded here — org-wide grants are ALL.
+  return 'ALL';
+}
+
+function toFieldMode(
+  mode: SeedRole['permissions'][number]['fieldMode'],
+): 'ALL' | 'INCLUDE' | 'EXCLUDE' {
+  if (mode === 'include') return 'INCLUDE';
+  if (mode === 'exclude') return 'EXCLUDE';
+  return 'ALL';
+}
+
 async function seedTenant(
   prisma: TenantPrismaClient,
   input: SeedTenantInput,
@@ -286,97 +281,94 @@ async function seedTenant(
   const { slug, name, plan, adminEmail, adminPassword } = input;
   const passwordHash = await bcrypt.hash(adminPassword, 12);
 
-  // Organization — exactly one row per tenant DB
+  // TenantConfig — the singleton configuration row (id = 1)
   const planMap: Record<ProvisionInput['plan'], string> = {
     FREE: 'free',
     STARTER: 'business',
     GROWTH: 'business',
     ENTERPRISE: 'enterprise',
   };
-  const organization = await prisma.organization.create({
-    data: { name, slug, plan: planMap[plan] ?? 'business' },
+  await prisma.tenantConfig.create({
+    data: { id: 1, name, slug, plan: planMap[plan] ?? 'business' },
   });
 
-  // System roles + granular permissions (shared catalog)
-  const roleIdsByName = new Map<string, string>();
-  for (const roleDef of buildSystemRoles()) {
-    const role = await prisma.role.create({
-      data: {
-        organizationId: organization.id,
-        name: roleDef.name,
-        description: roleDef.description,
-        color: roleDef.color,
-        isSystem: roleDef.isSystem,
-      },
-    });
-    roleIdsByName.set(roleDef.name, role.id);
-    await prisma.permission.createMany({
-      data: roleDef.permissions.map((p) => ({
-        roleId: role.id,
-        // Safe: RBAC_MODULE_IDS (source of roleDef.permissions) matches the
-        // RbacModule enum values 1:1.
-        module: p.module as RbacModule,
-        action: p.action,
-        scope: p.scope,
-      })),
-    });
-  }
+  // Default workspace — the scoping hub for all HR data
+  const workspace = await prisma.workspace.create({
+    data: { name: 'Main Workspace', slug: 'main', isDefault: true },
+  });
 
-  // Default departments
-  const deptNames = ['Engineering', 'HR', 'Finance', 'Operations'];
-  for (const deptName of deptNames) {
-    await prisma.department.create({
-      data: { organizationId: organization.id, name: deptName },
-    });
-  }
+  // Super Admin role only, with the full permission grant. No other
+  // system roles are seeded — the owner creates their own roles from
+  // Settings → Roles & Permissions.
+  const superAdminDef = buildSystemRoles().find(
+    (r) => r.name === SUPER_ADMIN_ROLE_NAME,
+  );
+  if (!superAdminDef) throw new Error('Super Admin role definition missing');
 
-  // Admin user + Super Admin role assignment
-  const superAdminRoleId = roleIdsByName.get(SUPER_ADMIN_ROLE_NAME);
-  if (!superAdminRoleId) throw new Error('Super Admin role was not seeded');
+  const superAdminRole = await prisma.role.create({
+    data: {
+      name: superAdminDef.name,
+      kind: 'ORGANIZATION',
+      description: superAdminDef.description,
+      color: superAdminDef.color,
+      isSystem: true,
+    },
+  });
+  await prisma.permission.createMany({
+    data: superAdminDef.permissions.map((p) => ({
+      roleId: superAdminRole.id,
+      module: toModule(p.module),
+      action: toAction(p.action),
+      scope: toScope(p.scope),
+      fieldMode: toFieldMode(p.fieldMode),
+      fieldList: p.fieldList ?? [],
+    })),
+  });
 
+  // Owner login + workspace membership + org-wide Super Admin grant
+  // (workspaceId null = applies across all workspaces). No Employee
+  // record is created — the owner adds employees (including themselves)
+  // from the Employees module.
   const adminUser = await prisma.user.create({
     data: {
-      organizationId: organization.id,
       email: adminEmail,
       passwordHash,
-      name: 'Admin User',
-      status: 'active',
+      name: 'Workspace Owner',
+      status: 'ACTIVE',
     },
   });
-  await prisma.userRoleAssignment.create({
-    data: { userId: adminUser.id, roleId: superAdminRoleId },
-  });
-
-  // Employee record for the admin (HR modules key off Employee)
-  await prisma.employee.create({
+  await prisma.workspaceMembership.create({
     data: {
-      organizationId: organization.id,
       userId: adminUser.id,
-      firstName: 'Admin',
-      lastName: 'User',
-      email: adminEmail,
-      departmentName: 'Operations',
-      jobTitle: 'Administrator',
-      status: 'active',
-      startDate: new Date(),
+      workspaceId: workspace.id,
+      status: 'ACTIVE',
+      isDefault: true,
     },
   });
+  await prisma.roleAssignment.create({
+    data: { userId: adminUser.id, roleId: superAdminRole.id },
+  });
 
-  // Available currencies — USD is the base currency
-  for (const currency of CURRENCY_SEED) {
-    const isBase = currency.code === DEFAULT_CURRENCY_CODE;
-    await prisma.currency.upsert({
-      where: {
-        organizationId_code: { organizationId: organization.id, code: currency.code },
-      },
-      update: { name: currency.name, symbol: currency.symbol },
-      create: {
-        organizationId: organization.id,
-        code: currency.code,
-        name: currency.name,
-        symbol: currency.symbol,
-        isBase,
-      },
+  // Reference data from the shared seed catalog (@orbitahr/shared-types):
+  // currencies (USD base), countries and cities.
+  await seedCurrencies(prisma);
+
+  const countryIdByCode = new Map<string, string>();
+  for (const c of COUNTRY_SEED) {
+    const country = await prisma.country.upsert({
+      where: { code: c.code },
+      update: { name: c.name, phoneCode: c.phoneCode },
+      create: { code: c.code, name: c.name, phoneCode: c.phoneCode },
+    });
+    countryIdByCode.set(c.code, country.id);
+  }
+  for (const c of CITY_SEED) {
+    const countryId = countryIdByCode.get(c.countryCode);
+    if (!countryId) continue;
+    await prisma.city.upsert({
+      where: { countryId_name: { countryId, name: c.name } },
+      update: {},
+      create: { name: c.name, countryId },
     });
   }
 }
