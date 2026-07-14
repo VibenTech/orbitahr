@@ -1,11 +1,32 @@
 // Dev/demo seed for a tenant database on the enterprise schema
-// (TenantConfig singleton + Workspace + WorkspaceMembership + RBAC v2).
+// (TenantConfig singleton + Workspace + WorkspaceMembership + RBAC v2 + Full Modules).
 // Idempotent — safe to run repeatedly against the same DB.
 //
 // Usage:  cd services/tenant-api && bun run db:seed
 // Target: DATABASE_URL (falls back to TENANT_DEV_DATABASE_URL for local dev)
 
-import { PrismaClient, type PermissionAction, type PermissionScope, type RbacModule } from '@prisma/tenant-client';
+import {
+  PrismaClient,
+  type PermissionAction,
+  type PermissionScope,
+  type RbacModule,
+  JobLevel,
+  AssetStatus,
+  OnboardingStatus,
+  OffboardingStatus,
+  OffboardingReason,
+  JobStatus,
+  InterviewType,
+  InterviewStatus,
+  ProjectStatus,
+  Priority,
+  PolicyStatus,
+  ChannelType,
+  SurveyStatus,
+  CaseSeverity,
+  DisciplinaryStatus,
+  OneOnOneStatus,
+} from '@prisma/tenant-client';
 import {
   buildSystemRoles,
   SUPER_ADMIN_ROLE_NAME,
@@ -16,6 +37,7 @@ import {
 } from '@orbitahr/shared-types';
 import bcrypt from 'bcryptjs';
 import { payrollService } from '../services/payrollService';
+import { seedFieldPolicies } from '../../scripts/seedFieldPolicies';
 
 if (!process.env.DATABASE_URL && process.env.TENANT_DEV_DATABASE_URL) {
   process.env.DATABASE_URL = process.env.TENANT_DEV_DATABASE_URL;
@@ -30,10 +52,6 @@ const WORKSPACE_NAME = 'Main Workspace';
 const DEMO_PASSWORD = 'password';
 
 // ── Catalog → schema enum mapping ─────────────────────────────────────────
-// The shared seed catalog still speaks lowercase ('view', 'own'|'team'|'all');
-// the new schema stores enums. 'all' maps to WORKSPACE for regular roles —
-// the Super Admin role gets ALL (and bypasses checks anyway).
-
 function toAction(action: string): PermissionAction {
   return action.toUpperCase() as PermissionAction;
 }
@@ -55,7 +73,6 @@ function toFieldMode(mode: SeedRole['permissions'][number]['fieldMode']): 'ALL' 
 }
 
 async function upsertRole(roleDef: SeedRole): Promise<string> {
-  // System roles are ORGANIZATION-kind (workspaceId null → org-wide).
   let role = await prisma.role.findFirst({
     where: { workspaceId: null, name: roleDef.name },
     select: { id: true },
@@ -90,7 +107,6 @@ async function upsertRole(roleDef: SeedRole): Promise<string> {
       },
     });
   }
-  // Prune permissions that are no longer part of the catalog for this role
   await prisma.permission.deleteMany({
     where: {
       roleId: role.id,
@@ -110,7 +126,6 @@ interface DemoUserSpec {
   roleName: string;
   jobTitle: string;
   departmentName: string;
-  /** email of the manager's user (must be seeded earlier in the list) */
   managerEmail?: string;
 }
 
@@ -180,6 +195,10 @@ async function main() {
   }
   console.log(`✅ Roles: ${[...roleIdsByName.keys()].join(', ')}`);
 
+  // ── Field Policies Parity ──────────────────────────────────────────────
+  await seedFieldPolicies(prisma);
+  console.log('✅ Field policies seeded');
+
   // ── Departments ───────────────────────────────────────────────────────
   const departmentIdsByName = new Map<string, string>();
   for (const name of ['Engineering', 'HR', 'Finance', 'Operations']) {
@@ -192,6 +211,27 @@ async function main() {
     departmentIdsByName.set(name, dept.id);
   }
   console.log('✅ Departments seeded');
+
+  // ── Positions (Job Titles / Roles hierarchy) ───────────────────────────
+  const positionSpecs = [
+    { name: 'System Administrator', description: 'System Operations & Infrastructure Administrator' },
+    { name: 'HR Specialist', description: 'Human Resources Management & Compliance Specialist' },
+    { name: 'Engineering Manager', description: 'Engineering Team Leader & Architect' },
+    { name: 'Software Engineer', description: 'Full Stack & Software Systems Engineer' },
+  ];
+  const positionIdsByName = new Map<string, string>();
+  for (const posSpec of positionSpecs) {
+    const pos = await prisma.position.upsert({
+      where: { name: posSpec.name },
+      update: { description: posSpec.description },
+      create: {
+        name: posSpec.name,
+        description: posSpec.description,
+      },
+    });
+    positionIdsByName.set(posSpec.name, pos.id);
+  }
+  console.log('✅ Positions seeded');
 
   // ── Office ────────────────────────────────────────────────────────────
   await prisma.office.upsert({
@@ -210,7 +250,7 @@ async function main() {
   await seedCurrencies(prisma);
   console.log('✅ Currencies seeded');
 
-  // ── Countries & cities (tenant-global lookup data for address dropdowns)
+  // ── Countries & cities ────────────────────────────────────────────────
   const countryIdByCode = new Map<string, string>();
   for (const c of COUNTRY_SEED) {
     const country = await prisma.country.upsert({
@@ -231,7 +271,7 @@ async function main() {
   }
   console.log('✅ Countries & cities seeded');
 
-  // ── Leave types (master data — rules live on LeavePolicy) ─────────────
+  // ── Leave types + policies ─────────────────────────────────────────────
   const annualLeave = await prisma.leaveType.upsert({
     where: { code: 'annual' },
     update: {},
@@ -260,7 +300,7 @@ async function main() {
   }
   console.log('✅ Leave types + default policy seeded');
 
-  // ── Overtime policy (tenant-wide default) ──────────────────────────────
+  // ── Overtime policy ───────────────────────────────────────────────────
   const overtimePolicyExists = await prisma.overtimePolicy.findFirst({
     where: { workspaceId: null, isActive: true },
     select: { id: true },
@@ -284,6 +324,23 @@ async function main() {
   }
   console.log('✅ Overtime policy seeded');
 
+  // ── Shift Templates & Schedules ────────────────────────────────────────
+  const shiftTemplate = await prisma.shiftTemplate.upsert({
+    where: { workspaceId_name: { workspaceId: workspace.id, name: 'Standard Day Shift' } },
+    update: {},
+    create: {
+      workspaceId: workspace.id,
+      name: 'Standard Day Shift',
+      description: 'Standard 9 to 5 daytime work hours',
+      icon: 'Sun',
+      tone: 'primary',
+      cycleWeeks: 1,
+      slots: [{ name: 'Day Shift', startTime: '09:00', endTime: '17:00', headcount: 10 }],
+      isActive: true,
+    },
+  });
+  console.log('✅ Shift template seeded');
+
   // ── Users + memberships + employees + role assignments ────────────────
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
   const employeeIdsByEmail = new Map<string, string>();
@@ -294,6 +351,8 @@ async function main() {
 
     const departmentId = departmentIdsByName.get(spec.departmentName);
     if (!departmentId) throw new Error(`Department not seeded: ${spec.departmentName}`);
+
+    const positionId = positionIdsByName.get(spec.jobTitle) ?? null;
 
     const user = await prisma.user.upsert({
       where: { email: spec.email },
@@ -312,8 +371,6 @@ async function main() {
       create: { userId: user.id, workspaceId: workspace.id, status: 'ACTIVE', isDefault: true },
     });
 
-    // Org-wide assignment (workspaceId null) — compound unique with null
-    // can't be upserted, so find-then-create.
     const existingAssignment = await prisma.roleAssignment.findFirst({
       where: { userId: user.id, roleId, workspaceId: null },
       select: { id: true },
@@ -333,6 +390,7 @@ async function main() {
         lastName: spec.lastName,
         jobTitle: spec.jobTitle,
         departmentId,
+        positionId,
         managerId: managerEmployeeId ?? null,
         membershipId: membership.id,
       },
@@ -346,6 +404,7 @@ async function main() {
         phone: '+92 300 1234567',
         jobTitle: spec.jobTitle,
         departmentId,
+        positionId,
         managerId: managerEmployeeId,
         status: 'ACTIVE',
         startDate: new Date('2025-01-06'),
@@ -355,7 +414,6 @@ async function main() {
     });
     employeeIdsByEmail.set(spec.email, employee.id);
   }
-  // Permission caches may be stale after role re-seeding
   await prisma.effectivePermissionCache.deleteMany({});
   console.log('✅ Users + memberships + employees seeded');
 
@@ -370,8 +428,7 @@ async function main() {
     });
   }
 
-  // ── Demo dashboard content ────────────────────────────────────────────
-  // Birthdays within the next 30 days (year part is irrelevant for birthdays)
+  // ── Demo dashboard content + Attendance + Punch Events ─────────────────
   const today = new Date();
   const dobIn = (daysFromNow: number, yearsOld: number) => {
     const d = new Date(today.getTime() + daysFromNow * 86_400_000);
@@ -386,7 +443,6 @@ async function main() {
     data: { dateOfBirth: dobIn(12, 27) },
   });
 
-  // Today's attendance: admin + employee present, hr late, manager on approved leave
   const dayStart = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
   const at = (h: number, m: number) => new Date(dayStart.getTime() + (h * 60 + m) * 60_000);
   const attendanceSpecs: Array<{ email: string; status: 'PRESENT' | 'LATE'; checkIn: [number, number] }> = [
@@ -410,10 +466,31 @@ async function main() {
         isLate: spec.status === 'LATE',
       },
     });
+
+    // Seed corresponding PunchEvent
+    const punchTime = at(spec.checkIn[0], spec.checkIn[1]);
+    const existingPunch = await prisma.punchEvent.findFirst({
+      where: { workspaceId: workspace.id, employeeId, punchType: 'CHECK_IN', punchTime },
+    });
+    if (!existingPunch) {
+      await prisma.punchEvent.create({
+        data: {
+          workspaceId: workspace.id,
+          employeeId,
+          punchTime,
+          punchType: 'CHECK_IN',
+          source: 'WEB',
+          punchMethod: 'PIN',
+          punchState: 'MATCHED',
+        },
+      });
+    }
   }
 
   const managerEmployeeId = employeeIdsByEmail.get('manager@orbitahr.app');
   const employeeEmployeeId = employeeIdsByEmail.get('employee@orbitahr.app');
+  const hrEmployeeId = employeeIdsByEmail.get('hr@orbitahr.app');
+
   if (managerEmployeeId && (await prisma.leaveRequest.count({ where: { employeeId: managerEmployeeId } })) === 0) {
     await prisma.leaveRequest.create({
       data: {
@@ -428,7 +505,6 @@ async function main() {
       },
     });
   }
-  // One pending request so the approvals KPI has something to show
   if (
     employeeEmployeeId &&
     (await prisma.leaveRequest.count({ where: { employeeId: employeeEmployeeId, status: { in: ['PENDING', 'PENDING_MANAGER', 'PENDING_HR'] } } })) === 0
@@ -441,14 +517,12 @@ async function main() {
         startDate: new Date(dayStart.getTime() + 7 * 86_400_000),
         endDate: new Date(dayStart.getTime() + 9 * 86_400_000),
         days: 3,
-        // Demo employee reports to the demo manager (see managerId above) — starts awaiting manager sign-off.
         status: 'PENDING_MANAGER',
         reason: 'Short trip',
       },
     });
   }
 
-  // Latest payroll run + a published announcement
   if ((await prisma.payrollRun.count({ where: { workspaceId: workspace.id } })) === 0) {
     await prisma.payrollRun.create({
       data: {
@@ -472,9 +546,9 @@ async function main() {
       },
     });
   }
-  console.log('✅ Demo dashboard data seeded');
+  console.log('✅ Demo dashboard + attendance data seeded');
 
-  // ── Expenses (categories + demo rows) ─────────────────────────────────
+  // ── Expenses ──────────────────────────────────────────────────────────
   const expenseCategoryIds = new Map<string, string>();
   for (const [code, name] of [
     ['travel', 'Travel'], ['meals', 'Meals & Entertainment'], ['equipment', 'Equipment'],
@@ -520,7 +594,7 @@ async function main() {
   }
   console.log('✅ Expense categories + demo expenses seeded');
 
-  // ── Leave encashment (needs a funded balance for the requester) ───────
+  // ── Leave encashment ──────────────────────────────────────────────────
   const currentYear = today.getFullYear();
   if (employeeEmployeeId) {
     const balance = await prisma.leaveBalance.upsert({
@@ -545,7 +619,7 @@ async function main() {
   }
   console.log('✅ Leave encashment demo request seeded');
 
-  // ── Benefits ────────────────────────────────────────────────────────
+  // ── Benefits ──────────────────────────────────────────────────────────
   const healthPlan = await prisma.benefitPlan.upsert({
     where: { workspaceId_name: { workspaceId: workspace.id, name: 'Standard Health Plan' } },
     update: {},
@@ -570,7 +644,7 @@ async function main() {
   }
   console.log('✅ Benefit plans + demo enrollment seeded');
 
-  // ── Payroll: components, structure, tax scheme, compensation, one run ─
+  // ── Payroll: components, structure, tax scheme, compensation ───────────
   const componentDefs = [
     { code: 'basic', name: 'Basic Salary', type: 'EARNING', calcType: 'FIXED' as const },
     { code: 'hra', name: 'HRA', type: 'EARNING', calcType: 'PERCENT_OF_BASE' as const, defaultPercent: 40 },
@@ -643,6 +717,437 @@ async function main() {
     await payrollService.generate(existingRun.id, workspace.id, prisma);
     console.log('✅ Demo payroll run generated with payslip line items');
   }
+
+  // ── Asset Categories + Assets ──────────────────────────────────────────
+  const assetCategoryIds = new Map<string, string>();
+  let sortIdx = 1;
+  for (const [code, name] of [
+    ['laptops', 'Laptops & Workstations'],
+    ['monitors', 'Monitors & Displays'],
+    ['accessories', 'Peripherals & Accessories'],
+  ] as const) {
+    const cat = await prisma.assetCategory.upsert({
+      where: { code },
+      update: { name, sortOrder: sortIdx },
+      create: { code, name, sortOrder: sortIdx },
+    });
+    assetCategoryIds.set(code, cat.id);
+    sortIdx += 1;
+  }
+
+  if (employeeEmployeeId) {
+    const laptopCatId = assetCategoryIds.get('laptops')!;
+    const existingAsset = await prisma.asset.findUnique({
+      where: { workspaceId_tag: { workspaceId: workspace.id, tag: 'AST-001' } },
+    });
+    if (!existingAsset) {
+      await prisma.asset.create({
+        data: {
+          workspaceId: workspace.id,
+          tag: 'AST-001',
+          name: 'MacBook Pro M3 16"',
+          categoryId: laptopCatId,
+          serial: 'C02G1234MD6R',
+          assignedToEmployeeId: employeeEmployeeId,
+          status: 'ASSIGNED',
+          value: 250000,
+          purchaseCost: 250000,
+          purchaseDate: new Date('2025-01-10'),
+          assignedAt: new Date('2025-01-10'),
+        },
+      });
+    }
+  }
+  console.log('✅ Asset categories & demo assets seeded');
+
+  // ── Onboarding & Offboarding Templates & Processes ─────────────────────
+  await prisma.onboardingTemplate.upsert({
+    where: { workspaceId_name: { workspaceId: workspace.id, name: 'Engineering Onboarding' } },
+    update: {},
+    create: {
+      workspaceId: workspace.id,
+      name: 'Engineering Onboarding',
+      description: 'Standard technical onboarding workflow',
+      stagesCount: 3,
+      duration: '2 weeks',
+      tasksCount: 4,
+    },
+  });
+
+  if (employeeEmployeeId) {
+    const existingProc = await prisma.onboardingProcess.findUnique({
+      where: { userId: employeeEmployeeId },
+    });
+    if (!existingProc) {
+      const proc = await prisma.onboardingProcess.create({
+        data: {
+          workspaceId: workspace.id,
+          userId: employeeEmployeeId,
+          initiatedById: hrEmployeeId,
+          startDate: new Date('2025-01-06'),
+          status: 'COMPLETED',
+          notes: 'Successfully completed initial onboarding',
+        },
+      });
+      await prisma.onboardingTask.createMany({
+        data: [
+          { processId: proc.id, title: 'Setup Work Laptop & SSH Keys', category: 'IT', completedAt: new Date('2025-01-06') },
+          { processId: proc.id, title: 'Complete Compliance Training', category: 'HR', completedAt: new Date('2025-01-07') },
+        ],
+      });
+    }
+  }
+
+  await prisma.offboardingTemplate.upsert({
+    where: { workspaceId_name: { workspaceId: workspace.id, name: 'Standard Offboarding' } },
+    update: {},
+    create: {
+      workspaceId: workspace.id,
+      name: 'Standard Offboarding',
+      description: 'Offboarding tasks checklist',
+      stagesCount: 2,
+      duration: '2 weeks',
+      tasksCount: 3,
+    },
+  });
+  console.log('✅ Onboarding & Offboarding templates and processes seeded');
+
+  // ── Recruitment (Jobs, Applications, Interviews, 1:1 Meetings) ────────
+  const engDeptId = departmentIdsByName.get('Engineering');
+  const engManagerEmpId = employeeIdsByEmail.get('manager@orbitahr.app');
+
+  let devJob = await prisma.job.findFirst({ where: { workspaceId: workspace.id, title: 'Senior Full Stack Engineer' } });
+  if (!devJob) {
+    devJob = await prisma.job.create({
+      data: {
+        workspaceId: workspace.id,
+        departmentId: engDeptId,
+        hiringManagerId: engManagerEmpId,
+        title: 'Senior Full Stack Engineer',
+        description: 'We are hiring a Senior Full Stack Engineer to lead web platform architecture.',
+        location: 'Karachi, Pakistan',
+        employmentType: 'FULL_TIME',
+        level: 'SENIOR',
+        openings: 2,
+        salaryMin: 600000,
+        salaryMax: 900000,
+        skills: ['TypeScript', 'Node.js', 'React', 'PostgreSQL'],
+        status: 'OPEN',
+        isRemote: true,
+      },
+    });
+  }
+
+  const existingApp = await prisma.jobApplication.findFirst({ where: { workspaceId: workspace.id, jobId: devJob.id } });
+  if (!existingApp) {
+    const app = await prisma.jobApplication.create({
+      data: {
+        workspaceId: workspace.id,
+        jobId: devJob.id,
+        candidateName: 'Zain Ahmed',
+        candidateEmail: 'zain.candidate@example.com',
+        candidatePhone: '+92 300 9876543',
+        source: 'LinkedIn',
+        stage: 'INTERVIEW',
+        score: 88,
+      },
+    });
+    await prisma.interview.create({
+      data: {
+        workspaceId: workspace.id,
+        jobId: devJob.id,
+        applicationId: app.id,
+        candidateName: 'Zain Ahmed',
+        candidateEmail: 'zain.candidate@example.com',
+        role: 'Senior Full Stack Engineer',
+        type: 'TECHNICAL',
+        scheduledDate: new Date(today.getTime() + 2 * 86_400_000),
+        durationMinutes: 60,
+        status: 'SCHEDULED',
+        interviewerId: engManagerEmpId,
+        interviewerNames: ['Marcus Lee'],
+      },
+    });
+  }
+
+  if (engManagerEmpId && employeeEmployeeId) {
+    const existing1on1 = await prisma.oneOnOneMeeting.findFirst({ where: { workspaceId: workspace.id, organizerId: engManagerEmpId, attendeeId: employeeEmployeeId } });
+    if (!existing1on1) {
+      await prisma.oneOnOneMeeting.create({
+        data: {
+          workspaceId: workspace.id,
+          organizerId: engManagerEmpId,
+          attendeeId: employeeEmployeeId,
+          scheduledAt: new Date(today.getTime() + 1 * 86_400_000),
+          durationMinutes: 30,
+          agenda: 'Weekly sync on sprint roadmap and career growth',
+          status: 'SCHEDULED',
+        },
+      });
+    }
+  }
+  console.log('✅ Recruitment jobs, applications, interviews & 1:1 meetings seeded');
+
+  // ── Performance & Goals ────────────────────────────────────────────────
+  const currentYearStr = today.getFullYear().toString();
+  let perfCycle = await prisma.performanceCycle.findFirst({ where: { workspaceId: workspace.id, name: `Q3 ${currentYearStr} Performance Cycle` } });
+  if (!perfCycle) {
+    perfCycle = await prisma.performanceCycle.create({
+      data: {
+        workspaceId: workspace.id,
+        name: `Q3 ${currentYearStr} Performance Cycle`,
+        type: 'QUARTERLY',
+        status: 'ACTIVE',
+        startDate: new Date(`${currentYearStr}-07-01`),
+        endDate: new Date(`${currentYearStr}-09-30`),
+      },
+    });
+  }
+
+  if (employeeEmployeeId) {
+    const existingObj = await prisma.performanceObjective.findFirst({ where: { workspaceId: workspace.id, ownerId: employeeEmployeeId } });
+    if (!existingObj) {
+      const obj = await prisma.performanceObjective.create({
+        data: {
+          workspaceId: workspace.id,
+          ownerId: employeeEmployeeId,
+          cycleId: perfCycle.id,
+          title: 'Deliver Core Platform Enterprise Features',
+          confidence: 'HIGH',
+          status: 'ON_TRACK',
+        },
+      });
+      await prisma.performanceKeyResult.create({
+        data: {
+          objectiveId: obj.id,
+          title: 'Complete test coverage for API endpoints',
+          targetValue: 90,
+          currentValue: 85,
+          unit: '%',
+        },
+      });
+    }
+  }
+  console.log('✅ Performance cycle, objectives & key results seeded');
+
+  // ── Documents & Legal Dossier ─────────────────────────────────────────
+  await prisma.documentFolder.upsert({
+    where: { workspaceId_name: { workspaceId: workspace.id, name: 'Company Policies' } },
+    update: {},
+    create: { workspaceId: workspace.id, name: 'Company Policies', description: 'Official organization policies' },
+  });
+
+  const docTpl = await prisma.documentTemplate.findFirst({ where: { workspaceId: workspace.id, name: 'Standard Offer Letter' } });
+  if (!docTpl) {
+    await prisma.documentTemplate.create({
+      data: {
+        workspaceId: workspace.id,
+        name: 'Standard Offer Letter',
+        category: 'Recruitment',
+        body: 'Dear {{employee_name}}, We are pleased to offer you the position of {{job_title}} at OrbitaHR.',
+      },
+    });
+  }
+
+  if (employeeEmployeeId) {
+    const existingEmpDoc = await prisma.employeeDocument.findFirst({ where: { workspaceId: workspace.id, employeeId: employeeEmployeeId } });
+    if (!existingEmpDoc) {
+      await prisma.employeeDocument.create({
+        data: {
+          workspaceId: workspace.id,
+          employeeId: employeeEmployeeId,
+          category: 'CONTRACT',
+          title: 'Employment Contract - Emma Jones',
+          fileUrl: 'https://storage.orbitahr.app/docs/contract-emma-jones.pdf',
+          isVerified: true,
+        },
+      });
+    }
+  }
+  console.log('✅ Document folders, templates & employee documents seeded');
+
+  // ── Spaces, Projects & Tasks ──────────────────────────────────────────
+  let defaultSpace = await prisma.space.findFirst({ where: { workspaceId: workspace.id, name: 'Engineering Space' } });
+  if (!defaultSpace) {
+    defaultSpace = await prisma.space.create({
+      data: { workspaceId: workspace.id, name: 'Engineering Space', description: 'Engineering and product development projects', icon: 'code', color: 'blue' },
+    });
+  }
+
+  let orbitaProject = await prisma.project.findFirst({ where: { workspaceId: workspace.id, name: 'OrbitaHR v2 Launch' } });
+  if (!orbitaProject) {
+    orbitaProject = await prisma.project.create({
+      data: {
+        workspaceId: workspace.id,
+        spaceId: defaultSpace.id,
+        name: 'OrbitaHR v2 Launch',
+        client: 'Internal',
+        ownerEmployeeId: engManagerEmpId,
+        status: 'ON_TRACK',
+        progress: 75,
+        priority: 'HIGH',
+        startDate: new Date('2025-01-01'),
+        dueDate: new Date('2026-12-31'),
+        description: 'Enterprise HRMS Refactor and Feature Delivery',
+      },
+    });
+  }
+
+  if (employeeEmployeeId) {
+    const existingMember = await prisma.projectMember.findUnique({
+      where: { projectId_employeeId: { projectId: orbitaProject.id, employeeId: employeeEmployeeId } },
+    });
+    if (!existingMember) {
+      await prisma.projectMember.create({
+        data: { projectId: orbitaProject.id, employeeId: employeeEmployeeId, roleInProject: 'lead_developer' },
+      });
+    }
+
+    const existingTask = await prisma.task.findFirst({ where: { workspaceId: workspace.id, projectId: orbitaProject.id } });
+    if (!existingTask) {
+      await prisma.task.create({
+        data: {
+          workspaceId: workspace.id,
+          projectId: orbitaProject.id,
+          title: 'Implement enterprise seed schema alignment',
+          description: 'Ensure seed script populates all database entities for integration testing.',
+          status: 'IN_PROGRESS',
+          priority: 'HIGH',
+          assigneeIds: [employeeEmployeeId],
+          isComplete: false,
+        },
+      });
+    }
+  }
+  console.log('✅ Spaces, projects & project tasks seeded');
+
+  // ── Channels & Messaging ──────────────────────────────────────────────
+  await prisma.channel.upsert({
+    where: { workspaceId_name: { workspaceId: workspace.id, name: 'general' } },
+    update: {},
+    create: { workspaceId: workspace.id, name: 'general', type: 'PUBLIC', description: 'Company-wide announcements & discussion' },
+  });
+  await prisma.channel.upsert({
+    where: { workspaceId_name: { workspaceId: workspace.id, name: 'engineering' } },
+    update: {},
+    create: { workspaceId: workspace.id, name: 'engineering', type: 'PUBLIC', description: 'Engineering team discussions' },
+  });
+  console.log('✅ Communication channels seeded');
+
+  // ── Compliance, Requirements & Policies ────────────────────────────────
+  let compPolicy = await prisma.compliancePolicy.findFirst({ where: { workspaceId: workspace.id, name: 'Information Security Policy' } });
+  if (!compPolicy) {
+    compPolicy = await prisma.compliancePolicy.create({
+      data: {
+        workspaceId: workspace.id,
+        name: 'Information Security Policy',
+        category: 'Security',
+        version: '1.0',
+        effectiveDate: new Date('2025-01-01'),
+        status: 'ACTIVE',
+        acknowledgedPercent: 100,
+        requireAck: true,
+        description: 'Mandatory information security standards and procedures.',
+      },
+    });
+  }
+
+  let reqDoc = await prisma.documentRequirement.findFirst({ where: { workspaceId: workspace.id, countryCode: 'PK', name: 'National Identity Card (CNIC)' } });
+  if (!reqDoc) {
+    reqDoc = await prisma.documentRequirement.create({
+      data: {
+        workspaceId: workspace.id,
+        countryCode: 'PK',
+        name: 'National Identity Card (CNIC)',
+        category: 'IDENTITY',
+        description: 'Official Pakistani Computerized National Identity Card',
+        isMandatory: true,
+        requiresExpiry: true,
+      },
+    });
+  }
+
+  if (employeeEmployeeId) {
+    const existingDoc = await prisma.employeeComplianceDoc.findFirst({ where: { workspaceId: workspace.id, employeeId: employeeEmployeeId } });
+    if (!existingDoc) {
+      await prisma.employeeComplianceDoc.create({
+        data: {
+          workspaceId: workspace.id,
+          employeeId: employeeEmployeeId,
+          requirementId: reqDoc.id,
+          name: 'CNIC - Emma Jones',
+          category: 'IDENTITY',
+          documentNumber: '42101-1234567-1',
+          verificationStatus: 'VERIFIED',
+        },
+      });
+    }
+  }
+  console.log('✅ Compliance policies & document requirements seeded');
+
+  // ── Recognition & Awards ──────────────────────────────────────────────
+  const award = await prisma.award.findFirst({ where: { workspaceId: workspace.id, name: 'Excellence Award' } });
+  if (!award) {
+    await prisma.award.create({
+      data: {
+        workspaceId: workspace.id,
+        name: 'Excellence Award',
+        description: 'Awarded for outstanding contribution to product delivery',
+        criteria: 'Consistently high quality code and peer support',
+        tone: 'primary',
+      },
+    });
+  }
+
+  const rewardItem = await prisma.rewardItem.findFirst({ where: { workspaceId: workspace.id, name: 'Gift Card $50' } });
+  if (!rewardItem) {
+    await prisma.rewardItem.create({
+      data: {
+        workspaceId: workspace.id,
+        name: 'Gift Card $50',
+        description: 'Redeemable digital gift card',
+        pointsCost: 500,
+      },
+    });
+  }
+
+  if (engManagerEmpId && employeeEmployeeId) {
+    const existingRec = await prisma.recognition.findFirst({ where: { workspaceId: workspace.id, recipientEmployeeId: employeeEmployeeId } });
+    if (!existingRec) {
+      await prisma.recognition.create({
+        data: {
+          workspaceId: workspace.id,
+          giverEmployeeId: engManagerEmpId,
+          recipientEmployeeId: employeeEmployeeId,
+          badge: 'Problem Solver',
+          message: 'Great job delivering the architecture changes on schedule!',
+          points: 100,
+          isPublic: true,
+        },
+      });
+    }
+  }
+  console.log('✅ Awards, reward items & recognition seeded');
+
+  // ── Approval Engine Workflows ──────────────────────────────────────────
+  let leaveWorkflow = await prisma.approvalWorkflow.findFirst({ where: { workspaceId: workspace.id, module: 'leave' } });
+  if (!leaveWorkflow) {
+    leaveWorkflow = await prisma.approvalWorkflow.create({
+      data: {
+        workspaceId: workspace.id,
+        module: 'leave',
+        name: 'Standard Leave Approval',
+        isActive: true,
+      },
+    });
+    await prisma.approvalWorkflowStep.createMany({
+      data: [
+        { workflowId: leaveWorkflow.id, stepOrder: 1, approverType: 'MANAGER' },
+        { workflowId: leaveWorkflow.id, stepOrder: 2, approverType: 'ROLE', roleId: roleIdsByName.get('HR Manager') },
+      ],
+    });
+  }
+  console.log('✅ Approval workflows seeded');
 
   console.log('\n🎉 Seeding complete. Demo logins (password for all: "password"):');
   for (const spec of DEMO_USERS) {
