@@ -8,7 +8,7 @@ import { RBAC_ACTIONS, RBAC_MODULE_IDS, type RbacAction } from '@orbitahr/shared
    Used by roleService, positionService, and effectivePermissions.
 ──────────────────────────────────────────────────────────────────── */
 
-export type RbacScope = 'own' | 'team' | 'all';
+export type RbacScope = 'own' | 'team' | 'department' | 'all';
 export type RbacFieldMode = 'all' | 'include' | 'exclude';
 
 export interface PermissionInput {
@@ -48,14 +48,16 @@ const ACTION_FROM_DB: Record<string, RbacAction> = {
   MANAGE: 'edit',
 };
 
-const SCOPE_TO_DB: Record<RbacScope, PermissionScope> = { own: 'OWN', team: 'TEAM', all: 'ALL' };
+const SCOPE_TO_DB: Record<RbacScope, PermissionScope> = { own: 'OWN', team: 'TEAM', department: 'DEPARTMENT', all: 'ALL' };
 
 const SCOPE_FROM_DB: Record<string, RbacScope> = {
   OWN: 'own',
   TEAM: 'team',
-  // DEPARTMENT/WORKSPACE/ORGANIZATION are schema-level scopes the UI doesn't
-  // expose a picker for yet — fold them into the nearest UI-visible bucket.
-  DEPARTMENT: 'team',
+  DEPARTMENT: 'department',
+  // WORKSPACE/ORGANIZATION have no distinct enforcement in a per-workspace
+  // tenant DB (every query is already isolated to req.user.workspaceId), so
+  // they fold to 'all'. The admin UI never writes them; they can only arrive
+  // from a seed/migration. 'department' IS a first-class, enforced scope.
   WORKSPACE: 'all',
   ORGANIZATION: 'all',
   ALL: 'all',
@@ -112,7 +114,7 @@ export function validatePermissionInput(p: PermissionInput): void {
   if (!(RBAC_ACTIONS as readonly string[]).includes(p.action)) {
     throw new Error(`Unknown action: ${p.action}`);
   }
-  if (!['own', 'team', 'all'].includes(p.scope)) {
+  if (!['own', 'team', 'department', 'all'].includes(p.scope)) {
     throw new Error(`Invalid scope: ${p.scope}`);
   }
   if (!p.fields || !['all', 'include', 'exclude'].includes(p.fields.mode)) {

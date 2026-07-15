@@ -54,7 +54,7 @@ export interface TenantContext {
 }
 
 /** Row-visibility scope as exposed to the UI/permission-input layer. */
-export type RbacScope = 'own' | 'team' | 'all';
+export type RbacScope = 'own' | 'team' | 'department' | 'all';
 /** Field-level visibility mode for a single module:action grant. */
 export type RbacFieldMode = 'all' | 'include' | 'exclude';
 

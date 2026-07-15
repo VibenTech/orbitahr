@@ -4,7 +4,7 @@
 /* RBAC Core — Types, Module Catalog, Permission Resolution           */
 /* ================================================================== */
 
-export type Scope = "own" | "team" | "all";
+export type Scope = "own" | "team" | "department" | "all";
 export type FieldMode = "include" | "exclude" | "all";
 export type ActionId = "view" | "create" | "edit" | "delete" | "approve" | "export" | "import";
 
@@ -566,7 +566,7 @@ export type EffectivePermission = {
   fieldMode: FieldMode;
 };
 
-const SCOPE_RANK: Record<Scope, number> = { own: 1, team: 2, all: 3 };
+const SCOPE_RANK: Record<Scope, number> = { own: 1, team: 2, department: 3, all: 4 };
 
 function maxScope(a: Scope, b: Scope): Scope {
   return SCOPE_RANK[a] >= SCOPE_RANK[b] ? a : b;

@@ -482,6 +482,7 @@ function PermissionEditor({
           {/* Scope legend */}
           <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-success" /> all</span>
+            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[oklch(0.55_0.2_295)]" /> department</span>
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-info" /> team</span>
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-warning" /> own</span>
             <span className="ml-auto">Click a cell to toggle · click the field icon to configure field-level visibility</span>
@@ -531,11 +532,13 @@ function PermissionCell({
 }) {
   const scopeColor: Record<Scope, string> = {
     all: "bg-success/15 text-success border-success/30",
+    department: "bg-[oklch(0.55_0.2_295)]/15 text-[oklch(0.45_0.2_295)] dark:text-[oklch(0.72_0.16_295)] border-[oklch(0.55_0.2_295)]/30",
     team: "bg-info/15 text-info border-info/30",
     own: "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning border-warning/30",
   };
   const scopeDot: Record<Scope, string> = {
     all: "bg-success",
+    department: "bg-[oklch(0.55_0.2_295)]",
     team: "bg-info",
     own: "bg-warning",
   };
@@ -563,7 +566,7 @@ function PermissionCell({
       </button>
       {/* scope selector */}
       <div className="flex items-center gap-0.5">
-        {(["own", "team", "all"] as Scope[]).map((sc) => (
+        {(["own", "team", "department", "all"] as Scope[]).map((sc) => (
           <button
             key={sc}
             onClick={(e) => { e.stopPropagation(); onScopeChange(sc); }}
@@ -760,7 +763,7 @@ function ModeButton({ active, onClick, icon: Icon, label, desc, tone }: { active
   );
 }
 
-const SCOPE_RANK: Record<Scope, number> = { own: 1, team: 2, all: 3 };
+const SCOPE_RANK: Record<Scope, number> = { own: 1, team: 2, department: 3, all: 4 };
 
 /* ================================================================== */
 /* Permission matrix (read-only view of any role's effective perms)    */
@@ -838,7 +841,7 @@ function PermissionMatrix() {
                           {allowed ? (
                             <div className="flex flex-col items-center gap-1">
                               <span className={cn("flex h-6 w-6 items-center justify-center rounded-md text-[10px] font-bold",
-                                scope === "all" ? "bg-success/15 text-success" : scope === "team" ? "bg-info/15 text-info" : "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning"
+                                scope === "all" ? "bg-success/15 text-success" : scope === "department" ? "bg-[oklch(0.55_0.2_295)]/15 text-[oklch(0.45_0.2_295)] dark:text-[oklch(0.72_0.16_295)]" : scope === "team" ? "bg-info/15 text-info" : "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning"
                               )}>
                                 <Check className="h-3.5 w-3.5" />
                               </span>
