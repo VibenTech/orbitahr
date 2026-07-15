@@ -25,10 +25,10 @@ router.get(
       const limitRaw = parseInt(String(req.query['limit'] ?? ''), 10);
       const take = Number.isFinite(limitRaw) ? Math.min(100, limitRaw) : undefined;
       const r = isHr
-        ? await svc.list(getDb(req), { take })
+        ? await svc.list(getDb(req), req.user!.workspaceId!, { take })
         : isManager
-          ? await svc.listForManager(req.user!.userId, getDb(req), { take })
-          : await svc.listForEmployee(req.user!.userId, getDb(req), { take });
+          ? await svc.listForManager(req.user!.userId, getDb(req), req.user!.workspaceId!, { take })
+          : await svc.listForEmployee(req.user!.userId, getDb(req), req.user!.workspaceId!, { take });
       
       // Restrict responses if not HR
       if (!isHr && Array.isArray(r.data)) {
@@ -59,7 +59,7 @@ router.get(
   requirePermission('offboarding:view'),
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const r = await svc.listExitInterviews(getDb(req));
+      const r = await svc.listExitInterviews(getDb(req), req.user!.workspaceId!);
       res.json(successResponse(r.data, r.message));
     } catch (err) {
       logApiError(req, 'offboarding.GET_exit_interviews', err);
@@ -73,7 +73,7 @@ router.get(
   requirePermission('offboarding:view'),
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const r = await svc.getRetentionRisk(getDb(req));
+      const r = await svc.getRetentionRisk(getDb(req), req.user!.workspaceId!);
       res.json(successResponse(r.data, r.message));
     } catch (err) {
       logApiError(req, 'offboarding.GET_retention_risk', err);
@@ -89,7 +89,7 @@ router.get(
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const r = await svc.getFinalSettlement(req.params['id'] as string, getDb(req));
+      const r = await svc.getFinalSettlement(req.params["id"] as string, getDb(req), req.user!.workspaceId!);
       if (!r.success) {
         res.status(r.message === 'Process not found' ? 404 : 400).json(errorResponse(r.message));
         return;
@@ -108,7 +108,7 @@ router.get(
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const r = await svc.getById(req.params['id'] as string, getDb(req));
+      const r = await svc.getById(req.params["id"] as string, getDb(req), req.user!.workspaceId!);
       if (!r.success) {
         res.status(404).json(errorResponse(r.message));
         return;
@@ -149,6 +149,7 @@ router.post(
       const r = await svc.initiate(
         { userId, initiatedById: req.user!.userId, reason, lastWorkingDate: new Date(lastWorkingDate), notes },
         getDb(req),
+        req.user!.workspaceId!,
       );
       res.status(r.success ? 201 : 400).json(r.success ? successResponse(r.data, r.message) : errorResponse(r.message));
     } catch (err) {
@@ -166,7 +167,7 @@ router.patch(
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const r = await svc.updateStatus(req.params['id'] as string, req.body.status, getDb(req));
+      const r = await svc.updateStatus(req.params["id"] as string, req.body.status, getDb(req), req.user!.workspaceId!);
       res.status(r.success ? 200 : 404).json(r.success ? successResponse(r.data, r.message) : errorResponse(r.message));
     } catch (err) {
       logApiError(req, 'offboarding.PATCH_status', err);
@@ -185,7 +186,7 @@ router.patch(
     try {
       const { status, reason, lastWorkingDate, notes } = req.body;
       if (status) {
-        const r = await svc.updateStatus(req.params['id'] as string, status, getDb(req));
+        const r = await svc.updateStatus(req.params["id"] as string, status, getDb(req), req.user!.workspaceId!);
         if (!r.success) {
           res.status(400).json(errorResponse(r.message));
           return;
@@ -204,7 +205,7 @@ router.patch(
         res.json(successResponse(row, 'Process updated'));
         return;
       }
-      const existing = await svc.getById(req.params['id'] as string, getDb(req));
+      const existing = await svc.getById(req.params['id'] as string, getDb(req), req.user!.workspaceId!);
       res.json(successResponse(existing.data, 'Process updated'));
     } catch (err) {
       logApiError(req, 'offboarding.PATCH_update', err);
@@ -220,7 +221,7 @@ router.delete(
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const r = await svc.deleteProcess(req.params['id'] as string, getDb(req));
+      const r = await svc.deleteProcess(req.params["id"] as string, getDb(req), req.user!.workspaceId!);
       res.status(r.success ? 200 : 404).json(r.success ? successResponse(r.data, r.message) : errorResponse(r.message));
     } catch (err) {
       logApiError(req, 'offboarding.DELETE_process', err);
@@ -235,7 +236,7 @@ router.patch(
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const r = await svc.completeTask(req.params['taskId'] as string, getDb(req), {
+      const r = await svc.completeTask(req.params["taskId"] as string, getDb(req), req.user!.workspaceId!, {
         userId: req.user!.userId,
         permissions: req.userPermissions,
         isSuperAdmin: req.user!.isSuperAdmin,
@@ -266,6 +267,7 @@ router.post(
         req.params['id'] as string,
         { responses, rating, summary, conductedById: isHr ? req.user!.userId : undefined },
         getDb(req),
+        req.user!.workspaceId!,
         { userId: req.user!.userId, permissions: req.userPermissions, isSuperAdmin: req.user!.isSuperAdmin },
       );
       if (!r.success) {

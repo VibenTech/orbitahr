@@ -5,7 +5,7 @@ import { OnboardingService } from '../services/onboardingService';
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
 function makeDb(overrides: Record<string, any> = {}) {
-  const mockEmployee = { id: 'user-1', firstName: 'Test', lastName: 'User', status: 'ACTIVE' };
+  const mockEmployee = { id: "user-1", firstName: "Test", lastName: "User", status: "ACTIVE", workspaceId: "ws-1" };
 
   const base = {
     employee: {
@@ -27,7 +27,7 @@ function makeDb(overrides: Record<string, any> = {}) {
       update: mock(async ({ data }: any) => ({ id: 'proc-1', ...data })),
     },
     onboardingTask: {
-      findUnique: mock(async () => null),
+      findFirst: mock(async () => null),
       update: mock(async ({ data }: any) => ({ id: 'task-1', completedAt: data.completedAt })),
       count: mock(async () => 0),
     },
@@ -57,6 +57,7 @@ describe('OnboardingService.initiate — happy path', () => {
     const result = await service.initiate(
       { userId: 'user-1', initiatedById: 'hr-1', startDate: new Date('2024-01-15') },
       db,
+      "ws-1",
     );
     expect(result.success).toBe(true);
     expect(result.message).toMatch(/initiated/i);
@@ -68,6 +69,7 @@ describe('OnboardingService.initiate — happy path', () => {
     await service.initiate(
       { userId: 'user-1', initiatedById: 'hr-1', startDate: new Date('2024-01-15') },
       db,
+      "ws-1",
     );
     const createCall = db.onboardingProcess.create.mock.calls[0][0];
     expect(createCall.data.status).toBe('IN_PROGRESS');
@@ -78,6 +80,7 @@ describe('OnboardingService.initiate — happy path', () => {
     await service.initiate(
       { userId: 'user-1', initiatedById: 'hr-1', startDate: new Date('2024-01-15') },
       db,
+      "ws-1",
     );
     const createCall = db.onboardingProcess.create.mock.calls[0][0];
     expect(createCall.data.tasks.create.length).toBe(13);
@@ -89,6 +92,7 @@ describe('OnboardingService.initiate — happy path', () => {
     await service.initiate(
       { userId: 'user-1', initiatedById: 'hr-1', startDate: new Date('2024-01-15'), targetDate, notes: 'Remote hire' },
       db,
+      "ws-1",
     );
     const createCall = db.onboardingProcess.create.mock.calls[0][0];
     expect(createCall.data.targetDate).toEqual(targetDate);
@@ -109,6 +113,7 @@ describe('OnboardingService.initiate — duplicate prevention', () => {
     const result = await service.initiate(
       { userId: 'user-1', initiatedById: 'hr-1', startDate: new Date('2024-01-15') },
       db,
+      "ws-1",
     );
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/already exists/i);
@@ -132,12 +137,12 @@ describe('OnboardingService.toggleTask — mark task completed', () => {
     };
     const db = makeDb({
       onboardingTask: {
-        findUnique: mock(async () => taskRow),
+        findFirst: mock(async () => taskRow),
         update: mock(async ({ data }: any) => ({ id: 'task-1', completedAt: data.completedAt })),
         count: mock(async () => 1), // still 1 incomplete — process not auto-completed
       },
     });
-    const result = await service.toggleTask('task-1', db, { userId: 'user-1', role: 'EMPLOYEE' as any });
+    const result = await service.toggleTask('task-1', db, "ws-1", { userId: 'user-1', role: 'EMPLOYEE' as any });
     expect(result.success).toBe(true);
     expect(result.message).toMatch(/completed/i);
   });
@@ -155,12 +160,12 @@ describe('OnboardingService.toggleTask — mark task completed', () => {
     };
     const db = makeDb({
       onboardingTask: {
-        findUnique: mock(async () => taskRow),
+        findFirst: mock(async () => taskRow),
         update: mock(async (d: any) => d),
         count: mock(async () => 0),
       },
     });
-    const result = await service.toggleTask('task-1', db, { userId: 'intruder-x', role: 'EMPLOYEE' as any });
+    const result = await service.toggleTask('task-1', db, "ws-1", { userId: 'intruder-x', role: 'EMPLOYEE' as any });
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/access denied/i);
     expect(db.onboardingTask.update).not.toHaveBeenCalled();
@@ -169,12 +174,12 @@ describe('OnboardingService.toggleTask — mark task completed', () => {
   it('returns failure when task does not exist', async () => {
     const db = makeDb({
       onboardingTask: {
-        findUnique: mock(async () => null),
+        findFirst: mock(async () => null),
         update: mock(async (d: any) => d),
         count: mock(async () => 0),
       },
     });
-    const result = await service.toggleTask('ghost-task', db, { userId: 'user-1', role: 'HR' as any, permissions: ['onboarding:edit'] });
+    const result = await service.toggleTask('ghost-task', db, "ws-1", { userId: 'user-1', role: 'HR' as any, permissions: ['onboarding:edit'] });
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/not found/i);
   });
@@ -197,7 +202,7 @@ describe('OnboardingService.toggleTask — process auto-complete', () => {
     const processUpdate = mock(async ({ data }: any) => ({ id: 'proc-1', ...data }));
     const db = makeDb({
       onboardingTask: {
-        findUnique: mock(async () => taskRow),
+        findFirst: mock(async () => taskRow),
         update: mock(async ({ data }: any) => ({ id: 'task-last', completedAt: data.completedAt ?? new Date() })),
         count: mock(async () => 0), // 0 remaining → trigger auto-complete
       },
@@ -207,7 +212,7 @@ describe('OnboardingService.toggleTask — process auto-complete', () => {
       },
     });
 
-    const result = await service.toggleTask('task-last', db, { userId: 'user-1', role: 'EMPLOYEE' as any });
+    const result = await service.toggleTask('task-last', db, "ws-1", { userId: 'user-1', role: 'EMPLOYEE' as any });
     expect(result.success).toBe(true);
     // Process should be marked COMPLETED
     expect(processUpdate).toHaveBeenCalled();
@@ -231,7 +236,7 @@ describe('OnboardingService.toggleTask — process auto-complete', () => {
     const processUpdate = mock(async ({ data }: any) => ({ id: 'proc-1', ...data }));
     const db = makeDb({
       onboardingTask: {
-        findUnique: mock(async () => taskRow),
+        findFirst: mock(async () => taskRow),
         update: mock(async () => ({ id: 'task-1', completedAt: null })),
         count: mock(async () => 1),
       },
@@ -241,7 +246,7 @@ describe('OnboardingService.toggleTask — process auto-complete', () => {
       },
     });
 
-    const result = await service.toggleTask('task-1', db, { userId: 'user-1', role: 'EMPLOYEE' as any });
+    const result = await service.toggleTask('task-1', db, "ws-1", { userId: 'user-1', role: 'EMPLOYEE' as any });
     expect(result.success).toBe(true);
     expect(result.message).toMatch(/reopened/i);
     expect(processUpdate).toHaveBeenCalled();
@@ -263,7 +268,7 @@ describe('OnboardingService.toggleTask — process auto-complete', () => {
     const processUpdate = mock(async (d: any) => d);
     const db = makeDb({
       onboardingTask: {
-        findUnique: mock(async () => taskRow),
+        findFirst: mock(async () => taskRow),
         update: mock(async ({ data }: any) => ({ id: 'task-1', completedAt: data.completedAt ?? new Date() })),
         count: mock(async () => 5), // 5 still incomplete
       },
@@ -273,7 +278,7 @@ describe('OnboardingService.toggleTask — process auto-complete', () => {
       },
     });
 
-    await service.toggleTask('task-1', db, { userId: 'user-1', role: 'EMPLOYEE' as any });
+    await service.toggleTask('task-1', db, "ws-1", { userId: 'user-1', role: 'EMPLOYEE' as any });
     expect(processUpdate).not.toHaveBeenCalled();
   });
 });

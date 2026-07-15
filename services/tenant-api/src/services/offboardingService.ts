@@ -58,14 +58,16 @@ export class OffboardingService {
   async initiate(
     data: { userId: string; initiatedById: string; reason: OffboardingReason; lastWorkingDate: Date; notes?: string },
     prisma: PrismaClient,
+    workspaceId: string,
   ): Promise<ApiResponse<any>> {
     // Check if target employee exists
     const employee = await prisma.employee.findUnique({ where: { id: data.userId } });
+    if (employee && employee.workspaceId !== workspaceId) return { success: false, message: "Employee not found" };
     if (!employee) return { success: false, message: 'Employee not found' };
 
     // Check for existing active in-progress offboarding process
     const existing = await prisma.offboardingProcess.findFirst({
-      where: { userId: data.userId, deletedAt: null, status: 'IN_PROGRESS' },
+      where: { userId: data.userId, deletedAt: null, status: "IN_PROGRESS", employee: { workspaceId } },
     });
     if (existing) return { success: false, message: 'Offboarding process already exists for this employee' };
 
@@ -98,10 +100,12 @@ export class OffboardingService {
     return { success: true, message: 'Offboarding initiated', data: process };
   }
 
-  async list(prisma: PrismaClient, opts?: { take?: number }): Promise<ApiResponse<any[]>> {
+  async list(prisma: PrismaClient, workspaceId: string, opts?: { take?: number }): Promise<ApiResponse<any[]>> {
     const take = normalizeListTake(opts?.take);
     const rows = await prisma.offboardingProcess.findMany({
-      where: { deletedAt: null },
+      // Scoped through employee: OffboardingProcess.workspaceId is nullable, so
+      // filtering on it directly would drop legacy rows. Employee.workspaceId is required.
+      where: { deletedAt: null, employee: { workspaceId } },
       orderBy: { createdAt: 'desc' },
       include: processListInclude,
       take,
@@ -109,10 +113,10 @@ export class OffboardingService {
     return { success: true, message: 'Offboarding processes', data: rows };
   }
 
-  async listForEmployee(userId: string, prisma: PrismaClient, opts?: { take?: number }): Promise<ApiResponse<any[]>> {
+  async listForEmployee(userId: string, prisma: PrismaClient, workspaceId: string, opts?: { take?: number }): Promise<ApiResponse<any[]>> {
     const take = normalizeListTake(opts?.take);
     const rows = await prisma.offboardingProcess.findMany({
-      where: { userId, deletedAt: null },
+      where: { userId, deletedAt: null, employee: { workspaceId } },
       orderBy: { createdAt: 'desc' },
       include: processListInclude,
       take,
@@ -120,10 +124,10 @@ export class OffboardingService {
     return { success: true, message: 'Offboarding processes', data: rows };
   }
 
-  async listForManager(managerUserId: string, prisma: PrismaClient, opts?: { take?: number }): Promise<ApiResponse<any[]>> {
+  async listForManager(managerUserId: string, prisma: PrismaClient, workspaceId: string, opts?: { take?: number }): Promise<ApiResponse<any[]>> {
     const take = normalizeListTake(opts?.take);
     const rows = await prisma.offboardingProcess.findMany({
-      where: { employee: { managerId: managerUserId }, deletedAt: null },
+      where: { employee: { managerId: managerUserId, workspaceId }, deletedAt: null },
       orderBy: { createdAt: 'desc' },
       include: processListInclude,
       take,
@@ -131,9 +135,9 @@ export class OffboardingService {
     return { success: true, message: 'Offboarding processes', data: rows };
   }
 
-  async getById(id: string, prisma: PrismaClient): Promise<ApiResponse<any>> {
+  async getById(id: string, prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any>> {
     const row = await prisma.offboardingProcess.findFirst({
-      where: { id, deletedAt: null },
+      where: { id, deletedAt: null, employee: { workspaceId } },
       include: {
         employee: {
           select: {
@@ -155,9 +159,9 @@ export class OffboardingService {
     return { success: true, message: 'Offboarding process', data: row };
   }
 
-  async updateStatus(id: string, status: OffboardingStatus, prisma: PrismaClient): Promise<ApiResponse<any>> {
+  async updateStatus(id: string, status: OffboardingStatus, prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any>> {
     const exists = await prisma.offboardingProcess.findFirst({
-      where: { id, deletedAt: null },
+      where: { id, deletedAt: null, employee: { workspaceId } },
       select: { id: true, userId: true, lastWorkingDate: true },
     });
     if (!exists) return { success: false, message: 'Not found' };
@@ -209,9 +213,9 @@ export class OffboardingService {
     return { success: true, message: 'Status updated', data: result };
   }
 
-  async deleteProcess(id: string, prisma: PrismaClient): Promise<ApiResponse<any>> {
+  async deleteProcess(id: string, prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any>> {
     const exists = await prisma.offboardingProcess.findFirst({
-      where: { id, deletedAt: null },
+      where: { id, deletedAt: null, employee: { workspaceId } },
       select: { id: true },
     });
     if (!exists) return { success: false, message: 'Not found' };
@@ -226,10 +230,11 @@ export class OffboardingService {
   async completeTask(
     taskId: string,
     prisma: PrismaClient,
+    workspaceId: string,
     actor: { userId: string; role?: UserRole; permissions?: string[]; isSuperAdmin?: boolean },
   ): Promise<ApiResponse<any>> {
-    const task = await prisma.offboardingTask.findUnique({
-      where: { id: taskId },
+    const task = await prisma.offboardingTask.findFirst({
+      where: { id: taskId, process: { employee: { workspaceId } } },
       include: {
         process: {
           include: {
@@ -266,6 +271,7 @@ export class OffboardingService {
     processId: string,
     data: { responses: Record<string, string>; rating?: number; conductedById?: string; summary?: string },
     prisma: PrismaClient,
+    workspaceId: string,
     actor: { userId: string; role?: UserRole; permissions?: string[]; isSuperAdmin?: boolean },
   ): Promise<ApiResponse<any>> {
     const ratingNorm = normalizeRating(data.rating);
@@ -274,7 +280,7 @@ export class OffboardingService {
     }
 
     const processRow = await prisma.offboardingProcess.findFirst({
-      where: { id: processId, deletedAt: null },
+      where: { id: processId, deletedAt: null, employee: { workspaceId } },
       select: { userId: true },
     });
     if (!processRow) return { success: false, message: 'Process not found' };
@@ -298,9 +304,9 @@ export class OffboardingService {
     return { success: true, message: 'Exit interview saved', data: row };
   }
 
-  async listExitInterviews(prisma: PrismaClient): Promise<ApiResponse<any[]>> {
+  async listExitInterviews(prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any[]>> {
     const dbRows = await prisma.exitInterview.findMany({
-      where: { process: { deletedAt: null } },
+      where: { process: { deletedAt: null, employee: { workspaceId } } },
       include: {
         process: {
           select: {
@@ -329,13 +335,13 @@ export class OffboardingService {
     return { success: true, message: 'Exit interviews', data: mapped };
   }
 
-  async getRetentionRisk(prisma: PrismaClient): Promise<ApiResponse<any[]>> {
+  async getRetentionRisk(prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any[]>> {
     return { success: true, message: 'Retention risk analysis', data: [] };
   }
 
-  async getFinalSettlement(processId: string, prisma: PrismaClient): Promise<ApiResponse<any>> {
+  async getFinalSettlement(processId: string, prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any>> {
     const process = await prisma.offboardingProcess.findFirst({
-      where: { id: processId, deletedAt: null },
+      where: { id: processId, deletedAt: null, employee: { workspaceId } },
       include: {
         employee: {
           select: { id: true, firstName: true, lastName: true, salary: true },

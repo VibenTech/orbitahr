@@ -60,12 +60,14 @@ export class OnboardingService {
   async initiate(
     data: { userId: string; initiatedById: string; startDate: Date; targetDate?: Date; notes?: string },
     prisma: PrismaClient,
+    workspaceId: string,
   ): Promise<ApiResponse<any>> {
     const employee = await prisma.employee.findUnique({ where: { id: data.userId } });
+    if (employee && employee.workspaceId !== workspaceId) return { success: false, message: "Employee not found" };
     if (!employee) return { success: false, message: 'Employee not found' };
 
     const existing = await prisma.onboardingProcess.findFirst({
-      where: { userId: data.userId, deletedAt: null, status: 'IN_PROGRESS' },
+      where: { userId: data.userId, deletedAt: null, status: "IN_PROGRESS", employee: { workspaceId } },
     });
     if (existing) return { success: false, message: 'Onboarding process already exists for this employee' };
 
@@ -106,36 +108,38 @@ export class OnboardingService {
     return { success: true, message: 'Onboarding initiated', data: process };
   }
 
-  async list(prisma: PrismaClient): Promise<ApiResponse<any[]>> {
+  async list(prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any[]>> {
     const rows = await prisma.onboardingProcess.findMany({
-      where: { deletedAt: null },
+      // Scoped through employee: OnboardingProcess.workspaceId is nullable, so
+      // filtering on it directly would drop legacy rows. Employee.workspaceId is required.
+      where: { deletedAt: null, employee: { workspaceId } },
       orderBy: { createdAt: 'desc' },
       include: processListInclude,
     });
     return { success: true, message: 'Onboarding processes', data: rows };
   }
 
-  async listForEmployee(userId: string, prisma: PrismaClient): Promise<ApiResponse<any[]>> {
+  async listForEmployee(userId: string, prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any[]>> {
     const rows = await prisma.onboardingProcess.findMany({
-      where: { userId, deletedAt: null },
+      where: { userId, deletedAt: null, employee: { workspaceId } },
+      orderBy: { createdAt: "desc" },
+      include: processListInclude,
+    });
+    return { success: true, message: 'Onboarding processes', data: rows };
+  }
+
+  async listForManager(managerUserId: string, prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any[]>> {
+    const rows = await prisma.onboardingProcess.findMany({
+      where: { employee: { managerId: managerUserId, workspaceId }, deletedAt: null },
       orderBy: { createdAt: 'desc' },
       include: processListInclude,
     });
     return { success: true, message: 'Onboarding processes', data: rows };
   }
 
-  async listForManager(managerUserId: string, prisma: PrismaClient): Promise<ApiResponse<any[]>> {
-    const rows = await prisma.onboardingProcess.findMany({
-      where: { employee: { managerId: managerUserId }, deletedAt: null },
-      orderBy: { createdAt: 'desc' },
-      include: processListInclude,
-    });
-    return { success: true, message: 'Onboarding processes', data: rows };
-  }
-
-  async getById(id: string, prisma: PrismaClient): Promise<ApiResponse<any>> {
+  async getById(id: string, prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any>> {
     const row = await prisma.onboardingProcess.findFirst({
-      where: { id, deletedAt: null },
+      where: { id, deletedAt: null, employee: { workspaceId } },
       include: {
         employee: {
           select: {
@@ -159,9 +163,9 @@ export class OnboardingService {
     return { success: true, message: 'Onboarding process', data: row };
   }
 
-  async getByUserId(userId: string, prisma: PrismaClient): Promise<ApiResponse<any>> {
+  async getByUserId(userId: string, prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any>> {
     const row = await prisma.onboardingProcess.findFirst({
-      where: { userId, deletedAt: null },
+      where: { userId, deletedAt: null, employee: { workspaceId } },
       include: {
         employee: {
           select: {
@@ -185,8 +189,8 @@ export class OnboardingService {
     return { success: true, message: 'Onboarding process', data: row };
   }
 
-  async updateStatus(id: string, status: OnboardingStatus, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const existing = await prisma.onboardingProcess.findFirst({ where: { id, deletedAt: null }, select: { id: true, userId: true } });
+  async updateStatus(id: string, status: OnboardingStatus, prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any>> {
+    const existing = await prisma.onboardingProcess.findFirst({ where: { id, deletedAt: null, employee: { workspaceId } }, select: { id: true, userId: true } });
     if (!existing) return { success: false, message: 'Not found' };
 
     const result = await prisma.$transaction(async (tx) => {
@@ -204,8 +208,8 @@ export class OnboardingService {
     return { success: true, message: 'Status updated', data: result };
   }
 
-  async deleteProcess(id: string, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const existing = await prisma.onboardingProcess.findFirst({ where: { id, deletedAt: null }, select: { id: true } });
+  async deleteProcess(id: string, prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any>> {
+    const existing = await prisma.onboardingProcess.findFirst({ where: { id, deletedAt: null, employee: { workspaceId } }, select: { id: true } });
     if (!existing) return { success: false, message: 'Not found' };
 
     const row = await prisma.onboardingProcess.update({ where: { id }, data: { deletedAt: new Date() } });
@@ -215,10 +219,11 @@ export class OnboardingService {
   async toggleTask(
     taskId: string,
     prisma: PrismaClient,
+    workspaceId: string,
     actor: { userId: string; role?: UserRole; permissions?: string[]; isSuperAdmin?: boolean },
   ): Promise<ApiResponse<any>> {
-    const task = await prisma.onboardingTask.findUnique({
-      where: { id: taskId },
+    const task = await prisma.onboardingTask.findFirst({
+      where: { id: taskId, process: { employee: { workspaceId } } },
       include: {
         process: {
           select: { userId: true, status: true, employee: { select: { managerId: true } } },
@@ -278,9 +283,9 @@ export class OnboardingService {
     return { success: true, message: updated.completedAt ? 'Task completed' : 'Task reopened', data: updated };
   }
 
-  async getTodayTasks(prisma: PrismaClient): Promise<ApiResponse<any[]>> {
+  async getTodayTasks(prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any[]>> {
     const tasks = await prisma.onboardingTask.findMany({
-      where: { process: { deletedAt: null } },
+      where: { process: { deletedAt: null, employee: { workspaceId } } },
       take: 20,
       orderBy: { createdAt: 'asc' },
       include: {
@@ -309,10 +314,11 @@ export class OnboardingService {
     return { success: true, message: "Today's tasks", data: mapped };
   }
 
-  async getUpcomingStarts(prisma: PrismaClient): Promise<ApiResponse<any[]>> {
+  async getUpcomingStarts(prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any[]>> {
     const now = new Date();
     const employees = await prisma.employee.findMany({
       where: {
+        workspaceId,
         startDate: { gte: now },
       },
       orderBy: { startDate: 'asc' },
@@ -341,10 +347,7 @@ export class OnboardingService {
     return { success: true, message: 'Upcoming starts', data: mapped };
   }
 
-  async listTemplates(prisma: PrismaClient, workspaceId?: string): Promise<ApiResponse<any[]>> {
-    if (!workspaceId) {
-      return { success: true, message: 'Onboarding templates', data: DEFAULT_TEMPLATES };
-    }
+  async listTemplates(prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any[]>> {
     const templates = await prisma.onboardingTemplate.findMany({
       where: { workspaceId },
       orderBy: { name: 'asc' },

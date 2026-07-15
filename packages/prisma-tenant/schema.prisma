@@ -724,6 +724,7 @@ model Workspace {
   rewardItems           RewardItem[]
   rewardRedemptions     RewardRedemption[]
   groups                Group[]
+  messages              Message[]
 }
 
 /// Joins a login identity to a workspace. A User may hold many
@@ -3095,6 +3096,10 @@ model ProjectMember {
 /// and group/channel messages (groupId set, receiverId null).
 model Message {
   id         String   @id @default(cuid())
+  /// The workspace this message belongs to — direct messages carry the
+  /// sender's active workspace; group messages carry the group's. This is
+  /// the isolation boundary (see the top-of-file note): reads MUST filter on it.
+  workspaceId String
   senderId   String
   receiverId String?
   groupId    String?
@@ -3104,11 +3109,13 @@ model Message {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   sender       User          @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
   receiver     User?         @relation("MessageReceiver", fields: [receiverId], references: [id], onDelete: SetNull)
   group        Group?        @relation(fields: [groupId], references: [id], onDelete: Cascade)
   readReceipts MessageRead[]
 
+  @@index([workspaceId])
   @@index([senderId])
   @@index([receiverId])
   @@index([groupId, createdAt])

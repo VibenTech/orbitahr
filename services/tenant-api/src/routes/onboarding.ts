@@ -23,10 +23,10 @@ router.get(
       const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'onboarding:edit') || hasPermission(req.user!, 'employee:edit');
       const isManager = hasPermission(req.user!, 'team:view');
       const r = isHr
-        ? await svc.list(getDb(req))
+        ? await svc.list(getDb(req), req.user!.workspaceId!)
         : isManager
-          ? await svc.listForManager(req.user!.userId, getDb(req))
-          : await svc.listForEmployee(req.user!.userId, getDb(req));
+          ? await svc.listForManager(req.user!.userId, getDb(req), req.user!.workspaceId!)
+          : await svc.listForEmployee(req.user!.userId, getDb(req), req.user!.workspaceId!);
       res.json(successResponse(r.data, r.message));
     } catch (err) {
       logApiError(req, 'onboarding.GET_list', err);
@@ -37,7 +37,7 @@ router.get(
 
 router.get('/templates', requirePermission('onboarding:view'), async (req: Request, res: Response): Promise<void> => {
   try {
-    const r = await svc.listTemplates(getDb(req), req.user!.workspaceId);
+    const r = await svc.listTemplates(getDb(req), req.user!.workspaceId!);
     res.json(successResponse(r.data, r.message));
   } catch (err) {
     logApiError(req, 'onboarding.GET_templates', err);
@@ -47,7 +47,7 @@ router.get('/templates', requirePermission('onboarding:view'), async (req: Reque
 
 router.get('/today-tasks', requirePermission('onboarding:view'), async (req: Request, res: Response): Promise<void> => {
   try {
-    const r = await svc.getTodayTasks(getDb(req));
+    const r = await svc.getTodayTasks(getDb(req), req.user!.workspaceId!);
     res.json(successResponse(r.data, r.message));
   } catch (err) {
     logApiError(req, 'onboarding.GET_today_tasks', err);
@@ -57,7 +57,7 @@ router.get('/today-tasks', requirePermission('onboarding:view'), async (req: Req
 
 router.get('/upcoming-starts', requirePermission('onboarding:view'), async (req: Request, res: Response): Promise<void> => {
   try {
-    const r = await svc.getUpcomingStarts(getDb(req));
+    const r = await svc.getUpcomingStarts(getDb(req), req.user!.workspaceId!);
     res.json(successResponse(r.data, r.message));
   } catch (err) {
     logApiError(req, 'onboarding.GET_upcoming_starts', err);
@@ -72,7 +72,7 @@ router.get(
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const r = await svc.getById(req.params['id'] as string, getDb(req));
+      const r = await svc.getById(req.params["id"] as string, getDb(req), req.user!.workspaceId!);
       if (!r.success) {
         res.status(404).json(errorResponse(r.message));
         return;
@@ -100,7 +100,7 @@ router.get(
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const r = await svc.getByUserId(req.params['userId'] as string, getDb(req));
+      const r = await svc.getByUserId(req.params["userId"] as string, getDb(req), req.user!.workspaceId!);
       if (!r.success) {
         res.status(404).json(errorResponse(r.message));
         return;
@@ -140,6 +140,7 @@ router.post(
           notes,
         },
         getDb(req),
+        req.user!.workspaceId!,
       );
       res.status(r.success ? 201 : 400).json(
         r.success ? successResponse(r.data, r.message) : errorResponse(r.message),
@@ -159,7 +160,7 @@ router.patch(
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const r = await svc.updateStatus(req.params['id'] as string, req.body.status, getDb(req));
+      const r = await svc.updateStatus(req.params["id"] as string, req.body.status, getDb(req), req.user!.workspaceId!);
       res.status(r.success ? 200 : 404).json(
         r.success ? successResponse(r.data, r.message) : errorResponse(r.message),
       );
@@ -179,7 +180,7 @@ router.patch(
     try {
       const { status, startDate, targetDate, notes } = req.body;
       if (status) {
-        const r = await svc.updateStatus(req.params['id'] as string, status, getDb(req));
+        const r = await svc.updateStatus(req.params["id"] as string, status, getDb(req), req.user!.workspaceId!);
         if (!r.success) {
           res.status(400).json(errorResponse(r.message));
           return;
@@ -198,7 +199,7 @@ router.patch(
         res.json(successResponse(row, 'Process updated'));
         return;
       }
-      const existing = await svc.getById(req.params['id'] as string, getDb(req));
+      const existing = await svc.getById(req.params["id"] as string, getDb(req), req.user!.workspaceId!);
       res.json(successResponse(existing.data, 'Process updated'));
     } catch (err) {
       logApiError(req, 'onboarding.PATCH_update', err);
@@ -214,7 +215,7 @@ router.delete(
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const r = await svc.deleteProcess(req.params['id'] as string, getDb(req));
+      const r = await svc.deleteProcess(req.params["id"] as string, getDb(req), req.user!.workspaceId!);
       res.status(r.success ? 200 : 404).json(
         r.success ? successResponse(r.data, r.message) : errorResponse(r.message),
       );
@@ -232,7 +233,7 @@ router.patch(
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const r = await svc.toggleTask(req.params['taskId'] as string, getDb(req), {
+      const r = await svc.toggleTask(req.params["taskId"] as string, getDb(req), req.user!.workspaceId!, {
         userId: req.user!.userId,
         role: req.user!.role,
         permissions: req.userPermissions ?? req.user!.permissions,

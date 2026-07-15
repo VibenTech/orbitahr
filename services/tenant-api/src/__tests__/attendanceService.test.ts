@@ -328,6 +328,8 @@ describe('AttendanceService.list', () => {
   it('narrows rows to the viewer under "own" scope', async () => {
     const db = makeDb();
     await service.list({}, { employeeId: 'emp-7', departmentId: null, scope: 'own' }, WORKSPACE, db);
-    expect(db.attendance.findMany.mock.calls[0]![0].where.employeeId).toBe('emp-7');
+    // Ownership scope lives in where.AND so a caller-supplied ?employeeId= cannot
+    // overwrite it (C-1 IDOR fix), rather than directly on where.employeeId.
+    expect(db.attendance.findMany.mock.calls[0]![0].where.AND?.[0]?.employeeId).toBe('emp-7');
   });
 });

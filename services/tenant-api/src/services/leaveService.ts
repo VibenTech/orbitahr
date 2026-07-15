@@ -180,17 +180,31 @@ async function ensureBalance(
   });
 }
 
+/**
+ * Row-visibility predicate for the viewer's scope. Returned as a standalone
+ * constraint so callers can place it in `where.AND` — a caller-supplied filter
+ * (e.g. `?employeeId=`) then *intersects* with it instead of overwriting it.
+ * Assigning scope directly onto `where.employeeId` is how the own-scope filter
+ * used to be silently replaced by the query string.
+ */
+function scopeWhere(viewer: LeaveViewer): Prisma.LeaveRequestWhereInput {
+  if (viewer.scope === 'own') return { employeeId: viewer.employeeId ?? '__none__' };
+  if (viewer.scope === 'team') {
+    return { employee: { OR: [{ id: viewer.employeeId ?? '__none__' }, { managerId: viewer.employeeId ?? '__none__' }] } };
+  }
+  if (viewer.scope === 'department') {
+    return { employee: { OR: [{ id: viewer.employeeId ?? '__none__' }, { departmentId: viewer.departmentId ?? '__none__' }] } };
+  }
+  return {};
+}
+
 export class LeaveService {
   async list(filters: LeaveListFilters, viewer: LeaveViewer, workspaceId: string, db: PrismaClient): Promise<LeaveListResult> {
-    const where: Prisma.LeaveRequestWhereInput = { workspaceId, deletedAt: null };
-
-    if (viewer.scope === 'own') {
-      where.employeeId = viewer.employeeId ?? '__none__';
-    } else if (viewer.scope === 'team') {
-      where.employee = { OR: [{ id: viewer.employeeId ?? '__none__' }, { managerId: viewer.employeeId ?? '__none__' }] };
-    } else if (viewer.scope === 'department') {
-      where.employee = { OR: [{ id: viewer.employeeId ?? '__none__' }, { departmentId: viewer.departmentId ?? '__none__' }] };
-    }
+    const where: Prisma.LeaveRequestWhereInput = {
+      workspaceId,
+      deletedAt: null,
+      AND: [scopeWhere(viewer)],
+    };
 
     if (filters.employeeId) where.employeeId = filters.employeeId;
     if (filters.leaveTypeId) where.leaveTypeId = filters.leaveTypeId;
@@ -214,9 +228,14 @@ export class LeaveService {
   }
 
   async getById(id: string, viewer: LeaveViewer, workspaceId: string, db: PrismaClient): Promise<LeaveRequestRow | null> {
-    const r = await db.leaveRequest.findFirst({ where: { id, workspaceId, deletedAt: null }, include: LEAVE_INCLUDE });
+    // Scope is enforced in the query itself, so team/department viewers are
+    // bounded too — previously only `own` was checked, letting a team-scoped
+    // manager read any row in the workspace by id.
+    const r = await db.leaveRequest.findFirst({
+      where: { id, workspaceId, deletedAt: null, AND: [scopeWhere(viewer)] },
+      include: LEAVE_INCLUDE,
+    });
     if (!r) return null;
-    if (viewer.scope === 'own' && r.employeeId !== viewer.employeeId) return null;
     return toRow(r);
   }
 

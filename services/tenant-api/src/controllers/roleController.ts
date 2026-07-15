@@ -1,10 +1,23 @@
 import type { Request, Response } from 'express';
-import { roleService } from '../services/roleService';
+import { roleService, type RoleActor } from '../services/roleService';
 import { validatePermissionInput, type PermissionInput } from '../services/rbacShared';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
+
+/**
+ * The acting user, including their own effective grants — roleService uses these
+ * as the ceiling on what a role may be given (no granting what you don't hold).
+ */
+function actorFromReq(req: Request): RoleActor {
+  return {
+    userId: req.user!.userId,
+    workspaceId: req.user!.workspaceId!,
+    isSuperAdmin: !!req.user!.isSuperAdmin,
+    permissions: req.userPermissions ?? [],
+  };
+}
 
 function firstString(v: unknown): string | undefined {
   if (typeof v === 'string' && v.trim()) return v;
@@ -73,11 +86,14 @@ export class RoleController {
           permissions,
           parentRoleId: body.parentRoleId !== undefined ? body.parentRoleId : undefined,
         },
+        actorFromReq(req),
         getDb(req),
       );
       res.status(201).json({ success: true, message: 'Role created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create role'));
+      const message = error instanceof Error ? error.message : 'Failed to create role';
+      const status = (error as { statusCode?: number })?.statusCode ?? 400;
+      res.status(status).json(errorResponse(message));
     }
   }
 
@@ -95,12 +111,14 @@ export class RoleController {
           permissions,
           parentRoleId: body.parentRoleId !== undefined ? body.parentRoleId : undefined,
         },
+        actorFromReq(req),
         getDb(req),
       );
       res.json({ success: true, message: 'Role updated', data: row });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to update role';
-      res.status(message === 'Role not found' ? 404 : 400).json(errorResponse(message));
+      const carried = (error as { statusCode?: number })?.statusCode;
+      res.status(carried ?? (message === 'Role not found' ? 404 : 400)).json(errorResponse(message));
     }
   }
 
@@ -139,7 +157,7 @@ export class RoleController {
       const workspaceId = req.body?.workspaceId !== undefined ? req.body.workspaceId : req.user!.workspaceId!;
       await roleService.assign(
         { userId, roleId: req.params.id as string, workspaceId },
-        { userId: req.user!.userId, workspaceId: req.user!.workspaceId!, isSuperAdmin: !!req.user!.isSuperAdmin },
+        actorFromReq(req),
         getDb(req),
       );
       res.json({ success: true, message: 'Role assigned' });

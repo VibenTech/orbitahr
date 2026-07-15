@@ -434,17 +434,29 @@ export function attendanceRowsToCsv(rows: AttendanceRow[]): string {
   return lines.join('\r\n');
 }
 
+/**
+ * Row-visibility predicate for the viewer's scope. Returned as a standalone
+ * constraint so callers can place it in `where.AND` — a caller-supplied filter
+ * (e.g. `?employeeId=`) then *intersects* with it instead of overwriting it.
+ */
+function scopeWhere(viewer: AttendanceViewer): Prisma.AttendanceWhereInput {
+  if (viewer.scope === 'own') return { employeeId: viewer.employeeId ?? '__none__' };
+  if (viewer.scope === 'team') {
+    return { employee: { OR: [{ id: viewer.employeeId ?? '__none__' }, { managerId: viewer.employeeId ?? '__none__' }] } };
+  }
+  if (viewer.scope === 'department') {
+    return { employee: { OR: [{ id: viewer.employeeId ?? '__none__' }, { departmentId: viewer.departmentId ?? '__none__' }] } };
+  }
+  return {};
+}
+
 export class AttendanceService {
   async list(filters: AttendanceListFilters, viewer: AttendanceViewer, workspaceId: string, db: PrismaClient): Promise<AttendanceListResult> {
-    const where: Prisma.AttendanceWhereInput = { workspaceId, deletedAt: null };
-
-    if (viewer.scope === 'own') {
-      where.employeeId = viewer.employeeId ?? '__none__';
-    } else if (viewer.scope === 'team') {
-      where.employee = { OR: [{ id: viewer.employeeId ?? '__none__' }, { managerId: viewer.employeeId ?? '__none__' }] };
-    } else if (viewer.scope === 'department') {
-      where.employee = { OR: [{ id: viewer.employeeId ?? '__none__' }, { departmentId: viewer.departmentId ?? '__none__' }] };
-    }
+    const where: Prisma.AttendanceWhereInput = {
+      workspaceId,
+      deletedAt: null,
+      AND: [scopeWhere(viewer)],
+    };
 
     if (filters.employeeId) where.employeeId = filters.employeeId;
     const status = normalizeStatus(filters.status);
@@ -481,9 +493,12 @@ export class AttendanceService {
   }
 
   async getById(id: string, viewer: AttendanceViewer, workspaceId: string, db: PrismaClient): Promise<AttendanceRow | null> {
-    const a = await db.attendance.findFirst({ where: { id, workspaceId, deletedAt: null }, include: ATTENDANCE_INCLUDE });
+    // Scope enforced in the query, so team/department viewers are bounded too.
+    const a = await db.attendance.findFirst({
+      where: { id, workspaceId, deletedAt: null, AND: [scopeWhere(viewer)] },
+      include: ATTENDANCE_INCLUDE,
+    });
     if (!a) return null;
-    if (viewer.scope === 'own' && a.employeeId !== viewer.employeeId) return null;
     return toAttendanceRow(a);
   }
 

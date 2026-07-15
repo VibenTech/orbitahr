@@ -44,8 +44,17 @@ export const deviceAuth = async (
       return;
     }
 
-    // Empty commKeyHash means no password was set — any (including empty) CommKey is accepted.
-    const keyValid = !device.commKeyHash || await bcrypt.compare(commKey, device.commKeyHash);
+    // Fail closed. A device row with no commKeyHash used to accept ANY CommKey,
+    // so knowing only the serial number — printed on the device chassis — was
+    // enough to push forged attendance punches. A device with no key configured
+    // cannot authenticate; set its CommKey to enrol it.
+    if (!device.commKeyHash) {
+      await logDeviceRequest(req, db, device.id, sn, 'AUTH_FAILED_NO_KEY', 401);
+      res.status(401).type('text/plain').send('Unauth');
+      return;
+    }
+
+    const keyValid = await bcrypt.compare(commKey, device.commKeyHash);
     if (!keyValid) {
       await logDeviceRequest(req, db, device.id, sn, 'AUTH_FAILED', 401);
       res.status(401).type('text/plain').send('Unauth');
@@ -71,6 +80,22 @@ export const deviceAuth = async (
   }
 };
 
+/**
+ * Query-string keys whose values are credentials and must never be persisted.
+ * The device sends its shared secret as `?CommKey=` on every request, so logging
+ * `req.query` verbatim wrote the cleartext key into BiometricDeviceLog — right
+ * next to its own bcrypt hash, and on failed-auth attempts too.
+ */
+const REDACTED_QUERY_KEYS = new Set(['commkey', 'key', 'password', 'pwd', 'token']);
+
+function redactQuery(query: Request['query']): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(query ?? {})) {
+    out[k] = REDACTED_QUERY_KEYS.has(k.toLowerCase()) ? '[REDACTED]' : v;
+  }
+  return out;
+}
+
 /** Write a structured audit log for every device request. */
 export async function logDeviceRequest(
   req: Request,
@@ -93,7 +118,7 @@ export async function logDeviceRequest(
         event,
         method: req.method,
         path: req.path,
-        queryParams: req.query as Record<string, string>,
+        queryParams: redactQuery(req.query) as Record<string, string>,
         rawBody,
         ipAddress: extractClientIp(req),
         responseCode,

@@ -153,7 +153,7 @@ router.get(
     try {
       const db = getDb(req);
       const { status, category } = req.query as Record<string, string | undefined>;
-      const where: any = { deletedAt: null };
+      const where: any = { workspaceId: req.user!.workspaceId!, deletedAt: null };
       if (status) where.status = status.toUpperCase();
       if (category) where.category = category;
 
@@ -217,7 +217,9 @@ router.put(
     try {
       const db = getDb(req);
       const id = String(req.params['id']);
-      const existing = await (db as any).announcement.findFirst({ where: { id, deletedAt: null } });
+      const existing = await (db as any).announcement.findFirst({
+        where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null },
+      });
       if (!existing) { res.status(404).json(errorResponse('Alert not found')); return; }
 
       const { title, body: bodyText, category, audience, pinToTop, status } = req.body;
@@ -248,7 +250,9 @@ router.delete(
     try {
       const db = getDb(req);
       const id = String(req.params['id']);
-      const existing = await (db as any).announcement.findFirst({ where: { id, deletedAt: null } });
+      const existing = await (db as any).announcement.findFirst({
+        where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null },
+      });
       if (!existing) { res.status(404).json(errorResponse('Alert not found')); return; }
       await (db as any).announcement.update({ where: { id }, data: { deletedAt: new Date() } });
       res.json(successResponse(null, 'Alert deleted'));

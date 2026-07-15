@@ -10,6 +10,7 @@ const notifications = new NotificationService();
 
 export interface SendMessageData {
   senderId: string;
+  workspaceId: string;
   content: string;
   receiverId?: string;
   groupId?: string;
@@ -40,9 +41,10 @@ export class CommunicationService {
   }
 
   /** Recent DM partners with last message preview and unread counts (for inbox). */
-  async listDirectThreads(userId: string, db: PrismaClient): Promise<ApiResponse<any[]>> {
+  async listDirectThreads(userId: string, workspaceId: string, db: PrismaClient): Promise<ApiResponse<any[]>> {
     const recent = await db.message.findMany({
       where: {
+        workspaceId,
         groupId: null,
         OR: [{ senderId: userId }, { receiverId: userId }],
       },
@@ -94,9 +96,10 @@ export class CommunicationService {
   }
 
   /** Mark all DMs from a peer to the current user as read. */
-  async markDirectThreadRead(userId: string, peerId: string, db: PrismaClient): Promise<ApiResponse<{ updated: number }>> {
+  async markDirectThreadRead(userId: string, peerId: string, workspaceId: string, db: PrismaClient): Promise<ApiResponse<{ updated: number }>> {
     const r = await db.message.updateMany({
       where: {
+        workspaceId,
         groupId: null,
         senderId: peerId,
         receiverId: userId,
@@ -131,10 +134,12 @@ export class CommunicationService {
     peerId: string,
     page: number,
     limit: number,
+    workspaceId: string,
     db: PrismaClient,
   ): Promise<PaginatedResponse<any>> {
     const skip = (page - 1) * limit;
     const where = {
+      workspaceId,
       OR: [
         { senderId: userId, receiverId: peerId },
         { senderId: peerId, receiverId: userId },
@@ -174,8 +179,10 @@ export class CommunicationService {
     }
 
     if (data.groupId) {
-      const group = await db.group.findUnique({
-        where: { id: data.groupId },
+      // Scope the group to the sender's workspace — otherwise a member of one
+      // workspace could post into another workspace's channel by id.
+      const group = await db.group.findFirst({
+        where: { id: data.groupId, workspaceId: data.workspaceId },
         select: { onlyAdminsCanPost: true },
       });
       if (!group) {
@@ -193,7 +200,15 @@ export class CommunicationService {
     }
 
     if (data.receiverId) {
-      const receiver = await db.user.findUnique({ where: { id: data.receiverId }, select: { id: true } });
+      // The recipient must be an active member of the sender's workspace — you
+      // can only DM people you share a workspace with.
+      const receiver = await db.user.findFirst({
+        where: {
+          id: data.receiverId,
+          memberships: { some: { workspaceId: data.workspaceId, status: 'ACTIVE', deletedAt: null } },
+        },
+        select: { id: true },
+      });
       if (!receiver) {
         return { success: false, message: 'Recipient not found' };
       }
@@ -201,6 +216,7 @@ export class CommunicationService {
 
     const message = await db.message.create({
       data: {
+        workspaceId: data.workspaceId,
         content: data.content,
         senderId: data.senderId,
         receiverId: data.receiverId ?? null,
@@ -367,8 +383,8 @@ export class CommunicationService {
     return { success: true, message: 'Message sent', data: message };
   }
 
-  async markAsRead(messageId: string, userId: string, db: PrismaClient): Promise<ApiResponse<any>> {
-    const msg = await db.message.findUnique({ where: { id: messageId } });
+  async markAsRead(messageId: string, userId: string, workspaceId: string, db: PrismaClient): Promise<ApiResponse<any>> {
+    const msg = await db.message.findFirst({ where: { id: messageId, workspaceId } });
     if (!msg) return { success: false, message: 'Message not found' };
 
     if (msg.groupId) {
@@ -461,6 +477,7 @@ export class CommunicationService {
     userId: string,
     page: number,
     limit: number,
+    workspaceId: string,
     db: PrismaClient,
   ): Promise<PaginatedResponse<any>> {
     const membership = await db.groupMember.findUnique({
@@ -476,7 +493,8 @@ export class CommunicationService {
     }
 
     const skip = (page - 1) * limit;
-    const where = { groupId };
+    // Membership already implies same-workspace, but filter defensively.
+    const where = { groupId, workspaceId };
 
     const [raw, total] = await Promise.all([
       db.message.findMany({
@@ -506,6 +524,7 @@ export class CommunicationService {
   async markGroupChannelRead(
     groupId: string,
     userId: string,
+    workspaceId: string,
     db: PrismaClient,
   ): Promise<ApiResponse<{ created: number }>> {
     const membership = await db.groupMember.findUnique({
@@ -517,6 +536,7 @@ export class CommunicationService {
 
     const pending = await db.message.findMany({
       where: {
+        workspaceId,
         groupId,
         senderId: { not: userId },
         NOT: {
@@ -737,9 +757,10 @@ export class CommunicationService {
     return { success: true, message: 'Project channel ready', data: refreshed };
   }
 
-  async deleteDirectChat(userId: string, peerId: string, db: PrismaClient): Promise<ApiResponse<null>> {
+  async deleteDirectChat(userId: string, peerId: string, workspaceId: string, db: PrismaClient): Promise<ApiResponse<null>> {
     await db.message.deleteMany({
       where: {
+        workspaceId,
         groupId: null,
         OR: [
           { senderId: userId, receiverId: peerId },
@@ -755,10 +776,14 @@ export class CommunicationService {
     actorId: string,
     data: { name?: string; description?: string; onlyAdminsCanPost?: boolean },
     userPermissions: string[],
+    workspaceId: string,
     db: PrismaClient,
   ): Promise<ApiResponse<any>> {
-    const group = await db.group.findUnique({
-      where: { id: groupId },
+    // Scoped by workspace: the `communication:edit` branch below bypasses the
+    // membership check, so without this an admin in one workspace could edit a
+    // channel belonging to another.
+    const group = await db.group.findFirst({
+      where: { id: groupId, workspaceId },
     });
     if (!group) {
       return { success: false, message: 'Group not found' };
@@ -789,9 +814,17 @@ export class CommunicationService {
     return { success: true, message: 'Channel updated successfully', data: updated };
   }
 
-  async deleteGroup(groupId: string, actorId: string, userPermissions: string[], db: PrismaClient): Promise<ApiResponse<null>> {
-    const group = await db.group.findUnique({
-      where: { id: groupId },
+  async deleteGroup(
+    groupId: string,
+    actorId: string,
+    userPermissions: string[],
+    workspaceId: string,
+    db: PrismaClient,
+  ): Promise<ApiResponse<null>> {
+    // Scoped by workspace — see updateGroup: the `communication:delete` branch
+    // bypasses the membership check.
+    const group = await db.group.findFirst({
+      where: { id: groupId, workspaceId },
     });
     if (!group) {
       return { success: false, message: 'Group not found' };

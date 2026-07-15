@@ -8,8 +8,8 @@ describe('CommunicationService', () => {
     it('blocks non-admin members from posting in broadcast channel', async () => {
       const db = {
         group: {
-          findUnique: mock(async () => ({
-            id: 'group-123',
+          findFirst: mock(async () => ({
+            id: "group-123",
             onlyAdminsCanPost: true,
           })),
         },
@@ -23,7 +23,7 @@ describe('CommunicationService', () => {
       } as any;
 
       const result = await service.sendMessage(
-        { senderId: 'user-456', groupId: 'group-123', content: 'hello' },
+        { senderId: 'user-456', workspaceId: "ws-1", groupId: "group-123", content: 'hello' },
         db,
       );
 
@@ -34,8 +34,8 @@ describe('CommunicationService', () => {
     it('allows admin members to post in broadcast channel', async () => {
       const db = {
         group: {
-          findUnique: mock(async () => ({
-            id: 'group-123',
+          findFirst: mock(async () => ({
+            id: "group-123",
             onlyAdminsCanPost: true,
           })),
         },
@@ -80,7 +80,7 @@ describe('CommunicationService', () => {
         },
       } as any;
 
-      const result = await service.deleteDirectChat('userA', 'userB', db);
+      const result = await service.deleteDirectChat("userA", "userB", "ws-1", db);
 
       expect(result.success).toBe(true);
       expect(deleteManyMock).toHaveBeenCalledTimes(1);
@@ -95,7 +95,7 @@ describe('CommunicationService', () => {
       }));
       const db = {
         group: {
-          findUnique: mock(async () => ({ id: 'group-123' })),
+          findFirst: mock(async () => ({ id: "group-123" })),
           update: updateMock,
         },
         groupMember: {
@@ -108,6 +108,7 @@ describe('CommunicationService', () => {
         'admin-user',
         { name: 'New Name', onlyAdminsCanPost: true },
         [],
+        'ws-1',
         db,
       );
 
@@ -118,7 +119,7 @@ describe('CommunicationService', () => {
     it('blocks non-admin from editing group settings', async () => {
       const db = {
         group: {
-          findUnique: mock(async () => ({ id: 'group-123' })),
+          findFirst: mock(async () => ({ id: "group-123" })),
         },
         groupMember: {
           findUnique: mock(async () => ({ role: 'member' })),
@@ -130,6 +131,7 @@ describe('CommunicationService', () => {
         'regular-user',
         { name: 'New Name' },
         [],
+        "ws-1",
         db,
       );
 
@@ -143,7 +145,7 @@ describe('CommunicationService', () => {
       const deleteMock = mock(async () => ({ id: 'group-123' }));
       const db = {
         group: {
-          findUnique: mock(async () => ({ id: 'group-123' })),
+          findFirst: mock(async () => ({ id: "group-123" })),
           delete: deleteMock,
         },
         groupMember: {
@@ -151,7 +153,7 @@ describe('CommunicationService', () => {
         },
       } as any;
 
-      const result = await service.deleteGroup('group-123', 'admin-user', [], db);
+      const result = await service.deleteGroup("group-123", "admin-user", [], "ws-1", db);
 
       expect(result.success).toBe(true);
       expect(deleteMock).toHaveBeenCalledTimes(1);

@@ -102,8 +102,8 @@ export interface AnnouncementFilters {
 }
 
 export const announcementService = {
-  async list(filters: AnnouncementFilters, db: PrismaClient): Promise<AnnouncementRow[]> {
-    const where: any = { deletedAt: null };
+  async list(filters: AnnouncementFilters, workspaceId: string, db: PrismaClient): Promise<AnnouncementRow[]> {
+    const where: any = { workspaceId, deletedAt: null };
     const status = toStatusEnum(filters.status);
     if (status) where.status = status;
     const category = toCategory(filters.category);
@@ -124,8 +124,8 @@ export const announcementService = {
     return rows.map((r: any) => serialize(r, authors.get(r.authorId) ?? ''));
   },
 
-  async getById(id: string, db: PrismaClient): Promise<AnnouncementRow | null> {
-    const row = await db.announcement.findFirst({ where: { id, deletedAt: null } });
+  async getById(id: string, workspaceId: string, db: PrismaClient): Promise<AnnouncementRow | null> {
+    const row = await db.announcement.findFirst({ where: { id, workspaceId, deletedAt: null } });
     if (!row) return null;
     const authors = await resolveAuthors([(row as any).authorId].filter(Boolean), db);
     return serialize(row, authors.get((row as any).authorId) ?? '');
@@ -156,8 +156,10 @@ export const announcementService = {
     return serialize(row, authors.get(actor.userId) ?? '');
   },
 
-  async update(id: string, patch: any, db: PrismaClient): Promise<AnnouncementRow | null> {
-    const existing = await db.announcement.findFirst({ where: { id, deletedAt: null } });
+  async update(id: string, patch: any, workspaceId: string, db: PrismaClient): Promise<AnnouncementRow | null> {
+    // The update-by-id below is safe only because this guard proves the row
+    // belongs to the caller's workspace.
+    const existing = await db.announcement.findFirst({ where: { id, workspaceId, deletedAt: null } });
     if (!existing) return null;
 
     const data: any = {};
@@ -195,15 +197,17 @@ export const announcementService = {
   },
 
   /** Soft delete. */
-  async remove(id: string, db: PrismaClient): Promise<boolean> {
-    const existing = await db.announcement.findFirst({ where: { id, deletedAt: null } });
+  async remove(id: string, workspaceId: string, db: PrismaClient): Promise<boolean> {
+    const existing = await db.announcement.findFirst({ where: { id, workspaceId, deletedAt: null } });
     if (!existing) return false;
     await db.announcement.update({ where: { id }, data: { deletedAt: new Date() } });
     return true;
   },
 
   async duplicate(id: string, actor: AnnouncementActor, db: PrismaClient): Promise<AnnouncementRow | null> {
-    const src = await db.announcement.findFirst({ where: { id, deletedAt: null } });
+    const src = await db.announcement.findFirst({
+      where: { id, workspaceId: actor.workspaceId, deletedAt: null },
+    });
     if (!src) return null;
     const row = await db.announcement.create({
       data: {
@@ -222,9 +226,11 @@ export const announcementService = {
     return serialize(row, authors.get(actor.userId) ?? '');
   },
 
-  async bulk(ids: string[], action: string, db: PrismaClient): Promise<number> {
+  async bulk(ids: string[], action: string, workspaceId: string, db: PrismaClient): Promise<number> {
     if (!Array.isArray(ids) || ids.length === 0) return 0;
-    const where = { id: { in: ids }, deletedAt: null } as any;
+    // workspaceId is load-bearing: without it an id list could delete or archive
+    // announcements belonging to any other workspace in the tenant.
+    const where = { id: { in: ids }, workspaceId, deletedAt: null } as any;
     if (action === 'delete') {
       const r = await db.announcement.updateMany({ where, data: { deletedAt: new Date() } });
       return r.count;
@@ -235,7 +241,7 @@ export const announcementService = {
     }
     if (action === 'restore' || action === 'enable') {
       const r = await db.announcement.updateMany({
-        where: { id: { in: ids } },
+        where: { id: { in: ids }, workspaceId },
         data: { deletedAt: null, status: 'PUBLISHED' },
       });
       return r.count;
@@ -245,7 +251,9 @@ export const announcementService = {
 
   /** Record a unique view for the actor, keeping the aggregate counter in sync. */
   async recordView(id: string, actor: AnnouncementActor, db: PrismaClient): Promise<number | null> {
-    const existing = await db.announcement.findFirst({ where: { id, deletedAt: null } });
+    const existing = await db.announcement.findFirst({
+      where: { id, workspaceId: actor.workspaceId, deletedAt: null },
+    });
     if (!existing) return null;
     try {
       await db.announcementView.create({
@@ -276,7 +284,9 @@ export const announcementService = {
     actor: AnnouncementActor,
     db: PrismaClient,
   ): Promise<{ reactions: number; reacted: boolean } | null> {
-    const existing = await db.announcement.findFirst({ where: { id, deletedAt: null } });
+    const existing = await db.announcement.findFirst({
+      where: { id, workspaceId: actor.workspaceId, deletedAt: null },
+    });
     if (!existing) return null;
     const safeEmoji = (REACTION_EMOJIS as readonly string[]).includes(emoji) ? emoji : '❤️';
 
@@ -300,7 +310,7 @@ export const announcementService = {
   },
 
   /** Analytics for the Analytics tab — all derived from real engagement rows. */
-  async analytics(db: PrismaClient): Promise<{
+  async analytics(workspaceId: string, db: PrismaClient): Promise<{
     totals: {
       published: number;
       scheduled: number;
@@ -315,14 +325,14 @@ export const announcementService = {
     reactionBreakdown: { name: string; emoji: string; value: number }[];
   }> {
     const [published, scheduled, drafts, archived] = await Promise.all([
-      db.announcement.count({ where: { deletedAt: null, status: 'PUBLISHED' } }),
-      db.announcement.count({ where: { deletedAt: null, status: 'SCHEDULED' } }),
-      db.announcement.count({ where: { deletedAt: null, status: 'DRAFT' } }),
-      db.announcement.count({ where: { deletedAt: null, status: 'ARCHIVED' } }),
+      db.announcement.count({ where: { workspaceId, deletedAt: null, status: 'PUBLISHED' } }),
+      db.announcement.count({ where: { workspaceId, deletedAt: null, status: 'SCHEDULED' } }),
+      db.announcement.count({ where: { workspaceId, deletedAt: null, status: 'DRAFT' } }),
+      db.announcement.count({ where: { workspaceId, deletedAt: null, status: 'ARCHIVED' } }),
     ]);
 
     const agg = await db.announcement.aggregate({
-      where: { deletedAt: null },
+      where: { workspaceId, deletedAt: null },
       _sum: { viewsCount: true, reactionsCount: true },
     });
     const totalViews = agg._sum.viewsCount ?? 0;
@@ -333,7 +343,7 @@ export const announcementService = {
     since.setHours(0, 0, 0, 0);
     since.setDate(since.getDate() - 7);
     const recentViews = await db.announcementView.findMany({
-      where: { createdAt: { gte: since } },
+      where: { workspaceId, createdAt: { gte: since } },
       select: { createdAt: true },
     });
     const buckets: { key: string; d: string; v: number }[] = [];
@@ -358,11 +368,15 @@ export const announcementService = {
     // Reach by department from real view rows.
     const deptGroups = await db.announcementView.groupBy({
       by: ['departmentId'],
+      where: { workspaceId },
       _count: { _all: true },
     });
     const deptIds = deptGroups.map((g) => g.departmentId).filter((x): x is string => !!x);
     const depts = deptIds.length
-      ? await db.department.findMany({ where: { id: { in: deptIds } }, select: { id: true, name: true } })
+      ? await db.department.findMany({
+          where: { id: { in: deptIds }, workspaceId },
+          select: { id: true, name: true },
+        })
       : [];
     const deptNameById = new Map(depts.map((d) => [d.id, d.name]));
     const reachByDept = deptGroups
@@ -375,6 +389,7 @@ export const announcementService = {
     // Reaction breakdown by emoji from real reaction rows.
     const reactionGroups = await db.announcementReaction.groupBy({
       by: ['emoji'],
+      where: { workspaceId },
       _count: { _all: true },
     });
     const EMOJI_LABEL: Record<string, string> = {

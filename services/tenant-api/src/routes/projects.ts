@@ -82,7 +82,7 @@ router.get(
     try {
       const db = getDb(req);
       const { spaceId } = req.query as Record<string, string | undefined>;
-      const where: any = { deletedAt: null };
+      const where: any = { workspaceId: req.user!.workspaceId!, deletedAt: null };
       if (spaceId) where.spaceId = spaceId;
       const rows = await (db as any).project.findMany({
         where,
@@ -107,7 +107,7 @@ router.get(
     try {
       const db = getDb(req);
       const row = await (db as any).project.findFirst({
-        where: { id: String(req.params['id']), deletedAt: null },
+        where: { id: String(req.params['id']), workspaceId: req.user!.workspaceId!, deletedAt: null },
         include: projectInclude,
       });
       if (!row) { res.status(404).json(errorResponse('Project not found')); return; }
@@ -178,7 +178,11 @@ const updateProject = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
     const id = String(req.params['id']);
-    const existing = await (db as any).project.findFirst({ where: { id, deletedAt: null } });
+    // Workspace check lives on the existence guard; the update-by-id below is
+    // safe only because this findFirst proves the row is in the caller's workspace.
+    const existing = await (db as any).project.findFirst({
+      where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null },
+    });
     if (!existing) { res.status(404).json(errorResponse('Project not found')); return; }
 
     const { name, description, spaceId, client, status, priority, progress, budget, startDate, dueDate, kanbanColumns, taskPriorities } = req.body;
@@ -217,7 +221,9 @@ router.patch(
     try {
       const db = getDb(req);
       const id = String(req.params['id']);
-      const existing = await (db as any).project.findFirst({ where: { id, deletedAt: null } });
+      const existing = await (db as any).project.findFirst({
+        where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null },
+      });
       if (!existing) { res.status(404).json(errorResponse('Project not found')); return; }
       const row = await (db as any).project.update({
         where: { id }, data: { kanbanColumns: req.body.kanbanColumns }, include: projectInclude,
@@ -244,7 +250,9 @@ router.post(
       const workspaceId = req.user!.workspaceId!;
       const { employeeId, roleInProject = 'member' } = req.body;
 
-      const project = await (db as any).project.findFirst({ where: { id: projectId, deletedAt: null } });
+      const project = await (db as any).project.findFirst({
+        where: { id: projectId, workspaceId, deletedAt: null },
+      });
       if (!project) { res.status(404).json(errorResponse('Project not found')); return; }
 
       const employee = await (db as any).employee.findFirst({
@@ -259,7 +267,9 @@ router.post(
 
       await (db as any).projectMember.create({ data: { projectId, employeeId, roleInProject } });
 
-      const row = await (db as any).project.findFirst({ where: { id: projectId }, include: projectInclude });
+      const row = await (db as any).project.findFirst({
+        where: { id: projectId, workspaceId }, include: projectInclude,
+      });
       res.status(201).json(successResponse(transformProject(row), 'Member added'));
     } catch (err) {
       logApiError(req, 'projects.addMember', err);
@@ -280,6 +290,15 @@ router.delete(
       const db = getDb(req);
       const projectId = String(req.params['id']);
       const employeeId = String(req.params['employeeId']);
+      const workspaceId = req.user!.workspaceId!;
+
+      // ProjectMember is keyed by (projectId, employeeId) alone, so without this
+      // guard a caller could remove members from another workspace's project.
+      const project = await (db as any).project.findFirst({
+        where: { id: projectId, workspaceId, deletedAt: null }, select: { id: true },
+      });
+      if (!project) { res.status(404).json(errorResponse('Project not found')); return; }
+
       const existing = await (db as any).projectMember.findUnique({
         where: { projectId_employeeId: { projectId, employeeId } },
       });
@@ -287,7 +306,9 @@ router.delete(
       await (db as any).projectMember.delete({
         where: { projectId_employeeId: { projectId, employeeId } },
       });
-      const row = await (db as any).project.findFirst({ where: { id: projectId }, include: projectInclude });
+      const row = await (db as any).project.findFirst({
+        where: { id: projectId, workspaceId }, include: projectInclude,
+      });
       res.json(successResponse(transformProject(row), 'Member removed'));
     } catch (err) {
       logApiError(req, 'projects.removeMember', err);
@@ -306,7 +327,9 @@ router.delete(
     try {
       const db = getDb(req);
       const id = String(req.params['id']);
-      const existing = await (db as any).project.findFirst({ where: { id, deletedAt: null } });
+      const existing = await (db as any).project.findFirst({
+        where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null },
+      });
       if (!existing) { res.status(404).json(errorResponse('Project not found')); return; }
       await (db as any).project.update({ where: { id }, data: { deletedAt: new Date() } });
       res.json(successResponse(null, 'Project deleted'));

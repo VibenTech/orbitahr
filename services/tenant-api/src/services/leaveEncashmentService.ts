@@ -112,7 +112,13 @@ function scopeWhere(viewer: EncashmentViewer): Prisma.LeaveEncashmentWhereInput 
 
 export class LeaveEncashmentService {
   async list(filters: EncashmentListFilters, viewer: EncashmentViewer, workspaceId: string, db: PrismaClient): Promise<LeaveEncashmentRow[]> {
-    const where: Prisma.LeaveEncashmentWhereInput = { workspaceId, deletedAt: null, ...scopeWhere(viewer) };
+    // Scope goes in AND, not spread onto `where` — spreading put it on the same
+    // `employeeId` key that the caller-supplied filter below then overwrote.
+    const where: Prisma.LeaveEncashmentWhereInput = {
+      workspaceId,
+      deletedAt: null,
+      AND: [scopeWhere(viewer)],
+    };
     if (filters.employeeId) where.employeeId = filters.employeeId;
     const status = normalizeStatus(filters.status);
     if (status) where.status = status;
@@ -127,9 +133,12 @@ export class LeaveEncashmentService {
   }
 
   async getById(id: string, viewer: EncashmentViewer, workspaceId: string, db: PrismaClient): Promise<LeaveEncashmentRow | null> {
-    const e = await db.leaveEncashment.findFirst({ where: { id, workspaceId, deletedAt: null }, include: ENCASHMENT_INCLUDE });
+    // Scope enforced in the query, so team/department viewers are bounded too.
+    const e = await db.leaveEncashment.findFirst({
+      where: { id, workspaceId, deletedAt: null, AND: [scopeWhere(viewer)] },
+      include: ENCASHMENT_INCLUDE,
+    });
     if (!e) return null;
-    if (viewer.scope === 'own' && e.employeeId !== viewer.employeeId) return null;
     return toRow(e);
   }
 

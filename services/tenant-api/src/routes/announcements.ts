@@ -40,7 +40,7 @@ router.get(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const data = await announcementService.analytics(db);
+      const data = await announcementService.analytics(req.user!.workspaceId!, db);
       res.json({ success: true, data });
     } catch (e) {
       res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to load announcement analytics') });
@@ -53,7 +53,7 @@ router.get('/', authenticateToken, requirePermission('announcements:view') as an
   try {
     const db = getDb(req);
     const { status, category, search } = req.query as Record<string, string | undefined>;
-    const data = await announcementService.list({ status, category, search }, db);
+    const data = await announcementService.list({ status, category, search }, req.user!.workspaceId!, db);
     res.json({ success: true, data });
   } catch (e) {
     res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to fetch announcements') });
@@ -64,7 +64,7 @@ router.get('/', authenticateToken, requirePermission('announcements:view') as an
 router.get('/:id', authenticateToken, requirePermission('announcements:view') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
-    const item = await announcementService.getById(String(req.params.id), db);
+    const item = await announcementService.getById(String(req.params.id), req.user!.workspaceId!, db);
     if (!item) { res.status(404).json({ success: false, message: 'Announcement not found' }); return; }
     res.json({ success: true, data: item });
   } catch (e) {
@@ -79,9 +79,17 @@ router.post('/', authenticateToken, requirePermission('announcements:create') as
     const actor = actorFromReq(req);
     const item = await announcementService.create(req.body, actor, db);
 
-    // Notify everyone else, but only for announcements that are live now.
+    // Notify everyone else in THIS workspace, but only for announcements that
+    // are live now. Previously this queried every user in the tenant DB, so an
+    // announcement in one workspace notified members of all the others.
     if (item.status === 'published') {
-      (db.user.findMany({ where: { id: { not: actor.userId } }, select: { id: true } }) as Promise<{ id: string }[]>)
+      (db.user.findMany({
+        where: {
+          id: { not: actor.userId },
+          memberships: { some: { workspaceId: actor.workspaceId, status: 'ACTIVE', deletedAt: null } },
+        },
+        select: { id: true },
+      }) as Promise<{ id: string }[]>)
         .then((users) => {
           if (users.length > 0) {
             notificationService.announcementPublished(users.map((u) => u.id), item.title, db as any).catch(() => {});
@@ -101,7 +109,7 @@ router.post('/bulk', authenticateToken, requirePermission('announcements:delete'
   try {
     const db = getDb(req);
     const { ids, action } = req.body as { ids: string[]; action: string };
-    const count = await announcementService.bulk(ids, action, db);
+    const count = await announcementService.bulk(ids, action, req.user!.workspaceId!, db);
     res.json({ success: true, data: { count } });
   } catch (e) {
     res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to perform bulk action') });
@@ -149,7 +157,7 @@ router.post('/:id/react', authenticateToken, requirePermission('announcements:vi
 router.patch('/:id', authenticateToken, requirePermission('announcements:edit') as any, [param('id').notEmpty(), validateRequest], async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
-    const item = await announcementService.update(String(req.params.id), req.body, db);
+    const item = await announcementService.update(String(req.params.id), req.body, req.user!.workspaceId!, db);
     if (!item) { res.status(404).json({ success: false, message: 'Announcement not found' }); return; }
     res.json({ success: true, data: item });
   } catch (e) {
@@ -161,7 +169,7 @@ router.patch('/:id', authenticateToken, requirePermission('announcements:edit') 
 router.put('/:id', authenticateToken, requirePermission('announcements:edit') as any, [param('id').notEmpty(), ...validateAnnouncement], async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
-    const item = await announcementService.update(String(req.params.id), req.body, db);
+    const item = await announcementService.update(String(req.params.id), req.body, req.user!.workspaceId!, db);
     if (!item) { res.status(404).json({ success: false, message: 'Announcement not found' }); return; }
     res.json({ success: true, data: item });
   } catch (e) {
@@ -173,7 +181,7 @@ router.put('/:id', authenticateToken, requirePermission('announcements:edit') as
 router.delete('/:id', authenticateToken, requirePermission('announcements:delete') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
-    const ok = await announcementService.remove(String(req.params.id), db);
+    const ok = await announcementService.remove(String(req.params.id), req.user!.workspaceId!, db);
     if (!ok) { res.status(404).json({ success: false, message: 'Announcement not found' }); return; }
     res.json({ success: true, message: 'Announcement deleted' });
   } catch (e) {

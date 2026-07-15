@@ -71,6 +71,36 @@ export interface RoleActor {
   userId: string;
   workspaceId: string;
   isSuperAdmin: boolean;
+  /** The actor's own effective `module:action` grants — the ceiling for what they may grant. */
+  permissions?: string[];
+}
+
+/**
+ * Privilege-escalation ceiling: an actor may only grant permissions they
+ * themselves hold. Role create/update is gated on `settings:edit`, which the
+ * seeded HR Manager holds — without this, that role could mint a role carrying
+ * every module/action (including the `workspace:*` grants HR_MANAGER_EXCLUDED_MODULES
+ * deliberately withholds) and assign it to itself. Super Admins are exempt.
+ *
+ * Note: this bounds module:action, not scope — `req.userPermissions` carries no
+ * scope, so an actor with `leave:view` at 'own' can still author a role granting
+ * `leave:view` at 'all'. Narrowing that needs scope-aware effective permissions.
+ */
+function assertWithinCeiling(actor: RoleActor, permissions: PermissionInput[]): void {
+  if (actor.isSuperAdmin) return;
+  const held = new Set(actor.permissions ?? []);
+  const escalations = permissions
+    .map((p) => `${p.module}:${p.action}`)
+    .filter((key) => !held.has(key));
+  if (escalations.length > 0) {
+    const unique = [...new Set(escalations)].sort();
+    throw Object.assign(
+      new Error(
+        `You cannot grant permissions you do not hold yourself: ${unique.join(', ')}`,
+      ),
+      { statusCode: 403 },
+    );
+  }
 }
 
 export class RoleService {
@@ -88,7 +118,7 @@ export class RoleService {
     return role ? toRoleRow(role) : null;
   }
 
-  async create(input: CreateRoleInput, db: PrismaClient): Promise<RoleRow> {
+  async create(input: CreateRoleInput, actor: RoleActor, db: PrismaClient): Promise<RoleRow> {
     if (!input.name?.trim()) throw new Error('Role name is required');
     const existing = await db.role.findFirst({
       where: { name: { equals: input.name.trim(), mode: 'insensitive' }, deletedAt: null },
@@ -96,6 +126,7 @@ export class RoleService {
     });
     if (existing) throw new Error('A role with this name already exists');
     input.permissions.forEach(validatePermissionInput);
+    assertWithinCeiling(actor, input.permissions);
 
     const role = await db.role.create({
       data: {
@@ -111,9 +142,15 @@ export class RoleService {
     return toRoleRow(role);
   }
 
-  async update(id: string, patch: RolePatch, db: PrismaClient): Promise<RoleRow> {
+  async update(id: string, patch: RolePatch, actor: RoleActor, db: PrismaClient): Promise<RoleRow> {
     const existing = await db.role.findFirst({ where: { id, deletedAt: null }, select: { id: true, name: true, isSystem: true } });
     if (!existing) throw new Error('Role not found');
+
+    // Editing the Super Admin role's grants is a super-admin-only action —
+    // otherwise it is a second route to escalation (grant yourself, then assign).
+    if (existing.name === SUPER_ADMIN_ROLE_NAME && !actor.isSuperAdmin) {
+      throw Object.assign(new Error('Only a Super Admin can modify the Super Admin role'), { statusCode: 403 });
+    }
 
     if (patch.name?.trim() && patch.name.trim().toLowerCase() !== existing.name.toLowerCase()) {
       const conflict = await db.role.findFirst({
@@ -122,7 +159,10 @@ export class RoleService {
       });
       if (conflict) throw new Error('A role with this name already exists');
     }
-    if (patch.permissions) patch.permissions.forEach(validatePermissionInput);
+    if (patch.permissions) {
+      patch.permissions.forEach(validatePermissionInput);
+      assertWithinCeiling(actor, patch.permissions);
+    }
 
     const role = await db.$transaction(async (tx) => {
       if (patch.permissions !== undefined) {

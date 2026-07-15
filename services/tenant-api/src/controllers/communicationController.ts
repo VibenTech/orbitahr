@@ -19,7 +19,7 @@ export class CommunicationController {
   async listDirectThreads(req: Request, res: Response) {
     try {
       const userId = req.user!.userId;
-      const result = await communicationService.listDirectThreads(userId, getDb(req));
+      const result = await communicationService.listDirectThreads(userId, req.user!.workspaceId!, getDb(req));
       return res.status(200).json(successResponse(result.data, result.message));
     } catch (error) {
       console.error('Error in listDirectThreads:', error);
@@ -31,7 +31,7 @@ export class CommunicationController {
     try {
       const userId = req.user!.userId;
       const peerId = req.body['peerId'] as string;
-      const result = await communicationService.markDirectThreadRead(userId, peerId, getDb(req));
+      const result = await communicationService.markDirectThreadRead(userId, peerId, req.user!.workspaceId!, getDb(req));
       if (!result.success) return res.status(400).json(errorResponse(result.message));
       return res.status(200).json(successResponse(result.data, result.message));
     } catch (error) {
@@ -64,7 +64,7 @@ export class CommunicationController {
         ? Math.min(200, Math.max(1, parsedLimit))
         : 50;
 
-      const result = await communicationService.getDirectMessages(userId, peerId, page, limit, getDb(req));
+      const result = await communicationService.getDirectMessages(userId, peerId, page, limit, req.user!.workspaceId!, getDb(req));
       return res.status(200).json(successResponse(result.data, result.message, result.pagination));
     } catch (error) {
       console.error('Error in getDirectMessages:', error);
@@ -78,7 +78,7 @@ export class CommunicationController {
       const { content, receiverId, groupId } = req.body;
 
       const result = await communicationService.sendMessage(
-        { senderId, content, receiverId, groupId },
+        { senderId, workspaceId: req.user!.workspaceId!, content, receiverId, groupId },
         getDb(req),
       );
 
@@ -95,7 +95,7 @@ export class CommunicationController {
       const userId = req.user!.userId;
       const messageId = req.params['messageId'] as string;
 
-      const result = await communicationService.markAsRead(messageId, userId, getDb(req));
+      const result = await communicationService.markAsRead(messageId, userId, req.user!.workspaceId!, getDb(req));
       if (!result.success) return res.status(400).json(errorResponse(result.message));
       return res.status(200).json(successResponse(result.data, result.message));
     } catch (error) {
@@ -144,7 +144,7 @@ export class CommunicationController {
         ? Math.min(200, Math.max(1, parsedLimit))
         : 50;
 
-      const result = await communicationService.getGroupMessages(groupId, userId, page, limit, getDb(req));
+      const result = await communicationService.getGroupMessages(groupId, userId, page, limit, req.user!.workspaceId!, getDb(req));
       if (!result.success) return res.status(403).json(errorResponse(result.message));
       return res.status(200).json(successResponse(result.data, result.message, result.pagination));
     } catch (error) {
@@ -157,7 +157,7 @@ export class CommunicationController {
     try {
       const userId = req.user!.userId;
       const groupId = req.params['groupId'] as string;
-      const result = await communicationService.markGroupChannelRead(groupId, userId, getDb(req));
+      const result = await communicationService.markGroupChannelRead(groupId, userId, req.user!.workspaceId!, getDb(req));
       if (!result.success) return res.status(403).json(errorResponse(result.message));
       return res.status(200).json(successResponse(result.data, result.message));
     } catch (error) {
@@ -229,7 +229,7 @@ export class CommunicationController {
     try {
       const userId = req.user!.userId;
       const peerId = req.params['peerId'] as string;
-      const result = await communicationService.deleteDirectChat(userId, peerId, getDb(req));
+      const result = await communicationService.deleteDirectChat(userId, peerId, req.user!.workspaceId!, getDb(req));
       if (!result.success) return res.status(400).json(errorResponse(result.message));
       return res.status(200).json(successResponse(result.data, result.message));
     } catch (error) {
@@ -249,6 +249,7 @@ export class CommunicationController {
         actorId,
         { name, description, onlyAdminsCanPost },
         userPermissions,
+        req.user!.workspaceId!,
         getDb(req),
       );
       if (!result.success) return res.status(403).json(errorResponse(result.message));
@@ -264,7 +265,13 @@ export class CommunicationController {
       const actorId = req.user!.userId;
       const groupId = req.params['groupId'] as string;
       const userPermissions = req.userPermissions || [];
-      const result = await communicationService.deleteGroup(groupId, actorId, userPermissions, getDb(req));
+      const result = await communicationService.deleteGroup(
+        groupId,
+        actorId,
+        userPermissions,
+        req.user!.workspaceId!,
+        getDb(req),
+      );
       if (!result.success) return res.status(403).json(errorResponse(result.message));
       return res.status(200).json(successResponse(result.data, result.message));
     } catch (error) {

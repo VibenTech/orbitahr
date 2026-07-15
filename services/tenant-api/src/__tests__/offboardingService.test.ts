@@ -5,7 +5,7 @@ import { OffboardingService } from '../services/offboardingService';
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
 function makeDb(overrides: Record<string, any> = {}) {
-  const mockEmployee = { id: 'user-1', firstName: 'Test', lastName: 'User', status: 'ACTIVE' };
+  const mockEmployee = { id: "user-1", firstName: "Test", lastName: "User", status: "ACTIVE", workspaceId: "ws-1" };
   
   const base = {
     employee: {
@@ -35,7 +35,7 @@ function makeDb(overrides: Record<string, any> = {}) {
       update: mock(async ({ data }: any) => ({ id: 'offb-proc-1', ...data })),
     },
     offboardingTask: {
-      findUnique: mock(async () => null),
+      findFirst: mock(async () => null),
       update: mock(async ({ data }: any) => ({ id: 'task-1', completedAt: data.completedAt })),
     },
     exitInterview: {
@@ -71,6 +71,7 @@ describe('OffboardingService.initiate — happy path', () => {
         lastWorkingDate: new Date('2024-03-31'),
       },
       db,
+      "ws-1",
     );
     expect(result.success).toBe(true);
     expect(result.message).toMatch(/initiated/i);
@@ -83,6 +84,7 @@ describe('OffboardingService.initiate — happy path', () => {
     await service.initiate(
       { userId: 'user-1', initiatedById: 'hr-1', reason: 'CONTRACT_END' as any, lastWorkingDate },
       db,
+      "ws-1",
     );
     const createCall = db.offboardingProcess.create.mock.calls[0][0];
     expect(createCall.data.reason).toBe('CONTRACT_END');
@@ -100,6 +102,7 @@ describe('OffboardingService.initiate — happy path', () => {
         notes: 'Amicable departure',
       },
       db,
+      "ws-1",
     );
     const createCall = db.offboardingProcess.create.mock.calls[0][0];
     expect(createCall.data.notes).toBe('Amicable departure');
@@ -124,6 +127,7 @@ describe('OffboardingService.initiate — duplicate prevention', () => {
         lastWorkingDate: new Date('2024-03-31'),
       },
       db,
+      "ws-1",
     );
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/already exists/i);
@@ -148,6 +152,7 @@ describe('OffboardingService.submitExitInterview — rating validation', () => {
         'proc-1',
         { responses: { q1: 'Good' }, rating },
         db,
+        "ws-1",
         { userId: 'user-1', role: 'EMPLOYEE' as any },
       );
       expect(result.success).toBe(true);
@@ -165,6 +170,7 @@ describe('OffboardingService.submitExitInterview — rating validation', () => {
       'proc-1',
       { responses: { q1: 'Poor' }, rating: 0 },
       db,
+        "ws-1",
       { userId: 'user-1', role: 'EMPLOYEE' as any },
     );
     expect(result.success).toBe(false);
@@ -182,6 +188,7 @@ describe('OffboardingService.submitExitInterview — rating validation', () => {
       'proc-1',
       { responses: { q1: 'Great' }, rating: 6 },
       db,
+        "ws-1",
       { userId: 'user-1', role: 'EMPLOYEE' as any },
     );
     expect(result.success).toBe(false);
@@ -199,6 +206,7 @@ describe('OffboardingService.submitExitInterview — rating validation', () => {
       'proc-1',
       { responses: { q1: 'OK' }, rating: 2.5 },
       db,
+        "ws-1",
       { userId: 'user-1', role: 'EMPLOYEE' as any },
     );
     expect(result.success).toBe(false);
@@ -216,6 +224,7 @@ describe('OffboardingService.submitExitInterview — rating validation', () => {
       'proc-1',
       { responses: { q1: 'No rating given' } },
       db,
+        "ws-1",
       { userId: 'user-1', role: 'EMPLOYEE' as any },
     );
     expect(result.success).toBe(true);
@@ -236,6 +245,7 @@ describe('OffboardingService.submitExitInterview — access control', () => {
       'proc-1',
       { responses: { q1: 'Great company' }, rating: 4 },
       db,
+        "ws-1",
       { userId: 'user-1', role: 'EMPLOYEE' as any },
     );
     expect(result.success).toBe(true);
@@ -252,6 +262,7 @@ describe('OffboardingService.submitExitInterview — access control', () => {
       'proc-1',
       { responses: { q1: 'Conducted by HR' }, rating: 3 },
       db,
+        "ws-1",
       { userId: 'hr-user', role: 'HR' as any, permissions: ['offboarding:edit'] },
     );
     expect(result.success).toBe(true);
@@ -268,6 +279,7 @@ describe('OffboardingService.submitExitInterview — access control', () => {
       'proc-1',
       { responses: { q1: 'Sneaky' } },
       db,
+        "ws-1",
       { userId: 'other-user', role: 'EMPLOYEE' as any },
     );
     expect(result.success).toBe(false);
@@ -280,6 +292,7 @@ describe('OffboardingService.submitExitInterview — access control', () => {
       'ghost-proc',
       { responses: { q1: 'test' } },
       db,
+        "ws-1",
       { userId: 'user-1', role: 'HR' as any, permissions: ['offboarding:edit'] },
     );
     expect(result.success).toBe(false);
@@ -304,11 +317,11 @@ describe('OffboardingService.completeTask', () => {
     };
     const db = makeDb({
       offboardingTask: {
-        findUnique: mock(async () => taskRow),
+        findFirst: mock(async () => taskRow),
         update: mock(async ({ data }: any) => ({ id: 'task-1', completedAt: data.completedAt ?? new Date() })),
       },
     });
-    const result = await service.completeTask('task-1', db, { userId: 'hr-user', role: 'HR' as any, permissions: ['offboarding:edit'] });
+    const result = await service.completeTask('task-1', db, "ws-1", { userId: 'hr-user', role: 'HR' as any, permissions: ['offboarding:edit'] });
     expect(result.success).toBe(true);
     expect(db.offboardingTask.update).toHaveBeenCalledTimes(1);
   });
@@ -316,11 +329,11 @@ describe('OffboardingService.completeTask', () => {
   it('returns failure when task does not exist', async () => {
     const db = makeDb({
       offboardingTask: {
-        findUnique: mock(async () => null),
+        findFirst: mock(async () => null),
         update: mock(async (d: any) => d),
       },
     });
-    const result = await service.completeTask('ghost-task', db, { userId: 'hr-user', role: 'HR' as any, permissions: ['offboarding:edit'] });
+    const result = await service.completeTask('ghost-task', db, "ws-1", { userId: 'hr-user', role: 'HR' as any, permissions: ['offboarding:edit'] });
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/not found/i);
   });
@@ -339,11 +352,11 @@ describe('OffboardingService.completeTask', () => {
     };
     const db = makeDb({
       offboardingTask: {
-        findUnique: mock(async () => taskRow),
+        findFirst: mock(async () => taskRow),
         update: mock(async (d: any) => d),
       },
     });
-    const result = await service.completeTask('task-1', db, { userId: 'random-user', role: 'EMPLOYEE' as any });
+    const result = await service.completeTask('task-1', db, "ws-1", { userId: 'random-user', role: 'EMPLOYEE' as any });
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/access denied/i);
     expect(db.offboardingTask.update).not.toHaveBeenCalled();
@@ -364,7 +377,7 @@ describe('OffboardingService.getFinalSettlement', () => {
         })),
       },
     });
-    const result = await service.getFinalSettlement('proc-1', db);
+    const result = await service.getFinalSettlement('proc-1', db, "ws-1");
     expect(result.success).toBe(true);
     expect(result.data.daysWorked).toBe(15);
     expect(result.data.daysInMonth).toBe(30);
@@ -382,7 +395,7 @@ describe('OffboardingService.getFinalSettlement', () => {
         })),
       },
     });
-    const result = await service.getFinalSettlement('proc-2', db);
+    const result = await service.getFinalSettlement('proc-2', db, "ws-1");
     expect(result.success).toBe(true);
     expect(result.data.daysWorked).toBe(31);
     expect(result.data.daysInMonth).toBe(31);
@@ -396,7 +409,7 @@ describe('OffboardingService.getFinalSettlement', () => {
         findFirst: mock(async () => null),
       },
     });
-    const result = await service.getFinalSettlement('nonexistent', db);
+    const result = await service.getFinalSettlement('nonexistent', db, "ws-1");
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/not found/i);
   });
@@ -412,7 +425,7 @@ describe('OffboardingService.getFinalSettlement', () => {
         })),
       },
     });
-    const result = await service.getFinalSettlement('proc-3', db);
+    const result = await service.getFinalSettlement('proc-3', db, "ws-1");
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/no base salary/i);
   });

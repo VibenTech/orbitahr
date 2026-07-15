@@ -32,7 +32,7 @@ router.get(
     try {
       const db = getDb(req);
       const rows = await (db as any).space.findMany({
-        where: { deletedAt: null },
+        where: { workspaceId: req.user!.workspaceId!, deletedAt: null },
         orderBy: { createdAt: 'asc' },
         include: { _count: { select: { projects: true } } },
       });
@@ -54,7 +54,7 @@ router.get(
     try {
       const db = getDb(req);
       const row = await (db as any).space.findFirst({
-        where: { id: String(req.params['id']), deletedAt: null },
+        where: { id: String(req.params['id']), workspaceId: req.user!.workspaceId!, deletedAt: null },
         include: { _count: { select: { projects: true } } },
       });
       if (!row) { res.status(404).json(errorResponse('Space not found')); return; }
@@ -96,7 +96,11 @@ const updateSpace = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
     const id = String(req.params['id']);
-    const existing = await (db as any).space.findFirst({ where: { id, deletedAt: null } });
+    // Workspace check lives on the existence guard; the update-by-id below is
+    // safe only because this findFirst proves the row is in the caller's workspace.
+    const existing = await (db as any).space.findFirst({
+      where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null },
+    });
     if (!existing) { res.status(404).json(errorResponse('Space not found')); return; }
     const { name, description, icon, color } = req.body;
     const data: any = {};
@@ -127,7 +131,9 @@ router.delete(
     try {
       const db = getDb(req);
       const id = String(req.params['id']);
-      const existing = await (db as any).space.findFirst({ where: { id, deletedAt: null } });
+      const existing = await (db as any).space.findFirst({
+        where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null },
+      });
       if (!existing) { res.status(404).json(errorResponse('Space not found')); return; }
       await (db as any).space.update({ where: { id }, data: { deletedAt: new Date() } });
       res.json(successResponse(null, 'Space deleted'));

@@ -81,7 +81,7 @@ const taskInclude = {
 
 /** Generate a per-project task number like PR-12. */
 async function generateTaskNumber(db: any, workspaceId: string, projectId: string): Promise<string> {
-  const project = await db.project.findFirst({ where: { id: projectId }, select: { name: true } });
+  const project = await db.project.findFirst({ where: { id: projectId, workspaceId }, select: { name: true } });
   const prefix = (project?.name ?? 'TSK').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || 'TS';
   const count = await db.task.count({ where: { workspaceId, projectId } });
   return `${prefix}-${count + 1}`;
@@ -95,7 +95,7 @@ router.get(
     try {
       const db = getDb(req);
       const { projectId, status } = req.query as Record<string, string | undefined>;
-      const where: any = { deletedAt: null, parentTaskId: null };
+      const where: any = { workspaceId: req.user!.workspaceId!, deletedAt: null, parentTaskId: null };
       if (projectId) where.projectId = projectId;
       if (status) where.status = status;
       const rows = await (db as any).task.findMany({
@@ -121,7 +121,7 @@ router.get(
     try {
       const db = getDb(req);
       const row = await (db as any).task.findFirst({
-        where: { id: String(req.params['id']), deletedAt: null },
+        where: { id: String(req.params['id']), workspaceId: req.user!.workspaceId!, deletedAt: null },
         include: taskInclude,
       });
       if (!row) { res.status(404).json(errorResponse('Task not found')); return; }
@@ -197,7 +197,11 @@ const updateTask = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
     const id = String(req.params['id']);
-    const existing = await (db as any).task.findFirst({ where: { id, deletedAt: null } });
+    // Workspace check lives on the existence guard; the update-by-id below is
+    // safe only because this findFirst proves the row is in the caller's workspace.
+    const existing = await (db as any).task.findFirst({
+      where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null },
+    });
     if (!existing) { res.status(404).json(errorResponse('Task not found')); return; }
 
     const {
@@ -260,11 +264,14 @@ router.delete(
     try {
       const db = getDb(req);
       const id = String(req.params['id']);
-      const existing = await (db as any).task.findFirst({ where: { id, deletedAt: null } });
+      const workspaceId = req.user!.workspaceId!;
+      const existing = await (db as any).task.findFirst({
+        where: { id, workspaceId, deletedAt: null },
+      });
       if (!existing) { res.status(404).json(errorResponse('Task not found')); return; }
       const now = new Date();
       await (db as any).task.updateMany({
-        where: { OR: [{ id }, { parentTaskId: id }] },
+        where: { workspaceId, OR: [{ id }, { parentTaskId: id }] },
         data: { deletedAt: now },
       });
       res.json(successResponse(null, 'Task deleted'));
@@ -287,7 +294,10 @@ router.post(
       const db = getDb(req);
       const taskId = String(req.params['id']);
       const authorEmployeeId = req.user!.employeeId ?? null;
-      const task = await (db as any).task.findFirst({ where: { id: taskId, deletedAt: null }, select: { id: true } });
+      const task = await (db as any).task.findFirst({
+        where: { id: taskId, workspaceId: req.user!.workspaceId!, deletedAt: null },
+        select: { id: true },
+      });
       if (!task) { res.status(404).json(errorResponse('Task not found')); return; }
       const c = await (db as any).taskComment.create({
         data: { taskId, authorEmployeeId, content: req.body.content },
@@ -311,7 +321,14 @@ router.delete(
     try {
       const db = getDb(req);
       const commentId = String(req.params['commentId']);
-      const existing = await (db as any).taskComment.findFirst({ where: { id: commentId, deletedAt: null } });
+      // TaskComment carries no workspaceId of its own — scope it through its task.
+      const existing = await (db as any).taskComment.findFirst({
+        where: {
+          id: commentId,
+          deletedAt: null,
+          task: { workspaceId: req.user!.workspaceId! },
+        },
+      });
       if (!existing) { res.status(404).json(errorResponse('Comment not found')); return; }
       const isOwner = existing.authorEmployeeId != null && existing.authorEmployeeId === req.user!.employeeId;
       const canModerate = req.user!.isSuperAdmin || hasPermission(req.user!, 'projects:delete');

@@ -55,7 +55,9 @@ describe('ExpenseService', () => {
     expect(db.expense.findMany).toHaveBeenCalled();
     const call = (db.expense.findMany as any).mock.calls[0][0];
     expect(call.where.workspaceId).toBe('ws-1');
-    expect(call.where.employeeId).toBe('emp-1');
+    // Ownership scope now lives in where.AND (so a caller-supplied ?employeeId=
+    // cannot overwrite it — see the C-1 IDOR fix), not directly on where.employeeId.
+    expect(call.where.AND?.[0]?.employeeId).toBe('emp-1');
     expect(rows.length).toBe(1);
     expect(rows[0].amount).toBe(150);
   });
