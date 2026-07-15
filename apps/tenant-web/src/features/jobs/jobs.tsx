@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar } from "@/components/ui/avatar";
+import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -358,7 +358,7 @@ function PipelineCard({ card, isDragging }: { card: JobApplication; isDragging?:
       isDragging && "rotate-2 shadow-premium-lg",
     )}>
       <div className="flex items-start gap-2.5">
-        <Avatar name={card.candidateName} size="sm" />
+        <EmployeeAvatar name={card.candidateName} size="sm" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-medium text-foreground">{card.candidateName}</p>
           <p className="truncate text-[11px] text-muted-foreground">{card.jobTitle}</p>
@@ -498,7 +498,7 @@ function OpenRolesTable({ jobs, isLoading }: { jobs: Job[]; isLoading: boolean }
       sortValue: (r) => r.hiringManager ?? "",
       cell: (r) => (
         <div className="flex items-center gap-2">
-          <Avatar name={r.hiringManager ?? "—"} size="xs" />
+          <EmployeeAvatar name={r.hiringManager ?? "—"} size="xs" />
           <span className="truncate text-[13px]">{r.hiringManager ?? "—"}</span>
         </div>
       ),
@@ -602,7 +602,7 @@ function CandidatesTable({ applications, isLoading }: { applications: JobApplica
       sortValue: (r) => r.candidateName,
       cell: (r) => (
         <div className="flex items-center gap-3">
-          <Avatar name={r.candidateName} size="sm" />
+          <EmployeeAvatar name={r.candidateName} size="sm" />
           <div className="min-w-0">
             <p className="truncate font-medium text-foreground">{r.candidateName}</p>
             <p className="truncate text-[11px] text-muted-foreground">{r.candidateEmail ?? "—"}</p>

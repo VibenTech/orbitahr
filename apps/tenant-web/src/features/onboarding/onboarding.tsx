@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar } from "@/components/ui/avatar";
+import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -285,7 +285,7 @@ export function OnboardingModule() {
                 upcomingStartsList.map((u: any) => (
                   <div key={u.id} className="flex items-center justify-between rounded-lg border border-border/60 p-2.5">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <Avatar name={u.name} size="xs" />
+                      <EmployeeAvatar name={u.name} size="xs" />
                       <div className="min-w-0">
                         <p className="truncate text-[13px] font-medium text-foreground">{u.name}</p>
                         <p className="truncate text-[11px] text-muted-foreground">{u.role}</p>
@@ -340,7 +340,7 @@ function HireCard({ hire: h }: { hire: any }) {
     <div className="group rounded-lg border border-border bg-card p-3 shadow-xs transition-all hover:border-primary/40">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
-          <Avatar name={h.name} size="sm" />
+          <EmployeeAvatar name={h.name} size="sm" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-semibold text-foreground">{h.name}</p>
             <p className="truncate text-[11px] text-muted-foreground">{h.role}</p>

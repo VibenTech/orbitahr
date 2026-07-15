@@ -6,7 +6,8 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar, AvatarGroup } from "@/components/ui/avatar";
+import { Avatar } from "@/components/ui/avatar";
+import { EmployeeAvatar, EmployeeAvatarGroup } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -31,6 +32,7 @@ import { toast } from "sonner";
 import { useEmployeeDirectory } from "@/hooks/use-entities";
 import { useBaseCurrency } from "@/hooks/use-base-currency";
 import { formatCurrency } from "@/lib/format-currency";
+import { formatDateOnly } from "@/lib/date-only";
 import type { Employee, EmployeeStatus } from "@/types";
 import { performBulkDelete, performStatusChange } from "@/services/crud-dispatcher";
 import { useCan } from "@/hooks/use-permission";
@@ -178,7 +180,7 @@ export function EmployeesModule() {
       cell: (r) =>
         r.manager ? (
           <div className="flex items-center gap-1.5">
-            <Avatar name={r.manager} size="xs" />
+            <EmployeeAvatar name={r.manager} size="xs" />
             <span className="text-[13px] text-muted-foreground">{r.manager}</span>
           </div>
         ) : (
@@ -189,7 +191,7 @@ export function EmployeesModule() {
       key: "hireDate",
       header: "Hire Date",
       sortValue: (r) => r.hireDate ?? r.startDate,
-      cell: (r) => <span className="tabular-nums text-[13px] text-muted-foreground">{new Date(r.hireDate ?? r.startDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>,
+      cell: (r) => <span className="tabular-nums text-[13px] text-muted-foreground">{formatDateOnly(r.hireDate ?? r.startDate)}</span>,
     },
     {
       key: "salary",
@@ -435,7 +437,7 @@ function ByDepartmentGrid({ employees }: { employees: any[] }) {
             </div>
           </CardHeader>
           <CardContent>
-            <AvatarGroup names={members.slice(0, 5).map((m) => ({ name: m.name }))} max={5} />
+            <EmployeeAvatarGroup names={members.slice(0, 5).map((m) => ({ name: m.name, src: m.avatarUrl ?? undefined }))} max={5} />
             <p className="mt-2 text-[12px] text-muted-foreground">Lead: {members[0]?.manager ?? "—"}</p>
           </CardContent>
         </Card>

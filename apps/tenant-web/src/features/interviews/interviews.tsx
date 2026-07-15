@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar, AvatarGroup } from "@/components/ui/avatar";
+import { EmployeeAvatar, EmployeeAvatarGroup } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -493,7 +493,7 @@ function ScheduleView({
 
                     {/* Candidate + role */}
                     <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <Avatar name={candidateName} size="sm" />
+                      <EmployeeAvatar name={candidateName} size="sm" />
                       <div className="min-w-0">
                         <p className="truncate text-[13px] font-medium text-foreground">{candidateName}</p>
                         <p className="truncate text-[12px] text-muted-foreground">{iv.role}</p>
@@ -502,7 +502,7 @@ function ScheduleView({
 
                     {/* Interviewers */}
                     <div className="flex items-center gap-2 sm:w-44 sm:shrink-0">
-                      <AvatarGroup names={interviewers.map((n) => ({ name: n }))} max={3} size="xs" />
+                      <EmployeeAvatarGroup names={interviewers.map((n) => ({ name: n }))} max={3} size="xs" />
                       <span className="hidden text-[11px] text-muted-foreground sm:inline">
                         {interviewers.length} interviewer{interviewers.length !== 1 ? "s" : ""}
                       </span>
@@ -731,7 +731,7 @@ function FeedbackTable({
       sortValue: (r) => r.candidateName ?? r.candidate ?? "",
       cell: (r) => (
         <div className="flex items-center gap-3">
-          <Avatar name={r.candidateName ?? r.candidate ?? "?"} size="sm" />
+          <EmployeeAvatar name={r.candidateName ?? r.candidate ?? "?"} size="sm" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-medium text-foreground">
               {r.candidateName ?? r.candidate ?? "—"}
@@ -786,7 +786,7 @@ function FeedbackTable({
         if (!interviewer) return <span className="text-[12px] text-muted-foreground">—</span>;
         return (
           <div className="flex items-center gap-2 min-w-0">
-            <Avatar name={interviewer} size="xs" />
+            <EmployeeAvatar name={interviewer} size="xs" />
             <span className="truncate text-[13px] text-foreground">{interviewer}</span>
           </div>
         );
@@ -993,7 +993,7 @@ function PanelsGrid() {
                     Members ({p.members?.length || 0})
                   </p>
                   <div className="mt-2 flex items-center gap-2">
-                    <AvatarGroup names={(p.members || []).map((m) => ({ name: m }))} max={4} size="sm" />
+                    <EmployeeAvatarGroup names={(p.members || []).map((m) => ({ name: m }))} max={4} size="sm" />
                     <span className="text-[12px] text-muted-foreground truncate">
                       {(p.members || []).join(" · ")}
                     </span>

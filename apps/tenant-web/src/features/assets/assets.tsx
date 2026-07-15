@@ -7,6 +7,7 @@ import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { Avatar } from "@/components/ui/avatar";
+import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -636,7 +637,7 @@ function useInventoryColumns(onAssign: (id: string) => void, onViewDetail: (id: 
       cell: (r) =>
         r.assignedTo ? (
           <div className="flex items-center gap-2">
-            <Avatar name={r.assignedTo} size="xs" />
+            <EmployeeAvatar name={r.assignedTo} size="xs" />
             <span className="text-[13px]">{r.assignedTo}</span>
           </div>
         ) : <span className="text-[12px] text-muted-foreground">— Unassigned —</span>,

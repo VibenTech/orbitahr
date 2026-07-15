@@ -6,7 +6,8 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar, AvatarGroup } from "@/components/ui/avatar";
+import { AvatarGroup } from "@/components/ui/avatar";
+import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -461,7 +462,7 @@ function DocList({ docs }: { docs: Document[] }) {
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-1.5">
-                    <Avatar name={doc.owner} size="xs" />
+                    <EmployeeAvatar name={doc.owner} size="xs" />
                     <span className="text-[12px] text-muted-foreground">{doc.owner}</span>
                   </div>
                 </td>
@@ -641,7 +642,7 @@ function ESignTab({ docs, currentEmployeeId, isError, onRetry }: { docs: Documen
       sortValue: (r) => r.signerName ?? "",
       cell: (r) => (
         <div className="flex items-center gap-2">
-          <Avatar name={r.signerName ?? "?"} size="xs" />
+          <EmployeeAvatar name={r.signerName ?? "?"} size="xs" />
           <span className="text-[13px]">{r.signerName ?? "—"}</span>
         </div>
       ),
@@ -757,7 +758,7 @@ function EmployeeDocumentsTab() {
       sortValue: (r) => r.employeeName ?? "",
       cell: (r) => (
         <div className="flex items-center gap-2.5">
-          <Avatar name={r.employeeName ?? "?"} size="xs" />
+          <EmployeeAvatar name={r.employeeName ?? "?"} size="xs" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-medium text-foreground">{r.employeeName ?? "—"}</p>
             <p className="text-[11px] text-muted-foreground">{r.department ?? "—"}</p>

@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar } from "@/components/ui/avatar";
+import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -264,7 +264,7 @@ function ReviewsTable({ reviews, isLoading }: { reviews: PerformanceReview[]; is
       sortValue: (r) => r.employeeName ?? "",
       cell: (r) => (
         <div className="flex items-center gap-3">
-          <Avatar name={r.employeeName ?? "?"} size="sm" />
+          <EmployeeAvatar name={r.employeeName ?? "?"} size="sm" />
           <p className="truncate text-[13px] font-medium text-foreground">{r.employeeName ?? "—"}</p>
         </div>
       ),
@@ -519,7 +519,7 @@ function OkrsGrid() {
                     <CardContent className="space-y-3">
                       <div className="flex items-center justify-between text-[13px]">
                         <div className="flex items-center gap-2">
-                          <Avatar name={o.ownerName} size="xs" />
+                          <EmployeeAvatar name={o.ownerName} size="xs" />
                           <span className="font-medium text-foreground">{o.ownerName}</span>
                         </div>
                         <span className="inline-flex items-center gap-1 text-muted-foreground">
@@ -768,7 +768,7 @@ function OneOnOnesList() {
                 <Card key={m.id}>
                   <CardHeader className="flex-row items-start justify-between gap-3">
                     <div className="flex items-start gap-3">
-                      <Avatar name={m.attendeeName} size="md" />
+                      <EmployeeAvatar name={m.attendeeName} size="md" />
                       <div>
                         <CardTitle className="text-[15px]">{m.attendeeName}</CardTitle>
                         <CardDescription className="text-[12px]">{m.attendeeRole ?? "Team member"} · {m.durationMinutes} min</CardDescription>
@@ -824,7 +824,7 @@ function OneOnOnesList() {
                 ) : (
                   thisWeek.map((m) => (
                     <div key={m.id} className="flex items-center gap-3 rounded-lg border border-border p-2.5">
-                      <Avatar name={m.attendeeName} size="sm" />
+                      <EmployeeAvatar name={m.attendeeName} size="sm" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[13px] font-medium text-foreground">{m.attendeeName}</p>
                         <p className="truncate text-[12px] text-muted-foreground">{m.attendeeRole ?? "Team member"}</p>
@@ -845,7 +845,7 @@ function OneOnOnesList() {
                 <CardContent className="space-y-3">
                   {overdue.map((m) => (
                     <div key={m.id} className="flex items-center gap-3 rounded-lg border border-warning/30 bg-warning/5 p-2.5">
-                      <Avatar name={m.attendeeName} size="sm" />
+                      <EmployeeAvatar name={m.attendeeName} size="sm" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[13px] font-medium text-foreground">{m.attendeeName}</p>
                         <p className="truncate text-[12px] text-muted-foreground">Was {fmtDateTime(m.scheduledAt)}</p>
@@ -982,7 +982,7 @@ function CalibrationView({ cycles }: { cycles: PerformanceCycle[] }) {
                                       className="flex items-center gap-1.5 rounded-full bg-card px-1.5 py-0.5 ring-1 ring-border hover:ring-primary/40"
                                       title={`${e.employeeName} · ${e.avgScore?.toFixed(1) ?? "—"}`}
                                     >
-                                      <Avatar name={e.employeeName} size="xs" />
+                                      <EmployeeAvatar name={e.employeeName} size="xs" />
                                       <span className="text-[11px] font-medium text-foreground">{e.employeeName.split(" ")[0]}</span>
                                       <span className="text-[10px] tabular-nums text-muted-foreground">{e.avgScore?.toFixed(1) ?? "—"}</span>
                                     </button>

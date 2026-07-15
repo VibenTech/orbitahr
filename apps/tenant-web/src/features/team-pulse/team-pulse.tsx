@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar } from "@/components/ui/avatar";
+import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -645,7 +645,7 @@ function SentimentTab({ stats }: { stats: any }) {
             const Icon = c.tone === "positive" ? Smile : c.tone === "negative" ? Heart : MessageCircle;
             return (
               <div key={c.id} className={cn("flex gap-3 rounded-xl p-3 ring-1", toneRing)}>
-                <Avatar name={c.author} size="sm" />
+                <EmployeeAvatar name={c.author} size="sm" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[13px] font-medium text-foreground">{c.author}</span>

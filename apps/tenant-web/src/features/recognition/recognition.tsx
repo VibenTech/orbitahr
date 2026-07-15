@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar } from "@/components/ui/avatar";
+import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -251,7 +251,7 @@ function FeedTab({ kudos, isLoading }: { kudos: Recognition[]; isLoading: boolea
         const dept = r.giverEmployee?.department?.name;
         return (
           <div className="flex items-center gap-2">
-            <Avatar name={name} size="xs" />
+            <EmployeeAvatar name={name} size="xs" />
             <div className="min-w-0">
               <p className="truncate text-[13px] font-medium text-foreground">{name}</p>
               {dept && <p className="truncate text-[11px] text-muted-foreground">{dept}</p>}
@@ -270,7 +270,7 @@ function FeedTab({ kudos, isLoading }: { kudos: Recognition[]; isLoading: boolea
         const dept = r.recipientEmployee?.department?.name;
         return (
           <div className="flex items-center gap-2">
-            <Avatar name={name} size="xs" />
+            <EmployeeAvatar name={name} size="xs" />
             <div className="min-w-0">
               <p className="truncate text-[13px] font-medium text-foreground">{name}</p>
               {dept && <p className="truncate text-[11px] text-muted-foreground">{dept}</p>}
@@ -403,7 +403,7 @@ function FeedTab({ kudos, isLoading }: { kudos: Recognition[]; isLoading: boolea
                   )}>
                     {p.rank}
                   </span>
-                  <Avatar name={p.name} size="xs" />
+                  <EmployeeAvatar name={p.name} size="xs" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13px] font-medium text-foreground">{p.name}</p>
                     <p className="truncate text-[11px] text-muted-foreground">{p.dept}</p>
@@ -498,7 +498,7 @@ function LeaderboardTab() {
                 )}>
                   {p.rank === 1 ? <Crown className="h-4 w-4" /> : p.rank}
                 </span>
-                <Avatar name={p.name} size="sm" />
+                <EmployeeAvatar name={p.name} size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13px] font-medium text-foreground">{p.name}</p>
                   <p className="truncate text-[11px] text-muted-foreground">{p.dept}</p>
@@ -537,7 +537,7 @@ function LeaderboardTab() {
             </CardHeader>
             <CardContent className="pt-0">
               <div className="flex items-center gap-3 rounded-xl border border-warning/30 bg-card p-3">
-                <Avatar name={top.name} size="md" />
+                <EmployeeAvatar name={top.name} size="md" />
                 <div>
                   <p className="text-[14px] font-semibold text-foreground">{top.name}</p>
                   <p className="text-[12px] text-muted-foreground">{top.dept} · {top.kudos} kudos · {top.badges} badges</p>
@@ -675,7 +675,7 @@ function RewardsTab() {
       sortValue: (r) => r.employee ?? "",
       cell: (r) => (
         <div className="flex items-center gap-3">
-          <Avatar name={r.employee ?? "—"} size="sm" />
+          <EmployeeAvatar name={r.employee ?? "—"} size="sm" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-medium text-foreground">{r.employee ?? "—"}</p>
             <p className="truncate text-[11px] text-muted-foreground">{r.department ?? "—"}</p>

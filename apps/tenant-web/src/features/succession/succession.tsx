@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar } from "@/components/ui/avatar";
+import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -249,7 +249,7 @@ function PipelinesView({ plans }: { plans: SuccessionPlan[] }) {
                       {lane.people.map((person) => (
                         <div key={person.employeeId} className="rounded-lg border border-border bg-card p-2.5 transition-colors hover:bg-muted/40">
                           <div className="flex items-center gap-2">
-                            <Avatar name={person.name} size="xs" />
+                            <EmployeeAvatar name={person.name} size="xs" />
                             <span className="flex-1 truncate text-[13px] font-medium text-foreground">{person.name}</span>
                             <span className="text-[11px] font-semibold tabular-nums text-foreground">{person.readinessPct}%</span>
                           </div>
@@ -320,7 +320,7 @@ function KeyRolesTable({
       sortValue: (r) => r.holder,
       cell: (r) => (
         <div className="flex items-center gap-2">
-          <Avatar name={r.holder} size="xs" />
+          <EmployeeAvatar name={r.holder} size="xs" />
           <span className="text-[13px] text-foreground">{r.holder}</span>
         </div>
       ),
@@ -333,7 +333,7 @@ function KeyRolesTable({
       cell: (r) =>
         r.successor && r.successor !== "—" ? (
           <div className="flex items-center gap-2">
-            <Avatar name={r.successor} size="xs" />
+            <EmployeeAvatar name={r.successor} size="xs" />
             <span className="text-[13px] text-foreground">{r.successor}</span>
           </div>
         ) : (
@@ -522,7 +522,7 @@ function BenchStrengthView() {
                             ) : (
                               cell.employees.slice(0, 4).map((e) => (
                                 <div key={e.name} className="flex items-center gap-2 rounded-full bg-card px-1.5 py-0.5 ring-1 ring-border transition-colors group-hover:bg-muted/40">
-                                  <Avatar name={e.name} size="xs" />
+                                  <EmployeeAvatar name={e.name} size="xs" />
                                   <span className="flex-1 truncate text-[11px] font-medium text-foreground">{e.name}</span>
                                   <span className="text-[10px] text-muted-foreground">{e.dept}</span>
                                 </div>
@@ -602,7 +602,7 @@ function BenchStrengthView() {
               <OrbitaDialogBody className="space-y-2">
                 {selectedCell.employees.map((e) => (
                   <div key={e.name} className="flex items-center gap-2 rounded-lg border border-border p-2">
-                    <Avatar name={e.name} size="xs" />
+                    <EmployeeAvatar name={e.name} size="xs" />
                     <span className="flex-1 truncate text-[13px] font-medium text-foreground">{e.name}</span>
                     <span className="text-[12px] text-muted-foreground">{e.dept}</span>
                   </div>

@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar, AvatarGroup } from "@/components/ui/avatar";
+import { EmployeeAvatar, EmployeeAvatarGroup } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -136,7 +136,7 @@ export function TeamModule() {
       sortValue: (r) => r.name,
       cell: (r) => (
         <div className="flex items-center gap-3">
-          <Avatar name={r.name} size="sm" />
+          <EmployeeAvatar name={r.name} size="sm" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-medium text-foreground">{r.name}</p>
             <p className="truncate text-[12px] text-muted-foreground">{r.role}</p>
@@ -279,7 +279,7 @@ export function TeamModule() {
                 <CardTitle>Team Members</CardTitle>
                 <CardDescription>Your direct reports</CardDescription>
               </div>
-              {team.length > 0 && <AvatarGroup names={team.map((t: any) => ({ name: t.name }))} max={5} size="sm" />}
+              {team.length > 0 && <EmployeeAvatarGroup names={team.map((t: any) => ({ name: t.name, src: t.avatarUrl ?? undefined }))} max={5} size="sm" />}
             </CardHeader>
             <CardContent className="pt-0">
               {isLoading ? (
@@ -371,7 +371,7 @@ export function TeamModule() {
                   const next = nextByAttendee.get(m.id);
                   return (
                     <div key={m.id} className="flex items-center gap-3">
-                      <Avatar name={m.name} size="sm" />
+                      <EmployeeAvatar name={m.name} size="sm" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[13px] font-medium text-foreground">{m.name}</p>
                         {next ? (

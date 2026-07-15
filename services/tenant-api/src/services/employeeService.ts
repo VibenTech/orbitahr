@@ -139,6 +139,9 @@ export interface EmployeeRow {
   probationEndDate: string | null;
   contractEndDate: string | null;
   birthday: string | null;
+  /** Alias of `birthday` under the form field's name, so the edit sheet
+   *  prefills the "Date of birth" field (which is keyed `dateOfBirth`). */
+  dateOfBirth: string | null;
   /** annual salary in major currency units */
   salary: number | null;
   /** base salary per pay period in major currency units */
@@ -225,6 +228,7 @@ export function toEmployeeRow(e: EmployeeWithRelations): EmployeeRow {
     probationEndDate: e.probationEndDate?.toISOString() ?? null,
     contractEndDate: e.contractEndDate?.toISOString() ?? null,
     birthday: e.dateOfBirth?.toISOString() ?? null,
+    dateOfBirth: e.dateOfBirth?.toISOString() ?? null,
     salary: resolvedSalary.salary,
     basicSalary: resolvedSalary.basicSalary,
     currency: resolvedSalary.currency ?? e.currency?.code ?? 'USD',

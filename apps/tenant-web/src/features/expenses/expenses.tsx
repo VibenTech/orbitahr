@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar } from "@/components/ui/avatar";
+import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -240,7 +240,7 @@ function ClaimsTable({ items, isLoading, isError, onRetry }: { items: Expense[];
       sortValue: (r) => r.employeeName,
       cell: (r) => (
         <div className="flex items-center gap-3">
-          <Avatar name={r.employeeName} size="sm" />
+          <EmployeeAvatar name={r.employeeName} size="sm" />
           <div className="flex min-w-0 flex-col">
             <span className="truncate font-medium text-foreground">{r.employeeName}</span>
             <span className="font-mono text-[11px] text-muted-foreground">{r.id}</span>

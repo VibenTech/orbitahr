@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar } from "@/components/ui/avatar";
+import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -267,7 +267,7 @@ function SyncLogsTable({ logs, isLoading }: { logs: BiometricSyncLog[]; isLoadin
       sortValue: (r) => r.employeeName,
       cell: (r) => (
         <div className="flex items-center gap-2">
-          <Avatar name={r.employeeName} size="xs" />
+          <EmployeeAvatar name={r.employeeName} size="xs" />
           <span className="text-[13px] text-foreground">{r.employeeName}</span>
         </div>
       ),

@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/orbita-sheet";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Avatar } from "@/components/ui/avatar";
+import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { cn } from "@/lib/utils";
 import { Briefcase, Plus, X, Pencil, AlertTriangle, ArrowRight } from "lucide-react";
 import { useSuccessionCandidates } from "@/hooks/use-entities";
@@ -145,7 +145,7 @@ export function SuccessionPlanDetailSheet() {
                           key={c.id}
                           className="flex items-center gap-2 rounded-lg border border-border bg-card p-2.5"
                         >
-                          <Avatar name={c.name} size="xs" />
+                          <EmployeeAvatar name={c.name} size="xs" />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-[13px] font-medium text-foreground">{c.name}</p>
                             <p className="truncate text-[11px] text-muted-foreground">{c.department}</p>

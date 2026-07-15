@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar } from "@/components/ui/avatar";
+import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -267,7 +267,7 @@ function AnnouncementDetailDialog({
           </div>
           <DialogTitle className="text-xl">{a.title}</DialogTitle>
           <DialogDescription className="flex items-center gap-2">
-            <Avatar name={a.author ?? "Unknown"} size="xs" /> {a.author} · {dt.date} {dt.time}
+            <EmployeeAvatar name={a.author ?? "Unknown"} size="xs" /> {a.author} · {dt.date} {dt.time}
           </DialogDescription>
         </DialogHeader>
         <div className="max-h-[50vh] overflow-y-auto whitespace-pre-wrap text-[14px] leading-relaxed text-foreground">
@@ -500,7 +500,7 @@ function FeaturedCard({ announcement: a, onOpen }: { announcement: Announcement;
       </div>
 
       <CardHeader className="flex-row items-start gap-3 pt-4">
-        <Avatar name={a.author ?? "Unknown"} size="default" />
+        <EmployeeAvatar name={a.author ?? "Unknown"} size="default" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[13px] font-semibold text-foreground">{a.author}</span>
@@ -550,7 +550,7 @@ function FeedCard({ announcement: a, onOpen }: { announcement: Announcement; onO
   return (
     <Card interactive>
       <CardHeader className="flex-row items-start gap-3">
-        <Avatar name={a.author ?? "Unknown"} size="default" />
+        <EmployeeAvatar name={a.author ?? "Unknown"} size="default" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[13px] font-semibold text-foreground">{a.author}</span>
@@ -759,7 +759,7 @@ function DraftsView({ items, isLoading }: { items: Announcement[]; isLoading: bo
                     <ProgressBar value={progress} tone={progress >= 75 ? "success" : progress >= 50 ? "info" : "warning"} />
                   </div>
                   <div className="mt-3 flex items-center gap-2">
-                    <Avatar name={d.author ?? "Unknown"} size="xs" />
+                    <EmployeeAvatar name={d.author ?? "Unknown"} size="xs" />
                     <span className="text-[12px] text-muted-foreground">{d.author}</span>
                   </div>
                   <div className="mt-3 flex items-center gap-2">

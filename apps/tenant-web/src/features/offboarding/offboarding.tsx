@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar } from "@/components/ui/avatar";
+import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -197,7 +197,7 @@ export function OffboardingModule() {
       sortValue: (r) => r.name,
       cell: (r) => (
         <div className="flex items-center gap-3">
-          <Avatar name={r.name} size="sm" />
+          <EmployeeAvatar name={r.name} size="sm" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-medium text-foreground">{r.name}</p>
             <p className="truncate text-[11px] text-muted-foreground">{r.role} · {r.department}</p>
@@ -235,7 +235,7 @@ export function OffboardingModule() {
       sortValue: (r) => r.initiatedByName,
       cell: (r) => (
         <div className="flex items-center gap-2">
-          <Avatar name={r.initiatedByName || "?"} size="xs" />
+          <EmployeeAvatar name={r.initiatedByName || "?"} size="xs" />
           <p className="truncate text-[13px] text-foreground">{r.initiatedByName}</p>
         </div>
       ),
@@ -305,7 +305,7 @@ export function OffboardingModule() {
       sortValue: (r) => r.name,
       cell: (r) => (
         <div className="flex items-center gap-3">
-          <Avatar name={r.name} size="sm" />
+          <EmployeeAvatar name={r.name} size="sm" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-medium text-foreground">{r.name}</p>
             <p className="truncate text-[11px] text-muted-foreground">{r.role} · {r.department}</p>
@@ -343,7 +343,7 @@ export function OffboardingModule() {
       sortValue: (r) => r.initiatedByName,
       cell: (r) => (
         <div className="flex items-center gap-2">
-          <Avatar name={r.initiatedByName || "?"} size="xs" />
+          <EmployeeAvatar name={r.initiatedByName || "?"} size="xs" />
           <p className="truncate text-[13px] text-foreground">{r.initiatedByName}</p>
         </div>
       ),
@@ -521,7 +521,7 @@ export function OffboardingModule() {
               ) : (
                 <React.Fragment>
                   <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/20 p-3">
-                    <Avatar name={selected.name} size="md" />
+                    <EmployeeAvatar name={selected.name} size="md" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[14px] font-semibold text-foreground">{selected.name}</p>
                       <p className="truncate text-[12px] text-muted-foreground">{selected.role} · {selected.department}</p>
@@ -635,7 +635,7 @@ function ScheduledList({
           <Card key={e.id} className="p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <Avatar name={e.name} size="md" />
+                <EmployeeAvatar name={e.name} size="md" />
                 <div className="min-w-0">
                   <p className="truncate text-[14px] font-semibold text-foreground">{e.name}</p>
                   <p className="truncate text-[12px] text-muted-foreground">{e.role} · {e.department}</p>
@@ -694,7 +694,7 @@ function RetentionRiskWidget() {
             <div key={r.id} className="rounded-lg border border-border/60 bg-card p-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <Avatar name={r.name} size="xs" />
+                  <EmployeeAvatar name={r.name} size="xs" />
                   <div className="min-w-0">
                     <p className="truncate text-[13px] font-medium text-foreground">{r.name}</p>
                     <p className="truncate text-[11px] text-muted-foreground">{r.role}</p>
@@ -757,7 +757,7 @@ function ExitInterviewsList() {
           <Card key={iv.id} className="p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <Avatar name={iv.name} size="md" />
+                <EmployeeAvatar name={iv.name} size="md" />
                 <div className="min-w-0">
                   <p className="truncate text-[14px] font-semibold text-foreground">{iv.name}</p>
                   <p className="truncate text-[12px] text-muted-foreground">{iv.role}</p>

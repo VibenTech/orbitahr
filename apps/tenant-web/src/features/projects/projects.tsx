@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Avatar, AvatarGroup } from "@/components/ui/avatar";
+import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -704,7 +705,7 @@ function WorkloadView({ tasks, empMap }: { tasks: Task[]; empMap: EmpMap }) {
           return (
             <div key={w.name} className="rounded-xl border border-border bg-card p-4">
               <div className="flex items-center gap-3">
-                <Avatar name={w.name} size="sm" />
+                <EmployeeAvatar name={w.name} size="sm" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between">
                     <p className="text-[13px] font-medium text-foreground">{w.name}</p>

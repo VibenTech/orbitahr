@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar } from "@/components/ui/avatar";
+import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -465,7 +465,7 @@ const certColumns: Column<EmployeeCertification>[] = [
     sortValue: (r) => r.employee,
     cell: (r) => (
       <div className="flex items-center gap-2.5">
-        <Avatar name={r.employee} size="sm" />
+        <EmployeeAvatar name={r.employee} size="sm" />
         <span className="font-medium text-foreground">{r.employee}</span>
       </div>
     ),

@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar } from "@/components/ui/avatar";
+import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -303,7 +303,7 @@ export function OvertimeModule() {
                 <div className="rounded-lg border border-border p-3">
                   <p className="text-[12px] text-muted-foreground">Top contributor</p>
                   <div className="mt-2 flex items-center gap-2">
-                    <Avatar name={summaryRows[0]?.name ?? "—"} size="sm" />
+                    <EmployeeAvatar name={summaryRows[0]?.name ?? "—"} size="sm" />
                     <div>
                       <p className="text-[13px] font-medium text-foreground">{summaryRows[0]?.name ?? "—"}</p>
                       <p className="text-[11px] text-muted-foreground">{summaryRows[0] ? `${summaryRows[0].department} · ${summaryRows[0].totalHours.toFixed(1)}h` : "No data yet"}</p>
@@ -395,7 +395,7 @@ function RequestsTable({ items, isLoading }: { items: Overtime[]; isLoading: boo
       sortValue: (r) => r.employeeName,
       cell: (r) => (
         <div className="flex items-center gap-3">
-          <Avatar name={r.employeeName} size="sm" />
+          <EmployeeAvatar name={r.employeeName} size="sm" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-medium text-foreground">{r.employeeName}</p>
             <p className="truncate text-[12px] text-muted-foreground">{r.reason}</p>
@@ -547,7 +547,7 @@ function SummaryTable({ rows }: { rows: SummaryRow[] }) {
       sortValue: (r) => r.name,
       cell: (r) => (
         <div className="flex items-center gap-3">
-          <Avatar name={r.name} size="sm" />
+          <EmployeeAvatar name={r.name} size="sm" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-medium text-foreground">{r.name}</p>
             <p className="truncate text-[12px] text-muted-foreground">{r.department}</p>

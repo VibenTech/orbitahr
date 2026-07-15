@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar } from "@/components/ui/avatar";
+import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -439,7 +439,7 @@ export function AttendanceModule() {
                   <Card key={a.id} className="p-4">
                     <div className="flex items-start justify-between">
                       <div className="flex items-center gap-3">
-                        <Avatar name={displayName(a.userId)} size="md" status={a.status === "PRESENT" ? "online" : a.status === "LATE" ? "away" : a.status === "ABSENT" ? "busy" : "offline"} />
+                        <EmployeeAvatar name={displayName(a.userId)} userId={a.userId} size="md" status={a.status === "PRESENT" ? "online" : a.status === "LATE" ? "away" : a.status === "ABSENT" ? "busy" : "offline"} />
                         <div className="min-w-0">
                           <p className="truncate text-[13px] font-medium text-foreground">{displayName(a.userId)}</p>
                           <p className="truncate text-[12px] text-muted-foreground">{displayDept(a.userId)}</p>
@@ -631,7 +631,7 @@ function TodayCheckInsTable({
       sortValue: (r) => displayName(r.userId),
       cell: (r) => (
         <div className="flex items-center gap-3">
-          <Avatar name={displayName(r.userId)} size="sm" />
+          <EmployeeAvatar name={displayName(r.userId)} userId={r.userId} size="sm" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-medium text-foreground">{displayName(r.userId)}</p>
             <p className="truncate text-[12px] text-muted-foreground">{displayDept(r.userId)}</p>
@@ -823,7 +823,7 @@ function TimesheetsTable({
       sortValue: (r) => displayName(r.userId),
       cell: (r) => (
         <div className="flex items-center gap-3">
-          <Avatar name={displayName(r.userId)} size="sm" />
+          <EmployeeAvatar name={displayName(r.userId)} userId={r.userId} size="sm" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-medium text-foreground">{displayName(r.userId)}</p>
             <p className="truncate text-[12px] text-muted-foreground">{displayDept(r.userId)} · {fmtDate(r.date)}</p>
@@ -982,7 +982,7 @@ function ExceptionsTable({
       sortValue: (r) => displayName(r.userId),
       cell: (r) => (
         <div className="flex items-center gap-3">
-          <Avatar name={displayName(r.userId)} size="sm" />
+          <EmployeeAvatar name={displayName(r.userId)} userId={r.userId} size="sm" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-medium text-foreground">{displayName(r.userId)}</p>
             <p className="truncate text-[12px] text-muted-foreground">{displayDept(r.userId)}</p>

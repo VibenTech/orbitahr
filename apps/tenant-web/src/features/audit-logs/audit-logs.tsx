@@ -5,7 +5,7 @@ import { DataTable, type Column } from "@/components/shared/data-table";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Avatar } from "@/components/ui/avatar";
+import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -144,7 +144,7 @@ const columns: Column<AuditEvent>[] = [
     sortValue: (r) => r.actor,
     cell: (r) => (
       <div className="flex items-center gap-2">
-        <Avatar name={r.actor === "System" ? "SY" : r.actor} size="xs" />
+        <EmployeeAvatar name={r.actor === "System" ? "SY" : r.actor} size="xs" />
         <span className="text-[13px] font-medium text-foreground">{r.actor}</span>
       </div>
     ),
@@ -401,7 +401,7 @@ export function AuditLogsModule() {
                     label="Actor"
                     value={
                       <div className="flex items-center gap-2">
-                        <Avatar name={selected.actor} size="xs" />
+                        <EmployeeAvatar name={selected.actor} size="xs" />
                         <span className="font-medium">{selected.actor}</span>
                       </div>
                     }

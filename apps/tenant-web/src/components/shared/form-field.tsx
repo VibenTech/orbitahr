@@ -18,7 +18,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { CalendarIcon, ChevronDown, Check, Camera, ImageIcon, FileUp, FileText, X } from "lucide-react";
-import { format } from "date-fns";
+import { parseDateOnly, toDateOnlyString, formatDateOnly } from "@/lib/date-only";
 
 export type FieldDef = {
   name: string;
@@ -180,7 +180,7 @@ function renderControl(
               )}
             >
               <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-              {value ? format(new Date(value), "MMM d, yyyy") : field.placeholder ?? "Pick a date"}
+              {value ? formatDateOnly(value) : field.placeholder ?? "Pick a date"}
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="start">
@@ -189,8 +189,10 @@ function renderControl(
               captionLayout="dropdown"
               startMonth={new Date(1950, 0)}
               endMonth={new Date(new Date().getFullYear() + 10, 11)}
-              selected={value ? new Date(value) : undefined}
-              onSelect={(d) => onChange(d?.toISOString())}
+              // Date-only: parse/emit the calendar day with no timezone shift,
+              // so "picked the 10th" saves and reloads as the 10th everywhere.
+              selected={parseDateOnly(value)}
+              onSelect={(d) => onChange(toDateOnlyString(d))}
               initialFocus
             />
           </PopoverContent>

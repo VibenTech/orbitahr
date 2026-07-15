@@ -3,6 +3,7 @@
 import * as React from "react";
 import { OrbitaSheet, OrbitaSheetContent } from "@/components/ui/orbita-sheet";
 import { Avatar } from "@/components/ui/avatar";
+import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -43,6 +44,7 @@ import { useBaseCurrency } from "@/hooks/use-base-currency";
 import { usePermission, useCan } from "@/hooks/use-permission";
 import { formatCurrency } from "@/lib/format-currency";
 import { employeesApi } from "@/lib/api/employees";
+import { formatDateOnly } from "@/lib/date-only";
 import type { SalaryRevision, EmployeeDocument, AuditLog, PerformanceReview } from "@/types";
 
 export type EmployeeProfile = {
@@ -243,7 +245,7 @@ export function EmployeeProfileSheet() {
                   {canSee("manager") && <InfoRow icon={UserCircle} label="Reports to" value={profile.manager ?? "—"} />}
                   {canSee("start_date") && <InfoRow icon={Calendar} label="Start date" value={formatDate(profile.startDate)} />}
                   <InfoRow icon={Clock} label="Tenure" value={tenure} />
-                  {canSee("birthday") && profile.birthday && <InfoRow icon={Cake} label="Birthday" value={profile.birthday} />}
+                  {canSee("birthday") && profile.birthday && <InfoRow icon={Cake} label="Birthday" value={formatDate(profile.birthday)} />}
                   {canSee("salary") && <InfoRow icon={DollarSign} label="Annual salary" value={annualSalary ?? "—"} />}
                 </div>
 
@@ -302,7 +304,7 @@ export function EmployeeProfileSheet() {
                     <CardContent className="space-y-3 pt-0">
                       {profile.manager ? (
                         <div className="flex items-center gap-3">
-                          <Avatar name={profile.manager} size="sm" />
+                          <EmployeeAvatar name={profile.manager} size="sm" />
                           <div>
                             <p className="text-sm font-medium">{profile.manager}</p>
                             <p className="text-xs text-muted-foreground">Manager</p>
@@ -319,7 +321,7 @@ export function EmployeeProfileSheet() {
                           <div className="space-y-2">
                             {directReports.map((r) => (
                               <div key={r.id} className="flex items-center gap-3">
-                                <Avatar name={r.name} size="sm" />
+                                <EmployeeAvatar name={r.name} size="sm" />
                                 <div>
                                   <p className="text-sm font-medium">{r.name}</p>
                                   <p className="text-xs text-muted-foreground">{r.role}</p>
@@ -619,8 +621,10 @@ function calcTenure(iso: string): string {
   return `${y}y ${m}m`;
 }
 
+// Start date / birthday are date-only (@db.Date) — format without a timezone
+// shift so they don't render as the previous day. See @/lib/date-only.
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return formatDateOnly(iso);
 }
 
 function formatDateTime(iso: string): string {
