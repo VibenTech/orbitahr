@@ -34,7 +34,7 @@ const EMPLOYEE: ModuleFieldPolicy = {
     location: ['location', 'city', 'country'],
     manager: ['manager'],
     start_date: ['startDate', 'hireDate', 'probationEndDate', 'contractEndDate'],
-    salary: ['salary', 'currency', 'currencySymbol'],
+    salary: ['salary', 'basicSalary', 'currency', 'currencySymbol'],
     bank_details: ['bankAccountNumber', 'bankName', 'bankBranchCode'],
     birthday: ['birthday'],
     phone: ['phone'],

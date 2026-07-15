@@ -141,6 +141,8 @@ export interface EmployeeRow {
   birthday: string | null;
   /** annual salary in major currency units */
   salary: number | null;
+  /** base salary per pay period in major currency units */
+  basicSalary: number | null;
   currency: string;
   currencySymbol: string;
   currencyId: string | null;
@@ -168,18 +170,27 @@ export interface EmployeeRow {
 
 function resolveAnnualSalary(
   e: EmployeeWithRelations,
-): { salary: number | null; currency: string | null; symbol: string | null } {
+): { salary: number | null; basicSalary: number | null; currency: string | null; symbol: string | null } {
   const comp = e.compensations[0];
   if (comp) {
     const periods = PAY_PERIODS_PER_YEAR[comp.payFrequency] ?? 12;
     return {
       salary: Math.round((comp.baseSalary * periods) / 100),
+      basicSalary: Math.round(comp.baseSalary / 100),
       currency: comp.currency?.code ?? null,
       symbol: comp.currency?.symbol ?? null,
     };
   }
-  if (e.salary !== null) return { salary: Math.round(e.salary / 100), currency: null, symbol: null };
-  return { salary: null, currency: null, symbol: null };
+  // Legacy Employee.salary is annual cents; derive a monthly base from it.
+  if (e.salary !== null) {
+    return {
+      salary: Math.round(e.salary / 100),
+      basicSalary: Math.round(e.salary / 100 / 12),
+      currency: null,
+      symbol: null,
+    };
+  }
+  return { salary: null, basicSalary: null, currency: null, symbol: null };
 }
 
 export function toEmployeeRow(e: EmployeeWithRelations): EmployeeRow {
@@ -215,6 +226,7 @@ export function toEmployeeRow(e: EmployeeWithRelations): EmployeeRow {
     contractEndDate: e.contractEndDate?.toISOString() ?? null,
     birthday: e.dateOfBirth?.toISOString() ?? null,
     salary: resolvedSalary.salary,
+    basicSalary: resolvedSalary.basicSalary,
     currency: resolvedSalary.currency ?? e.currency?.code ?? 'USD',
     currencySymbol: resolvedSalary.symbol ?? e.currency?.symbol ?? '$',
     currencyId: e.currencyId,

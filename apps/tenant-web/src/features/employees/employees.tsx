@@ -111,7 +111,7 @@ export function EmployeesModule() {
       sortValue: (r) => r.name,
       cell: (r) => (
         <div className="flex items-center gap-3">
-          <Avatar name={r.name} size="sm" status={r.status === "active" ? "online" : r.status === "on-leave" ? "away" : r.status === "notice" ? "offline" : "busy"} />
+          <Avatar name={r.name} src={r.avatarUrl ?? undefined} size="sm" status={r.status === "active" ? "online" : r.status === "on-leave" ? "away" : r.status === "notice" ? "offline" : "busy"} />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-medium text-foreground">{r.name}</p>
             <p className="truncate text-[11px] text-muted-foreground">{r.email}</p>
@@ -195,12 +195,14 @@ export function EmployeesModule() {
       key: "salary",
       header: "Salary",
       align: "right",
-      sortValue: (r) => r.salary,
+      sortValue: (r) => r.basicSalary ?? r.salary,
       cell: (r) => (
         <div className="text-right">
-          <span className="tabular-nums text-[13px] font-medium text-foreground">{formatCurrency(r.salary, r.currencySymbol ?? baseCurrency.symbol)}</span>
-          {r.basicSalary && (
-            <p className="text-[10px] text-muted-foreground">{formatCurrency(r.basicSalary, r.currencySymbol ?? baseCurrency.symbol)}/mo</p>
+          <span className="tabular-nums text-[13px] font-medium text-foreground">
+            {formatCurrency(r.basicSalary ?? r.salary, r.currencySymbol ?? baseCurrency.symbol)}
+          </span>
+          {r.salary != null && r.basicSalary != null && (
+            <p className="text-[10px] text-muted-foreground">{formatCurrency(r.salary, r.currencySymbol ?? baseCurrency.symbol)}/yr</p>
           )}
         </div>
       ),
@@ -386,7 +388,7 @@ function DirectoryGrid({ employees, onView }: { employees: any[]; onView: (e: an
         <Card key={e.id} interactive className="p-4" >
           <div onClick={() => onView(e)}>
             <div className="flex items-start gap-3">
-              <Avatar name={e.name} size="md" status={e.status === "active" ? "online" : "away"} />
+              <Avatar name={e.name} src={e.avatarUrl ?? undefined} size="md" status={e.status === "active" ? "online" : "away"} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-foreground">{e.name}</p>
                 <p className="truncate text-[12px] text-muted-foreground">{e.role}</p>
