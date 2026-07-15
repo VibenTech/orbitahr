@@ -28,6 +28,8 @@ import {
 import {
   HeartHandshake,
   Plus,
+  Gift,
+  Trash2,
   Download,
   UserPlus,
   X,
@@ -51,7 +53,9 @@ import { openActionById, quickExport } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
-import { useBenefits, useBenefitEnrollments } from "@/hooks/use-entities";
+import { useBenefits, useBenefitEnrollments, usePerks } from "@/hooks/use-entities";
+import { useCan } from "@/hooks/use-permission";
+import { performBulkDelete } from "@/services/crud-dispatcher";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { usePermission } from "@/hooks/use-permission";
 import {
@@ -106,23 +110,6 @@ const enrollmentStatusVariant: Record<string, "success" | "warning" | "destructi
 /*  (out of scope: see BenefitPlan/BenefitEnrollment-only reduction).  */
 /* ------------------------------------------------------------------ */
 
-interface Perk {
-  id: string;
-  name: string;
-  icon: LucideIcon;
-  tone: "primary" | "success" | "warning" | "info" | "destructive";
-  value: string;
-  description: string;
-}
-
-const PERKS: Perk[] = [
-  { id: "p1", name: "Gym & Fitness", icon: Dumbbell, tone: "success", value: "$75/mo", description: "Monthly stipend for gym memberships, ClassPass, or fitness apps of choice." },
-  { id: "p2", name: "Mental Health", icon: Brain, tone: "info", value: "Free", description: "10 therapy sessions per quarter with licensed clinicians, fully covered." },
-  { id: "p3", name: "Learning Budget", icon: BookOpen, tone: "primary", value: "$2,500/yr", description: "Annual budget for courses, books, conferences and certification fees." },
-  { id: "p4", name: "Commuter Transit", icon: Bus, tone: "warning", value: "$220/mo", description: "Pre-tax commuter benefits for public transit, rideshare, or parking." },
-  { id: "p5", name: "Home Office", icon: PiggyBank, tone: "destructive", value: "$1,000", description: "One-time ergonomic setup allowance plus $50/mo remote stipend." },
-  { id: "p6", name: "Recognition Points", icon: Star, tone: "primary", value: "500 pts/qtr", description: "Peer-to-peer recognition points redeemable for gift cards & merch." },
-];
 
 interface WellnessProgramCard {
   id: string;
@@ -506,31 +493,77 @@ function PlanGrid({ plans, isLoading, icon: Icon, emptyLabel }: { plans: Benefit
 /* ------------------------------------------------------------------ */
 
 function PerksTab() {
-  const toneMap: Record<Perk["tone"], string> = {
+  const { items: perks, isLoading } = usePerks();
+  const canCreate = useCan("benefits", "create");
+  const canDelete = useCan("benefits", "delete");
+  const toneMap: Record<string, string> = {
     primary: "bg-primary/10 text-primary ring-primary/15",
     success: "bg-success/10 text-success ring-success/20",
     warning: "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning ring-warning/25",
     info: "bg-info/10 text-info ring-info/20",
     destructive: "bg-destructive/10 text-destructive ring-destructive/20",
   };
+
+  if (isLoading) {
+    return <div className="py-12 text-center text-sm text-muted-foreground">Loading perks…</div>;
+  }
+  if (perks.length === 0) {
+    return (
+      <EmptyState
+        icon={Gift}
+        title="No perks yet"
+        description="Add the perks your team enjoys — stipends, memberships, learning budgets, and more."
+        primaryLabel={canCreate ? "Add perk" : undefined}
+        primaryAction={canCreate ? () => openActionById("create-perk") : undefined}
+      />
+    );
+  }
+
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {PERKS.map((p) => (
-        <Card key={p.id}>
-          <CardHeader className="flex-row items-start justify-between">
-            <div className="flex items-center gap-3">
-              <div className={cn("flex h-10 w-10 items-center justify-center rounded-xl ring-1", toneMap[p.tone])}>
-                <p.icon className="h-5 w-5" />
+    <div className="space-y-4">
+      {canCreate && (
+        <div className="flex justify-end">
+          <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-perk")}>
+            <Plus className="h-4 w-4" /> Add perk
+          </Button>
+        </div>
+      )}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {perks.map((p) => (
+          <Card key={p.id} className="group relative">
+            <CardHeader className="flex-row items-start justify-between">
+              <div className="flex items-center gap-3">
+                <div className={cn("flex h-10 w-10 items-center justify-center rounded-xl ring-1", toneMap[p.tone] ?? toneMap.primary)}>
+                  <Gift className="h-5 w-5" />
+                </div>
+                <CardTitle className="text-[15px]">{p.name}</CardTitle>
               </div>
-              <CardTitle className="text-[15px]">{p.name}</CardTitle>
-            </div>
-            <Badge variant="outline">{p.value}</Badge>
-          </CardHeader>
-          <CardContent className="pt-0">
-            <p className="text-[13px] leading-snug text-muted-foreground">{p.description}</p>
-          </CardContent>
-        </Card>
-      ))}
+              {p.value && <Badge variant="outline">{p.value}</Badge>}
+            </CardHeader>
+            <CardContent className="pt-0">
+              {p.description && <p className="text-[13px] leading-snug text-muted-foreground">{p.description}</p>}
+            </CardContent>
+            {canDelete && (
+              <button
+                onClick={() =>
+                  openConfirm({
+                    title: `Delete "${p.name}"?`,
+                    tone: "destructive",
+                    onConfirm: async () => {
+                      await performBulkDelete("perks", [p.id]);
+                      toast.success("Perk removed");
+                    },
+                  })
+                }
+                className="absolute right-2 top-2 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
+                aria-label="Delete perk"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </Card>
+        ))}
+      </div>
     </div>
   );
 }

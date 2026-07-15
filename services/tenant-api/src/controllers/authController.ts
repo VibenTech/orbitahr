@@ -6,7 +6,9 @@ import { config } from '../config/server';
 import type { LoginRequest } from '../types';
 import { redis } from '../lib/redis';
 import { getDb, getTenantSlug } from '../utils/getDb';
-import { errorResponse } from '../utils/response';
+import { errorResponse, successResponse } from '../utils/response';
+import { emailService } from '../services/emailService';
+import { logApiError } from '../lib/logger';
 import { disallowedWriteFields, expandFieldRule, type FieldRule } from '../utils/fieldAccess';
 import { loadModulePolicy } from '../utils/fieldPolicyLoader';
 
@@ -216,6 +218,50 @@ export class AuthController {
       res.json({ success: true, message: 'Token is valid', data: decoded });
     } catch (error) {
       res.status(401).json(errorResponse(error instanceof Error ? error.message : 'Token verification failed'));
+    }
+  }
+
+  // POST /api/auth/forgot-password — always returns the same generic message so
+  // it can't be used to enumerate which emails have accounts.
+  async forgotPassword(req: Request, res: Response): Promise<void> {
+    const genericMessage = 'If an account exists for that email, a reset link has been sent.';
+    try {
+      const { email } = req.body as { email?: string };
+      if (!email) {
+        res.status(400).json(errorResponse('Email is required'));
+        return;
+      }
+      const result = await authService.createPasswordResetToken(email, getDb(req));
+      if (result) {
+        const slug = getSlug(req);
+        const resetUrl =
+          `${config.frontendUrl}/reset-password?token=${encodeURIComponent(result.rawToken)}` +
+          (slug ? `&slug=${encodeURIComponent(slug)}` : '');
+        // Fire-and-forget: never block the response or reveal delivery status.
+        emailService
+          .sendPasswordReset(result.email, result.firstName, resetUrl)
+          .catch((err) => logApiError(req, 'auth.forgotPassword.email', err));
+      }
+      res.json(successResponse(null, genericMessage));
+    } catch (err) {
+      // Even on an internal error, don't leak — return the same generic message.
+      logApiError(req, 'auth.forgotPassword', err);
+      res.json(successResponse(null, genericMessage));
+    }
+  }
+
+  // POST /api/auth/reset-password
+  async resetPassword(req: Request, res: Response): Promise<void> {
+    try {
+      const { token, newPassword } = req.body as { token?: string; newPassword?: string };
+      if (!token || !newPassword) {
+        res.status(400).json(errorResponse('Reset token and new password are required'));
+        return;
+      }
+      await authService.resetPasswordWithToken(token, newPassword, getDb(req));
+      res.json(successResponse(null, 'Your password has been reset. You can now sign in.'));
+    } catch (err) {
+      sendCrudError(req, res, err, 'Failed to reset password');
     }
   }
 }

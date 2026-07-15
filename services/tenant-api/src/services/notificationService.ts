@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/tenant-client';
 import { pushService } from './pushService';
+import { logWarn, serializeErrorForLog } from '../lib/logger';
 
 // Supported notification types and categories matching the frontend UI.
 export type NotifType = 'info' | 'success' | 'warning' | 'error';
@@ -48,7 +49,7 @@ export class NotificationService {
       },
     });
     // Fire-and-forget browser push — failures are logged inside pushService.
-    pushService.sendToUser(userId, { title, body: message, url: opts.actionUrl }, db).catch(() => {});
+    pushService.sendToUser(userId, { title, body: message, url: opts.actionUrl }, db).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
     return notification;
   }
 
@@ -176,7 +177,7 @@ export class NotificationService {
       `You are scheduled to interview ${candidateName} for "${jobTitle}" on ${scheduledDate} at ${scheduledTime}.`,
       db,
       { type: 'info', category: 'interview', actionUrl: '/my-interviews' },
-    ).catch(() => {});
+    ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
   }
 
   /** Notify HR/Admin when an interviewer submits feedback. */
@@ -194,7 +195,7 @@ export class NotificationService {
       `${interviewerName} submitted feedback for ${candidateName} (${jobTitle}).`,
       db,
       { type: 'success', category: 'interview', actionUrl: `/jobs/${jobId}` },
-    ).catch(() => {});
+    ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
   }
 
   /** Notify interviewer when their assigned interview status changes (e.g. cancelled). */
@@ -211,7 +212,7 @@ export class NotificationService {
       `Your interview with ${candidateName} is now ${newStatus.replace(/_/g, ' ').toLowerCase()}.`,
       db,
       { type: isNegative ? 'warning' : 'info', category: 'interview', actionUrl: '/my-interviews' },
-    ).catch(() => {});
+    ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
   }
 
   // ── Leave ──────────────────────────────────────────────────────────────────
@@ -223,7 +224,7 @@ export class NotificationService {
       `Your ${leaveTypeName} leave (${startDate} – ${endDate}) has been approved.`,
       db,
       { type: 'success', category: 'leave', actionUrl: '/leave' },
-    ).catch(() => {});
+    ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
   }
 
   leaveRejected(userId: string, leaveTypeName: string, reason: string, db: PrismaClient) {
@@ -233,7 +234,7 @@ export class NotificationService {
       `Your ${leaveTypeName} leave request was rejected. Reason: ${reason || 'Not specified'}.`,
       db,
       { type: 'error', category: 'leave', actionUrl: '/leave' },
-    ).catch(() => {});
+    ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
   }
 
   leavePendingManagerApproval(managerId: string, employeeName: string, leaveTypeName: string, days: number, db: PrismaClient) {
@@ -243,7 +244,7 @@ export class NotificationService {
       `${employeeName} has requested ${days} day(s) of ${leaveTypeName} leave.`,
       db,
       { type: 'warning', category: 'leave', actionUrl: '/leave' },
-    ).catch(() => {});
+    ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
   }
 
   // ── Payroll ────────────────────────────────────────────────────────────────
@@ -256,7 +257,7 @@ export class NotificationService {
       `Your payslip for ${monthName} ${year} has been processed and is available to view.`,
       db,
       { type: 'success', category: 'payroll', actionUrl: '/payroll' },
-    ).catch(() => {});
+    ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
   }
 
   // ── Attendance ─────────────────────────────────────────────────────────────
@@ -268,7 +269,7 @@ export class NotificationService {
       `Your attendance record for ${date} has been approved.`,
       db,
       { type: 'success', category: 'attendance', actionUrl: '/attendance' },
-    ).catch(() => {});
+    ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
   }
 
   attendanceRejected(userId: string, date: string, db: PrismaClient) {
@@ -278,7 +279,7 @@ export class NotificationService {
       `Your attendance record for ${date} was not approved.`,
       db,
       { type: 'error', category: 'attendance', actionUrl: '/attendance' },
-    ).catch(() => {});
+    ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
   }
 
   // ── Tasks ──────────────────────────────────────────────────────────────────
@@ -290,7 +291,7 @@ export class NotificationService {
       `You have been assigned: "${taskTitle}" in project "${projectName}".`,
       db,
       { type: 'info', category: 'task', actionUrl: '/projects' },
-    ).catch(() => {});
+    ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
   }
 
   taskDueSoon(userId: string, taskTitle: string, dueDate: string, db: PrismaClient) {
@@ -300,7 +301,7 @@ export class NotificationService {
       `"${taskTitle}" is due on ${dueDate}. Please complete it on time.`,
       db,
       { type: 'warning', category: 'task', actionUrl: '/projects' },
-    ).catch(() => {});
+    ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
   }
 
   // ── Assets ─────────────────────────────────────────────────────────────────
@@ -312,7 +313,7 @@ export class NotificationService {
       `The asset "${assetName}" has been assigned to you. Please acknowledge receipt.`,
       db,
       { type: 'info', category: 'asset', actionUrl: '/assets' },
-    ).catch(() => {});
+    ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
   }
 
   assetUnassigned(userId: string, assetName: string, db: PrismaClient) {
@@ -322,7 +323,7 @@ export class NotificationService {
       `The asset "${assetName}" has been unassigned from you.`,
       db,
       { type: 'warning', category: 'asset', actionUrl: '/assets' },
-    ).catch(() => {});
+    ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
   }
 
   // ── Disciplinary ──────────────────────────────────────────────────────────
@@ -335,7 +336,7 @@ export class NotificationService {
       `A ${label} has been issued against you. Please check your profile for details.`,
       db,
       { type: 'error', category: 'disciplinary', actionUrl: '/profile' },
-    ).catch(() => {});
+    ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
   }
 
   // ── Offboarding ───────────────────────────────────────────────────────────
@@ -347,7 +348,7 @@ export class NotificationService {
       'Your offboarding process has been initiated. Please complete all assigned tasks.',
       db,
       { type: 'warning', category: 'offboarding', actionUrl: '/offboarding' },
-    ).catch(() => {});
+    ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
   }
 
   offboardingTaskAssigned(userId: string, taskTitle: string, db: PrismaClient) {
@@ -357,7 +358,7 @@ export class NotificationService {
       `You have been assigned an offboarding task: "${taskTitle}".`,
       db,
       { type: 'info', category: 'offboarding', actionUrl: '/offboarding' },
-    ).catch(() => {});
+    ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
   }
 
   // ── Announcements ─────────────────────────────────────────────────────────
@@ -380,10 +381,10 @@ export class NotificationService {
       isRead: false,
       createdAt: new Date(),
     }));
-    await db.notification.createMany({ data, skipDuplicates: true }).catch(() => {});
+    await db.notification.createMany({ data, skipDuplicates: true }).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
     pushService
       .sendToMany(userIds, { title: 'New announcement', body: message, url: '/announcements' }, db)
-      .catch(() => {});
+      .catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
   }
 
   // ── Performance ───────────────────────────────────────────────────────────
@@ -395,6 +396,6 @@ export class NotificationService {
       `You have a new review to complete in the "${cycleName}" cycle.`,
       db,
       { type: 'info', category: 'performance', actionUrl: '/performance-reviews' },
-    ).catch(() => {});
+    ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
   }
 }

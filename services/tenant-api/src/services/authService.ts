@@ -19,6 +19,7 @@ import type {
 
 const REFRESH_TOKEN_BYTES = 48;
 const REFRESH_TOKEN_TTL_DAYS = 7;
+const PASSWORD_RESET_TTL_MINUTES = 60;
 
 /** bcrypt hash of the string "secret" — used only to normalize login timing when the email is unknown. */
 const BCRYPT_TIMING_BASELINE_HASH =
@@ -329,6 +330,57 @@ export class AuthService {
 
   async revokeAllUserTokens(userId: string, db: PrismaClient): Promise<void> {
     await db.session.deleteMany({ where: { userId } });
+  }
+
+  // ── Password reset ──────────────────────────────────────────────────────────
+
+  /** Issue a single-use reset token for the account, if one exists. Returns the
+   *  raw token + name for the email, or null when no active account matches — the
+   *  caller emails on success and stays silent otherwise (no user enumeration).
+   *  Only the sha256 hash is persisted; any prior outstanding tokens are burned. */
+  async createPasswordResetToken(
+    email: string,
+    db: PrismaClient,
+  ): Promise<{ rawToken: string; email: string; firstName: string } | null> {
+    const user = await db.user.findFirst({
+      where: { email: email.trim().toLowerCase(), deletedAt: null },
+      select: { id: true, email: true, name: true },
+    });
+    if (!user) return null;
+
+    const rawToken = crypto.randomBytes(REFRESH_TOKEN_BYTES).toString('hex');
+    const tokenHash = hashToken(rawToken);
+    const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MINUTES * 60_000);
+
+    await db.passwordResetToken.updateMany({
+      where: { userId: user.id, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    await db.passwordResetToken.create({ data: { userId: user.id, tokenHash, expiresAt } });
+
+    const firstName = (user.name ?? '').trim().split(' ')[0] || 'there';
+    return { rawToken, email: user.email, firstName };
+  }
+
+  /** Consume a reset token: set the new password and revoke every session for
+   *  the user (a stolen session can't outlive a password reset). Throws a 400 on
+   *  an invalid / expired / already-used token. */
+  async resetPasswordWithToken(rawToken: string, newPassword: string, db: PrismaClient): Promise<void> {
+    const tokenHash = hashToken(rawToken);
+    const record = await db.passwordResetToken.findUnique({
+      where: { tokenHash },
+      select: { id: true, userId: true, usedAt: true, expiresAt: true },
+    });
+    if (!record || record.usedAt || record.expiresAt.getTime() < Date.now()) {
+      throw Object.assign(new Error('This reset link is invalid or has expired'), { statusCode: 400 });
+    }
+
+    const passwordHash = await this.hashPassword(newPassword);
+    await db.$transaction([
+      db.user.update({ where: { id: record.userId }, data: { passwordHash } }),
+      db.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
+      db.session.deleteMany({ where: { userId: record.userId } }),
+    ]);
   }
 
   private async hashPassword(password: string): Promise<string> {

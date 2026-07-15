@@ -209,6 +209,26 @@ export const scheduleService = createCrudService<Schedule>("schedules", "sc");
 export const shiftTemplateService = createCrudService<ShiftTemplate>("shiftTemplates", "stpl");
 export const rosterService = createCrudService<Roster>("rosters", "ro");
 export const disciplinaryService = createCrudService<DisciplinaryCase>("disciplinary", "dc");
+
+export interface PerkRecord extends BaseEntity {
+  name: string;
+  value: string | null;
+  description: string | null;
+  tone: string;
+  icon: string | null;
+  isActive: boolean;
+}
+export const perkService = createCrudService<PerkRecord>("perks", "prk");
+
+export interface DisciplinaryPolicyRecord extends BaseEntity {
+  name: string;
+  category: string | null;
+  version: string | null;
+  summary: string | null;
+  steps: string[];
+  lastUpdated?: string;
+}
+export const disciplinaryPolicyService = createCrudService<DisciplinaryPolicyRecord>("disciplinaryPolicies", "dp");
 export const notificationService = createCrudService<Notification>("notifications", "n");
 export const auditLogService = createCrudService<AuditLog>("auditLogs", "al");
 export const successionService = createCrudService<SuccessionPlan>("succession", "sp");

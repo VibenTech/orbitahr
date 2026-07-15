@@ -195,9 +195,9 @@ export default function LoginPage() {
                 <label htmlFor="password" className="text-[13px] font-medium text-foreground">
                   Password
                 </label>
-                <button type="button" onClick={() => toast("Password reset link sent")} className="text-[12px] font-medium text-primary hover:underline">
+                <a href="/forgot-password" className="text-[12px] font-medium text-primary hover:underline">
                   Forgot password?
-                </button>
+                </a>
               </div>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

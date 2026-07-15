@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import type { Readable } from 'node:stream';
 import { storageService, type FileCategory } from '../services/storageService';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { sniffMime, isImageMime } from '../utils/fileSignature';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { config } from '../config/server';
@@ -72,13 +73,34 @@ export class UploadController {
         return;
       }
 
+      // Magic-byte verification (H-7): the check above trusts the client's
+      // Content-Type. Sniff the real bytes so a spoofed label can't smuggle
+      // non-image content into a world-readable avatar/logo folder.
+      const detected = sniffMime(file.buffer);
+      const isImageCategory = allowed.every((m) => m.startsWith('image/'));
+      let storedMime = file.mimetype;
+      if (isImageCategory) {
+        // avatars/logos: the stored bytes MUST be a real, allowed image, and we
+        // persist the DETECTED type — never the client's claim.
+        if (!isImageMime(detected) || !allowed.includes(detected as string)) {
+          res.status(400).json({ success: false, message: 'File contents are not a valid image.' });
+          return;
+        }
+        storedMime = detected as string;
+      } else if (detected && !allowed.includes(detected)) {
+        // Other categories: if the bytes ARE fingerprintable and contradict the
+        // allowlist (e.g. an executable mislabeled as a PDF), reject.
+        res.status(400).json({ success: false, message: 'File contents do not match an allowed type.' });
+        return;
+      }
+
       const tenantSlug = req.tenant?.slug;
       if (!tenantSlug) {
         res.status(400).json({ success: false, message: 'Workspace not found' });
         return;
       }
       const { objectKey, url } = await storageService.upload(
-        tenantSlug, category, file.originalname, file.mimetype, file.buffer,
+        tenantSlug, category, file.originalname, storedMime, file.buffer,
       );
 
       // Auto-update related model if entityId + entityType provided
@@ -234,6 +256,9 @@ export class UploadController {
       res.setHeader('Content-Type', contentType);
       res.setHeader('Content-Length', String(stat.size));
       res.setHeader('Cache-Control', 'private, max-age=3600');
+      // Never let the browser MIME-sniff a served file into something executable
+      // — matters most for the world-readable avatars/logos folders (H-7).
+      res.setHeader('X-Content-Type-Options', 'nosniff');
       if (
         contentType === 'application/pdf' ||
         contentType === 'application/msword' ||

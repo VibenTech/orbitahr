@@ -13,6 +13,7 @@ import {
   jobService, jobTemplateService, announcementService, payrollService, documentService,
   documentFolderService, documentTemplateService,
   projectService, interviewService, interviewPanelService, interviewTemplateService, overtimeService, benefitService,
+  perkService, type PerkRecord, disciplinaryPolicyService, type DisciplinaryPolicyRecord,
   wellnessService, complianceService, performanceService, biometricService,
   scheduleService, shiftTemplateService, rosterService, disciplinaryService, notificationService, auditLogService,
   successionService, workforceService, recognitionService, leaveEncashmentService,
@@ -110,6 +111,12 @@ export function useOvertime(filters?: Record<string, unknown>): CrudHooks<Overti
 }
 export function useBenefits(filters?: Record<string, unknown>): CrudHooks<BenefitPlan> {
   return useCrud("benefits", benefitService, { filters });
+}
+export function usePerks(filters?: Record<string, unknown>): CrudHooks<PerkRecord> {
+  return useCrud("perks", perkService, { filters });
+}
+export function useDisciplinaryPolicies(filters?: Record<string, unknown>): CrudHooks<DisciplinaryPolicyRecord> {
+  return useCrud("disciplinaryPolicies", disciplinaryPolicyService, { filters });
 }
 export function useWellness(filters?: Record<string, unknown>): CrudHooks<WellnessProgram> {
   return useCrud("wellness", wellnessService, { filters });

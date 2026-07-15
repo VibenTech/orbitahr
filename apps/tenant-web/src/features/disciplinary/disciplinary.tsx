@@ -26,6 +26,7 @@ import {
 import {
   Gavel,
   Plus,
+  Trash2,
   Download,
   FileText,
   ShieldAlert,
@@ -46,81 +47,17 @@ import { RowActions } from "@/components/shared/row-actions";
 import { performBulkDelete, performDelete } from "@/services/crud-dispatcher";
 import { openEditSheet } from "@/lib/orbita/action-registry";
 import { toast } from "sonner";
-import { useDisciplinary } from "@/hooks/use-entities";
+import { useDisciplinary, useDisciplinaryPolicies } from "@/hooks/use-entities";
 import { useDisciplinaryStats, useUpdateDisciplinaryCase } from "@/hooks/use-disciplinary-data";
 import { useCan } from "@/hooks/use-permission";
+import { openConfirm } from "@/lib/orbita/modal-store";
+import { formatDateOnly } from "@/lib/date-only";
 import type { DisciplinaryCase } from "@/types";
 
 /* ------------------------------------------------------------------ */
 /*  Static policies (HR reference data — not stored in DB)             */
 /* ------------------------------------------------------------------ */
 
-interface Policy {
-  id: string;
-  name: string;
-  category: "Code of Conduct" | "Attendance" | "Safety" | "Performance" | "Anti-harassment";
-  version: string;
-  lastUpdated: string;
-  summary: string;
-  steps: string[];
-}
-
-const POLICIES: Policy[] = [
-  {
-    id: "POL-01",
-    name: "Code of Conduct",
-    category: "Code of Conduct",
-    version: "v4.2",
-    lastUpdated: "Jan 12, 2026",
-    summary: "Defines expected workplace behavior and the escalation path for violations.",
-    steps: ["Verbal warning", "Written warning", "Final warning", "Termination"],
-  },
-  {
-    id: "POL-02",
-    name: "Attendance Policy",
-    category: "Attendance",
-    version: "v3.1",
-    lastUpdated: "Feb 8, 2026",
-    summary: "Covers tardiness, no-shows, and absenteeism with progressive discipline.",
-    steps: ["Coaching", "Written warning (3 incidents)", "PIP (5 incidents)", "Termination (8 incidents)"],
-  },
-  {
-    id: "POL-03",
-    name: "Performance Improvement",
-    category: "Performance",
-    version: "v2.4",
-    lastUpdated: "Mar 1, 2026",
-    summary: "Process for managing underperformance through structured PIPs.",
-    steps: ["Informal coaching", "30-day PIP", "Extended PIP (60d)", "Role change / exit"],
-  },
-  {
-    id: "POL-04",
-    name: "Workplace Safety",
-    category: "Safety",
-    version: "v3.0",
-    lastUpdated: "Jan 22, 2026",
-    summary: "Mandatory safety protocols and incident reporting procedures.",
-    steps: ["Immediate stop-work", "Investigation within 24h", "Corrective action", "Refresher training"],
-  },
-  {
-    id: "POL-05",
-    name: "Anti-Harassment",
-    category: "Anti-harassment",
-    version: "v5.0",
-    lastUpdated: "Dec 18, 2025",
-    summary: "Zero-tolerance policy with confidential reporting and independent investigation.",
-    steps: ["Confidential intake", "Independent investigator", "Findings report", "Action + communication"],
-  },
-  {
-    id: "POL-06",
-    name: "Substance Abuse",
-    category: "Code of Conduct",
-    version: "v2.1",
-    lastUpdated: "Nov 4, 2025",
-    summary: "Drug and alcohol policy with reasonable suspicion testing protocol.",
-    steps: ["Reasonable suspicion test", "Investigation", "EAP referral", "Return-to-work agreement"],
-  },
-];
 
 /* ------------------------------------------------------------------ */
 /*  Display helpers                                                     */
@@ -174,7 +111,7 @@ const SEVERITY_TONE: Record<string, "success" | "info" | "warning" | "destructiv
   CRITICAL: "destructive",
 };
 
-const POLICY_TONE: Record<Policy["category"], { ring: string; bg: string; text: string }> = {
+const POLICY_TONE: Record<string, { ring: string; bg: string; text: string }> = {
   "Code of Conduct": { ring: "ring-primary/15", bg: "bg-primary/10", text: "text-primary" },
   "Attendance": { ring: "ring-info/20", bg: "bg-info/10", text: "text-info" },
   "Safety": { ring: "ring-destructive/20", bg: "bg-destructive/10", text: "text-destructive" },
@@ -502,6 +439,11 @@ function CasesTable({ data }: { data: DisciplinaryCase[] }) {
 /* ------------------------------------------------------------------ */
 
 function PoliciesView() {
+  const { items: policies, isLoading } = useDisciplinaryPolicies();
+  const canCreate = useCan("disciplinary", "create");
+  const canDelete = useCan("disciplinary", "delete");
+  const defaultTone = { ring: "ring-primary/15", bg: "bg-primary/10", text: "text-primary" };
+
   return (
     <div className="space-y-4">
       <Card className="border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card">
@@ -515,57 +457,89 @@ function PoliciesView() {
               <p className="mt-0.5 text-[13px] text-muted-foreground">Disciplinary policies and procedures are restricted to authorized HR and Legal team members.</p>
             </div>
           </div>
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success("Policy library — opened")}>
-            <FileText className="h-3.5 w-3.5" /> Policy library
-          </Button>
+          {canCreate && (
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-disciplinary-policy")}>
+              <Plus className="h-3.5 w-3.5" /> Add policy
+            </Button>
+          )}
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {POLICIES.map((p) => {
-          const t = POLICY_TONE[p.category];
-          return (
-            <Card key={p.id} interactive>
-              <CardHeader className="flex-row items-start justify-between gap-2">
-                <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1", t.bg, t.text, t.ring)}>
-                  <FileText className="h-5 w-5" />
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Badge variant="secondary" size="sm">{p.version}</Badge>
-                  <Badge variant="outline" size="sm">{p.category}</Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div>
-                  <CardTitle className="text-[15px]">{p.name}</CardTitle>
-                  <CardDescription className="mt-0.5 text-[12px]">{p.summary}</CardDescription>
-                </div>
-                <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Escalation steps</p>
-                  <ol className="mt-1.5 space-y-1">
-                    {p.steps.map((s, i) => (
-                      <li key={i} className="flex items-center gap-2 text-[12px]">
-                        <span className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold", t.bg, t.text)}>
-                          {i + 1}
-                        </span>
-                        <span className="text-foreground">{s}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              </CardContent>
-              <CardFooter className="justify-between border-t border-border/60">
-                <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                  <Calendar className="h-3 w-3" /> Updated {p.lastUpdated}
-                </span>
-                <Button variant="ghost" size="sm" className="gap-1 text-[13px]" onClick={() => toast.success(`Viewing ${p.name}`)}>
-                  View <ChevronRight className="h-3.5 w-3.5" />
-                </Button>
-              </CardFooter>
-            </Card>
-          );
-        })}
-      </div>
+      {isLoading ? (
+        <div className="py-12 text-center text-sm text-muted-foreground">Loading policies…</div>
+      ) : policies.length === 0 ? (
+        <EmptyState
+          icon={FileText}
+          title="No policies yet"
+          description="Document your disciplinary policies and their escalation ladder so managers have a clear reference."
+          primaryLabel={canCreate ? "Add policy" : undefined}
+          primaryAction={canCreate ? () => openActionById("create-disciplinary-policy") : undefined}
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {policies.map((p) => {
+            const t = (p.category && POLICY_TONE[p.category]) || defaultTone;
+            return (
+              <Card key={p.id} interactive>
+                <CardHeader className="flex-row items-start justify-between gap-2">
+                  <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1", t.bg, t.text, t.ring)}>
+                    <FileText className="h-5 w-5" />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {p.version && <Badge variant="secondary" size="sm">{p.version}</Badge>}
+                    {p.category && <Badge variant="outline" size="sm">{p.category}</Badge>}
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div>
+                    <CardTitle className="text-[15px]">{p.name}</CardTitle>
+                    {p.summary && <CardDescription className="mt-0.5 text-[12px]">{p.summary}</CardDescription>}
+                  </div>
+                  {p.steps.length > 0 && (
+                    <div>
+                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Escalation steps</p>
+                      <ol className="mt-1.5 space-y-1">
+                        {p.steps.map((s, i) => (
+                          <li key={i} className="flex items-center gap-2 text-[12px]">
+                            <span className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold", t.bg, t.text)}>
+                              {i + 1}
+                            </span>
+                            <span className="text-foreground">{s}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+                </CardContent>
+                <CardFooter className="justify-between border-t border-border/60">
+                  <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <Calendar className="h-3 w-3" /> Updated {formatDateOnly(p.lastUpdated)}
+                  </span>
+                  {canDelete && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="gap-1 text-[13px] text-muted-foreground hover:text-destructive"
+                      onClick={() =>
+                        openConfirm({
+                          title: `Delete "${p.name}"?`,
+                          tone: "destructive",
+                          onConfirm: async () => {
+                            await performBulkDelete("disciplinaryPolicies", [p.id]);
+                            toast.success("Policy removed");
+                          },
+                        })
+                      }
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Delete
+                    </Button>
+                  )}
+                </CardFooter>
+              </Card>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

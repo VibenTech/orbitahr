@@ -586,6 +586,7 @@ model User {
 
   memberships        WorkspaceMembership[]
   sessions           Session[]
+  passwordResetTokens PasswordResetToken[]
   roleAssignments    RoleAssignment[]           @relation("AssignmentUser")
   grantedAssignments RoleAssignment[]           @relation("AssignmentGrantedBy")
   fieldOverrides     FieldPermission[]
@@ -628,6 +629,22 @@ model Session {
 
   @@index([userId])
   @@index([familyId])
+  @@index([expiresAt])
+}
+
+/// Single-use, time-limited password-reset tokens. Only the sha256 hash of the
+/// token is stored (never the raw value), same as Session. Consumed on reset.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
   @@index([expiresAt])
 }
 
@@ -683,7 +700,9 @@ model Workspace {
   teamPulseSurveys              TeamPulseSurvey[]
   recognitions                  Recognition[]
   disciplinaryCases             DisciplinaryCase[]
+  disciplinaryPolicies          DisciplinaryPolicy[]
   wellnessPrograms              WellnessProgram[]
+  perks                         Perk[]
   jobs                          Job[]
   interviews                    Interview[]
   interviewPanels               InterviewPanel[]
@@ -1179,7 +1198,9 @@ model Employee {
   dateOfBirth    DateTime?      @db.Date
 
   // ─── Compensation (cents) ───
-  salary            Int
+  /// Null = no compensation on file (e.g. an owner/CEO paid outside the
+  /// system) — payroll runs skip employees without an open EmployeeCompensation.
+  salary            Int?
   currencyId        String?
   bankAccountNumber String?
   bankName          String?
@@ -1929,7 +1950,11 @@ model Expense {
   deletedAt   DateTime?
 
   workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  employee  Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  // Restrict (not Cascade): Expense is a financial record, so hard-deleting an
+  // employee must not silently destroy their expense history — consistent with
+  // PayrollItem/SalaryRevision/LeaveEncashment/EmployeeCompensation, which are
+  // all Restrict. Workspace purge deletes expenses explicitly before employees.
+  employee  Employee        @relation(fields: [employeeId], references: [id], onDelete: Restrict)
   category  ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   currency  Currency?       @relation(fields: [currencyId], references: [id], onDelete: SetNull)
 
@@ -2369,6 +2394,50 @@ model DisciplinaryCase {
   @@index([workspaceId, status])
   @@index([employeeId])
   @@index([issuedByEmployeeId])
+}
+
+/// Workspace-level disciplinary policy documents (Code of Conduct, Attendance,
+/// …) with their escalation ladder. Managed from Disciplinary → Policies;
+/// gated by the `disciplinary` RBAC module (no separate module).
+model DisciplinaryPolicy {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  category    String?
+  version     String?
+  summary     String?
+  /// Ordered escalation steps, e.g. ["Verbal warning", "Written warning", …].
+  steps       String[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+}
+
+/// Employee perks/benefits shown on Benefits → Perks. Gated by the `benefits`
+/// RBAC module (no separate module).
+model Perk {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  /// Display value, e.g. "$75/mo", "Free", "500 pts/qtr".
+  value       String?
+  description String?
+  /// UI color token: primary | success | info | warning | destructive.
+  tone        String    @default("primary")
+  /// Lucide icon name; the frontend maps it to a component.
+  icon        String?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
 }
 
 model WellnessProgram {

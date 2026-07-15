@@ -23,6 +23,8 @@ import {
   LayoutTemplate,
   HeartPulse,
   ShieldCheck,
+  Shield,
+  Gift,
   TrendingUp,
   Bell,
   Fingerprint,
@@ -125,9 +127,12 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         title: "Compensation",
         description: "Salary, currency, and banking details",
         fields: [
-          { name: "basicSalary", label: "Monthly base salary", type: "number", placeholder: "7916", required: true, catalogField: "salary" },
+          { name: "basicSalary", label: "Monthly base salary", type: "number", placeholder: "7916", catalogField: "salary",
+            helper: "Optional — leave blank to keep this employee out of payroll runs" },
           { name: "salary", label: "Annual salary", type: "computed", computeFrom: "basicSalary",
-            compute: (monthly) => (monthly === "" || monthly === undefined || monthly === null ? undefined : Number(monthly) * 12),
+            // null (not undefined) when blank: undefined is dropped from the JSON
+            // payload, while null tells the API to clear an existing salary.
+            compute: (monthly) => (monthly === "" || monthly === undefined || monthly === null ? null : Number(monthly) * 12),
             helper: "Auto-calculated" },
           { name: "currency", label: "Currency", type: "select", optionsSource: "currencies", default: "USD" },
           { name: "bankName", label: "Bank name", type: "text", placeholder: "Chase", catalogField: "bank_details" },
@@ -1365,6 +1370,45 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     onSubmit: () => `Scenario created. Forecast model ready to run.`,
   },
 
+  "create-perk": {
+    id: "create-perk",
+    module: "benefits",
+    title: "Add Perk",
+    description: "Add a perk your team enjoys.",
+    icon: Gift,
+    iconTone: "success",
+    submitLabel: "Add perk",
+    fields: [
+      { name: "name", label: "Perk name", type: "text", placeholder: "Learning Budget", required: true, colSpan: 2 },
+      { name: "value", label: "Value", type: "text", placeholder: "$2,500/yr" },
+      { name: "tone", label: "Color", type: "select", default: "primary", options: [
+        { label: "Primary", value: "primary" },
+        { label: "Success", value: "success" },
+        { label: "Info", value: "info" },
+        { label: "Warning", value: "warning" },
+        { label: "Destructive", value: "destructive" },
+      ] },
+      { name: "description", label: "Description", type: "textarea", placeholder: "What the perk covers…", colSpan: 2, rows: 3 },
+    ],
+  },
+
+  "create-disciplinary-policy": {
+    id: "create-disciplinary-policy",
+    module: "disciplinary",
+    title: "Add Disciplinary Policy",
+    description: "Document a policy and its escalation ladder.",
+    icon: Shield,
+    iconTone: "warning",
+    submitLabel: "Add policy",
+    fields: [
+      { name: "name", label: "Policy name", type: "text", placeholder: "Code of Conduct", required: true, colSpan: 2 },
+      { name: "category", label: "Category", type: "text", placeholder: "Conduct" },
+      { name: "version", label: "Version", type: "text", placeholder: "v1.0" },
+      { name: "summary", label: "Summary", type: "textarea", placeholder: "What this policy covers…", colSpan: 2, rows: 3 },
+      { name: "steps", label: "Escalation steps", type: "tags", placeholder: "Add a step and press Enter", colSpan: 2, helper: "e.g. Verbal warning → Written warning → Final warning → Termination" },
+    ],
+  },
+
   "create-survey": {
     id: "create-survey",
     module: "team-pulse",
@@ -1604,6 +1648,8 @@ const ACTION_ENTITY_MAP: Record<string, { entity: string; mode: "create" | "upda
   "create-cycle": { entity: "performanceCycles", mode: "create" },
   "create-biometric-device": { entity: "biometric", mode: "create" },
   "create-benefit-plan": { entity: "benefits", mode: "create" },
+  "create-perk": { entity: "perks", mode: "create" },
+  "create-disciplinary-policy": { entity: "disciplinaryPolicies", mode: "create" },
   "enroll-benefit": { entity: "benefitEnrollments", mode: "create" },
   "create-succession-plan": { entity: "succession", mode: "create" },
   "add-succession-candidate": { entity: "successionCandidates", mode: "create" },

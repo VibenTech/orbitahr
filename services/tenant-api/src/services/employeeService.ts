@@ -330,8 +330,9 @@ export interface CreateEmployeeInput {
   endDate?: string;
   probationEndDate?: string;
   contractEndDate?: string;
-  /** annual salary in major currency units */
-  salary: number;
+  /** annual salary in major currency units — omit to create the employee with
+   *  no compensation on file (payroll runs will skip them) */
+  salary?: number | null;
   currencyId?: string;
   /** currency code (e.g. "USD") — resolved to currencyId when no id given */
   currency?: string;
@@ -665,11 +666,16 @@ export class EmployeeService {
     if (!input.phone?.trim()) throw new Error('Phone is required');
     if (!input.location?.trim()) throw new Error('Location is required');
     if (!input.departmentId && !input.department) throw new Error('Department is required');
-    const annualSalary = Number(input.salary);
-    if (input.salary === undefined || input.salary === null || Number.isNaN(annualSalary)) {
-      throw new Error('Salary is required');
+    // Salary is optional: an employee without one (e.g. an owner/CEO paid
+    // outside the system) gets no EmployeeCompensation row, so payroll runs
+    // skip them entirely.
+    let salaryCents: number | null = null;
+    if (input.salary !== undefined && input.salary !== null) {
+      const annualSalary = Number(input.salary);
+      if (Number.isNaN(annualSalary)) throw new Error('Salary must be a number');
+      if (annualSalary < 0) throw new Error('Salary cannot be negative');
+      salaryCents = Math.round(annualSalary * 100);
     }
-    if (annualSalary < 0) throw new Error('Salary cannot be negative');
 
     const existing = await db.employee.findFirst({
       where: { workspaceId, email: { equals: input.email.trim(), mode: 'insensitive' }, deletedAt: null },
@@ -693,7 +699,6 @@ export class EmployeeService {
 
     const employeeNumber = await this.nextEmployeeNumber(workspaceId, db);
     const startDate = input.startDate ? parseDate(input.startDate, 'Start date') : new Date();
-    const salaryCents = Math.round(annualSalary * 100);
 
     // The employee record and its opening compensation row are written
     // together: payroll reads EmployeeCompensation, so a new hire that got one
@@ -744,9 +749,11 @@ export class EmployeeService {
         include: EMPLOYEE_INCLUDE,
       });
 
-      await this.syncOpenCompensation(
-        tx, created.id, workspaceId, salaryCents, currencyId, startDate, 'Initial compensation on hire',
-      );
+      if (salaryCents !== null) {
+        await this.syncOpenCompensation(
+          tx, created.id, workspaceId, salaryCents, currencyId, startDate, 'Initial compensation on hire',
+        );
+      }
 
       // Re-read so the returned row carries the compensation we just wrote
       // (EMPLOYEE_INCLUDE resolves salary from it, not from the legacy column).
@@ -831,12 +838,20 @@ export class EmployeeService {
     if (typeof patch.dateOfBirth === 'string') data.dateOfBirth = patch.dateOfBirth ? parseDate(patch.dateOfBirth, 'Date of birth') : null;
     else if (typeof patch.birthday === 'string') data.dateOfBirth = patch.birthday ? parseDate(patch.birthday, 'Birthday') : null;
     let newSalaryCents: number | null = null;
+    let clearSalary = false;
     if (patch.salary !== undefined) {
-      const salary = Number(patch.salary);
-      if (patch.salary === null || Number.isNaN(salary)) throw new Error('Salary is required');
-      if (salary < 0) throw new Error('Salary cannot be negative');
-      newSalaryCents = Math.round(salary * 100);
-      data.salary = newSalaryCents;
+      if (patch.salary === null || patch.salary === '') {
+        // Explicitly clearing the salary takes the employee out of payroll —
+        // their open compensation row is closed in the transaction below.
+        clearSalary = true;
+        data.salary = null;
+      } else {
+        const salary = Number(patch.salary);
+        if (Number.isNaN(salary)) throw new Error('Salary must be a number');
+        if (salary < 0) throw new Error('Salary cannot be negative');
+        newSalaryCents = Math.round(salary * 100);
+        data.salary = newSalaryCents;
+      }
     }
     if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null; // restore
     if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date(); // archive alias
@@ -884,15 +899,27 @@ export class EmployeeService {
 
       // A salary (or currency) edit must reach payroll, which reads
       // EmployeeCompensation and never Employee.salary.
-      if (newSalaryCents !== null || newCurrencyId !== undefined) {
+      if (clearSalary) {
+        // Close the open compensation row — payroll's generate() only picks up
+        // employees with an open (effectiveTo: null) row, so this employee is
+        // skipped by future runs.
+        await tx.employeeCompensation.updateMany({
+          where: { employeeId: id, workspaceId, effectiveTo: null },
+          data: { effectiveTo: new Date() },
+        });
+      } else if (newSalaryCents !== null || newCurrencyId !== undefined) {
         const salaryCents = newSalaryCents ?? updated.salary;
         const currencyId = newCurrencyId !== undefined ? newCurrencyId : updated.currencyId;
-        await this.syncOpenCompensation(
-          tx, id, workspaceId, salaryCents, currencyId, updated.startDate, 'Salary updated',
-        );
+        // A currency-only edit on an employee with no salary on file has no
+        // compensation row to keep in step — nothing to sync.
+        if (salaryCents !== null) {
+          await this.syncOpenCompensation(
+            tx, id, workspaceId, salaryCents, currencyId, updated.startDate, 'Salary updated',
+          );
+        }
       }
 
-      if (newSalaryCents !== null || newCurrencyId !== undefined) {
+      if (clearSalary || newSalaryCents !== null || newCurrencyId !== undefined) {
         // Re-read so the returned row reflects the compensation we just synced.
         return tx.employee.findUniqueOrThrow({ where: { id }, include: EMPLOYEE_INCLUDE });
       }
@@ -957,10 +984,13 @@ export class EmployeeService {
       });
 
       // Same contract as create(): payroll reads EmployeeCompensation, so a copy
-      // without one would be a salaried employee payroll cannot see.
-      await this.syncOpenCompensation(
-        tx, created.id, workspaceId, src.salary, src.currencyId, startDate, 'Duplicated from existing employee',
-      );
+      // without one would be a salaried employee payroll cannot see. A source
+      // with no salary on file stays out of payroll, like the original.
+      if (src.salary !== null) {
+        await this.syncOpenCompensation(
+          tx, created.id, workspaceId, src.salary, src.currencyId, startDate, 'Duplicated from existing employee',
+        );
+      }
 
       return tx.employee.findUniqueOrThrow({ where: { id: created.id }, include: EMPLOYEE_INCLUDE });
     });

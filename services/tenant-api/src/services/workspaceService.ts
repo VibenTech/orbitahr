@@ -449,12 +449,15 @@ export class WorkspaceService {
     await tx.payrollItem.deleteMany({
       where: { OR: [{ payrollRun: { workspaceId: id } }, viaEmployee] },
     });
-    // 4-8. Explicit Restrict FKs onto Employee.
+    // 4-9. Explicit Restrict FKs onto Employee.
     await tx.salaryRevision.deleteMany({ where: { OR: [{ workspaceId: id }, viaEmployee] } });
     await tx.leaveEncashment.deleteMany({ where: { OR: [{ workspaceId: id }, viaEmployee] } });
     await tx.disciplinaryCase.deleteMany({ where: { OR: [{ workspaceId: id }, viaEmployee] } });
     await tx.leaveLedgerEntry.deleteMany({ where: { OR: [{ workspaceId: id }, viaEmployee] } });
     await tx.employeeCompensation.deleteMany({ where: { OR: [{ workspaceId: id }, viaEmployee] } });
+    // Expense.employee is now Restrict (financial-record protection), so it must
+    // be cleared before employees rather than relying on the old employee cascade.
+    await tx.expense.deleteMany({ where: { OR: [{ workspaceId: id }, viaEmployee] } });
     // 9-10. The two Restrict FKs onto Workspace itself.
     await tx.employee.deleteMany({ where: { workspaceId: id } });
     await tx.department.deleteMany({ where: { workspaceId: id } });

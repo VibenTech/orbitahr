@@ -81,6 +81,7 @@ function makeDb(overrides: Record<string, any> = {}) {
       findFirst: mock(async () => null),
       create: mock(async ({ data }: any) => ({ id: 'comp-1', ...data })),
       update: mock(async ({ data }: any) => ({ id: 'comp-1', ...data })),
+      updateMany: mock(async () => ({ count: 1 })),
     },
     department: { findFirst: mock(async () => ({ id: 'dept-1' })) },
     position: { findFirst: mock(async () => null) },
@@ -198,6 +199,14 @@ describe('EmployeeService.create — persistence', () => {
     expect(data.payFrequency).toBe('MONTHLY');
     expect(data.employeeId).toBe('emp-1');
     expect(data.workspaceId).toBe(WORKSPACE);
+  });
+
+  it('creates an employee with no salary and no compensation row — payroll skips them', async () => {
+    const db = makeDb();
+    await service.create(validInput({ salary: undefined }), WORKSPACE, db);
+
+    expect(db.employee.create.mock.calls[0]![0].data.salary).toBeNull();
+    expect(db.employeeCompensation.create).not.toHaveBeenCalled();
   });
 
   it('writes the employee and its compensation in one transaction', async () => {
@@ -342,6 +351,37 @@ describe('EmployeeService.update', () => {
     await service.update('emp-1', { salary: 120_000 }, WORKSPACE, db);
 
     expect(db.employeeCompensation.create).toHaveBeenCalledTimes(1);
+    expect(db.employeeCompensation.update).not.toHaveBeenCalled();
+  });
+
+  it('clearing the salary closes the open compensation row so payroll skips the employee', async () => {
+    const db = makeDb();
+    db.employee.findFirst = mock(async () => ({
+      id: 'emp-1', deletedAt: null, email: 'a@acme.com', userId: null, updatedAt: new Date(),
+    }));
+    db.employee.update = mock(async () => employeeRecord({ salary: null }));
+
+    await service.update('emp-1', { salary: null }, WORKSPACE, db);
+
+    expect(db.employee.update.mock.calls[0]![0].data.salary).toBeNull();
+    expect(db.employeeCompensation.updateMany).toHaveBeenCalledTimes(1);
+    const call = db.employeeCompensation.updateMany.mock.calls[0]![0];
+    expect(call.where).toMatchObject({ employeeId: 'emp-1', workspaceId: WORKSPACE, effectiveTo: null });
+    expect(call.data.effectiveTo).toBeInstanceOf(Date);
+    expect(db.employeeCompensation.update).not.toHaveBeenCalled();
+    expect(db.employeeCompensation.create).not.toHaveBeenCalled();
+  });
+
+  it('a currency-only edit on an employee with no salary does not invent a compensation row', async () => {
+    const db = makeDb();
+    db.employee.findFirst = mock(async () => ({
+      id: 'emp-1', deletedAt: null, email: 'a@acme.com', userId: null, updatedAt: new Date(),
+    }));
+    db.employee.update = mock(async () => employeeRecord({ salary: null }));
+
+    await service.update('emp-1', { currencyId: 'cur-1' }, WORKSPACE, db);
+
+    expect(db.employeeCompensation.create).not.toHaveBeenCalled();
     expect(db.employeeCompensation.update).not.toHaveBeenCalled();
   });
 

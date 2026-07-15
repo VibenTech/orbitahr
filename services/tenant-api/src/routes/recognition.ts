@@ -5,7 +5,7 @@ import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import { hasPermission } from '../utils/hasPermission';
 import { getDb } from '../utils/getDb';
-import { logApiError } from '../lib/logger';
+import { logApiError, logWarn, serializeErrorForLog } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { NotificationService } from '../services/notificationService';
 import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
@@ -328,7 +328,7 @@ router.post(
           `${giverName} recognised you: "${message.trim().slice(0, 80)}${message.length > 80 ? '…' : ''}"`,
           db,
           { type: 'info', category: 'recognition', actionUrl: '/recognition' },
-        ).catch(() => {});
+        ).catch((err) => logWarn(req, 'notification.dispatch.failed', serializeErrorForLog(err)));
       }
 
       res.status(201).json(successResponse(transformRow(row), 'Kudos sent'));
@@ -338,6 +338,64 @@ router.post(
     }
   },
 );
+
+// PATCH|PUT /api/recognition/:id — edit a kudos (sender or recognition:edit holder)
+const updateRecognition = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const id = String(req.params['id']);
+    const existing = await (db as any).recognition.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, giverEmployeeId: true },
+    });
+    if (!existing) {
+      res.status(404).json(errorResponse('Recognition not found'));
+      return;
+    }
+    const canManage = req.user!.isSuperAdmin || hasPermission(req.user!, 'recognition:edit');
+    const isSender = existing.giverEmployeeId === req.user!.employeeId;
+    if (!canManage && !isSender) {
+      res.status(403).json(errorResponse('Access denied'));
+      return;
+    }
+
+    const { badge, message, isPublic, points } = req.body as Record<string, unknown>;
+    const data: Record<string, unknown> = {};
+    if (badge !== undefined) data.badge = badge;
+    if (typeof message === 'string') data.message = message.trim();
+    if (isPublic !== undefined) data.isPublic = Boolean(isPublic);
+    if (points !== undefined) data.points = Number(points) || 0;
+    if (Object.keys(data).length === 0) {
+      res.status(400).json(errorResponse('No editable fields provided'));
+      return;
+    }
+
+    const row = await (db as any).recognition.update({
+      where: { id: existing.id },
+      data,
+      include: {
+        giver: { select: employeeSelect },
+        recipient: { select: employeeSelect },
+      },
+    });
+    res.json(successResponse(transformRow(row), 'Recognition updated'));
+  } catch (err) {
+    logApiError(req, 'recognition.UPDATE', err);
+    res.status(500).json(errorResponse('Internal server error', undefined, req));
+  }
+};
+
+const recognitionUpdateValidators = [
+  requirePermission('recognition:edit'),
+  param('id').notEmpty(),
+  body('badge').optional().isIn(VALID_BADGES).withMessage(`badge must be one of: ${VALID_BADGES.join(', ')}`),
+  body('message').optional().trim().isLength({ min: 5, max: 500 }).withMessage('message must be 5–500 characters'),
+  body('isPublic').optional().isBoolean(),
+  body('points').optional().isInt({ min: 0, max: 5000 }),
+  validateRequest,
+];
+router.patch('/:id', ...recognitionUpdateValidators, updateRecognition);
+router.put('/:id', ...recognitionUpdateValidators, updateRecognition);
 
 // DELETE /api/recognition/:id — sender or HR/Admin
 router.delete(

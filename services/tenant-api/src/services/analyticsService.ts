@@ -61,7 +61,7 @@ interface EmpRow {
   employmentType: EmploymentType;
   startDate: Date;
   endDate: Date | null;
-  salary: number;
+  salary: number | null;
 }
 
 /** True if the employee's [startDate, endDate) window covers `at`. */
@@ -306,9 +306,12 @@ export class AnalyticsService {
         activeDeptEmployees.length > 0
           ? round2(activeDeptEmployees.reduce((s, e) => s + (now.getTime() - e.startDate.getTime()) / MS_PER_YEAR, 0) / activeDeptEmployees.length)
           : 0;
+      // Average over employees who actually have a salary on file — a null
+      // salary (paid outside the system) would otherwise drag the average down.
+      const salariedDeptEmployees = activeDeptEmployees.filter((e): e is EmpRow & { salary: number } => e.salary !== null);
       const avgCompensation =
-        activeDeptEmployees.length > 0
-          ? round2(activeDeptEmployees.reduce((s, e) => s + e.salary, 0) / activeDeptEmployees.length / 100)
+        salariedDeptEmployees.length > 0
+          ? round2(salariedDeptEmployees.reduce((s, e) => s + e.salary, 0) / salariedDeptEmployees.length / 100)
           : 0;
 
       return {

@@ -154,17 +154,17 @@ export const authApi = {
     return apiRequest("/api/auth/verify-token", { method: "POST" });
   },
 
-  forgotPassword(email: string): Promise<ApiResponse<unknown>> {
+  forgotPassword(email: string, slug?: string): Promise<ApiResponse<unknown>> {
     return apiRequest("/api/auth/forgot-password", {
       method: "POST",
-      body: JSON.stringify({ email }),
+      body: JSON.stringify({ email, slug }),
     });
   },
 
-  resetPassword(token: string, newPassword: string): Promise<ApiResponse<unknown>> {
+  resetPassword(token: string, newPassword: string, slug?: string): Promise<ApiResponse<unknown>> {
     return apiRequest("/api/auth/reset-password", {
       method: "POST",
-      body: JSON.stringify({ token, newPassword }),
+      body: JSON.stringify({ token, newPassword, slug }),
     });
   },
 };

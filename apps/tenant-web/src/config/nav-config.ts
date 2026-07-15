@@ -33,6 +33,7 @@ import {
   Bell,
   ScrollText,
   Settings,
+  Trash2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -131,6 +132,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "System",
     items: [
       { id: "settings", href: "/settings", label: "Settings", icon: Settings, group: "System", description: "Workspace & system settings" },
+      { id: "trash", href: "/trash", label: "Trash", icon: Trash2, group: "System", description: "Restore or permanently delete removed records", permission: "settings:view" },
     ],
   },
 ];

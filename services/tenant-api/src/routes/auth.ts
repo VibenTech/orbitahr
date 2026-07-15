@@ -1,8 +1,9 @@
 import { Router, type RequestHandler } from 'express';
+import { body } from 'express-validator';
 import { AuthController } from '../controllers/authController';
 import { authenticateToken } from '../middleware/auth';
 import { authLimiter } from '../middleware/rateLimiting';
-import { validateChangePassword, validateLogin } from '../middleware/validation';
+import { validateChangePassword, validateLogin, validateRequest } from '../middleware/validation';
 
 const router = Router();
 const authController = new AuthController();
@@ -19,6 +20,23 @@ router.post(
 );
 
 router.post('/verify-token', authenticateToken, authController.verifyToken);
+
+router.post(
+  '/forgot-password',
+  authLimiter as unknown as RequestHandler,
+  body('email').isEmail().withMessage('A valid email is required'),
+  validateRequest,
+  authController.forgotPassword,
+);
+
+router.post(
+  '/reset-password',
+  authLimiter as unknown as RequestHandler,
+  body('token').notEmpty().withMessage('Reset token is required'),
+  body('newPassword').isString().isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
+  validateRequest,
+  authController.resetPassword,
+);
 
 // ── Protected routes ──────────────────────────────────────────────────────────
 

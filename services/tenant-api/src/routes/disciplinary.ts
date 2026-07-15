@@ -398,6 +398,34 @@ router.put(
 );
 
 // DELETE /api/disciplinary/:id — soft delete
+// POST /api/disciplinary/bulk — workspace-scoped soft-delete of many cases.
+router.post(
+  '/bulk',
+  requirePermission('disciplinary:delete'),
+  body('ids').isArray({ min: 1 }).withMessage('ids must be a non-empty array'),
+  body('action').isString(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const workspaceId = req.user!.workspaceId!;
+      const { ids, action } = req.body as { ids: string[]; action: string };
+      if (!['delete', 'archive'].includes(action)) {
+        res.status(400).json(errorResponse('action must be delete or archive'));
+        return;
+      }
+      const result = await (db as any).disciplinaryCase.updateMany({
+        where: { id: { in: ids.filter((i) => typeof i === 'string') }, workspaceId, deletedAt: null },
+        data: { deletedAt: new Date() },
+      });
+      res.json(successResponse({ count: result.count }, `Bulk ${action} complete`));
+    } catch (err) {
+      logApiError(req, 'disciplinary.bulk', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
 router.delete(
   '/:id',
   requirePermission('disciplinary:delete'),

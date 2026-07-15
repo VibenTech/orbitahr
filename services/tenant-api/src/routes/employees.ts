@@ -29,8 +29,13 @@ const emailRule = () => body('email').isEmail().withMessage('A valid email addre
 const phoneRule = () =>
   body('phone').isString().bail().trim().matches(PHONE_RE)
     .withMessage('Phone must be 7–20 characters using digits, spaces, and + ( ) - .');
+// Salary is optional on both paths — an employee without one (e.g. an
+// owner/CEO paid outside the system) is simply skipped by payroll runs.
+// `values: 'falsy'` also lets an update send null/'' to clear an existing
+// salary (0 skips format validation here, but the service still accepts it).
 const salaryRule = () =>
-  body('salary').isFloat({ min: 0 }).withMessage('Salary must be a number and cannot be negative');
+  body('salary').optional({ values: 'falsy' })
+    .isFloat({ min: 0 }).withMessage('Salary must be a number and cannot be negative');
 
 const DATE_FIELDS: [string, string][] = [
   ['startDate', 'Start date'],
@@ -50,7 +55,7 @@ const validateCreateEmployee = [
   nameRule('lastName', 'Last name'),
   emailRule(),
   phoneRule(),
-  salaryRule(),
+  salaryRule(),          // already optional — see salaryRule()
   ...dateRules(),
   validateRequest,
 ];
@@ -60,7 +65,7 @@ const validateUpdateEmployee = [
   nameRule('lastName', 'Last name').optional(),
   emailRule().optional(),
   phoneRule().optional(),
-  salaryRule().optional(),
+  salaryRule(),          // already optional — see salaryRule()
   ...dateRules(),
   validateRequest,
 ];
