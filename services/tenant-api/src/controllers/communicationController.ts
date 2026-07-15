@@ -2,8 +2,34 @@ import type { Request, Response } from 'express';
 import { getDb } from '../utils/getDb';
 import { successResponse, errorResponse } from '../utils/response';
 import { CommunicationService } from '../services/communicationService';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
 
 const communicationService = new CommunicationService();
+
+/* Field-level read policy — the Communication catalog (rbac.ts) exposes only a
+   handful of fields (channel, members, messages, last_message) that map onto the
+   thread/group list shapes. The chat payload (sender/receiver/group ids, content,
+   timestamps) must never be stripped, so everything structural stays in
+   ALWAYS_KEEP; only `members` and `last_message` are field-restrictable. */
+const COMMUNICATION_READ_MAP: Record<string, readonly string[]> = {
+  members: ['members'],
+  last_message: ['lastMessage'],
+};
+const COMMUNICATION_READ_ALWAYS_KEEP = [
+  // message rows
+  'id', 'content', 'senderId', 'receiverId', 'groupId', 'sender', 'receiver',
+  'isRead', 'readReceipts', 'createdAt', 'updatedAt',
+  // direct-thread rows
+  'peerId', 'peer', 'unreadCount',
+  // group rows
+  'name', 'description', 'channelType', 'departmentId', 'projectId',
+  'onlyAdminsCanPost', 'createdById',
+] as const;
+
+/** Resolve the communication read rule for the current request. */
+function commRule(req: Request) {
+  return expandFieldRule(getFieldRule(req, 'communication', 'view'), COMMUNICATION_READ_MAP);
+}
 
 export class CommunicationController {
   async getTeammates(req: Request, res: Response) {
@@ -20,7 +46,7 @@ export class CommunicationController {
     try {
       const userId = req.user!.userId;
       const result = await communicationService.listDirectThreads(userId, req.user!.workspaceId!, getDb(req));
-      return res.status(200).json(successResponse(result.data, result.message));
+      return res.status(200).json(successResponse(filterFields(result.data as object[], commRule(req), COMMUNICATION_READ_ALWAYS_KEEP), result.message));
     } catch (error) {
       console.error('Error in listDirectThreads:', error);
       return res.status(500).json(errorResponse('Internal server error'));
@@ -46,7 +72,7 @@ export class CommunicationController {
       const groupId = req.params['groupId'] as string;
       const result = await communicationService.getGroupForUser(groupId, userId, getDb(req));
       if (!result.success) return res.status(404).json(errorResponse(result.message));
-      return res.status(200).json(successResponse(result.data, result.message));
+      return res.status(200).json(successResponse(filterFields(result.data as object, commRule(req), COMMUNICATION_READ_ALWAYS_KEEP), result.message));
     } catch (error) {
       console.error('Error in getGroup:', error);
       return res.status(500).json(errorResponse('Internal server error'));
@@ -65,7 +91,7 @@ export class CommunicationController {
         : 50;
 
       const result = await communicationService.getDirectMessages(userId, peerId, page, limit, req.user!.workspaceId!, getDb(req));
-      return res.status(200).json(successResponse(result.data, result.message, result.pagination));
+      return res.status(200).json(successResponse(filterFields(result.data as object[], commRule(req), COMMUNICATION_READ_ALWAYS_KEEP), result.message, result.pagination));
     } catch (error) {
       console.error('Error in getDirectMessages:', error);
       return res.status(500).json(errorResponse('Internal server error'));
@@ -108,7 +134,7 @@ export class CommunicationController {
     try {
       const userId = req.user!.userId;
       const result = await communicationService.getGroups(userId, getDb(req));
-      return res.status(200).json(successResponse(result.data, result.message));
+      return res.status(200).json(successResponse(filterFields(result.data as object[], commRule(req), COMMUNICATION_READ_ALWAYS_KEEP), result.message));
     } catch (error) {
       console.error('Error in getGroups:', error);
       return res.status(500).json(errorResponse('Internal server error'));
@@ -146,7 +172,7 @@ export class CommunicationController {
 
       const result = await communicationService.getGroupMessages(groupId, userId, page, limit, req.user!.workspaceId!, getDb(req));
       if (!result.success) return res.status(403).json(errorResponse(result.message));
-      return res.status(200).json(successResponse(result.data, result.message, result.pagination));
+      return res.status(200).json(successResponse(filterFields(result.data as object[], commRule(req), COMMUNICATION_READ_ALWAYS_KEEP), result.message, result.pagination));
     } catch (error) {
       console.error('Error in getGroupMessages:', error);
       return res.status(500).json(errorResponse('Internal server error'));

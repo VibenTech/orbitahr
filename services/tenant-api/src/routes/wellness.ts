@@ -6,9 +6,26 @@ import { validateRequest } from '../middleware/validation';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
 
 const router = Router();
 router.use(authenticateToken);
+
+/* Field-level read policy — maps the Role Builder's catalog field ids (rbac.ts)
+   to the wire keys transformProgram returns. No sensitive fields, but wiring
+   filtering lets an admin's field exclusions take effect. */
+const WELLNESS_READ_MAP: Record<string, readonly string[]> = {
+  program_name: ['name', 'title'],
+  type: ['type', 'category'],
+  participants: ['participants'],
+  score: ['score'],
+  status: ['status'],
+};
+// Structural keys the UI needs regardless of field restrictions.
+const WELLNESS_READ_ALWAYS_KEEP = [
+  'id', 'description', 'startDate', 'endDate', 'durationWeeks', 'isActive',
+  'createdAt', 'updatedAt', 'deletedAt',
+] as const;
 
 const VALID_TYPES = ['physical', 'mental', 'nutrition', 'sleep', 'fitness', 'social', 'financial'];
 const VALID_STATUSES = ['ACTIVE', 'PAUSED', 'ENDED'];
@@ -98,7 +115,8 @@ router.get(
         },
       });
 
-      res.json(successResponse(rows.map(transformProgram), 'Wellness programs'));
+      const rule = expandFieldRule(getFieldRule(req, 'wellness', 'view'), WELLNESS_READ_MAP);
+      res.json(successResponse(filterFields(rows.map(transformProgram), rule, WELLNESS_READ_ALWAYS_KEEP), 'Wellness programs'));
     } catch (err) {
       logApiError(req, 'wellness.GET_list', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
@@ -224,7 +242,8 @@ router.get(
         res.status(404).json(errorResponse('Program not found'));
         return;
       }
-      res.json(successResponse(transformProgram(row), 'Wellness program'));
+      const rule = expandFieldRule(getFieldRule(req, 'wellness', 'view'), WELLNESS_READ_MAP);
+      res.json(successResponse(filterFields(transformProgram(row), rule, WELLNESS_READ_ALWAYS_KEEP), 'Wellness program'));
     } catch (err) {
       logApiError(req, 'wellness.GET_one', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));

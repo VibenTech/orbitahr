@@ -1,9 +1,28 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { performanceReviewService } from '../services/performanceReviewService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+
+/* Read-side field-level policy for the performance module — maps the Role
+   Builder's catalog field ids (rbac.ts) to the wire keys
+   performanceReviewService returns. `score`, `feedback` and `rating` are
+   marked sensitive; excluding them in a role now strips them from the
+   response. (`okrs`/`rating` have no distinct wire key, so they're omitted.) */
+const PERFORMANCE_READ_MAP: Record<string, readonly string[]> = {
+  score: ['score'],
+  review_cycle: ['cycleName'],
+  feedback: ['comments'],
+  reviewer: ['reviewerId', 'reviewerName'],
+};
+// Structural / relational keys the UI needs regardless of field restrictions.
+const PERFORMANCE_READ_ALWAYS_KEEP = [
+  'id', 'employeeId', 'employeeName', 'cycleId', 'templateId', 'templateName',
+  'type', 'status', 'dueDate', 'submittedAt', 'createdAt', 'updatedAt', 'deletedAt',
+] as const;
 
 function firstString(v: unknown): string | undefined {
   if (typeof v === 'string' && v.trim()) return v;
@@ -26,7 +45,8 @@ export class PerformanceReviewController {
         req.user!.workspaceId!,
         getDb(req),
       );
-      res.json({ success: true, data: rows });
+      const rule = expandFieldRule(getFieldRule(req, 'performance', 'view'), PERFORMANCE_READ_MAP);
+      res.json({ success: true, data: filterFields(rows, rule, PERFORMANCE_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'performanceReviews.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load reviews')));
@@ -76,7 +96,8 @@ export class PerformanceReviewController {
         res.status(404).json(errorResponse('Review not found'));
         return;
       }
-      res.json({ success: true, data: row });
+      const rule = expandFieldRule(getFieldRule(req, 'performance', 'view'), PERFORMANCE_READ_MAP);
+      res.json({ success: true, data: filterFields(row, rule, PERFORMANCE_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'performanceReviews.get', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load review')));
@@ -104,7 +125,7 @@ export class PerformanceReviewController {
       );
       res.status(201).json({ success: true, message: 'Review created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create review'));
+      sendCrudError(req, res, error, 'Failed to create review');
     }
   }
 
@@ -137,7 +158,7 @@ export class PerformanceReviewController {
       const row = await performanceReviewService.duplicate(req.params.id as string, req.user!.workspaceId!, getDb(req));
       res.status(201).json({ success: true, message: 'Review duplicated', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to duplicate review'));
+      sendCrudError(req, res, error, 'Failed to duplicate review');
     }
   }
 

@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { roleService, type RoleActor } from '../services/roleService';
 import { validatePermissionInput, type PermissionInput } from '../services/rbacShared';
 import { getDb } from '../utils/getDb';
@@ -162,7 +163,7 @@ export class RoleController {
       );
       res.json({ success: true, message: 'Role assigned' });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to assign role'));
+      sendCrudError(req, res, error, 'Failed to assign role');
     }
   }
 
@@ -177,7 +178,7 @@ export class RoleController {
       await roleService.unassign({ userId, roleId }, req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Role unassigned' });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to unassign role'));
+      sendCrudError(req, res, error, 'Failed to unassign role');
     }
   }
 }

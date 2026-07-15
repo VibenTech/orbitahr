@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { scheduleAssignmentService } from '../services/scheduleAssignmentService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
@@ -53,7 +54,7 @@ export class ScheduleAssignmentController {
       );
       res.status(201).json({ success: true, message: 'Shift assigned', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to assign shift'));
+      sendCrudError(req, res, error, 'Failed to assign shift');
     }
   }
 

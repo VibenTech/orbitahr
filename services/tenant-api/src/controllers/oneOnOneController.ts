@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { oneOnOneService } from '../services/oneOnOneService';
 import { resolveWidestScope } from '../utils/permissionScope';
 import { getDb } from '../utils/getDb';
@@ -83,7 +84,7 @@ export class OneOnOneController {
       );
       res.status(201).json({ success: true, message: '1:1 scheduled', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to schedule 1:1'));
+      sendCrudError(req, res, error, 'Failed to schedule 1:1');
     }
   }
 

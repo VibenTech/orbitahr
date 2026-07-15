@@ -1,9 +1,27 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { biometricDeviceService } from '../services/biometricDeviceService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+
+/* Field-level read policy for the biometric module — maps the Role Builder's
+   catalog field ids (rbac.ts) to the wire keys biometricDeviceService returns. */
+const BIOMETRIC_READ_MAP: Record<string, readonly string[]> = {
+  device_name: ['name'],
+  location: ['officeName', 'officeId'],
+  model: ['model'],
+  status: ['status'],
+  last_sync: ['lastSyncAt', 'lastSeen'],
+  enrolled_count: ['enrolledCount'],
+};
+// Structural keys the UI needs regardless of field restrictions.
+const BIOMETRIC_READ_ALWAYS_KEEP = [
+  'id', 'serialNumber', 'type', 'ipAddress', 'isActive', 'hasCommKey',
+  'createdAt', 'updatedAt', 'deletedAt',
+] as const;
 
 function firstString(v: unknown): string | undefined {
   if (typeof v === 'string' && v.trim()) return v;
@@ -16,7 +34,8 @@ export class BiometricController {
   async list(req: Request, res: Response): Promise<void> {
     try {
       const rows = await biometricDeviceService.list(req.user!.workspaceId!, getDb(req));
-      res.json({ success: true, data: rows });
+      const rule = expandFieldRule(getFieldRule(req, 'biometric', 'view'), BIOMETRIC_READ_MAP);
+      res.json({ success: true, data: filterFields(rows, rule, BIOMETRIC_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'biometric.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load devices')));
@@ -43,7 +62,8 @@ export class BiometricController {
         res.status(404).json(errorResponse('Device not found'));
         return;
       }
-      res.json({ success: true, data: row });
+      const rule = expandFieldRule(getFieldRule(req, 'biometric', 'view'), BIOMETRIC_READ_MAP);
+      res.json({ success: true, data: filterFields(row, rule, BIOMETRIC_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'biometric.get', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load device')));
@@ -72,7 +92,7 @@ export class BiometricController {
       );
       res.status(201).json({ success: true, message: 'Device registered', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to register device'));
+      sendCrudError(req, res, error, 'Failed to register device');
     }
   }
 

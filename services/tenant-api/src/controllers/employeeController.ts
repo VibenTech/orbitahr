@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import type { PrismaClient } from '@prisma/tenant-client';
 import { employeeService, type EmployeeViewer, type CreateEmployeeInput } from '../services/employeeService';
 import { AuthService } from '../services/authService';
@@ -294,7 +295,7 @@ export class EmployeeController {
         data: row,
       });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create employee'));
+      sendCrudError(req, res, error, 'Failed to create employee');
     }
   }
 

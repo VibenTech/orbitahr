@@ -6,9 +6,29 @@ import { validateRequest } from '../middleware/validation';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
 
 const router = Router();
 router.use(authenticateToken);
+
+/* Field-level read policy — maps the Role Builder's catalog field ids (rbac.ts)
+   to the wire keys transformProject returns. `budget` is the sensitive one. */
+const PROJECTS_READ_MAP: Record<string, readonly string[]> = {
+  name: ['name'],
+  client: ['client'],
+  owner: ['owner'],
+  status: ['status'],
+  progress: ['progress'],
+  start_date: ['startDate'],
+  due_date: ['dueDate', 'endDate'],
+  budget: ['budget'],
+};
+// Structural / relational keys the UI needs regardless of field restrictions.
+const PROJECTS_READ_ALWAYS_KEEP = [
+  'id', 'description', 'spaceId', 'priority', 'kanbanColumns', 'taskPriorities',
+  'ownerEmployeeId', 'createdById', 'createdByEmployeeId', 'members', 'memberIds',
+  'taskCount', 'createdAt', 'updatedAt', 'deletedAt',
+] as const;
 
 const DEFAULT_KANBAN_COLUMNS = [
   { id: 'col-todo', label: 'To Do', color: 'secondary' },
@@ -89,7 +109,8 @@ router.get(
         orderBy: { createdAt: 'desc' },
         include: projectInclude,
       });
-      res.json(successResponse(rows.map(transformProject), 'Projects'));
+      const rule = expandFieldRule(getFieldRule(req, 'projects', 'view'), PROJECTS_READ_MAP);
+      res.json(successResponse(filterFields(rows.map(transformProject), rule, PROJECTS_READ_ALWAYS_KEEP), 'Projects'));
     } catch (err) {
       logApiError(req, 'projects.GET_list', err);
       res.status(500).json(errorResponse('Internal server error'));
@@ -111,7 +132,8 @@ router.get(
         include: projectInclude,
       });
       if (!row) { res.status(404).json(errorResponse('Project not found')); return; }
-      res.json(successResponse(transformProject(row), 'Project'));
+      const rule = expandFieldRule(getFieldRule(req, 'projects', 'view'), PROJECTS_READ_MAP);
+      res.json(successResponse(filterFields(transformProject(row), rule, PROJECTS_READ_ALWAYS_KEEP), 'Project'));
     } catch (err) {
       logApiError(req, 'projects.GET_one', err);
       res.status(500).json(errorResponse('Internal server error'));

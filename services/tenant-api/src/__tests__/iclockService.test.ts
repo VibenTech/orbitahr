@@ -16,11 +16,15 @@ const DEVICE: any = {
 function makeDb(overrides: Record<string, any> = {}) {
   const db: any = {
     punchEvent: {
-      findFirst: mock(async () => null),
+      // Batched dedup: no previously-seen rawLogIds by default.
+      findMany: mock(async () => []),
       create: mock(async ({ data }: any) => ({ id: 'pe-1', ...data })),
     },
     employee: {
-      findFirst: mock(async () => ({ id: 'emp-1' })),
+      // Batched PIN→employee lookup: echo each queried biometricId back to emp-1.
+      findMany: mock(async ({ where }: any) =>
+        (where?.biometricId?.in ?? []).map((bid: string) => ({ id: 'emp-1', biometricId: bid })),
+      ),
     },
     attendance: {
       findFirst: mock(async () => null),
@@ -113,9 +117,9 @@ describe('IclockService.ingestPunches', () => {
     const report = await service.ingestPunches(DEVICE, [punch('1001', '2026-07-14T09:00:00.000Z')], 0, db);
 
     expect(report.created).toBe(1);
-    expect(db.employee.findFirst.mock.calls[0]![0].where).toMatchObject({
+    expect(db.employee.findMany.mock.calls[0]![0].where).toMatchObject({
       workspaceId: 'ws-1',
-      biometricId: '1001',
+      biometricId: { in: ['1001'] },
     });
     expect(db.attendance.upsert).toHaveBeenCalledTimes(1);
     expect(db.punchEvent.create.mock.calls[0]![0].data).toMatchObject({
@@ -127,7 +131,10 @@ describe('IclockService.ingestPunches', () => {
 
   it('skips a punch it has already ingested — devices resend their buffer', async () => {
     const db = makeDb();
-    db.punchEvent.findFirst = mock(async () => ({ id: 'already-here' }));
+    // The rawLogId this punch will carry is already present in the store.
+    db.punchEvent.findMany = mock(async ({ where }: any) =>
+      (where?.rawLogId?.in ?? []).map((rawLogId: string) => ({ rawLogId })),
+    );
 
     const report = await service.ingestPunches(DEVICE, [punch('1001', '2026-07-14T09:00:00.000Z')], 0, db);
 
@@ -137,7 +144,7 @@ describe('IclockService.ingestPunches', () => {
 
   it('keeps an unmatched punch rather than dropping someone\'s working day', async () => {
     const db = makeDb();
-    db.employee.findFirst = mock(async () => null);
+    db.employee.findMany = mock(async () => []); // no employee matches the PIN
 
     const report = await service.ingestPunches(DEVICE, [punch('9999', '2026-07-14T09:00:00.000Z')], 0, db);
 
@@ -150,11 +157,13 @@ describe('IclockService.ingestPunches', () => {
 
   it('does not let one failing row abort the batch', async () => {
     const db = makeDb();
+    // Per-row failure now surfaces on the write path (applyPunch → punchEvent.create),
+    // which is inside the loop's try/catch — the batched lookups are bulk reads.
     let call = 0;
-    db.employee.findFirst = mock(async () => {
+    db.punchEvent.create = mock(async ({ data }: any) => {
       call += 1;
       if (call === 1) throw new Error('transient DB blip');
-      return { id: 'emp-1' };
+      return { id: 'pe-1', ...data };
     });
 
     const report = await service.ingestPunches(

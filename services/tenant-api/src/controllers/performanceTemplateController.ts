@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { performanceTemplateService } from '../services/performanceTemplateService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
@@ -40,7 +41,7 @@ export class PerformanceTemplateController {
       );
       res.status(201).json({ success: true, message: 'Template created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create template'));
+      sendCrudError(req, res, error, 'Failed to create template');
     }
   }
 
@@ -70,7 +71,7 @@ export class PerformanceTemplateController {
       const row = await performanceTemplateService.duplicate(req.params.id as string, req.user!.workspaceId!, getDb(req));
       res.status(201).json({ success: true, message: 'Template duplicated', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to duplicate template'));
+      sendCrudError(req, res, error, 'Failed to duplicate template');
     }
   }
 

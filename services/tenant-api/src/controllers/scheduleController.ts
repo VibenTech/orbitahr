@@ -1,9 +1,24 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { scheduleService } from '../services/scheduleService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+
+/* Field-level read policy for the schedules module — maps the Role Builder's
+   catalog field ids (rbac.ts) to the wire keys scheduleService returns. */
+const SCHEDULES_READ_MAP: Record<string, readonly string[]> = {
+  shift_name: ['name'],
+  start_time: ['startTime'],
+  end_time: ['endTime'],
+  employee: ['assignedCount'],
+  recurrence: ['recurrence'],
+  status: ['publishedAt'],
+};
+// Structural keys the UI needs regardless of field restrictions.
+const SCHEDULES_READ_ALWAYS_KEEP = ['id', 'color', 'createdAt', 'updatedAt', 'deletedAt'] as const;
 
 function firstString(v: unknown): string | undefined {
   if (typeof v === 'string' && v.trim()) return v;
@@ -16,7 +31,8 @@ export class ScheduleController {
   async list(req: Request, res: Response): Promise<void> {
     try {
       const rows = await scheduleService.list({ search: firstString(req.query.search) }, req.user!.workspaceId!, getDb(req));
-      res.json({ success: true, data: rows });
+      const rule = expandFieldRule(getFieldRule(req, 'schedules', 'view'), SCHEDULES_READ_MAP);
+      res.json({ success: true, data: filterFields(rows, rule, SCHEDULES_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'schedules.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load shifts')));
@@ -31,7 +47,8 @@ export class ScheduleController {
         res.status(404).json(errorResponse('Shift not found'));
         return;
       }
-      res.json({ success: true, data: row });
+      const rule = expandFieldRule(getFieldRule(req, 'schedules', 'view'), SCHEDULES_READ_MAP);
+      res.json({ success: true, data: filterFields(row, rule, SCHEDULES_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'schedules.get', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load shift')));
@@ -55,7 +72,7 @@ export class ScheduleController {
       );
       res.status(201).json({ success: true, message: 'Shift created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create shift'));
+      sendCrudError(req, res, error, 'Failed to create shift');
     }
   }
 

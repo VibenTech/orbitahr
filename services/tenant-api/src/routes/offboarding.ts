@@ -8,9 +8,29 @@ import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { OffboardingService } from '../services/offboardingService';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
 
 const router = Router();
 const svc = new OffboardingService();
+
+/* Field-level read policy for the offboarding module — maps the Role Builder's
+   catalog field ids (rbac.ts) to the wire keys the offboarding process rows
+   carry. `reason` is the sensitive field and is left out of the always-keep
+   list so a role can exclude it. (The existing non-HR exit-interview response
+   stripping is separate business logic and is applied before this filter.) */
+const OFFBOARDING_READ_MAP: Record<string, readonly string[]> = {
+  employee: ['employee'],
+  exit_date: ['lastWorkingDate'],
+  reason: ['reason'],
+  checklist: ['tasks'],
+  status: ['status'],
+};
+const OFFBOARDING_READ_ALWAYS_KEEP = [
+  'id', 'userId', 'initiatedById', 'initiatedBy', 'employee', 'notes',
+  'exitInterview', 'createdAt', 'updatedAt', 'deletedAt',
+] as const;
+const offboardingReadRule = (req: Request) =>
+  expandFieldRule(getFieldRule(req, 'offboarding', 'view'), OFFBOARDING_READ_MAP);
 
 router.use(authenticateToken);
 
@@ -46,7 +66,7 @@ router.get(
         });
       }
 
-      res.json(successResponse(r.data, r.message));
+      res.json(successResponse(filterFields(r.data, offboardingReadRule(req), OFFBOARDING_READ_ALWAYS_KEEP), r.message));
     } catch (err) {
       logApiError(req, 'offboarding.GET_list', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
@@ -125,7 +145,7 @@ router.get(
       if (!isHr && row.exitInterview) {
         row.exitInterview.responses = undefined;
       }
-      res.json(successResponse(r.data, r.message));
+      res.json(successResponse(filterFields(r.data, offboardingReadRule(req), OFFBOARDING_READ_ALWAYS_KEEP), r.message));
     } catch (err) {
       logApiError(req, 'offboarding.GET_by_id', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));

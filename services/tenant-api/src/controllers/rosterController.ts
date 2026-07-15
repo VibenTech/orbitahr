@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { rosterService } from '../services/rosterService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
@@ -55,7 +56,7 @@ export class RosterController {
       );
       res.status(201).json({ success: true, message: 'Roster created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create roster'));
+      sendCrudError(req, res, error, 'Failed to create roster');
     }
   }
 

@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { employeeCompensationService, type EmployeeCompensationRow } from '../services/employeeCompensationService';
 import { auditService } from '../services/auditService';
 import { getDb } from '../utils/getDb';
@@ -113,7 +114,7 @@ export class EmployeeCompensationController {
         .catch(() => null);
       res.status(201).json({ success: true, message: 'Compensation record created', data: applyCompensationFieldRule(req, row) });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create compensation record'));
+      sendCrudError(req, res, error, 'Failed to create compensation record');
     }
   }
 

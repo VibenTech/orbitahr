@@ -128,27 +128,51 @@ export class IclockService {
       invalid,
     };
 
+    // Batch the two per-punch lookups the loop used to do (dedup + PIN→employee)
+    // into one query each. A device resends its whole buffer every heartbeat, so
+    // this is the hot path — the old loop issued ~2 queries per punch (1000+ for
+    // a 500-row buffer). The device's resend behaviour is also why dedup matters.
+    const rawLogIds = punches.map((p) => p.rawLogId).filter(Boolean);
+    const seenRows = rawLogIds.length
+      ? await db.punchEvent.findMany({
+          where: { deviceId: device.id, rawLogId: { in: rawLogIds } },
+          select: { rawLogId: true },
+        })
+      : [];
+    // Tracks both already-persisted rawLogIds AND ones seen earlier in THIS
+    // buffer, so an in-batch duplicate is caught too.
+    const processedRawIds = new Set(seenRows.map((r) => r.rawLogId));
+
+    const pins = [...new Set(punches.map((p) => p.pin).filter(Boolean))];
+    const employeeRows = pins.length
+      ? await db.employee.findMany({
+          where: { workspaceId: device.workspaceId, biometricId: { in: pins }, deletedAt: null },
+          select: { id: true, biometricId: true },
+        })
+      : [];
+    const employeeByPin = new Map(employeeRows.map((e) => [e.biometricId, e.id]));
+
+    // The attendance policy is the same for every punch in this workspace batch —
+    // resolve it once instead of per matched punch.
+    const policy =
+      (await db.attendancePolicy.findFirst({ where: { workspaceId: device.workspaceId, isActive: true, deletedAt: null } })) ??
+      (await db.attendancePolicy.findFirst({ where: { workspaceId: null, isActive: true, deletedAt: null } }));
+
     for (const punch of punches) {
       try {
-        // Already ingested? The device resends its buffer until it gets an ACK,
-        // so duplicates are the normal case, not an error.
-        const seen = await db.punchEvent.findFirst({
-          where: { deviceId: device.id, rawLogId: punch.rawLogId },
-          select: { id: true },
-        });
-        if (seen) {
+        // Already ingested (persisted or earlier in this buffer)? Duplicates are
+        // the normal case, not an error.
+        if (processedRawIds.has(punch.rawLogId)) {
           report.duplicates += 1;
           continue;
         }
+        processedRawIds.add(punch.rawLogId);
 
         // The device knows a PIN, not an employee. Employee.biometricId is the
         // enrollment id captured in the Add Employee wizard.
-        const employee = await db.employee.findFirst({
-          where: { workspaceId: device.workspaceId, biometricId: punch.pin, deletedAt: null },
-          select: { id: true },
-        });
+        const employeeId = employeeByPin.get(punch.pin);
 
-        if (!employee) {
+        if (!employeeId) {
           // Keep the punch. An unmatched record is a real event that HR needs to
           // see and reconcile (usually a missing biometricId on the employee) —
           // dropping it would lose someone's working day.
@@ -169,7 +193,7 @@ export class IclockService {
           continue;
         }
 
-        await this.applyPunch(device, employee.id, punch, db);
+        await this.applyPunch(device, employeeId, punch, policy, db);
         report.created += 1;
       } catch {
         // A single bad row must not abort the batch, or the device retries the
@@ -195,14 +219,11 @@ export class IclockService {
     device: BiometricDevice,
     employeeId: string,
     punch: ParsedPunch,
+    policy: Awaited<ReturnType<PrismaClient['attendancePolicy']['findFirst']>>,
     db: PrismaClient,
   ): Promise<void> {
     const workspaceId = device.workspaceId;
     const date = startOfUtcDay(punch.punchTime);
-
-    const policy =
-      (await db.attendancePolicy.findFirst({ where: { workspaceId, isActive: true, deletedAt: null } })) ??
-      (await db.attendancePolicy.findFirst({ where: { workspaceId: null, isActive: true, deletedAt: null } }));
 
     await db.$transaction(async (tx) => {
       // Soft-deleted rows still occupy the [employeeId, date] slot, so revive

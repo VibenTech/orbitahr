@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { AuthService } from '../services/authService';
 import { auditService } from '../services/auditService';
 import { config } from '../config/server';
@@ -126,7 +127,7 @@ export class AuthController {
       const profile = await authService.updateUserProfile(req.user!.userId, req.user!.workspaceId!, req.body, getDb(req));
       res.json({ success: true, message: 'Profile updated successfully', data: profile });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update profile'));
+      sendCrudError(req, res, error, 'Failed to update profile');
     }
   }
 
@@ -139,7 +140,7 @@ export class AuthController {
       res.clearCookie(REFRESH_COOKIE, { path: '/api/auth' });
       res.json({ success: true, message: 'Password changed successfully' });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to change password'));
+      sendCrudError(req, res, error, 'Failed to change password');
     }
   }
 

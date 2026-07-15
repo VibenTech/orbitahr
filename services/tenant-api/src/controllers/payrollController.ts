@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { payrollService, type PayrollRunRow, type PayrollItemRow, type PayrollItemComponentRow, type PayslipData } from '../services/payrollService';
 import { streamPayslipPdf } from '../services/payslipPdfService';
 import { auditService } from '../services/auditService';
@@ -186,7 +187,7 @@ export class PayrollController {
       const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
       res.status(201).json({ success: true, message: 'Payroll run created', data: filterPayroll(row, rule) });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create payroll run'));
+      sendCrudError(req, res, error, 'Failed to create payroll run');
     }
   }
 
@@ -219,7 +220,7 @@ export class PayrollController {
       const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
       res.json({ success: true, message: 'Payroll run updated', data: filterPayroll(row, rule) });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update payroll run'));
+      sendCrudError(req, res, error, 'Failed to update payroll run');
     }
   }
 
@@ -234,7 +235,7 @@ export class PayrollController {
       const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
       res.json({ success: true, message: 'Payroll run generated', data: filterPayroll(row, rule) });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to generate payroll run'));
+      sendCrudError(req, res, error, 'Failed to generate payroll run');
     }
   }
 
@@ -356,7 +357,7 @@ export class PayrollController {
       const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
       res.json({ success: true, message: `Payroll run set to ${next.toLowerCase()}`, data: filterPayroll(row, rule) });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update payroll run status'));
+      sendCrudError(req, res, error, 'Failed to update payroll run status');
     }
   }
 }

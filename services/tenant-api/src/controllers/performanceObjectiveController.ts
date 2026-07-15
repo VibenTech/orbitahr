@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { performanceObjectiveService } from '../services/performanceObjectiveService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
@@ -57,7 +58,7 @@ export class PerformanceObjectiveController {
       );
       res.status(201).json({ success: true, message: 'Objective created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create objective'));
+      sendCrudError(req, res, error, 'Failed to create objective');
     }
   }
 
@@ -87,7 +88,7 @@ export class PerformanceObjectiveController {
       const row = await performanceObjectiveService.duplicate(req.params.id as string, req.user!.workspaceId!, getDb(req));
       res.status(201).json({ success: true, message: 'Objective duplicated', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to duplicate objective'));
+      sendCrudError(req, res, error, 'Failed to duplicate objective');
     }
   }
 

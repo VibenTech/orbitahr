@@ -10,9 +10,34 @@ import { successResponse, errorResponse } from '../utils/response';
 import { storageService } from '../services/storageService';
 import { NotificationService } from '../services/notificationService';
 import { resolveWidestScope, type PermissionScope } from '../utils/permissionScope';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
 
 const router = Router();
 router.use(authenticateToken);
+
+/* Field-level read policy for the document module — maps the Role Builder's
+   catalog field ids (rbac.ts) to the wire keys transformDocument returns. The
+   sensitive fields (content → file access, expiry_date, category, is_verified)
+   are kept out of the always-keep list so a role can exclude them. */
+const DOCUMENT_READ_MAP: Record<string, readonly string[]> = {
+  name: ['name'],
+  folder: ['folder'],
+  owner: ['owner', 'ownerEmployeeId'],
+  visibility: ['visibility'],
+  tags: ['tags'],
+  uploaded_date: ['uploadedDate'],
+  content: ['fileUrl', 'objectKey', 'mimeType'],
+  signature_status: ['signatureStatus'],
+  category: ['category'],
+  expiry_date: ['expiresAt'],
+  is_verified: ['isVerified'],
+};
+// Structural keys the UI needs regardless of field restrictions.
+const DOCUMENT_READ_ALWAYS_KEEP = [
+  'id', 'ownerEmployeeId', 'uploadedByEmployeeId', 'uploadedBy', 'fileType',
+  'fileSize', 'size', 'requireSignature', 'signerEmployeeId', 'signerName',
+  'sentAt', 'signedAt', 'createdAt', 'updatedAt',
+] as const;
 
 const notificationService = new NotificationService();
 
@@ -157,7 +182,8 @@ router.get('/', requirePermission('document:view'), async (req: Request, res: Re
     if (requireSignature !== undefined) where.requireSignature = requireSignature === 'true';
 
     const rows = await (db as any).document.findMany({ where, orderBy: { uploadedDate: 'desc' }, include: docInclude });
-    res.json(successResponse(rows.map(transformDocument), 'Documents'));
+    const rule = expandFieldRule(getFieldRule(req, 'document', 'view'), DOCUMENT_READ_MAP);
+    res.json(successResponse(filterFields(rows.map(transformDocument), rule, DOCUMENT_READ_ALWAYS_KEEP), 'Documents'));
   } catch (err) {
     logApiError(req, 'documents.GET_list', err);
     res.status(500).json(errorResponse('Internal server error'));
@@ -198,7 +224,8 @@ router.get('/:id', requirePermission('document:view'), param('id').notEmpty(), v
     const viewer = await viewerFor(req, 'view');
     const row = await (db as any).document.findFirst({ where: { id: String(req.params['id']), workspaceId, deletedAt: null, ...scopeWhere(viewer) }, include: docInclude });
     if (!row) { res.status(404).json(errorResponse('Document not found')); return; }
-    res.json(successResponse(transformDocument(row), 'Document'));
+    const rule = expandFieldRule(getFieldRule(req, 'document', 'view'), DOCUMENT_READ_MAP);
+    res.json(successResponse(filterFields(transformDocument(row), rule, DOCUMENT_READ_ALWAYS_KEEP), 'Document'));
   } catch (err) {
     logApiError(req, 'documents.GET_one', err);
     res.status(500).json(errorResponse('Internal server error'));

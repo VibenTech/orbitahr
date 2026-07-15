@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { leaveBalanceService, type LeaveBalanceViewer } from '../services/leaveBalanceService';
 import { resolveWidestScope } from '../utils/permissionScope';
 import { getDb } from '../utils/getDb';
@@ -106,7 +107,7 @@ export class LeaveBalanceController {
       );
       res.status(201).json({ success: true, message: 'Leave balance saved', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to save leave balance'));
+      sendCrudError(req, res, error, 'Failed to save leave balance');
     }
   }
 

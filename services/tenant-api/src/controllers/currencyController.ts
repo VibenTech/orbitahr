@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { currencyService } from '../services/currencyService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
@@ -48,7 +49,7 @@ export class CurrencyController {
       );
       res.status(201).json({ success: true, message: 'Currency created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create currency'));
+      sendCrudError(req, res, error, 'Failed to create currency');
     }
   }
 

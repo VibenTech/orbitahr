@@ -3,6 +3,7 @@ import { authenticateToken, requirePermission } from '../middleware/auth';
 import type { Request, Response } from 'express';
 import { masterPrisma } from '../app';
 import { invalidateTenantCache } from '@orbitahr/shared-middleware';
+import { logApiError } from '../lib/logger';
 
 const router = Router();
 
@@ -65,10 +66,10 @@ router.put('/settings', authenticateToken, requirePermission('settings:edit'), a
       },
     });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error instanceof Error ? error.message : 'Failed to update company settings',
-    });
+    // Don't leak the raw error text to the client (the global handler scrubs
+    // 5xx detail; this route hand-rolls its response so it must too).
+    logApiError(req, 'tenant-context.PUT_settings', error);
+    res.status(500).json({ success: false, message: 'Failed to update company settings' });
   }
 });
 

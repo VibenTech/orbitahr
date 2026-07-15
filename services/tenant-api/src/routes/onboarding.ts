@@ -8,9 +8,28 @@ import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { OnboardingService } from '../services/onboardingService';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
 
 const router = Router();
 const svc = new OnboardingService();
+
+/* Field-level read policy for the onboarding module — maps the Role Builder's
+   catalog field ids (rbac.ts) to the wire keys the onboarding process rows
+   carry. No sensitive fields here; the employee subject is always kept. */
+const ONBOARDING_READ_MAP: Record<string, readonly string[]> = {
+  employee: ['employee'],
+  role: ['role'],
+  start_date: ['startDate'],
+  progress: ['progress'],
+  tasks: ['tasks'],
+  stage: ['stage'],
+};
+const ONBOARDING_READ_ALWAYS_KEEP = [
+  'id', 'userId', 'initiatedById', 'initiatedBy', 'employee', 'targetDate',
+  'notes', 'status', 'createdAt', 'updatedAt', 'deletedAt',
+] as const;
+const onboardingReadRule = (req: Request) =>
+  expandFieldRule(getFieldRule(req, 'onboarding', 'view'), ONBOARDING_READ_MAP);
 
 router.use(authenticateToken);
 
@@ -27,7 +46,7 @@ router.get(
         : isManager
           ? await svc.listForManager(req.user!.userId, getDb(req), req.user!.workspaceId!)
           : await svc.listForEmployee(req.user!.userId, getDb(req), req.user!.workspaceId!);
-      res.json(successResponse(r.data, r.message));
+      res.json(successResponse(filterFields(r.data, onboardingReadRule(req), ONBOARDING_READ_ALWAYS_KEEP), r.message));
     } catch (err) {
       logApiError(req, 'onboarding.GET_list', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
@@ -85,7 +104,7 @@ router.get(
         res.status(403).json(errorResponse('Access denied'));
         return;
       }
-      res.json(successResponse(r.data, r.message));
+      res.json(successResponse(filterFields(r.data, onboardingReadRule(req), ONBOARDING_READ_ALWAYS_KEEP), r.message));
     } catch (err) {
       logApiError(req, 'onboarding.GET_by_id', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
@@ -113,7 +132,7 @@ router.get(
         res.status(403).json(errorResponse('Access denied'));
         return;
       }
-      res.json(successResponse(r.data, r.message));
+      res.json(successResponse(filterFields(r.data, onboardingReadRule(req), ONBOARDING_READ_ALWAYS_KEEP), r.message));
     } catch (err) {
       logApiError(req, 'onboarding.GET_by_user_id', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));

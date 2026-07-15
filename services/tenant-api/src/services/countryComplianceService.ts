@@ -225,9 +225,9 @@ export const countryComplianceService = {
         (p) => !countryCode || p.countryCode === countryCode.toUpperCase(),
       );
 
-      for (const preset of presetsToInsert) {
-        await db.documentRequirement.create({
-          data: {
+      if (presetsToInsert.length > 0) {
+        await db.documentRequirement.createMany({
+          data: presetsToInsert.map((preset) => ({
             workspaceId,
             countryCode: preset.countryCode,
             name: preset.name,
@@ -238,7 +238,7 @@ export const countryComplianceService = {
             requiresExpiry: preset.requiresExpiry,
             expiryNoticeDays: preset.expiryNoticeDays,
             isCustomByAdmin: false,
-          },
+          })),
         });
       }
     }
@@ -390,17 +390,17 @@ export const countryComplianceService = {
 
     const newDocsToCreate = applicableReqs.filter((req: { id: string }) => !existingReqIds.has(req.id));
 
-    for (const req of newDocsToCreate) {
-      await db.employeeComplianceDoc.create({
-        data: {
+    if (newDocsToCreate.length > 0) {
+      await db.employeeComplianceDoc.createMany({
+        data: newDocsToCreate.map((req: { id: string; name: string; category: string; description?: string | null }) => ({
           workspaceId,
           employeeId,
           requirementId: req.id,
           name: req.name,
           category: req.category,
-          verificationStatus: 'PENDING',
+          verificationStatus: 'PENDING' as const,
           notes: req.description,
-        },
+        })),
       });
     }
 

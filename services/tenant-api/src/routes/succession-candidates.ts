@@ -12,6 +12,6 @@ router.get('/:id', requirePermission('succession:view'), controller.getById.bind
 router.post('/', requirePermission('succession:edit'), controller.create.bind(controller));
 router.patch('/:id', requirePermission('succession:edit'), controller.update.bind(controller));
 router.put('/:id', requirePermission('succession:edit'), controller.update.bind(controller));
-router.delete('/:id', requirePermission('succession:edit'), controller.remove.bind(controller));
+router.delete('/:id', requirePermission('succession:delete'), controller.remove.bind(controller));
 
 export default router;

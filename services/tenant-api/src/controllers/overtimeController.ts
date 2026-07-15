@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { overtimeService, type OvertimeViewer } from '../services/overtimeService';
 import { auditService } from '../services/auditService';
 import { resolveWidestScope } from '../utils/permissionScope';
@@ -6,6 +7,25 @@ import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+
+/* Read-side field-level policy for the overtime module — maps the Role
+   Builder's catalog field ids (rbac.ts) to the wire keys overtimeService
+   returns. The catalog marks `amount` sensitive, so excluding it in a role
+   now actually strips the pay amount from the response. */
+const OVERTIME_READ_MAP: Record<string, readonly string[]> = {
+  employee: ['employeeName'],
+  date: ['date'],
+  hours: ['hours'],
+  rate: ['rate', 'rateMultiplier'],
+  amount: ['amount'],
+  reason: ['reason'],
+  status: ['status'],
+};
+// Structural / relational keys the UI needs regardless of field restrictions.
+const OVERTIME_READ_ALWAYS_KEEP = [
+  'id', 'employeeId', 'employeeName', 'department', 'createdAt', 'updatedAt', 'deletedAt',
+] as const;
 
 async function viewerFor(req: Request, action: string): Promise<OvertimeViewer> {
   const user = req.user!;
@@ -62,7 +82,8 @@ export class OvertimeController {
         req.user!.workspaceId!,
         getDb(req),
       );
-      res.json({ success: true, data: rows });
+      const rule = expandFieldRule(getFieldRule(req, 'overtime', 'view'), OVERTIME_READ_MAP);
+      res.json({ success: true, data: filterFields(rows, rule, OVERTIME_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'overtime.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load overtime requests')));
@@ -78,7 +99,8 @@ export class OvertimeController {
         res.status(404).json(errorResponse('Overtime request not found'));
         return;
       }
-      res.json({ success: true, data: row });
+      const rule = expandFieldRule(getFieldRule(req, 'overtime', 'view'), OVERTIME_READ_MAP);
+      res.json({ success: true, data: filterFields(row, rule, OVERTIME_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'overtime.get', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load overtime request')));
@@ -105,7 +127,7 @@ export class OvertimeController {
         .catch(() => null);
       res.status(201).json({ success: true, message: 'Overtime logged', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to log overtime'));
+      sendCrudError(req, res, error, 'Failed to log overtime');
     }
   }
 

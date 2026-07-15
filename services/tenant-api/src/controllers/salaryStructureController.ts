@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { salaryStructureService, type SalaryStructureRow } from '../services/salaryStructureService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
@@ -52,7 +53,7 @@ export class SalaryStructureController {
       );
       res.status(201).json({ success: true, message: 'Salary structure created', data: applyStructureFieldRule(req, row) });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create salary structure'));
+      sendCrudError(req, res, error, 'Failed to create salary structure');
     }
   }
 
@@ -78,7 +79,7 @@ export class SalaryStructureController {
       const row = await salaryStructureService.setComponents(req.params.id as string, components, getDb(req));
       res.json({ success: true, message: 'Structure components updated', data: applyStructureFieldRule(req, row) });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update structure components'));
+      sendCrudError(req, res, error, 'Failed to update structure components');
     }
   }
 

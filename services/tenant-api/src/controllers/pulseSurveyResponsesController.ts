@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { pulseSurveyResponsesService } from '../services/pulseSurveyResponsesService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
@@ -43,7 +44,7 @@ export class PulseSurveyResponsesController {
       );
       res.status(201).json({ success: true, message: 'Response recorded', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to save response'));
+      sendCrudError(req, res, error, 'Failed to save response');
     }
   }
 

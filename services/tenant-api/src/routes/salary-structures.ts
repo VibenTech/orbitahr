@@ -42,6 +42,6 @@ router.post('/', requirePermission('payroll:edit'), validateCreate, controller.c
 router.patch('/:id', requirePermission('payroll:edit'), validateUpdate, controller.update);
 router.put('/:id', requirePermission('payroll:edit'), validateUpdate, controller.update);
 router.put('/:id/components', requirePermission('payroll:edit'), validateSetComponents, controller.setComponents);
-router.delete('/:id', requirePermission('payroll:edit'), controller.remove);
+router.delete('/:id', requirePermission('payroll:delete'), controller.remove);
 
 export default router;

@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { payrollComponentService } from '../services/payrollComponentService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
@@ -53,7 +54,7 @@ export class PayrollComponentController {
       );
       res.status(201).json({ success: true, message: 'Payroll component created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create payroll component'));
+      sendCrudError(req, res, error, 'Failed to create payroll component');
     }
   }
 

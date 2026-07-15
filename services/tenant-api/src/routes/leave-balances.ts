@@ -44,9 +44,9 @@ router.get('/:id', requirePermission('leave:view'), controller.getById);
 // Write — manual balance adjustments (HR/Admin). The controller narrows each
 // write to the actor's own/team/department scope before it reaches the service.
 router.post('/', requirePermission('leave:edit'), balanceFields(true), controller.create);
-router.post('/bulk', requirePermission('leave:edit'), validateBulk, controller.bulk);
+router.post('/bulk', requirePermission('leave:delete'), validateBulk, controller.bulk);
 router.patch('/:id', requirePermission('leave:edit'), balanceFields(false), controller.update);
 router.put('/:id', requirePermission('leave:edit'), balanceFields(false), controller.update);
-router.delete('/:id', requirePermission('leave:edit'), controller.remove);
+router.delete('/:id', requirePermission('leave:delete'), controller.remove);
 
 export default router;

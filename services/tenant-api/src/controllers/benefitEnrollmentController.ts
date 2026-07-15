@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { benefitService, type EnrollmentViewer } from '../services/benefitService';
 import { auditService } from '../services/auditService';
 import { resolveWidestScope } from '../utils/permissionScope';
@@ -76,7 +77,7 @@ export class BenefitEnrollmentController {
       auditService.log(getDb(req), auditService.fromReq(req), 'Create', 'BenefitEnrollment', row.id, `Enrolled in ${row.planName}`).catch(() => null);
       res.status(201).json({ success: true, message: 'Enrolled successfully', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to enroll'));
+      sendCrudError(req, res, error, 'Failed to enroll');
     }
   }
 

@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import {
   JobBoardSettingsService,
   normalizeJobBoardCorsOrigins,
@@ -36,7 +37,7 @@ export class JobBoardSettingsController {
         ),
       );
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Invalid origins'));
+      sendCrudError(req, res, error, 'Invalid origins');
     }
   };
 

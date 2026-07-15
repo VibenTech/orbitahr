@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { positionService } from '../services/positionService';
 import { validatePermissionInput, type PermissionInput } from '../services/rbacShared';
 import { getDb } from '../utils/getDb';
@@ -46,7 +47,7 @@ export class PositionController {
       const row = await positionService.create({ name: body.name ?? body.title, description: body.description }, getDb(req));
       res.status(201).json({ success: true, message: 'Position created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create position'));
+      sendCrudError(req, res, error, 'Failed to create position');
     }
   }
 

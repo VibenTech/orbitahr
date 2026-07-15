@@ -4,8 +4,23 @@ import { pushService } from '../services/pushService';
 import { sendResponse } from '../utils/response';
 import { publicHttpErrorMessage, publicServerErrorMessage } from '../utils/publicError';
 import { getDb } from '../utils/getDb';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
 
 const notificationService = new NotificationService();
+
+/* Field-level read policy — maps the Role Builder's catalog field ids (rbac.ts)
+   to the raw Notification model keys returned by listForUser. */
+const NOTIFICATIONS_READ_MAP: Record<string, readonly string[]> = {
+  title: ['title'],
+  body: ['message'],
+  category: ['category'],
+  time: ['createdAt'],
+  read: ['isRead'],
+};
+// Structural keys the UI needs regardless of field restrictions.
+const NOTIFICATIONS_READ_ALWAYS_KEEP = [
+  'id', 'userId', 'type', 'icon', 'actionUrl', 'archivedAt', 'updatedAt', 'deletedAt',
+] as const;
 
 function paramString(v: string | string[] | undefined): string | undefined {
   if (v === undefined) return undefined;
@@ -23,7 +38,12 @@ export class NotificationController {
       const page = Math.max(1, parseInt(paramString(req.query['page'] as string | undefined) ?? '1') || 1);
       const limit = Math.min(100, Math.max(1, parseInt(paramString(req.query['limit'] as string | undefined) ?? '20') || 20));
       const result = await notificationService.listForUser(userId, page, limit, getDb(req));
-      sendResponse(res, 200, 'Notifications retrieved successfully', result);
+      const rule = expandFieldRule(getFieldRule(req, 'notifications', 'view'), NOTIFICATIONS_READ_MAP);
+      const filtered = {
+        ...result,
+        items: filterFields(result.items as object[], rule, NOTIFICATIONS_READ_ALWAYS_KEEP),
+      };
+      sendResponse(res, 200, 'Notifications retrieved successfully', filtered);
     } catch (error) {
       sendResponse(res, 500, publicServerErrorMessage(error, 'Failed to list notifications'));
     }

@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { jobTemplateService } from '../services/jobTemplateService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
@@ -60,7 +61,7 @@ export class JobTemplateController {
       );
       res.status(201).json({ success: true, message: 'Template created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create template'));
+      sendCrudError(req, res, error, 'Failed to create template');
     }
   }
 

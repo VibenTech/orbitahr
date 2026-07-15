@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { salaryRevisionService } from '../services/salaryRevisionService';
 import { auditService } from '../services/auditService';
 import { getDb } from '../utils/getDb';
@@ -40,7 +41,7 @@ export class SalaryRevisionController {
         .catch(() => null);
       res.status(201).json({ success: true, message: 'Salary revision recorded', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to record salary revision'));
+      sendCrudError(req, res, error, 'Failed to record salary revision');
     }
   }
 }

@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { leaveTypeService } from '../services/leaveTypeService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
@@ -50,7 +51,7 @@ export class LeaveTypeController {
       );
       res.status(201).json({ success: true, message: 'Leave type created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create leave type'));
+      sendCrudError(req, res, error, 'Failed to create leave type');
     }
   }
 

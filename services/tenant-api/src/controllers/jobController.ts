@@ -1,9 +1,30 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { jobService } from '../services/jobService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+
+/* Field-level read policy for the job module — maps the Role Builder's catalog
+   field ids (rbac.ts) to the wire keys jobService returns. `salary_range` is the
+   sensitive field; mapping it to salaryMin/salaryMax lets a role exclude it. */
+const JOB_READ_MAP: Record<string, readonly string[]> = {
+  title: ['title'],
+  department: ['department', 'departmentId'],
+  location: ['location'],
+  openings: ['openings'],
+  salary_range: ['salaryMin', 'salaryMax'],
+  applicants: ['applicants'],
+  status: ['status'],
+};
+// Structural keys the UI needs regardless of field restrictions.
+const JOB_READ_ALWAYS_KEEP = [
+  'id', 'description', 'type', 'level', 'experienceLevel', 'skills', 'isRemote',
+  'deadline', 'hiringManagerId', 'hiringManager', 'createdById', 'postedDate',
+  'createdAt', 'updatedAt', 'deletedAt',
+] as const;
 
 function firstString(v: unknown): string | undefined {
   if (typeof v === 'string' && v.trim()) return v;
@@ -20,7 +41,8 @@ export class JobController {
         req.user!.workspaceId!,
         getDb(req),
       );
-      res.json({ success: true, data: rows });
+      const rule = expandFieldRule(getFieldRule(req, 'job', 'view'), JOB_READ_MAP);
+      res.json({ success: true, data: filterFields(rows, rule, JOB_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'jobs.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load jobs')));
@@ -35,7 +57,8 @@ export class JobController {
         res.status(404).json(errorResponse('Job not found'));
         return;
       }
-      res.json({ success: true, data: row });
+      const rule = expandFieldRule(getFieldRule(req, 'job', 'view'), JOB_READ_MAP);
+      res.json({ success: true, data: filterFields(row, rule, JOB_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'jobs.get', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load job')));
@@ -68,7 +91,7 @@ export class JobController {
       );
       res.status(201).json({ success: true, message: 'Job created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create job'));
+      sendCrudError(req, res, error, 'Failed to create job');
     }
   }
 

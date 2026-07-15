@@ -1,15 +1,37 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { pulseSurveysService } from '../services/pulseSurveysService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+
+/* Field-level read policy — maps the Role Builder's catalog field ids
+   (rbac.ts, module "team-pulse") to wire keys. NOTE: the catalog's fields
+   (score/sentiment/comments/etc.) describe per-response data; the survey
+   list/detail rows here are survey metadata only, so this filtering is
+   applied to the per-survey rows as instructed. Response-level answers and
+   the aggregate summary (getSummary) are out of scope and untouched. */
+const TEAM_PULSE_READ_MAP: Record<string, readonly string[]> = {
+  score: ['score'],
+  category: ['category'],
+  sentiment: ['sentiment'],
+  comments: ['comments'],
+  department: ['department'],
+};
+// Structural keys the UI needs regardless of field restrictions.
+const TEAM_PULSE_READ_ALWAYS_KEEP = [
+  'id', 'title', 'name', 'audience', 'startsAt', 'endsAt', 'deadline',
+  'isAnonymous', 'status', 'createdById', 'responsesCount',
+] as const;
 
 export class PulseSurveysController {
   async list(req: Request, res: Response): Promise<void> {
     try {
       const rows = await pulseSurveysService.list(getDb(req));
-      res.json({ success: true, data: rows });
+      const rule = expandFieldRule(getFieldRule(req, 'team-pulse', 'view'), TEAM_PULSE_READ_MAP);
+      res.json({ success: true, data: filterFields(rows, rule, TEAM_PULSE_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'pulseSurveys.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load surveys')));
@@ -23,7 +45,8 @@ export class PulseSurveysController {
         res.status(404).json(errorResponse('Survey not found'));
         return;
       }
-      res.json({ success: true, data: row });
+      const rule = expandFieldRule(getFieldRule(req, 'team-pulse', 'view'), TEAM_PULSE_READ_MAP);
+      res.json({ success: true, data: filterFields(row, rule, TEAM_PULSE_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'pulseSurveys.get', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load survey')));
@@ -35,7 +58,7 @@ export class PulseSurveysController {
       const row = await pulseSurveysService.create(req.body ?? {}, req.user!.workspaceId!, getDb(req));
       res.status(201).json({ success: true, message: 'Survey created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create survey'));
+      sendCrudError(req, res, error, 'Failed to create survey');
     }
   }
 

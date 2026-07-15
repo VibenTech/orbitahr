@@ -7,10 +7,27 @@ import { publicServerErrorMessage } from '../utils/publicError';
 import { getDb } from '../utils/getDb';
 import { announcementService, type AnnouncementActor } from '../services/announcementService';
 import { NotificationService } from '../services/notificationService';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
 
 const notificationService = new NotificationService();
 
 const router = Router();
+
+/* Field-level read policy — maps the Role Builder's catalog field ids (rbac.ts)
+   to the wire keys announcementService serializes. */
+const ANNOUNCEMENTS_READ_MAP: Record<string, readonly string[]> = {
+  title: ['title'],
+  category: ['category'],
+  audience: ['audience'],
+  body: ['body'],
+  views: ['views'],
+  reactions: ['reactions'],
+  status: ['status'],
+};
+// Structural keys the UI needs regardless of field restrictions.
+const ANNOUNCEMENTS_READ_ALWAYS_KEEP = [
+  'id', 'pinToTop', 'author', 'authorId', 'publishDate', 'createdAt', 'updatedAt',
+] as const;
 
 function actorFromReq(req: Request): AnnouncementActor {
   return {
@@ -54,7 +71,8 @@ router.get('/', authenticateToken, requirePermission('announcements:view') as an
     const db = getDb(req);
     const { status, category, search } = req.query as Record<string, string | undefined>;
     const data = await announcementService.list({ status, category, search }, req.user!.workspaceId!, db);
-    res.json({ success: true, data });
+    const rule = expandFieldRule(getFieldRule(req, 'announcements', 'view'), ANNOUNCEMENTS_READ_MAP);
+    res.json({ success: true, data: filterFields(data, rule, ANNOUNCEMENTS_READ_ALWAYS_KEEP) });
   } catch (e) {
     res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to fetch announcements') });
   }
@@ -66,7 +84,8 @@ router.get('/:id', authenticateToken, requirePermission('announcements:view') as
     const db = getDb(req);
     const item = await announcementService.getById(String(req.params.id), req.user!.workspaceId!, db);
     if (!item) { res.status(404).json({ success: false, message: 'Announcement not found' }); return; }
-    res.json({ success: true, data: item });
+    const rule = expandFieldRule(getFieldRule(req, 'announcements', 'view'), ANNOUNCEMENTS_READ_MAP);
+    res.json({ success: true, data: filterFields(item, rule, ANNOUNCEMENTS_READ_ALWAYS_KEEP) });
   } catch (e) {
     res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to fetch announcement') });
   }

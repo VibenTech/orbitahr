@@ -6,6 +6,23 @@ import { auditService } from '../services/auditService';
 import { getDb } from '../utils/getDb';
 import { errorResponse, successResponse } from '../utils/response';
 import { sendControllerError } from '../utils/httpError';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+
+/* Field-level read policy for the settings module. The catalog models settings
+   as section/key/value, where "value" is sensitive — so restricting it strips
+   every value-bearing key from the config object while keeping identity keys.
+   filterFields accepts a single object (not just arrays). */
+const SETTINGS_READ_MAP: Record<string, readonly string[]> = {
+  value: [
+    // general settings values
+    'description', 'timezone', 'isDefault', 'counts',
+    // organization settings values
+    'logoUrl', 'locale', 'dateFormat', 'firstDayOfWeek', 'legalName', 'ein',
+    'industry', 'companySize', 'fiscalYearStart', 'holidayCalendar',
+    'workingDays', 'standardHours', 'probationMonths',
+  ],
+};
+const SETTINGS_READ_ALWAYS_KEEP = ['id', 'slug', 'name'] as const;
 
 /* ────────────────────────────────────────────────────────────────────
    Settings split:
@@ -22,17 +39,22 @@ export class SettingsController {
   getGeneralSettings = async (req: Request, res: Response): Promise<void> => {
     try {
       const workspace = await workspaceService.getById(req.user!.workspaceId!, getDb(req));
+      const rule = expandFieldRule(getFieldRule(req, 'settings', 'view'), SETTINGS_READ_MAP);
       res.json(
         successResponse(
-          {
-            id: workspace.id,
-            name: workspace.name,
-            slug: workspace.slug,
-            description: workspace.description,
-            timezone: workspace.timezone,
-            isDefault: workspace.isDefault,
-            counts: workspace.counts,
-          },
+          filterFields(
+            {
+              id: workspace.id,
+              name: workspace.name,
+              slug: workspace.slug,
+              description: workspace.description,
+              timezone: workspace.timezone,
+              isDefault: workspace.isDefault,
+              counts: workspace.counts,
+            },
+            rule,
+            SETTINGS_READ_ALWAYS_KEEP,
+          ),
           'General settings retrieved successfully',
         ),
       );
@@ -83,26 +105,31 @@ export class SettingsController {
           },
         });
       }
+      const rule = expandFieldRule(getFieldRule(req, 'settings', 'view'), SETTINGS_READ_MAP);
       res.json(
         successResponse(
-          {
-            name: config.name,
-            slug: config.slug, // read-only: the tenant subdomain is platform infrastructure
-            logoUrl: config.logoUrl,
-            timezone: config.timezone,
-            locale: config.locale,
-            dateFormat: config.dateFormat,
-            firstDayOfWeek: config.firstDayOfWeek,
-            legalName: config.legalName,
-            ein: config.ein,
-            industry: config.industry,
-            companySize: config.companySize,
-            fiscalYearStart: config.fiscalYearStart,
-            holidayCalendar: config.holidayCalendar,
-            workingDays: config.workingDays,
-            standardHours: config.standardHours,
-            probationMonths: config.probationMonths,
-          },
+          filterFields(
+            {
+              name: config.name,
+              slug: config.slug, // read-only: the tenant subdomain is platform infrastructure
+              logoUrl: config.logoUrl,
+              timezone: config.timezone,
+              locale: config.locale,
+              dateFormat: config.dateFormat,
+              firstDayOfWeek: config.firstDayOfWeek,
+              legalName: config.legalName,
+              ein: config.ein,
+              industry: config.industry,
+              companySize: config.companySize,
+              fiscalYearStart: config.fiscalYearStart,
+              holidayCalendar: config.holidayCalendar,
+              workingDays: config.workingDays,
+              standardHours: config.standardHours,
+              probationMonths: config.probationMonths,
+            },
+            rule,
+            SETTINGS_READ_ALWAYS_KEEP,
+          ),
           'Organization settings retrieved successfully',
         ),
       );

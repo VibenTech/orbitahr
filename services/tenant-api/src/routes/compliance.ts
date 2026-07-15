@@ -7,8 +7,34 @@ import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { complianceService, type ComplianceEntity } from '../services/complianceService';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
 
 const MODULE = 'compliance';
+
+/* Field-level read policy for the compliance module — maps the Role Builder's
+   catalog field ids (rbac.ts) to wire keys. One CRUD router serves several
+   sub-entities (policies, documents, trainings, certifications, findings,
+   reports) with divergent shapes, so every non-sensitive structural key is
+   preserved via the always-keep list; only the sensitive `findings` field
+   (audit findings count on report rows) is left excludable. */
+const COMPLIANCE_READ_MAP: Record<string, readonly string[]> = {
+  policy: ['name'],
+  version: ['version'],
+  effective_date: ['effectiveDate'],
+  acknowledged: ['acknowledged', 'acknowledgedPercent'],
+  owner: ['owner', 'ownerId', 'ownerName'],
+  findings: ['findings', 'findingsCount'],
+};
+const COMPLIANCE_READ_ALWAYS_KEEP = [
+  'id', 'name', 'title', 'category', 'version', 'effectiveDate', 'status',
+  'acknowledged', 'acknowledgedPercent', 'ownerId', 'owner', 'ownerName', 'body',
+  'requireAck', 'frequency', 'description', 'requirements', 'lastChecked',
+  'lastCheckedAt', 'type', 'docType', 'fileUrl', 'size', 'sizeLabel', 'expires',
+  'expiresAt', 'mandatory', 'assigned', 'completed', 'assignedCount',
+  'completedCount', 'due', 'dueDate', 'userId', 'employee', 'employeeName',
+  'certification', 'issuer', 'issued', 'issuedAt', 'expiry', 'severity',
+  'period', 'generatedAt', 'date', 'createdAt', 'updatedAt', 'deletedAt',
+] as const;
 
 function wsId(req: Request): string {
   return req.user!.workspaceId!;
@@ -47,7 +73,8 @@ function crudRouter(entity: ComplianceEntity, label: string): Router {
     async (req: Request, res: Response): Promise<void> => {
       try {
         const rows = await complianceService.list(entity, wsId(req), getDb(req));
-        res.json(successResponse(rows, label));
+        const rule = expandFieldRule(getFieldRule(req, MODULE, 'view'), COMPLIANCE_READ_MAP);
+        res.json(successResponse(filterFields(rows, rule, COMPLIANCE_READ_ALWAYS_KEEP), label));
       } catch (err) {
         logApiError(req, `compliance.${entity}.list`, err);
         res.status(500).json(errorResponse('Internal server error', undefined, req));
@@ -67,7 +94,8 @@ function crudRouter(entity: ComplianceEntity, label: string): Router {
           res.status(404).json(errorResponse(`${label} not found`));
           return;
         }
-        res.json(successResponse(row, label));
+        const rule = expandFieldRule(getFieldRule(req, MODULE, 'view'), COMPLIANCE_READ_MAP);
+        res.json(successResponse(filterFields(row, rule, COMPLIANCE_READ_ALWAYS_KEEP), label));
       } catch (err) {
         logApiError(req, `compliance.${entity}.get`, err);
         res.status(500).json(errorResponse('Internal server error', undefined, req));

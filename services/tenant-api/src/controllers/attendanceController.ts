@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { attendanceService, attendanceRowsToCsv, type AttendanceViewer } from '../services/attendanceService';
 import { auditService } from '../services/auditService';
 import { resolveWidestScope } from '../utils/permissionScope';
@@ -6,6 +7,26 @@ import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+
+/* Read-side field-level policy for the attendance module — maps the Role
+   Builder's catalog field ids (rbac.ts) to the wire keys attendanceService
+   returns. The catalog marks `overtime` sensitive, so excluding it in a role
+   now actually strips the overtime hours from the response. */
+const ATTENDANCE_READ_MAP: Record<string, readonly string[]> = {
+  check_in: ['checkIn'],
+  check_out: ['checkOut'],
+  hours: ['totalHours', 'regularHours'],
+  source: ['source'],
+  status: ['status'],
+  overtime: ['overtimeHours', 'isOvertime'],
+};
+// Structural / relational keys the UI needs regardless of field restrictions.
+const ATTENDANCE_READ_ALWAYS_KEEP = [
+  'id', 'userId', 'employeeId', 'employeeName', 'department', 'date', 'approvalStatus',
+  'breakMinutes', 'isLate', 'isEarly', 'isHalfDay', 'isWeekend', 'isHoliday', 'isRemote',
+  'lateMinutes', 'earlyMinutes', 'notes', 'createdAt', 'updatedAt', 'deletedAt',
+] as const;
 
 async function viewerFor(req: Request, action: string): Promise<AttendanceViewer> {
   const user = req.user!;
@@ -69,7 +90,8 @@ export class AttendanceController {
         req.user!.workspaceId!,
         getDb(req),
       );
-      res.json({ success: true, data: rows, pagination });
+      const rule = expandFieldRule(getFieldRule(req, 'attendance', 'view'), ATTENDANCE_READ_MAP);
+      res.json({ success: true, data: filterFields(rows, rule, ATTENDANCE_READ_ALWAYS_KEEP), pagination });
     } catch (error) {
       logApiError(req, 'attendance.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load attendance')));
@@ -124,7 +146,7 @@ export class AttendanceController {
       auditService.log(getDb(req), auditService.fromReq(req), 'Update', 'AttendancePolicy', row.id, 'Updated attendance rules').catch(() => null);
       res.json({ success: true, message: 'Attendance rules saved', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update attendance rules'));
+      sendCrudError(req, res, error, 'Failed to update attendance rules');
     }
   }
 
@@ -137,7 +159,8 @@ export class AttendanceController {
         res.status(404).json(errorResponse('Attendance record not found'));
         return;
       }
-      res.json({ success: true, data: row });
+      const rule = expandFieldRule(getFieldRule(req, 'attendance', 'view'), ATTENDANCE_READ_MAP);
+      res.json({ success: true, data: filterFields(row, rule, ATTENDANCE_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'attendance.get', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load attendance record')));
@@ -173,7 +196,7 @@ export class AttendanceController {
         .catch(() => null);
       res.status(201).json({ success: true, message: 'Attendance logged', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to log attendance'));
+      sendCrudError(req, res, error, 'Failed to log attendance');
     }
   }
 
@@ -304,7 +327,7 @@ export class AttendanceController {
       });
       res.json({ success: true, message: 'Checked in', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to check in'));
+      sendCrudError(req, res, error, 'Failed to check in');
     }
   }
 
@@ -323,7 +346,7 @@ export class AttendanceController {
       });
       res.json({ success: true, message: 'Checked out', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to check out'));
+      sendCrudError(req, res, error, 'Failed to check out');
     }
   }
 
@@ -338,7 +361,7 @@ export class AttendanceController {
       const row = await attendanceService.startBreak(employeeId, req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Break started', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to start break'));
+      sendCrudError(req, res, error, 'Failed to start break');
     }
   }
 
@@ -353,7 +376,7 @@ export class AttendanceController {
       const row = await attendanceService.endBreak(employeeId, req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Break ended', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to end break'));
+      sendCrudError(req, res, error, 'Failed to end break');
     }
   }
 

@@ -1,15 +1,36 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { successionService } from '../services/successionService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+
+/* Field-level read policy — maps the Role Builder's catalog field ids
+   (rbac.ts, module "succession") to the wire keys successionService returns.
+   The catalog marks `risk` sensitive; hiding it must strip every wire key
+   carrying risk information (level/score/reason/mitigation), not just the
+   derived label. */
+const SUCCESSION_READ_MAP: Record<string, readonly string[]> = {
+  role: ['role'],
+  holder: ['holder'],
+  successor: ['successor'],
+  readiness: ['readiness'],
+  risk: ['risk', 'riskLevel', 'riskScore', 'riskReason', 'mitigationSteps'],
+};
+// Structural / relational keys the UI needs regardless of field restrictions.
+const SUCCESSION_READ_ALWAYS_KEEP = [
+  'id', 'code', 'department', 'departmentId', 'holderEmployeeId',
+  'candidateCount', 'lastReviewed', 'notes', 'createdAt', 'updatedAt', 'deletedAt',
+] as const;
 
 export class SuccessionController {
   async list(req: Request, res: Response): Promise<void> {
     try {
       const rows = await successionService.list(req.user!.workspaceId!, getDb(req));
-      res.json({ success: true, data: rows });
+      const rule = expandFieldRule(getFieldRule(req, 'succession', 'view'), SUCCESSION_READ_MAP);
+      res.json({ success: true, data: filterFields(rows, rule, SUCCESSION_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'succession.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load succession plans')));
@@ -23,7 +44,8 @@ export class SuccessionController {
         res.status(404).json(errorResponse('Succession plan not found'));
         return;
       }
-      res.json({ success: true, data: row });
+      const rule = expandFieldRule(getFieldRule(req, 'succession', 'view'), SUCCESSION_READ_MAP);
+      res.json({ success: true, data: filterFields(row, rule, SUCCESSION_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'succession.get', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load succession plan')));
@@ -35,7 +57,7 @@ export class SuccessionController {
       const row = await successionService.create(req.body ?? {}, req.user!.workspaceId!, getDb(req));
       res.status(201).json({ success: true, message: 'Key role created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create key role'));
+      sendCrudError(req, res, error, 'Failed to create key role');
     }
   }
 
@@ -65,7 +87,7 @@ export class SuccessionController {
       const row = await successionService.duplicate(req.params.id as string, req.user!.workspaceId!, getDb(req));
       res.status(201).json({ success: true, message: 'Key role duplicated', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to duplicate key role'));
+      sendCrudError(req, res, error, 'Failed to duplicate key role');
     }
   }
 

@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { shiftTemplateService } from '../services/shiftTemplateService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
@@ -57,7 +58,7 @@ export class ShiftTemplateController {
       );
       res.status(201).json({ success: true, message: 'Template created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create template'));
+      sendCrudError(req, res, error, 'Failed to create template');
     }
   }
 

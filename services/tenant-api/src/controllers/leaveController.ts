@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { leaveService, type LeaveViewer } from '../services/leaveService';
 import { auditService } from '../services/auditService';
 import { resolveWidestScope, type PermissionScope } from '../utils/permissionScope';
@@ -6,6 +7,37 @@ import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { disallowedWriteFields, expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+
+/* Field-level policy for the leave module — maps the Role Builder's catalog
+   field ids (rbac.ts) to the wire keys leaveService returns/accepts. Fields the
+   catalog marks sensitive (reason, document) can be excluded per-role and the
+   exclusion now actually takes effect. `reason`/`document` are the whole point. */
+const LEAVE_READ_MAP: Record<string, readonly string[]> = {
+  type: ['type'],
+  start_date: ['startDate'],
+  end_date: ['endDate'],
+  days: ['days'],
+  reason: ['reason'],
+  document: ['documentUrl'],
+  status: ['status'],
+};
+const LEAVE_WRITE_MAP: Record<string, readonly string[]> = {
+  type: ['leaveTypeId'],
+  start_date: ['startDate'],
+  end_date: ['endDate'],
+  days: ['halfDay', 'isHalfDay'],
+  reason: ['reason', 'notes'],
+  document: ['documentUrl', 'attachmentUrl'],
+  status: ['status'],
+};
+// Structural / relational keys the UI needs regardless of field restrictions.
+const LEAVE_READ_ALWAYS_KEEP = [
+  'id', 'employeeId', 'employeeName', 'leaveTypeId', 'color', 'isPaid', 'halfDay',
+  'appliedDate', 'createdAt', 'updatedAt', 'deletedAt',
+] as const;
+// Keys a create/edit form always submits — never counted as a write violation.
+const LEAVE_WRITE_ALWAYS_ALLOW = ['employeeId', 'leaveTypeId'] as const;
 
 /** `granted` distinguishes "holds this action at some scope" from the read fallback to 'own'. */
 async function viewerFor(req: Request, action: string): Promise<LeaveViewer & { granted: boolean }> {
@@ -59,9 +91,10 @@ export class LeaveController {
         req.user!.workspaceId!,
         getDb(req),
       );
+      const rule = expandFieldRule(getFieldRule(req, 'leave', 'view'), LEAVE_READ_MAP);
       res.json({
         success: true,
-        data: result.items,
+        data: filterFields(result.items, rule, LEAVE_READ_ALWAYS_KEEP),
         pagination: {
           total: result.total,
           limit: result.limit,
@@ -84,7 +117,8 @@ export class LeaveController {
         res.status(404).json(errorResponse('Leave request not found'));
         return;
       }
-      res.json({ success: true, data: row });
+      const rule = expandFieldRule(getFieldRule(req, 'leave', 'view'), LEAVE_READ_MAP);
+      res.json({ success: true, data: filterFields(row, rule, LEAVE_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'leave.get', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load leave request')));
@@ -99,6 +133,12 @@ export class LeaveController {
       const guard = await assertWriteScope(req, 'create', targetEmployeeId);
       if (!guard.ok) {
         res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
+      const writeRule = expandFieldRule(getFieldRule(req, 'leave', 'create'), LEAVE_WRITE_MAP);
+      const violations = disallowedWriteFields(body, writeRule, LEAVE_WRITE_ALWAYS_ALLOW);
+      if (violations.length > 0) {
+        res.status(403).json(errorResponse(`Not permitted to set: ${violations.join(', ')}`));
         return;
       }
       const row = await leaveService.create(
@@ -120,7 +160,7 @@ export class LeaveController {
         .catch(() => null);
       res.status(201).json({ success: true, message: 'Leave request submitted', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to submit leave request'));
+      sendCrudError(req, res, error, 'Failed to submit leave request');
     }
   }
 

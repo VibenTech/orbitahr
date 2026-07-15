@@ -6,6 +6,6 @@ const router = Router();
 
 router.use(authenticateToken);
 
-router.get('/members', requirePermission('settings:view'), teamController.listMembers);
+router.get('/members', requirePermission('team:view'), teamController.listMembers);
 
 export default router;

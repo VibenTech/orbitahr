@@ -8,9 +8,28 @@ import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { NotificationService } from '../services/notificationService';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
 
 const router = Router();
 const notificationService = new NotificationService();
+
+/* Field-level read policy — maps the Role Builder's catalog field ids
+   (rbac.ts, module "recognition") to the wire keys transformRow returns.
+   `points` is the catalog's sensitive field. Applied to the row-returning
+   feeds (GET / and GET /me); aggregate stats/leaderboard endpoints are
+   left untouched. */
+const RECOGNITION_READ_MAP: Record<string, readonly string[]> = {
+  giver: ['giver', 'giverEmployee'],
+  recipient: ['recipient', 'recipientEmployee'],
+  badge: ['badge'],
+  message: ['message'],
+  points: ['points'],
+  date: ['date'],
+};
+// Structural / relational keys the UI needs regardless of field restrictions.
+const RECOGNITION_READ_ALWAYS_KEEP = [
+  'id', 'fromUserId', 'toUserId', 'isPublic', 'createdAt', 'updatedAt',
+] as const;
 
 const VALID_BADGES = ['ABOVE_AND_BEYOND', 'GREAT_IDEA', 'TEAM_PLAYER', 'GOAL_CRUSHER', 'HELPING_HAND'];
 
@@ -82,7 +101,8 @@ router.get(
       const hasMore = rows.length > limit;
       const data = hasMore ? rows.slice(0, limit) : rows;
 
-      res.json(successResponse(data.map(transformRow), 'Recognition feed'));
+      const rule = expandFieldRule(getFieldRule(req, 'recognition', 'view'), RECOGNITION_READ_MAP);
+      res.json(successResponse(filterFields(data.map(transformRow), rule, RECOGNITION_READ_ALWAYS_KEEP), 'Recognition feed'));
     } catch (err) {
       logApiError(req, 'recognition.GET_feed', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
@@ -240,7 +260,8 @@ router.get(
         take: 50,
         include: { giver: { select: employeeSelect } },
       });
-      res.json(successResponse(rows.map(transformRow), 'My recognitions'));
+      const rule = expandFieldRule(getFieldRule(req, 'recognition', 'view'), RECOGNITION_READ_MAP);
+      res.json(successResponse(filterFields(rows.map(transformRow), rule, RECOGNITION_READ_ALWAYS_KEEP), 'My recognitions'));
     } catch (err) {
       logApiError(req, 'recognition.GET_me', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));

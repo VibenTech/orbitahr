@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { leavePolicyService } from '../services/leavePolicyService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
@@ -40,7 +41,7 @@ export class LeavePolicyController {
       const row = await leavePolicyService.create(req.body ?? {}, req.user!.workspaceId!, getDb(req));
       res.status(201).json({ success: true, message: 'Leave policy created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create leave policy'));
+      sendCrudError(req, res, error, 'Failed to create leave policy');
     }
   }
 

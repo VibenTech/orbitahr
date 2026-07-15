@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { taxSchemeService, type TaxSchemeRow } from '../services/taxSchemeService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
@@ -52,7 +53,7 @@ export class TaxSchemeController {
       );
       res.status(201).json({ success: true, message: 'Tax scheme created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create tax scheme'));
+      sendCrudError(req, res, error, 'Failed to create tax scheme');
     }
   }
 
@@ -78,7 +79,7 @@ export class TaxSchemeController {
       const row = await taxSchemeService.setBrackets(req.params.id as string, brackets, getDb(req));
       res.json({ success: true, message: 'Tax brackets updated', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update tax brackets'));
+      sendCrudError(req, res, error, 'Failed to update tax brackets');
     }
   }
 

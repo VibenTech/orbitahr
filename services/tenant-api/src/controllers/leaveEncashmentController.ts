@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { leaveEncashmentService, type EncashmentViewer } from '../services/leaveEncashmentService';
 import { auditService } from '../services/auditService';
 import { resolveWidestScope } from '../utils/permissionScope';
@@ -6,6 +7,25 @@ import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+
+/* Read-side field-level policy for the leave-encashment module — maps the Role
+   Builder's catalog field ids (rbac.ts) to the wire keys
+   leaveEncashmentService returns. `rate` and `amount` are marked sensitive, so
+   excluding them in a role now strips the monetary fields from the response. */
+const ENCASHMENT_READ_MAP: Record<string, readonly string[]> = {
+  employee: ['employeeName'],
+  leave_type: ['leaveType', 'leaveTypeColor'],
+  days: ['days'],
+  rate: ['ratePerDay'],
+  amount: ['amount'],
+  status: ['status'],
+};
+// Structural / relational keys the UI needs regardless of field restrictions.
+const ENCASHMENT_READ_ALWAYS_KEEP = [
+  'id', 'employeeId', 'employeeName', 'departmentId', 'leaveTypeId', 'notes',
+  'rejectionReason', 'requestedDate', 'createdAt', 'updatedAt', 'deletedAt',
+] as const;
 
 async function viewerFor(req: Request, action: string): Promise<EncashmentViewer> {
   const user = req.user!;
@@ -28,7 +48,8 @@ export class LeaveEncashmentController {
         req.user!.workspaceId!,
         getDb(req),
       );
-      res.json({ success: true, data: rows });
+      const rule = expandFieldRule(getFieldRule(req, 'leave-encashment', 'view'), ENCASHMENT_READ_MAP);
+      res.json({ success: true, data: filterFields(rows, rule, ENCASHMENT_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'leave-encashment.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load leave encashment requests')));
@@ -44,7 +65,8 @@ export class LeaveEncashmentController {
         res.status(404).json(errorResponse('Encashment request not found'));
         return;
       }
-      res.json({ success: true, data: row });
+      const rule = expandFieldRule(getFieldRule(req, 'leave-encashment', 'view'), ENCASHMENT_READ_MAP);
+      res.json({ success: true, data: filterFields(row, rule, ENCASHMENT_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'leave-encashment.get', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load encashment request')));
@@ -104,7 +126,7 @@ export class LeaveEncashmentController {
         .catch((err) => logApiError(req, 'auditService.log.create', err));
       res.status(201).json({ success: true, message: 'Encashment request created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create encashment request'));
+      sendCrudError(req, res, error, 'Failed to create encashment request');
     }
   }
 
@@ -119,7 +141,7 @@ export class LeaveEncashmentController {
         .catch((err) => logApiError(req, 'auditService.log.update', err));
       res.json({ success: true, message: 'Encashment request updated', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update encashment request'));
+      sendCrudError(req, res, error, 'Failed to update encashment request');
     }
   }
 
@@ -134,7 +156,7 @@ export class LeaveEncashmentController {
         .catch((err) => logApiError(req, 'auditService.log.transition', err));
       res.json({ success: true, message: `Encashment request ${next.toLowerCase()}`, data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update encashment status'));
+      sendCrudError(req, res, error, 'Failed to update encashment status');
     }
   }
 
@@ -145,7 +167,7 @@ export class LeaveEncashmentController {
       await leaveEncashmentService.cancel(id, req.user!.employeeId ?? '', req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Encashment request cancelled', data: { id } });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to cancel encashment request'));
+      sendCrudError(req, res, error, 'Failed to cancel encashment request');
     }
   }
 

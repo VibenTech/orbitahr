@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { performanceCycleService } from '../services/performanceCycleService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
@@ -40,7 +41,7 @@ export class PerformanceCycleController {
       );
       res.status(201).json({ success: true, message: 'Cycle created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create cycle'));
+      sendCrudError(req, res, error, 'Failed to create cycle');
     }
   }
 
@@ -70,7 +71,7 @@ export class PerformanceCycleController {
       const row = await performanceCycleService.duplicate(req.params.id as string, req.user!.workspaceId!, getDb(req));
       res.status(201).json({ success: true, message: 'Cycle duplicated', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to duplicate cycle'));
+      sendCrudError(req, res, error, 'Failed to duplicate cycle');
     }
   }
 

@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { expenseService, type ExpenseViewer } from '../services/expenseService';
 import { expenseCategoryService } from '../services/expenseCategoryService';
 import { auditService } from '../services/auditService';
@@ -7,6 +8,26 @@ import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+
+/* Read-side field-level policy for the expense module — maps the Role Builder's
+   catalog field ids (rbac.ts) to the wire keys expenseService returns. The
+   catalog marks `amount` sensitive, so excluding it in a role now actually
+   strips the monetary fields from the response. */
+const EXPENSE_READ_MAP: Record<string, readonly string[]> = {
+  category: ['category', 'categoryCode'],
+  amount: ['amount', 'currency', 'currencySymbol', 'currencyId'],
+  date: ['date'],
+  merchant: ['merchant'],
+  description: ['description'],
+  receipt: ['hasReceipt', 'receiptUrl'],
+  status: ['status'],
+};
+// Structural / relational keys the UI needs regardless of field restrictions.
+const EXPENSE_READ_ALWAYS_KEEP = [
+  'id', 'employeeId', 'employeeName', 'departmentId', 'categoryId', 'project',
+  'createdAt', 'updatedAt', 'deletedAt',
+] as const;
 
 async function viewerFor(req: Request, action: string): Promise<ExpenseViewer> {
   const user = req.user!;
@@ -30,7 +51,8 @@ export class ExpenseController {
         req.user!.workspaceId!,
         getDb(req),
       );
-      res.json({ success: true, data: rows });
+      const rule = expandFieldRule(getFieldRule(req, 'expense', 'view'), EXPENSE_READ_MAP);
+      res.json({ success: true, data: filterFields(rows, rule, EXPENSE_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'expenses.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load expenses')));
@@ -58,7 +80,8 @@ export class ExpenseController {
         res.status(404).json(errorResponse('Expense not found'));
         return;
       }
-      res.json({ success: true, data: row });
+      const rule = expandFieldRule(getFieldRule(req, 'expense', 'view'), EXPENSE_READ_MAP);
+      res.json({ success: true, data: filterFields(row, rule, EXPENSE_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'expenses.get', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load expense')));
@@ -100,7 +123,7 @@ export class ExpenseController {
         .catch(() => null);
       res.status(201).json({ success: true, message: 'Expense created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create expense'));
+      sendCrudError(req, res, error, 'Failed to create expense');
     }
   }
 
@@ -135,7 +158,7 @@ export class ExpenseController {
         .catch(() => null);
       res.json({ success: true, message: `Expense ${next.toLowerCase()}`, data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update expense status'));
+      sendCrudError(req, res, error, 'Failed to update expense status');
     }
   }
 
@@ -193,7 +216,7 @@ export class ExpenseController {
       const row = await expenseCategoryService.create({ code: body.code, name: body.name, sortOrder: body.sortOrder }, getDb(req));
       res.status(201).json({ success: true, message: 'Category created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create category'));
+      sendCrudError(req, res, error, 'Failed to create category');
     }
   }
 

@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { holidayService } from '../services/holidayService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
@@ -66,7 +67,7 @@ export class HolidayController {
       );
       res.status(201).json({ success: true, message: 'Holiday created', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create holiday'));
+      sendCrudError(req, res, error, 'Failed to create holiday');
     }
   }
 

@@ -4,13 +4,25 @@ import { auditService, type AuditContext } from '../services/auditService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { sendControllerError } from '../utils/httpError';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+
+/* Field-level read policy for the workspace module — maps the Role Builder's
+   catalog field ids (rbac.ts) to the wire keys workspaceService returns. */
+const WORKSPACE_READ_MAP: Record<string, readonly string[]> = {
+  name: ['name'],
+  description: ['description'],
+  timezone: ['timezone'],
+};
+// Structural keys the UI needs regardless of field restrictions.
+const WORKSPACE_READ_ALWAYS_KEEP = ['id', 'slug', 'isDefault', 'counts', 'createdAt'] as const;
 
 export class WorkspaceController {
   // GET /api/workspaces — workspace:view
   list = async (req: Request, res: Response): Promise<void> => {
     try {
       const rows = await workspaceService.list(getDb(req));
-      res.json({ success: true, message: 'Workspaces retrieved', data: rows });
+      const rule = expandFieldRule(getFieldRule(req, 'workspace', 'view'), WORKSPACE_READ_MAP);
+      res.json({ success: true, message: 'Workspaces retrieved', data: filterFields(rows, rule, WORKSPACE_READ_ALWAYS_KEEP) });
     } catch (error) {
       sendControllerError(req, res, error, 'Failed to list workspaces');
     }
@@ -21,7 +33,8 @@ export class WorkspaceController {
   current = async (req: Request, res: Response): Promise<void> => {
     try {
       const row = await workspaceService.getById(req.user!.workspaceId!, getDb(req));
-      res.json({ success: true, message: 'Workspace retrieved', data: row });
+      const rule = expandFieldRule(getFieldRule(req, 'workspace', 'view'), WORKSPACE_READ_MAP);
+      res.json({ success: true, message: 'Workspace retrieved', data: filterFields(row, rule, WORKSPACE_READ_ALWAYS_KEEP) });
     } catch (error) {
       sendControllerError(req, res, error, 'Failed to load current workspace');
     }

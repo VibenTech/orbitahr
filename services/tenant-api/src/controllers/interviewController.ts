@@ -1,9 +1,31 @@
 import type { Request, Response } from 'express';
+import { sendCrudError } from '../utils/httpError';
 import { interviewService } from '../services/interviewService';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+
+/* Field-level read policy — maps the Role Builder's catalog field ids
+   (rbac.ts, module "interviews") to the wire keys interviewService returns.
+   `rating` is the catalog's sensitive field. Applied to the scheduled-
+   interview list/detail only, not panels/templates. */
+const INTERVIEW_READ_MAP: Record<string, readonly string[]> = {
+  candidate: ['candidateName', 'candidateEmail'],
+  role: ['role'],
+  type: ['type'],
+  date: ['scheduledAt'],
+  interviewers: ['interviewers'],
+  rating: ['rating'],
+  status: ['status'],
+};
+// Structural keys the UI needs regardless of field restrictions.
+const INTERVIEW_READ_ALWAYS_KEEP = [
+  'id', 'jobId', 'applicationId', 'duration', 'location', 'meetingUrl',
+  'recommendation', 'feedback', 'notes', 'interviewerId',
+  'createdAt', 'updatedAt', 'deletedAt',
+] as const;
 
 function firstString(v: unknown): string | undefined {
   if (typeof v === 'string' && v.trim()) return v;
@@ -20,7 +42,8 @@ export class InterviewController {
         req.user!.workspaceId!,
         getDb(req),
       );
-      res.json({ success: true, data: rows });
+      const rule = expandFieldRule(getFieldRule(req, 'interviews', 'view'), INTERVIEW_READ_MAP);
+      res.json({ success: true, data: filterFields(rows, rule, INTERVIEW_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'interviews.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load interviews')));
@@ -35,7 +58,8 @@ export class InterviewController {
         res.status(404).json(errorResponse('Interview not found'));
         return;
       }
-      res.json({ success: true, data: row });
+      const rule = expandFieldRule(getFieldRule(req, 'interviews', 'view'), INTERVIEW_READ_MAP);
+      res.json({ success: true, data: filterFields(row, rule, INTERVIEW_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'interviews.get', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load interview')));
@@ -73,7 +97,7 @@ export class InterviewController {
       );
       res.status(201).json({ success: true, message: 'Interview scheduled', data: row });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to schedule interview'));
+      sendCrudError(req, res, error, 'Failed to schedule interview');
     }
   }
 
@@ -140,7 +164,7 @@ export class InterviewController {
       const panel = await interviewService.createPanel(req.body ?? {}, req.user!.workspaceId!, getDb(req));
       res.status(201).json({ success: true, message: 'Interview panel created', data: panel });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create panel'));
+      sendCrudError(req, res, error, 'Failed to create panel');
     }
   }
 
@@ -185,7 +209,7 @@ export class InterviewController {
       const template = await interviewService.createTemplate(req.body ?? {}, req.user!.workspaceId!, getDb(req));
       res.status(201).json({ success: true, message: 'Interview template created', data: template });
     } catch (error) {
-      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create template'));
+      sendCrudError(req, res, error, 'Failed to create template');
     }
   }
 
