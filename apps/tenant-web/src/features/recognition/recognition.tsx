@@ -37,6 +37,7 @@ import { EntityRowActions, RowActions, RowActionPresets } from "@/components/sha
 import { toast } from "sonner";
 import { useRecognition, useAwards, useRewardRedemptions } from "@/hooks/use-entities";
 import { useRecognitionStats, useRecognitionLeaderboard, useDeptLeaderboard, useNominateAward, useUpdateRedemption } from "@/hooks/use-recognition-data";
+import { useCan } from "@/hooks/use-permission";
 import type { Recognition, Award as AwardType, RewardRedemption, LeaderboardEntry, DeptLeaderboardEntry } from "@/types";
 
 /* ------------------------------------------------------------------ */
@@ -118,6 +119,7 @@ const DEPT_TONES = ["bg-primary", "bg-success", "bg-warning", "bg-info", "bg-des
 export function RecognitionModule() {
   const { items: kudos, isLoading: feedLoading } = useRecognition();
   const { data: stats, isLoading: statsLoading } = useRecognitionStats();
+  const canExport = useCan("recognition", "export");
 
   const totalPoints = stats?.pointsThisMonth ?? kudos.reduce((s, k) => s + (k.points ?? 0), 0);
 
@@ -130,9 +132,11 @@ export function RecognitionModule() {
         breadcrumbs={[{ label: "Talent" }, { label: "Recognition" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("recognition")}>
-              <Download className="h-4 w-4" /> Export
-            </Button>
+            {canExport && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("recognition")}>
+                <Download className="h-4 w-4" /> Export
+              </Button>
+            )}
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-award")}>
               <Plus className="h-4 w-4" /> New award
             </Button>
@@ -659,6 +663,8 @@ function AwardsTab() {
 function RewardsTab() {
   const { items: redemptions, isLoading } = useRewardRedemptions();
   const updateRedemption = useUpdateRedemption();
+  const canApprove = useCan("recognition", "approve");
+  const canExport = useCan("recognition", "export");
 
   const columns: Column<RewardRedemption>[] = [
     {
@@ -768,15 +774,15 @@ function RewardsTab() {
       defaultSort={{ key: "date", dir: "desc" }}
       pageSize={10}
       bulkActions={[
-        {
+        ...(canApprove ? [{
           label: "Approve",
           icon: ThumbsUp,
-          onClick: (sel) => {
+          onClick: (sel: RewardRedemption[]) => {
             sel.forEach((r) => updateRedemption.mutate({ id: r.id, status: "APPROVED" }));
             toast.success(`${sel.length} rewards approved`);
           },
-        },
-        { label: "Export", icon: Download, onClick: () => quickExport("rewards") },
+        }] : []),
+        ...(canExport ? [{ label: "Export", icon: Download, onClick: () => quickExport("rewards") }] : []),
       ]}
     />
   );

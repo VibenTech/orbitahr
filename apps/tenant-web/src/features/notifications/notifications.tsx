@@ -25,6 +25,7 @@ import {
   useArchiveAllRead, useDeleteNotification,
   type AppNotification,
 } from "@/hooks/use-notifications-data";
+import { useCan } from "@/hooks/use-permission";
 import { isPushSupported, hasActivePushSubscription, subscribeToPush, unsubscribeFromPush } from "@/lib/push";
 
 /* ----------------------------------------------------------------------------
@@ -184,6 +185,7 @@ function NotifList({
   const { mutate: markRead } = useMarkNotificationRead();
   const { mutate: archive } = useArchiveNotification();
   const { mutate: del } = useDeleteNotification();
+  const canDelete = useCan("notifications", "delete");
 
   if (isLoading) {
     return (
@@ -251,11 +253,11 @@ function NotifList({
                           triggerClassName="shrink-0"
                           items={archivedView ? [
                             { label: "Unarchive", icon: ArchiveRestore, onClick: () => archive({ id: n.id, undo: true }, { onSuccess: () => toast.success("Unarchived") }) },
-                            { label: "Delete", icon: Trash2, tone: "destructive" as const, onClick: () => del(n.id, { onSuccess: () => toast.success("Deleted") }) },
+                            ...(canDelete ? [{ label: "Delete", icon: Trash2, tone: "destructive" as const, onClick: () => del(n.id, { onSuccess: () => toast.success("Deleted") }) }] : []),
                           ] : [
                             ...(!n.isRead ? [{ label: "Mark as read", icon: CheckCheck, onClick: () => markRead(n.id, { onSuccess: () => toast.success("Marked as read") }) }] : []),
                             { label: "Archive", icon: Archive, onClick: () => archive({ id: n.id }, { onSuccess: () => toast.success("Archived") }) },
-                            { label: "Delete", icon: Trash2, tone: "destructive" as const, onClick: () => del(n.id, { onSuccess: () => toast.success("Deleted") }) },
+                            ...(canDelete ? [{ label: "Delete", icon: Trash2, tone: "destructive" as const, onClick: () => del(n.id, { onSuccess: () => toast.success("Deleted") }) }] : []),
                           ]}
                         />
                       </li>

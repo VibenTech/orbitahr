@@ -64,7 +64,7 @@ const STATUS_LABEL: Record<EmployeeStatus, string> = {
 
 export function EmployeesModule() {
   // ─── TanStack Query data ────────────────────────────────────
-  const { items: employees, total, truncated, isLoading } = useEmployeeDirectory();
+  const { items: employees, total, truncated, isLoading, isError, refetch } = useEmployeeDirectory();
   const baseCurrency = useBaseCurrency();
   const canCreateEmployees = useCan("employee", "create");
   const canDeleteEmployees = useCan("employee", "delete");
@@ -239,8 +239,14 @@ export function EmployeesModule() {
     ...(canDeleteEmployees ? [{
       label: "Delete",
       variant: "destructive" as const,
-      onClick: async (rows: any[]) => {
-        await performBulkDelete("employees", rows.map((r) => r.id));
+      onClick: (rows: any[]) => {
+        openConfirm({
+          title: `Delete ${rows.length} employee${rows.length === 1 ? "" : "s"}?`,
+          description: "This soft-deletes the selected employees. You can restore them later.",
+          tone: "destructive",
+          confirmLabel: "Delete",
+          onConfirm: () => performBulkDelete("employees", rows.map((r) => r.id)).catch(() => undefined),
+        });
       },
     }] : []),
   ];
@@ -332,6 +338,8 @@ export function EmployeesModule() {
             <DataTable
               columns={columns}
               data={filtered}
+              isError={isError}
+              onRetry={refetch}
               getRowId={(r) => r.id}
               onRowClick={(r) => openEmployeeProfile(r as any)}
               searchKeys={["name", "email", "role", "manager", "location", "department"]}

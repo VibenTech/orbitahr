@@ -38,6 +38,7 @@ import { openActionById, quickExport } from "@/lib/orbita/action-registry";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
 import { useWellness } from "@/hooks/use-entities";
+import { useCan } from "@/hooks/use-permission";
 import {
   useWellnessStats,
   useWellnessParticipation,
@@ -142,6 +143,7 @@ const RESOURCES: Resource[] = [
 
 export function WellnessModule() {
   const { items: programs, isLoading } = useWellness();
+  const canExport = useCan("wellness", "export");
   const { data: stats } = useWellnessStats();
 
   const activeCount = stats?.activePrograms ?? programs.filter((p) => p.status === "active").length;
@@ -159,9 +161,11 @@ export function WellnessModule() {
         breadcrumbs={[{ label: "Resources" }, { label: "Wellness" }]}
         actions={
           <React.Fragment>
+{canExport && (
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("wellness")}>
               <Download className="h-4 w-4" /> Export
             </Button>
+            )}
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-wellness")}>
               <Plus className="h-4 w-4" /> New program
             </Button>

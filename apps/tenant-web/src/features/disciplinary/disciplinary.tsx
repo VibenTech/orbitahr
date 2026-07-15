@@ -48,6 +48,7 @@ import { openEditSheet } from "@/lib/orbita/action-registry";
 import { toast } from "sonner";
 import { useDisciplinary } from "@/hooks/use-entities";
 import { useDisciplinaryStats, useUpdateDisciplinaryCase } from "@/hooks/use-disciplinary-data";
+import { useCan } from "@/hooks/use-permission";
 import type { DisciplinaryCase } from "@/types";
 
 /* ------------------------------------------------------------------ */
@@ -205,6 +206,7 @@ const fmtDate = (iso: string | null | undefined) => {
 
 export function DisciplinaryModule() {
   const { items: cases, isLoading } = useDisciplinary();
+  const canExport = useCan("disciplinary", "export");
 
   const openCases = cases.filter((c) => c.status !== "RESOLVED" && c.status !== "WITHDRAWN");
   const resolvedCases = cases.filter((c) => c.status === "RESOLVED" || c.status === "WITHDRAWN");
@@ -223,9 +225,11 @@ export function DisciplinaryModule() {
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success("Policies — opened")}>
               <FileText className="h-4 w-4" /> Policies
             </Button>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("disciplinary")}>
-              <Download className="h-4 w-4" /> Export
-            </Button>
+            {canExport && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("disciplinary")}>
+                <Download className="h-4 w-4" /> Export
+              </Button>
+            )}
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-incident")}>
               <Plus className="h-4 w-4" /> New case
             </Button>
@@ -310,6 +314,8 @@ export function DisciplinaryModule() {
 
 function CasesTable({ data }: { data: DisciplinaryCase[] }) {
   const { mutateAsync: updateCase } = useUpdateDisciplinaryCase();
+  const canExport = useCan("disciplinary", "export");
+  const canDelete = useCan("disciplinary", "delete");
 
   const columns: Column<DisciplinaryCase>[] = [
     {
@@ -477,15 +483,15 @@ function CasesTable({ data }: { data: DisciplinaryCase[] }) {
       defaultSort={{ key: "reportedDate", dir: "desc" }}
       pageSize={10}
       bulkActions={[
-        { label: "Assign", icon: UserCheck, onClick: (sel) => toast.success(`${sel.length} cases assigned`) },
-        { label: "Export", icon: Download, onClick: () => quickExport("disciplinary-cases") },
-        {
+        { label: "Assign", icon: UserCheck, onClick: (sel: DisciplinaryCase[]) => toast.success(`${sel.length} cases assigned`) },
+        ...(canExport ? [{ label: "Export", icon: Download, onClick: () => quickExport("disciplinary-cases") }] : []),
+        ...(canDelete ? [{
           label: "Delete",
           variant: "destructive" as const,
-          onClick: async (sel) => {
+          onClick: async (sel: DisciplinaryCase[]) => {
             await performBulkDelete("disciplinary", sel.map((r) => r.id));
           },
-        },
+        }] : []),
       ]}
     />
   );

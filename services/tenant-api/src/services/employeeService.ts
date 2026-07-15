@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient, EmployeeStatus, EmploymentType, JobType } from '@prisma/tenant-client';
 import bcrypt from 'bcryptjs';
 import type { PermissionScope } from '../utils/permissionScope';
+import { invalidateEffectivePermissions } from '../utils/effectivePermissions';
 
 /* ────────────────────────────────────────────────────────────────────
    Employee service — enterprise (workspace-scoped) schema.
@@ -833,6 +834,10 @@ export class EmployeeService {
       if (!departmentId) throw new Error('Department not found');
       data.department = { connect: { id: departmentId } };
     }
+    // A position carries a permission baseline that stacks onto the user's role
+    // grants, so changing it changes what they can do — invalidate their cache
+    // after the write.
+    const positionChanged = patch.positionId !== undefined;
     if (patch.positionId !== undefined) {
       const positionId = await this.resolvePosition(patch.positionId as string | undefined, db);
       data.position = positionId ? { connect: { id: positionId } } : { disconnect: true };
@@ -877,6 +882,10 @@ export class EmployeeService {
       }
       return updated;
     });
+
+    if (positionChanged && existing.userId) {
+      await invalidateEffectivePermissions(db, { userId: existing.userId, workspaceId });
+    }
 
     return toEmployeeRow(employee);
   }

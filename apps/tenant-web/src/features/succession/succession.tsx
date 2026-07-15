@@ -30,6 +30,7 @@ import {
   Briefcase,
 } from "lucide-react";
 import { openActionById } from "@/lib/orbita/action-registry";
+import { useCan } from "@/hooks/use-permission";
 import { openSuccessionPlanDetail } from "@/components/shell";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
@@ -79,6 +80,7 @@ const fmtDate = (iso: string) => {
 
 export function SuccessionModule() {
   const { items: plans, isLoading, update } = useSuccession();
+  const canExport = useCan("succession", "export");
   const [tab, setTab] = React.useState("pipelines");
 
   const readyNow = plans.filter((p) => p.readiness?.toLowerCase() === "ready now").length;
@@ -93,9 +95,11 @@ export function SuccessionModule() {
         breadcrumbs={[{ label: "Talent" }, { label: "Succession" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportKeyRolesReport(plans)}>
-              <Download className="h-4 w-4" /> Export
-            </Button>
+            {canExport && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportKeyRolesReport(plans)}>
+                <Download className="h-4 w-4" /> Export
+              </Button>
+            )}
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-succession-plan")}>
               <Plus className="h-4 w-4" /> New plan
             </Button>
@@ -627,6 +631,7 @@ function RiskView({
   update: (id: string, patch: Partial<SuccessionPlan>) => Promise<SuccessionPlan>;
 }) {
   const { risks, isLoading } = useSuccessionRisk();
+  const canExport = useCan("succession", "export");
 
   if (isLoading) {
     return (
@@ -658,11 +663,13 @@ function RiskView({
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button variant="outline" size="sm" className="gap-1.5 text-[13px]" onClick={() => exportRiskReport(risks)}>
-          <Download className="h-3.5 w-3.5" /> Export all
-        </Button>
-      </div>
+      {canExport && (
+        <div className="flex justify-end">
+          <Button variant="outline" size="sm" className="gap-1.5 text-[13px]" onClick={() => exportRiskReport(risks)}>
+            <Download className="h-3.5 w-3.5" /> Export all
+          </Button>
+        </div>
+      )}
       {risks.map((r) => (
         <Card key={r.roleId} className={cn(r.riskLevel === "HIGH" ? "border-destructive/20" : "border-warning/20")}>
           <CardHeader className="flex-row items-start justify-between gap-3">
@@ -722,9 +729,11 @@ function RiskView({
               <span>Review from the key role's detail view</span>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" className="gap-1.5 text-[13px]" onClick={() => exportSuccessionPlanRow(r)}>
-                <Download className="h-3.5 w-3.5" /> Export plan
-              </Button>
+              {canExport && (
+                <Button variant="outline" size="sm" className="gap-1.5 text-[13px]" onClick={() => exportSuccessionPlanRow(r)}>
+                  <Download className="h-3.5 w-3.5" /> Export plan
+                </Button>
+              )}
               <Button variant="subtle" size="sm" className="gap-1.5 text-[13px]" onClick={() => trackMitigation(r)}>
                 <Star className="h-3.5 w-3.5" /> Track mitigation
               </Button>

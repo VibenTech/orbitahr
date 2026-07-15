@@ -15,6 +15,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import type { Column } from "@/components/shared/data-table";
 import { cn } from "@/lib/utils";
 import { openActionById } from "@/lib/orbita/action-registry";
+import { useCan } from "@/hooks/use-permission";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
@@ -118,6 +119,7 @@ function ScoreChip({ value }: { value: number | null | undefined }) {
 
 export function JobsModule() {
   const [tab, setTab] = React.useState("pipeline");
+  const canExport = useCan("job", "export");
 
   // ─── TanStack Query data ────────────────────────────────────
   const { items: jobs, isLoading } = useJobs();
@@ -146,9 +148,11 @@ export function JobsModule() {
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setTab("templates")}>
               <LayoutTemplate className="h-4 w-4" /> Templates
             </Button>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportJobsCsv(jobs as Job[])}>
-              <Download className="h-4 w-4" /> Export
-            </Button>
+            {canExport && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportJobsCsv(jobs as Job[])}>
+                <Download className="h-4 w-4" /> Export
+              </Button>
+            )}
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-job")}>
               <Plus className="h-4 w-4" /> New job
             </Button>
@@ -347,6 +351,7 @@ function DraggablePipelineCard({ card }: { card: JobApplication }) {
 }
 
 function PipelineCard({ card, isDragging }: { card: JobApplication; isDragging?: boolean }) {
+  const canApprove = useCan("job", "approve");
   return (
     <div className={cn(
       "group cursor-grab rounded-lg border border-border bg-card p-3 shadow-premium transition-all hover:shadow-premium-lg hover:border-primary/30 active:cursor-grabbing",
@@ -367,20 +372,22 @@ function PipelineCard({ card, isDragging }: { card: JobApplication; isDragging?:
         >
           <Clock className="h-3 w-3" /> {fmtDate(card.appliedDate)}
         </button>
-        <button
-          onClick={() =>
-            openConfirm({
-              title: `Reject ${card.candidateName}?`,
-              description: "They'll be removed from the active pipeline.",
-              tone: "destructive",
-              confirmLabel: "Reject",
-              onConfirm: async () => { await updateStatus(jobApplicationService, card.id, "REJECTED").catch(() => undefined); },
-            })
-          }
-          className="opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive"
-        >
-          <MoreHorizontal className="h-3.5 w-3.5" />
-        </button>
+        {canApprove && (
+          <button
+            onClick={() =>
+              openConfirm({
+                title: `Reject ${card.candidateName}?`,
+                description: "They'll be removed from the active pipeline.",
+                tone: "destructive",
+                confirmLabel: "Reject",
+                onConfirm: async () => { await updateStatus(jobApplicationService, card.id, "REJECTED").catch(() => undefined); },
+              })
+            }
+            className="opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive"
+          >
+            <MoreHorizontal className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
     </div>
   );
@@ -729,6 +736,8 @@ function exportCandidatesCsv(applications: JobApplication[]) {
 function TemplatesGrid({ templates, isLoading }: { templates: JobTemplate[]; isLoading: boolean }) {
   const queryClient = useQueryClient();
   const { remove } = useJobTemplates();
+  const canExport = useCan("job", "export");
+  const canDelete = useCan("job", "delete");
   const [editing, setEditing] = React.useState<JobTemplate | null>(null);
   const [creating, setCreating] = React.useState(false);
   const [applyingId, setApplyingId] = React.useState<string | null>(null);
@@ -781,9 +790,11 @@ function TemplatesGrid({ templates, isLoading }: { templates: JobTemplate[]; isL
           <p className="text-[13px] text-muted-foreground">Reusable postings — "Use template" creates a real job for you</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExport}>
-            <Download className="h-4 w-4" /> Export
-          </Button>
+          {canExport && (
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExport}>
+              <Download className="h-4 w-4" /> Export
+            </Button>
+          )}
           <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => setCreating(true)}>
             <Plus className="h-4 w-4" /> New template
           </Button>
@@ -824,22 +835,24 @@ function TemplatesGrid({ templates, isLoading }: { templates: JobTemplate[]; isL
                     <Button variant="ghost" size="icon-sm" onClick={() => setEditing(t)}>
                       <Settings2 className="h-3.5 w-3.5" />
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="text-destructive hover:text-destructive"
-                      onClick={() =>
-                        openConfirm({
-                          title: `Delete ${t.title}?`,
-                          description: "This can't be undone.",
-                          onConfirm: () => remove(t.id).catch(() => undefined),
-                          tone: "destructive",
-                          confirmLabel: "Delete",
-                        })
-                      }
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                    {canDelete && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() =>
+                          openConfirm({
+                            title: `Delete ${t.title}?`,
+                            description: "This can't be undone.",
+                            onConfirm: () => remove(t.id).catch(() => undefined),
+                            tone: "destructive",
+                            confirmLabel: "Delete",
+                          })
+                        }
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
                   </div>
                 </CardHeader>
                 <CardContent className="flex-1 pt-0">

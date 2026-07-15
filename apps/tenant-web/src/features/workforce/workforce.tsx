@@ -55,6 +55,7 @@ import {
   useWorkforceForecast,
   useWorkforceBudget,
 } from "@/hooks/use-workforce-planning";
+import { useCan } from "@/hooks/use-permission";
 import { exportRowsToCsv } from "@/lib/csv-export";
 import type { WorkforceScenario, WorkforceHeadcountRow, WorkforceBudgetRow } from "@/types";
 
@@ -135,6 +136,7 @@ function Spinner() {
 export function WorkforceModule() {
   const { overview, isLoading: overviewLoading } = useWorkforceOverview();
   const { items: scenarios, isLoading: scenariosLoading } = useWorkforce();
+  const canExport = useCan("workforce", "export");
 
   const currentHeadcount = overview?.currentHeadcount ?? 0;
   const trendVals = overview?.headcountTrend.map((t) => t.actual) ?? [];
@@ -166,9 +168,11 @@ export function WorkforceModule() {
         breadcrumbs={[{ label: "Talent" }, { label: "Workforce" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExportOverview}>
-              <Download className="h-4 w-4" /> Export
-            </Button>
+            {canExport && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExportOverview}>
+                <Download className="h-4 w-4" /> Export
+              </Button>
+            )}
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-workforce-scenario")}>
               <Plus className="h-4 w-4" /> New scenario
             </Button>
@@ -402,6 +406,7 @@ const HEADCOUNT_CSV_COLUMNS = [
 
 function HeadcountTab() {
   const { rows, isLoading } = useWorkforceHeadcount();
+  const canExport = useCan("workforce", "export");
 
   const columns: Column<WorkforceHeadcountRow>[] = [
     {
@@ -488,11 +493,11 @@ function HeadcountTab() {
       searchPlaceholder="Search departments..."
       defaultSort={{ key: "current", dir: "desc" }}
       pageSize={10}
-      onExport={() => {
+      onExport={canExport ? () => {
         exportRowsToCsv("workforce-headcount", HEADCOUNT_CSV_COLUMNS, rows);
         toast.success("Headcount exported");
-      }}
-      bulkActions={[
+      } : undefined}
+      bulkActions={canExport ? [
         {
           label: "Export",
           icon: Download,
@@ -501,7 +506,7 @@ function HeadcountTab() {
             toast.success(`${selected.length} department${selected.length === 1 ? "" : "s"} exported`);
           },
         },
-      ]}
+      ] : undefined}
     />
   );
 }
@@ -767,6 +772,7 @@ function ForecastStat({ label, value, tone, delta }: { label: string; value: str
 
 function ScenariosTab({ scenarios, isLoading, currentHeadcount }: { scenarios: WorkforceScenario[]; isLoading: boolean; currentHeadcount: number }) {
   const { code } = useBaseCurrency();
+  const canApprove = useCan("workforce", "approve");
   const compactCurrency = React.useMemo(
     () => new Intl.NumberFormat("en-US", { style: "currency", currency: code, notation: "compact", maximumFractionDigits: 1 }),
     [code],
@@ -856,7 +862,9 @@ function ScenariosTab({ scenarios, isLoading, currentHeadcount }: { scenarios: W
               </CardContent>
               <CardFooter className="gap-2 border-t border-border/60">
                 <Button variant="outline" size="sm" className="flex-1 text-[13px]" onClick={() => toast.success(`Comparing ${s.name}`)}>Compare</Button>
-                <Button variant="subtle" size="sm" className="flex-1 text-[13px]" onClick={() => toast.success(`${s.name} set as active plan`)}>Set as plan</Button>
+                {canApprove && (
+                  <Button variant="subtle" size="sm" className="flex-1 text-[13px]" onClick={() => toast.success(`${s.name} set as active plan`)}>Set as plan</Button>
+                )}
               </CardFooter>
             </Card>
           );
@@ -910,6 +918,7 @@ function YearBlock({ label, value, bar, pct }: { label: string; value: number; b
 function BudgetTab() {
   const { budget, isLoading } = useWorkforceBudget();
   const { code } = useBaseCurrency();
+  const canExport = useCan("workforce", "export");
   const currencyFmt = React.useMemo(
     () => new Intl.NumberFormat("en-US", { style: "currency", currency: code, maximumFractionDigits: 0 }),
     [code],
@@ -1032,11 +1041,11 @@ function BudgetTab() {
         searchPlaceholder="Search departments..."
         defaultSort={{ key: "total", dir: "desc" }}
         pageSize={10}
-        onExport={() => {
+        onExport={canExport ? () => {
           exportRowsToCsv("workforce-budget", csvColumns, budget.rows);
           toast.success("Budget exported");
-        }}
-        bulkActions={[
+        } : undefined}
+        bulkActions={canExport ? [
           {
             label: "Export",
             icon: Download,
@@ -1045,7 +1054,7 @@ function BudgetTab() {
               toast.success(`${selected.length} department${selected.length === 1 ? "" : "s"} exported`);
             },
           },
-        ]}
+        ] : undefined}
       />
     </div>
   );

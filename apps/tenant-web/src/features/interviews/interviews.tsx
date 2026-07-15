@@ -39,6 +39,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { openActionById, openEditSheet, quickExport } from "@/lib/orbita/action-registry";
+import { useCan } from "@/hooks/use-permission";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
 import { useInterviews, useInterviewPanels, useInterviewTemplates } from "@/hooks/use-entities";
@@ -176,6 +177,7 @@ export function InterviewsModule() {
 
   // Live query data from backend API
   const { items: interviews, isLoading, update } = useInterviews();
+  const canExport = useCan("interviews", "export");
 
   // KPI stats (computed directly from real API response)
   const todayStr = todayIso();
@@ -209,14 +211,16 @@ export function InterviewsModule() {
             >
               <LayoutTemplate className="h-4 w-4" /> Templates
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => quickExport("interviews")}
-            >
-              <Download className="h-4 w-4" /> Export
-            </Button>
+            {canExport && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => quickExport("interviews")}
+              >
+                <Download className="h-4 w-4" /> Export
+              </Button>
+            )}
             <Button
               variant="gradient"
               size="sm"

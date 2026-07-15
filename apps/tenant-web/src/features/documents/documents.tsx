@@ -149,7 +149,7 @@ export function DocumentsModule() {
   const canViewAllEmployeeDocs = employeeDocScope === "all";
 
   // ─── Live data ────────────────────────────────────
-  const { items: documents, isLoading } = useDocuments();
+  const { items: documents, isLoading, error: docError, refetch: refetchDocs } = useDocuments();
   const { items: folders } = useDocumentFolders();
   const { data: stats } = useDocumentStats();
 
@@ -363,7 +363,7 @@ export function DocumentsModule() {
 
         {/* E-SIGNATURES */}
         <TabsContent value="esign">
-          <ESignTab docs={signatureDocs} currentEmployeeId={user?.employeeId ?? null} />
+          <ESignTab docs={signatureDocs} currentEmployeeId={user?.employeeId ?? null} isError={!!docError} onRetry={refetchDocs} />
         </TabsContent>
 
         {/* EMPLOYEE DOCUMENTS — HR/Admin only */}
@@ -616,7 +616,7 @@ function UseTemplateDialog({ template, onClose }: { template: DocumentTemplate |
  * E-Signatures tab
  * -------------------------------------------------------------------------- */
 
-function ESignTab({ docs, currentEmployeeId }: { docs: Document[]; currentEmployeeId: string | null }) {
+function ESignTab({ docs, currentEmployeeId, isError, onRetry }: { docs: Document[]; currentEmployeeId: string | null; isError?: boolean; onRetry?: () => void }) {
   const sign = useSignDocument();
   const decline = useDeclineDocument();
   const remind = useRemindSigner();
@@ -715,6 +715,8 @@ function ESignTab({ docs, currentEmployeeId }: { docs: Document[]; currentEmploy
         <DataTable<Document>
           columns={columns}
           data={docs}
+          isError={isError}
+          onRetry={onRetry}
           getRowId={(r) => r.id}
           searchKeys={["name", "signerName"]}
           searchPlaceholder="Search documents..."

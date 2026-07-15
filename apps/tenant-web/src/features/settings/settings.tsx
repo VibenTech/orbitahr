@@ -1259,11 +1259,8 @@ function NotificationsSection() {
           </div>
         ))}
       </CardContent>
-      <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30 py-4 rounded-b-xl">
-        <Button variant="ghost" size="sm" onClick={() => toast("Changes discarded")}>Cancel</Button>
-        <Button size="sm" className="gap-1.5" onClick={() => toast.success("Settings saved")}>
-          <Check className="h-4 w-4" /> Save changes
-        </Button>
+      <CardFooter className="border-t border-border bg-muted/30 py-3 rounded-b-xl">
+        <p className="text-[12px] text-muted-foreground">These preferences are saved automatically on this device.</p>
       </CardFooter>
     </Card>
   );
@@ -1384,11 +1381,8 @@ function AppearanceSection() {
         settingKey="show-ai-assistant"
           />
       </CardContent>
-      <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30 py-4 rounded-b-xl">
-        <Button variant="ghost" size="sm" onClick={() => toast("Changes discarded")}>Cancel</Button>
-        <Button size="sm" className="gap-1.5" onClick={() => toast.success("Settings saved")}>
-          <Check className="h-4 w-4" /> Save changes
-        </Button>
+      <CardFooter className="border-t border-border bg-muted/30 py-3 rounded-b-xl">
+        <p className="text-[12px] text-muted-foreground">These preferences are saved automatically on this device.</p>
       </CardFooter>
     </Card>
   );
@@ -1539,11 +1533,8 @@ function PrivacySection() {
           settingKey="auto-export-payroll-data-monthly"
           />
         </CardContent>
-        <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30 py-4 rounded-b-xl">
-          <Button variant="ghost" size="sm" onClick={() => toast("Changes discarded")}>Cancel</Button>
-          <Button size="sm" className="gap-1.5" onClick={() => toast.success("Settings saved")}>
-            <Check className="h-4 w-4" /> Save changes
-          </Button>
+        <CardFooter className="border-t border-border bg-muted/30 py-3 rounded-b-xl">
+          <p className="text-[12px] text-muted-foreground">These preferences are saved automatically on this device.</p>
         </CardFooter>
       </Card>
     </div>

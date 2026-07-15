@@ -123,7 +123,7 @@ export function LeaveModule() {
   const canManageMasterData = useCan("settings", "edit");
 
   // ─── TanStack Query data ────────────────────────────────────
-  const { items: leaveRequests, isLoading } = useLeave();
+  const { items: leaveRequests, isLoading, error: leaveError, refetch: refetchLeave } = useLeave();
   const { items: leaveTypes } = useLeaveTypes();
   const { items: leavePolicies, isLoading: policiesLoading } = useLeavePolicies();
   const { items: balances } = useEmployeeLeaveBalances();
@@ -213,7 +213,7 @@ export function LeaveModule() {
               </div>
             </CardHeader>
             <CardContent>
-              <RequestsTable items={leaveRequests} isLoading={isLoading} />
+              <RequestsTable items={leaveRequests} isLoading={isLoading} isError={!!leaveError} onRetry={refetchLeave} />
             </CardContent>
           </Card>
         </TabsContent>
@@ -520,7 +520,7 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-function RequestsTable({ items, isLoading }: { items: LeaveRequest[]; isLoading: boolean }) {
+function RequestsTable({ items, isLoading, isError, onRetry }: { items: LeaveRequest[]; isLoading: boolean; isError?: boolean; onRetry?: () => void }) {
   const user = useAuthStore((s) => s.user);
   // The default HR Manager role holds no `delete` on any module — showing an
   // ungated bulk Delete guarantees a 403 on the first thing they try.
@@ -671,6 +671,8 @@ function RequestsTable({ items, isLoading }: { items: LeaveRequest[]; isLoading:
     <DataTable
       columns={columns}
       data={items}
+      isError={isError}
+      onRetry={onRetry}
       getRowId={(r) => r.id}
       searchKeys={["employeeName", "type", "status", "reason"]}
       searchPlaceholder="Search requests..."

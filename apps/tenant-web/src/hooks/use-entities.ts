@@ -234,6 +234,8 @@ export function useAttendanceFeed(filters?: Record<string, string>) {
     total: query.data?.total ?? 0,
     truncated: query.data?.truncated ?? false,
     isLoading: query.isLoading,
+    isError: query.isError,
+    refetch: () => query.refetch(),
   };
 }
 
@@ -257,6 +259,8 @@ export function useEmployeeDirectory() {
     total: query.data?.total ?? 0,
     truncated: query.data?.truncated ?? false,
     isLoading: query.isLoading,
+    isError: query.isError,
+    refetch: () => query.refetch(),
   };
 }
 export function useMessages(filters?: Record<string, unknown>) { return useCrud("messages", messageService, { filters }); }

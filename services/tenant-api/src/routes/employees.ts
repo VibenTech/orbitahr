@@ -1,8 +1,13 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { body } from 'express-validator';
 import { EmployeeController } from '../controllers/employeeController';
 import { authenticateToken, requirePermission, requireAnyPermission } from '../middleware/auth';
 import { validateRequest, validateSetPassword } from '../middleware/validation';
+import { sensitiveLimiter as sensitiveLimiterRaw } from '../middleware/rateLimiting';
+
+// Version-mismatched express types between the limiter and this router — the
+// repo casts limiters at their use sites (see routes/auth.ts).
+const sensitiveLimiter = sensitiveLimiterRaw as unknown as RequestHandler;
 
 const router = Router();
 const controller = new EmployeeController();
@@ -65,13 +70,15 @@ router.get('/', requireAnyPermission(['employee:view', 'team:view', 'org-chart:v
 router.get('/:id', requireAnyPermission(['employee:view', 'team:view', 'org-chart:view']), controller.getById);
 
 // Write
-router.post('/', requirePermission('employee:create'), validateCreateEmployee, controller.create);
-router.post('/import', requirePermission('employee:create'), controller.import);
+// Account-creating and credential endpoints are throttled harder than the
+// general bucket — they mint logins / set passwords.
+router.post('/', sensitiveLimiter, requirePermission('employee:create'), validateCreateEmployee, controller.create);
+router.post('/import', sensitiveLimiter, requirePermission('employee:create'), controller.import);
 // delete | archive | restore — the controller re-checks the specific permission
 // per action (archive/restore need employee:edit, delete needs employee:delete).
 router.post('/bulk', requireAnyPermission(['employee:edit', 'employee:delete']), controller.bulk);
 router.post('/:id/duplicate', requirePermission('employee:create'), controller.duplicate);
-router.post('/:id/set-password', requirePermission('employee:edit'), validateSetPassword, controller.setPassword);
+router.post('/:id/set-password', sensitiveLimiter, requirePermission('employee:edit'), validateSetPassword, controller.setPassword);
 router.patch('/:id', requirePermission('employee:edit'), validateUpdateEmployee, controller.update);
 router.put('/:id', requirePermission('employee:edit'), validateUpdateEmployee, controller.update);
 router.delete('/:id', requirePermission('employee:delete'), controller.remove);

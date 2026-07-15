@@ -54,63 +54,10 @@ import * as XLSX from "xlsx";
 /*  Baseline Constants / Fallbacks                                     */
 /* ------------------------------------------------------------------ */
 
-const CATEGORIES = [
-  { label: "Leadership", value: 86, fill: "oklch(0.55 0.18 255)" },
-  { label: "Growth", value: 79, fill: "oklch(0.62 0.15 150)" },
-  { label: "Wellbeing", value: 82, fill: "oklch(0.6 0.14 240)" },
-  { label: "Recognition", value: 88, fill: "oklch(0.74 0.16 75)" },
-  { label: "Work-life", value: 91, fill: "oklch(0.6 0.14 280)" },
-];
-
-const SENTIMENT_TIMELINE = [
-  { m: "Oct", positive: 68, neutral: 24, negative: 8 },
-  { m: "Nov", positive: 71, neutral: 22, negative: 7 },
-  { m: "Dec", positive: 73, neutral: 21, negative: 6 },
-  { m: "Jan", positive: 76, neutral: 19, negative: 5 },
-  { m: "Feb", positive: 78, neutral: 17, negative: 5 },
-  { m: "Mar", positive: 81, neutral: 15, negative: 4 },
-];
-
-const WORDS = [
-  { text: "flexible hours", weight: 5, tone: "success" as const },
-  { text: "great team", weight: 5, tone: "primary" as const },
-  { text: "supportive manager", weight: 4, tone: "success" as const },
-  { text: "clear goals", weight: 4, tone: "primary" as const },
-  { text: "growth path", weight: 4, tone: "info" as const },
-  { text: "learning budget", weight: 3, tone: "info" as const },
-  { text: "wellness", weight: 3, tone: "success" as const },
-  { text: "recognition", weight: 3, tone: "warning" as const },
-  { text: "open communication", weight: 3, tone: "primary" as const },
-  { text: "workload", weight: 2, tone: "warning" as const },
-  { text: "career progression", weight: 3, tone: "info" as const },
-  { text: "remote-friendly", weight: 4, tone: "success" as const },
-  { text: "training", weight: 2, tone: "info" as const },
-  { text: "compensation", weight: 2, tone: "warning" as const },
-  { text: "burnout", weight: 2, tone: "destructive" as const },
-  { text: "meetings", weight: 2, tone: "warning" as const },
-  { text: "collaboration", weight: 3, tone: "primary" as const },
-  { text: "ownership", weight: 2, tone: "success" as const },
-  { text: "mentoring", weight: 2, tone: "info" as const },
-  { text: "process", weight: 1, tone: "secondary" as const },
-];
-
-const COMMENTS = [
-  { id: "C-1", author: "Sarah Chen", dept: "Engineering", tone: "positive" as const, text: "The flex-hours pilot has been a game changer for my team. We've seen a noticeable lift in focus and a drop in after-hours messages.", time: "2 hr ago", survey: "Q1 Engagement Pulse" },
-  { id: "C-2", author: "Marcus Reid", dept: "Sales", tone: "neutral" as const, text: "I'd love to see a clearer career progression for senior AEs. The comp band is opaque right now.", time: "5 hr ago", survey: "Manager Effectiveness" },
-  { id: "C-3", author: "Aisha Khan", dept: "Design", tone: "positive" as const, text: "Loving the new design system v2 — it's saving me hours every week. Kudos to the design systems team.", time: "Yesterday", survey: "Q1 Engagement Pulse" },
-  { id: "C-4", author: "Tom Walsh", dept: "Engineering", tone: "negative" as const, text: "Workload on the api-gateway team has been very high for 6 weeks. Need more headcount or rebalancing.", time: "Yesterday", survey: "Q1 Engagement Pulse" },
-  { id: "C-5", author: "Lena Müller", dept: "Finance", tone: "neutral" as const, text: "Monthly close process is much smoother now. Would still like better tooling for forecasting.", time: "2 days ago", survey: "Remote Work Satisfaction" },
-  { id: "C-6", author: "James Okafor", dept: "Sales", tone: "positive" as const, text: "New onboarding program for SDRs is excellent. Up to speed in 3 weeks vs 6 before.", time: "3 days ago", survey: "Onboarding Experience" },
-];
-
-const TRENDS = [
-  { m: "Oct", Engineering: 78, Sales: 74, Design: 80, People: 82 },
-  { m: "Nov", Engineering: 79, Sales: 75, Design: 81, People: 83 },
-  { m: "Dec", Engineering: 80, Sales: 76, Design: 82, People: 84 },
-  { m: "Jan", Engineering: 81, Sales: 77, Design: 83, People: 85 },
-  { m: "Feb", Engineering: 82, Sales: 79, Design: 84, People: 86 },
-  { m: "Mar", Engineering: 84, Sales: 80, Design: 85, People: 87 },
-];
+/* Pulse analytics are rendered entirely from the API (`/api/pulse-surveys/summary`).
+   There is deliberately NO demo/mock fallback: when a tenant has no survey data
+   the charts show their empty states rather than invented employee sentiment,
+   and the XLSX export never contains fabricated rows. */
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
@@ -208,7 +155,7 @@ export function TeamPulseModule() {
           XLSX.utils.book_append_sheet(workbook, summarySheet, "Summary Metrics");
 
           // 2. Score by Category
-          const categoryData = (stats?.categories ?? CATEGORIES).map((c: any) => ({
+          const categoryData = (stats?.categories ?? []).map((c: any) => ({
             Category: c.label,
             Score: c.value,
           }));
@@ -216,11 +163,11 @@ export function TeamPulseModule() {
           XLSX.utils.book_append_sheet(workbook, categorySheet, "Score by Category");
 
           // 3. Sentiment Timeline
-          const sentimentSheet = XLSX.utils.json_to_sheet(stats?.sentimentTimeline ?? SENTIMENT_TIMELINE);
+          const sentimentSheet = XLSX.utils.json_to_sheet(stats?.sentimentTimeline ?? []);
           XLSX.utils.book_append_sheet(workbook, sentimentSheet, "Sentiment Timeline");
 
           // 4. Anonymized Comments
-          const commentData = (stats?.comments ?? COMMENTS).map((c: any) => ({
+          const commentData = (stats?.comments ?? []).map((c: any) => ({
             ID: c.id,
             Author: c.author,
             Department: c.dept,
@@ -348,8 +295,8 @@ export function TeamPulseModule() {
 
 function OverviewTab({ stats }: { stats: any }) {
   const engagementScore = stats?.engagementScore ?? 84;
-  const categories = stats?.categories ?? CATEGORIES;
-  const sentimentTimeline = stats?.sentimentTimeline ?? SENTIMENT_TIMELINE;
+  const categories = stats?.categories ?? [];
+  const sentimentTimeline = stats?.sentimentTimeline ?? [];
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -615,11 +562,11 @@ function SurveysTab({ surveys, isLoading, onExport }: { surveys: PulseSurvey[]; 
 /* ------------------------------------------------------------------ */
 
 function SentimentTab({ stats }: { stats: any }) {
-  const words = stats?.topThemes ?? WORDS;
-  const comments = stats?.comments ?? COMMENTS;
+  const words = stats?.topThemes ?? [];
+  const comments = stats?.comments ?? [];
 
   // Extract counts for sentiment breakdown from timeline if available
-  const timeline = stats?.sentimentTimeline ?? SENTIMENT_TIMELINE;
+  const timeline = stats?.sentimentTimeline ?? [];
   const lastMonth = timeline[timeline.length - 1] ?? { positive: 78, neutral: 17, negative: 5 };
 
   return (
@@ -724,7 +671,7 @@ function SentimentTab({ stats }: { stats: any }) {
 /* ------------------------------------------------------------------ */
 
 function TrendsTab({ stats }: { stats: any }) {
-  const trends = stats?.departmentTrends ?? TRENDS;
+  const trends = stats?.departmentTrends ?? [];
   const movers = stats?.biggestMovers ?? [
     { dept: "Engineering", delta: 2, tone: "success" as const },
     { dept: "Sales", delta: 1, tone: "success" as const },

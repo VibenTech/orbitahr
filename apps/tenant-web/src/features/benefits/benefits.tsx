@@ -578,7 +578,7 @@ function WellnessTab() {
 function EnrollmentsTable() {
   const user = useAuthStore((s) => s.user);
   const editPerm = usePermission("benefits", "edit");
-  const { items: enrollments, isLoading, update } = useBenefitEnrollments();
+  const { items: enrollments, isLoading, update, error: enrollError, refetch: refetchEnroll } = useBenefitEnrollments();
   const rows = enrollments as BenefitEnrollment[];
 
   const cancel = async (id: string) => {
@@ -714,6 +714,8 @@ function EnrollmentsTable() {
     <DataTable
       columns={columns}
       data={rows}
+      isError={!!enrollError}
+      onRetry={refetchEnroll}
       getRowId={(r) => r.id}
       searchPlaceholder="Search by employee, plan..."
       searchKeys={["employeeName", "planName", "status"]}

@@ -60,6 +60,7 @@ import {
 import { useAnnouncements } from "@/hooks/use-entities";
 import { useAnnouncementAnalytics, useAnnouncementEngagement, type AnnouncementAnalytics } from "@/hooks/use-announcement-analytics";
 import { performStatusChange } from "@/services/crud-dispatcher";
+import { useCan } from "@/hooks/use-permission";
 import type { Announcement, AnnouncementCategory } from "@/types";
 
 /* ------------------------------------------------------------------ */
@@ -302,6 +303,7 @@ export function AnnouncementsModule() {
   const { items: announcements, isLoading } = useAnnouncements();
   const { analytics } = useAnnouncementAnalytics();
   const { recordView } = useAnnouncementEngagement();
+  const canExport = useCan("announcements", "export");
 
   const [tab, setTab] = React.useState("feed");
   const [detail, setDetail] = React.useState<Announcement | null>(null);
@@ -330,21 +332,23 @@ export function AnnouncementsModule() {
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setTab("archived")}>
               <Archive className="h-4 w-4" /> Archive
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => {
-                if (announcements.length === 0) {
-                  toast.error("Nothing to export yet");
-                  return;
-                }
-                downloadCsv(announcements);
-                toast.success("Exported announcements to CSV");
-              }}
-            >
-              <Download className="h-4 w-4" /> Export
-            </Button>
+            {canExport && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => {
+                  if (announcements.length === 0) {
+                    toast.error("Nothing to export yet");
+                    return;
+                  }
+                  downloadCsv(announcements);
+                  toast.success("Exported announcements to CSV");
+                }}
+              >
+                <Download className="h-4 w-4" /> Export
+              </Button>
+            )}
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-announcement")}>
               <Calendar className="h-4 w-4" /> Schedule
             </Button>
@@ -603,6 +607,7 @@ function FeedCard({ announcement: a, onOpen }: { announcement: Announcement; onO
 /* ------------------------------------------------------------------ */
 
 function ScheduledView({ items, isLoading }: { items: Announcement[]; isLoading: boolean }) {
+  const canApprove = useCan("announcements", "approve");
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between">
@@ -665,17 +670,19 @@ function ScheduledView({ items, isLoading }: { items: Announcement[]; isLoading:
                   </div>
                   {/* Actions */}
                   <div className="flex items-center gap-2 sm:shrink-0">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="gap-1.5 text-[13px]"
-                      onClick={async () => {
-                        await performStatusChange("announcements", a.id, "published");
-                        toast.success("Published");
-                      }}
-                    >
-                      <Send className="h-3.5 w-3.5" /> Publish now
-                    </Button>
+                    {canApprove && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-1.5 text-[13px]"
+                        onClick={async () => {
+                          await performStatusChange("announcements", a.id, "published");
+                          toast.success("Published");
+                        }}
+                      >
+                        <Send className="h-3.5 w-3.5" /> Publish now
+                      </Button>
+                    )}
                     <div onClick={(e) => e.stopPropagation()}>
                       <EntityRowActions
                         entity="announcements" module="announcements"
@@ -701,6 +708,7 @@ function ScheduledView({ items, isLoading }: { items: Announcement[]; isLoading:
 /* ------------------------------------------------------------------ */
 
 function DraftsView({ items, isLoading }: { items: Announcement[]; isLoading: boolean }) {
+  const canApprove = useCan("announcements", "approve");
   return (
     <>
       {isLoading ? (
@@ -772,17 +780,19 @@ function DraftsView({ items, isLoading }: { items: Announcement[]; isLoading: bo
                   >
                     <FileEdit className="h-3.5 w-3.5" /> Continue
                   </Button>
-                  <Button
-                    variant="subtle"
-                    size="sm"
-                    className="gap-1.5"
-                    onClick={async () => {
-                      await performStatusChange("announcements", d.id, "published");
-                      toast.success("Published");
-                    }}
-                  >
-                    <Send className="h-3.5 w-3.5" /> Publish
-                  </Button>
+                  {canApprove && (
+                    <Button
+                      variant="subtle"
+                      size="sm"
+                      className="gap-1.5"
+                      onClick={async () => {
+                        await performStatusChange("announcements", d.id, "published");
+                        toast.success("Published");
+                      }}
+                    >
+                      <Send className="h-3.5 w-3.5" /> Publish
+                    </Button>
+                  )}
                 </CardFooter>
               </Card>
             );
@@ -798,6 +808,7 @@ function DraftsView({ items, isLoading }: { items: Announcement[]; isLoading: bo
 /* ------------------------------------------------------------------ */
 
 function ArchivedView({ items, isLoading }: { items: Announcement[]; isLoading: boolean }) {
+  const canApprove = useCan("announcements", "approve");
   return (
     <Card>
       <CardHeader>
@@ -832,17 +843,19 @@ function ArchivedView({ items, isLoading }: { items: Announcement[]; isLoading: 
                     <p className="truncate text-[11px] text-muted-foreground">by {a.author} · {fmtDate(a.publishDate)}</p>
                   </div>
                   <div className="flex items-center gap-2 sm:shrink-0">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="gap-1.5 text-[13px]"
-                      onClick={async () => {
-                        await performStatusChange("announcements", a.id, "published");
-                        toast.success("Restored & published");
-                      }}
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" /> Restore
-                    </Button>
+                    {canApprove && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-1.5 text-[13px]"
+                        onClick={async () => {
+                          await performStatusChange("announcements", a.id, "published");
+                          toast.success("Restored & published");
+                        }}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" /> Restore
+                      </Button>
+                    )}
                     <div onClick={(e) => e.stopPropagation()}>
                       <EntityRowActions entity="announcements" module="announcements" id={a.id} name={a.title} editActionId="create-announcement" />
                     </div>

@@ -613,6 +613,12 @@ model Session {
   id        String   @id @default(cuid())
   userId    String
   token     String   @unique
+  /// Refresh-token lineage. All tokens rotated from one login share a familyId;
+  /// replaying an already-rotated token invalidates the whole family (theft).
+  familyId  String
+  /// Set when this token has been rotated to a successor. A rotated token
+  /// presented again is a reuse/replay signal.
+  rotatedAt DateTime?
   ipAddress String?
   userAgent String?
   expiresAt DateTime
@@ -621,6 +627,7 @@ model Session {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([familyId])
   @@index([expiresAt])
 }
 

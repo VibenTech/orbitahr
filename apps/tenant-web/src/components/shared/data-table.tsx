@@ -16,6 +16,7 @@ import {
   Download,
   MoreHorizontal,
   Inbox,
+  AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -60,6 +61,13 @@ export type DataTableProps<T> = {
   emptyTitle?: string;
   emptyDescription?: string;
   emptyIcon?: React.ComponentType<{ className?: string }>;
+  /** When true, the table shows an error state instead of the empty state — so a
+   *  failed fetch is not mistaken for a genuinely empty result. */
+  isError?: boolean;
+  /** Optional message for the error state (falls back to a generic one). */
+  errorMessage?: string;
+  /** Optional retry handler — renders a "Try again" button in the error state. */
+  onRetry?: () => void;
   onPrimaryAction?: () => void;
   primaryActionLabel?: string;
   exportable?: boolean;
@@ -83,6 +91,9 @@ export function DataTable<T extends Record<string, any>>({
   emptyTitle = "No results found",
   emptyDescription = "Try adjusting your search or filters to find what you're looking for.",
   emptyIcon: EmptyIcon = Inbox,
+  isError = false,
+  errorMessage,
+  onRetry,
   onPrimaryAction,
   primaryActionLabel,
   exportable = true,
@@ -326,7 +337,28 @@ export function DataTable<T extends Record<string, any>>({
               </tr>
             </thead>
             <tbody>
-              {paged.length === 0 ? (
+              {isError ? (
+                <tr>
+                  <td colSpan={visibleColumns.length + (hasSelection ? 1 : 0)} className="p-0">
+                    <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
+                        <AlertTriangle className="h-6 w-6" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-foreground">Couldn&apos;t load this data</p>
+                        <p className="mt-1 text-[13px] text-muted-foreground max-w-xs">
+                          {errorMessage ?? "Something went wrong fetching these records. This is not an empty list — please try again."}
+                        </p>
+                      </div>
+                      {onRetry && (
+                        <Button size="sm" variant="outline" onClick={onRetry} className="mt-1">
+                          Try again
+                        </Button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ) : paged.length === 0 ? (
                 <tr>
                   <td colSpan={visibleColumns.length + (hasSelection ? 1 : 0)} className="p-0">
                     <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">

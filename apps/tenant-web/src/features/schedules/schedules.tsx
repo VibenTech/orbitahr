@@ -39,6 +39,7 @@ import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
 import { exportRowsToCsv } from "@/lib/csv-export";
 import { useSchedules, useScheduleAssignments, useShiftTemplates, useRosters } from "@/hooks/use-entities";
+import { useCan } from "@/hooks/use-permission";
 import { applyShiftTemplate, applyRoster, publishSchedules } from "@/services/crud";
 import type { Schedule, ScheduleAssignment, ShiftTemplate, Roster } from "@/types";
 import { TemplateFormDialog } from "./template-form-dialog";
@@ -118,6 +119,7 @@ export function SchedulesModule() {
   const queryClient = useQueryClient();
 
   // ─── TanStack Query data ────────────────────────────────────
+  const canPublish = useCan("schedules", "edit");
   const { items: schedules, isLoading } = useSchedules();
   const { items: assignments, isLoading: assignmentsLoading } = useScheduleAssignments();
   const { items: templates, isLoading: templatesLoading } = useShiftTemplates();
@@ -156,9 +158,11 @@ export function SchedulesModule() {
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("assign-schedule")}>
               <UserPlus className="h-4 w-4" /> Assign
             </Button>
+{canPublish && (
             <Button variant="outline" size="sm" className="gap-1.5" disabled={publishing} onClick={handlePublish}>
               <Send className="h-4 w-4" /> {publishing ? "Publishing…" : "Publish"}
             </Button>
+            )}
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-shift")}>
               <Plus className="h-4 w-4" /> New shift
             </Button>

@@ -2,6 +2,7 @@
 
 import type { ActionDef } from "./modal-store";
 import { openAction } from "./modal-store";
+import { exportRowsToCsv, type CsvColumn } from "@/lib/csv-export";
 import {
   UserPlus,
   UserCheck,
@@ -1680,17 +1681,44 @@ export function openEditSheet(
   });
 }
 
-// Helper: trigger an export toast (lightweight, no form)
-export function quickExport(label = "data") {
-  // dynamic import to keep this module light
-  import("sonner").then(({ toast }) => {
-    toast.promise(
-      new Promise((r) => setTimeout(r, 1400)),
-      {
-        loading: `Exporting ${label}...`,
-        success: `${label.charAt(0).toUpperCase() + label.slice(1)} exported — check your downloads`,
-        error: "Export failed",
-      },
-    );
-  });
+/**
+ * Export helper. When given rows it produces a REAL CSV download (via
+ * exportRowsToCsv); when the caller passes no data it tells the truth — export
+ * isn't wired up for that view yet — instead of faking a success toast for a
+ * file that was never created.
+ *
+ * @param rows  the records to export. If omitted/empty, no file is produced.
+ * @param columns optional explicit columns; when omitted, inferred from the
+ *   first row's own enumerable keys.
+ */
+export function quickExport<T extends Record<string, unknown>>(
+  label = "data",
+  rows?: T[],
+  columns?: CsvColumn<T>[],
+): void {
+  void (async () => {
+    const { toast } = await import("sonner");
+
+    if (!rows || rows.length === 0) {
+      toast.info(`Export isn't available for ${label} yet.`);
+      return;
+    }
+
+    try {
+      const cols: CsvColumn<T>[] =
+        columns ??
+        Object.keys(rows[0]).map((key) => ({
+          header: key,
+          value: (row: T) => {
+            const v = row[key];
+            return v == null || typeof v === "object" ? "" : (v as string | number);
+          },
+        }));
+      const stamp = new Date().toISOString().slice(0, 10);
+      exportRowsToCsv(`${label}-${stamp}.csv`, cols, rows);
+      toast.success(`Exported ${rows.length} ${label} row${rows.length === 1 ? "" : "s"}`);
+    } catch {
+      toast.error("Export failed");
+    }
+  })();
 }

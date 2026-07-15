@@ -117,14 +117,19 @@ export class PositionService {
       throw new Error('Cannot delete a position with assigned employees — reassign them first');
     }
     await db.position.update({ where: { id }, data: { deletedAt: new Date() } });
+    // A position carries a permission baseline that stacks onto role grants, so
+    // deleting it changes what its holders can do — drop the cached results.
+    await invalidateEffectivePermissions(db);
   }
 
   async bulkAction(ids: string[], action: 'delete' | 'archive' | 'restore', db: PrismaClient): Promise<number> {
     if (action === 'restore') {
       const res = await db.position.updateMany({ where: { id: { in: ids } }, data: { deletedAt: null } });
+      await invalidateEffectivePermissions(db);
       return res.count;
     }
     const res = await db.position.updateMany({ where: { id: { in: ids }, deletedAt: null }, data: { deletedAt: new Date() } });
+    await invalidateEffectivePermissions(db);
     return res.count;
   }
 

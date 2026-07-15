@@ -112,7 +112,7 @@ export function ExpensesModule() {
   const baseCurrency = useBaseCurrency();
 
   // ─── TanStack Query data ────────────────────────────────────
-  const { items: expenses, isLoading } = useExpenses();
+  const { items: expenses, isLoading, error: expenseError, refetch: refetchExpenses } = useExpenses();
   const [categories, setCategories] = React.useState<ExpenseCategoryOption[]>([]);
 
   const fetchCategories = React.useCallback(() => {
@@ -165,7 +165,7 @@ export function ExpensesModule() {
         breadcrumbs={[{ label: "Compensation" }, { label: "Expenses" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("expenses")}>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("expenses", expenses)}>
               <Download className="h-4 w-4" /> Export
             </Button>
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-expense")}>
@@ -202,7 +202,7 @@ export function ExpensesModule() {
         </TabsList>
 
         <TabsContent value="claims" className="space-y-4">
-          <ClaimsTable items={expenses as Expense[]} isLoading={isLoading} />
+          <ClaimsTable items={expenses as Expense[]} isLoading={isLoading} isError={!!expenseError} onRetry={refetchExpenses} />
         </TabsContent>
 
         <TabsContent value="mine" className="space-y-4">
@@ -225,7 +225,7 @@ export function ExpensesModule() {
 /*  Claims table                                                        */
 /* ------------------------------------------------------------------ */
 
-function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolean }) {
+function ClaimsTable({ items, isLoading, isError, onRetry }: { items: Expense[]; isLoading: boolean; isError?: boolean; onRetry?: () => void }) {
   const queryClient = useQueryClient();
   const baseCurrency = useBaseCurrency();
   const canApproveExpense = useCan("expense", "approve");
@@ -432,6 +432,8 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
       <DataTable
         columns={columns}
         data={items}
+        isError={isError}
+        onRetry={onRetry}
         getRowId={(r) => r.id}
         onRowClick={(r) => setSelectedClaim(r)}
         searchPlaceholder="Search by employee, merchant, ID..."
@@ -466,7 +468,7 @@ function ClaimsTable({ items, isLoading }: { items: Expense[]; isLoading: boolea
                 },
               }),
           },
-          { label: "Export", icon: Download, variant: "outline", onClick: () => quickExport("expenses") },
+          { label: "Export", icon: Download, variant: "outline", onClick: (sel: any[]) => quickExport("expenses", sel) },
           {
             label: "Delete",
             variant: "destructive",

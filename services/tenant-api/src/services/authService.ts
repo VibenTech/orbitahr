@@ -187,6 +187,11 @@ export class AuthService {
 
   // ── Stateful refresh token (Session row stores sha256 hash, httpOnly cookie) ─
 
+  /**
+   * Issue a refresh token for a FRESH login. Single-session model: every prior
+   * session (and its rotation lineage) is dropped, and a brand-new family is
+   * started. Rotation-within-a-family goes through issueRotatedToken instead.
+   */
   async createRefreshToken(
     userId: string,
     db: PrismaClient,
@@ -196,12 +201,40 @@ export class AuthService {
     const tokenHash = hashToken(raw);
     const expiresAt = addDays(new Date(), REFRESH_TOKEN_TTL_DAYS);
 
-    // Single-session model: invalidate any existing sessions for this user
+    // Fresh login invalidates any existing sessions for this user.
     await db.session.deleteMany({ where: { userId } });
     await db.session.create({
       data: {
         userId,
         token: tokenHash,
+        familyId: crypto.randomUUID(),
+        expiresAt,
+        ipAddress: meta?.ipAddress,
+        userAgent: meta?.userAgent,
+      },
+    });
+    return raw;
+  }
+
+  /**
+   * Issue the successor token during rotation: the caller has already marked the
+   * predecessor rotated. The new token stays in the same family so a later
+   * replay of any predecessor still trips reuse detection.
+   */
+  private async issueRotatedToken(
+    userId: string,
+    familyId: string,
+    db: PrismaClient,
+    meta?: { ipAddress?: string; userAgent?: string },
+  ): Promise<string> {
+    const raw = crypto.randomBytes(REFRESH_TOKEN_BYTES).toString('hex');
+    const tokenHash = hashToken(raw);
+    const expiresAt = addDays(new Date(), REFRESH_TOKEN_TTL_DAYS);
+    await db.session.create({
+      data: {
+        userId,
+        token: tokenHash,
+        familyId,
         expiresAt,
         ipAddress: meta?.ipAddress,
         userAgent: meta?.userAgent,
@@ -220,8 +253,19 @@ export class AuthService {
     const stored = await db.session.findUnique({ where: { token: tokenHash } });
 
     if (!stored) throw new Error('Invalid refresh token');
+
+    // Reuse detection: a token that was already rotated to a successor is being
+    // replayed. Either an attacker is using a stolen token after the legitimate
+    // client rotated it, or vice-versa — we can't tell which, so we invalidate
+    // the ENTIRE family (logs every holder out) and refuse. This is the whole
+    // point of rotation: theft is contained to a single rotation cycle.
+    if (stored.rotatedAt) {
+      await db.session.deleteMany({ where: { familyId: stored.familyId } });
+      throw new Error('Refresh token reuse detected — session revoked');
+    }
+
     if (stored.expiresAt < new Date()) {
-      await db.session.delete({ where: { token: tokenHash } });
+      await db.session.deleteMany({ where: { familyId: stored.familyId } });
       throw new Error('Refresh token expired');
     }
 
@@ -258,13 +302,29 @@ export class AuthService {
       tenantSlug,
       workspaceId: active.workspace.id,
     });
-    const newRawRefresh = await this.createRefreshToken(user.id, db);
+
+    // Mark the presented token rotated (keeps it around so a later replay is
+    // caught above) and issue the successor in the same family.
+    await db.session.update({ where: { token: tokenHash }, data: { rotatedAt: new Date() } });
+    // Bound growth on long-lived sessions: drop this family's already-expired
+    // rows (an expired token can't grant access, so its reuse signal no longer
+    // matters). The whole family is still wiped on the next fresh login/logout.
+    await db.session.deleteMany({ where: { familyId: stored.familyId, expiresAt: { lt: new Date() } } });
+    const newRawRefresh = await this.issueRotatedToken(user.id, stored.familyId, db, {
+      ipAddress: stored.ipAddress ?? undefined,
+      userAgent: stored.userAgent ?? undefined,
+    });
     return { token: newAccessToken, rawRefreshToken: newRawRefresh };
   }
 
   async revokeRefreshToken(rawToken: string, db: PrismaClient): Promise<void> {
     const tokenHash = hashToken(rawToken);
-    await db.session.deleteMany({ where: { token: tokenHash } });
+    // Logout kills the whole family (the active token plus any rotated
+    // predecessors still lingering for reuse detection).
+    const stored = await db.session.findUnique({ where: { token: tokenHash }, select: { familyId: true } });
+    if (stored) {
+      await db.session.deleteMany({ where: { familyId: stored.familyId } });
+    }
   }
 
   async revokeAllUserTokens(userId: string, db: PrismaClient): Promise<void> {

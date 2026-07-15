@@ -50,6 +50,7 @@ import { performBulkDelete } from "@/services/crud-dispatcher";
 import { exportRowsToCsv } from "@/lib/csv-export";
 import { apiRequest } from "@/lib/api/client";
 import { useActiveWorkspaceId } from "@/lib/stores/auth-store";
+import { useCan } from "@/hooks/use-permission";
 import { toast } from "sonner";
 import {
   useCompliance,
@@ -530,6 +531,7 @@ const COUNTRY_FLAGS: Record<string, { flag: string; label: string }> = {
 
 export function CountryComplianceView() {
   const workspaceId = useActiveWorkspaceId();
+  const canDelete = useCan("compliance", "delete");
   const [selectedCountry, setSelectedCountry] = React.useState<string>("ALL");
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
@@ -860,7 +862,7 @@ export function CountryComplianceView() {
                   )}
                 </div>
 
-                {req.isCustomByAdmin && (
+                {req.isCustomByAdmin && canDelete && (
                   <div className="pt-2 flex justify-end">
                     <Button
                       variant="ghost"
@@ -886,13 +888,15 @@ export function CountryComplianceView() {
  * -------------------------------------------------------------------------- */
 
 export function ComplianceModule() {
-  const { items: policies, isLoading: policiesLoading } = useCompliance();
+  const { items: policies, isLoading: policiesLoading, error: complianceError, refetch: refetchCompliance } = useCompliance();
   const { items: documents, isLoading: docsLoading } = useComplianceDocuments();
   const { items: trainings } = useComplianceTrainings();
   const { items: certifications } = useEmployeeCertifications();
   const { items: findings } = useAuditFindings();
   const { items: reports } = useComplianceReports();
   const { data: overview } = useComplianceOverview();
+  const canExport = useCan("compliance", "export");
+  const canDelete = useCan("compliance", "delete");
 
   const [tab, setTab] = React.useState("overview");
 
@@ -918,9 +922,11 @@ export function ComplianceModule() {
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-finding")}>
               <ClipboardCheck className="h-4 w-4" /> Audit
             </Button>
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => exportPolicies(policies)}>
-              <Download className="h-4 w-4" /> Export
-            </Button>
+            {canExport && (
+              <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => exportPolicies(policies)}>
+                <Download className="h-4 w-4" /> Export
+              </Button>
+            )}
           </React.Fragment>
         }
       />
@@ -1108,22 +1114,24 @@ export function ComplianceModule() {
                 <DataTable<CompliancePolicy>
                   columns={policyColumns}
                   data={policies}
+                  isError={!!complianceError}
+                  onRetry={refetchCompliance}
                   getRowId={(r) => r.id}
                   searchKeys={["name", "category", "status"]}
                   searchPlaceholder="Search policies..."
                   pageSize={10}
                   defaultSort={{ key: "name", dir: "asc" }}
                   bulkActions={[
-                    { label: "Request acknowledgement", onClick: (sel) => toast.success(`Acknowledgement requested for ${sel.length} policies`) },
-                    { label: "Export", onClick: (sel) => exportPolicies(sel) },
-                    {
+                    { label: "Request acknowledgement", onClick: (sel: CompliancePolicy[]) => toast.success(`Acknowledgement requested for ${sel.length} policies`) },
+                    ...(canExport ? [{ label: "Export", onClick: (sel: CompliancePolicy[]) => exportPolicies(sel) }] : []),
+                    ...(canDelete ? [{
                       label: "Archive",
-                      onClick: async (sel) => {
+                      onClick: async (sel: CompliancePolicy[]) => {
                         await performBulkDelete("compliance", sel.map((r) => r.id));
                         toast.success(`Archived ${sel.length} policies`);
                       },
                       variant: "destructive" as const,
-                    },
+                    }] : []),
                   ]}
                 />
               )}
@@ -1139,9 +1147,11 @@ export function ComplianceModule() {
               <p className="text-[12px] text-muted-foreground">Certificates, reports & agreements tracked for expiry</p>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportDocuments(documents)}>
-                <Download className="h-4 w-4" /> Export
-              </Button>
+              {canExport && (
+                <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportDocuments(documents)}>
+                  <Download className="h-4 w-4" /> Export
+                </Button>
+              )}
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("upload-compliance-doc")}>
                 <Plus className="h-4 w-4" /> Add document
               </Button>
@@ -1231,8 +1241,8 @@ export function ComplianceModule() {
                   pageSize={8}
                   defaultSort={{ key: "completed", dir: "asc" }}
                   bulkActions={[
-                    { label: "Send reminder", onClick: (sel) => toast.success(`Reminders sent for ${sel.length} trainings`) },
-                    { label: "Export", onClick: (sel) => exportTrainings(sel) },
+                    { label: "Send reminder", onClick: (sel: ComplianceTraining[]) => toast.success(`Reminders sent for ${sel.length} trainings`) },
+                    ...(canExport ? [{ label: "Export", onClick: (sel: ComplianceTraining[]) => exportTrainings(sel) }] : []),
                   ]}
                 />
               )}
@@ -1271,8 +1281,8 @@ export function ComplianceModule() {
                   pageSize={10}
                   defaultSort={{ key: "expiry", dir: "asc" }}
                   bulkActions={[
-                    { label: "Notify employee", onClick: (sel) => toast.success(`Notified ${sel.length} employees`) },
-                    { label: "Export", onClick: (sel) => exportCerts(sel) },
+                    { label: "Notify employee", onClick: (sel: EmployeeCertification[]) => toast.success(`Notified ${sel.length} employees`) },
+                    ...(canExport ? [{ label: "Export", onClick: (sel: EmployeeCertification[]) => exportCerts(sel) }] : []),
                   ]}
                 />
               )}
@@ -1289,9 +1299,11 @@ export function ComplianceModule() {
                 <CardDescription>Open and remediated findings from internal audits</CardDescription>
               </div>
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportFindings(findings)}>
-                  <Download className="h-4 w-4" /> Export
-                </Button>
+                {canExport && (
+                  <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportFindings(findings)}>
+                    <Download className="h-4 w-4" /> Export
+                  </Button>
+                )}
                 <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-finding")}>
                   <Plus className="h-4 w-4" /> Log finding
                 </Button>
@@ -1355,9 +1367,11 @@ export function ComplianceModule() {
               <h3 className="text-sm font-semibold text-foreground">Compliance Reports</h3>
               <p className="text-[12px] text-muted-foreground">Generated snapshots & audit reports</p>
             </div>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportReports(reports)}>
-              <Download className="h-4 w-4" /> Export all
-            </Button>
+            {canExport && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportReports(reports)}>
+                <Download className="h-4 w-4" /> Export all
+              </Button>
+            )}
           </div>
           {reports.length === 0 ? (
             <EmptyState
@@ -1402,9 +1416,11 @@ export function ComplianceModule() {
                     >
                       <Eye className="h-3.5 w-3.5" /> View
                     </Button>
-                    <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => exportReports([report])}>
-                      <Download className="h-3.5 w-3.5" /> Export
-                    </Button>
+                    {canExport && (
+                      <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => exportReports([report])}>
+                        <Download className="h-3.5 w-3.5" /> Export
+                      </Button>
+                    )}
                   </CardFooter>
                 </Card>
               ))}

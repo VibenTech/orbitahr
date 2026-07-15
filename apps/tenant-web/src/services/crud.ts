@@ -92,7 +92,30 @@ export function createCrudService<T extends BaseEntity>(
   return {
     async list(filters) {
       const res = await apiRequest<T[]>(`${base}${buildQuery(filters)}`);
-      return res.data ?? [];
+      const first = res.data ?? [];
+
+      // If the caller asked for a specific page, or the endpoint isn't paginated,
+      // return as-is. Otherwise the backend capped us at one page (e.g. 500 rows)
+      // and dropped the rest — the table's client-side search/sort would then
+      // operate on a silently truncated set (H-4). Follow the remaining pages.
+      const askedForPage = !!filters && filters.page !== undefined;
+      const pg = res.pagination;
+      if (askedForPage || !pg || pg.totalPages <= 1) return first;
+
+      const MAX_PAGES = 20; // safety cap — see the warning below if ever hit
+      const lastPage = Math.min(pg.totalPages, MAX_PAGES);
+      const all = [...first];
+      for (let page = (pg.page ?? 1) + 1; page <= lastPage; page++) {
+        const pageRes = await apiRequest<T[]>(`${base}${buildQuery({ ...filters, page, limit: pg.limit })}`);
+        if (pageRes.data?.length) all.push(...pageRes.data);
+      }
+      if (pg.totalPages > MAX_PAGES) {
+        console.warn(
+          `[crud:${entityKey}] list truncated at ${MAX_PAGES} pages (${all.length} of ${pg.total} rows). ` +
+            `This entity needs server-side pagination in its table.`,
+        );
+      }
+      return all;
     },
 
     async getById(id) {

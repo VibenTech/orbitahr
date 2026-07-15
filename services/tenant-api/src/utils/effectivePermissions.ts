@@ -142,7 +142,10 @@ async function computeEffectivePermissions(
   });
   if (employee?.positionId) {
     const positionPerms = await db.positionPermission.findMany({
-      where: { positionId: employee.positionId },
+      // Guard on the position not being soft-deleted — otherwise a deleted
+      // position keeps granting its permissions forever (H-8). This makes the
+      // read authoritative regardless of cache freshness.
+      where: { positionId: employee.positionId, position: { deletedAt: null } },
       select: { module: true, action: true, effect: true, scope: true, fieldMode: true, fieldList: true },
     });
     for (const p of positionPerms) {

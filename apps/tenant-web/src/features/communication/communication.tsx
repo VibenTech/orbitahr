@@ -21,6 +21,7 @@ import {
   useAlerts, useCreateAlert, useDeleteAlert, useCurrentUserId,
   type DMThread, type GroupChannel, type ChatMessage, type Alert,
 } from "@/hooks/use-communication-data";
+import { useCan } from "@/hooks/use-permission";
 
 /* ─── Helpers ─── */
 
@@ -376,6 +377,7 @@ function ChatView({ chat, onBack }: { chat: ActiveChat; onBack: () => void }) {
 /* ─── Message bubble ─── */
 
 function MessageBubble({ msg, isMe, showAvatar, onReply }: { msg: ChatMessage; isMe: boolean; showAvatar: boolean; onReply: () => void }) {
+  const canDelete = useCan("communication", "delete");
   const senderName = msg.sender?.name ?? msg.senderId;
 
   return (
@@ -412,7 +414,7 @@ function MessageBubble({ msg, isMe, showAvatar, onReply }: { msg: ChatMessage; i
             <button onClick={() => toast("React — coming soon")} className="rounded p-0.5 text-muted-foreground hover:text-foreground">
               <Smile className="h-3 w-3" />
             </button>
-            {isMe && (
+            {isMe && canDelete && (
               <button onClick={() => toast.success("Message deleted")} className="rounded p-0.5 text-muted-foreground hover:text-destructive">
                 <Trash2 className="h-3 w-3" />
               </button>
@@ -437,6 +439,7 @@ const ALERT_CATEGORY_VARIANT: Record<string, "info" | "warning" | "destructive" 
 function AlertsList({ onNew }: { onNew: () => void }) {
   const { data: alerts = [], isLoading } = useAlerts();
   const { mutate: deleteAlert } = useDeleteAlert();
+  const canDelete = useCan("communication", "delete");
 
   if (isLoading) return <LoadingSkeleton />;
 
@@ -463,12 +466,14 @@ function AlertsList({ onNew }: { onNew: () => void }) {
             <p className="mt-0.5 line-clamp-2 text-[12px] text-muted-foreground">{a.body}</p>
             <p className="mt-1 text-[11px] text-muted-foreground">{fmtRelative(a.publishDate)}</p>
           </div>
-          <button
-            className="mt-0.5 shrink-0 rounded p-1 text-muted-foreground hover:text-destructive"
-            onClick={() => deleteAlert(a.id, { onSuccess: () => toast.success("Alert deleted") })}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
+          {canDelete && (
+            <button
+              className="mt-0.5 shrink-0 rounded p-1 text-muted-foreground hover:text-destructive"
+              onClick={() => deleteAlert(a.id, { onSuccess: () => toast.success("Alert deleted") })}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       ))}
     </div>

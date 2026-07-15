@@ -7,6 +7,8 @@ import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { config } from '../config/server';
 import { hasPermission } from '../utils/hasPermission';
+import { resolveWidestScope } from '../utils/permissionScope';
+import type { PrismaClient } from '@prisma/tenant-client';
 
 function paramString(v: string | string[] | undefined): string | undefined {
   if (v === undefined) return undefined;
@@ -99,6 +101,83 @@ export class UploadController {
   }
 
   // GET /api/uploads/tenants/:slug/:category/:filename — auth-gated file proxy
+  /**
+   * Object-level authorization for the file proxy. Returns true if the caller
+   * may read this object.
+   *  - avatars / logos: public (the route bypasses auth for them).
+   *  - documents: must own the Document/EmployeeDocument, or hold a
+   *    document:view scope that covers its owner (private docs excepted).
+   *  - payslips: payroll:view / payroll:export (employees read their own via
+   *    the separate generated-PDF route, which is row-scoped).
+   *  - resumes: jobs:view (recruitment).
+   */
+  private async canServe(req: Request, category: FileCategory, objectKey: string): Promise<boolean> {
+    if (category === 'avatars' || category === 'logos') return true;
+
+    const user = req.user;
+    if (!user) return false;
+    if (user.isSuperAdmin) return true;
+
+    const db = getDb(req);
+    const workspaceId = user.workspaceId!;
+
+    if (category === 'payslips') {
+      return hasPermission(user, 'payroll:view') || hasPermission(user, 'payroll:export');
+    }
+
+    if (category === 'resumes') {
+      return hasPermission(user, 'jobs:view');
+    }
+
+    if (category === 'documents') {
+      // Company document (may have no owner) or an employee's legal document.
+      const doc = await db.document.findFirst({
+        where: { objectKey, workspaceId, deletedAt: null },
+        select: { ownerEmployeeId: true, visibility: true },
+      });
+      if (doc) {
+        // Non-private company docs are readable by anyone with document:view.
+        if (doc.visibility !== 'PRIVATE' && hasPermission(user, 'document:view')) return true;
+        return this.scopeCoversOwner(user, workspaceId, doc.ownerEmployeeId, db);
+      }
+
+      const empDoc = await db.employeeDocument.findFirst({
+        where: { objectKey, workspaceId },
+        select: { employeeId: true },
+      });
+      if (empDoc) {
+        return this.scopeCoversOwner(user, workspaceId, empDoc.employeeId, db);
+      }
+
+      // No row references this key — it is orphaned/unknown; deny.
+      return false;
+    }
+
+    return false;
+  }
+
+  /** Whether the caller's document:view scope covers a doc owned by ownerEmployeeId. */
+  private async scopeCoversOwner(
+    user: NonNullable<Request['user']>,
+    workspaceId: string,
+    ownerEmployeeId: string | null | undefined,
+    db: PrismaClient,
+  ): Promise<boolean> {
+    const scope = await resolveWidestScope(user.userId, workspaceId, 'document', 'view', db);
+    if (!scope) return false;
+    if (scope === 'all') return true;
+    if (ownerEmployeeId && ownerEmployeeId === user.employeeId) return true;
+    if (ownerEmployeeId && (scope === 'team' || scope === 'department')) {
+      const target = await db.employee.findFirst({
+        where: { id: ownerEmployeeId, workspaceId },
+        select: { managerId: true, departmentId: true },
+      });
+      if (scope === 'team' && target?.managerId === user.employeeId) return true;
+      if (scope === 'department' && target?.departmentId && target.departmentId === user.departmentId) return true;
+    }
+    return false;
+  }
+
   async serveFile(req: Request, res: Response): Promise<void> {
     try {
       const slug = paramString(req.params.slug);
@@ -133,6 +212,17 @@ export class UploadController {
       }
 
       const objectKey = `tenants/${slug}/${category}/${decoded}`;
+
+      // Object-level authorization. Tenant-slug matching alone let any signed-in
+      // user stream any document/payslip/résumé in their tenant given the key
+      // (H-6). avatars/logos are intentionally public (the route skips auth for
+      // them). Everything else is checked against the owning row's scope.
+      const authorized = await this.canServe(req, category as FileCategory, objectKey);
+      if (!authorized) {
+        res.status(403).json({ success: false, message: 'Access denied' });
+        return;
+      }
+
       const stat = await storageService.statObject(objectKey);
       const md = stat.metaData;
       let contentType =

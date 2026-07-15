@@ -24,6 +24,7 @@ import {
   useAddProjectMember, useRemoveProjectMember,
 } from "@/hooks/use-projects-data";
 import type { Project, Task, Space, Employee } from "@/types";
+import { useCan } from "@/hooks/use-permission";
 import {
   DndContext, DragOverlay, useDraggable, useDroppable,
   PointerSensor, useSensor, useSensors, closestCorners,
@@ -728,6 +729,7 @@ function WorkloadView({ tasks, empMap }: { tasks: Task[]; empMap: EmpMap }) {
 function TeamView({ project, tasks, employees, empMap }: { project: Project; tasks: Task[]; employees: Employee[]; empMap: EmpMap }) {
   const [inviteOpen, setInviteOpen] = React.useState(false);
   const { mutate: removeMember } = useRemoveProjectMember();
+  const canDelete = useCan("projects", "delete");
 
   const projMembers = (project.members as any[]) ?? [];
 
@@ -766,7 +768,7 @@ function TeamView({ project, tasks, employees, empMap }: { project: Project; tas
                 </div>
                 <p className="truncate text-[12px] text-muted-foreground">{m.role}</p>
               </div>
-              {!m.isOwner && (
+              {!m.isOwner && canDelete && (
                 <Button variant="ghost" size="icon-sm" onClick={() => removeMember({ projectId: project.id, employeeId: m.employeeId }, { onSuccess: () => toast.success(`Removed ${m.name}`) })} title="Remove from project">
                   <X className="h-4 w-4 text-muted-foreground" />
                 </Button>
@@ -832,6 +834,7 @@ function TaskDetail({ task, empMap, employees, onClose, isSubtask: isSub }: { ta
   const { mutate: deleteTask } = useDeleteTask();
   const { mutate: addComment } = useAddComment();
   const { mutate: deleteComment } = useDeleteComment();
+  const canDelete = useCan("projects", "delete");
 
   const openSubtask = openSubtaskId ? subtasks.find((s) => s.id === openSubtaskId) ?? null : null;
 
@@ -974,7 +977,7 @@ function TaskDetail({ task, empMap, employees, onClose, isSubtask: isSub }: { ta
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
                         <button onClick={() => setOpenSubtaskId(st.id)} className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100"><Pencil className="h-3 w-3" /></button>
-                        <button onClick={() => removeSubtask(st.id)} className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-destructive group-hover:opacity-100"><Trash2 className="h-3 w-3" /></button>
+                        {canDelete && <button onClick={() => removeSubtask(st.id)} className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-destructive group-hover:opacity-100"><Trash2 className="h-3 w-3" /></button>}
                       </div>
                     </div>
                   );
@@ -997,7 +1000,7 @@ function TaskDetail({ task, empMap, employees, onClose, isSubtask: isSub }: { ta
                     <div className="flex items-center gap-2">
                       <span className="text-[12px] font-medium text-foreground">{c.authorName ?? empName(empMap, c.userId)}</span>
                       <span className="text-[11px] text-muted-foreground">{c.createdAt ? new Date(c.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}</span>
-                      <button onClick={() => deleteComment({ taskId: task.id, commentId: c.id }, { onSuccess: () => toast.success("Comment deleted") })} className="ml-auto rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"><Trash2 className="h-3 w-3" /></button>
+                      {canDelete && <button onClick={() => deleteComment({ taskId: task.id, commentId: c.id }, { onSuccess: () => toast.success("Comment deleted") })} className="ml-auto rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"><Trash2 className="h-3 w-3" /></button>}
                     </div>
                     <p className="text-[13px] text-muted-foreground">{c.content}</p>
                   </div>
@@ -1013,7 +1016,9 @@ function TaskDetail({ task, empMap, employees, onClose, isSubtask: isSub }: { ta
         </div>
 
         <div className="flex items-center justify-between border-t border-border bg-muted/30 px-5 py-3">
-          <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => deleteTask(task.id, { onSuccess: () => { toast.success("Task deleted"); onClose(); } })}><Trash2 className="h-3.5 w-3.5" /> Delete</Button>
+          {canDelete ? (
+            <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => deleteTask(task.id, { onSuccess: () => { toast.success("Task deleted"); onClose(); } })}><Trash2 className="h-3.5 w-3.5" /> Delete</Button>
+          ) : <span />}
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast("Fields are editable inline above")}><Pencil className="h-3.5 w-3.5" /> Edit</Button>
         </div>
       </aside>
@@ -1226,6 +1231,7 @@ function CreateProjectSheet({ spaceId, spaces, employees, onClose, onCreated }: 
 
 function EditProjectSheet({ project, spaces, onClose }: { project: Project; spaces: Space[]; onClose: () => void }) {
   const { update, remove } = useProjects();
+  const canDelete = useCan("projects", "delete");
   const [values, setValues] = React.useState<Record<string, any>>({
     name: project.name,
     description: project.description ?? "",
@@ -1270,7 +1276,7 @@ function EditProjectSheet({ project, spaces, onClose }: { project: Project; spac
           <FormBuilder fields={fields} values={values} onChange={(n, v) => setValues((s) => ({ ...s, [n]: v }))} errors={{}} />
         </OrbitaSheetBody>
         <OrbitaSheetFooter>
-          <Button variant="ghost" className="gap-1.5 text-destructive hover:text-destructive" onClick={del}><Trash2 className="h-4 w-4" /> Delete</Button>
+          {canDelete && <Button variant="ghost" className="gap-1.5 text-destructive hover:text-destructive" onClick={del}><Trash2 className="h-4 w-4" /> Delete</Button>}
           <div className="flex-1" />
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button onClick={submit} disabled={loading}>Save</Button>

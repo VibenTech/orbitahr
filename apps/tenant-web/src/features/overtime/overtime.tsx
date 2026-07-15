@@ -44,6 +44,7 @@ import { performBulkDelete, performStatusChange } from "@/services/crud-dispatch
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { useOvertime } from "@/hooks/use-entities";
+import { useCan } from "@/hooks/use-permission";
 import { overtimePolicyApi } from "@/lib/api/overtime-policy";
 import type { Overtime } from "@/types";
 
@@ -385,6 +386,7 @@ function RuleCard({
 }
 
 function RequestsTable({ items, isLoading }: { items: Overtime[]; isLoading: boolean }) {
+  const canApprove = useCan("overtime", "approve");
   const columns: Column<Overtime>[] = [
     {
       key: "employeeName",
@@ -453,7 +455,7 @@ function RequestsTable({ items, isLoading }: { items: Overtime[]; isLoading: boo
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-          {r.status === "pending" && (
+          {r.status === "pending" && canApprove && (
             <>
               <Button size="icon-sm" variant="outline" className="text-success hover:bg-success/10 hover:text-success" onClick={() => performStatusChange("overtime", r.id, "approved").then(() => toast.success("Approved ✓"))} title="Approve">
                 <CheckCircle2 className="h-3.5 w-3.5" />

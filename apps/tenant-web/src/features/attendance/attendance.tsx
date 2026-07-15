@@ -147,7 +147,7 @@ const tooltipStyle = {
 
 export function AttendanceModule() {
   // ─── TanStack Query data ────────────────────────────────────
-  const { items: attendance, total, truncated, isLoading } = useAttendanceFeed();
+  const { items: attendance, total, truncated, isLoading, isError: attError, refetch: refetchAtt } = useAttendanceFeed();
   const { items: employees } = useEmployees();
 
   // PUT /api/attendance/policy requires attendance:edit or settings:edit — without
@@ -411,7 +411,7 @@ export function AttendanceModule() {
               <Badge variant="success" dot>{attendance.length} active</Badge>
             </CardHeader>
             <CardContent>
-              <TodayCheckInsTable attendance={attendance} isLoading={isLoading} displayName={displayName} displayDept={displayDept} />
+              <TodayCheckInsTable attendance={attendance} isLoading={isLoading} isError={attError} onRetry={refetchAtt} displayName={displayName} displayDept={displayDept} />
             </CardContent>
           </Card>
         </TabsContent>
@@ -607,11 +607,15 @@ function LiveClockStrip({ presentCount, lateCount }: { presentCount: number; lat
 function TodayCheckInsTable({
   attendance,
   isLoading,
+  isError,
+  onRetry,
   displayName,
   displayDept,
 }: {
   attendance: Attendance[];
   isLoading: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
   displayName: (id: string) => string;
   displayDept: (id: string) => string;
 }) {
@@ -778,6 +782,8 @@ function TodayCheckInsTable({
     <DataTable
       columns={columns}
       data={attendance}
+      isError={isError}
+      onRetry={onRetry}
       getRowId={(r) => r.id}
       searchKeys={["userId", "status", "source", "approvalStatus"]}
       searchPlaceholder="Search check-ins..."
