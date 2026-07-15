@@ -37,6 +37,13 @@ export interface User {
   positionId?: string;
   phone?: string;
   address?: string;
+  bio?: string | null;
+  linkedinUrl?: string | null;
+  githubUrl?: string | null;
+  websiteUrl?: string | null;
+  location?: string | null;
+  jobTitle?: string | null;
+  lastLoginAt?: string | null;
   city?: string;
   country?: string;
   dateOfBirth?: string;

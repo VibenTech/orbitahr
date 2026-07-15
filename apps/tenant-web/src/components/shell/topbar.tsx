@@ -224,7 +224,7 @@ export function Topbar() {
               </div>
             </div>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="gap-2" onClick={() => window.location.href = "/settings"}>
+            <DropdownMenuItem className="gap-2" onClick={() => window.location.href = "/profile"}>
               <UserCircle className="h-4 w-4" /> My profile
             </DropdownMenuItem>
             <DropdownMenuItem className="gap-2" onClick={() => window.location.href = "/settings"}>

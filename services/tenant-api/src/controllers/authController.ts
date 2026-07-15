@@ -5,8 +5,10 @@ import { auditService } from '../services/auditService';
 import { config } from '../config/server';
 import type { LoginRequest } from '../types';
 import { redis } from '../lib/redis';
-import { getDb } from '../utils/getDb';
+import { getDb, getTenantSlug } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
+import { disallowedWriteFields, expandFieldRule, type FieldRule } from '../utils/fieldAccess';
+import { loadModulePolicy } from '../utils/fieldPolicyLoader';
 
 const authService = new AuthService();
 
@@ -24,6 +26,54 @@ const REFRESH_COOKIE_OPTS = {
 
 function getSlug(req: Request): string {
   return req.tenant?.slug ?? '';
+}
+
+/* ── My Profile field policy ─────────────────────────────────────────
+   The profile endpoints are self-service (own record only, no delete),
+   but field visibility/editability still follows the caller's OWN
+   employee-module field rules: if they hold an employee:edit grant its
+   field rule governs writes, otherwise their employee:view rule does.
+   Personal fields outside the employee field catalog (display name,
+   avatar, bio, social links) are always self-editable. */
+
+const OPEN_RULE: FieldRule = { mode: 'all', list: [] };
+
+// Body keys not governed by the employee field catalog — always self-editable.
+const PROFILE_ALWAYS_ALLOW = ['name', 'avatarUrl', 'bio', 'linkedinUrl', 'githubUrl', 'websiteUrl'] as const;
+
+/** Field rule that governs the caller's own profile for a direction. */
+function ownProfileFieldRule(req: Request, preferred: 'edit' | 'view'): FieldRule {
+  if (req.user?.isSuperAdmin) return OPEN_RULE;
+  const perms = req.user?.detailedPermissions ?? [];
+  const row =
+    (preferred === 'edit' ? perms.find((p) => p.module === 'employee' && p.action === 'edit') : undefined) ??
+    perms.find((p) => p.module === 'employee' && p.action === 'view');
+  return row?.fields ?? OPEN_RULE;
+}
+
+// Catalog fields whose values are stripped from GET /profile when the
+// caller's own view rule hides them. Identity/context keys (email, name,
+// role, department, workspaces, …) are never stripped from a user's own
+// profile — the auth store consumes this response.
+const PROFILE_SENSITIVE_CATALOG_FIELDS = ['salary', 'bank_details', 'phone', 'address', 'birthday', 'emergency_contact'] as const;
+
+/** Strips profile response keys the caller's employee:view field rule hides. */
+function stripHiddenProfileFields<T extends Record<string, unknown>>(
+  profile: T,
+  rule: FieldRule,
+  readMap: Record<string, readonly string[]>,
+): T {
+  if (rule.mode === 'all') return profile;
+  // getUserProfile returns dateOfBirth for the `birthday` catalog field.
+  const map: Record<string, readonly string[]> = { ...readMap, birthday: [...(readMap.birthday ?? []), 'dateOfBirth'] };
+  const visible = (catalogId: string) =>
+    rule.mode === 'include' ? rule.list.includes(catalogId) : !rule.list.includes(catalogId);
+  const out: Record<string, unknown> = { ...profile };
+  for (const catalogId of PROFILE_SENSITIVE_CATALOG_FIELDS) {
+    if (visible(catalogId)) continue;
+    for (const key of map[catalogId] ?? []) delete out[key];
+  }
+  return out as T;
 }
 
 export class AuthController {
@@ -115,7 +165,9 @@ export class AuthController {
   async getProfile(req: Request, res: Response): Promise<void> {
     try {
       const profile = await authService.getUserProfile(req.user!.userId, req.user!.workspaceId!, getDb(req));
-      res.json({ success: true, message: 'Profile retrieved successfully', data: profile });
+      const { read } = await loadModulePolicy(getTenantSlug(req), 'employee', getDb(req));
+      const data = stripHiddenProfileFields(profile as unknown as Record<string, unknown>, ownProfileFieldRule(req, 'view'), read);
+      res.json({ success: true, message: 'Profile retrieved successfully', data });
     } catch (error) {
       res.status(404).json(errorResponse(error instanceof Error ? error.message : 'Failed to retrieve profile'));
     }
@@ -124,8 +176,19 @@ export class AuthController {
   // PUT /api/auth/profile
   async updateProfile(req: Request, res: Response): Promise<void> {
     try {
+      const { read, write } = await loadModulePolicy(getTenantSlug(req), 'employee', getDb(req));
+      const writeRule = expandFieldRule(ownProfileFieldRule(req, 'edit'), {
+        ...write,
+        birthday: [...(write.birthday ?? []), 'dateOfBirth'],
+      });
+      const violations = disallowedWriteFields(req.body ?? {}, writeRule, PROFILE_ALWAYS_ALLOW);
+      if (violations.length > 0) {
+        res.status(403).json(errorResponse(`Not permitted to edit: ${violations.join(', ')}`));
+        return;
+      }
       const profile = await authService.updateUserProfile(req.user!.userId, req.user!.workspaceId!, req.body, getDb(req));
-      res.json({ success: true, message: 'Profile updated successfully', data: profile });
+      const data = stripHiddenProfileFields(profile as unknown as Record<string, unknown>, ownProfileFieldRule(req, 'view'), read);
+      res.json({ success: true, message: 'Profile updated successfully', data });
     } catch (error) {
       sendCrudError(req, res, error, 'Failed to update profile');
     }
