@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { body, param } from 'express-validator';
+import { body, param, query } from 'express-validator';
 import path from 'path';
 import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import { getDb, getTenantSlug } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
+import { parseListPagination, listPaginationMeta, LIST_MAX_PAGE_SIZE } from '../utils/pagination';
 import { storageService } from '../services/storageService';
 import { NotificationService } from '../services/notificationService';
 import { resolveWidestScope, type PermissionScope } from '../utils/permissionScope';
@@ -169,26 +170,51 @@ async function scopeCoversOwner(
 }
 
 // ── GET /api/documents ───────────────────────────────────────────────────────
-router.get('/', requirePermission('document:view'), async (req: Request, res: Response): Promise<void> => {
-  try {
-    const db = getDb(req);
-    const workspaceId = req.user!.workspaceId!;
-    const { folder, ownerEmployeeId, requireSignature } = req.query as Record<string, string | undefined>;
+router.get(
+  '/',
+  requirePermission('document:view'),
+  query('page').optional().isInt({ min: 1 }),
+  query('limit').optional().isInt({ min: 1, max: LIST_MAX_PAGE_SIZE }),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const workspaceId = req.user!.workspaceId!;
+      const { folder, ownerEmployeeId, requireSignature } = req.query as Record<string, string | undefined>;
 
-    const viewer = await viewerFor(req, 'view');
-    const where: any = { workspaceId, deletedAt: null, ...scopeWhere(viewer) };
-    if (folder) where.folder = folder;
-    if (ownerEmployeeId) where.ownerEmployeeId = ownerEmployeeId;
-    if (requireSignature !== undefined) where.requireSignature = requireSignature === 'true';
+      const viewer = await viewerFor(req, 'view');
+      const where: any = { workspaceId, deletedAt: null, ...scopeWhere(viewer) };
+      if (folder) where.folder = folder;
+      if (ownerEmployeeId) where.ownerEmployeeId = ownerEmployeeId;
+      if (requireSignature !== undefined) where.requireSignature = requireSignature === 'true';
 
-    const rows = await (db as any).document.findMany({ where, orderBy: { uploadedDate: 'desc' }, include: docInclude });
-    const rule = expandFieldRule(getFieldRule(req, 'document', 'view'), DOCUMENT_READ_MAP);
-    res.json(successResponse(filterFields(rows.map(transformDocument), rule, DOCUMENT_READ_ALWAYS_KEEP), 'Documents'));
-  } catch (err) {
-    logApiError(req, 'documents.GET_list', err);
-    res.status(500).json(errorResponse('Internal server error'));
-  }
-});
+      const { page, limit, skip, take } = parseListPagination(req.query);
+      const [total, rows] = await Promise.all([
+        (db as any).document.count({ where }),
+        (db as any).document.findMany({
+          where,
+          // `id` tiebreaker: uploadedDate can tie, so add a total-order key to
+          // keep client-side multi-page assembly free of drops/duplicates.
+          orderBy: [{ uploadedDate: 'desc' }, { id: 'desc' }],
+          include: docInclude,
+          skip,
+          take,
+        }),
+      ]);
+      const rule = expandFieldRule(getFieldRule(req, 'document', 'view'), DOCUMENT_READ_MAP);
+      res.json(
+        successResponse(
+          filterFields(rows.map(transformDocument), rule, DOCUMENT_READ_ALWAYS_KEEP),
+          'Documents',
+          listPaginationMeta(page, limit, total),
+        ),
+      );
+    } catch (err) {
+      logApiError(req, 'documents.GET_list', err);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  },
+);
 
 // ── GET /api/documents/stats ─────────────────────────────────────────────────
 router.get('/stats', requirePermission('document:view'), async (req: Request, res: Response): Promise<void> => {

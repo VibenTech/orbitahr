@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -194,8 +195,9 @@ export function MyProfileModule() {
   };
 
   return (
-    <div className="space-y-6">
-      <PageHeader
+    <ModuleScaffold>
+      <div className="space-y-6">
+        <PageHeader
         title="My Profile"
         description="Your personal information — edit what your permissions allow."
         icon={<UserCircle className="h-5 w-5" />}
@@ -347,7 +349,8 @@ export function MyProfileModule() {
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </ModuleScaffold>
   );
 }
 

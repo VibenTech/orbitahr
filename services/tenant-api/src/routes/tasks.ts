@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { body, param } from 'express-validator';
+import { body, param, query } from 'express-validator';
 import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
+import { parseListPagination, listPaginationMeta, LIST_MAX_PAGE_SIZE } from '../utils/pagination';
 import { hasPermission } from '../utils/hasPermission';
 
 const router = Router();
@@ -91,6 +92,9 @@ async function generateTaskNumber(db: any, workspaceId: string, projectId: strin
 router.get(
   '/',
   requirePermission('projects:view'),
+  query('page').optional().isInt({ min: 1 }),
+  query('limit').optional().isInt({ min: 1, max: LIST_MAX_PAGE_SIZE }),
+  validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
@@ -98,12 +102,20 @@ router.get(
       const where: any = { workspaceId: req.user!.workspaceId!, deletedAt: null, parentTaskId: null };
       if (projectId) where.projectId = projectId;
       if (status) where.status = status;
-      const rows = await (db as any).task.findMany({
-        where,
-        orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-        include: taskInclude,
-      });
-      res.json(successResponse(rows.map(transformTask), 'Tasks'));
+      const { page, limit, skip, take } = parseListPagination(req.query);
+      const [total, rows] = await Promise.all([
+        (db as any).task.count({ where }),
+        (db as any).task.findMany({
+          where,
+          // `id` tiebreaker makes the sort a total order so multi-page
+          // assembly on the client can't drop/duplicate rows with equal keys.
+          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+          include: taskInclude,
+          skip,
+          take,
+        }),
+      ]);
+      res.json(successResponse(rows.map(transformTask), 'Tasks', listPaginationMeta(page, limit, total)));
     } catch (err) {
       logApiError(req, 'tasks.GET_list', err);
       res.status(500).json(errorResponse('Internal server error'));

@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { body, param } from 'express-validator';
+import { body, param, query } from 'express-validator';
 import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+import { parseListPagination, listPaginationMeta, LIST_MAX_PAGE_SIZE } from '../utils/pagination';
 
 const router = Router();
 router.use(authenticateToken);
@@ -98,19 +99,36 @@ const projectInclude = {
 router.get(
   '/',
   requirePermission('projects:view'),
+  query('page').optional().isInt({ min: 1 }),
+  query('limit').optional().isInt({ min: 1, max: LIST_MAX_PAGE_SIZE }),
+  validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
       const { spaceId } = req.query as Record<string, string | undefined>;
       const where: any = { workspaceId: req.user!.workspaceId!, deletedAt: null };
       if (spaceId) where.spaceId = spaceId;
-      const rows = await (db as any).project.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        include: projectInclude,
-      });
+      const { page, limit, skip, take } = parseListPagination(req.query);
+      const [total, rows] = await Promise.all([
+        (db as any).project.count({ where }),
+        (db as any).project.findMany({
+          where,
+          // `id` tiebreaker makes createdAt-desc a total order for stable
+          // multi-page assembly on the client.
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          include: projectInclude,
+          skip,
+          take,
+        }),
+      ]);
       const rule = expandFieldRule(getFieldRule(req, 'projects', 'view'), PROJECTS_READ_MAP);
-      res.json(successResponse(filterFields(rows.map(transformProject), rule, PROJECTS_READ_ALWAYS_KEEP), 'Projects'));
+      res.json(
+        successResponse(
+          filterFields(rows.map(transformProject), rule, PROJECTS_READ_ALWAYS_KEEP),
+          'Projects',
+          listPaginationMeta(page, limit, total),
+        ),
+      );
     } catch (err) {
       logApiError(req, 'projects.GET_list', err);
       res.status(500).json(errorResponse('Internal server error'));
