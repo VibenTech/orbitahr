@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -34,6 +33,7 @@ import {
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useEmployees } from "@/hooks/use-entities";
+import { openEmployeeProfile, type EmployeeProfile } from "@/components/shell/employee-profile-sheet";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useTranslation } from "@/lib/i18n";
 import type { Employee } from "@/types";
@@ -49,6 +49,10 @@ type OrgNodeType = {
   managerId?: string | null;
   tone?: string;
   isYou?: boolean;
+  /** The full employee record this node was built from, so "View profile"
+   *  can open the profile sheet (which reads the complete record) instead of
+   *  navigating to a non-existent /employees/[id] route. */
+  source?: Employee;
   children: OrgNodeType[];
 };
 
@@ -90,6 +94,7 @@ function buildOrgForest(employees: Employee[], meId: string | null | undefined, 
       managerId: e.managerId ?? null,
       tone: dept ? deptTone.get(dept) : undefined,
       isYou: !!meId && e.id === meId,
+      source: e,
       children: [],
     });
 
@@ -843,12 +848,16 @@ function EmployeeProfileDrawer({
         </div>
 
         <div className="border-t border-border pt-4 flex justify-end">
-          <Link href={`/employees/${node.id}`}>
-            <Button variant="default" size="sm" className="gap-1.5 text-xs">
-              <ExternalLink className="h-3.5 w-3.5" />
-              {t("viewProfile")}
-            </Button>
-          </Link>
+          <Button
+            variant="default"
+            size="sm"
+            className="gap-1.5 text-xs"
+            disabled={!node.source}
+            onClick={() => node.source && openEmployeeProfile(node.source as unknown as EmployeeProfile)}
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            {t("viewProfile")}
+          </Button>
         </div>
       </SheetContent>
     </Sheet>

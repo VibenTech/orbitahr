@@ -70,4 +70,40 @@ DATABASE_URL="$TENANT_B_URL" bunx prisma migrate deploy --schema="${ROOT}/packag
 echo ">>> Re-run tenant ${TENANT_A} (must be no-op / idempotent)…"
 DATABASE_URL="$TENANT_A_URL" bunx prisma migrate deploy --schema="${ROOT}/packages/prisma-tenant/schema.prisma"
 
+# ─────────────────────────────────────────────────────────────────
+# Partial unique indexes are hand-written raw SQL in the init migration —
+# Prisma's schema.prisma cannot express them, so `migrate diff` never reports
+# them missing. A future squash regenerated from schema.prisma would SILENTLY
+# drop all of them, and losing e.g. workspace_default_uq corrupts data quietly
+# (two default workspaces) rather than failing loudly. This assertion is the
+# safety net: it fails CI the moment any of the nine goes missing.
+# ─────────────────────────────────────────────────────────────────
+echo ">>> Asserting the 9 hand-maintained partial unique indexes exist on ${TENANT_A}…"
+EXPECTED_INDEXES=(
+  role_org_name_uq
+  role_assignment_org_uq
+  permission_cache_org_uq
+  leave_policy_active_uq
+  employee_compensation_open_uq
+  employee_assignment_open_uq
+  workspace_default_uq
+  currency_base_uq
+  membership_default_uq
+)
+missing_indexes=0
+for idx in "${EXPECTED_INDEXES[@]}"; do
+  found="$(psql "$TENANT_A_URL" -tAc "SELECT 1 FROM pg_indexes WHERE indexname = '${idx}';" || true)"
+  if [ "$found" != "1" ]; then
+    echo "  MISSING partial unique index: ${idx}" >&2
+    missing_indexes=1
+  fi
+done
+if [ "$missing_indexes" -ne 0 ]; then
+  echo "ERROR: one or more partial unique indexes are missing from the migrated schema." >&2
+  echo "       They live as raw SQL in packages/prisma-tenant/migrations/*_init/migration.sql" >&2
+  echo "       and must be preserved in any squash/regeneration." >&2
+  exit 1
+fi
+echo ">>> OK — all 9 partial unique indexes present."
+
 echo ">>> OK — all migration deploy steps succeeded on ephemeral databases."

@@ -44,34 +44,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-// Common option sets
-const DEPTS = [
-  { label: "Engineering", value: "engineering" },
-  { label: "Sales", value: "sales" },
-  { label: "Design", value: "design" },
-  { label: "Operations", value: "operations" },
-  { label: "People", value: "people" },
-  { label: "Finance", value: "finance" },
-];
-
-const LEAVE_TYPES = [
-  { label: "Annual Leave", value: "annual" },
-  { label: "Sick Leave", value: "sick" },
-  { label: "Unpaid Leave", value: "unpaid" },
-  { label: "Maternity", value: "maternity" },
-  { label: "Paternity", value: "paternity" },
-  { label: "Bereavement", value: "bereavement" },
-];
-
-const EXPENSE_CATS = [
-  { label: "Travel", value: "travel" },
-  { label: "Meals", value: "meals" },
-  { label: "Equipment", value: "equipment" },
-  { label: "Training", value: "training" },
-  { label: "Software", value: "software" },
-  { label: "Other", value: "other" },
-];
-
+// Common option sets. Department/leave-type/expense-category pickers now pull
+// live records from the tenant DB via each field's `optionsSource` (resolved in
+// modal-host.tsx) — the old hardcoded DEPTS/LEAVE_TYPES/EXPENSE_CATS mock lists
+// were dead and have been removed.
 const PRIORITY = [
   { label: "Low", value: "low" },
   { label: "Medium", value: "medium" },

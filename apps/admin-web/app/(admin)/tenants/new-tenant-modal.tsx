@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { TENANT_FEATURE_IDS, TENANT_FEATURE_OPTIONS } from '@/lib/tenant-features';
-import { X, Loader2 } from 'lucide-react';
+import { X, Loader2, Eye, EyeOff } from 'lucide-react';
 
 const PLANS = ['STARTER', 'GROWTH', 'ENTERPRISE'];
 
@@ -24,6 +24,7 @@ export function NewTenantModal({ onClose, onCreated }: Props) {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   const set = (key: string, value: unknown) =>
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -113,15 +114,38 @@ export function NewTenantModal({ onClose, onCreated }: Props) {
 
             <div>
               <label className="admin-label">Admin Password *</label>
-              <input
-                required
-                type="password"
-                minLength={8}
-                value={form.adminPassword}
-                onChange={(e) => set('adminPassword', e.target.value)}
-                className="admin-input"
-                placeholder="Min. 8 characters"
-              />
+              <div style={{ position: 'relative' }}>
+                <input
+                  required
+                  type={showPassword ? 'text' : 'password'}
+                  minLength={8}
+                  value={form.adminPassword}
+                  onChange={(e) => set('adminPassword', e.target.value)}
+                  className="admin-input"
+                  placeholder="Min. 8 characters"
+                  style={{ paddingRight: '2.5rem' }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  tabIndex={-1}
+                  style={{
+                    position: 'absolute',
+                    right: '0.625rem',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    display: 'flex',
+                    background: 'none',
+                    border: 'none',
+                    padding: 0,
+                    cursor: 'pointer',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             </div>
 
             <div className="grid-form-2col" style={{ gap: '0.875rem' }}>

@@ -18,6 +18,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { CalendarIcon, ChevronDown, Check, Camera, ImageIcon, FileUp, FileText, X } from "lucide-react";
+import { PasswordInput } from "@/components/shared/password-input";
 import { parseDateOnly, toDateOnlyString, formatDateOnly } from "@/lib/date-only";
 
 export type FieldDef = {
@@ -219,6 +220,18 @@ function renderControl(
             {field.placeholder}
           </span>
         </div>
+      );
+    case "password":
+      return (
+        <PasswordInput
+          id={id}
+          value={value ?? ""}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={field.placeholder}
+          autoComplete="new-password"
+          className={cn(invalid && invalidRing)}
+          aria-invalid={invalid}
+        />
       );
     case "tags":
       return <TagInput value={value ?? []} onChange={onChange} placeholder={field.placeholder} id={id} />;

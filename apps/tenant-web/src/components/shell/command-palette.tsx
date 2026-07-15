@@ -19,6 +19,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { EmployeeAvatar } from "@/components/shared/employee-avatar";
+import { useEmployees } from "@/hooks/use-entities";
+import { openEmployeeProfile, type EmployeeProfile } from "@/components/shell/employee-profile-sheet";
 
 const QUICK_AI = [
   "Summarize today's attendance",
@@ -27,18 +29,21 @@ const QUICK_AI = [
   "Show employees with pending reviews",
 ];
 
-const RECENT_PEOPLE = [
-  { name: "Sarah Chen", role: "Senior Engineer · Engineering" },
-  { name: "Marcus Reid", role: "Product Designer · Design" },
-  { name: "Priya Patel", role: "HR Business Partner · People" },
-  { name: "Diego Torres", role: "Engineering Manager · Engineering" },
-];
-
 export function CommandPalette() {
   const router = useRouter();
   const { commandOpen, setCommandOpen, favorites, recent, toggleFavorite } =
     useUiStore();
   const [query, setQuery] = React.useState("");
+  // Real employee directory for the People group — only fetched while the
+  // palette is open (replaces the old hardcoded RECENT_PEOPLE mock names).
+  const { items: employees } = useEmployees(undefined, { enabled: commandOpen });
+  const peopleResults = React.useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return (employees as Array<Record<string, any>>)
+      .filter((e) => `${e.name ?? ""} ${e.email ?? ""}`.toLowerCase().includes(q))
+      .slice(0, 6);
+  }, [employees, query]);
 
   React.useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -182,24 +187,23 @@ export function CommandPalette() {
             </CommandGroup>
 
             {/* People */}
-            {query && (
+            {query && peopleResults.length > 0 && (
               <CommandGroup heading="People" icon={Users}>
-                {RECENT_PEOPLE.filter((p) =>
-                  p.name.toLowerCase().includes(query.toLowerCase()),
-                ).map((p) => (
+                {peopleResults.map((p) => (
                   <CommandPrimitive.Item
-                    key={p.name}
+                    key={p.id}
                     onSelect={() => {
-                      useUiStore.getState();
-                      router.push("/employees");
+                      openEmployeeProfile(p as unknown as EmployeeProfile);
                       setCommandOpen(false);
                     }}
                     className="group flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm aria-selected:bg-primary/10"
                   >
-                    <EmployeeAvatar name={p.name} size="sm" />
+                    <EmployeeAvatar name={p.name} src={p.avatarUrl ?? undefined} size="sm" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-foreground">{p.name}</p>
-                      <p className="truncate text-[11px] text-muted-foreground">{p.role}</p>
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {[p.role, p.department].filter(Boolean).join(" · ")}
+                      </p>
                     </div>
                   </CommandPrimitive.Item>
                 ))}
