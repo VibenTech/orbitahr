@@ -1,9 +1,19 @@
 import express from 'express';
 import { timingSafeEqual } from 'crypto';
+import rateLimit from 'express-rate-limit';
 import { provisionTenant, deprovisionTenant } from './provision';
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
+
+// Strict rate limiter on provisioning operations (20 requests per 15 min per IP)
+const provisionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many provisioning requests from this IP, please try again later' },
+});
 
 const PROVISIONING_SECRET = process.env['PROVISIONING_SECRET'];
 if (!PROVISIONING_SECRET || PROVISIONING_SECRET.length < 32) {
@@ -28,7 +38,7 @@ function verifySecret(req: express.Request, res: express.Response): boolean {
 }
 
 // ── POST /provision ─────────────────────────────────────
-app.post('/provision', async (req, res) => {
+app.post('/provision', provisionLimiter, async (req, res) => {
   if (!verifySecret(req, res)) return;
 
   const { slug, name, adminEmail, adminPassword, plan, features } = req.body as {
@@ -58,8 +68,9 @@ app.post('/provision', async (req, res) => {
 });
 
 // ── POST /deprovision ────────────────────────────────────
-app.post('/deprovision', async (req, res) => {
+app.post('/deprovision', provisionLimiter, async (req, res) => {
   if (!verifySecret(req, res)) return;
+
 
   const { slug } = req.body as { slug: string };
   if (!slug) {

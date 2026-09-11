@@ -10,10 +10,10 @@ export const requireProjectAccess = (minimumRole?: 'VIEWER' | 'COMMENTER' | 'COL
         return;
       }
 
-      const { role, userId } = req.user;
+      const { role, userId, isSuperAdmin, workspaceId } = req.user;
 
-      // Admins bypass project-level membership checks
-      if (role === UserRole.ADMIN) {
+      // Super admins and Workspace Admins bypass project-level membership checks
+      if (isSuperAdmin || role === UserRole.ADMIN) {
         next();
         return;
       }
@@ -26,27 +26,51 @@ export const requireProjectAccess = (minimumRole?: 'VIEWER' | 'COMMENTER' | 'COL
       }
 
       const db = getDb(req);
+      const targetProjectId = projectId.trim();
 
-      // If the ID represents a Task instead of a Project, look up the parent projectId
-      const taskRecord = await db.task.findUnique({
-        where: { id: projectId.trim() },
-        select: { projectId: true },
-      });
-      if (taskRecord) {
-        projectId = taskRecord.projectId;
-      }
-
-      const membership = await db.projectUser.findUnique({
+      // Look up the project and verify workspace boundary
+      const project = await db.project.findFirst({
         where: {
-          projectId_userId: {
-            projectId: projectId.trim(),
-            userId,
-          },
+          id: targetProjectId,
+          deletedAt: null,
+          ...(workspaceId ? { workspaceId } : {}),
+        },
+        select: {
+          id: true,
+          client: true,
+          workspaceId: true,
         },
       });
 
-      // Managers bypass membership checks only for internal projects (guests cannot bypass)
-      if (!membership && role === UserRole.MANAGER) {
+      if (!project) {
+        res.status(404).json({ success: false, message: 'Project not found' });
+        return;
+      }
+
+      // Look up the employee record for this user in the workspace
+      const employee = await db.employee.findFirst({
+        where: {
+          userId,
+          deletedAt: null,
+          ...(workspaceId ? { workspaceId: project.workspaceId } : {}),
+        },
+        select: { id: true },
+      });
+
+      const membership = employee
+        ? await db.projectMember.findUnique({
+            where: {
+              projectId_employeeId: {
+                projectId: project.id,
+                employeeId: employee.id,
+              },
+            },
+          })
+        : null;
+
+      // Managers bypass membership checks only for internal projects (no external client set)
+      const isInternalProject = !project.client || project.client.trim() === '';
+      if (!membership && role === UserRole.MANAGER && isInternalProject) {
         next();
         return;
       }
@@ -59,8 +83,9 @@ export const requireProjectAccess = (minimumRole?: 'VIEWER' | 'COMMENTER' | 'COL
       // Check access roles if specified
       if (minimumRole) {
         const rolesOrder = ['VIEWER', 'COMMENTER', 'COLLABORATOR', 'OWNER'];
-        // Default to MEMBER level mapped as COLLABORATOR for backward compatibility
-        const currentRole = membership.role.toUpperCase() === 'MEMBER' ? 'COLLABORATOR' : membership.role.toUpperCase();
+        const currentRole = membership.roleInProject.toUpperCase() === 'MEMBER'
+          ? 'COLLABORATOR'
+          : membership.roleInProject.toUpperCase();
         
         const userRoleOrder = rolesOrder.indexOf(currentRole);
         const minRoleOrder = rolesOrder.indexOf(minimumRole.toUpperCase());
@@ -77,3 +102,4 @@ export const requireProjectAccess = (minimumRole?: 'VIEWER' | 'COMMENTER' | 'COL
     }
   };
 };
+

@@ -55,10 +55,29 @@ export type FilterQuery = Record<string, string | number | boolean | undefined>;
 // (403 "Workspace access revoked" — e.g. another admin deleted it). The
 // auth store registers a handler that switches the session to a surviving
 // workspace; registration avoids a client → store circular import.
-let onWorkspaceAccessRevoked: (() => void) | null = null;
+// A Set-based listener registry is used so multiple components/subscribers
+// can listen safely without overwriting each other or leaving stale callbacks.
+const workspaceAccessRevokedListeners = new Set<() => void>();
 
-export function setWorkspaceAccessRevokedHandler(handler: () => void): void {
-  onWorkspaceAccessRevoked = handler;
+export function setWorkspaceAccessRevokedHandler(handler: () => void): () => void {
+  workspaceAccessRevokedListeners.add(handler);
+  return () => {
+    workspaceAccessRevokedListeners.delete(handler);
+  };
+}
+
+export function subscribeWorkspaceAccessRevoked(handler: () => void): () => void {
+  return setWorkspaceAccessRevokedHandler(handler);
+}
+
+function triggerWorkspaceAccessRevoked(): void {
+  for (const listener of Array.from(workspaceAccessRevokedListeners)) {
+    try {
+      listener();
+    } catch (err) {
+      console.error("[client] workspaceAccessRevoked listener failed:", err);
+    }
+  }
 }
 
 // Singleton refresh promise so concurrent 401s trigger only one refresh call.
@@ -140,8 +159,8 @@ export async function apiRequest<T>(
 
       if (response.status === 403 && /workspace access revoked/i.test(errorMessage)) {
         // Fire-and-forget: the request still fails, but the registered
-        // handler re-anchors the session on a surviving workspace.
-        onWorkspaceAccessRevoked?.();
+        // handlers re-anchor the session on a surviving workspace.
+        triggerWorkspaceAccessRevoked();
       }
 
       const err = new ApiError(errorMessage, response.status, errorBody);

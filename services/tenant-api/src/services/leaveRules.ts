@@ -127,7 +127,10 @@ export async function countLeaveDays(
   if (total === 0) {
     throw new Error('This range contains no working days — it falls entirely on weekends or holidays');
   }
-  return halfDay ? Math.max(0.5, total - 0.5) : total;
+  if (halfDay && total > 1) {
+    throw new Error('Half-day leave can only be requested for single-day periods. For multi-day leave with a partial day, please submit separate requests.');
+  }
+  return halfDay ? 0.5 : total;
 }
 
 export interface LeaveRuleEmployee {

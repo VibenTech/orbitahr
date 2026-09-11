@@ -692,7 +692,17 @@ export class AttendanceService {
     }
 
     const grace = policy?.graceLateMinutes ?? DEFAULT_GRACE_MINUTES;
-    const lateMinutes = Math.max(0, utcMinutesOfDay(now) - parseHHMM(shift.start) - grace);
+    const nowMinutes = utcMinutesOfDay(now);
+    const shiftStartMinutes = parseHHMM(shift.start);
+    const shiftEndMinutes = parseHHMM(shift.end);
+    const isOvernightShift = shiftStartMinutes > shiftEndMinutes;
+
+    let diffMinutes = nowMinutes - shiftStartMinutes;
+    if (isOvernightShift && nowMinutes < 720 && shiftStartMinutes >= 720) {
+      // Shift started the previous evening (e.g. 21:00) and check-in occurred past midnight (e.g. 00:30)
+      diffMinutes = (nowMinutes + 1440) - shiftStartMinutes;
+    }
+    const lateMinutes = Math.max(0, diffMinutes - grace);
     const isLate = lateMinutes > 0;
     const weekendDays = (policy?.weekendDays ?? DEFAULT_WEEKEND_DAYS).split(',');
     const isWeekend = weekendDays.includes(DAY_NAMES[now.getUTCDay()] ?? '');

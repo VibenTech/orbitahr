@@ -9,11 +9,12 @@
   },
   "dependencies": {
     "@orbitahr/shared-types": "*",
+    "@prisma/client": "^6.15.0",
     "@prisma/master-client": "*",
     "@prisma/tenant-client": "*",
-    "@prisma/client": "^6.15.0",
     "bcryptjs": "^2.4.3",
     "express": "^4.18.0",
+    "express-rate-limit": "^8.7.0",
     "pg": "^8.11.0"
   },
   "devDependencies": {

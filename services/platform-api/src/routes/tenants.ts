@@ -20,6 +20,14 @@ const impersonateLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+const sensitiveMutationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  message: { success: false, message: 'Too many sensitive platform admin requests. Please slow down.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // GET /api/platform/tenants
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -80,7 +88,7 @@ router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
 });
 
 // POST /api/platform/tenants
-router.post('/', async (req: Request, res: Response, next: NextFunction) => {
+router.post('/', sensitiveMutationLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { slug, name, adminEmail, adminPassword, plan, features, maxUsers } = req.body as {
       slug: string; name: string; adminEmail: string; adminPassword: string;
@@ -184,7 +192,7 @@ router.post('/:id/activate', async (req: Request, res: Response, next: NextFunct
 });
 
 // DELETE /api/platform/tenants/:id
-router.delete('/:id', async (req: Request, res: Response, next: NextFunction) => {
+router.delete('/:id', sensitiveMutationLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { password } = req.body as { password?: string };
     if (!password) { platformFail(res, 400, 'Admin password is required'); return; }
@@ -227,7 +235,7 @@ router.delete('/:id', async (req: Request, res: Response, next: NextFunction) =>
 });
 
 // POST /api/platform/tenants/:id/admin-user
-router.post('/:id/admin-user', async (req: Request, res: Response, next: NextFunction) => {
+router.post('/:id/admin-user', sensitiveMutationLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { email, password, firstName, lastName } = req.body as {
       email: string;
@@ -324,7 +332,7 @@ router.post('/:id/admin-user', async (req: Request, res: Response, next: NextFun
 });
 
 // POST /api/platform/tenants/:id/reset-password
-router.post('/:id/reset-password', async (req: Request, res: Response, next: NextFunction) => {
+router.post('/:id/reset-password', sensitiveMutationLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { newPassword } = req.body as { newPassword: string };
     if (!newPassword || newPassword.length < 8) {
