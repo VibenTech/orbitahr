@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
@@ -1119,7 +1120,8 @@ function AuthenticationSection() {
 
 function IntegrationsSection() {
   const [query, setQuery] = React.useState("");
-  const filtered = INTEGRATIONS.filter((i) => i.name.toLowerCase().includes(query.toLowerCase()));
+  const debouncedSearch = useDebouncedValue(query);
+  const filtered = React.useMemo(() => INTEGRATIONS.filter((i) => i.name.toLowerCase().includes(debouncedSearch.toLowerCase())), [debouncedSearch]);
 
   return (
     <Card>

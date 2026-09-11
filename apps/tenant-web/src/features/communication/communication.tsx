@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,7 @@ export function CommunicationModule() {
   const [activeTab, setActiveTab] = React.useState<"dm" | "channels" | "alerts">("dm");
   const [activeChat, setActiveChat] = React.useState<ActiveChat | null>(null);
   const [search, setSearch] = React.useState("");
+  const debouncedSearch = useDebouncedValue(search);
   const [newDmOpen, setNewDmOpen] = React.useState(false);
   const [newChannelOpen, setNewChannelOpen] = React.useState(false);
   const [newAlertOpen, setNewAlertOpen] = React.useState(false);
@@ -58,13 +60,13 @@ export function CommunicationModule() {
   const { data: channels = [], isLoading: chLoading } = useGroupChannels();
   const { mutate: markRead } = useMarkDMRead();
 
-  const filteredDms = search
-    ? dmThreads.filter((t) => (t.peer.name ?? "").toLowerCase().includes(search.toLowerCase()))
-    : dmThreads;
+  const filteredDms = React.useMemo(() => debouncedSearch
+    ? dmThreads.filter((t) => (t.peer.name ?? "").toLowerCase().includes(debouncedSearch.toLowerCase()))
+    : dmThreads, [dmThreads, debouncedSearch]);
 
-  const filteredChannels = search
-    ? channels.filter((c) => c.name.toLowerCase().includes(search.toLowerCase()))
-    : channels;
+  const filteredChannels = React.useMemo(() => debouncedSearch
+    ? channels.filter((c) => c.name.toLowerCase().includes(debouncedSearch.toLowerCase()))
+    : channels, [channels, debouncedSearch]);
 
   const openDm = (thread: DMThread) => {
     setActiveChat({ kind: "dm", peerId: thread.peerId, peerName: thread.peer.name ?? thread.peerId, peerAvatar: thread.peer.avatarUrl });
@@ -487,11 +489,12 @@ function NewDmSheet({ onClose, onSelect }: {
   onSelect: (peerId: string, name: string, avatarUrl: string | null) => void;
 }) {
   const [search, setSearch] = React.useState("");
+  const debouncedSearch = useDebouncedValue(search);
   const { data: teammates = [], isLoading } = useTeammates();
 
-  const filtered = search
-    ? teammates.filter((t) => (t.name ?? "").toLowerCase().includes(search.toLowerCase()) || t.email.toLowerCase().includes(search.toLowerCase()))
-    : teammates;
+  const filtered = React.useMemo(() => debouncedSearch
+    ? teammates.filter((t) => (t.name ?? "").toLowerCase().includes(debouncedSearch.toLowerCase()) || t.email.toLowerCase().includes(debouncedSearch.toLowerCase()))
+    : teammates, [teammates, debouncedSearch]);
 
   return (
     <OrbitaSheet open onOpenChange={(v) => !v && onClose()}>

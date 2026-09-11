@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -103,6 +104,7 @@ export function DataTable<T extends Record<string, any>>({
   caption,
 }: DataTableProps<T>) {
   const [search, setSearch] = React.useState("");
+  const debouncedSearch = useDebouncedValue(search);
   const [sort, setSort] = React.useState<{ key: string; dir: "asc" | "desc" } | null>(
     defaultSort ?? null,
   );
@@ -116,8 +118,8 @@ export function DataTable<T extends Record<string, any>>({
 
   // Filter
   const filtered = React.useMemo(() => {
-    if (!search.trim()) return data;
-    const q = search.toLowerCase();
+    if (!debouncedSearch.trim()) return data;
+    const q = debouncedSearch.toLowerCase();
     return data.filter((row) => {
       if (searchKeys) {
         return searchKeys.some((k) => {
@@ -127,7 +129,7 @@ export function DataTable<T extends Record<string, any>>({
       }
       return Object.values(row).some((v) => String(v ?? "").toLowerCase().includes(q));
     });
-  }, [data, search, searchKeys]);
+  }, [data, debouncedSearch, searchKeys]);
 
   // Sort
   const sorted = React.useMemo(() => {
@@ -150,7 +152,7 @@ export function DataTable<T extends Record<string, any>>({
 
   React.useEffect(() => {
     setPage(1);
-  }, [search]);
+  }, [debouncedSearch]);
 
   React.useEffect(() => {
     if (currentPage > totalPages) setPage(totalPages);

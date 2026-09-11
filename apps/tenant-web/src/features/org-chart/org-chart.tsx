@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -188,6 +189,7 @@ export function OrgChartModule() {
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = React.useState("");
+  const debouncedSearch = useDebouncedValue(searchQuery);
   const [selectedDept, setSelectedDept] = React.useState<string | null>(null);
 
   // Subtree collapse state
@@ -274,7 +276,7 @@ export function OrgChartModule() {
 
   const matchesSearch = React.useCallback(
     (node: OrgNodeType): boolean => {
-      const q = searchQuery.trim().toLowerCase();
+      const q = debouncedSearch.trim().toLowerCase();
       const matchQuery =
         !q ||
         node.name.toLowerCase().includes(q) ||
@@ -284,7 +286,7 @@ export function OrgChartModule() {
       const matchDept = !selectedDept || selectedDept === "all" || node.department === selectedDept;
       return matchQuery && matchDept;
     },
-    [searchQuery, selectedDept],
+    [debouncedSearch, selectedDept],
   );
 
   const levels = React.useMemo(() => levelCounts(roots), [roots]);
@@ -296,7 +298,7 @@ export function OrgChartModule() {
   const totalReports = meNode ? countDescendants(meNode) : 0;
   const indirectReports = Math.max(0, totalReports - directReports);
 
-  const isFiltering = searchQuery.trim().length > 0 || (selectedDept !== null && selectedDept !== "all");
+  const isFiltering = debouncedSearch.trim().length > 0 || (selectedDept !== null && selectedDept !== "all");
 
   return (
     <ModuleScaffold>

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { Avatar, AvatarGroup } from "@/components/ui/avatar";
 import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
@@ -107,6 +108,7 @@ export function ProjectsModule() {
   const [selectedProjectId, setSelectedProjectId] = React.useState<string | null>(null);
   const [view, setView] = React.useState<ViewMode>("board");
   const [search, setSearch] = React.useState("");
+  const debouncedSearch = useDebouncedValue(search);
   const [selectedTaskId, setSelectedTaskId] = React.useState<string | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false);
   const [createTaskOpen, setCreateTaskOpen] = React.useState(false);
@@ -127,10 +129,10 @@ export function ProjectsModule() {
   }, [projects, selectedSpaceId, selectedProjectId]);
 
   const currentProject = projects.find((p) => p.id === selectedProjectId);
-  const projectTasks = tasks.filter((t) => t.projectId === selectedProjectId);
-  const filteredTasks = search
-    ? projectTasks.filter((t) => t.title.toLowerCase().includes(search.toLowerCase()))
-    : projectTasks;
+  const projectTasks = React.useMemo(() => tasks.filter((t) => t.projectId === selectedProjectId), [tasks, selectedProjectId]);
+  const filteredTasks = React.useMemo(() => debouncedSearch
+    ? projectTasks.filter((t) => t.title.toLowerCase().includes(debouncedSearch.toLowerCase()))
+    : projectTasks, [projectTasks, debouncedSearch]);
 
   // Keep the open task detail synced with fresh data after mutations.
   const selectedTask = selectedTaskId ? findTask(tasks, selectedTaskId) : null;
@@ -1292,14 +1294,15 @@ function EditProjectSheet({ project, spaces, onClose }: { project: Project; spac
 function InviteMemberSheet({ project, employees, existingIds, onClose }: { project: Project; employees: Employee[]; existingIds: string[]; onClose: () => void }) {
   const { mutate: addMember, isPending } = useAddProjectMember();
   const [search, setSearch] = React.useState("");
+  const debouncedSearch = useDebouncedValue(search);
 
-  const available = (employees as any[])
+  const available = React.useMemo(() => (employees as any[])
     .filter((e) => !existingIds.includes(e.id))
     .filter((e) => {
-      if (!search) return true;
+      if (!debouncedSearch) return true;
       const name = `${e.firstName ?? ""} ${e.lastName ?? ""}`.toLowerCase();
-      return name.includes(search.toLowerCase()) || (e.email ?? "").toLowerCase().includes(search.toLowerCase());
-    });
+      return name.includes(debouncedSearch.toLowerCase()) || (e.email ?? "").toLowerCase().includes(debouncedSearch.toLowerCase());
+    }), [employees, existingIds, debouncedSearch]);
 
   return (
     <OrbitaSheet open onOpenChange={(v) => !v && onClose()}>

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
@@ -228,6 +229,7 @@ export function AuditLogsModule() {
   const events = React.useMemo(() => (items ?? []).map(toEvent), [items]);
 
   const [search, setSearch] = React.useState("");
+  const debouncedSearch = useDebouncedValue(search);
   const [action, setAction] = React.useState("all");
   const [resource, setResource] = React.useState("all");
   const [severity, setSeverity] = React.useState("all");
@@ -239,8 +241,8 @@ export function AuditLogsModule() {
         if (action !== "all" && e.action.toLowerCase() !== action.toLowerCase()) return false;
         if (resource !== "all" && e.resource.toLowerCase() !== resource.toLowerCase()) return false;
         if (severity !== "all" && e.severity.toLowerCase() !== severity.toLowerCase()) return false;
-        if (search.trim()) {
-          const q = search.toLowerCase();
+        if (debouncedSearch.trim()) {
+          const q = debouncedSearch.toLowerCase();
           if (
             !e.actor.toLowerCase().includes(q) &&
             !e.summary.toLowerCase().includes(q) &&
@@ -250,7 +252,7 @@ export function AuditLogsModule() {
         }
         return true;
       }),
-    [events, action, resource, severity, search],
+    [events, action, resource, severity, debouncedSearch],
   );
 
   const criticalCount = React.useMemo(() => events.filter((e) => e.severity === "Critical").length, [events]);
