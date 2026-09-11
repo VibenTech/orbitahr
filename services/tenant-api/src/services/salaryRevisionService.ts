@@ -70,7 +70,7 @@ export class SalaryRevisionService {
 
   async create(input: CreateRevisionInput, workspaceId: string, db: PrismaClient): Promise<SalaryRevisionRow> {
     if (!input.employeeId) throw new Error('Employee is required');
-    if (!input.salary || input.salary <= 0) throw new Error('Salary must be greater than zero');
+    if (!input.salary || Number.isNaN(input.salary) || input.salary <= 0) throw new Error('Salary must be greater than zero');
 
     const employee = await db.employee.findFirst({ where: { id: input.employeeId, workspaceId }, select: { id: true } });
     if (!employee) throw new Error('Employee not found in this workspace');

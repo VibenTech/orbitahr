@@ -260,7 +260,7 @@ export function DataTable<T extends Record<string, any>>({
           <div className="flex items-center gap-2">
             {bulkActions!.map((a, i) => (
               <Button
-                key={i}
+                key={a.label || i}
                 size="sm"
                 variant={a.variant ?? "outline"}
                 onClick={() => {

@@ -813,8 +813,8 @@ function Categories({ categories, onRefresh }: { categories: ExpenseCategoryOpti
       await expenseCategoryService.update(c.id, { isActive: !c.isActive });
       toast.success(`Category "${c.name}" ${!c.isActive ? "activated" : "deactivated"}`);
       onRefresh();
-    } catch {
-      toast.error("Failed to update category");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update category");
     }
   };
 
@@ -829,8 +829,8 @@ function Categories({ categories, onRefresh }: { categories: ExpenseCategoryOpti
           await expenseCategoryService.remove(c.id);
           toast.success(`Category "${c.name}" deleted`);
           onRefresh();
-        } catch {
-          toast.error("Failed to delete category");
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : "Failed to delete category");
         }
       },
     });

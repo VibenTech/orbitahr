@@ -18,6 +18,7 @@ const DEFAULT_END_TIME = '17:00';
 const DEFAULT_GRACE_MINUTES = 10;
 const DEFAULT_FULL_DAY_HOURS = 8;
 const DEFAULT_HALF_DAY_UNDER_HOURS = 4;
+const DEFAULT_OVERTIME_MULTIPLIER = 1;
 const DEFAULT_WEEKEND_DAYS = 'sat,sun';
 const DAY_NAMES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
@@ -286,10 +287,20 @@ export function recomputeMetrics(
   checkIn: Date | null | undefined,
   checkOut: Date | null | undefined,
   breakMinutes: number,
-  policy?: { fullDayHours?: unknown; halfDayUnderHours?: unknown } | null,
+  policy?: {
+    fullDayHours?: unknown;
+    halfDayUnderHours?: unknown;
+    overtimeTriggerHours?: unknown;
+    overtimeMultiplier?: unknown;
+  } | null,
 ): DerivedMetrics {
   const fullDayHours = policy?.fullDayHours != null ? Number(policy.fullDayHours) : DEFAULT_FULL_DAY_HOURS;
   const halfDayUnder = policy?.halfDayUnderHours != null ? Number(policy.halfDayUnderHours) : DEFAULT_HALF_DAY_UNDER_HOURS;
+  // Overtime kicks in at policy.overtimeTriggerHours (not the plain full-day
+  // threshold) and is weighted by policy.overtimeMultiplier — falls back to
+  // the full-day threshold / 1x when the policy doesn't define them.
+  const overtimeTriggerHours = policy?.overtimeTriggerHours != null ? Number(policy.overtimeTriggerHours) : fullDayHours;
+  const overtimeMultiplier = policy?.overtimeMultiplier != null ? Number(policy.overtimeMultiplier) : DEFAULT_OVERTIME_MULTIPLIER;
 
   if (!checkIn || !checkOut) {
     return { totalHours: 0, regularHours: 0, overtimeHours: 0, isHalfDay: false, isOvertime: false };
@@ -302,9 +313,9 @@ export function recomputeMetrics(
   return {
     totalHours,
     regularHours: Math.min(totalHours, fullDayHours),
-    overtimeHours: Math.max(0, totalHours - fullDayHours),
+    overtimeHours: Math.max(0, totalHours - overtimeTriggerHours) * overtimeMultiplier,
     isHalfDay: totalHours < halfDayUnder,
-    isOvertime: totalHours > fullDayHours,
+    isOvertime: totalHours > overtimeTriggerHours,
   };
 }
 

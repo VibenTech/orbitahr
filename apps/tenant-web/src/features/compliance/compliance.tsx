@@ -598,8 +598,8 @@ export function CountryComplianceView() {
       setReqName("");
       setReqDescription("");
       refetch();
-    } catch (err: any) {
-      toast.error(err.message || "Failed to create requirement");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to create requirement");
     } finally {
       setSubmitting(false);
     }
@@ -611,8 +611,8 @@ export function CountryComplianceView() {
       await apiRequest(`/api/country-compliance/requirements/${id}`, { method: "DELETE" });
       toast.success("Requirement deleted");
       refetch();
-    } catch (err: any) {
-      toast.error(err.message || "Failed to delete requirement");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete requirement");
     }
   };
 

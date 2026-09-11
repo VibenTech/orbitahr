@@ -351,8 +351,10 @@ function PermissionEditor({
         await updatePositionPerms.mutateAsync({ positionId: entity.id, permissions: perms });
       }
       onClose();
-    } catch {
-      // Errors already surfaced via toast in the mutation hooks.
+    } catch (err) {
+      // Mutation hooks surface most errors via toast already; this is a
+      // fallback so unexpected failures (e.g. position create) aren't silent.
+      toast.error(err instanceof Error ? err.message : "Failed to save");
     }
   };
 

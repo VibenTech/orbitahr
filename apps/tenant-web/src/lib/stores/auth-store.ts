@@ -119,11 +119,16 @@ export const useAuthStore = create<AuthState>()(
           await authApi.verifyToken();
           set({ isAuthenticated: true, isInitialized: true });
           return true;
-        } catch {
+        } catch (error) {
           // Don't call redirectToLogin() here — let the caller decide.
           // Forcibly redirecting on any error (network, 500, etc.) causes
           // a flicker back to /login right after a successful login.
-          set({ user: null, isAuthenticated: false, isInitialized: true });
+          set({
+            user: null,
+            isAuthenticated: false,
+            isInitialized: true,
+            initError: error instanceof Error ? error.message : "Initialization failed",
+          });
           return false;
         }
       },
@@ -154,10 +159,11 @@ export const useAuthStore = create<AuthState>()(
               return;
             }
             finishAnonymous(false);
-          } catch {
+          } catch (error) {
             // On a non-auth error (e.g. 400 from missing tenant slug on first load
             // right after login), fall back to the persisted isAuthenticated flag
             // rather than unconditionally marking the session as unauthenticated.
+            set({ initError: error instanceof Error ? error.message : "Initialization failed" });
             finishAnonymous(Boolean(get().user) || get().isAuthenticated);
           }
         };
