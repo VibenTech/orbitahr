@@ -13,13 +13,14 @@ const communicationController = new CommunicationController();
 
 router.use(authenticateToken);
 
-router.get('/teammates', communicationController.getTeammates.bind(communicationController));
+router.get('/teammates', requirePermission('communication:view'), communicationController.getTeammates.bind(communicationController));
 
 // Direct messages (static paths before :peerId)
-router.get('/messages/direct/threads', communicationController.listDirectThreads.bind(communicationController));
+router.get('/messages/direct/threads', requirePermission('communication:view'), communicationController.listDirectThreads.bind(communicationController));
 
 router.patch(
   '/messages/direct/read',
+  requirePermission('communication:edit'),
   body('peerId').notEmpty().withMessage('peerId is required'),
   validateRequest,
   communicationController.markDirectThreadRead.bind(communicationController),
@@ -27,6 +28,7 @@ router.patch(
 
 router.get(
   '/messages/direct/:peerId',
+  requirePermission('communication:view'),
   param('peerId').notEmpty().withMessage('Peer user ID is required'),
   query('page').optional().isInt({ min: 1 }).withMessage('Page must be a positive integer'),
   query('limit').optional().isInt({ min: 1, max: 200 }).withMessage('Limit must be between 1 and 200'),
@@ -36,6 +38,7 @@ router.get(
 
 router.post(
   '/messages',
+  requirePermission('communication:create'),
   body('content').notEmpty().trim().isLength({ min: 1, max: 4000 }).withMessage('Message content is required (max 4000 chars)'),
   body('receiverId').optional().isString(),
   body('groupId').optional().isString(),
@@ -45,16 +48,18 @@ router.post(
 
 router.patch(
   '/messages/:messageId/read',
+  requirePermission('communication:edit'),
   param('messageId').notEmpty().withMessage('Message ID is required'),
   validateRequest,
   communicationController.markAsRead.bind(communicationController),
 );
 
 // Groups
-router.get('/groups', communicationController.getGroups.bind(communicationController));
+router.get('/groups', requirePermission('communication:view'), communicationController.getGroups.bind(communicationController));
 
 router.get(
   '/groups/:groupId',
+  requirePermission('communication:view'),
   param('groupId').notEmpty().withMessage('Group ID is required'),
   validateRequest,
   communicationController.getGroup.bind(communicationController),
@@ -62,6 +67,7 @@ router.get(
 
 router.post(
   '/groups',
+  requirePermission('communication:create'),
   body('name').notEmpty().trim().isLength({ min: 1, max: 100 }).withMessage('Group name is required'),
   body('description').optional().trim().isLength({ max: 500 }),
   body('memberIds').optional().isArray().withMessage('memberIds must be an array'),
@@ -71,6 +77,7 @@ router.post(
 
 router.post(
   '/groups/channel/department/:departmentId',
+  requirePermission('communication:create'),
   param('departmentId').notEmpty(),
   validateRequest,
   communicationController.ensureDepartmentChannel.bind(communicationController),
@@ -78,6 +85,7 @@ router.post(
 
 router.post(
   '/groups/channel/project/:projectId',
+  requirePermission('communication:create'),
   param('projectId').notEmpty(),
   validateRequest,
   communicationController.ensureProjectChannel.bind(communicationController),
@@ -85,6 +93,7 @@ router.post(
 
 router.get(
   '/groups/:groupId/messages',
+  requirePermission('communication:view'),
   param('groupId').notEmpty().withMessage('Group ID is required'),
   query('page').optional().isInt({ min: 1 }).withMessage('Page must be a positive integer'),
   query('limit').optional().isInt({ min: 1, max: 200 }).withMessage('Limit must be between 1 and 200'),
@@ -94,6 +103,7 @@ router.get(
 
 router.patch(
   '/groups/:groupId/read',
+  requirePermission('communication:edit'),
   param('groupId').notEmpty().withMessage('Group ID is required'),
   validateRequest,
   communicationController.markGroupChannelRead.bind(communicationController),
@@ -101,6 +111,7 @@ router.patch(
 
 router.post(
   '/groups/:groupId/members',
+  requirePermission('communication:edit'),
   param('groupId').notEmpty().withMessage('Group ID is required'),
   body('userId').notEmpty().withMessage('User ID is required'),
   validateRequest,
@@ -109,6 +120,7 @@ router.post(
 
 router.delete(
   '/groups/:groupId/members/:userId',
+  requirePermission('communication:edit'),
   param('groupId').notEmpty().withMessage('Group ID is required'),
   param('userId').notEmpty().withMessage('User ID is required'),
   validateRequest,
@@ -121,6 +133,7 @@ router.delete(
 // string 'communication:chat:delete', which made this Super-Admin-only.
 router.delete(
   '/messages/direct/:peerId',
+  requirePermission('communication:delete'),
   param('peerId').notEmpty().withMessage('Peer user ID is required'),
   validateRequest,
   communicationController.deleteDirectChat.bind(communicationController),
@@ -128,6 +141,7 @@ router.delete(
 
 router.put(
   '/groups/:groupId',
+  requirePermission('communication:edit'),
   param('groupId').notEmpty().withMessage('Group ID is required'),
   body('name').optional().trim().isLength({ min: 1, max: 100 }),
   body('description').optional().trim().isLength({ max: 500 }),
@@ -138,6 +152,7 @@ router.put(
 
 router.delete(
   '/groups/:groupId',
+  requirePermission('communication:delete'),
   param('groupId').notEmpty().withMessage('Group ID is required'),
   validateRequest,
   communicationController.deleteGroup.bind(communicationController),
