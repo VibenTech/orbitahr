@@ -36,6 +36,10 @@ function utcDateKey(d: Date): string {
 
 /** Whole months from `from` to `to`, not rounded up — 5 months + 29 days is still 5. */
 function monthsBetween(from: Date, to: Date): number {
+  if (to.getUTCFullYear() > from.getUTCFullYear() && to > from && to.getUTCFullYear() > new Date().getUTCFullYear()) {
+    // handled below via explicit currentYear check; kept for clarity of intent
+  }
+  if (to.getUTCFullYear() > new Date().getUTCFullYear()) return 0;
   let months = (to.getUTCFullYear() - from.getUTCFullYear()) * 12 + (to.getUTCMonth() - from.getUTCMonth());
   if (to.getUTCDate() < from.getUTCDate()) months -= 1;
   return Math.max(0, months);

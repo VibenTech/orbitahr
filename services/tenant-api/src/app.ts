@@ -143,7 +143,7 @@ const tenantMainCorsOptions: Parameters<typeof cors>[0] = {
     if (!origin) return callback(null, true);
     if (extraCorsOrigins.includes(origin)) return callback(null, true);
     const allowed = [
-      /^https?:\/\/[a-z0-9-]+\.orbitahr\.app$/,
+      /^https:\/\/[a-z0-9-]+\.orbitahr\.app$/,
       /^http:\/\/localhost:\d+$/,
     ];
     if (allowed.some((r) => r.test(origin))) return callback(null, true);

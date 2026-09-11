@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
 
 /**
@@ -13,7 +14,13 @@ export function requireInternalJobSecret(req: Request, res: Response, next: Next
   }
 
   const provided = req.header('x-internal-job-secret');
-  if (!provided || provided !== expected) {
+  const providedBuf = Buffer.from(provided ?? '');
+  const expectedBuf = Buffer.from(expected);
+  const isValid =
+    !!provided &&
+    providedBuf.length === expectedBuf.length &&
+    crypto.timingSafeEqual(providedBuf, expectedBuf);
+  if (!isValid) {
     res.status(401).json({ success: false, message: 'Unauthorized' });
     return;
   }

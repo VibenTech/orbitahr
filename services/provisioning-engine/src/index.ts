@@ -3,7 +3,7 @@ import { timingSafeEqual } from 'crypto';
 import { provisionTenant, deprovisionTenant } from './provision';
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 
 const PROVISIONING_SECRET = process.env['PROVISIONING_SECRET'];
 if (!PROVISIONING_SECRET || PROVISIONING_SECRET.length < 32) {

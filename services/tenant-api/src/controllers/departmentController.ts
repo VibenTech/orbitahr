@@ -60,8 +60,9 @@ export class DepartmentController {
       const row = await departmentService.update(req.params.id as string, req.body ?? {}, req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Department updated', data: row });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to update department';
-      res.status(message === 'Department not found' ? 404 : 400).json(errorResponse(message));
+      const isNotFound = error instanceof Error && error.message === 'Department not found';
+      const msg = isNotFound ? error.message : publicServerErrorMessage(error, 'Failed to update department');
+      res.status(isNotFound ? 404 : 400).json(errorResponse(msg));
     }
   }
 
@@ -72,8 +73,9 @@ export class DepartmentController {
       await departmentService.softDelete(id, req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Department deleted', data: { id } });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to delete department';
-      res.status(message === 'Department not found' ? 404 : 400).json(errorResponse(message));
+      const isNotFound = error instanceof Error && error.message === 'Department not found';
+      const msg = isNotFound ? error.message : publicServerErrorMessage(error, 'Failed to delete department');
+      res.status(isNotFound ? 404 : 400).json(errorResponse(msg));
     }
   }
 

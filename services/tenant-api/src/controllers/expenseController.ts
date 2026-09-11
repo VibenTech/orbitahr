@@ -137,8 +137,9 @@ export class ExpenseController {
         .catch(() => null);
       res.json({ success: true, message: 'Expense updated', data: row });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to update expense';
-      res.status(message === 'Expense not found' ? 404 : 400).json(errorResponse(message));
+      const isNotFound = error instanceof Error && error.message === 'Expense not found';
+      const msg = isNotFound ? error.message : publicServerErrorMessage(error, 'Failed to update expense');
+      res.status(isNotFound ? 404 : 400).json(errorResponse(msg));
     }
   }
 
@@ -170,8 +171,9 @@ export class ExpenseController {
       auditService.log(getDb(req), auditService.fromReq(req), 'Delete', 'Expense', id, 'Deleted expense').catch(() => null);
       res.json({ success: true, message: 'Expense deleted', data: { id } });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to delete expense';
-      res.status(message === 'Expense not found' ? 404 : 400).json(errorResponse(message));
+      const isNotFound = error instanceof Error && error.message === 'Expense not found';
+      const msg = isNotFound ? error.message : publicServerErrorMessage(error, 'Failed to delete expense');
+      res.status(isNotFound ? 404 : 400).json(errorResponse(msg));
     }
   }
 
@@ -226,8 +228,9 @@ export class ExpenseController {
       const row = await expenseCategoryService.update(req.params.id as string, req.body ?? {}, getDb(req));
       res.json({ success: true, message: 'Category updated', data: row });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to update category';
-      res.status(message === 'Category not found' ? 404 : 400).json(errorResponse(message));
+      const isNotFound = error instanceof Error && error.message === 'Category not found';
+      const msg = isNotFound ? error.message : publicServerErrorMessage(error, 'Failed to update category');
+      res.status(isNotFound ? 404 : 400).json(errorResponse(msg));
     }
   }
 
@@ -238,8 +241,9 @@ export class ExpenseController {
       await expenseCategoryService.softDelete(id, getDb(req));
       res.json({ success: true, message: 'Category deleted', data: { id } });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to delete category';
-      res.status(message === 'Category not found' ? 404 : 400).json(errorResponse(message));
+      const isNotFound = error instanceof Error && error.message === 'Category not found';
+      const msg = isNotFound ? error.message : publicServerErrorMessage(error, 'Failed to delete category');
+      res.status(isNotFound ? 404 : 400).json(errorResponse(msg));
     }
   }
 }

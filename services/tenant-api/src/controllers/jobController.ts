@@ -101,8 +101,9 @@ export class JobController {
       const row = await jobService.update(req.params.id as string, req.body ?? {}, req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Job updated', data: row });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to update job';
-      res.status(message === 'Job not found' ? 404 : 400).json(errorResponse(message));
+      const isNotFound = error instanceof Error && error.message === 'Job not found';
+      const msg = isNotFound ? error.message : publicServerErrorMessage(error, 'Failed to update job');
+      res.status(isNotFound ? 404 : 400).json(errorResponse(msg));
     }
   }
 
@@ -113,8 +114,9 @@ export class JobController {
       await jobService.softDelete(id, req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Job deleted', data: { id } });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to delete job';
-      res.status(message === 'Job not found' ? 404 : 400).json(errorResponse(message));
+      const isNotFound = error instanceof Error && error.message === 'Job not found';
+      const msg = isNotFound ? error.message : publicServerErrorMessage(error, 'Failed to delete job');
+      res.status(isNotFound ? 404 : 400).json(errorResponse(msg));
     }
   }
 

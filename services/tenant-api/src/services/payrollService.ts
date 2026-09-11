@@ -520,7 +520,14 @@ export class PayrollService {
       const deductions = lines
         .filter((l) => l.type === 'DEDUCTION' || l.type === 'TAX')
         .reduce((s, l) => s + l.amount, 0);
-      const net = gross - deductions;
+      let net = gross - deductions;
+      if (net < 0) {
+        console.warn(
+          `[payrollService] Negative netPay for employee ${employee.id} on run ${runId} ` +
+          `(gross=${gross}, deductions=${deductions}, net=${net}) — clamping netPay to 0`,
+        );
+        net = 0;
+      }
 
       // Ids are assigned here rather than by the DB default so the component
       // rows can point at their item within the same bulk insert — createMany

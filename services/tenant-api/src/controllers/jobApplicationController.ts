@@ -75,8 +75,9 @@ export class JobApplicationController {
       const row = await jobApplicationService.update(req.params.id as string, req.body ?? {}, req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Candidate updated', data: row });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to update candidate';
-      res.status(message === 'Application not found' ? 404 : 400).json(errorResponse(message));
+      const isNotFound = error instanceof Error && error.message === 'Application not found';
+      const msg = isNotFound ? error.message : publicServerErrorMessage(error, 'Failed to update candidate');
+      res.status(isNotFound ? 404 : 400).json(errorResponse(msg));
     }
   }
 
@@ -87,8 +88,9 @@ export class JobApplicationController {
       await jobApplicationService.remove(id, req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Candidate removed', data: { id } });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to remove candidate';
-      res.status(message === 'Application not found' ? 404 : 400).json(errorResponse(message));
+      const isNotFound = error instanceof Error && error.message === 'Application not found';
+      const msg = isNotFound ? error.message : publicServerErrorMessage(error, 'Failed to remove candidate');
+      res.status(isNotFound ? 404 : 400).json(errorResponse(msg));
     }
   }
 
