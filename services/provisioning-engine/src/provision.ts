@@ -88,7 +88,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
   const secretsDir = process.env['SECRETS_DIR'] ?? '/run/secrets/tenants';
   const secretsPath = path.join(secretsDir, `${slug}.env`);
   const dbPassword = generateSecurePassword(32);
-  const databaseUrl = `postgresql://${dbUser}:${encodeURIComponent(dbPassword)}@${process.env['TENANT_DB_HOST'] ?? 'tenant-db'}:${process.env['TENANT_DB_PORT'] ?? '5432'}/${dbName}`;
+  const databaseUrl = `postgresql://${dbUser}:${dbPassword}@${process.env['TENANT_DB_HOST'] ?? 'tenant-db'}:${process.env['TENANT_DB_PORT'] ?? '5432'}/${dbName}`;
 
   let pgClient: PgClient | null = null;
   let tenantCreated = false;
