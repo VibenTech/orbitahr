@@ -1,5 +1,6 @@
 'use client';
 
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useEffect, useState, useCallback } from 'react';
 import { Shell } from '@/components/shell';
 import { api, type DemoRequest } from '@/lib/api';
@@ -153,6 +154,7 @@ export default function DemoRequestsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search);
   const [statusFilter, setStatusFilter] = useState('');
   const [convertTarget, setConvertTarget] = useState<DemoRequest | null>(null);
   const [page, setPage] = useState(1);
@@ -189,9 +191,9 @@ export default function DemoRequestsPage() {
 
   const filtered = items.filter(
     (r) =>
-      r.companyName.toLowerCase().includes(search.toLowerCase()) ||
-      r.email.toLowerCase().includes(search.toLowerCase()) ||
-      r.contactName.toLowerCase().includes(search.toLowerCase()),
+      r.companyName.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      r.email.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      r.contactName.toLowerCase().includes(debouncedSearch.toLowerCase()),
   );
 
   const totalPages = Math.ceil(total / LIMIT);

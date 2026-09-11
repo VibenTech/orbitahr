@@ -1,5 +1,6 @@
 "use client"
 
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useState, useEffect } from "react"
 import { api, PublicJob } from "@/lib/api"
 import { 
@@ -18,6 +19,7 @@ export default function CareersPage() {
   const [jobs, setJobs] = useState<PublicJob[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
+  const debouncedSearch = useDebouncedValue(searchTerm);
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -36,9 +38,9 @@ export default function CareersPage() {
   }, [])
 
   const filteredJobs = jobs.filter(job => 
-    job.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    job.department.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    job.location.toLowerCase().includes(searchTerm.toLowerCase())
+    job.title.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+    job.department.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+    job.location.toLowerCase().includes(debouncedSearch.toLowerCase())
   )
 
   const getTypeLabel = (type: string) => {
@@ -138,7 +140,7 @@ export default function CareersPage() {
               <Briefcase className="h-12 w-12 mx-auto mb-4 opacity-20" style={{ color: "var(--text-primary)" }} />
               <h3 className="text-xl font-bold mb-2" style={{ color: "var(--text-primary)" }}>No open positions found</h3>
               <p style={{ color: "var(--text-muted)" }}>
-                {searchTerm ? `No results for "${searchTerm}". Try a different search term.` : "Check back later for new opportunities!"}
+                {debouncedSearch ? `No results for "${debouncedSearch}". Try a different search term.` : "Check back later for new opportunities!"}
               </p>
             </div>
           ) : (

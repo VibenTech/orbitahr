@@ -268,7 +268,7 @@ function ComputedField({
   id: string;
 }) {
   const dependencyValue = field.computeFrom ? allValues[field.computeFrom] : undefined;
-  const computed = field.compute ? field.compute(dependencyValue: unknown) : dependencyValue;
+  const computed = field.compute ? field.compute(dependencyValue) : dependencyValue;
 
   React.useEffect(() => {
     onChange(computed);

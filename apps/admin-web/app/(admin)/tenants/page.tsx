@@ -1,5 +1,6 @@
 'use client';
 
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { Shell } from '@/components/shell';
@@ -173,6 +174,7 @@ export default function TenantsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search);
   const [filter, setFilter] = useState<'all' | 'active' | 'suspended' | 'deleted'>('all');
   const [showModal, setShowModal] = useState(false);
   const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
@@ -204,8 +206,8 @@ export default function TenantsPage() {
   const filtered = tenants.filter((t) => {
     const isDeleted = !!t.deletedAt;
     const matchSearch =
-      t.name.toLowerCase().includes(search.toLowerCase()) ||
-      t.slug.toLowerCase().includes(search.toLowerCase());
+      t.name.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      t.slug.toLowerCase().includes(debouncedSearch.toLowerCase());
     const matchFilter =
       filter === 'all' ||
       (filter === 'active' && t.isActive && !isDeleted) ||
