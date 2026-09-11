@@ -1,7 +1,7 @@
 "use client"
 
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { api, PublicJob } from "@/lib/api"
 import { 
   Search, 
@@ -37,11 +37,11 @@ export default function CareersPage() {
     fetchJobs()
   }, [])
 
-  const filteredJobs = jobs.filter(job => 
+  const filteredJobs = useMemo(() => jobs.filter(job =>
     job.title.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
     job.department.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
     job.location.toLowerCase().includes(debouncedSearch.toLowerCase())
-  )
+  ), [jobs, debouncedSearch])
 
   const getTypeLabel = (type: string) => {
     return type.replace('_', ' ').toLowerCase().replace(/\b\w/g, l => l.toUpperCase())

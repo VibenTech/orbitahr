@@ -1,7 +1,7 @@
 'use client';
 
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { Shell } from '@/components/shell';
 import { api, type DemoRequest } from '@/lib/api';
 import {
@@ -189,12 +189,12 @@ export default function DemoRequestsPage() {
     setItems((prev) => prev.map((r) => (r.id === id ? { ...r, status: status as DemoRequest['status'] } : r)));
   };
 
-  const filtered = items.filter(
+  const filtered = useMemo(() => items.filter(
     (r) =>
       r.companyName.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
       r.email.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
       r.contactName.toLowerCase().includes(debouncedSearch.toLowerCase()),
-  );
+  ), [items, debouncedSearch]);
 
   const totalPages = Math.ceil(total / LIMIT);
 

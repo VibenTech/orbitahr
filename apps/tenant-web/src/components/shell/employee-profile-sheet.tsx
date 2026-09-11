@@ -52,7 +52,7 @@ export type EmployeeProfile = {
   name: string;
   email: string;
   department: string;
-  role: string;
+  role: string | null;
   status: string;
   location?: string | null;
   manager?: string | null;
@@ -241,7 +241,7 @@ export function EmployeeProfileSheet() {
                   {canSee("phone") && <InfoRow icon={Phone} label="Phone" value={profile.phone ?? "—"} />}
                   {canSee("location") && <InfoRow icon={MapPin} label="Location" value={profile.location ?? "—"} />}
                   {canSee("department") && <InfoRow icon={Building2} label="Department" value={profile.department} />}
-                  {canSee("role") && <InfoRow icon={Briefcase} label="Role" value={profile.role} />}
+                  {canSee("role") && <InfoRow icon={Briefcase} label="Role" value={profile.role ?? "—"} />}
                   {canSee("manager") && <InfoRow icon={UserCircle} label="Reports to" value={profile.manager ?? "—"} />}
                   {canSee("start_date") && <InfoRow icon={Calendar} label="Start date" value={formatDate(profile.startDate)} />}
                   <InfoRow icon={Clock} label="Tenure" value={tenure} />

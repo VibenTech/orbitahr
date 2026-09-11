@@ -34,7 +34,7 @@ import { useCalibrationBoard, useSetCalibrationRating } from "@/hooks/use-calibr
 import { useCan } from "@/hooks/use-permission";
 import type {
   PerformanceReview, PerformanceCycle, PerformanceObjective, PerformanceKeyResult,
-  PerformanceReviewTemplate, PerformanceReviewTemplateQuestion, OneOnOne, PerformanceBoxRating,
+  PerformanceConfidence, PerformanceObjectiveStatus, ReviewType, PerformanceReviewTemplate, PerformanceReviewTemplateQuestion, OneOnOne, PerformanceBoxRating,
 } from "@/types";
 
 /* ------------------------------------------------------------------ */

@@ -1,6 +1,5 @@
 "use client";
 
-import type { Employee } from "@/types";
 
 import * as React from "react";
 import { DataTable, type Column } from "@/components/shared/data-table";
@@ -136,7 +135,7 @@ export function EmployeesModule() {
     {
       key: "role",
       header: "Job Title",
-      sortValue: (r) => r.role,
+      sortValue: (r) => r.role ?? "",
       cell: (r) => <span className="text-[13px] text-foreground">{r.role}</span>,
     },
     {
@@ -199,7 +198,7 @@ export function EmployeesModule() {
       key: "salary",
       header: "Salary",
       align: "right",
-      sortValue: (r) => r.basicSalary ?? r.salary,
+      sortValue: (r) => r.basicSalary ?? r.salary ?? 0,
       cell: (r) => (
         <div className="text-right">
           <span className="tabular-nums text-[13px] font-medium text-foreground">

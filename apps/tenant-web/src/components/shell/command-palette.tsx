@@ -1,5 +1,6 @@
 "use client";
 
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useUiStore } from "@/lib/stores/ui-store";
@@ -34,16 +35,17 @@ export function CommandPalette() {
   const { commandOpen, setCommandOpen, favorites, recent, toggleFavorite } =
     useUiStore();
   const [query, setQuery] = React.useState("");
+  const debouncedQuery = useDebouncedValue(query);
   // Real employee directory for the People group — only fetched while the
   // palette is open (replaces the old hardcoded RECENT_PEOPLE mock names).
   const { items: employees } = useEmployees(undefined, { enabled: commandOpen });
   const peopleResults = React.useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = debouncedQuery.trim().toLowerCase();
     if (!q) return [];
     return employees
       .filter((e) => `${e.name ?? ""} ${e.email ?? ""}`.toLowerCase().includes(q))
       .slice(0, 6);
-  }, [employees, query]);
+  }, [employees, debouncedQuery]);
 
   React.useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -80,13 +82,13 @@ export function CommandPalette() {
         <CommandPrimitive
           className="flex flex-col"
           loop
-          shouldFilter
-          value={query}
-          onValueChange={setQuery}
+          shouldFilter={false}
         >
           <div className="flex items-center gap-3 border-b border-border px-4">
             <Search className="h-4 w-4 text-muted-foreground" />
             <CommandPrimitive.Input
+              value={query}
+              onValueChange={setQuery}
               autoFocus
               placeholder="Search modules, people, or ask AI..."
               className="h-14 flex-1 bg-transparent text-[15px] text-foreground placeholder:text-muted-foreground focus:outline-none"
@@ -103,7 +105,7 @@ export function CommandPalette() {
                   <Search className="h-5 w-5" />
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  No results for "{query}". Try asking Orbita AI instead.
+                  No results for "{debouncedQuery}". Try asking Orbita AI instead.
                 </p>
                 <button
                   onClick={() => {
@@ -119,7 +121,7 @@ export function CommandPalette() {
 
             {/* AI suggestions */}
             <CommandGroup heading="Ask Orbita AI" icon={Sparkles}>
-              {QUICK_AI.filter((q) => q.toLowerCase().includes(query.toLowerCase())).map((q) => (
+              {QUICK_AI.filter((q) => q.toLowerCase().includes(debouncedQuery.toLowerCase())).map((q) => (
                 <CommandPrimitive.Item
                   key={q}
                   onSelect={() => {
@@ -138,7 +140,7 @@ export function CommandPalette() {
             </CommandGroup>
 
             {/* Favorites & recent */}
-            {(favorites.length > 0 || recent.length > 0) && !query && (
+            {(favorites.length > 0 || recent.length > 0) && !debouncedQuery && (
               <CommandGroup heading="Favorites & Recent" icon={Star}>
                 {[...favorites, ...recent.filter((r) => !favorites.includes(r))]
                   .slice(0, 6)
@@ -165,7 +167,7 @@ export function CommandPalette() {
             <CommandGroup heading="Navigate" icon={ArrowRight}>
               {NAV_GROUPS.map((group) =>
                 group.items
-                  .filter((i) => i.label.toLowerCase().includes(query.toLowerCase()))
+                  .filter((i) => i.label.toLowerCase().includes(debouncedQuery.toLowerCase()))
                   .map((item) => {
                     const Icon = item.icon;
                     return (
@@ -187,7 +189,7 @@ export function CommandPalette() {
             </CommandGroup>
 
             {/* People */}
-            {query && peopleResults.length > 0 && (
+            {debouncedQuery && peopleResults.length > 0 && (
               <CommandGroup heading="People" icon={Users}>
                 {peopleResults.map((p) => (
                   <CommandPrimitive.Item

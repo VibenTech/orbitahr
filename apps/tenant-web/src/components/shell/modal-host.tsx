@@ -244,11 +244,11 @@ export function ModalHost() {
         return;
       }
       if (f.type === "email" && v) {
-        const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+        const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v));
         if (!ok) errs[f.name] = "Enter a valid email";
       }
       // Guards against sending an unparsable date to the backend (e.g. a stray non-ISO string).
-      if (f.type === "date" && !empty && Number.isNaN(new Date(v).getTime())) {
+      if (f.type === "date" && !empty && Number.isNaN(new Date(String(v)).getTime())) {
         errs[f.name] = `${f.label} is not a valid date`;
       }
     });

@@ -73,6 +73,7 @@ const COLUMN_STATUS: Record<string, Task["status"]> = {
 
 // Employee lookup map { id: { name, avatarUrl } }
 type ProjectFormValues = {
+  projectId?: string;
   title?: string; name?: string; description?: string; spaceId?: string;
   priority?: Task["priority"]; status?: Task["status"] | "ON_TRACK";
   assigneeIds?: string[]; tags?: string[]; memberIds?: string[];

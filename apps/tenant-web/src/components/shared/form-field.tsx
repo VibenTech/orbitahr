@@ -284,7 +284,7 @@ function ComputedField({
         ? "—"
         : typeof computed === "number"
           ? computed.toLocaleString()
-          : computed}
+          : String(computed)}
     </div>
   );
 }

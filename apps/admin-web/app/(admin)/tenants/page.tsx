@@ -1,7 +1,7 @@
 'use client';
 
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { Shell } from '@/components/shell';
 import { api, type Tenant } from '@/lib/api';
@@ -203,7 +203,7 @@ export default function TenantsPage() {
     setTenants((prev) => prev.map((t) => (t.id === id ? { ...t, isActive: activate } : t)));
   };
 
-  const filtered = tenants.filter((t) => {
+  const filtered = useMemo(() => tenants.filter((t) => {
     const isDeleted = !!t.deletedAt;
     const matchSearch =
       t.name.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
@@ -214,7 +214,7 @@ export default function TenantsPage() {
       (filter === 'suspended' && !t.isActive && !isDeleted) ||
       (filter === 'deleted' && isDeleted);
     return matchSearch && matchFilter;
-  });
+  }), [tenants, debouncedSearch, filter]);
 
   const activeCount = tenants.filter((t) => t.isActive && !t.deletedAt).length;
   const deletedCount = tenants.filter((t) => !!t.deletedAt).length;

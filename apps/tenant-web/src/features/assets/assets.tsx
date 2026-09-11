@@ -117,7 +117,7 @@ const tooltipStyle = {
 /* Real Client-side CSV Download Primitives */
 
 function downloadCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
-  const escapeCell = (cell) => {
+  const escapeCell = (cell: unknown) => {
     if (cell === null || cell === undefined) return '""';
     const str = String(cell);
     if (str.includes('"') || str.includes(',') || str.includes('\n')) {

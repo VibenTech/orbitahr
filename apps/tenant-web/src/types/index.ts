@@ -754,7 +754,7 @@ export type Project = BaseEntity & {
   owner?: string;
   progress?: number;
   dueDate?: string;
-  priority?: string;
+  priority?: TaskPriority;
   memberIds?: string[];
   members?: { employeeId: string; name?: string; jobTitle?: string; roleInProject: string; avatarUrl?: string }[];
 };
@@ -1848,7 +1848,6 @@ export type SuccessionPlan = BaseEntity & {
 
 export type AssetCategory = string;
 export type EmployeeStatus = string;
-export type ExpenseCategory = string;
 
 export type ExpenseCategory = BaseEntity & { name: string; code: string; isActive: boolean; description?: string | null };
 export type OnboardingTodayTask = { id: string; title: string; done: boolean; due: string; assignee: string };
@@ -1869,8 +1868,12 @@ export type PulseSummary = {
 };
 export type CountryRequirement = {
   id: string; name: string; countryCode: string; category: string; description: string | null;
-  isMandatory: boolean; isExpatOnly: boolean; requiresExpiry: boolean; expiryNoticeDays: number;
+  isCustomByAdmin: boolean; isMandatory: boolean; isExpatOnly: boolean; requiresExpiry: boolean; expiryNoticeDays: number;
 };
 export type CountryComplianceOverview = {
   complianceRate: number; totalEmployees: number; pendingVerificationCount: number; expiredDocsCount: number;
+};
+
+export type PerformanceObjectiveInput = Omit<Partial<PerformanceObjective>, "keyResults"> & {
+  keyResults?: (Omit<PerformanceKeyResult, "id" | "progress"> & { id?: string })[];
 };

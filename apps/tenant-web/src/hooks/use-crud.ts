@@ -20,14 +20,14 @@ function errorMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
 }
 
-export type CrudHooks<T extends BaseEntity> = {
+export type CrudHooks<T extends BaseEntity, TInput extends object = Partial<T>> = {
   items: T[];
   isLoading: boolean;
   error: Error | null;
   refetch: () => void;
   query: UseQueryResult<T[]>;
-  create: (data: Partial<T>) => Promise<T>;
-  update: (id: string, patch: Partial<T>) => Promise<T>;
+  create: (data: TInput) => Promise<T>;
+  update: (id: string, patch: TInput) => Promise<T>;
   remove: (id: string) => Promise<void>;
   archive: (id: string) => Promise<T>;
   restore: (id: string) => Promise<T>;
@@ -37,16 +37,16 @@ export type CrudHooks<T extends BaseEntity> = {
   updateStatus: (id: string, status: string) => Promise<T>;
 };
 
-export function useCrud<T extends BaseEntity>(
+export function useCrud<T extends BaseEntity, TInput extends object = Partial<T>>(
   queryKey: string,
-  service: CrudService<T>,
+  service: CrudService<T, TInput>,
   options?: {
     filters?: Record<string, unknown>;
     onSuccess?: (action: string, item: T) => void;
     /** Skip the list query until this becomes true (default: always enabled). */
     enabled?: boolean;
   },
-): CrudHooks<T> {
+): CrudHooks<T, TInput> {
   const queryClient = useQueryClient();
   // Scopes the cache entry to the active workspace so switching workspaces
   // can't show stale data from the previous one while a refetch is in
@@ -70,7 +70,7 @@ export function useCrud<T extends BaseEntity>(
 
   // Create mutation
   const createMut = useMutation({
-    mutationFn: (data: Partial<T>) => service.create(data),
+    mutationFn: (data: TInput) => service.create(data),
     onMutate: async (data) => {
       await queryClient.cancelQueries({ queryKey: [queryKey] });
       const tempItem = { ...data, id: `temp-${Date.now()}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), deletedAt: null, archivedAt: null } as unknown as T;
@@ -93,7 +93,7 @@ export function useCrud<T extends BaseEntity>(
 
   // Update mutation
   const updateMut = useMutation({
-    mutationFn: ({ id, patch }: { id: string; patch: Partial<T> }) => service.update(id, patch),
+    mutationFn: ({ id, patch }: { id: string; patch: TInput }) => service.update(id, patch),
     onMutate: async ({ id, patch }) => {
       await queryClient.cancelQueries({ queryKey: [queryKey] });
       optimisticUpdate((old) => (old ?? []).map((i) => (i.id === id ? { ...i, ...patch } : i)));
@@ -214,7 +214,7 @@ export function useCrud<T extends BaseEntity>(
   // Status update (approve/reject/etc.)
   const statusMut = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) =>
-      service.update(id, { status } as unknown as Partial<T>),
+      service.update(id, { status } as unknown as TInput),
     onMutate: async ({ id, status }) => {
       await queryClient.cancelQueries({ queryKey: [queryKey] });
       optimisticUpdate((old) => (old ?? []).map((i) => (i.id === id ? ({ ...i, status } as unknown as T) : i)));

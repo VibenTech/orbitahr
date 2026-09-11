@@ -27,7 +27,7 @@ import type {
   ExpenseItem, ExpensePolicy,
   AssetHistory,
   JobApplication, JobTemplate, Offer,
-  PerformanceCycle, PerformanceObjective, PerformanceReviewTemplate,
+  PerformanceCycle, PerformanceObjective, PerformanceObjectiveInput, PerformanceReviewTemplate,
   Task, Space, TimeEntry,
   WellnessChallenge, WellnessGoal,
   ComplianceRule, GdprRequest, ActivityLog,
@@ -45,11 +45,11 @@ import type {
   Award, RewardItem, RewardRedemption,
 } from "@/types";
 
-export type CrudService<T extends BaseEntity> = {
+export type CrudService<T extends BaseEntity, TInput extends object = Partial<T>> = {
   list: (filters?: Record<string, unknown>) => Promise<T[]>;
   getById: (id: string) => Promise<T | null>;
-  create: (data: Partial<T>) => Promise<T>;
-  update: (id: string, patch: Partial<T>) => Promise<T>;
+  create: (data: TInput) => Promise<T>;
+  update: (id: string, patch: TInput) => Promise<T>;
   remove: (id: string) => Promise<{ id: string }>; // soft delete
   archive: (id: string) => Promise<T>;
   restore: (id: string) => Promise<T>;
@@ -84,10 +84,10 @@ function buildQuery(filters?: Record<string, unknown>): string {
  * Build a REST-backed CRUD service for an entity.
  * `idPrefix` is accepted for call-site compatibility but unused (ids come from the API).
  */
-export function createCrudService<T extends BaseEntity>(
+export function createCrudService<T extends BaseEntity, TInput extends object = Partial<T>>(
   entityKey: string,
   _idPrefix?: string,
-): CrudService<T> {
+): CrudService<T, TInput> {
   const base = `/api/${toEndpoint(entityKey)}`;
 
   return {
@@ -270,7 +270,7 @@ export const assetHistoryService = createCrudService<AssetHistory>("assetHistori
 export const jobApplicationService = createCrudService<JobApplication>("jobApplications", "ja");
 export const offerService = createCrudService<Offer>("offers", "of");
 export const performanceCycleService = createCrudService<PerformanceCycle>("performanceCycles", "pc");
-export const performanceObjectiveService = createCrudService<PerformanceObjective>("performanceObjectives", "po");
+export const performanceObjectiveService = createCrudService<PerformanceObjective, PerformanceObjectiveInput>("performanceObjectives", "po");
 export const performanceTemplateService = createCrudService<PerformanceReviewTemplate>("performanceTemplates", "pt");
 export const taskService = createCrudService<Task>("tasks", "t");
 export const spaceService = createCrudService<Space>("spaces", "sp");

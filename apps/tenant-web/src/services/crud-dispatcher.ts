@@ -152,7 +152,7 @@ function getQueryClient() {
 }
 
 /** Set the query client reference (called from QueryProvider) */
-export function setQueryClient(client) {
+export function setQueryClient(client: QueryClient) {
   window.__orbitaQueryClient = client;
 }
 
