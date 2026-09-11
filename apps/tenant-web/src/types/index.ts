@@ -1853,6 +1853,24 @@ export type ExpenseCategory = string;
 export type ExpenseCategory = BaseEntity & { name: string; code: string; isActive: boolean; description?: string | null };
 export type OnboardingTodayTask = { id: string; title: string; done: boolean; due: string; assignee: string };
 export type UpcomingStart = { id: string; name: string; role: string; date: string; days: number };
-export type OnboardingTemplate = { id: string; name: string; description?: string; tasks: number };
+export type OnboardingTemplate = { id: string; name: string; stagesCount: number; duration: string; tasksCount: number; usedCount: number };
 export type ExitInterviewRow = { id: string; name: string; role: string; date: string; sentiment: string; score: number; summary: string };
 export type RetentionRiskRow = { id: string; name: string; role: string; tone: string; risk: number; reason: string };
+
+export type PulseSummary = {
+  engagementScore: number; activeSurveys: number; closedSurveys: number; trendingUp: string;
+  trends: { engagement: number[]; active: number[]; closed: number[] };
+  categories: { label: string; value: number; fill: string }[];
+  sentimentTimeline: { m: string; positive: number; neutral: number; negative: number }[];
+  topThemes: { text: string; weight: number; tone: "success" | "primary" | "warning" }[];
+  comments: { id: string; author: string; dept: string; tone: "positive" | "neutral" | "negative"; text: string; time: string; survey: string }[];
+  departmentTrends: { m: string; Engineering: number; Sales: number; Design: number; People: number }[];
+  biggestMovers: { dept: string; delta: number; tone: "success" | "warning" | "destructive" }[];
+};
+export type CountryRequirement = {
+  id: string; name: string; countryCode: string; category: string; description: string | null;
+  isMandatory: boolean; isExpatOnly: boolean; requiresExpiry: boolean; expiryNoticeDays: number;
+};
+export type CountryComplianceOverview = {
+  complianceRate: number; totalEmployees: number; pendingVerificationCount: number; expiredDocsCount: number;
+};

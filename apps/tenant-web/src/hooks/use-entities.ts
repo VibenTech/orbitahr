@@ -1,3 +1,5 @@
+"use client";
+
 import type { OnboardingTodayTask, UpcomingStart, OnboardingTemplate, ExitInterviewRow, RetentionRiskRow, OnboardingTask, OffboardingTask } from "@/types";
 /**
  * Pre-configured TanStack Query hooks for every entity.

@@ -63,10 +63,10 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   try {
     upstream = await fetch(upstreamUrl, init);
   } catch (err) {
-    const isTimeout =
-      err?.name === "TimeoutError" ||
-      err?.cause?.code === "UND_ERR_HEADERS_TIMEOUT" ||
-      err?.cause?.code === "UND_ERR_CONNECT_TIMEOUT";
+    const cause = err instanceof Error ? err.cause : undefined;
+    const code = typeof cause === "object" && cause !== null && "code" in cause ? cause.code : undefined;
+    const isTimeout = (err instanceof Error && err.name === "TimeoutError") ||
+      code === "UND_ERR_HEADERS_TIMEOUT" || code === "UND_ERR_CONNECT_TIMEOUT";
     const status = isTimeout ? 504 : 502;
     const message = isTimeout
       ? "API request timed out. The backend service may be unavailable."

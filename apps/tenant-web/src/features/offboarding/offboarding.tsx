@@ -613,7 +613,7 @@ function ScheduledList({
   employees,
   onSelect,
 }: {
-  employees: { id: string; name: string; role: string; department: string; exitDate: string; reason: OffboardingReason; checklist: any[] }[];
+  employees: { id: string; name: string; role: string; department: string; exitDate: string; reason: OffboardingReason; checklist: { id: string; label: string; done: boolean }[] }[];
   onSelect?: (id: string) => void;
 }) {
   if (employees.length === 0) {

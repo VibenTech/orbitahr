@@ -137,7 +137,7 @@ export function openAttendanceExport() {
       { name: "startDate", label: "From (custom only)", type: "date", helper: "Used when range is Custom" },
       { name: "endDate", label: "To (custom only)", type: "date", helper: "Used when range is Custom" },
     ],
-    onSubmit: (v) => exportAttendanceRange(v.range, v.startDate, v.endDate),
+    onSubmit: (v) => exportAttendanceRange(String(v.range ?? "last30"), typeof v.startDate === "string" ? v.startDate : undefined, typeof v.endDate === "string" ? v.endDate : undefined),
   });
 }
 

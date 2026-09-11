@@ -38,6 +38,8 @@ import {
 import { useCan } from "@/hooks/use-permission";
 import type { OnboardingProcess } from "@/types";
 
+type HireRow = { id: string; name: string; role: string; progress: number; stage: Stage; startDate: string; tasksDone: number; tasksTotal: number };
+
 type Stage = "pre-boarding" | "week-1" | "week-2-4";
 
 const STAGE_CONFIG: Record<Stage, { label: string; color: string; bg: string; tone: "info" | "default" | "success" }> = {
@@ -308,7 +310,7 @@ export function OnboardingModule() {
 
 /* ---------------- Kanban column ---------------- */
 
-function KanbanColumn({ stage, hires }: { stage: Stage; hires: any[] }) {
+function KanbanColumn({ stage, hires }: { stage: Stage; hires: HireRow[] }) {
   const cfg = STAGE_CONFIG[stage];
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/20 p-3">
@@ -335,7 +337,7 @@ function KanbanColumn({ stage, hires }: { stage: Stage; hires: any[] }) {
 
 /* ---------------- Hire card ---------------- */
 
-function HireCard({ hire: h }: { hire: any }) {
+function HireCard({ hire: h }: { hire: HireRow }) {
   return (
     <div className="group rounded-lg border border-border bg-card p-3 shadow-xs transition-all hover:border-primary/40">
       <div className="flex items-start justify-between gap-2">

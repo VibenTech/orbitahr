@@ -1,5 +1,6 @@
 "use client";
 
+import type { CountryRequirement, CountryComplianceOverview } from "@/types";
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DataTable, type Column } from "@/components/shared/data-table";
@@ -547,27 +548,27 @@ export function CountryComplianceView() {
   const [reqNoticeDays, setReqNoticeDays] = React.useState(60);
 
   // Fetch requirements
-  const { data: requirements = [], refetch } = useQuery<any[]>({
+  const { data: requirements = [], refetch } = useQuery<CountryRequirement[]>({
     queryKey: ["country-requirements", workspaceId, selectedCountry],
     queryFn: async () => {
       const url =
         selectedCountry === "ALL"
           ? "/api/country-compliance/requirements"
           : `/api/country-compliance/requirements?countryCode=${selectedCountry}`;
-      const res = await apiRequest<any[]>(url);
+      const res = await apiRequest<CountryRequirement[]>(url);
       return res.data ?? [];
     },
   });
 
   // Fetch overview stats
-  const { data: overview } = useQuery<any>({
+  const { data: overview } = useQuery<CountryComplianceOverview | null>({
     queryKey: ["country-compliance-overview", workspaceId, selectedCountry],
     queryFn: async () => {
       const url =
         selectedCountry === "ALL"
           ? "/api/country-compliance/overview"
           : `/api/country-compliance/overview?countryCode=${selectedCountry}`;
-      const res = await apiRequest<any>(url);
+      const res = await apiRequest<CountryComplianceOverview>(url);
       return res.data ?? null;
     },
   });

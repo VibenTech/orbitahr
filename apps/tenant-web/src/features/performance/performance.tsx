@@ -1257,7 +1257,7 @@ function TemplateEditor({ template, isNew, onClose }: { template: PerformanceRev
               {questions.map((q, i) => (
                 <div key={q.id} className="grid grid-cols-[1fr_110px_32px] items-center gap-2">
                   <input value={q.label} onChange={(e) => updateQ(i, { label: e.target.value })} placeholder="Question" className={inputClass} />
-                  <select value={q.kind} onChange={(e) => updateQ(i, { kind: e.target.value as PerformanceTemplateQuestion["kind"] })} className={cn(inputClass, "w-full")}>
+                  <select value={q.kind} onChange={(e) => updateQ(i, { kind: e.target.value as PerformanceReviewTemplateQuestion["kind"] })} className={cn(inputClass, "w-full")}>
                     <option value="rating">Rating</option>
                     <option value="text">Text</option>
                   </select>

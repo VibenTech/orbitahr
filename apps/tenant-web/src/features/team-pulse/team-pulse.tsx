@@ -1,5 +1,6 @@
 "use client";
 
+import type { PulseSummary } from "@/types";
 import * as React from "react";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -110,12 +111,12 @@ export function TeamPulseModule() {
   const { items: surveys, isLoading } = usePulseSurveys();
 
   // ─── Real Stats Fetching ────────────────────────────────────
-  const [stats, setStats] = React.useState<any>(null);
+  const [stats, setStats] = React.useState<PulseSummary | null>(null);
   const [isStatsLoading, setIsStatsLoading] = React.useState(true);
 
   React.useEffect(() => {
     setIsStatsLoading(true);
-    apiRequest<any>("/api/pulse-surveys/summary")
+    apiRequest<PulseSummary>("/api/pulse-surveys/summary")
       .then((res) => {
         if (res.success && res.data) {
           setStats(res.data);
@@ -293,7 +294,7 @@ export function TeamPulseModule() {
 /*  Overview — gauge + category bars + sentiment timeline              */
 /* ------------------------------------------------------------------ */
 
-function OverviewTab({ stats }: { stats: any }) {
+function OverviewTab({ stats }: { stats: PulseSummary | null }) {
   const engagementScore = stats?.engagementScore ?? 84;
   const categories = stats?.categories ?? [];
   const sentimentTimeline = stats?.sentimentTimeline ?? [];
@@ -561,7 +562,7 @@ function SurveysTab({ surveys, isLoading, onExport }: { surveys: PulseSurvey[]; 
 /*  Sentiment — word cloud + comments feed                             */
 /* ------------------------------------------------------------------ */
 
-function SentimentTab({ stats }: { stats: any }) {
+function SentimentTab({ stats }: { stats: PulseSummary | null }) {
   const words = stats?.topThemes ?? [];
   const comments = stats?.comments ?? [];
 
@@ -581,7 +582,7 @@ function SentimentTab({ stats }: { stats: any }) {
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap items-center gap-2 py-2">
-            {words.map((w: any, i: number) => (
+            {words.map((w, i) => (
               <span
                 key={w.text}
                 className={cn(
@@ -650,7 +651,7 @@ function SentimentTab({ stats }: { stats: any }) {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[13px] font-medium text-foreground">{c.author}</span>
                     <span className="text-[11px] text-muted-foreground">· {c.dept} · {c.survey}</span>
-                    <Badge variant={toneBadge as any} size="sm" className="ml-auto">
+                    <Badge variant={toneBadge} size="sm" className="ml-auto">
                       <Icon className="h-3 w-3" /> {c.tone}
                     </Badge>
                   </div>
@@ -670,7 +671,7 @@ function SentimentTab({ stats }: { stats: any }) {
 /*  Trends — multi-line                                                */
 /* ------------------------------------------------------------------ */
 
-function TrendsTab({ stats }: { stats: any }) {
+function TrendsTab({ stats }: { stats: PulseSummary | null }) {
   const trends = stats?.departmentTrends ?? [];
   const movers = stats?.biggestMovers ?? [
     { dept: "Engineering", delta: 2, tone: "success" as const },
