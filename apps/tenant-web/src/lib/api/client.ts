@@ -1,3 +1,10 @@
+export class ApiError extends Error {
+  constructor(message: string, public readonly status: number, public readonly data: unknown) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 // Core API client for the OrbitaHR tenant backend.
 //
 // All requests go to relative `/api/*` paths and are routed through the Next.js
@@ -137,11 +144,9 @@ export async function apiRequest<T>(
         onWorkspaceAccessRevoked?.();
       }
 
-      const err = new Error(errorMessage);
-      (err as any).status = response.status;
+      const err = new ApiError(errorMessage, response.status, errorBody);
       // Full parsed body — mutation error handlers read structured payloads
       // from here (e.g. the 409 migrate-conflict list).
-      (err as any).data = errorBody;
       throw err;
     }
 

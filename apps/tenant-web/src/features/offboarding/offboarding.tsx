@@ -103,7 +103,7 @@ export function OffboardingModule() {
   const tasksByProcess = React.useMemo(() => {
     const m = new Map<string, { total: number; done: number; items: { id: string; label: string; done: boolean; category: string }[] }>();
     for (const p of processes) {
-      const pTasks: Array<{ id: string; title: string; completedAt?: string | null; category?: string }> = (p as any).tasks ?? [];
+      const pTasks: Array<{ id: string; title: string; completedAt?: string | null; category?: string }> = p.tasks ?? [];
       m.set(p.id, {
         total: pTasks.length,
         done: pTasks.filter((t) => !!t.completedAt).length,
@@ -115,7 +115,7 @@ export function OffboardingModule() {
 
   // Derive display rows using embedded employee / initiator relations
   const rows = React.useMemo(() => {
-    return processes.map((p: any) => {
+    return processes.map((p) => {
       const emp = p.employee;
       const initBy = p.initiatedBy;
       const empName = emp ? `${emp.firstName || ""} ${emp.lastName || ""}`.trim() : `Employee ${p.userId?.slice(-4).toUpperCase() || "?"}`;
@@ -173,7 +173,7 @@ export function OffboardingModule() {
       onSuccess: () => {
         toast.success("Task updated");
       },
-      onError: (err: any) => {
+      onError: (err) => {
         toast.error(err?.message || "Failed to update task");
       },
     });
@@ -414,7 +414,7 @@ export function OffboardingModule() {
                 <EmptyState
                   icon={AlertTriangle}
                   title="Failed to load offboarding processes"
-                  description={(error as any)?.message || "An unexpected error occurred while loading offboarding records."}
+                  description={error?.message || "An unexpected error occurred while loading offboarding records."}
                 />
               ) : inProgress.length === 0 ? (
                 <EmptyState
@@ -690,7 +690,7 @@ function RetentionRiskWidget() {
         {list.length === 0 ? (
           <p className="py-4 text-center text-xs text-muted-foreground">No retention risk alerts recorded.</p>
         ) : (
-          list.map((r: any) => (
+          list.map((r) => (
             <div key={r.id} className="rounded-lg border border-border/60 bg-card p-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
@@ -751,7 +751,7 @@ function ExitInterviewsList() {
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-      {interviewsList.map((iv: any) => {
+      {interviewsList.map((iv) => {
         const s = sentimentMap[iv.sentiment] ?? { tone: "warning", label: iv.sentiment || "Neutral" };
         return (
           <Card key={iv.id} className="p-5">

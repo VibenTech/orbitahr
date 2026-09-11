@@ -13,7 +13,7 @@ export function t<F extends keyof FeatureCatalog, K extends keyof FeatureCatalog
 ): string {
   const dictionary = translations[feature];
   if (!dictionary) return String(key);
-  let template: string = (dictionary as any)[key] ?? String(key);
+  let template: string = dictionary[key] ?? String(key);
 
   if (params) {
     for (const [pKey, pVal] of Object.entries(params)) {

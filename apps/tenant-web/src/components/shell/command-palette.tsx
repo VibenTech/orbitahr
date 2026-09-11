@@ -40,7 +40,7 @@ export function CommandPalette() {
   const peopleResults = React.useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    return (employees as Array<Record<string, any>>)
+    return (employees as Array<Record<string, unknown>>)
       .filter((e) => `${e.name ?? ""} ${e.email ?? ""}`.toLowerCase().includes(q))
       .slice(0, 6);
   }, [employees, query]);

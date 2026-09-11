@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { MotionConfig } from "framer-motion";
 import { useEffect, useState } from "react";
+import { ApiError } from "@/lib/api/client";
 import { setQueryClient } from "@/services/crud-dispatcher";
 
 export function QueryProvider({ children }: { children: React.ReactNode }) {
@@ -14,15 +15,15 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
           queries: {
             // Non-zero staleTime avoids an immediate refetch on the client after SSR.
             staleTime: 60 * 1000, // 1 minute
-            retry: (failureCount, error: any) => {
+            retry: (failureCount, error) => {
               // Don't retry client errors (4xx)
-              if (error?.status >= 400 && error?.status < 500) return false;
+              if (error instanceof ApiError && error.status >= 400 && error.status < 500) return false;
               return failureCount < 3;
             },
           },
           mutations: {
-            retry: (failureCount, error: any) => {
-              if (error?.status >= 400 && error?.status < 500) return false;
+            retry: (failureCount, error) => {
+              if (error instanceof ApiError && error.status >= 400 && error.status < 500) return false;
               return failureCount < 2;
             },
           },

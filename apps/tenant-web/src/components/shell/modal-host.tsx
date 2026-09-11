@@ -35,7 +35,7 @@ const TONE_BG: Record<string, string> = {
 
 export function ModalHost() {
   const { open, action, closeAction, confirmOpen, confirm, closeConfirm } = useModalStore();
-  const [values, setValues] = React.useState<Record<string, any>>({});
+  const [values, setValues] = React.useState<Record<string, unknown>>({});
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [loading, setLoading] = React.useState(false);
   const [currentStep, setCurrentStep] = React.useState(0);
@@ -108,32 +108,32 @@ export function ModalHost() {
   const { items: taxSchemeCandidates } = useCrud("taxSchemes", taxSchemeService, { enabled: wants("taxSchemes") });
 
   const liveOptions = React.useMemo(() => {
-    const employees = (employeeCandidates as any[])
+    const employees = employeeCandidates
       .filter((e) => e.id !== action?.editId)
       .map((e) => ({ label: e.name, value: e.id }));
     return {
-      departments: (departments as any[]).map((d) => ({ label: d.name, value: d.id })),
-      positions: [...(positions as any[]).map((p) => ({ label: p.name, value: p.id })), NONE_OPTION],
+      departments: departments.map((d) => ({ label: d.name, value: d.id })),
+      positions: [...positions.map((p) => ({ label: p.name, value: p.id })), NONE_OPTION],
       managers: [...employees, NONE_OPTION],
       employees,
-      benefits: (benefitCandidates as any[]).map((b) => ({ label: b.name, value: b.id })),
-      expenseCategories: (expenseCategoryCandidates as any[]).filter((c) => c.isActive !== false).map((c) => ({ label: c.name, value: c.id })),
+      benefits: benefitCandidates.map((b) => ({ label: b.name, value: b.id })),
+      expenseCategories: expenseCategoryCandidates.filter((c) => c.isActive !== false).map((c) => ({ label: c.name, value: c.id })),
       // Only admin-enabled currencies (Settings -> Currencies) are offered here.
-      currencies: (currencies as any[]).filter((c) => c.isEnabled).map((c) => ({ label: `${c.code} — ${c.name}`, value: c.code })),
-      leaveTypes: (leaveTypeCandidates as any[]).map((t) => ({ label: t.name, value: t.id })),
-      leaveTypesEncashable: (leaveTypeCandidates as any[]).filter((t) => t.isEncashable).map((t) => ({ label: t.name, value: t.id })),
-      schedules: (scheduleCandidates as any[]).map((s) => ({ label: `${s.name} (${s.startTime}–${s.endTime})`, value: s.id })),
-      roles: [NONE_OPTION, ...(roleCandidates as any[]).map((r) => ({ label: r.name, value: r.id }))],
-      performanceCycles: (cycleCandidates as any[]).map((c) => ({ label: c.name, value: c.id })),
-      performanceTemplates: [NONE_OPTION, ...(templateCandidates as any[]).map((t) => ({ label: t.name, value: t.id }))],
-      countries: (countryCandidates as any[]).map((c) => ({ label: c.name, value: c.name })),
+      currencies: currencies.filter((c) => c.isEnabled).map((c) => ({ label: `${c.code} — ${c.name}`, value: c.code })),
+      leaveTypes: leaveTypeCandidates.map((t) => ({ label: t.name, value: t.id })),
+      leaveTypesEncashable: leaveTypeCandidates.filter((t) => t.isEncashable).map((t) => ({ label: t.name, value: t.id })),
+      schedules: scheduleCandidates.map((s) => ({ label: `${s.name} (${s.startTime}–${s.endTime})`, value: s.id })),
+      roles: [NONE_OPTION, ...roleCandidates.map((r) => ({ label: r.name, value: r.id }))],
+      performanceCycles: cycleCandidates.map((c) => ({ label: c.name, value: c.id })),
+      performanceTemplates: [NONE_OPTION, ...templateCandidates.map((t) => ({ label: t.name, value: t.id }))],
+      countries: countryCandidates.map((c) => ({ label: c.name, value: c.name })),
       // Cities are cascade-filtered by the form's currently selected country below.
-      cities: (cityCandidates as any[]).map((c) => ({ label: c.name, value: c.name, countryCode: c.countryCode })),
-      jobs: (jobCandidates as any[]).map((j) => ({ label: j.title, value: j.id })),
-      documentFolders: (folderCandidates as any[]).map((f) => ({ label: f.name, value: f.name })),
+      cities: cityCandidates.map((c) => ({ label: c.name, value: c.name, countryCode: c.countryCode })),
+      jobs: jobCandidates.map((j) => ({ label: j.title, value: j.id })),
+      documentFolders: folderCandidates.map((f) => ({ label: f.name, value: f.name })),
       // Both are optional on their forms, so each offers an explicit "none".
-      salaryStructures: [NONE_OPTION, ...(salaryStructureCandidates as any[]).filter((s) => s.isActive !== false).map((s) => ({ label: s.name, value: s.id }))],
-      taxSchemes: [NONE_OPTION, ...(taxSchemeCandidates as any[]).filter((t) => t.isActive !== false).map((t) => ({ label: t.name, value: t.id }))],
+      salaryStructures: [NONE_OPTION, ...salaryStructureCandidates.filter((s) => s.isActive !== false).map((s) => ({ label: s.name, value: s.id }))],
+      taxSchemes: [NONE_OPTION, ...taxSchemeCandidates.filter((t) => t.isActive !== false).map((t) => ({ label: t.name, value: t.id }))],
     };
   }, [departments, positions, currencies, employeeCandidates, leaveTypeCandidates, scheduleCandidates, roleCandidates, cycleCandidates, templateCandidates, countryCandidates, cityCandidates, jobCandidates, folderCandidates, benefitCandidates, expenseCategoryCandidates, salaryStructureCandidates, taxSchemeCandidates, action?.editId]);
 
@@ -143,10 +143,10 @@ export function ModalHost() {
         if (f.optionsSource === "cities") {
           const selectedCountryName = values.country;
           const countryCode = selectedCountryName
-            ? (countryCandidates as any[]).find((c) => c.name === selectedCountryName)?.code
+            ? countryCandidates.find((c) => c.name === selectedCountryName)?.code
             : undefined;
           const options = countryCode
-            ? liveOptions.cities.filter((c: any) => c.countryCode === countryCode)
+            ? liveOptions.cities.filter((c) => c.countryCode === countryCode)
             : liveOptions.cities;
           return { ...f, options };
         }
@@ -158,7 +158,7 @@ export function ModalHost() {
   // Reset form when action changes, prefilling from the entity record in edit mode
   React.useEffect(() => {
     if (allFields.length > 0) {
-      const defaults: Record<string, any> = {};
+      const defaults: Record<string, unknown> = {};
       allFields.forEach((f) => {
         if (f.default !== undefined) defaults[f.name] = f.default;
         else if (f.type === "toggle") defaults[f.name] = false;
@@ -312,14 +312,14 @@ export function ModalHost() {
         setTimeout(async () => {
           try {
             resolve(await action.onSubmit!(values));
-          } catch (e: any) {
+          } catch (e) {
             reject(e);
           }
         }, 600);
       });
       toast.success(result);
       closeAction();
-    } catch (e: any) {
+    } catch (e) {
       toast.error(e?.message ?? "Something went wrong");
     } finally {
       setLoading(false);

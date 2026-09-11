@@ -117,7 +117,7 @@ const tooltipStyle = {
 /* Real Client-side CSV Download Primitives */
 
 function downloadCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
-  const escapeCell = (cell: any) => {
+  const escapeCell = (cell) => {
     if (cell === null || cell === undefined) return '""';
     const str = String(cell);
     if (str.includes('"') || str.includes(',') || str.includes('\n')) {
@@ -1087,7 +1087,7 @@ function AssignAssetSheet({ assets, presetAssetId, onClose }: { assets: Asset[];
               <select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} required
                 className="h-9 w-full rounded-lg border border-border bg-card px-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring">
                 <option value="">Select an employee…</option>
-                {(employees as any[]).map((emp) => (
+                {employees.map((emp) => (
                   <option key={emp.id} value={emp.id}>{`${emp.firstName ?? ""} ${emp.lastName ?? ""}`.trim() || emp.name || emp.email}</option>
                 ))}
               </select>

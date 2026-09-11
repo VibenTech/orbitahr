@@ -179,7 +179,7 @@ function DepartmentEditor({
                   className={cn(inputClass, "w-full")}
                 >
                   <option value="">— None —</option>
-                  {employees.map((e: any) => (
+                  {employees.map((e) => (
                     <option key={e.id} value={e.id}>{e.name}</option>
                   ))}
                 </select>

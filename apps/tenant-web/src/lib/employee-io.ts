@@ -54,7 +54,7 @@ export const IMPORT_FIELDS: ImportField[] = [
 ];
 
 /** Columns produced on export — resolved from the flattened EmployeeRow shape. */
-export const EXPORT_COLUMNS: { header: string; get: (e: any) => unknown }[] = [
+export const EXPORT_COLUMNS: { header: string; get: (e) => unknown }[] = [
   { header: "Employee #", get: (e) => e.employeeNumber ?? "" },
   { header: "First name", get: (e) => e.firstName ?? "" },
   { header: "Last name", get: (e) => e.lastName ?? "" },

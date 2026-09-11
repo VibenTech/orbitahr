@@ -210,12 +210,12 @@ function exportPolicies(rows: CompliancePolicy[]) {
   exportRowsToCsv("compliance-policies", [
     { header: "Name", value: (r) => r.name },
     { header: "Category", value: (r) => getCatLabel(r.category ?? "") },
-    { header: "Version", value: (r) => (r as any).version ?? "" },
+    { header: "Version", value: (r) => r.version ?? "" },
     { header: "Status", value: (r) => RULE_STATUS_LABEL[(r.status ?? "").toLowerCase()] ?? r.status ?? "" },
-    { header: "Acknowledged %", value: (r) => (r as any).acknowledged ?? 0 },
-    { header: "Frequency", value: (r) => (r as any).frequency ?? "" },
-    { header: "Effective date", value: (r) => (r as any).effectiveDate ?? "" },
-    { header: "Last checked", value: (r) => (r as any).lastChecked ?? "" },
+    { header: "Acknowledged %", value: (r) => r.acknowledged ?? 0 },
+    { header: "Frequency", value: (r) => r.frequency ?? "" },
+    { header: "Effective date", value: (r) => r.effectiveDate ?? "" },
+    { header: "Last checked", value: (r) => r.lastChecked ?? "" },
   ], rows);
   toast.success("Policies exported — check your downloads");
 }
@@ -307,12 +307,12 @@ const policyColumns: Column<CompliancePolicy>[] = [
     key: "frequency",
     header: "Frequency",
     width: "130px",
-    sortValue: (r) => (r as any).frequency ?? "",
+    sortValue: (r) => r.frequency ?? "",
     cell: (r) => {
-      const freq = ((r as any).frequency ?? "").toLowerCase();
+      const freq = (r.frequency ?? "").toLowerCase();
       return freq ? (
         <Badge variant={FREQ_TONE[freq] ?? "secondary"} size="sm">
-          {RULE_FREQ_LABEL[freq] ?? (r as any).frequency}
+          {RULE_FREQ_LABEL[freq] ?? r.frequency}
         </Badge>
       ) : <span className="text-[12px] text-muted-foreground">—</span>;
     },
@@ -322,9 +322,9 @@ const policyColumns: Column<CompliancePolicy>[] = [
     header: "Acknowledged",
     width: "150px",
     align: "right",
-    sortValue: (r) => (r as any).acknowledged ?? 0,
+    sortValue: (r) => r.acknowledged ?? 0,
     cell: (r) => {
-      const pct = Math.round((r as any).acknowledged ?? 0);
+      const pct = Math.round(r.acknowledged ?? 0);
       const tone = pct >= 90 ? "bg-success" : pct >= 75 ? "bg-warning" : "bg-destructive";
       return (
         <div className="flex items-center justify-end gap-2">
@@ -340,10 +340,10 @@ const policyColumns: Column<CompliancePolicy>[] = [
     key: "lastChecked",
     header: "Last checked",
     width: "130px",
-    sortValue: (r) => (r as any).lastChecked ?? "",
+    sortValue: (r) => r.lastChecked ?? "",
     cell: (r) => (
       <span className="text-[13px] tabular-nums text-muted-foreground">
-        {fmtDate((r as any).lastChecked)}
+        {fmtDate(r.lastChecked)}
       </span>
     ),
   },
@@ -826,7 +826,7 @@ export function CountryComplianceView() {
         />
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {requirements.map((req: any) => (
+          {requirements.map((req) => (
             <Card key={req.id} className="relative transition-all hover:shadow-md">
               <CardHeader className="p-4 pb-2">
                 <div className="flex items-start justify-between gap-2">
@@ -901,7 +901,7 @@ export function ComplianceModule() {
   const [tab, setTab] = React.useState("overview");
 
   const avgAck = overview?.stats.acknowledged
-    ?? (policies.length > 0 ? Math.round(policies.reduce((s, p) => s + ((p as any).acknowledged || 0), 0) / policies.length) : 0);
+    ?? (policies.length > 0 ? Math.round(policies.reduce((s, p) => s + (p.acknowledged || 0), 0) / policies.length) : 0);
   const activeCount = overview?.stats.active ?? policies.filter((p) => p.status === "active").length;
   const overdue = overview?.stats.overdue ?? 0;
   const score = overview?.score ?? 0;

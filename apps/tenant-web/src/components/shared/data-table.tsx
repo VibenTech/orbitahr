@@ -79,7 +79,7 @@ export type DataTableProps<T> = {
   caption?: string;
 };
 
-export function DataTable<T extends Record<string, any>>({
+export function DataTable<T extends object>({
   columns,
   data,
   searchPlaceholder = "Search...",

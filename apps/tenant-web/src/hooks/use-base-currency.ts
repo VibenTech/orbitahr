@@ -6,6 +6,6 @@ import { useCurrencies } from "./use-entities";
  */
 export function useBaseCurrency(): { symbol: string; code: string } {
   const { items: currencies } = useCurrencies();
-  const base = (currencies as any[]).find((c) => c.isBase);
+  const base = currencies.find((c) => c.isBase);
   return { symbol: base?.symbol ?? "$", code: base?.code ?? "USD" };
 }

@@ -171,11 +171,11 @@ export function EmployeeImportSheet() {
       setReport(res.data);
       setStep(3);
       // Refresh every view bound to the employees query.
-      (window as any).__orbitaQueryClient?.invalidateQueries({ queryKey: ["employees"] });
+      window.__orbitaQueryClient?.invalidateQueries({ queryKey: ["employees"] });
       const { created, updated, failed } = res.data;
       if (failed === 0) toast.success(`Imported ${created + updated} employee${created + updated === 1 ? "" : "s"}.`);
       else toast.warning(`Imported with ${failed} failed row${failed === 1 ? "" : "s"}.`);
-    } catch (e: any) {
+    } catch (e) {
       toast.error(e?.message ?? "Import failed");
     } finally {
       setImporting(false);

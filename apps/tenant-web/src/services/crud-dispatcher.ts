@@ -4,7 +4,7 @@
  * Performs the CRUD operation and invalidates the TanStack Query cache so all
  * components using `useEmployees()` etc. refetch and show the new data instantly.
  */
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryClient } from "@tanstack/react-query";
 import {
   employeeService, leaveService, expenseService, assetService,
   jobService, jobTemplateService, announcementService, payrollService, documentService,
@@ -42,7 +42,7 @@ import {
 import type { BaseEntity } from "@/types";
 import type { CrudService } from "./crud";
 
-const ENTITY_SERVICES: Record<string, { service: CrudService<any>; queryKey: string }> = {
+const ENTITY_SERVICES: Record<string, { service: Omit<CrudService<BaseEntity>, "create" | "update"> & { create(data: Record<string, unknown>): Promise<BaseEntity>; update(id: string, data: Record<string, unknown>): Promise<BaseEntity> }; queryKey: string }> = {
   employees: { service: employeeService, queryKey: "employees" },
   leave: { service: leaveService, queryKey: "leave" },
   expenses: { service: expenseService, queryKey: "expenses" },
@@ -148,12 +148,12 @@ function getQueryClient() {
   // The QueryClient is set in the provider. We can access it via the window-level
   // query client that TanStack Query exposes, or via a singleton.
   // Since we're in a client component context, we use a module-level reference.
-  return (window as any).__orbitaQueryClient;
+  return window.__orbitaQueryClient;
 }
 
 /** Set the query client reference (called from QueryProvider) */
-export function setQueryClient(client: any) {
-  (window as any).__orbitaQueryClient = client;
+export function setQueryClient(client) {
+  window.__orbitaQueryClient = client;
 }
 
 /** Wipes the entire query cache — call after a workspace switch so every list/dashboard refetches scoped to the new workspace instead of showing stale data from the old one. */
@@ -163,9 +163,9 @@ export function clearAllQueries(): void {
 }
 
 /** Map form values to entity shape using optional fieldMap */
-function mapValues(values: Record<string, any>, fieldMap?: Record<string, string>): Record<string, any> {
+function mapValues(values: Record<string, unknown>, fieldMap?: Record<string, string>): Record<string, unknown> {
   if (!fieldMap) return values;
-  const mapped: Record<string, any> = {};
+  const mapped: Record<string, unknown> = {};
   for (const [formKey, value] of Object.entries(values)) {
     const entityKey = fieldMap[formKey] ?? formKey;
     mapped[entityKey] = value;
@@ -174,14 +174,15 @@ function mapValues(values: Record<string, any>, fieldMap?: Record<string, string
 }
 
 /** Fetch a single entity record by ID — used to prefill edit forms */
-export async function fetchEntityById(entity: string, id: string): Promise<Record<string, any> | null> {
+export async function fetchEntityById(entity: string, id: string): Promise<Record<string, unknown> | null> {
   const config = ENTITY_SERVICES[entity];
   if (!config) throw new Error(`Unknown entity: ${entity}`);
-  return config.service.getById(id);
+  const record = await config.service.getById(id);
+  return record ? { ...record } : null;
 }
 
 /** Helper to invalidate primary query key plus entity-specific dependent query keys */
-function invalidateEntityQueries(qc: any, entity: string, primaryQueryKey: string) {
+function invalidateEntityQueries(qc: QueryClient | undefined, entity: string, primaryQueryKey: string) {
   if (!qc) return;
   qc.invalidateQueries({ queryKey: [primaryQueryKey] });
   if (entity === "assets") {
@@ -196,9 +197,9 @@ export async function performCrudAction(
   entity: string,
   mode: "create" | "update",
   editId: string | undefined,
-  values: Record<string, any>,
+  values: Record<string, unknown>,
   fieldMap?: Record<string, string>,
-): Promise<any> {
+): Promise<BaseEntity> {
   const config = ENTITY_SERVICES[entity];
   if (!config) throw new Error(`Unknown entity: ${entity}`);
 
@@ -258,7 +259,7 @@ export async function performDuplicate(entity: string, id: string): Promise<void
 export async function performStatusChange(entity: string, id: string, status: string): Promise<void> {
   const config = ENTITY_SERVICES[entity];
   if (!config) throw new Error(`Unknown entity: ${entity}`);
-  await config.service.update(id, { status } as any);
+  await config.service.update(id, { status });
   const qc = getQueryClient();
   invalidateEntityQueries(qc, entity, config.queryKey);
 }

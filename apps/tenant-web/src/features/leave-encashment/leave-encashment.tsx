@@ -371,7 +371,7 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
                 onClick: async (sel: LeaveEncashment[]) => {
                   try {
                     const res = await leaveEncashmentApi.bulk(sel.map((r) => r.id), "approve");
-                    const qc = (window as any).__orbitaQueryClient;
+                    const qc = window.__orbitaQueryClient;
                     if (qc) qc.invalidateQueries({ queryKey: ["leave-encashment"] });
                     toast.success(`${res.data?.count ?? sel.length} approved ✓`);
                   } catch {
@@ -389,7 +389,7 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
                   onConfirm: async () => {
                     try {
                       const res = await leaveEncashmentApi.bulk(sel.map((r) => r.id), "reject");
-                      const qc = (window as any).__orbitaQueryClient;
+                      const qc = window.__orbitaQueryClient;
                       if (qc) qc.invalidateQueries({ queryKey: ["leave-encashment"] });
                       toast.success(`${res.data?.count ?? sel.length} rejected`);
                     } catch {

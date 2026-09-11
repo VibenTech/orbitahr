@@ -718,9 +718,9 @@ function TaxView({ runs }: { runs: PayrollRun[] }) {
   );
   const taxRows: TaxLineRow[] = React.useMemo(() => {
     if (!latestRun?.items) return [];
-    return latestRun.items.map((item: any) => {
+    return latestRun.items.map((item) => {
       const taxAmount = (item.components ?? [])
-        .filter((c: any) => c.componentType === "TAX")
+        .filter((c) => c.componentType === "TAX")
         .reduce((s: number, c: any) => s + c.amount, 0);
       return { id: item.id, employeeId: item.employeeId, name: item.employeeName, gross: item.grossPay, tax: taxAmount, net: item.netPay, currencySymbol: item.currencySymbol ?? null };
     });

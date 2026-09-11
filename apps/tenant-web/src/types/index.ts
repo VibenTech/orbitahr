@@ -231,7 +231,7 @@ export type AttendanceRules = BaseEntity & {
   earlyLeaveThreshold: number;
   overtimeThreshold: number;
   autoApprove: boolean;
-  rules?: any;
+  rules?: unknown;
 };
 
 export type ScheduleAssignment = BaseEntity & {
@@ -289,9 +289,9 @@ export type BiometricEnrolledUser = BaseEntity & {
 export type DeviceCommand = BaseEntity & {
   biometricDeviceId: string;
   command: string;
-  payload?: any;
+  payload?: unknown;
   status: CommandStatus;
-  response?: any;
+  response?: unknown;
   sentAt?: string;
   acknowledgedAt?: string;
 };
@@ -747,8 +747,8 @@ export type Project = BaseEntity & {
   spaceId?: string;
   departmentId?: string;
   createdById: string;
-  kanbanColumns?: any;
-  taskPriorities?: any;
+  kanbanColumns?: { id: string; label: string; color: string }[];
+  taskPriorities?: { id: string; label: string; color: string }[];
   // Frontend compat
   client?: string;
   owner?: string;
@@ -784,7 +784,7 @@ export type Task = BaseEntity & {
   attachments?: { name: string; url: string; size: string }[];
   subtasks?: Task[];
   comments?: TaskComment[];
-  customFields?: Record<string, any>;
+  customFields?: Record<string, unknown>;
 };
 
 export type TaskComment = BaseEntity & {
@@ -814,9 +814,9 @@ export type TimeEntry = BaseEntity & {
 // ─── Wellness ───
 
 /** Legacy — retained for compatibility with generic CRUD services. */
-export type WellnessChallenge = BaseEntity & { [key: string]: any };
+export type WellnessChallenge = BaseEntity & { [key: string]: unknown };
 /** Legacy — retained for compatibility with generic CRUD services. */
-export type WellnessGoal = BaseEntity & { [key: string]: any };
+export type WellnessGoal = BaseEntity & { [key: string]: unknown };
 
 export type WellnessProgram = BaseEntity & {
   /** Primary name field from DB */
@@ -990,7 +990,7 @@ export type GdprRequest = BaseEntity & {
   status: string;
   requestedAt: string;
   completedAt?: string;
-  response?: any;
+  response?: unknown;
   userId?: string;
 };
 
@@ -999,8 +999,8 @@ export type AuditLog = BaseEntity & {
   action: string;
   entity: string;
   entityId?: string;
-  oldValues?: any;
-  newValues?: any;
+  oldValues?: unknown;
+  newValues?: unknown;
   ipAddress?: string;
   // Frontend compat
   timestamp?: string;
@@ -1018,7 +1018,7 @@ export type ActivityLog = BaseEntity & {
   entityType: string;
   entityId?: string;
   entityName?: string;
-  changes?: any;
+  changes?: unknown;
   ipAddress?: string;
   userAgent?: string;
   timestamp: string;
@@ -1355,7 +1355,7 @@ export type DashboardPanelConfig = BaseEntity & {
   panelCategory: string;
   displayOrder: number;
   isEnabled: boolean;
-  config?: any;
+  config?: unknown;
 };
 
 export type FieldPermission = BaseEntity & {
@@ -1419,8 +1419,72 @@ export type CrudResult<T> = { success: boolean; data?: T; error?: string };
 // shape that mirrors the prototype's original loose typing. When the finalized
 // backend schema lands, each can be tightened to its real production type
 // (production equivalents noted below). Enum-like names map to `string`.
-export type Employee = BaseEntity & { [key: string]: any }; // ~ User
-export type Expense = BaseEntity & { [key: string]: any }; // ~ ExpenseClaim
+export type Employee = BaseEntity & {
+  name: string; firstName: string; lastName: string; email: string;
+  employeeNumber: string; department: string; status: string;
+  startDate: string; hireDate: string; currency: string; currencySymbol: string;
+  employmentType: string; jobType: string | null; workingHours: number | null;
+  salary: number | null; basicSalary: number | null;
+  phone: string | null;
+  avatarUrl: string | null;
+  departmentId: string | null;
+  position: string | null;
+  positionId: string | null;
+  role: string | null;
+  jobTitle: string | null;
+  location: string | null;
+  city: string | null;
+  country: string | null;
+  manager: string | null;
+  managerId: string | null;
+  endDate: string | null;
+  probationEndDate: string | null;
+  contractEndDate: string | null;
+  birthday: string | null;
+  dateOfBirth: string | null;
+  currencyId: string | null;
+  bankAccountNumber: string | null;
+  bankName: string | null;
+  bankBranchCode: string | null;
+  bio: string | null;
+  linkedinUrl: string | null;
+  githubUrl: string | null;
+  websiteUrl: string | null;
+  address: string | null;
+  biometricId: string | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  emergencyContactRelation: string | null;
+  userId: string | null;
+  membershipId: string | null;
+  roleId: string | null;
+};
+export type Expense = BaseEntity & {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  departmentId: string | null;
+  categoryId: string;
+  category: string;
+  /** Category natural key (e.g. "software") — stable for icon/color lookups; `category` is the display name. */
+  categoryCode: string;
+  /** Major currency units (e.g. dollars). */
+  amount: number;
+  currencyId: string | null;
+  currency: string | null;
+  currencySymbol: string | null;
+  date: string;
+  merchant: string | null;
+  description: string | null;
+  hasReceipt: boolean;
+  receiptUrl: string | null;
+  /** Lowercase display status ("pending" | "approved" | "rejected" | "reimbursed"). */
+  status: string;
+  project: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+};
 export type PayrollItemComponent = {
   id: string;
   componentId: string;
@@ -1464,7 +1528,13 @@ export type PayrollRun = BaseEntity & {
   deductionsTotal: number;
   items: PayrollItem[];
 };
-export type CompliancePolicy = BaseEntity & { [key: string]: any }; // ~ ComplianceRule
+export type CompliancePolicy = BaseEntity & {
+  name: string; category: string; version: string; status: string;
+  effectiveDate: string | null; acknowledged: number; acknowledgedPercent: number;
+  ownerId: string | null; body: string | null; requireAck: boolean;
+  frequency: string | null; description: string | null; requirements: unknown;
+  lastChecked: string | null; lastCheckedAt: string | null;
+};
 export type ComplianceDocument = BaseEntity & {
   name: string;
   type: string;
@@ -1541,7 +1611,7 @@ export type DisciplinaryCase = BaseEntity & {
   resolution?: string | null;
   resolvedAt?: string | null;
 };
-export type Notification = BaseEntity & { [key: string]: any }; // ~ InAppNotification
+export type Notification = BaseEntity & { [key: string]: unknown }; // ~ InAppNotification
 export type Document = BaseEntity & {
   name: string;
   folder: string;
@@ -1549,7 +1619,7 @@ export type Document = BaseEntity & {
   owner: string;
   uploadedByEmployeeId?: string | null;
   uploadedBy?: string | null;
-  visibility: "private" | "team" | "company" | "organization";
+  visibility: "private" | "team" | "compunknown" | "organization";
   fileType: string;
   fileSize: number;
   size: string;
@@ -1595,8 +1665,41 @@ export type Overtime = BaseEntity & {
   reason?: string | null;
   status: "pending" | "approved" | "rejected";
 };
-export type BenefitPlan = BaseEntity & { [key: string]: any };
-export type BenefitEnrollment = BaseEntity & { [key: string]: any };
+export type BenefitPlan = BaseEntity & {
+  id: string;
+  name: string;
+  /** Lowercase display type (e.g. "health", "dental", "retirement_401k"). */
+  type: string;
+  provider: string | null;
+  tier: string;
+  /** Major currency units (e.g. dollars) — monthly premium. */
+  premium: number;
+  /** Major currency units (e.g. dollars) — total coverage amount. */
+  coverage: number;
+  description: string | null;
+  isActive: boolean;
+  enrolledCount: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+};
+export type BenefitEnrollment = BaseEntity & {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  departmentId: string | null;
+  benefitPlanId: string;
+  planName: string;
+  planType: string;
+  premium: number;
+  dependents: number;
+  effectiveDate: string;
+  endDate: string | null;
+  /** Lowercase display status ("pending" | "active" | "cancelled"). */
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+};
 /** A master pay head (Basic, HRA, Income Tax…). Amounts are major currency units. */
 export type PayrollComponent = BaseEntity & {
   code: string;
@@ -1612,7 +1715,6 @@ export type PayrollComponent = BaseEntity & {
   taxable: boolean;
   isActive: boolean;
   sortOrder: number;
-  [key: string]: any;
 };
 
 /** One pay head inside a structure, with the parameters overriding the head's defaults. */
@@ -1635,11 +1737,43 @@ export type SalaryStructure = BaseEntity & {
   description: string | null;
   isActive: boolean;
   components: SalaryStructureComponent[];
-  [key: string]: any;
 };
-export type EmployeeCompensation = BaseEntity & { [key: string]: any };
-export type TaxScheme = BaseEntity & { [key: string]: any };
-export type Channel = BaseEntity & { [key: string]: any };
+export type EmployeeCompensation = BaseEntity & {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  departmentId: string | null;
+  structureId: string | null;
+  structureName: string | null;
+  /** Major currency units (e.g. dollars) — per payFrequency period. */
+  baseSalary: number;
+  payFrequency: string;
+  currencyId: string | null;
+  currency: string | null;
+  currencySymbol: string | null;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  reason: string | null;
+  overrides: Array<{ id: string; componentId: string; componentName: string; amount: number | null; percentOfBase: number | null }>;
+  createdAt: string;
+  updatedAt: string;
+};
+export type TaxBracketRow = { id: string; lowerBound: number; upperBound: number | null; ratePercent: number; exemption: number };
+
+export type TaxScheme = BaseEntity & {
+  id: string;
+  workspaceId: string | null;
+  name: string;
+  description: string | null;
+  isActive: boolean;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  brackets: TaxBracketRow[];
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+};
+export type Channel = BaseEntity & { [key: string]: unknown };
 export type Schedule = BaseEntity & {
   name: string;
   startTime: string;

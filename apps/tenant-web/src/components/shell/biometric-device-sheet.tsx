@@ -65,7 +65,7 @@ export function BiometricDeviceSheet() {
   const device = (devices as BiometricDevice[]).find((d) => d.id === deviceId) ?? null;
 
   const [editing, setEditing] = React.useState(false);
-  const [values, setValues] = React.useState<Record<string, any>>({});
+  const [values, setValues] = React.useState<Record<string, unknown>>({});
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [saving, setSaving] = React.useState(false);
 
@@ -111,7 +111,7 @@ export function BiometricDeviceSheet() {
       await performCrudAction("biometric", "update", device.id, values);
       toast.success("Device updated");
       setEditing(false);
-    } catch (e: any) {
+    } catch (e) {
       toast.error(e?.message ?? "Failed to update device");
     } finally {
       setSaving(false);

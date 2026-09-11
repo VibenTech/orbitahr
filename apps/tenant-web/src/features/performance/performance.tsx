@@ -632,7 +632,7 @@ function ObjectiveEditor({ objective, isNew, onClose }: { objective: Performance
                 <label className="text-[13px] font-medium">Owner</label>
                 <select value={ownerId} onChange={(e) => setOwnerId(e.target.value)} className={cn(inputClass, "w-full")}>
                   <option value="">Select owner…</option>
-                  {employees.map((e: any) => <option key={e.id} value={e.id}>{e.name}</option>)}
+                  {employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
                 </select>
               </div>
               <div className="flex flex-col gap-1.5">

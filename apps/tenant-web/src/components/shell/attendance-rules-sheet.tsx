@@ -234,7 +234,7 @@ export function AttendanceRulesSheet() {
       ["standardCheckOut", "Standard check-out"],
     ];
     for (const [field, label] of timeFields) {
-      const val = (form as any)[field];
+      const val = form[field];
       if (!TIME_RE.test(val)) {
         toast.error(`${label} must be a valid HH:mm time`);
         return;
@@ -245,7 +245,7 @@ export function AttendanceRulesSheet() {
       ["accessWindowEnd", "Access window end"],
       ["autoCheckoutTime", "Auto-checkout time"],
     ] as [string, string][]) {
-      const val = (form as any)[field];
+      const val = form[field];
       if (val && !TIME_RE.test(val)) {
         toast.error(`${label} must be a valid HH:mm time`);
         return;
@@ -303,7 +303,7 @@ export function AttendanceRulesSheet() {
       if (!res.success) throw new Error(res.message || "Failed to save rules");
       toast.success("Clock-in rules saved — they now apply to all check-ins");
       close();
-    } catch (e: any) {
+    } catch (e) {
       toast.error(e?.message ?? "Failed to save attendance rules");
     } finally {
       setSaving(false);

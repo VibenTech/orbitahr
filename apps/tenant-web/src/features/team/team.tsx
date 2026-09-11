@@ -264,10 +264,10 @@ export function TeamModule() {
 
       {/* KPI row — computed from live data */}
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Team Size" value={team.filter((m: any) => m.status !== "terminated").length} icon={UsersRound} tone="primary" />
+        <StatCard label="Team Size" value={team.filter((m) => m.status !== "terminated").length} icon={UsersRound} tone="primary" />
         <StatCard label="Avg Tenure" value={averageTenure(team)} icon={Calendar} tone="info" />
-        <StatCard label="On Leave" value={team.filter((m: any) => m.status === "on-leave").length} icon={Calendar} tone="warning" />
-        <StatCard label="Active" value={team.filter((m: any) => m.status === "active").length} icon={UsersRound} tone="success" />
+        <StatCard label="On Leave" value={team.filter((m) => m.status === "on-leave").length} icon={Calendar} tone="warning" />
+        <StatCard label="Active" value={team.filter((m) => m.status === "active").length} icon={UsersRound} tone="success" />
       </div>
 
       {/* Main layout: 2/3 + 1/3 */}
@@ -279,7 +279,7 @@ export function TeamModule() {
                 <CardTitle>Team Members</CardTitle>
                 <CardDescription>Your direct reports</CardDescription>
               </div>
-              {team.length > 0 && <EmployeeAvatarGroup names={team.map((t: any) => ({ name: t.name, src: t.avatarUrl ?? undefined }))} max={5} size="sm" />}
+              {team.length > 0 && <EmployeeAvatarGroup names={team.map((t) => ({ name: t.name, src: t.avatarUrl ?? undefined }))} max={5} size="sm" />}
             </CardHeader>
             <CardContent className="pt-0">
               {isLoading ? (
@@ -305,7 +305,7 @@ export function TeamModule() {
                   columns={columns}
                   data={team}
                   getRowId={(r) => r.id}
-                  onRowClick={(r) => openEmployeeProfile(r as any)}
+                  onRowClick={(r) => openEmployeeProfiler}
                   searchKeys={["name", "role", "department"]}
                   searchPlaceholder="Search team members…"
                   pageSize={8}
@@ -367,7 +367,7 @@ export function TeamModule() {
               {team.length === 0 ? (
                 <p className="text-[13px] text-muted-foreground">No reports to schedule 1:1s with yet.</p>
               ) : (
-                team.slice(0, 5).map((m: any) => {
+                team.slice(0, 5).map((m) => {
                   const next = nextByAttendee.get(m.id);
                   return (
                     <div key={m.id} className="flex items-center gap-3">

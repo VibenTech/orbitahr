@@ -155,7 +155,7 @@ export function TeamPulseModule() {
           XLSX.utils.book_append_sheet(workbook, summarySheet, "Summary Metrics");
 
           // 2. Score by Category
-          const categoryData = (stats?.categories ?? []).map((c: any) => ({
+          const categoryData = (stats?.categories ?? []).map((c) => ({
             Category: c.label,
             Score: c.value,
           }));
@@ -167,7 +167,7 @@ export function TeamPulseModule() {
           XLSX.utils.book_append_sheet(workbook, sentimentSheet, "Sentiment Timeline");
 
           // 4. Anonymized Comments
-          const commentData = (stats?.comments ?? []).map((c: any) => ({
+          const commentData = (stats?.comments ?? []).map((c) => ({
             ID: c.id,
             Author: c.author,
             Department: c.dept,
@@ -207,7 +207,7 @@ export function TeamPulseModule() {
             "End Date": fmtDate(s.endsAt),
             "Audience": s.audience || "all",
             "Anonymous": s.isAnonymous ? "Yes" : "No",
-            "Responses Count": (s as any).responsesCount || 0,
+            "Responses Count": s.responsesCount || 0,
           }));
           const worksheet = XLSX.utils.json_to_sheet(data, { header: headers });
           const workbook = XLSX.utils.book_new();
@@ -348,7 +348,7 @@ function OverviewTab({ stats }: { stats: any }) {
           </Button>
         </CardHeader>
         <CardContent className="space-y-4">
-          {categories.map((c: any) => (
+          {categories.map((c) => (
             <div key={c.label} className="space-y-1.5">
               <div className="flex items-center justify-between text-[13px]">
                 <span className="font-medium text-foreground">{c.label}</span>
@@ -551,7 +551,7 @@ function SurveysTab({ surveys, isLoading, onExport }: { surveys: PulseSurvey[]; 
       pageSize={10}
       bulkActions={[
         { label: "Send reminder", icon: Send, onClick: (sel) => toast.success(`Reminders sent for ${sel.length} surveys`) },
-        { label: "Export", icon: Download, onClick: (sel) => onExport(sel.length ? (sel as any[]) : surveys) },
+        { label: "Export", icon: Download, onClick: (sel) => onExport(sel.length ? sel : surveys) },
       ]}
     />
   );
@@ -634,7 +634,7 @@ function SentimentTab({ stats }: { stats: any }) {
           </Button>
         </CardHeader>
         <CardContent className="space-y-3">
-          {comments.map((c: any) => {
+          {comments.map((c) => {
             const toneRing =
               c.tone === "positive" ? "ring-success/20 bg-success/5" :
               c.tone === "negative" ? "ring-destructive/20 bg-destructive/5" :
@@ -716,7 +716,7 @@ function TrendsTab({ stats }: { stats: any }) {
             <CardDescription>Change vs last month</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {movers.map((d: any) => (
+            {movers.map((d) => (
               <div key={d.dept} className="flex items-center justify-between rounded-lg border border-border p-3">
                 <span className="text-[13px] font-medium text-foreground">{d.dept}</span>
                 <Badge variant={d.tone} dot>+{d.delta} pts</Badge>

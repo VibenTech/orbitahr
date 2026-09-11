@@ -62,7 +62,7 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   let upstream: Response;
   try {
     upstream = await fetch(upstreamUrl, init);
-  } catch (err: any) {
+  } catch (err) {
     const isTimeout =
       err?.name === "TimeoutError" ||
       err?.cause?.code === "UND_ERR_HEADERS_TIMEOUT" ||

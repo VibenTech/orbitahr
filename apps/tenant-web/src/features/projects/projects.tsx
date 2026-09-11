@@ -97,7 +97,7 @@ export function ProjectsModule() {
 
   const empMap = React.useMemo<EmpMap>(() => {
     const m: EmpMap = {};
-    (employees as Employee[]).forEach((e: any) => {
+    (employees as Employee[]).forEach((e) => {
       const name = `${e.firstName ?? ""} ${e.lastName ?? ""}`.trim() || e.name || e.email || e.id;
       m[e.id] = { name, avatarUrl: e.avatarUrl };
     });
@@ -922,7 +922,7 @@ function TaskDetail({ task, empMap, employees, onClose, isSubtask: isSub }: { ta
                 <Button variant="ghost" size="icon-sm" onClick={() => setAssignOpen((v) => !v)}><Plus className="h-3.5 w-3.5" /></Button>
                 {assignOpen && (
                   <div className="absolute left-0 top-8 z-50 max-h-64 w-56 overflow-y-auto rounded-lg border border-border bg-card p-1 shadow-premium-lg">
-                    {employees.map((e: any) => {
+                    {employees.map((e) => {
                       const active = (task.assigneeIds ?? []).includes(e.id);
                       const name = empName(empMap, e.id);
                       return (
@@ -996,7 +996,7 @@ function TaskDetail({ task, empMap, employees, onClose, isSubtask: isSub }: { ta
           <div className="mt-6">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Comments ({comments.length})</p>
             <div className="mt-2 space-y-2">
-              {comments.map((c: any) => (
+              {comments.map((c) => (
                 <div key={c.id} className="group flex gap-2.5">
                   <Avatar name={c.authorName ?? empName(empMap, c.userId)} src={c.authorAvatar} size="xs" />
                   <div className="min-w-0 flex-1">
@@ -1037,13 +1037,13 @@ function TaskDetail({ task, empMap, employees, onClose, isSubtask: isSub }: { ta
 
 function CreateTaskSheet({ project, employees, onClose }: { project: Project; employees: Employee[]; onClose: () => void }) {
   const { mutate: createTask } = useCreateTask();
-  const [values, setValues] = React.useState<Record<string, any>>({
+  const [values, setValues] = React.useState<Record<string, unknown>>({
     projectId: project.id, status: "TODO", priority: "MEDIUM",
     assigneeIds: [], tags: [], storyPoints: 0, timeEstimate: 0,
   });
   const [loading, setLoading] = React.useState(false);
 
-  const empOptions = (employees as any[]).map((e) => ({
+  const empOptions = employees.map((e) => ({
     label: `${e.firstName ?? ""} ${e.lastName ?? ""}`.trim() || e.name || e.email || e.id,
     value: e.id,
   }));
@@ -1173,10 +1173,10 @@ function CreateSpaceSheet({ onClose, onCreated }: { onClose: () => void; onCreat
 
 function CreateProjectSheet({ spaceId, spaces, employees, onClose, onCreated }: { spaceId: string; spaces: Space[]; employees: Employee[]; onClose: () => void; onCreated: (id: string) => void }) {
   const { create } = useProjects();
-  const [values, setValues] = React.useState<Record<string, any>>({ spaceId, priority: "MEDIUM", status: "ON_TRACK", memberIds: [] });
+  const [values, setValues] = React.useState<Record<string, unknown>>({ spaceId, priority: "MEDIUM", status: "ON_TRACK", memberIds: [] });
   const [loading, setLoading] = React.useState(false);
 
-  const empOptions = (employees as any[]).map((e) => ({
+  const empOptions = employees.map((e) => ({
     label: `${e.firstName ?? ""} ${e.lastName ?? ""}`.trim() || e.name || e.email || e.id,
     value: e.id,
   }));
@@ -1206,7 +1206,7 @@ function CreateProjectSheet({ spaceId, spaces, employees, onClose, onCreated }: 
         dueDate: values.dueDate || undefined,
         memberIds: values.memberIds ?? [],
       } as any,
-    ).then((created: any) => {
+    ).then((created) => {
       toast.success(`Project "${values.name}" created`);
       if (created?.id) onCreated(created.id);
       onClose();
@@ -1235,7 +1235,7 @@ function CreateProjectSheet({ spaceId, spaces, employees, onClose, onCreated }: 
 function EditProjectSheet({ project, spaces, onClose }: { project: Project; spaces: Space[]; onClose: () => void }) {
   const { update, remove } = useProjects();
   const canDelete = useCan("projects", "delete");
-  const [values, setValues] = React.useState<Record<string, any>>({
+  const [values, setValues] = React.useState<Record<string, unknown>>({
     name: project.name,
     description: project.description ?? "",
     spaceId: project.spaceId ?? "",
@@ -1296,7 +1296,7 @@ function InviteMemberSheet({ project, employees, existingIds, onClose }: { proje
   const [search, setSearch] = React.useState("");
   const debouncedSearch = useDebouncedValue(search);
 
-  const available = React.useMemo(() => (employees as any[])
+  const available = React.useMemo(() => employees
     .filter((e) => !existingIds.includes(e.id))
     .filter((e) => {
       if (!debouncedSearch) return true;

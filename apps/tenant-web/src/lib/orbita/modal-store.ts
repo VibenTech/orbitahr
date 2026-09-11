@@ -26,7 +26,7 @@ export type ActionDef = {
   layout?: FormLayout;
   size?: "sm" | "default" | "lg" | "xl";
   // returns success message OR throws
-  onSubmit?: (values: Record<string, any>) => string | Promise<string>;
+  onSubmit?: (values: Record<string, unknown>) => string | Promise<string>;
   // custom renderer id (for detail sheets etc.)
   customRenderer?: string;
   customData?: any;
@@ -39,7 +39,7 @@ export type ActionDef = {
   /** Map form field names to entity field names (if they differ) */
   fieldMap?: Record<string, string>;
   /** Seed values for a create form (e.g. prefill the attendee/manager). Merged over field defaults. */
-  initialValues?: Record<string, any>;
+  initialValues?: Record<string, unknown>;
   /** RBAC module id (from lib/orbita/rbac.ts MODULES) this form belongs to — enables field-level write-gating in ModalHost */
   module?: string;
 };

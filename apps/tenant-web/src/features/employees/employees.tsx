@@ -345,7 +345,7 @@ export function EmployeesModule() {
               isError={isError}
               onRetry={refetch}
               getRowId={(r) => r.id}
-              onRowClick={(r) => openEmployeeProfile(r as any)}
+              onRowClick={(r) => openEmployeeProfiler}
               searchKeys={["name", "email", "role", "manager", "location", "department"]}
               searchPlaceholder="Search employees by name, role, manager…"
               pageSize={10}
@@ -380,7 +380,7 @@ export function EmployeesModule() {
 /* Sub-components                                                      */
 /* ------------------------------------------------------------------ */
 
-function DirectoryGrid({ employees, onView }: { employees: any[]; onView: (e: any) => void }) {
+function DirectoryGrid({ employees, onView }: { employees: any[]; onView: (e) => void }) {
   if (employees.length === 0) {
     return <EmptyState icon={Users} title="No employees" description="No employees match your current filters." />;
   }
@@ -446,7 +446,7 @@ function ByDepartmentGrid({ employees }: { employees: any[] }) {
   );
 }
 
-function OnboardingList({ employees, onView }: { employees: any[]; onView: (e: any) => void }) {
+function OnboardingList({ employees, onView }: { employees: any[]; onView: (e) => void }) {
   const onboarding = employees.filter((e) => e.status === "onboarding");
   if (onboarding.length === 0) {
     return <EmptyState icon={Sparkles} title="No onboarding employees" description="New hires in onboarding will appear here." />;
@@ -454,7 +454,7 @@ function OnboardingList({ employees, onView }: { employees: any[]; onView: (e: a
   return <DirectoryGrid employees={onboarding} onView={onView} />;
 }
 
-function DobList({ employees, onView }: { employees: any[]; onView: (e: any) => void }) {
+function DobList({ employees, onView }: { employees: any[]; onView: (e) => void }) {
   const dobEmployees = employees.filter((e) => e.birthday);
   if (dobEmployees.length === 0) {
     return <EmptyState icon={Cake} title="No birthdays this month" description="Employee birthdays will appear here when available." />;

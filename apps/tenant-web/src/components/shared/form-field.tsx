@@ -69,7 +69,7 @@ export type FieldDef = {
   /** For "computed" fields: name of the field this one derives its value from */
   computeFrom?: string;
   /** For "computed" fields: turns the dependency's value into this field's value */
-  compute?: (dependencyValue: any) => any;
+  compute?: (dependencyValue) => any;
 };
 
 export function FormField({
@@ -81,10 +81,10 @@ export function FormField({
 }: {
   field: FieldDef;
   value: any;
-  onChange: (v: any) => void;
+  onChange: (v) => void;
   error?: string;
   /** Full form values — only needed by fields that derive from another field (e.g. "computed") */
-  allValues?: Record<string, any>;
+  allValues?: Record<string, unknown>;
 }) {
   const colSpan = field.colSpan === 2 ? "sm:col-span-2" : "";
   const labelId = `field-${field.name}`;
@@ -117,9 +117,9 @@ const invalidRing = "border-destructive focus-visible:ring-destructive/40";
 function renderControl(
   field: FieldDef,
   value: any,
-  onChange: (v: any) => void,
+  onChange: (v) => void,
   id: string,
-  allValues?: Record<string, any>,
+  allValues?: Record<string, unknown>,
   invalid?: boolean,
 ) {
   switch (field.type) {
@@ -263,8 +263,8 @@ function ComputedField({
   id,
 }: {
   field: FieldDef;
-  allValues: Record<string, any>;
-  onChange: (v: any) => void;
+  allValues: Record<string, unknown>;
+  onChange: (v) => void;
   id: string;
 }) {
   const dependencyValue = field.computeFrom ? allValues[field.computeFrom] : undefined;
@@ -585,7 +585,7 @@ export function FormBuilder({
   className,
 }: {
   fields: FieldDef[];
-  values: Record<string, any>;
+  values: Record<string, unknown>;
   onChange: (name: string, v: any) => void;
   errors?: Record<string, string>;
   className?: string;

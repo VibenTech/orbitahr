@@ -595,7 +595,7 @@ function UseTemplateDialog({ template, onClose }: { template: DocumentTemplate |
               <SelectValue placeholder="Select employee..." />
             </SelectTrigger>
             <SelectContent>
-              {(employees as any[]).map((e) => (
+              {employees.map((e) => (
                 <SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>
               ))}
             </SelectContent>

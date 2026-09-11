@@ -128,9 +128,9 @@ export function SchedulesModule() {
   const [publishing, setPublishing] = React.useState(false);
 
   // ─── KPI stats (computed from live data) ────────────────────
-  const morningCount = schedules.filter((s: any) => deriveShiftType(s.startTime) === "Morning").length;
-  const eveningCount = schedules.filter((s: any) => deriveShiftType(s.startTime) === "Evening").length;
-  const nightCount = schedules.filter((s: any) => deriveShiftType(s.startTime) === "Night").length;
+  const morningCount = schedules.filter((s) => deriveShiftType(s.startTime) === "Morning").length;
+  const eveningCount = schedules.filter((s) => deriveShiftType(s.startTime) === "Evening").length;
+  const nightCount = schedules.filter((s) => deriveShiftType(s.startTime) === "Night").length;
   const uniqueEmployees = new Set((assignments as ScheduleAssignment[]).map((a) => a.employeeId)).size;
 
   const handlePublish = async () => {
@@ -139,7 +139,7 @@ export function SchedulesModule() {
       const { count } = await publishSchedules();
       queryClient.invalidateQueries({ queryKey: ["schedules"] });
       toast.success(count > 0 ? `Published ${count} shift(s) to ${uniqueEmployees} employees` : "No staffed shifts to publish yet");
-    } catch (e: any) {
+    } catch (e) {
       toast.error(e?.message ?? "Failed to publish shifts");
     } finally {
       setPublishing(false);
@@ -556,7 +556,7 @@ function RostersPanel({ rosters, isLoading }: { rosters: Roster[]; isLoading: bo
           ? `Applied ${r.name} — ${createdCount} assignment(s) created${skippedCount ? `, ${skippedCount} already existed` : ""}`
           : `${r.name} is already fully applied`,
       );
-    } catch (e: any) {
+    } catch (e) {
       toast.error(e?.message ?? "Failed to apply roster");
     } finally {
       setApplyingId(null);
@@ -699,7 +699,7 @@ function TemplatesPanel({ templates, isLoading }: { templates: ShiftTemplate[]; 
       const { createdCount, reusedCount } = await applyShiftTemplate(t.id);
       queryClient.invalidateQueries({ queryKey: ["schedules"] });
       toast.success(`Applied ${t.name} — ${createdCount} shift(s) created, ${reusedCount} reused`);
-    } catch (e: any) {
+    } catch (e) {
       toast.error(e?.message ?? "Failed to apply template");
     } finally {
       setApplyingId(null);

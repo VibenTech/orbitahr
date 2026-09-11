@@ -21,7 +21,7 @@ export function CurrencyAdmin() {
     try {
       await update(c.id, { isEnabled: next });
       toast.success(`${c.code} ${next ? "enabled" : "disabled"}`);
-    } catch (e: any) {
+    } catch (e) {
       toast.error(e?.message ?? "Failed to update currency");
     }
   };
@@ -31,7 +31,7 @@ export function CurrencyAdmin() {
       await currencyService.bulkAction(rows.map((r) => r.id), next ? "enable" : "disable");
       queryClient.invalidateQueries({ queryKey: ["currencies"] });
       toast.success(`${next ? "Enabled" : "Disabled"} ${rows.length} currenc${rows.length === 1 ? "y" : "ies"}`);
-    } catch (e: any) {
+    } catch (e) {
       toast.error(e?.message ?? "Bulk update failed");
     }
   };

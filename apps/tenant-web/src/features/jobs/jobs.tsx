@@ -254,7 +254,7 @@ function PipelineBoard({ applications, isLoading }: { applications: JobApplicati
       await jobApplicationService.update(appId, { stage: targetStage } as unknown as Partial<JobApplication>);
       queryClient.invalidateQueries({ queryKey: ["jobApplications"] });
       toast.success(`Moved to ${PIPELINE_STAGES.find((s) => s.key === targetStage)?.label ?? targetStage}`);
-    } catch (err: any) {
+    } catch (err) {
       toast.error(err?.message ?? "Failed to move candidate");
     }
   };
@@ -757,7 +757,7 @@ function TemplatesGrid({ templates, isLoading }: { templates: JobTemplate[]; isL
       queryClient.invalidateQueries({ queryKey: ["jobs"] });
       queryClient.invalidateQueries({ queryKey: ["jobTemplates"] });
       toast.success(`Created a new job from "${t.title}"`);
-    } catch (e: any) {
+    } catch (e) {
       toast.error(e?.message ?? "Failed to apply template");
     } finally {
       setApplyingId(null);

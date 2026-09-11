@@ -116,7 +116,7 @@ export function OnboardingModule() {
   const tasksByProcess = React.useMemo(() => {
     const m = new Map<string, { total: number; done: number }>();
     for (const p of processes) {
-      const pTasks: Array<{ completedAt?: string | null }> = (p as any).tasks ?? [];
+      const pTasks: Array<{ completedAt?: string | null }> = p.tasks ?? [];
       m.set(p.id, { total: pTasks.length, done: pTasks.filter((t) => !!t.completedAt).length });
     }
     return m;
@@ -129,7 +129,7 @@ export function OnboardingModule() {
   const tasksPending = React.useMemo(
     () =>
       processes.reduce((sum, p) => {
-        const pTasks: Array<{ completedAt?: string | null }> = (p as any).tasks ?? [];
+        const pTasks: Array<{ completedAt?: string | null }> = p.tasks ?? [];
         return sum + pTasks.filter((t) => !t.completedAt).length;
       }, 0),
     [processes],
@@ -137,7 +137,7 @@ export function OnboardingModule() {
 
   // Compute display rows using embedded relations
   const hires = React.useMemo(() => {
-    return processes.map((p: any) => {
+    return processes.map((p) => {
       const emp = p.employee;
       const initBy = p.initiatedBy;
       const empName = emp ? `${emp.firstName || ""} ${emp.lastName || ""}`.trim() : `Employee ${p.userId?.slice(-4).toUpperCase() || "?"}`;
@@ -232,7 +232,7 @@ export function OnboardingModule() {
                 <EmptyState
                   icon={AlertTriangle}
                   title="Failed to load onboarding processes"
-                  description={(error as any)?.message || "An unexpected error occurred."}
+                  description={error?.message || "An unexpected error occurred."}
                 />
               ) : hires.length === 0 ? (
                 <EmptyState
@@ -265,7 +265,7 @@ export function OnboardingModule() {
               {todayTasksList.length === 0 ? (
                 <p className="py-4 text-center text-xs text-muted-foreground">No pending tasks for today.</p>
               ) : (
-                todayTasksList.map((t: any) => (
+                todayTasksList.map((t) => (
                   <TaskRow key={t.id} task={t} />
                 ))
               )}
@@ -282,7 +282,7 @@ export function OnboardingModule() {
               {upcomingStartsList.length === 0 ? (
                 <p className="py-4 text-center text-xs text-muted-foreground">No upcoming starts scheduled.</p>
               ) : (
-                upcomingStartsList.map((u: any) => (
+                upcomingStartsList.map((u) => (
                   <div key={u.id} className="flex items-center justify-between rounded-lg border border-border/60 p-2.5">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <EmployeeAvatar name={u.name} size="xs" />
@@ -389,7 +389,7 @@ function TaskRow({ task }: { task: { id: string; title: string; done: boolean; d
       onSuccess: () => {
         toast.success("Task updated");
       },
-      onError: (err: any) => {
+      onError: (err) => {
         setDone(task.done);
         toast.error(err?.message || "Failed to update task");
       },
