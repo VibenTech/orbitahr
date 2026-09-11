@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { body } from 'express-validator';
+import { body, query } from 'express-validator';
 import { ExpenseController } from '../controllers/expenseController';
 import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
@@ -8,6 +8,11 @@ const router = Router();
 const controller = new ExpenseController();
 
 router.use(authenticateToken);
+
+const paginationValidation = [
+  query('limit').optional().isInt({ min: 1, max: 200 }),
+  query('offset').optional().isInt({ min: 0 }),
+];
 
 const expenseWriteValidation = [
   body('amount').notEmpty().withMessage('Amount is required').isNumeric().withMessage('Amount must be numeric'),
@@ -28,7 +33,7 @@ router.delete('/categories/:id', requirePermission('settings:edit'), controller.
 router.get('/analytics', requirePermission('expense:view'), controller.analytics);
 
 // Read — row visibility is additionally scoped (all/team/own) in the service.
-router.get('/', requirePermission('expense:view'), controller.list);
+router.get('/', requirePermission('expense:view'), paginationValidation, validateRequest, controller.list);
 router.get('/:id', requirePermission('expense:view'), controller.getById);
 
 // Write

@@ -47,6 +47,29 @@ const DEPT_TONE: Record<string, string> = {
   Finance: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
 };
 
+const FALLBACK_TONES = [
+  "bg-primary/10 text-primary",
+  "bg-success/10 text-success",
+  "bg-info/10 text-info",
+  "bg-violet-500/10 text-violet-600 dark:text-violet-400",
+  "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+  "bg-rose-500/10 text-rose-600 dark:text-rose-400",
+  "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400",
+];
+
+export function getDeptTone(deptName?: string | null): string {
+  if (!deptName) return "bg-secondary text-secondary-foreground";
+  if (DEPT_TONE[deptName]) return DEPT_TONE[deptName];
+  let hash = 0;
+  for (let i = 0; i < deptName.length; i++) {
+    hash = (hash << 5) - hash + deptName.charCodeAt(i);
+    hash |= 0;
+  }
+  const index = Math.abs(hash) % FALLBACK_TONES.length;
+  return FALLBACK_TONES[index];
+}
+
 const STATUS_TONE: Record<EmployeeStatus, "success" | "warning" | "destructive" | "info" | "secondary"> = {
   active: "success",
   "on-leave": "warning",
@@ -127,7 +150,7 @@ export function EmployeesModule() {
       header: "Department",
       sortValue: (r) => r.department,
       cell: (r) => (
-        <span className={cn("inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium", DEPT_TONE[r.department] ?? "bg-secondary text-secondary-foreground")}>
+        <span className={cn("inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium", getDeptTone(r.department))}>
           {r.department}
         </span>
       ),
@@ -397,7 +420,7 @@ function DirectoryGrid({ employees, onView }: { employees: Employee[]; onView: (
                 <p className="truncate text-[12px] text-muted-foreground">{e.role}</p>
                 <div className="mt-1 flex items-center gap-1.5">
                   <Badge variant={STATUS_TONE[e.status]} size="sm" dot>{STATUS_LABEL[e.status]}</Badge>
-                  <span className={cn("rounded-md px-1.5 py-0.5 text-[10px] font-medium", DEPT_TONE[e.department] ?? "bg-secondary")}>{e.department}</span>
+                  <span className={cn("rounded-md px-1.5 py-0.5 text-[10px] font-medium", getDeptTone(e.department))}>{e.department}</span>
                 </div>
               </div>
             </div>
@@ -429,7 +452,7 @@ function ByDepartmentGrid({ employees }: { employees: Employee[] }) {
           <CardHeader>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className={cn("flex h-8 w-8 items-center justify-center rounded-lg", DEPT_TONE[name] ?? "bg-secondary")}>
+                <span className={cn("flex h-8 w-8 items-center justify-center rounded-lg", getDeptTone(name))}>
                   <Building2 className="h-4 w-4" />
                 </span>
                 <CardTitle className="text-sm">{name}</CardTitle>
