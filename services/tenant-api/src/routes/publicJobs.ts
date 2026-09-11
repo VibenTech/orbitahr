@@ -15,9 +15,22 @@ import { validateRequest } from '../middleware/validation';
 const router = Router();
 const ctl = new PublicJobController();
 
+const ALLOWED_RESUME_MIME_TYPES = new Set([
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+]);
+
 const resumeUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: config.maxUploadFileSizeBytes },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_RESUME_MIME_TYPES.has(file.mimetype.toLowerCase())) {
+      cb(null, true);
+    } else {
+      cb(null, false);
+    }
+  },
 });
 
 /** JSON and multipart both POST here — run multer only for multipart so fields populate `req.body`. */

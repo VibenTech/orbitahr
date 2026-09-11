@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { body } from 'express-validator';
+import { body, query } from 'express-validator';
 import { DepartmentController } from '../controllers/departmentController';
 import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
@@ -9,13 +9,18 @@ const controller = new DepartmentController();
 
 router.use(authenticateToken);
 
+const paginationValidation = [
+  query('limit').optional().isInt({ min: 1, max: 200 }),
+  query('offset').optional().isInt({ min: 0 }),
+];
+
 const departmentWriteValidation = [
   body('name').notEmpty().withMessage('Name is required'),
   body('parentId').optional().isString(),
 ];
 
 // Read — open to any authenticated workspace member (populates dropdowns).
-router.get('/', controller.list);
+router.get('/', paginationValidation, validateRequest, controller.list);
 router.get('/:id', controller.getById);
 
 // Write — department master data is managed by HR/Admin (settings:edit).

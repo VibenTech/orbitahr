@@ -166,7 +166,7 @@ export class SalaryRevisionService {
           workspaceId,
           employeeId: input.employeeId,
           salary: newSalaryCents,
-          currencyId: input.currencyId,
+          currencyId: input.currencyId ?? current?.currencyId ?? null,
           effectiveDate,
           reason: input.reason,
           changePercent,

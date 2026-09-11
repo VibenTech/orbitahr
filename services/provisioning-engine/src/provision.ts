@@ -83,6 +83,10 @@ export interface ProvisionResult {
 export async function provisionTenant(input: ProvisionInput): Promise<ProvisionResult> {
   const { slug, name, adminEmail, adminPassword, plan, features } = input;
 
+  if (!adminPassword || typeof adminPassword !== 'string' || adminPassword.length < 8) {
+    return { success: false, error: 'Admin password must be at least 8 characters long' };
+  }
+
   const dbName = `tenant_${slug}`;
   const dbUser = `${slug}_user`;
   const secretsDir = process.env['SECRETS_DIR'] ?? '/run/secrets/tenants';

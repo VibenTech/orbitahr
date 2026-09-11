@@ -8,10 +8,32 @@ import { uploadController } from '../controllers/uploadController';
 
 const router = Router();
 
+const ALLOWED_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/svg+xml',
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'text/csv',
+  'text/plain',
+]);
+
 // Keep file in memory (buffer) — storageService sends directly to MinIO
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: config.maxUploadFileSizeBytes }, // configured via MAX_UPLOAD_FILE_SIZE_BYTES env var (default 10 MB)
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_MIME_TYPES.has(file.mimetype.toLowerCase())) {
+      cb(null, true);
+    } else {
+      cb(new Error(`File type ${file.mimetype} is not allowed`), false);
+    }
+  },
 });
 
 router.post(
