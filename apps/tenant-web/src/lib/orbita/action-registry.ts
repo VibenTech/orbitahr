@@ -656,7 +656,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
       { name: "days", label: "Days to encash", type: "number", placeholder: "5", required: true, min: 1 },
       { name: "ratePerDay", label: "Rate per day ($)", type: "number", placeholder: "150", required: true, min: 1, catalogField: "rate" },
     ],
-    onSubmit: (v) => `Encashment request for ${v.days} day(s) submitted. Estimated payout: $${(v.days * v.ratePerDay).toLocaleString()}.`,
+    onSubmit: (v) => `Encashment request for ${v.days} day(s) submitted. Estimated payout: $${(Number(v.days) * Number(v.ratePerDay)).toLocaleString()}.`,
   },
 
   "create-interview": {

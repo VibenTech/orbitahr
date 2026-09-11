@@ -721,8 +721,8 @@ function TaxView({ runs }: { runs: PayrollRun[] }) {
     return latestRun.items.map((item) => {
       const taxAmount = (item.components ?? [])
         .filter((c) => c.componentType === "TAX")
-        .reduce((s: number, c: any) => s + c.amount, 0);
-      return { id: item.id, employeeId: item.employeeId, name: item.employeeName, gross: item.grossPay, tax: taxAmount, net: item.netPay, currencySymbol: item.currencySymbol ?? null };
+        .reduce((s, c) => s + c.amount, 0);
+      return { id: item.id, employeeId: item.employeeId, name: item.employeeName, gross: item.grossPay, tax: taxAmount, net: item.netPay, currencySymbol: latestRun.currencySymbol ?? null };
     });
   }, [latestRun]);
 
@@ -783,7 +783,7 @@ function TaxView({ runs }: { runs: PayrollRun[] }) {
           ) : !scheme || scheme.brackets.length === 0 ? (
             <p className="py-4 text-center text-[13px] text-muted-foreground">No tax brackets configured yet.</p>
           ) : (
-            scheme.brackets.map((b: any, i: number) => (
+            scheme.brackets.map((b, i) => (
               <div key={b.id} className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2.5">
                 <div className="flex items-center gap-2.5">
                   <div

@@ -150,6 +150,6 @@ export default function ForgotPasswordPage() {
   );
 }
 
-function cn(...inputs: any[]) {
+function cn(...inputs: (string | false | null | undefined)[]) {
   return inputs.filter(Boolean).join(" ");
 }

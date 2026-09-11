@@ -176,7 +176,7 @@ export function EmployeeImportSheet() {
       if (failed === 0) toast.success(`Imported ${created + updated} employee${created + updated === 1 ? "" : "s"}.`);
       else toast.warning(`Imported with ${failed} failed row${failed === 1 ? "" : "s"}.`);
     } catch (e) {
-      toast.error(e?.message ?? "Import failed");
+      toast.error((e instanceof Error ? e.message : undefined) ?? "Import failed");
     } finally {
       setImporting(false);
     }

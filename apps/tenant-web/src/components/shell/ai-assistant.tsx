@@ -117,7 +117,7 @@ export function AIAssistant() {
         </div>
 
         {/* Messages */}
-        <ScrollArea className="flex-1" ref={scrollRef as any}>
+        <ScrollArea className="flex-1" ref={scrollRef}>
           <div className="flex flex-col gap-4 p-4">
             {messages.length === 1 && (
               <div className="rounded-xl border border-primary/15 bg-gradient-to-br from-primary/5 to-transparent p-4">

@@ -220,7 +220,7 @@ export function ModalHost() {
     }
   }, [action, allFields]);
 
-  const handleChange = (name: string, v: any) => {
+  const handleChange = (name: string, v: unknown) => {
     setValues((s) => ({ ...s, [name]: v }));
     setErrors((e) => ({ ...e, [name]: "" }));
   };
@@ -320,7 +320,7 @@ export function ModalHost() {
       toast.success(result);
       closeAction();
     } catch (e) {
-      toast.error(e?.message ?? "Something went wrong");
+      toast.error((e instanceof Error ? e.message : undefined) ?? "Something went wrong");
     } finally {
       setLoading(false);
     }

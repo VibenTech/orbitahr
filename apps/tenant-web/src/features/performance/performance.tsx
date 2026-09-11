@@ -606,7 +606,7 @@ function ObjectiveEditor({ objective, isNew, onClose }: { objective: Performance
         keyResults: keyResults
           .filter((kr) => kr.title?.trim())
           .map((kr) => ({ id: kr.id, title: kr.title!.trim(), targetValue: Number(kr.targetValue) || 0, currentValue: Number(kr.currentValue) || 0, unit: kr.unit })),
-      } as any;
+      };
       if (isNew) await create(payload);
       else if (objective) await update(objective.id, payload);
       onClose();
@@ -644,7 +644,7 @@ function ObjectiveEditor({ objective, isNew, onClose }: { objective: Performance
               </div>
               <div className="flex flex-col gap-1.5">
                 <label className="text-[13px] font-medium">Confidence</label>
-                <select value={confidence} onChange={(e) => setConfidence(e.target.value as any)} className={cn(inputClass, "w-full")}>
+                <select value={confidence} onChange={(e) => setConfidence(e.target.value as PerformanceConfidence)} className={cn(inputClass, "w-full")}>
                   <option value="LOW">Low</option>
                   <option value="MEDIUM">Medium</option>
                   <option value="HIGH">High</option>
@@ -653,7 +653,7 @@ function ObjectiveEditor({ objective, isNew, onClose }: { objective: Performance
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="text-[13px] font-medium">Status</label>
-              <select value={status} onChange={(e) => setStatus(e.target.value as any)} className={cn(inputClass, "w-full sm:w-56")}>
+              <select value={status} onChange={(e) => setStatus(e.target.value as PerformanceObjectiveStatus)} className={cn(inputClass, "w-full sm:w-56")}>
                 <option value="ON_TRACK">On track</option>
                 <option value="AT_RISK">At risk</option>
                 <option value="OFF_TRACK">Off track</option>
@@ -802,7 +802,7 @@ function OneOnOnesList() {
                         variant="outline"
                         size="sm"
                         className="gap-1.5 text-[13px]"
-                        onClick={() => update(m.id, { status: "COMPLETED" } as any).then(() => toast.success("Marked complete"))}
+                        onClick={() => update(m.id, { status: "COMPLETED" }).then(() => toast.success("Marked complete"))}
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" /> Mark complete
                       </Button>
@@ -1209,7 +1209,7 @@ function TemplateEditor({ template, isNew, onClose }: { template: PerformanceRev
     if (!name.trim()) return toast.error("Name is required");
     setSaving(true);
     try {
-      const payload = { name: name.trim(), description: description.trim() || undefined, type, isDefault, questions: questions.filter((q) => q.label.trim()) } as any;
+      const payload = { name: name.trim(), description: description.trim() || undefined, type, isDefault, questions: questions.filter((q) => q.label.trim()) };
       if (isNew) await create(payload);
       else if (template) await update(template.id, payload);
       onClose();
@@ -1237,7 +1237,7 @@ function TemplateEditor({ template, isNew, onClose }: { template: PerformanceRev
             <div className="grid grid-cols-2 gap-4">
               <div className="flex flex-col gap-1.5">
                 <label className="text-[13px] font-medium">Review type</label>
-                <select value={type} onChange={(e) => setType(e.target.value as any)} className={cn(inputClass, "w-full")}>
+                <select value={type} onChange={(e) => setType(e.target.value as ReviewType)} className={cn(inputClass, "w-full")}>
                   <option value="SELF">Self</option>
                   <option value="MANAGER">Manager</option>
                   <option value="PEER">Peer</option>
@@ -1257,7 +1257,7 @@ function TemplateEditor({ template, isNew, onClose }: { template: PerformanceRev
               {questions.map((q, i) => (
                 <div key={q.id} className="grid grid-cols-[1fr_110px_32px] items-center gap-2">
                   <input value={q.label} onChange={(e) => updateQ(i, { label: e.target.value })} placeholder="Question" className={inputClass} />
-                  <select value={q.kind} onChange={(e) => updateQ(i, { kind: e.target.value as any })} className={cn(inputClass, "w-full")}>
+                  <select value={q.kind} onChange={(e) => updateQ(i, { kind: e.target.value as PerformanceTemplateQuestion["kind"] })} className={cn(inputClass, "w-full")}>
                     <option value="rating">Rating</option>
                     <option value="text">Text</option>
                   </select>

@@ -72,6 +72,13 @@ const COLUMN_STATUS: Record<string, Task["status"]> = {
 };
 
 // Employee lookup map { id: { name, avatarUrl } }
+type ProjectFormValues = {
+  title?: string; name?: string; description?: string; spaceId?: string;
+  priority?: Task["priority"]; status?: Task["status"] | "ON_TRACK";
+  assigneeIds?: string[]; tags?: string[]; memberIds?: string[];
+  storyPoints?: number; timeEstimate?: number; startDate?: string; dueDate?: string;
+};
+
 type EmpMap = Record<string, { name: string; avatarUrl?: string }>;
 
 function empName(map: EmpMap, id: string) { return map[id]?.name ?? id; }
@@ -99,7 +106,7 @@ export function ProjectsModule() {
     const m: EmpMap = {};
     (employees as Employee[]).forEach((e) => {
       const name = `${e.firstName ?? ""} ${e.lastName ?? ""}`.trim() || e.name || e.email || e.id;
-      m[e.id] = { name, avatarUrl: e.avatarUrl };
+      m[e.id] = { name, avatarUrl: e.avatarUrl ?? undefined };
     });
     return m;
   }, [employees]);
@@ -450,7 +457,7 @@ function ProjectView({
 /* ─── Board View (Kanban with drag & drop) ─── */
 
 function BoardView({ tasks, project, empMap, onSelectTask, onCreateTask }: { tasks: Task[]; project: Project; empMap: EmpMap; onSelectTask: (t: Task) => void; onCreateTask: () => void }) {
-  const columns = ((project.kanbanColumns as any[]) ?? DEFAULT_COLUMNS) as { id: string; label: string; color: string }[];
+  const columns = project.kanbanColumns ?? DEFAULT_COLUMNS;
   const { mutate: updateTask } = useUpdateTask();
 
   const [activeId, setActiveId] = React.useState<string | null>(null);
@@ -734,7 +741,7 @@ function TeamView({ project, tasks, employees, empMap }: { project: Project; tas
   const { mutate: removeMember } = useRemoveProjectMember();
   const canDelete = useCan("projects", "delete");
 
-  const projMembers = (project.members as any[]) ?? [];
+  const projMembers = project.members ?? [];
 
   const members = projMembers.map((m) => {
     const userTasks = tasks.filter((t) => (t.assigneeIds ?? []).includes(m.employeeId));
@@ -927,7 +934,7 @@ function TaskDetail({ task, empMap, employees, onClose, isSubtask: isSub }: { ta
                       const name = empName(empMap, e.id);
                       return (
                         <button key={e.id} onClick={() => toggleAssignee(e.id)} className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-muted/60", active && "bg-primary/5")}>
-                          <Avatar name={name} src={e.avatarUrl} size="xs" />
+                          <Avatar name={name} src={e.avatarUrl ?? undefined} size="xs" />
                           <span className="flex-1 truncate">{name}</span>
                           {active && <CheckCircle2 className="h-3.5 w-3.5 text-primary" />}
                         </button>
@@ -1037,7 +1044,7 @@ function TaskDetail({ task, empMap, employees, onClose, isSubtask: isSub }: { ta
 
 function CreateTaskSheet({ project, employees, onClose }: { project: Project; employees: Employee[]; onClose: () => void }) {
   const { mutate: createTask } = useCreateTask();
-  const [values, setValues] = React.useState<Record<string, unknown>>({
+  const [values, setValues] = React.useState<ProjectFormValues>({
     projectId: project.id, status: "TODO", priority: "MEDIUM",
     assigneeIds: [], tags: [], storyPoints: 0, timeEstimate: 0,
   });
@@ -1065,7 +1072,7 @@ function CreateTaskSheet({ project, employees, onClose }: { project: Project; em
     { name: "startDate", label: "Start Date", type: "date" },
   ];
 
-  const handleChange = (name: string, v: any) => setValues((s) => ({ ...s, [name]: v }));
+  const handleChange = (name: string, v: unknown) => setValues((s) => ({ ...s, [name]: v }));
 
   const handleSubmit = () => {
     if (!values.title?.trim()) { toast.error("Task title is required"); return; }
@@ -1075,7 +1082,7 @@ function CreateTaskSheet({ project, employees, onClose }: { project: Project; em
         projectId: project.id,
         title: values.title.trim(),
         description: values.description || undefined,
-        status: values.status,
+        status: values.status === "ON_TRACK" ? "TODO" : values.status,
         priority: values.priority,
         assigneeIds: values.assigneeIds ?? [],
         tags: values.tags ?? [],
@@ -1173,7 +1180,7 @@ function CreateSpaceSheet({ onClose, onCreated }: { onClose: () => void; onCreat
 
 function CreateProjectSheet({ spaceId, spaces, employees, onClose, onCreated }: { spaceId: string; spaces: Space[]; employees: Employee[]; onClose: () => void; onCreated: (id: string) => void }) {
   const { create } = useProjects();
-  const [values, setValues] = React.useState<Record<string, unknown>>({ spaceId, priority: "MEDIUM", status: "ON_TRACK", memberIds: [] });
+  const [values, setValues] = React.useState<ProjectFormValues>({ spaceId, priority: "MEDIUM", status: "ON_TRACK", memberIds: [] });
   const [loading, setLoading] = React.useState(false);
 
   const empOptions = employees.map((e) => ({
@@ -1205,7 +1212,7 @@ function CreateProjectSheet({ spaceId, spaces, employees, onClose, onCreated }: 
         startDate: values.startDate || undefined,
         dueDate: values.dueDate || undefined,
         memberIds: values.memberIds ?? [],
-      } as any,
+      },
     ).then((created) => {
       toast.success(`Project "${values.name}" created`);
       if (created?.id) onCreated(created.id);
@@ -1235,7 +1242,7 @@ function CreateProjectSheet({ spaceId, spaces, employees, onClose, onCreated }: 
 function EditProjectSheet({ project, spaces, onClose }: { project: Project; spaces: Space[]; onClose: () => void }) {
   const { update, remove } = useProjects();
   const canDelete = useCan("projects", "delete");
-  const [values, setValues] = React.useState<Record<string, unknown>>({
+  const [values, setValues] = React.useState<ProjectFormValues>({
     name: project.name,
     description: project.description ?? "",
     spaceId: project.spaceId ?? "",
@@ -1262,7 +1269,7 @@ function EditProjectSheet({ project, spaces, onClose }: { project: Project; spac
       spaceId: values.spaceId || undefined,
       priority: values.priority,
       dueDate: values.dueDate || undefined,
-    } as any).then(() => { toast.success("Project updated"); onClose(); })
+    }).then(() => { toast.success("Project updated"); onClose(); })
       .catch(() => toast.error("Failed to update project")).finally(() => setLoading(false));
   };
 
@@ -1320,7 +1327,7 @@ function InviteMemberSheet({ project, employees, existingIds, onClose }: { proje
               const name = `${e.firstName ?? ""} ${e.lastName ?? ""}`.trim() || e.name || e.email || e.id;
               return (
                 <div key={e.id} className="flex items-center gap-3 p-3 hover:bg-muted/40">
-                  <Avatar name={name} src={e.avatarUrl} size="md" />
+                  <Avatar name={name} src={e.avatarUrl ?? undefined} size="md" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[14px] font-medium text-foreground">{name}</p>
                     <p className="truncate text-[12px] text-muted-foreground">{e.jobTitle ?? e.email ?? ""}</p>

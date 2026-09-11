@@ -50,7 +50,7 @@ export type FieldDef = {
   /** For "select" fields: load `options` live from the backend instead of the static list above. */
   optionsSource?: "departments" | "positions" | "managers" | "currencies" | "employees" | "benefits" | "expenseCategories" | "leaveTypes" | "leaveTypesEncashable" | "schedules" | "roles" | "performanceCycles" | "performanceTemplates" | "countries" | "cities" | "jobs" | "documentFolders" | "salaryStructures" | "taxSchemes";
   required?: boolean;
-  default?: any;
+  default?: unknown;
   helper?: string;
   /** Marks fields containing sensitive data (e.g. compensation) for RBAC-aware rendering */
   sensitive?: boolean;
@@ -69,7 +69,7 @@ export type FieldDef = {
   /** For "computed" fields: name of the field this one derives its value from */
   computeFrom?: string;
   /** For "computed" fields: turns the dependency's value into this field's value */
-  compute?: (dependencyValue) => any;
+  compute?: (dependencyValue: unknown) => unknown;
 };
 
 export function FormField({
@@ -80,8 +80,8 @@ export function FormField({
   allValues,
 }: {
   field: FieldDef;
-  value: any;
-  onChange: (v) => void;
+  value: unknown;
+  onChange: (v: unknown) => void;
   error?: string;
   /** Full form values — only needed by fields that derive from another field (e.g. "computed") */
   allValues?: Record<string, unknown>;
@@ -116,8 +116,8 @@ const invalidRing = "border-destructive focus-visible:ring-destructive/40";
 
 function renderControl(
   field: FieldDef,
-  value: any,
-  onChange: (v) => void,
+  value: unknown,
+  onChange: (v: unknown) => void,
   id: string,
   allValues?: Record<string, unknown>,
   invalid?: boolean,
@@ -128,11 +128,11 @@ function renderControl(
         <ComputedField field={field} allValues={allValues ?? {}} onChange={onChange} id={id} />
       );
     case "avatar":
-      return <AvatarUploadField value={value} onChange={onChange} id={id} />;
+      return <AvatarUploadField value={typeof value === "string" ? value : ""} onChange={onChange} id={id} />;
     case "file":
       return (
         <FileUploadField
-          value={value}
+          value={typeof value === "string" ? value : ""}
           onChange={onChange}
           id={id}
           category={field.uploadCategory ?? "documents"}
@@ -143,7 +143,7 @@ function renderControl(
       return (
         <Textarea
           id={id}
-          value={value ?? ""}
+          value={typeof value === "string" || typeof value === "number" ? value : ""}
           onChange={(e) => onChange(e.target.value)}
           placeholder={field.placeholder}
           rows={field.rows ?? 3}
@@ -153,7 +153,7 @@ function renderControl(
       );
     case "select":
       return (
-        <Select value={value ?? ""} onValueChange={onChange}>
+        <Select value={typeof value === "string" ? value : ""} onValueChange={onChange}>
           <SelectTrigger id={id} className={cn("w-full", invalid && invalidRing)} aria-invalid={invalid}>
             <SelectValue placeholder={field.placeholder ?? "Select..."} />
           </SelectTrigger>
@@ -181,7 +181,7 @@ function renderControl(
               )}
             >
               <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-              {value ? formatDateOnly(value) : field.placeholder ?? "Pick a date"}
+              {value ? formatDateOnly(typeof value === "string" ? value : undefined) : field.placeholder ?? "Pick a date"}
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="start">
@@ -192,7 +192,7 @@ function renderControl(
               endMonth={new Date(new Date().getFullYear() + 10, 11)}
               // Date-only: parse/emit the calendar day with no timezone shift,
               // so "picked the 10th" saves and reloads as the 10th everywhere.
-              selected={parseDateOnly(value)}
+              selected={parseDateOnly(typeof value === "string" ? value : undefined)}
               onSelect={(d) => onChange(toDateOnlyString(d))}
               initialFocus
             />
@@ -225,7 +225,7 @@ function renderControl(
       return (
         <PasswordInput
           id={id}
-          value={value ?? ""}
+          value={typeof value === "string" || typeof value === "number" ? value : ""}
           onChange={(e) => onChange(e.target.value)}
           placeholder={field.placeholder}
           autoComplete="new-password"
@@ -234,15 +234,15 @@ function renderControl(
         />
       );
     case "tags":
-      return <TagInput value={value ?? []} onChange={onChange} placeholder={field.placeholder} id={id} />;
+      return <TagInput value={Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []} onChange={onChange} placeholder={field.placeholder} id={id} />;
     case "multiselect":
-      return <MultiSelectField field={field} value={value ?? []} onChange={onChange} id={id} />;
+      return <MultiSelectField field={field} value={Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []} onChange={onChange} id={id} />;
     default:
       return (
         <Input
           id={id}
           type={field.type ?? "text"}
-          value={value ?? ""}
+          value={typeof value === "string" || typeof value === "number" ? value : ""}
           onChange={(e) =>
             onChange(field.type === "number" ? Number(e.target.value) : e.target.value)
           }
@@ -264,11 +264,11 @@ function ComputedField({
 }: {
   field: FieldDef;
   allValues: Record<string, unknown>;
-  onChange: (v) => void;
+  onChange: (v: unknown) => void;
   id: string;
 }) {
   const dependencyValue = field.computeFrom ? allValues[field.computeFrom] : undefined;
-  const computed = field.compute ? field.compute(dependencyValue) : dependencyValue;
+  const computed = field.compute ? field.compute(dependencyValue: unknown) : dependencyValue;
 
   React.useEffect(() => {
     onChange(computed);
@@ -586,7 +586,7 @@ export function FormBuilder({
 }: {
   fields: FieldDef[];
   values: Record<string, unknown>;
-  onChange: (name: string, v: any) => void;
+  onChange: (name: string, v: unknown) => void;
   errors?: Record<string, string>;
   className?: string;
 }) {

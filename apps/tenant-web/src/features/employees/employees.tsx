@@ -1,5 +1,7 @@
 "use client";
 
+import type { Employee } from "@/types";
+
 import * as React from "react";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -105,7 +107,7 @@ export function EmployeesModule() {
   const onboardingCount = employees.filter((e) => e.status === "onboarding").length;
 
   // ─── Columns (aligned with production schema) ────────────────
-  const columns: Column<any>[] = [
+  const columns: Column<Employee>[] = [
     {
       key: "name",
       header: "Employee",
@@ -239,11 +241,11 @@ export function EmployeesModule() {
   );
 
   const bulkActions = [
-    { label: "Export", onClick: (rows: any[]) => { exportEmployees(rows, "xlsx"); toast.success(`Exported ${rows.length} employee${rows.length === 1 ? "" : "s"}`); } },
+    { label: "Export", onClick: (rows: Employee[]) => { exportEmployees(rows, "xlsx"); toast.success(`Exported ${rows.length} employee${rows.length === 1 ? "" : "s"}`); } },
     ...(canDeleteEmployees ? [{
       label: "Delete",
       variant: "destructive" as const,
-      onClick: (rows: any[]) => {
+      onClick: (rows: Employee[]) => {
         openConfirm({
           title: `Delete ${rows.length} employee${rows.length === 1 ? "" : "s"}?`,
           description: "This soft-deletes the selected employees. You can restore them later.",
@@ -345,7 +347,7 @@ export function EmployeesModule() {
               isError={isError}
               onRetry={refetch}
               getRowId={(r) => r.id}
-              onRowClick={(r) => openEmployeeProfiler}
+              onRowClick={(r) => openEmployeeProfile(r)}
               searchKeys={["name", "email", "role", "manager", "location", "department"]}
               searchPlaceholder="Search employees by name, role, manager…"
               pageSize={10}
@@ -380,7 +382,7 @@ export function EmployeesModule() {
 /* Sub-components                                                      */
 /* ------------------------------------------------------------------ */
 
-function DirectoryGrid({ employees, onView }: { employees: any[]; onView: (e) => void }) {
+function DirectoryGrid({ employees, onView }: { employees: Employee[]; onView: (e: Employee) => void }) {
   if (employees.length === 0) {
     return <EmptyState icon={Users} title="No employees" description="No employees match your current filters." />;
   }
@@ -411,7 +413,7 @@ function DirectoryGrid({ employees, onView }: { employees: any[]; onView: (e) =>
   );
 }
 
-function ByDepartmentGrid({ employees }: { employees: any[] }) {
+function ByDepartmentGrid({ employees }: { employees: Employee[] }) {
   const depts = React.useMemo(() => {
     const map = new Map<string, Employee[]>();
     for (const e of employees) {
@@ -446,7 +448,7 @@ function ByDepartmentGrid({ employees }: { employees: any[] }) {
   );
 }
 
-function OnboardingList({ employees, onView }: { employees: any[]; onView: (e) => void }) {
+function OnboardingList({ employees, onView }: { employees: Employee[]; onView: (e: Employee) => void }) {
   const onboarding = employees.filter((e) => e.status === "onboarding");
   if (onboarding.length === 0) {
     return <EmptyState icon={Sparkles} title="No onboarding employees" description="New hires in onboarding will appear here." />;
@@ -454,7 +456,7 @@ function OnboardingList({ employees, onView }: { employees: any[]; onView: (e) =
   return <DirectoryGrid employees={onboarding} onView={onView} />;
 }
 
-function DobList({ employees, onView }: { employees: any[]; onView: (e) => void }) {
+function DobList({ employees, onView }: { employees: Employee[]; onView: (e: Employee) => void }) {
   const dobEmployees = employees.filter((e) => e.birthday);
   if (dobEmployees.length === 0) {
     return <EmptyState icon={Cake} title="No birthdays this month" description="Employee birthdays will appear here when available." />;

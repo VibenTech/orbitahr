@@ -174,7 +174,7 @@ export function OffboardingModule() {
         toast.success("Task updated");
       },
       onError: (err) => {
-        toast.error(err?.message || "Failed to update task");
+        toast.error((err instanceof Error ? err.message : undefined) || "Failed to update task");
       },
     });
   };

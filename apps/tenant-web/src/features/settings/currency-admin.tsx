@@ -22,7 +22,7 @@ export function CurrencyAdmin() {
       await update(c.id, { isEnabled: next });
       toast.success(`${c.code} ${next ? "enabled" : "disabled"}`);
     } catch (e) {
-      toast.error(e?.message ?? "Failed to update currency");
+      toast.error((e instanceof Error ? e.message : undefined) ?? "Failed to update currency");
     }
   };
 
@@ -32,7 +32,7 @@ export function CurrencyAdmin() {
       queryClient.invalidateQueries({ queryKey: ["currencies"] });
       toast.success(`${next ? "Enabled" : "Disabled"} ${rows.length} currenc${rows.length === 1 ? "y" : "ies"}`);
     } catch (e) {
-      toast.error(e?.message ?? "Bulk update failed");
+      toast.error((e instanceof Error ? e.message : undefined) ?? "Bulk update failed");
     }
   };
 

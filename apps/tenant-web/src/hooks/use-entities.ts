@@ -1,3 +1,4 @@
+import type { OnboardingTodayTask, UpcomingStart, OnboardingTemplate, ExitInterviewRow, RetentionRiskRow, OnboardingTask, OffboardingTask } from "@/types";
 /**
  * Pre-configured TanStack Query hooks for every entity.
  * Import these in module components: `const { items, create, update, remove } = useEmployees();`
@@ -282,7 +283,7 @@ export function useTodayTasks() {
   return useQuery({
     queryKey: ["onboarding", "today-tasks"],
     queryFn: async () => {
-      const res = await apiRequest<any[]>("/api/onboarding/today-tasks");
+      const res = await apiRequest<OnboardingTodayTask[]>("/api/onboarding/today-tasks");
       return res.data ?? [];
     },
   });
@@ -292,7 +293,7 @@ export function useUpcomingStarts() {
   return useQuery({
     queryKey: ["onboarding", "upcoming-starts"],
     queryFn: async () => {
-      const res = await apiRequest<any[]>("/api/onboarding/upcoming-starts");
+      const res = await apiRequest<UpcomingStart[]>("/api/onboarding/upcoming-starts");
       return res.data ?? [];
     },
   });
@@ -302,7 +303,7 @@ export function useOnboardingTemplates() {
   return useQuery({
     queryKey: ["onboarding", "templates"],
     queryFn: async () => {
-      const res = await apiRequest<any[]>("/api/onboarding/templates");
+      const res = await apiRequest<OnboardingTemplate[]>("/api/onboarding/templates");
       return res.data ?? [];
     },
   });
@@ -312,7 +313,7 @@ export function useToggleOnboardingTask() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (taskId: string) => {
-      const res = await apiRequest<any>(`/api/onboarding/tasks/${taskId}/toggle`, {
+      const res = await apiRequest<OnboardingTask>(`/api/onboarding/tasks/${taskId}/toggle`, {
         method: "PATCH",
       });
       return res.data;
@@ -328,7 +329,7 @@ export function useExitInterviewsList() {
   return useQuery({
     queryKey: ["offboarding", "exit-interviews"],
     queryFn: async () => {
-      const res = await apiRequest<any[]>("/api/offboarding/exit-interviews");
+      const res = await apiRequest<ExitInterviewRow[]>("/api/offboarding/exit-interviews");
       return res.data ?? [];
     },
   });
@@ -338,7 +339,7 @@ export function useRetentionRisk() {
   return useQuery({
     queryKey: ["offboarding", "retention-risk"],
     queryFn: async () => {
-      const res = await apiRequest<any[]>("/api/offboarding/retention-risk");
+      const res = await apiRequest<RetentionRiskRow[]>("/api/offboarding/retention-risk");
       return res.data ?? [];
     },
   });
@@ -348,7 +349,7 @@ export function useToggleOffboardingTask() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (taskId: string) => {
-      const res = await apiRequest<any>(`/api/offboarding/tasks/${taskId}/toggle`, {
+      const res = await apiRequest<OffboardingTask>(`/api/offboarding/tasks/${taskId}/toggle`, {
         method: "PATCH",
       });
       return res.data;

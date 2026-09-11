@@ -273,6 +273,6 @@ export default function LoginPage() {
 }
 
 // Inline cn to avoid import issues on this page
-function cn(...inputs: any[]) {
+function cn(...inputs: (string | false | null | undefined)[]) {
   return inputs.filter(Boolean).join(" ");
 }

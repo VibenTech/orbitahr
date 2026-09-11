@@ -468,7 +468,7 @@ function ClaimsTable({ items, isLoading, isError, onRetry }: { items: Expense[];
                 },
               }),
           },
-          { label: "Export", icon: Download, variant: "outline", onClick: (sel: any[]) => quickExport("expenses", sel) },
+          { label: "Export", icon: Download, variant: "outline", onClick: (sel) => quickExport("expenses", sel) },
           {
             label: "Delete",
             variant: "destructive",

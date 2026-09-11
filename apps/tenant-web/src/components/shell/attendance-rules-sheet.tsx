@@ -229,13 +229,13 @@ export function AttendanceRulesSheet() {
   };
 
   const handleSave = async () => {
-    const timeFields: [string, string][] = [
+    const timeFields: [keyof FormState, string][] = [
       ["standardCheckIn", "Standard check-in"],
       ["standardCheckOut", "Standard check-out"],
     ];
     for (const [field, label] of timeFields) {
       const val = form[field];
-      if (!TIME_RE.test(val)) {
+      if (!TIME_RE.test(String(val))) {
         toast.error(`${label} must be a valid HH:mm time`);
         return;
       }
@@ -244,9 +244,9 @@ export function AttendanceRulesSheet() {
       ["accessWindowStart", "Access window start"],
       ["accessWindowEnd", "Access window end"],
       ["autoCheckoutTime", "Auto-checkout time"],
-    ] as [string, string][]) {
+    ] as [keyof FormState, string][]) {
       const val = form[field];
-      if (val && !TIME_RE.test(val)) {
+      if (val && !TIME_RE.test(String(val))) {
         toast.error(`${label} must be a valid HH:mm time`);
         return;
       }
@@ -304,7 +304,7 @@ export function AttendanceRulesSheet() {
       toast.success("Clock-in rules saved — they now apply to all check-ins");
       close();
     } catch (e) {
-      toast.error(e?.message ?? "Failed to save attendance rules");
+      toast.error((e instanceof Error ? e.message : undefined) ?? "Failed to save attendance rules");
     } finally {
       setSaving(false);
     }
@@ -593,7 +593,7 @@ export function AttendanceRulesSheet() {
                     ).map(([key, label]) => (
                       <div key={key} className="flex items-center justify-between rounded-lg border bg-muted/10 p-3">
                         <Label className="text-xs font-bold uppercase">{label}</Label>
-                        <Switch checked={form[key] as boolean} onCheckedChange={(v) => set(key, v as any)} />
+                        <Switch checked={form[key] as boolean} onCheckedChange={(v) => set(key, v)} />
                       </div>
                     ))}
                   </div>

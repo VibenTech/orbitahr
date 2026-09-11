@@ -88,7 +88,7 @@ export function BiometricDeviceSheet() {
 
   if (!device) return null;
 
-  const handleChange = (name: string, v: any) => {
+  const handleChange = (name: string, v: unknown) => {
     setValues((s) => ({ ...s, [name]: v }));
     setErrors((e) => ({ ...e, [name]: "" }));
   };
@@ -112,7 +112,7 @@ export function BiometricDeviceSheet() {
       toast.success("Device updated");
       setEditing(false);
     } catch (e) {
-      toast.error(e?.message ?? "Failed to update device");
+      toast.error((e instanceof Error ? e.message : undefined) ?? "Failed to update device");
     } finally {
       setSaving(false);
     }

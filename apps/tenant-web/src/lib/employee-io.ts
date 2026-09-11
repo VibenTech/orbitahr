@@ -1,3 +1,4 @@
+import type { Employee } from "@/types";
 "use client";
 
 /**
@@ -54,26 +55,26 @@ export const IMPORT_FIELDS: ImportField[] = [
 ];
 
 /** Columns produced on export — resolved from the flattened EmployeeRow shape. */
-export const EXPORT_COLUMNS: { header: string; get: (e) => unknown }[] = [
-  { header: "Employee #", get: (e) => e.employeeNumber ?? "" },
-  { header: "First name", get: (e) => e.firstName ?? "" },
-  { header: "Last name", get: (e) => e.lastName ?? "" },
-  { header: "Email", get: (e) => e.email ?? "" },
-  { header: "Phone", get: (e) => e.phone ?? "" },
-  { header: "Job title", get: (e) => e.role ?? e.jobTitle ?? "" },
-  { header: "Department", get: (e) => e.department ?? "" },
-  { header: "Employment type", get: (e) => e.employmentType ?? "" },
-  { header: "Status", get: (e) => e.status ?? "" },
-  { header: "Location", get: (e) => e.location ?? "" },
-  { header: "Manager", get: (e) => e.manager ?? "" },
-  { header: "Start date", get: (e) => formatDateCell(e.hireDate ?? e.startDate) },
-  { header: "Date of birth", get: (e) => formatDateCell(e.birthday) },
-  { header: "Annual salary", get: (e) => e.salary ?? "" },
-  { header: "Currency", get: (e) => e.currency ?? "" },
-  { header: "Bank name", get: (e) => e.bankName ?? "" },
-  { header: "Bank account number", get: (e) => e.bankAccountNumber ?? "" },
-  { header: "Emergency contact", get: (e) => e.emergencyContactName ?? "" },
-  { header: "Emergency phone", get: (e) => e.emergencyContactPhone ?? "" },
+export const EXPORT_COLUMNS: { header: string; get: (e: Employee) => unknown }[] = [
+  { header: "Employee #", get: (e: Employee) => e.employeeNumber ?? "" },
+  { header: "First name", get: (e: Employee) => e.firstName ?? "" },
+  { header: "Last name", get: (e: Employee) => e.lastName ?? "" },
+  { header: "Email", get: (e: Employee) => e.email ?? "" },
+  { header: "Phone", get: (e: Employee) => e.phone ?? "" },
+  { header: "Job title", get: (e: Employee) => e.role ?? e.jobTitle ?? "" },
+  { header: "Department", get: (e: Employee) => e.department ?? "" },
+  { header: "Employment type", get: (e: Employee) => e.employmentType ?? "" },
+  { header: "Status", get: (e: Employee) => e.status ?? "" },
+  { header: "Location", get: (e: Employee) => e.location ?? "" },
+  { header: "Manager", get: (e: Employee) => e.manager ?? "" },
+  { header: "Start date", get: (e: Employee) => formatDateCell(e.hireDate ?? e.startDate) },
+  { header: "Date of birth", get: (e: Employee) => formatDateCell(e.birthday) },
+  { header: "Annual salary", get: (e: Employee) => e.salary ?? "" },
+  { header: "Currency", get: (e: Employee) => e.currency ?? "" },
+  { header: "Bank name", get: (e: Employee) => e.bankName ?? "" },
+  { header: "Bank account number", get: (e: Employee) => e.bankAccountNumber ?? "" },
+  { header: "Emergency contact", get: (e: Employee) => e.emergencyContactName ?? "" },
+  { header: "Emergency phone", get: (e: Employee) => e.emergencyContactPhone ?? "" },
 ];
 
 function formatDateCell(v: unknown): string {
@@ -85,7 +86,7 @@ function formatDateCell(v: unknown): string {
 
 /** Build a worksheet from employee rows and trigger a browser download. */
 export function exportEmployees(
-  rows: any[],
+  rows: Employee[],
   format: "csv" | "xlsx",
   options?: { includeSensitive?: boolean },
 ): void {

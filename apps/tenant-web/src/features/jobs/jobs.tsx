@@ -255,7 +255,7 @@ function PipelineBoard({ applications, isLoading }: { applications: JobApplicati
       queryClient.invalidateQueries({ queryKey: ["jobApplications"] });
       toast.success(`Moved to ${PIPELINE_STAGES.find((s) => s.key === targetStage)?.label ?? targetStage}`);
     } catch (err) {
-      toast.error(err?.message ?? "Failed to move candidate");
+      toast.error((err instanceof Error ? err.message : undefined) ?? "Failed to move candidate");
     }
   };
 
@@ -332,7 +332,7 @@ function PipelineColumn({
         )}
       </div>
       <button
-        onClick={() => openActionById("create-job-application", { initialValues: { stage: col.key } } as any)}
+        onClick={() => openActionById("create-job-application", { initialValues: { stage: col.key } })}
         className="mt-2.5 flex items-center justify-center gap-1 rounded-lg border border-dashed border-border py-2 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
       >
         <Plus className="h-3.5 w-3.5" /> Add candidate
@@ -367,7 +367,7 @@ function PipelineCard({ card, isDragging }: { card: JobApplication; isDragging?:
       </div>
       <div className="mt-2.5 flex items-center justify-between border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
         <button
-          onClick={() => openActionById("create-interview", { initialValues: { candidateName: card.candidateName, jobId: card.jobId } } as any)}
+          onClick={() => openActionById("create-interview", { initialValues: { candidateName: card.candidateName, jobId: card.jobId } })}
           className="inline-flex items-center gap-1 hover:text-primary"
         >
           <Clock className="h-3 w-3" /> {fmtDate(card.appliedDate)}
@@ -663,7 +663,7 @@ function CandidatesTable({ applications, isLoading }: { applications: JobApplica
             size="icon-sm"
             aria-label="Schedule interview"
             title="Schedule interview"
-            onClick={() => openActionById("create-interview", { initialValues: { candidateName: r.candidateName, jobId: r.jobId } } as any)}
+            onClick={() => openActionById("create-interview", { initialValues: { candidateName: r.candidateName, jobId: r.jobId } })}
           >
             <Clock className="h-4 w-4" />
           </Button>
@@ -758,7 +758,7 @@ function TemplatesGrid({ templates, isLoading }: { templates: JobTemplate[]; isL
       queryClient.invalidateQueries({ queryKey: ["jobTemplates"] });
       toast.success(`Created a new job from "${t.title}"`);
     } catch (e) {
-      toast.error(e?.message ?? "Failed to apply template");
+      toast.error((e instanceof Error ? e.message : undefined) ?? "Failed to apply template");
     } finally {
       setApplyingId(null);
     }

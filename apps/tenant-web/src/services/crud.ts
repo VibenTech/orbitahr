@@ -1,3 +1,4 @@
+import type { ExpenseCategory } from "@/types";
 /**
  * Generic CRUD service factory.
  *
@@ -309,33 +310,33 @@ export const salaryStructureService = createCrudService<SalaryStructure>("salary
 export const employeeCompensationService = createCrudService<EmployeeCompensation>("employeeCompensation", "ec");
 export const taxSchemeService = createCrudService<TaxScheme>("taxSchemes", "ts");
 export const oneOnOneService = createCrudService<OneOnOne>("oneOnOnes", "oo");
-export const expenseCategoryService: CrudService<any> = {
+export const expenseCategoryService: CrudService<ExpenseCategory> = {
   list: async (filters) => {
-    const res = await apiRequest<any[]>(`/api/expenses/categories${buildQuery(filters)}`);
+    const res = await apiRequest<ExpenseCategory[]>(`/api/expenses/categories${buildQuery(filters)}`);
     return res.data ?? [];
   },
   getById: async (id) => {
-    const res = await apiRequest<any>(`/api/expenses/categories/${id}`);
+    const res = await apiRequest<ExpenseCategory>(`/api/expenses/categories/${id}`);
     return res.data ?? null;
   },
   create: async (data) => {
-    const res = await apiRequest<any>("/api/expenses/categories", { method: "POST", body: JSON.stringify(data) });
+    const res = await apiRequest<ExpenseCategory>("/api/expenses/categories", { method: "POST", body: JSON.stringify(data) });
     return res.data!;
   },
   update: async (id, patch) => {
-    const res = await apiRequest<any>(`/api/expenses/categories/${id}`, { method: "PATCH", body: JSON.stringify(patch) });
+    const res = await apiRequest<ExpenseCategory>(`/api/expenses/categories/${id}`, { method: "PATCH", body: JSON.stringify(patch) });
     return res.data!;
   },
   remove: async (id) => {
-    const res = await apiRequest<any>(`/api/expenses/categories/${id}`, { method: "DELETE" });
+    const res = await apiRequest<ExpenseCategory>(`/api/expenses/categories/${id}`, { method: "DELETE" });
     return res.data ?? { id };
   },
   archive: async (id) => {
-    const res = await apiRequest<any>(`/api/expenses/categories/${id}`, { method: "DELETE" });
+    const res = await apiRequest<ExpenseCategory>(`/api/expenses/categories/${id}`, { method: "DELETE" });
     return res.data!;
   },
   restore: async (id) => {
-    const res = await apiRequest<any>(`/api/expenses/categories/${id}`, { method: "PATCH", body: JSON.stringify({ deletedAt: null }) });
+    const res = await apiRequest<ExpenseCategory>(`/api/expenses/categories/${id}`, { method: "PATCH", body: JSON.stringify({ deletedAt: null }) });
     return res.data!;
   },
   duplicate: async () => { throw new Error("Not implemented"); },

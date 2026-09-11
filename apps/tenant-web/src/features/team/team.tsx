@@ -1,5 +1,7 @@
 "use client";
 
+import type { Employee } from "@/types";
+
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
@@ -53,7 +55,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 /** Average tenure across active direct reports, formatted like "2.4y". */
-function averageTenure(members: Array<any>): string {
+function averageTenure(members: Array<Employee>): string {
   const activeMembers = members.filter((m) => m.status !== "terminated" && m.status !== "offboarding");
   if (activeMembers.length === 0) return "—";
   const now = Date.now();
@@ -101,7 +103,7 @@ export function TeamModule() {
         toast.error("No team members to report on");
         return;
       }
-      exportOneOnOneReport(team as any[], oneOnOnes, format);
+      exportOneOnOneReport(team, oneOnOnes, format);
       toast.success(`1:1 cadence report exported as ${format.toUpperCase()}`);
     },
     [team, oneOnOnes],
@@ -128,7 +130,7 @@ export function TeamModule() {
     return map;
   }, [oneOnOnes]);
 
-  const columns: Column<any>[] = [
+  const columns: Column<Employee>[] = [
     {
       key: "name",
       header: "Member",
@@ -305,7 +307,7 @@ export function TeamModule() {
                   columns={columns}
                   data={team}
                   getRowId={(r) => r.id}
-                  onRowClick={(r) => openEmployeeProfiler}
+                  onRowClick={(r) => openEmployeeProfile(r)}
                   searchKeys={["name", "role", "department"]}
                   searchPlaceholder="Search team members…"
                   pageSize={8}
@@ -317,7 +319,7 @@ export function TeamModule() {
                           {
                             label: "Export",
                             icon: Download,
-                            onClick: (rows: any[]) => {
+                            onClick: (rows: Employee[]) => {
                               exportEmployees(rows, "xlsx");
                               toast.success(`Exported ${rows.length} member${rows.length === 1 ? "" : "s"}`);
                             },

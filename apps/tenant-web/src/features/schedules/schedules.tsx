@@ -140,7 +140,7 @@ export function SchedulesModule() {
       queryClient.invalidateQueries({ queryKey: ["schedules"] });
       toast.success(count > 0 ? `Published ${count} shift(s) to ${uniqueEmployees} employees` : "No staffed shifts to publish yet");
     } catch (e) {
-      toast.error(e?.message ?? "Failed to publish shifts");
+      toast.error((e instanceof Error ? e.message : undefined) ?? "Failed to publish shifts");
     } finally {
       setPublishing(false);
     }
@@ -557,7 +557,7 @@ function RostersPanel({ rosters, isLoading }: { rosters: Roster[]; isLoading: bo
           : `${r.name} is already fully applied`,
       );
     } catch (e) {
-      toast.error(e?.message ?? "Failed to apply roster");
+      toast.error((e instanceof Error ? e.message : undefined) ?? "Failed to apply roster");
     } finally {
       setApplyingId(null);
     }
@@ -700,7 +700,7 @@ function TemplatesPanel({ templates, isLoading }: { templates: ShiftTemplate[]; 
       queryClient.invalidateQueries({ queryKey: ["schedules"] });
       toast.success(`Applied ${t.name} — ${createdCount} shift(s) created, ${reusedCount} reused`);
     } catch (e) {
-      toast.error(e?.message ?? "Failed to apply template");
+      toast.error((e instanceof Error ? e.message : undefined) ?? "Failed to apply template");
     } finally {
       setApplyingId(null);
     }

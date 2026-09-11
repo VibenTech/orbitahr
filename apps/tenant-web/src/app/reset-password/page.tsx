@@ -155,6 +155,6 @@ export default function ResetPasswordPage() {
   );
 }
 
-function cn(...inputs: any[]) {
+function cn(...inputs: (string | false | null | undefined)[]) {
   return inputs.filter(Boolean).join(" ");
 }

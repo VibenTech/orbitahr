@@ -29,7 +29,7 @@ export type ActionDef = {
   onSubmit?: (values: Record<string, unknown>) => string | Promise<string>;
   // custom renderer id (for detail sheets etc.)
   customRenderer?: string;
-  customData?: any;
+  customData?: unknown;
   /** When set, the ModalHost will call the corresponding CRUD service instead of onSubmit */
   crudEntity?: string;
   /** "create" | "update" — determines which CRUD operation to perform */

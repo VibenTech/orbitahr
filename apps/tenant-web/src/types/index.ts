@@ -755,7 +755,8 @@ export type Project = BaseEntity & {
   progress?: number;
   dueDate?: string;
   priority?: string;
-  members?: string[];
+  memberIds?: string[];
+  members?: { employeeId: string; name?: string; jobTitle?: string; roleInProject: string; avatarUrl?: string }[];
 };
 
 export type Task = BaseEntity & {
@@ -788,6 +789,7 @@ export type Task = BaseEntity & {
 };
 
 export type TaskComment = BaseEntity & {
+  authorName?: string; authorAvatar?: string;
   taskId: string;
   userId: string;
   content: string;
@@ -1027,6 +1029,9 @@ export type ActivityLog = BaseEntity & {
 // ─── Onboarding / Offboarding ───
 
 export type OnboardingProcess = BaseEntity & {
+  tasks?: OnboardingTask[];
+  employee?: { firstName: string; lastName: string; jobTitle?: string; department?: { name: string } };
+  initiatedBy?: { firstName: string; lastName: string };
   userId: string;
   initiatedById: string;
   startDate: string;
@@ -1046,6 +1051,9 @@ export type OnboardingTask = BaseEntity & {
 };
 
 export type OffboardingProcess = BaseEntity & {
+  tasks?: OffboardingTask[];
+  employee?: { firstName: string; lastName: string; jobTitle?: string; department?: { name: string } };
+  initiatedBy?: { firstName: string; lastName: string };
   userId: string;
   initiatedById: string;
   reason: OffboardingReason;
@@ -1305,6 +1313,7 @@ export type HeadcountRequest = BaseEntity & {
 // ─── Pulse Surveys ───
 
 export type PulseSurvey = BaseEntity & {
+  responsesCount?: number;
   title: string;
   description?: string;
   status: string;
@@ -1840,3 +1849,10 @@ export type SuccessionPlan = BaseEntity & {
 export type AssetCategory = string;
 export type EmployeeStatus = string;
 export type ExpenseCategory = string;
+
+export type ExpenseCategory = BaseEntity & { name: string; code: string; isActive: boolean; description?: string | null };
+export type OnboardingTodayTask = { id: string; title: string; done: boolean; due: string; assignee: string };
+export type UpcomingStart = { id: string; name: string; role: string; date: string; days: number };
+export type OnboardingTemplate = { id: string; name: string; description?: string; tasks: number };
+export type ExitInterviewRow = { id: string; name: string; role: string; date: string; sentiment: string; score: number; summary: string };
+export type RetentionRiskRow = { id: string; name: string; role: string; tone: string; risk: number; reason: string };

@@ -391,7 +391,7 @@ function TaskRow({ task }: { task: { id: string; title: string; done: boolean; d
       },
       onError: (err) => {
         setDone(task.done);
-        toast.error(err?.message || "Failed to update task");
+        toast.error((err instanceof Error ? err.message : undefined) || "Failed to update task");
       },
     });
   };
