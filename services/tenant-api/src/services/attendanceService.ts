@@ -750,9 +750,15 @@ export class AttendanceService {
     // row when it has an unclosed check-in.
     let existing = await this.findLiveDay(employeeId, today, db);
     if (!existing?.checkIn || existing.checkOut) {
-      const yesterday = new Date(today.getTime() - DAY_MS);
-      const prior = await this.findLiveDay(employeeId, yesterday, db);
-      if (prior?.checkIn && !prior.checkOut) existing = prior;
+      // Check prior recent days (up to 3 days back for night shifts / weekend spans) for an unclosed shift
+      for (let daysBack = 1; daysBack <= 3; daysBack++) {
+        const priorDay = new Date(today.getTime() - daysBack * DAY_MS);
+        const prior = await this.findLiveDay(employeeId, priorDay, db);
+        if (prior?.checkIn && !prior.checkOut) {
+          existing = prior;
+          break;
+        }
+      }
     }
 
     if (!existing?.checkIn) throw new Error('Check in before checking out');

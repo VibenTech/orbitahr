@@ -109,7 +109,11 @@ export async function countLeaveDays(
   const [workingDays, holidays] = await Promise.all([
     resolveWorkingDays(workspaceId, db),
     db.holiday.findMany({
-      where: { workspaceId, deletedAt: null, date: { gte: start, lte: end } },
+      where: {
+        workspaceId,
+        deletedAt: null,
+        date: { gte: startOfUtcDay(start), lte: new Date(startOfUtcDay(end).getTime() + MS_PER_DAY - 1) },
+      },
       select: { date: true },
     }),
   ]);

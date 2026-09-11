@@ -88,6 +88,22 @@ export class SalaryRevisionService {
       : null;
 
     const effectiveDate = input.effectiveDate ? new Date(input.effectiveDate) : new Date();
+    if (Number.isNaN(effectiveDate.getTime())) {
+      throw new Error('Effective date must be a valid date');
+    }
+
+    // Guard against duplicate effective dates for the same employee
+    const existingSameDate = await db.salaryRevision.findFirst({
+      where: {
+        employeeId: input.employeeId,
+        workspaceId,
+        effectiveDate,
+        deletedAt: null,
+      },
+    });
+    if (existingSameDate) {
+      throw new Error('A salary revision with this effective date already exists for this employee');
+    }
 
     // A revision is created APPROVED, and the payroll engine reads only
     // EmployeeCompensation — so writing the log without advancing compensation
