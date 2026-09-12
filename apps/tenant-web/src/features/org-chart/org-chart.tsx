@@ -69,12 +69,19 @@ const DEPT_TONES = [
   "bg-blue-500",
 ];
 
+type OrgForestResult = {
+  roots: OrgNodeType[];
+  nodeMap: Map<string, OrgNodeType>;
+  parentMap: Map<string, OrgNodeType>;
+  descendantsMap: Map<string, number>;
+};
+
 /**
- * Cycle-safe forest builder.
+ * Cycle-safe forest builder with O(1) index maps.
  * Group employees into reporting trees by managerId, explicitly protecting against cyclic
- * reporting chains (A -> B -> A) that trigger client DoS stack overflows.
+ * reporting chains (A -> B -> A) while precomputing parent & descendant maps for O(1) UI lookups.
  */
-function buildOrgForest(employees: Employee[], meId: string | null | undefined, deptTone: Map<string, string>): OrgNodeType[] {
+function buildOrgForest(employees: Employee[], meId: string | null | undefined, deptTone: Map<string, string>): OrgForestResult {
   const nodes = new Map<string, OrgNodeType>();
   const managerMap = new Map<string, string>();
 
@@ -118,6 +125,8 @@ function buildOrgForest(employees: Employee[], meId: string | null | undefined, 
   };
 
   const roots: OrgNodeType[] = [];
+  const parentMap = new Map<string, OrgNodeType>();
+
   for (const e of employees) {
     const node = nodes.get(e.id)!;
     const managerId = e.managerId;
@@ -125,12 +134,29 @@ function buildOrgForest(employees: Employee[], meId: string | null | undefined, 
 
     if (manager && manager.id !== node.id && !createsCycle(node.id, manager.id)) {
       manager.children.push(node);
+      parentMap.set(node.id, manager);
     } else {
       roots.push(node);
     }
   }
 
-  return roots;
+  // Pre-calculate descendant counts in a single bottom-up post-order traversal (O(N) time)
+  const descendantsMap = new Map<string, number>();
+  const computeDescendants = (node: OrgNodeType, visited = new Set<string>()): number => {
+    if (visited.has(node.id)) return 0;
+    visited.add(node.id);
+    let count = 0;
+    for (const child of node.children) {
+      count += 1 + computeDescendants(child, visited);
+    }
+    descendantsMap.set(node.id, count);
+    return count;
+  };
+
+  const forestVisited = new Set<string>();
+  roots.forEach((root) => computeDescendants(root, forestVisited));
+
+  return { roots, nodeMap: nodes, parentMap, descendantsMap };
 }
 
 /** level 0 = roots, +1 per generation → count of employees at each depth. */
@@ -257,7 +283,7 @@ export function OrgChartModule() {
     return map;
   }, [departments]);
 
-  const roots = React.useMemo(
+  const { roots, nodeMap, parentMap, descendantsMap } = React.useMemo(
     () => buildOrgForest(employees, user?.employeeId, deptTone),
     [employees, user?.employeeId, deptTone],
   );
@@ -268,7 +294,7 @@ export function OrgChartModule() {
 
   const handleSelectNode = (id: string) => {
     setSelected(id);
-    const node = findNode(roots, id);
+    const node = nodeMap.get(id) ?? findNode(roots, id);
     if (node) setDrawerNode(node);
   };
 
@@ -290,10 +316,10 @@ export function OrgChartModule() {
   const levels = React.useMemo(() => levelCounts(roots), [roots]);
   const totalHeadcount = employees.length;
 
-  const meNode = user?.employeeId ? findNode(roots, user.employeeId) : undefined;
-  const meParent = user?.employeeId ? findParent(roots, user.employeeId) : undefined;
+  const meNode = user?.employeeId ? (nodeMap.get(user.employeeId) ?? findNode(roots, user.employeeId)) : undefined;
+  const meParent = user?.employeeId ? (parentMap.get(user.employeeId) ?? findParent(roots, user.employeeId)) : undefined;
   const directReports = meNode?.children.length ?? 0;
-  const totalReports = meNode ? countDescendants(meNode) : 0;
+  const totalReports = meNode ? (descendantsMap.get(meNode.id) ?? countDescendants(meNode)) : 0;
   const indirectReports = Math.max(0, totalReports - directReports);
 
   const isFiltering = searchQuery.trim().length > 0 || (selectedDept !== null && selectedDept !== "all");
