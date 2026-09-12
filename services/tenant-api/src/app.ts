@@ -114,7 +114,7 @@ import settingsRoutes from './routes/settings';
 export const masterPrisma = new MasterPrismaClient({
   datasources: { db: { url: process.env['MASTER_DATABASE_URL'] } },
 });
-initTenantResolver({ redisClient: redis ?? undefined, prismaClient: masterPrisma });
+initTenantResolver({ redisClient: redis ?? undefined, prismaClient: masterPrisma as any });
 
 // ── Express app ──────────────────────────────────────────────────────────────
 const app = express();

@@ -1,15 +1,24 @@
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import { masterPrisma } from '../index';
 
 const router = Router();
 
+const lookupLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many lookup requests. Please try again later.' },
+});
+
 // GET /api/public/tenant/lookup?slug=acme-corp
 // Used by the login page to verify the workspace exists before submitting credentials
-router.get('/lookup', async (req, res) => {
+router.get('/lookup', lookupLimiter, async (req, res) => {
   const { slug } = req.query as { slug?: string };
 
-  if (!slug) {
-    res.status(400).json({ error: 'slug query param is required' });
+  if (!slug || !/^[a-z0-9-]{3,63}$/.test(slug)) {
+    res.status(400).json({ error: 'Valid workspace slug is required' });
     return;
   }
 

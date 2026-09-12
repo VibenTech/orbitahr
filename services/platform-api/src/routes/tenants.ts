@@ -167,9 +167,11 @@ router.post('/:id/suspend', async (req: Request, res: Response, next: NextFuncti
     if (!tenant) { platformFail(res, 404, 'Not found'); return; }
     if (tenant.deletedAt) { platformFail(res, 409, 'Tenant is deleted'); return; }
 
-    await disconnectTenantDb(tenant.slug);
-    await invalidateTenantCache(tenant.slug);
     await masterPrisma.tenant.update({ where: { id: tenant.id }, data: { isActive: false } });
+    // Persist suspension first. Invalidating beforehand allowed a concurrent
+    // request to repopulate the cache with isActive=true before this write.
+    await invalidateTenantCache(tenant.slug);
+    await disconnectTenantDb(tenant.slug);
 
     platformOk(res, { message: `Tenant ${tenant.slug} suspended` });
   } catch (err) {

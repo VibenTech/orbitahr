@@ -1,5 +1,8 @@
 /// <reference types="bun-types" />
 import { describe, expect, it } from 'bun:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { ChartStyle } from '../../components/ui/chart';
 import { isSafeChartColor, isSafeChartToken } from '../chart-style';
 
 describe('chart CSS configuration', () => {
@@ -16,5 +19,20 @@ describe('chart CSS configuration', () => {
   it('prevents selectors or declarations in chart IDs and series keys', () => {
     expect(isSafeChartToken('chart-revenue_2026')).toBe(true);
     for (const token of ['', 'id] body', 'x; color:red', '</style>', 'x\\]']) expect(isSafeChartToken(token)).toBe(false);
+  });
+});
+
+describe('rendered chart styles', () => {
+  it('omits malicious IDs and filters malicious colors and series keys', () => {
+    expect(renderToStaticMarkup(createElement(ChartStyle, { id: 'x] body', config: { safe: { color: 'red' } } }))).toBe('');
+    const html = renderToStaticMarkup(createElement(ChartStyle, { id: 'chart-safe', config: {
+      valid: { color: 'var(--chart-1)' },
+      malicious: { color: '</style><script>alert(1)</script>' },
+      'key;display:none': { color: 'red' },
+    } }));
+    expect(html).toContain('--color-valid: var(--chart-1);');
+    expect(html).not.toContain('<script>');
+    expect(html).not.toContain('--color-malicious');
+    expect(html).not.toContain('display:none');
   });
 });

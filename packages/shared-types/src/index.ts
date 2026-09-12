@@ -2,7 +2,8 @@
 // SHARED TYPES — used across all services
 // ─────────────────────────────────────────────────────────
 
-export type PlanType = 'FREE' | 'STARTER' | 'GROWTH' | 'ENTERPRISE';
+/** Keep in sync with the master database PlanType enum. */
+export type PlanType = 'FREE' | 'STARTER' | 'PROFESSIONAL' | 'GROWTH' | 'ENTERPRISE';
 
 export * from './rbacSeed';
 export * from './currencySeed';

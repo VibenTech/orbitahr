@@ -1,27 +1,68 @@
 import type { Request, Response, NextFunction } from 'express';
 import type { TenantContext } from '@orbitahr/shared-types';
 
-// Redis client type (ioredis) — imported at runtime to avoid hard dependency
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let redis: any = null;
+type RedisClient = {
+  get(key: string): Promise<string | null>;
+  set(key: string, value: string, mode: 'EX', ttlSeconds: number): Promise<unknown>;
+  del(key: string): Promise<unknown>;
+};
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let masterPrisma: any = null;
+type MasterPrismaClient = {
+  tenant: {
+    findUnique(args: { where: { slug: string } }): Promise<{
+      id: string;
+      slug: string;
+      name: string;
+      logoUrl: string | null;
+      dbName: string | null;
+      secretsPath: string | null;
+      plan: TenantContext['plan'];
+      features: string[];
+      maxUsers: number;
+      isActive: boolean;
+      trialEndsAt: Date | null;
+    } | null>;
+  };
+};
+
+let redis: RedisClient | null = null;
+let masterPrisma: MasterPrismaClient | null = null;
 
 const CACHE_TTL_SECONDS = 120; // keep cache short vs admin suspend/update latency
+const TENANT_PLANS = new Set<TenantContext['plan']>([
+  'FREE', 'STARTER', 'PROFESSIONAL', 'GROWTH', 'ENTERPRISE',
+]);
 
 /**
  * Initialize the resolver with shared resources.
  * Call once at service startup.
  */
 export function initTenantResolver(options: {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  redisClient: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  prismaClient: any;
+  redisClient?: RedisClient;
+  prismaClient: MasterPrismaClient;
 }) {
-  redis = options.redisClient;
+  redis = options.redisClient ?? null;
   masterPrisma = options.prismaClient;
+}
+
+function parseTenantContext(value: unknown): TenantContext | null {
+  if (!value || typeof value !== 'object') return null;
+  const context = value as Partial<TenantContext>;
+  if (!(
+    typeof context.slug === 'string' &&
+    typeof context.tenantId === 'string' &&
+    typeof context.name === 'string' &&
+    typeof context.dbName === 'string' &&
+    typeof context.secretsPath === 'string' &&
+    typeof context.plan === 'string' && TENANT_PLANS.has(context.plan as TenantContext['plan']) &&
+    Array.isArray(context.features) && context.features.every((feature) => typeof feature === 'string') &&
+    typeof context.maxUsers === 'number' &&
+    context.isActive === true
+  )) return null;
+
+  const trialEndsAt = context.trialEndsAt == null ? null : new Date(context.trialEndsAt);
+  if (trialEndsAt && Number.isNaN(trialEndsAt.getTime())) return null;
+  return { ...context, trialEndsAt } as TenantContext;
 }
 
 /**
@@ -36,11 +77,18 @@ export async function getTenantContext(slug: string): Promise<TenantContext> {
   if (redis) {
     const cached = await redis.get(cacheKey);
     if (cached) {
-      return JSON.parse(cached) as TenantContext;
+      try {
+        const parsed = parseTenantContext(JSON.parse(cached));
+        if (parsed?.slug === slug) return parsed;
+      } catch {
+        // Treat malformed cache data as a miss and replace it from the master DB.
+      }
+      await redis.del(cacheKey);
     }
   }
 
   // Fetch from master DB
+  if (!masterPrisma) throw new Error('Tenant resolver has not been initialized');
   const tenant = await masterPrisma.tenant.findUnique({ where: { slug } });
 
   if (!tenant) {
@@ -53,6 +101,10 @@ export async function getTenantContext(slug: string): Promise<TenantContext> {
     const err = new Error('Tenant is suspended');
     (err as NodeJS.ErrnoException).code = '403';
     throw err;
+  }
+
+  if (!tenant.dbName || !tenant.secretsPath) {
+    throw new Error(`Tenant database configuration is incomplete: ${slug}`);
   }
 
   const ctx: TenantContext = {

@@ -33,6 +33,7 @@ describe('authenticateToken — tenant slug isolation', () => {
         email: 'a@example.com',
         role: 'EMPLOYEE',
         tenantSlug: 'acme',
+        workspaceId: 'workspace-acme',
       },
       config.jwtSecret,
     );
@@ -63,6 +64,7 @@ describe('authenticateToken — tenant slug isolation', () => {
         email: 'a@example.com',
         role: 'EMPLOYEE',
         tenantSlug: 'acme',
+        workspaceId: 'workspace-acme',
       },
       config.jwtSecret,
     );
@@ -93,6 +95,7 @@ describe('authenticateToken — tenant slug isolation', () => {
         email: 'a@example.com',
         role: 'EMPLOYEE',
         tenantSlug: 'acme',
+        workspaceId: 'workspace-acme',
       },
       config.jwtSecret,
     );
@@ -142,7 +145,7 @@ describe('authenticateToken — tenant slug isolation', () => {
   it('calls next when slug matches and user is active', async () => {
     const uid = '550e8400-e29b-41d4-a716-446655440000';
     const token = jwt.sign(
-      { userId: uid, email: 'a@example.com', role: 'EMPLOYEE', tenantSlug: 'acme' },
+      { userId: uid, email: 'a@example.com', role: 'EMPLOYEE', tenantSlug: 'acme', workspaceId: 'workspace-acme' },
       config.jwtSecret,
     );
 
@@ -153,13 +156,21 @@ describe('authenticateToken — tenant slug isolation', () => {
           findUnique: mock(async () => ({
             id: uid,
             email: 'a@example.com',
-            role: 'EMPLOYEE',
-            roleId: null,
-            departmentId: null,
-            isActive: true,
-            position: null,
-            roleRef: null,
-            userPermissions: [],
+            status: 'ACTIVE',
+            deletedAt: null,
+            memberships: [{ id: 'membership-acme' }],
+            employees: [{ id: 'employee-acme', departmentId: null, deletedAt: null }],
+          })),
+        },
+        effectivePermissionCache: {
+          findFirst: mock(async () => ({
+            expiresAt: new Date(Date.now() + 60_000),
+            permissions: {
+              permissions: [],
+              detailedPermissions: [],
+              isSuperAdmin: false,
+              primaryRole: null,
+            },
           })),
         },
       },
@@ -172,5 +183,34 @@ describe('authenticateToken — tenant slug isolation', () => {
 
     expect(next).toHaveBeenCalledTimes(1);
     expect(res.statusCode).toBe(200);
+  });
+
+  it('rejects a valid tenant token after its workspace membership is revoked', async () => {
+    const uid = '550e8400-e29b-41d4-a716-446655440000';
+    const token = jwt.sign(
+      { userId: uid, email: 'a@example.com', role: 'EMPLOYEE', tenantSlug: 'acme', workspaceId: 'workspace-b' },
+      config.jwtSecret,
+    );
+    const req = {
+      headers: { authorization: `Bearer ${token}`, 'x-tenant-slug': 'acme' },
+      db: {
+        user: { findUnique: mock(async () => ({
+          id: uid,
+          email: 'a@example.com',
+          status: 'ACTIVE',
+          deletedAt: null,
+          memberships: [],
+          employees: [],
+        })) },
+      },
+    } as unknown as Parameters<typeof authenticateToken>[0];
+    const res = makeRes();
+    const next = mock(() => {});
+
+    await authenticateToken(req, res as unknown as Parameters<typeof authenticateToken>[1], next);
+
+    expect(res.statusCode).toBe(403);
+    expect(res.body).toEqual({ success: false, message: 'Workspace access revoked' });
+    expect(next).not.toHaveBeenCalled();
   });
 });

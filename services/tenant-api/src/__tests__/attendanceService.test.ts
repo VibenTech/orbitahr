@@ -105,6 +105,13 @@ describe('recomputeMetrics — derived hours', () => {
     expect(m.isOvertime).toBe(true);
   });
 
+  it('uses the configured overtime threshold and multiplier', () => {
+    const metrics = recomputeMetrics(new Date('2026-07-14T09:00:00Z'), new Date('2026-07-14T20:00:00Z'), 0,
+      { fullDayHours: 8, overtimeTriggerHours: 9, overtimeMultiplier: 1.5 });
+    expect(metrics.overtimeHours).toBe(3);
+    expect(metrics.isOvertime).toBe(true);
+  });
+
   it('flags a half day under the policy threshold', () => {
     const m = recomputeMetrics(
       new Date('2026-07-14T09:00:00Z'),
@@ -193,11 +200,13 @@ describe('AttendanceService.checkIn', () => {
 describe('AttendanceService.checkOut', () => {
   it('closes yesterday\'s open night shift instead of demanding a fresh check-in', async () => {
     const db = makeDb();
-    const yesterday = new Date('2026-07-13T00:00:00Z');
+    const yesterday = new Date();
+    yesterday.setUTCHours(0, 0, 0, 0);
+    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
     db.attendance.findFirst = mock(async ({ where }: any) => {
       // Nothing for today; yesterday has an open check-in at 22:00.
       if (where.date?.getTime?.() === yesterday.getTime()) {
-        return attendanceRecord({ date: yesterday, checkIn: new Date('2026-07-13T22:00:00Z'), checkOut: null });
+        return attendanceRecord({ date: yesterday, checkIn: new Date(yesterday.getTime() + 22 * 3_600_000), checkOut: null });
       }
       return null;
     });

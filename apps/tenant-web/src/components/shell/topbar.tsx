@@ -91,6 +91,7 @@ export function Topbar() {
       {/* Search */}
       <button
         onClick={() => setCommandOpen(true)}
+        aria-label="Open search command palette"
         className="group flex h-9 flex-1 max-w-md items-center gap-2.5 rounded-lg border border-border bg-muted/50 px-3 text-sm text-muted-foreground transition-all hover:border-border hover:bg-muted"
       >
         <Search className="h-4 w-4" />
@@ -106,7 +107,7 @@ export function Topbar() {
         {/* Quick add */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="gradient" size="sm" className="hidden sm:inline-flex gap-1.5">
+            <Button variant="gradient" size="sm" className="hidden sm:inline-flex gap-1.5" aria-label="Quick create">
               <Plus className="h-4 w-4" />
               Create
             </Button>
@@ -117,11 +118,11 @@ export function Topbar() {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem className="gap-2" onClick={() => openActionById("create-employee")}>
-              <UserCircle className="h-4 w-4" /> New employee
+              <UserCircle className="h-4 w-4" /> Add employee
               <DropdownMenuShortcut>⇧E</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuItem className="gap-2" onClick={() => openActionById("create-leave")}>
-              <CalendarDays className="h-4 w-4" /> Leave request
+              <CalendarDays className="h-4 w-4" /> Request leave
               <DropdownMenuShortcut>⇧L</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuItem className="gap-2" onClick={() => openActionById("create-expense")}>
@@ -153,6 +154,7 @@ export function Topbar() {
           className="relative"
           onClick={() => setAiOpen(true)}
           title="Ask Orbita AI"
+          aria-label="Ask Orbita AI"
         >
           <Sparkles className="h-4 w-4 text-primary" />
         </Button>
@@ -164,6 +166,7 @@ export function Topbar() {
           className="relative"
           onClick={() => setNotifOpen(!notifOpen)}
           title="Notifications"
+          aria-label="Notifications"
         >
           <Bell className="h-4 w-4" />
           {unreadCount > 0 && (
@@ -179,6 +182,7 @@ export function Topbar() {
           size="icon-sm"
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
           title="Toggle theme"
+          aria-label="Toggle dark/light theme"
         >
           {mounted && theme === "dark" ? (
             <Sun className="h-4 w-4" />
@@ -188,7 +192,7 @@ export function Topbar() {
         </Button>
 
         {/* Help */}
-        <Button variant="outline" size="icon-sm" className="hidden md:inline-flex" title="Help">
+        <Button variant="outline" size="icon-sm" className="hidden md:inline-flex" title="Help" aria-label="Help documentation">
           <HelpCircle className="h-4 w-4" />
         </Button>
 
@@ -197,7 +201,7 @@ export function Topbar() {
         {/* Profile */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="flex items-center gap-2 rounded-lg p-1 pr-2 transition-colors hover:bg-muted">
+            <button className="flex items-center gap-2 rounded-lg p-1 pr-2 transition-colors hover:bg-muted" aria-label="User account menu">
               <Avatar name={displayName || "User"} src={user?.avatarUrl ?? undefined} size="sm" status="online" />
               <div className="hidden text-left lg:block">
                 <p className="text-[13px] font-medium leading-tight text-foreground">
