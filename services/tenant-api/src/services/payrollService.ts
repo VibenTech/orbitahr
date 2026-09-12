@@ -161,6 +161,46 @@ interface ResolvedLine {
   amount: number;
 }
 
+/** Round monetary component amounts while preserving their rounded aggregate.
+ * Floors each value first, then assigns the remaining cents to the largest
+ * fractional remainders. The stable index tie-break makes payroll runs fully
+ * deterministic. */
+export function roundAmountsPreservingTotal(amounts: readonly number[]): number[] {
+  if (amounts.some((amount) => !Number.isFinite(amount))) {
+    throw new Error('Cannot round a non-finite payroll component amount');
+  }
+
+  const rounded = amounts.map(Math.floor);
+  const target = Math.round(amounts.reduce((sum, amount) => sum + amount, 0));
+  let centsToAssign = target - rounded.reduce((sum, amount) => sum + amount, 0);
+  const byRemainder = amounts
+    .map((amount, index) => ({ index, remainder: amount - Math.floor(amount) }))
+    .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+
+  for (let i = 0; i < centsToAssign; i += 1) {
+    const candidate = byRemainder[i];
+    if (!candidate) throw new Error('Payroll rounding allocation exceeded component count');
+    rounded[candidate.index] = (rounded[candidate.index] ?? 0) + 1;
+  }
+  return rounded;
+}
+
+export function reconcileComponentAmounts(
+  lines: ReadonlyArray<{ type: PayComponentType; rawAmount: number }>,
+): number[] {
+  const result = new Array<number>(lines.length).fill(0);
+  const types = new Set(lines.map((line) => line.type));
+  for (const type of types) {
+    const indexes = lines.flatMap((line, index) => line.type === type ? [index] : []);
+    const reconciled = roundAmountsPreservingTotal(indexes.map((index) => lines[index]?.rawAmount ?? 0));
+    indexes.forEach((lineIndex, index) => {
+      const amount = reconciled[index];
+      if (amount !== undefined) result[lineIndex] = amount;
+    });
+  }
+  return result;
+}
+
 const STRUCTURE_COMPONENT_INCLUDE = { component: true } satisfies Prisma.SalaryStructureComponentInclude;
 type StructureComponentWithHead = Prisma.SalaryStructureComponentGetPayload<{ include: typeof STRUCTURE_COMPONENT_INCLUDE }>;
 
@@ -364,7 +404,7 @@ export class PayrollService {
     };
     let grossSoFar = 0;
 
-    const lines: ResolvedLine[] = [];
+    const lines: Array<ResolvedLine & { rawAmount: number }> = [];
     for (const sc of structureComponents) {
       const override = overrideByComponent.get(sc.componentId);
       const calcType = sc.calcType ?? sc.component.calcType;
@@ -373,15 +413,15 @@ export class PayrollService {
         ? Number(override.percentOfBase)
         : (sc.percentOfBase !== null ? Number(sc.percentOfBase) : (sc.component.defaultPercent !== null ? Number(sc.component.defaultPercent) : null));
 
-      let resolvedAmount = 0;
+      let rawAmount = 0;
       if (calcType === 'FIXED') {
         if (amount != null) {
-          resolvedAmount = amount;
+          rawAmount = amount;
         } else if (sc.component.code === BASE_PAY_CODE) {
           // The "basic" pay head represents the employee's contracted base pay
           // itself, so with no explicit amount configured anywhere (override /
           // structure component / component default) it mirrors baseSalary 1:1.
-          resolvedAmount = compensation.baseSalary;
+          rawAmount = compensation.baseSalary;
         } else if (sc.component.type === 'EARNING') {
           // A FIXED *earning* with no amount configured anywhere is a
           // misconfiguration, and resolving it to 0 would silently underpay the
@@ -394,16 +434,16 @@ export class PayrollService {
         } else {
           // Deductions / taxes / employer contributions may legitimately be 0
           // in a given period (e.g. a loan repayment that has finished).
-          resolvedAmount = 0;
+          rawAmount = 0;
         }
       } else if (calcType === 'PERCENT_OF_BASE') {
-        resolvedAmount = Math.round(compensation.baseSalary * ((percent ?? 0) / 100));
+        rawAmount = compensation.baseSalary * ((percent ?? 0) / 100);
       } else if (calcType === 'PROGRESSIVE') {
         const brackets = sc.component.taxSchemeId ? ref.bracketsByScheme.get(sc.component.taxSchemeId) : undefined;
         if (brackets) {
           const annualIncome = compensation.baseSalary * periodsPerYear;
           const annualTax = taxSchemeService.calculateTax(brackets, annualIncome);
-          resolvedAmount = Math.round(annualTax / periodsPerYear);
+          rawAmount = annualTax / periodsPerYear;
         }
       } else {
         // FORMULA — evaluated against the lines already resolved above (hence
@@ -417,7 +457,7 @@ export class PayrollService {
         }
         try {
           const major = evaluateFormula(expression, scope);
-          resolvedAmount = Math.round(major * 100);
+          rawAmount = major * 100;
         } catch (error) {
           const reason = error instanceof FormulaError ? error.message : 'Invalid formula';
           throw new Error(`Component "${sc.component.code}": ${reason}`);
@@ -426,15 +466,24 @@ export class PayrollService {
 
       // Expose this line to any formula that follows it, by its component code
       // (`basic`, `hra`, …) and as a running `gross` of earnings so far.
-      scope[sc.component.code] = resolvedAmount / 100;
+      scope[sc.component.code] = rawAmount / 100;
       if (sc.component.type === 'EARNING') {
-        grossSoFar += resolvedAmount;
+        grossSoFar += rawAmount;
         scope.gross = grossSoFar / 100;
       }
 
-      lines.push({ componentId: sc.componentId, type: sc.component.type, amount: resolvedAmount });
+      lines.push({ componentId: sc.componentId, type: sc.component.type, amount: 0, rawAmount });
     }
-    return lines;
+
+    // Reconcile each component type independently so gross earnings, employee
+    // deductions/tax, and employer contributions each retain their exact
+    // rounded aggregate rather than exchanging residual cents across buckets.
+    const reconciled = reconcileComponentAmounts(lines);
+    lines.forEach((line, index) => {
+      line.amount = reconciled[index] ?? 0;
+    });
+
+    return lines.map(({ rawAmount: _rawAmount, ...line }) => line);
   }
 
   /** Build/rebuild PayrollItem + PayrollItemComponent rows for every active,

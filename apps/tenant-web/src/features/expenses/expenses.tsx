@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
@@ -58,7 +58,7 @@ import { useBaseCurrency } from "@/hooks/use-base-currency";
 import { formatCurrency } from "@/lib/format-currency";
 import { expensesApi, type ExpenseCategoryOption } from "@/lib/api/expenses";
 import { expenseCategoryService } from "@/services/crud";
-import { useAuthStore } from "@/lib/stores/auth-store";
+import { useActiveWorkspaceId, useAuthStore } from "@/lib/stores/auth-store";
 import type { Expense } from "@/types";
 
 /* ------------------------------------------------------------------ */
@@ -109,21 +109,22 @@ const statusVariant: Record<string, "warning" | "info" | "destructive" | "succes
 
 export function ExpensesModule() {
   const user = useAuthStore((s) => s.user);
+  const workspaceId = useActiveWorkspaceId();
   const baseCurrency = useBaseCurrency();
 
   // ─── TanStack Query data ────────────────────────────────────
   const { items: expenses, isLoading, error: expenseError, refetch: refetchExpenses } = useExpenses();
-  const [categories, setCategories] = React.useState<ExpenseCategoryOption[]>([]);
-
-  const fetchCategories = React.useCallback(() => {
-    expensesApi.listCategories().then((res) => {
-      if (res.success && res.data) setCategories(res.data);
-    });
-  }, []);
-
-  React.useEffect(() => {
-    fetchCategories();
-  }, [fetchCategories]);
+  const { data: categories = [], refetch: refetchCategories } = useQuery<ExpenseCategoryOption[]>({
+    queryKey: ["expense-categories", workspaceId],
+    queryFn: async () => {
+      const response = await expensesApi.listCategories();
+      if (!response.success || !response.data) {
+        throw new Error(response.error || response.message || "Failed to load expense categories");
+      }
+      return response.data;
+    },
+    enabled: Boolean(workspaceId),
+  });
 
   // ─── KPI stats (computed from live data) ─────────────────────
   const pendingCount = expenses.filter((e) => e.status === "pending").length;
@@ -214,7 +215,7 @@ export function ExpensesModule() {
         </TabsContent>
 
         <TabsContent value="policies" className="space-y-4">
-          <Categories categories={categories} onRefresh={fetchCategories} />
+          <Categories categories={categories} onRefresh={() => { void refetchCategories(); }} />
         </TabsContent>
       </Tabs>
     </ModuleScaffold>
@@ -603,7 +604,7 @@ function ExpenseDetailModal({ claim, onClose }: { claim: Expense | null; onClose
   const baseCurrency = useBaseCurrency();
   if (!claim) return null;
 
-  const Icon = categoryIcon(claim.categoryCode);
+  const categoryGlyph = React.createElement(categoryIcon(claim.categoryCode), { className: "h-5 w-5" });
 
   return (
     <Dialog open={!!claim} onOpenChange={(open) => !open && onClose()}>
@@ -611,7 +612,7 @@ function ExpenseDetailModal({ claim, onClose }: { claim: Expense | null; onClose
         <DialogHeader>
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Icon className="h-5 w-5" />
+              {categoryGlyph}
             </div>
             <div>
               <DialogTitle className="text-lg">{claim.merchant ?? claim.category}</DialogTitle>

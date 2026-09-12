@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
@@ -56,7 +57,7 @@ import { toast } from "sonner";
 import { useBenefits, useBenefitEnrollments, usePerks } from "@/hooks/use-entities";
 import { useCan } from "@/hooks/use-permission";
 import { performBulkDelete } from "@/services/crud-dispatcher";
-import { useAuthStore } from "@/lib/stores/auth-store";
+import { useActiveWorkspaceId, useAuthStore } from "@/lib/stores/auth-store";
 import { usePermission } from "@/hooks/use-permission";
 import {
   OrbitaSheet,
@@ -215,19 +216,18 @@ export function BenefitsModule() {
 /* ------------------------------------------------------------------ */
 
 function Overview({ plans }: { plans: BenefitPlan[] }) {
-  const [analytics, setAnalytics] = React.useState<BenefitCostAnalytics | null>(null);
-
-  React.useEffect(() => {
-    let active = true;
-    benefitsApi.costAnalytics().then((res) => {
-      if (active && res.success && res.data) {
-        setAnalytics(res.data);
+  const workspaceId = useActiveWorkspaceId();
+  const { data: analytics = null } = useQuery<BenefitCostAnalytics>({
+    queryKey: ["benefit-cost-analytics", workspaceId],
+    queryFn: async () => {
+      const response = await benefitsApi.costAnalytics();
+      if (!response.success || !response.data) {
+        throw new Error(response.error || response.message || "Failed to load benefit cost analytics");
       }
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
+      return response.data;
+    },
+    enabled: Boolean(workspaceId),
+  });
 
   const byType = React.useMemo(() => {
     const map = new Map<string, number>();

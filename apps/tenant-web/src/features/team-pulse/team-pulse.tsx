@@ -2,6 +2,7 @@
 
 import type { PulseSummary } from "@/types";
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
@@ -49,6 +50,7 @@ import { toast } from "sonner";
 import { usePulseSurveys } from "@/hooks/use-entities";
 import type { PulseSurvey } from "@/types";
 import { apiRequest } from "@/lib/api/client";
+import { useActiveWorkspaceId } from "@/lib/stores/auth-store";
 import * as XLSX from "xlsx";
 
 /* ------------------------------------------------------------------ */
@@ -107,24 +109,23 @@ const TONE_BADGE = {
 /* ------------------------------------------------------------------ */
 
 export function TeamPulseModule() {
+  const workspaceId = useActiveWorkspaceId();
   // ─── TanStack Query data ────────────────────────────────────
   const { items: surveys, isLoading } = usePulseSurveys();
 
   // ─── Real Stats Fetching ────────────────────────────────────
-  const [stats, setStats] = React.useState<PulseSummary | null>(null);
-  const [isStatsLoading, setIsStatsLoading] = React.useState(true);
-
-  React.useEffect(() => {
-    setIsStatsLoading(true);
-    apiRequest<PulseSummary>("/api/pulse-surveys/summary")
-      .then((res) => {
-        if (res.success && res.data) {
-          setStats(res.data);
-        }
-      })
-      .catch((err) => console.error("Error loading pulse stats:", err))
-      .finally(() => setIsStatsLoading(false));
-  }, [surveys]);
+  const surveyVersion = surveys.map((survey) => `${survey.id}:${survey.updatedAt ?? survey.status ?? ""}`).join("|");
+  const { data: stats = null, isLoading: isStatsLoading } = useQuery<PulseSummary>({
+    queryKey: ["pulse-survey-summary", workspaceId, surveyVersion],
+    queryFn: async () => {
+      const response = await apiRequest<PulseSummary>("/api/pulse-surveys/summary");
+      if (!response.success || !response.data) {
+        throw new Error(response.error || response.message || "Failed to load pulse survey summary");
+      }
+      return response.data;
+    },
+    enabled: Boolean(workspaceId),
+  });
 
   // ─── KPI stats (computed from live data / stats) ────────────────────
   const activeSurveys = surveys.filter((s) => (s.status ?? "").toLowerCase() === "active").length;

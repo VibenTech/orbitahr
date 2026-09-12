@@ -7,6 +7,7 @@
  * allowed check-in sources and geofence enforcement at check-in.
  */
 import * as React from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { create } from "zustand";
 import {
   OrbitaSheet,
@@ -39,6 +40,7 @@ import {
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { apiRequest } from "@/lib/api/client";
+import { useActiveWorkspaceId } from "@/lib/stores/auth-store";
 import type { AttendancePolicy, AttendanceSource } from "@/types";
 
 type RulesSheetState = {
@@ -172,30 +174,36 @@ function policyToForm(p: AttendancePolicy): FormState {
 
 export function AttendanceRulesSheet() {
   const { open, close } = useRulesSheetStore();
-  const [loading, setLoading] = React.useState(false);
+  const workspaceId = useActiveWorkspaceId();
+  const queryClient = useQueryClient();
   const [saving, setSaving] = React.useState(false);
   const [locating, setLocating] = React.useState(false);
-  const [form, setForm] = React.useState<FormState>(DEFAULT_FORM);
+  const [formOverride, setFormOverride] = React.useState<FormState | null>(null);
+
+  const policyQuery = useQuery({
+    queryKey: ["attendance-policy", workspaceId],
+    queryFn: async () => {
+      const response = await apiRequest<AttendancePolicy>("/api/attendance/policy");
+      if (!response.success || !response.data) {
+        throw new Error(response.error || response.message || "Failed to load attendance rules");
+      }
+      return response.data;
+    },
+    enabled: open && Boolean(workspaceId),
+  });
+  const loading = policyQuery.isLoading;
+  const serverForm = policyQuery.data ? policyToForm(policyQuery.data) : DEFAULT_FORM;
+  const form = formOverride ?? serverForm;
+  const setForm: React.Dispatch<React.SetStateAction<FormState>> = (next) => {
+    setFormOverride((current) => {
+      const previous = current ?? serverForm;
+      return typeof next === "function" ? next(previous) : next;
+    });
+  };
 
   React.useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    setLoading(true);
-    apiRequest<AttendancePolicy>("/api/attendance/policy")
-      .then((res) => {
-        if (cancelled) return;
-        if (res.data) setForm(policyToForm(res.data));
-      })
-      .catch(() => {
-        if (!cancelled) toast.error("Failed to load attendance rules");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
+    if (open && policyQuery.error) toast.error("Failed to load attendance rules");
+  }, [open, policyQuery.error]);
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((p) => ({ ...p, [key]: value }));
@@ -301,7 +309,9 @@ export function AttendanceRulesSheet() {
         body: JSON.stringify(body),
       });
       if (!res.success) throw new Error(res.message || "Failed to save rules");
+      if (res.data) queryClient.setQueryData(["attendance-policy", workspaceId], res.data);
       toast.success("Clock-in rules saved — they now apply to all check-ins");
+      setFormOverride(null);
       close();
     } catch (e) {
       toast.error((e instanceof Error ? e.message : undefined) ?? "Failed to save attendance rules");
@@ -311,7 +321,12 @@ export function AttendanceRulesSheet() {
   };
 
   return (
-    <OrbitaSheet open={open} onOpenChange={(v) => !v && close()}>
+    <OrbitaSheet open={open} onOpenChange={(v) => {
+      if (!v) {
+        setFormOverride(null);
+        close();
+      }
+    }}>
       <OrbitaSheetContent side="right" size="xl">
         <OrbitaSheetHeader
           title="Clock-in Rules"
@@ -726,7 +741,7 @@ export function AttendanceRulesSheet() {
           )}
         </OrbitaSheetBody>
         <OrbitaSheetFooter>
-          <Button variant="outline" onClick={close} disabled={saving}>
+          <Button variant="outline" onClick={() => { setFormOverride(null); close(); }} disabled={saving}>
             Cancel
           </Button>
           <Button onClick={handleSave} disabled={saving || loading} className="gap-1.5">
