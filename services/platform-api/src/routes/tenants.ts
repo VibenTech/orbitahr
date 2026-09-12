@@ -46,7 +46,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
         if (!t.deletedAt && t.secretsPath) {
           try {
             const db = await getTenantDb(t.slug, t.secretsPath);
-            userCount = await db.user.count({ where: { isActive: true } });
+            userCount = await db.user.count({ where: { status: 'ACTIVE', deletedAt: null } });
           } catch {
             // tenant DB may be unavailable — skip count
           }
@@ -73,8 +73,8 @@ router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
       try {
         const db = await getTenantDb(tenant.slug, tenant.secretsPath);
         const [users, depts] = await Promise.all([
-          db.user.count({ where: { isActive: true } }),
-          db.department.count({ where: { isActive: true } }),
+          db.user.count({ where: { status: 'ACTIVE', deletedAt: null } }),
+          db.department.count({ where: { deletedAt: null } }),
         ]);
         stats = { userCount: users, departmentCount: depts };
       } catch {
@@ -285,31 +285,26 @@ router.post('/:id/admin-user', sensitiveMutationLimiter, async (req: Request, re
     }
 
     const hashed = await bcrypt.hash(password, 12);
-    const roleRecord = await db.role.findUnique({ where: { name: 'ADMIN' }, select: { id: true } });
+    const fullName = `${(typeof firstName === 'string' && firstName.trim()) ? firstName.trim() : 'Admin'} ${(typeof lastName === 'string' && lastName.trim()) ? lastName.trim() : 'User'}`.trim();
     const user = await db.user.create({
       data: {
         email: trimmedEmail,
-        password: hashed,
-        firstName: (typeof firstName === 'string' && firstName.trim()) ? firstName.trim() : 'Admin',
-        lastName: (typeof lastName === 'string' && lastName.trim()) ? lastName.trim() : 'User',
-        roleId: roleRecord?.id || null,
-        isActive: true,
+        passwordHash: hashed,
+        name: fullName,
+        status: 'ACTIVE',
       },
       select: {
         id: true,
         email: true,
-        firstName: true,
-        lastName: true,
-        roleRef: { select: { name: true } },
+        name: true,
       },
     });
 
     const formattedUser = {
       id: user.id,
       email: user.email,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      role: user.roleRef?.name || '',
+      name: user.name,
+      role: 'ADMIN',
     };
 
     await masterPrisma.tenant.update({
@@ -352,11 +347,11 @@ router.post('/:id/reset-password', sensitiveMutationLimiter, async (req: Request
     }
 
     const db = await getTenantDb(tenant.slug, tenant.secretsPath);
-    const adminUser = await db.user.findFirst({ where: { roleRef: { name: 'ADMIN' }, isActive: true } });
+    const adminUser = await db.user.findFirst({ where: { status: 'ACTIVE', deletedAt: null } });
     if (!adminUser) { platformFail(res, 404, 'No admin user found in tenant'); return; }
 
     const hashed = await bcrypt.hash(newPassword, 12);
-    await db.user.update({ where: { id: adminUser.id }, data: { password: hashed } });
+    await db.user.update({ where: { id: adminUser.id }, data: { passwordHash: hashed } });
 
     platformOk(res, { message: `Password updated for ${adminUser.email}` });
   } catch (err) {
@@ -376,8 +371,8 @@ router.post('/:id/impersonate', impersonateLimiter, async (req: Request, res: Re
 
     const db = await getTenantDb(tenant.slug, tenant.secretsPath);
     const adminUser = await db.user.findFirst({
-      where: { roleRef: { name: 'ADMIN' }, isActive: true },
-      select: { id: true, email: true, roleRef: { select: { name: true } } }
+      where: { status: 'ACTIVE', deletedAt: null },
+      select: { id: true, email: true, name: true }
     });
     if (!adminUser) { platformFail(res, 404, 'No admin user found in tenant'); return; }
 
@@ -386,7 +381,7 @@ router.post('/:id/impersonate', impersonateLimiter, async (req: Request, res: Re
       {
         userId: adminUser.id,
         email: adminUser.email,
-        role: adminUser.roleRef?.name || '',
+        role: 'ADMIN',
         tenantSlug: tenant.slug,
         impersonatedBy: impersonator,
         isImpersonated: true,
@@ -459,7 +454,7 @@ router.get('/:id/usage', async (req: Request, res: Response, next: NextFunction)
       };
       const [agg, uc] = await Promise.all([
         doc.employeeDocument.aggregate({ _sum: { sizeBytes: true } }),
-        db.user.count({ where: { isActive: true } }),
+        db.user.count({ where: { status: 'ACTIVE', deletedAt: null } }),
       ]);
       storageBytes = agg._sum.sizeBytes ?? 0;
       activeUsers  = uc;

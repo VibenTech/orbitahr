@@ -34,7 +34,7 @@ router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
       tenants.map(async (t) => {
         if (!t.secretsPath) return;
         const db = await getTenantDb(t.slug, t.secretsPath);
-        const count = await db.user.count({ where: { isActive: true } });
+        const count = await db.user.count({ where: { status: 'ACTIVE', deletedAt: null } });
         totalUsers += count;
       }),
     );

@@ -371,7 +371,7 @@ export function OffboardingModule() {
     <ModuleScaffold>
       <PageHeader
         title="Offboarding"
-        description={`${isLoading ? "Loading..." : `${inProgress.length + scheduled.length} active exits · ${completed.length} completed`}`}
+        description={isLoading ? "Loading active exit workflows..." : `${inProgress.length + scheduled.length} active exits · ${completed.length} completed`}
         icon={<LogOut className="h-5 w-5" />}
         breadcrumbs={[{ label: "People" }, { label: "Offboarding" }]}
         actions={

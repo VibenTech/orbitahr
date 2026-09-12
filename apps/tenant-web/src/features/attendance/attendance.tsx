@@ -581,8 +581,17 @@ function LiveClockStrip({ presentCount, lateCount }: { presentCount: number; lat
             <Clock className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-[12px] text-muted-foreground">{dateStr}</p>
-            <p className="text-2xl font-semibold tabular-nums text-foreground">{timeStr}</p>
+            {now ? (
+              <>
+                <p className="text-[12px] text-muted-foreground">{dateStr}</p>
+                <p className="text-2xl font-semibold tabular-nums text-foreground">{timeStr}</p>
+              </>
+            ) : (
+              <div className="space-y-1">
+                <div className="h-3 w-28 animate-pulse rounded bg-muted" />
+                <div className="h-7 w-32 animate-pulse rounded bg-muted" />
+              </div>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
