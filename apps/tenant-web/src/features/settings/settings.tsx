@@ -1121,7 +1121,37 @@ function AuthenticationSection() {
 function IntegrationsSection() {
   const [query, setQuery] = React.useState("");
   const debouncedSearch = useDebouncedValue(query);
+  const [connectedIds, setConnectedIds] = React.useState<Set<string>>(() => {
+    return new Set(INTEGRATIONS.filter((i) => i.connected).map((i) => i.id));
+  });
+
   const filtered = React.useMemo(() => INTEGRATIONS.filter((i) => i.name.toLowerCase().includes(debouncedSearch.toLowerCase())), [debouncedSearch]);
+
+  const handleConnect = (id: string, name: string) => {
+    setConnectedIds((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+    toast.success(`${name} connected successfully`);
+  };
+
+  const handleDisconnect = (id: string, name: string) => {
+    openConfirm({
+      title: `Disconnect ${name}?`,
+      description: "You can reconnect anytime. Data already synced will be kept.",
+      onConfirm: () => {
+        setConnectedIds((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
+        toast.success(`${name} disconnected`);
+      },
+      tone: "destructive",
+      confirmLabel: "Disconnect",
+    });
+  };
 
   return (
     <Card>
@@ -1144,6 +1174,7 @@ function IntegrationsSection() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((it) => {
             const Icon = it.icon;
+            const isConnected = connectedIds.has(it.id);
             return (
               <div
                 key={it.id}
@@ -1153,7 +1184,7 @@ function IntegrationsSection() {
                   <div className={cn("flex h-10 w-10 items-center justify-center rounded-xl ring-1", it.tone, "ring-border")}>
                     <Icon className="h-5 w-5" />
                   </div>
-                  {it.connected ? (
+                  {isConnected ? (
                     <Badge variant="success" size="sm" dot>Connected</Badge>
                   ) : (
                     <Badge variant="secondary" size="sm">Available</Badge>
@@ -1165,20 +1196,12 @@ function IntegrationsSection() {
                 </div>
                 <p className="text-[12px] leading-snug text-muted-foreground">{it.description}</p>
                 <div className="mt-auto pt-2">
-                  {it.connected ? (
+                  {isConnected ? (
                     <Button
                       variant="outline"
                       size="sm"
                       className="w-full gap-1.5"
-                      onClick={() =>
-                        openConfirm({
-                          title: `Disconnect ${it.name}?`,
-                          description: "You can reconnect anytime. Data already synced will be kept.",
-                          onConfirm: () => { toast.success(`${it.name} disconnected`); },
-                          tone: "destructive",
-                          confirmLabel: "Disconnect",
-                        })
-                      }
+                      onClick={() => handleDisconnect(it.id, it.name)}
                     >
                       <Unlink className="h-3.5 w-3.5" /> Disconnect
                     </Button>
@@ -1187,16 +1210,7 @@ function IntegrationsSection() {
                       variant="gradient"
                       size="sm"
                       className="w-full gap-1.5"
-                      onClick={() =>
-                        toast.promise(
-                          new Promise((r) => setTimeout(r, 1100)),
-                          {
-                            loading: `Connecting to ${it.name}...`,
-                            success: `${it.name} connected ✓`,
-                            error: "Connection failed",
-                          },
-                        )
-                      }
+                      onClick={() => handleConnect(it.id, it.name)}
                     >
                       <Link2 className="h-3.5 w-3.5" /> Connect
                     </Button>
