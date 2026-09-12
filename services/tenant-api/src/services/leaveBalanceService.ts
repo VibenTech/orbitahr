@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
+import { serializableTransaction } from '../utils/serializableTransaction';
 import type { PermissionScope } from '../utils/permissionScope';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -91,6 +92,13 @@ function assertNonNegative(field: string, value: number): number {
   return value;
 }
 
+/** Ledger-driven consumption can only be changed by approving/reversing leave. */
+async function assertUsedEditable(tx: Prisma.TransactionClient, workspaceId: string, employeeId: string, leaveTypeId: string, year: number, used: number, previousUsed: number): Promise<void> {
+  if (used === previousUsed) return;
+  const ledger = await tx.leaveLedgerEntry.findFirst({ where: { workspaceId, employeeId, leaveTypeId, year }, select: { id: true } });
+  if (ledger) throw new Error('Used leave cannot be edited while ledger entries exist; approve or reverse the related leave request');
+}
+
 export class LeaveBalanceService {
   async list(filters: LeaveBalanceListFilters, viewer: LeaveBalanceViewer, workspaceId: string, db: PrismaClient): Promise<LeaveBalanceRow[]> {
     const where: Prisma.LeaveBalanceWhereInput = { workspaceId, ...scopeWhere(viewer) };
@@ -112,37 +120,43 @@ export class LeaveBalanceService {
     if (!input.employeeId) throw new Error('Employee is required');
     if (!input.leaveTypeId) throw new Error('Leave type is required');
     const year = input.year ?? new Date().getFullYear();
-    const allocated = assertNonNegative('Allocated', Number(input.allocated ?? 0));
-    const used = assertNonNegative('Used', Number(input.used ?? 0));
-    const carryOver = assertNonNegative('Carryover', Number(input.carryOver ?? 0));
-    if (used > allocated + carryOver) {
-      throw new Error(`Used (${used}) cannot exceed allocated + carryover (${allocated + carryOver})`);
-    }
-
-    const balance = await db.leaveBalance.upsert({
-      where: { employeeId_leaveTypeId_year: { employeeId: input.employeeId, leaveTypeId: input.leaveTypeId, year } },
-      update: { allocated, used, carryOver, remaining: allocated + carryOver - used },
-      create: { workspaceId, employeeId: input.employeeId, leaveTypeId: input.leaveTypeId, year, allocated, used, carryOver, remaining: allocated + carryOver - used },
-      include: BALANCE_INCLUDE,
+    const balance = await serializableTransaction(db, async (tx) => {
+      const existing = await tx.leaveBalance.findFirst({
+        where: { workspaceId, employeeId: input.employeeId, leaveTypeId: input.leaveTypeId, year },
+      });
+      const allocated = assertNonNegative('Allocated', Number(input.allocated ?? existing?.allocated ?? 0));
+      const used = assertNonNegative('Used', Number(input.used ?? existing?.used ?? 0));
+      const carryOver = assertNonNegative('Carryover', Number(input.carryOver ?? existing?.carryOver ?? 0));
+      await assertUsedEditable(tx, workspaceId, input.employeeId, input.leaveTypeId, year, used, Number(existing?.used ?? 0));
+      if (used > allocated + carryOver) throw new Error(`Used (${used}) cannot exceed allocated + carryover (${allocated + carryOver})`);
+      return tx.leaveBalance.upsert({
+        where: { employeeId_leaveTypeId_year: { employeeId: input.employeeId, leaveTypeId: input.leaveTypeId, year } },
+        update: { allocated, used, carryOver, remaining: allocated + carryOver - used },
+        create: { workspaceId, employeeId: input.employeeId, leaveTypeId: input.leaveTypeId, year, allocated, used, carryOver, remaining: allocated + carryOver - used },
+        include: BALANCE_INCLUDE,
+      });
     });
     return toRow(balance);
   }
 
   async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<LeaveBalanceRow> {
-    const existing = await db.leaveBalance.findFirst({ where: { id, workspaceId } });
-    if (!existing) throw new Error('Leave balance not found');
+    const balance = await serializableTransaction(db, async (tx) => {
+      const existing = await tx.leaveBalance.findFirst({ where: { id, workspaceId } });
+      if (!existing) throw new Error('Leave balance not found');
 
-    const allocated = assertNonNegative('Allocated', typeof patch.allocated === 'number' ? patch.allocated : Number(existing.allocated));
-    const used = assertNonNegative('Used', typeof patch.used === 'number' ? patch.used : Number(existing.used));
-    const carryOver = assertNonNegative('Carryover', typeof patch.carryOver === 'number' ? patch.carryOver : Number(existing.carryOver));
-    if (used > allocated + carryOver) {
-      throw new Error(`Used (${used}) cannot exceed allocated + carryover (${allocated + carryOver})`);
-    }
+      const allocated = assertNonNegative('Allocated', typeof patch.allocated === 'number' ? patch.allocated : Number(existing.allocated));
+      const used = assertNonNegative('Used', typeof patch.used === 'number' ? patch.used : Number(existing.used));
+      const carryOver = assertNonNegative('Carryover', typeof patch.carryOver === 'number' ? patch.carryOver : Number(existing.carryOver));
+      await assertUsedEditable(tx, workspaceId, existing.employeeId, existing.leaveTypeId, existing.year, used, Number(existing.used));
+      if (used > allocated + carryOver) {
+        throw new Error(`Used (${used}) cannot exceed allocated + carryover (${allocated + carryOver})`);
+      }
 
-    const balance = await db.leaveBalance.update({
-      where: { id },
-      data: { allocated, used, carryOver, remaining: allocated + carryOver - used },
-      include: BALANCE_INCLUDE,
+      return tx.leaveBalance.update({
+        where: { id },
+        data: { allocated, used, carryOver, remaining: allocated + carryOver - used },
+        include: BALANCE_INCLUDE,
+      });
     });
     return toRow(balance);
   }

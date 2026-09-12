@@ -51,7 +51,8 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
             // tenant DB may be unavailable — skip count
           }
         }
-        return { ...t, userCount };
+        const { secretsPath: _sp, dbUser: _du, ...safeTenant } = t;
+        return { ...safeTenant, userCount };
       }),
     );
 
@@ -77,11 +78,12 @@ router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
         ]);
         stats = { userCount: users, departmentCount: depts };
       } catch {
-        // DB unavailable
+        // tenant DB may be unavailable
       }
     }
 
-    platformOk(res, { ...tenant, ...stats });
+    const { secretsPath: _sp, dbUser: _du, ...safeTenant } = tenant;
+    platformOk(res, { ...safeTenant, ...stats });
   } catch (err) {
     next(err);
   }

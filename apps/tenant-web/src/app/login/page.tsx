@@ -37,6 +37,29 @@ export default function LoginPage() {
   const hostname = useHostname();
   const needsSlug = hostname !== null && tenantSlugFromHostname(hostname) === null;
 
+  const handleBlur = (field: "email" | "password" | "slug") => {
+    setErrors((prev) => {
+      const next = { ...prev };
+      if (field === "slug" && needsSlug) {
+        const clean = slug.trim().toLowerCase();
+        if (!clean) next.slug = "Workspace is required";
+        else if (!/^[a-z0-9-]{3,63}$/.test(clean)) next.slug = "Lowercase letters, numbers and hyphens only";
+        else delete next.slug;
+      }
+      if (field === "email") {
+        if (!email.trim()) next.email = "Email is required";
+        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = "Enter a valid email";
+        else delete next.email;
+      }
+      if (field === "password") {
+        if (!password.trim()) next.password = "Password is required";
+        else if (password.length < 6) next.password = "Password must be at least 6 characters";
+        else delete next.password;
+      }
+      return next;
+    });
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const errs: typeof errors = {};
@@ -152,6 +175,7 @@ export default function LoginPage() {
                     type="text"
                     value={slug}
                     onChange={(e) => { setSlug(e.target.value); setErrors((s) => ({ ...s, slug: undefined })); }}
+                    onBlur={() => handleBlur("slug")}
                     placeholder="your-workspace"
                     className={cn(
                       "h-11 w-full rounded-lg border bg-card pl-10 pr-3 text-[14px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2",
@@ -178,6 +202,7 @@ export default function LoginPage() {
                   type="email"
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); setErrors((s) => ({ ...s, email: undefined })); }}
+                  onBlur={() => handleBlur("email")}
                   placeholder="alex.morgan@orbitahr.com"
                   className={cn(
                     "h-11 w-full rounded-lg border bg-card pl-10 pr-3 text-[14px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2",
@@ -206,6 +231,7 @@ export default function LoginPage() {
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => { setPassword(e.target.value); setErrors((s) => ({ ...s, password: undefined })); }}
+                  onBlur={() => handleBlur("password")}
                   placeholder="Enter your password"
                   className={cn(
                     "h-11 w-full rounded-lg border bg-card pl-10 pr-10 text-[14px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2",

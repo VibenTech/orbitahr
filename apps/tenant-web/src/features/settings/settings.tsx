@@ -637,7 +637,13 @@ function OrganizationSection() {
         {/* Company identity */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
           {logoUrl.trim() ? (
-            <img src={logoUrl.trim()} alt="Company logo" className="h-16 w-16 shrink-0 rounded-2xl object-cover shadow-md" />
+            <img
+              src={logoUrl.trim()}
+              alt="Company logo"
+              loading="lazy"
+              decoding="async"
+              className="h-16 w-16 shrink-0 rounded-2xl object-cover shadow-md"
+            />
           ) : (
             <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-indigo-600 text-2xl font-semibold text-white shadow-md">
               {companyName ? companyName.charAt(0).toUpperCase() : "O"}

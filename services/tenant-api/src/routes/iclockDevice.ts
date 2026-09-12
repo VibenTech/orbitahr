@@ -10,7 +10,7 @@
 import { Router, type RequestHandler } from 'express';
 import express from 'express';
 import { deviceAuth } from '../middleware/deviceAuth';
-import { deviceLimiter as deviceLimiterRaw } from '../middleware/rateLimiting';
+import { deviceAuthLimiter, deviceAuthIpLimiter, deviceLimiter as deviceLimiterRaw } from '../middleware/rateLimiting';
 
 const deviceLimiter = deviceLimiterRaw as unknown as RequestHandler;
 import {
@@ -22,15 +22,17 @@ import {
 
 const router = Router();
 
-// Parse raw text bodies for attendance push (device sends text/plain or multipart)
-router.use(express.text({ type: '*/*', limit: '2mb' }));
-
 // Per-device flood protection (permissive — devices heartbeat ~every 60s) — runs
 // before deviceAuth so unauthenticated CommKey-guessing floods are bounded too.
 router.use(deviceLimiter);
+router.use(deviceAuthIpLimiter as unknown as RequestHandler);
+router.use(deviceAuthLimiter as unknown as RequestHandler);
 
 // All routes require device authentication
 router.use(deviceAuth);
+
+// Only buffer attendance payloads after the device has authenticated.
+router.use(express.text({ type: '*/*', limit: '2mb' }));
 
 // GET  /api/biometric/iclock/cdata    — device init / heartbeat
 // POST /api/biometric/iclock/cdata    — attendance push

@@ -1,8 +1,9 @@
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
+import { serializableTransaction } from '../utils/serializableTransaction';
 import { closeSupersededRow, planCompensationTransition } from '../utils/compensationPeriod';
 
 /* ────────────────────────────────────────────────────────────────────
-   Salary revision service — append-only compensation change log.
+   Salary revision service — compensation change log with same-day corrections.
    Distinct from EmployeeCompensation (which the payroll engine reads):
    this is a human-readable audit trail of raises/adjustments.
 ──────────────────────────────────────────────────────────────────── */
@@ -70,47 +71,42 @@ export class SalaryRevisionService {
 
   async create(input: CreateRevisionInput, workspaceId: string, db: PrismaClient): Promise<SalaryRevisionRow> {
     if (!input.employeeId) throw new Error('Employee is required');
-    if (!input.salary || Number.isNaN(input.salary) || input.salary <= 0) throw new Error('Salary must be greater than zero');
+    if (!Number.isFinite(input.salary) || input.salary <= 0) throw new Error('Salary must be greater than zero');
 
     const employee = await db.employee.findFirst({ where: { id: input.employeeId, workspaceId }, select: { id: true } });
     if (!employee) throw new Error('Employee not found in this workspace');
 
     const newSalaryCents = Math.round(input.salary * 100);
 
-    // changePercent is computed against the employee's most recent revision, if any.
-    const previous = await db.salaryRevision.findFirst({
-      where: { employeeId: input.employeeId, workspaceId, deletedAt: null },
-      orderBy: { effectiveDate: 'desc' },
-      select: { salary: true },
-    });
-    const changePercent = previous && previous.salary > 0
-      ? Math.round(((newSalaryCents - previous.salary) / previous.salary) * 10000) / 100
-      : null;
-
     const effectiveDate = input.effectiveDate ? new Date(input.effectiveDate) : new Date();
-    if (Number.isNaN(effectiveDate.getTime())) {
-      throw new Error('Effective date must be a valid date');
-    }
-
-    // Guard against duplicate effective dates for the same employee
-    const existingSameDate = await db.salaryRevision.findFirst({
-      where: {
-        employeeId: input.employeeId,
-        workspaceId,
-        effectiveDate,
-        deletedAt: null,
-      },
-    });
-    if (existingSameDate) {
-      throw new Error('A salary revision with this effective date already exists for this employee');
-    }
+    if (Number.isNaN(effectiveDate.getTime())) throw new Error('Effective date must be a valid date');
+    // Compensation dates are calendar days, including corrections submitted with a timestamp.
+    effectiveDate.setUTCHours(0, 0, 0, 0);
+    const nextDay = new Date(effectiveDate.getTime() + 86_400_000);
 
     // A revision is created APPROVED, and the payroll engine reads only
     // EmployeeCompensation — so writing the log without advancing compensation
     // would mean an approved raise never reaches anyone's payslip. Both writes
     // happen in one transaction: the audit trail and the figure payroll pays
     // must never disagree.
-    const revision = await db.$transaction(async (tx) => {
+    const revision = await serializableTransaction(db, async (tx) => {
+      const existingSameDate = await tx.salaryRevision.findFirst({
+        where: { employeeId: input.employeeId, workspaceId, deletedAt: null, effectiveDate: { gte: effectiveDate, lt: nextDay } },
+        orderBy: { createdAt: 'desc' },
+      });
+      const later = await tx.salaryRevision.findFirst({
+        where: { employeeId: input.employeeId, workspaceId, deletedAt: null, effectiveDate: { gte: nextDay } },
+        select: { id: true },
+      });
+      if (later) throw new Error('Effective date cannot be before the latest salary revision');
+      const previous = await tx.salaryRevision.findFirst({
+        where: { employeeId: input.employeeId, workspaceId, deletedAt: null, effectiveDate: { lt: effectiveDate } },
+        orderBy: { effectiveDate: 'desc' },
+        select: { salary: true },
+      });
+      const changePercent = previous && previous.salary > 0
+        ? Math.round(((newSalaryCents - previous.salary) / previous.salary) * 10000) / 100
+        : null;
       const current = await tx.employeeCompensation.findFirst({
         where: { employeeId: input.employeeId, workspaceId, effectiveTo: null },
         select: {
@@ -161,20 +157,22 @@ export class SalaryRevisionService {
         });
       }
 
-      return tx.salaryRevision.create({
-        data: {
-          workspaceId,
-          employeeId: input.employeeId,
-          salary: newSalaryCents,
-          currencyId: input.currencyId ?? current?.currencyId ?? null,
-          effectiveDate,
-          reason: input.reason,
-          changePercent,
-          notes: input.notes,
-          status: 'APPROVED',
-        },
-        include: REVISION_INCLUDE,
-      });
+      const data = {
+        workspaceId,
+        employeeId: input.employeeId,
+        salary: newSalaryCents,
+        currencyId: input.currencyId ?? current?.currencyId ?? null,
+        effectiveDate,
+        reason: input.reason,
+        changePercent,
+        notes: input.notes,
+        status: 'APPROVED' as const,
+      };
+      // Correct the audit entry alongside the compensation row. The percentage
+      // remains relative to the prior day's revision, never the superseded value.
+      return existingSameDate
+        ? tx.salaryRevision.update({ where: { id: existingSameDate.id }, data, include: REVISION_INCLUDE })
+        : tx.salaryRevision.create({ data, include: REVISION_INCLUDE });
     });
 
     return toRow(revision);

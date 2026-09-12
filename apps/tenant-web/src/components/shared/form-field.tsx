@@ -343,7 +343,13 @@ function AvatarUploadField({
       >
         {value ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={value} alt="Avatar preview" className="h-full w-full object-cover" />
+          <img
+            src={value}
+            alt="Avatar preview"
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-cover"
+          />
         ) : (
           <ImageIcon className="h-5 w-5 text-muted-foreground" />
         )}

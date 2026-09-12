@@ -117,3 +117,35 @@ export const deviceLimiter = rateLimit({
   store: createRateLimitStore('device'),
   skip: () => config.isDevelopment,
 });
+
+
+// Count failed authentication separately from normal ADMS polling. A known
+// serial cannot be brute-forced from rotating IPs, and rotating serials cannot
+// evade the network bucket. Successful heartbeats do not consume either quota.
+export const deviceAuthLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (req) => Boolean((req as typeof req & Pick<Request, 'device'>).device),
+  keyGenerator: (req): string => {
+    const request = req as typeof req & Pick<Request, 'tenant'>;
+    const sn = typeof request.query.SN === 'string' ? request.query.SN.trim() : '';
+    return JSON.stringify([request.tenant?.slug ?? 'unknown', sn.slice(0, 128)]);
+  },
+  store: createRateLimitStore('device-auth', true),
+  handler: (_req, res) => { res.status(429).type('text/plain').send('Too many authentication attempts'); },
+});
+
+export const deviceAuthIpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (req) => Boolean((req as typeof req & Pick<Request, 'device'>).device),
+  keyGenerator: (req): string => tenantIpRateLimitKey(req as IncomingMessage),
+  store: createRateLimitStore('device-auth-ip', true),
+  handler: (_req, res) => { res.status(429).type('text/plain').send('Too many authentication attempts'); },
+});

@@ -154,8 +154,11 @@ export class RoleController {
         res.status(400).json(errorResponse('userId is required'));
         return;
       }
-      // Accept workspaceId from body (which could be explicitly null for org-wide)
-      const workspaceId = req.body?.workspaceId !== undefined ? req.body.workspaceId : req.user!.workspaceId!;
+      // Non-superadmins are strictly restricted to their own active workspaceId
+      let workspaceId = req.user!.workspaceId!;
+      if (req.user?.isSuperAdmin && req.body?.workspaceId !== undefined) {
+        workspaceId = req.body.workspaceId;
+      }
       await roleService.assign(
         { userId, roleId: req.params.id as string, workspaceId },
         actorFromReq(req),

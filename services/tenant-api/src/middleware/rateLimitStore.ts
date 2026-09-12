@@ -5,7 +5,7 @@ import { redis } from '../lib/redis';
  * Redis-backed fixed-window store for express-rate-limit.
  *
  * Counters live in Redis so limits are shared across API instances and survive
- * restarts. Every operation fails OPEN: if Redis is unreachable, requests are
+ * restarts. By default counters fail OPEN (credential limiters opt into fail-closed): if Redis is unreachable, requests are
  * allowed through rather than 500ing the whole API — the limiter is a shield,
  * not a single point of failure.
  */
@@ -23,7 +23,7 @@ class RedisRateLimitStore implements Store {
   private windowMs = 15 * 60 * 1000;
   private readonly keyPrefix: string;
 
-  constructor(prefix: string) {
+  constructor(prefix: string, private readonly failClosed = false) {
     this.keyPrefix = `rl:${prefix}:`;
   }
 
@@ -44,7 +44,8 @@ class RedisRateLimitStore implements Store {
         totalHits,
         resetTime: new Date(Date.now() + (pttl > 0 ? pttl : this.windowMs)),
       };
-    } catch {
+    } catch (error) {
+      if (this.failClosed) throw error;
       // Fail open — never block traffic because the limiter backend is down
       return { totalHits: 1, resetTime: new Date(Date.now() + this.windowMs) };
     }
@@ -72,6 +73,6 @@ class RedisRateLimitStore implements Store {
  * express-rate-limit falls back to its in-memory store (single-instance dev).
  * Each limiter gets its own prefix so buckets never collide.
  */
-export function createRateLimitStore(prefix: string): Store | undefined {
-  return redis ? new RedisRateLimitStore(prefix) : undefined;
+export function createRateLimitStore(prefix: string, failClosed = false): Store | undefined {
+  return redis ? new RedisRateLimitStore(prefix, failClosed) : undefined;
 }

@@ -30,7 +30,9 @@ app.use(
           callback(new Error('Not allowed by CORS'));
           return;
         }
-        callback(null, true);
+        // In development, allow localhost origins and configured platform web URL
+        const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
+        callback(null, isLocal);
         return;
       }
       callback(null, allowed.includes(origin));

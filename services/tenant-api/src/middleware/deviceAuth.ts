@@ -20,10 +20,10 @@ export const deviceAuth = async (
   res: Response,
   next: NextFunction,
 ): Promise<void> => {
-  const sn = (req.query['SN'] as string | undefined)?.trim();
-  const commKey = (req.query['CommKey'] as string | undefined)?.trim() ?? '';
+  const sn = typeof req.query.SN === 'string' ? req.query.SN.trim() : '';
+  const commKey = typeof req.query.CommKey === 'string' ? req.query.CommKey.trim() : '';
 
-  if (!sn) {
+  if (!sn || sn.length > 128 || !commKey || commKey.length > 128) {
     res.status(401).type('text/plain').send('Unauth');
     return;
   }
