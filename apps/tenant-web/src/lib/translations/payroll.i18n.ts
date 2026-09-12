@@ -1,0 +1,26 @@
+export const payrollTranslations = {
+  title: "Payroll",
+  description: "Manage monthly payroll runs, salary structures, deductions, and payslips.",
+  generateRun: "Generate Run",
+  tabRuns: "Payroll Runs",
+  tabStructures: "Salary Structures",
+  tabComponents: "Pay Components",
+  tabTaxSchemes: "Tax Schemes",
+  colRunPeriod: "Pay Period",
+  colGrossPay: "Gross Pay",
+  colDeductions: "Deductions",
+  colNetPay: "Net Pay",
+  colHeadcount: "Headcount",
+  colStatus: "Status",
+  statusDraft: "Draft",
+  statusProcessing: "Processing",
+  statusApproved: "Approved",
+  statusPaid: "Paid",
+  statusCancelled: "Cancelled",
+  viewPayslips: "View Payslips",
+  approveRun: "Approve Run",
+  markPaid: "Mark as Paid",
+  downloadSummary: "Download Summary",
+} as const;
+
+export type PayrollTranslationKey = keyof typeof payrollTranslations;

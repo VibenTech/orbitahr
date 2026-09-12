@@ -1,0 +1,27 @@
+export const dashboardTranslations = {
+  title: "Dashboard",
+  subtitle: "Here's what's happening across your workspace today.",
+  attendanceToday: "Attendance Today",
+  checkedIn: "{checked} of {total} checked in",
+  late: "{count} late",
+  orgHealthScore: "Org Health Score",
+  payrollStatus: "Payroll Status",
+  pendingApprovals: "Pending Approvals",
+  activeProjects: "Active Projects",
+  reviewsDue: "Reviews Due",
+  onboardingOffboarding: "Onboarding & Offboarding",
+  monthlyCompensation: "Monthly Compensation Cost",
+  headcountTrend: "Headcount Trend",
+  clockIn: "Clock in",
+  clockOut: "Clock out",
+  myAttendanceToday: "My attendance today",
+  notClockedIn: "Not clocked in",
+  configurePanels: "Configure panels",
+  quickActions: "Quick Actions",
+  addEmployee: "Add employee",
+  requestLeave: "Request leave",
+  fileExpense: "File expense",
+  postJob: "Post job",
+} as const;
+
+export type DashboardTranslationKey = keyof typeof dashboardTranslations;

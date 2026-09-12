@@ -1,0 +1,51 @@
+export const commonTranslations = {
+  // Common Actions
+  save: "Save",
+  saving: "Saving...",
+  cancel: "Cancel",
+  delete: "Delete",
+  deleting: "Deleting...",
+  edit: "Edit",
+  create: "Create",
+  creating: "Creating...",
+  add: "Add",
+  search: "Search...",
+  filter: "Filter",
+  export: "Export",
+  import: "Import",
+  close: "Close",
+  confirm: "Confirm",
+  back: "Back",
+  next: "Next",
+  view: "View",
+  download: "Download",
+  refresh: "Refresh",
+  actions: "Actions",
+
+  // Common Statuses
+  active: "Active",
+  inactive: "Inactive",
+  pending: "Pending",
+  approved: "Approved",
+  rejected: "Rejected",
+  draft: "Draft",
+  completed: "Completed",
+  cancelled: "Cancelled",
+  processing: "Processing",
+  all: "All",
+
+  // Messages & Feedback
+  success: "Success",
+  error: "Error",
+  warning: "Warning",
+  info: "Info",
+  noData: "No data available",
+  noResults: "No results found",
+  loading: "Loading...",
+  tryAgain: "Try again",
+  somethingWentWrong: "Something went wrong",
+  confirmDeleteTitle: "Are you sure?",
+  confirmDeleteDesc: "This action cannot be undone.",
+} as const;
+
+export type CommonTranslationKey = keyof typeof commonTranslations;
