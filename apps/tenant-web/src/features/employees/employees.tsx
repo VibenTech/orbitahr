@@ -129,129 +129,134 @@ export function EmployeesModule() {
   const onboardingCount = employees.filter((e) => e.status === "onboarding").length;
 
   // ─── Columns (aligned with production schema) ────────────────
-  const columns: Column<Employee>[] = [
-    {
-      key: "name",
-      header: "Employee",
-      width: "min-w-[260px]",
-      sortValue: (r) => r.name,
-      cell: (r) => (
-        <div className="flex items-center gap-3">
-          <Avatar name={r.name} src={r.avatarUrl ?? undefined} size="sm" status={r.status === "active" ? "online" : r.status === "on-leave" ? "away" : r.status === "notice" ? "offline" : "busy"} />
-          <div className="min-w-0">
-            <p className="truncate text-[13px] font-medium text-foreground">{r.name}</p>
-            <p className="truncate text-[11px] text-muted-foreground">{r.email}</p>
+  // Optimization: Memoize column definitions to prevent recreating the columns array and cell functions
+  // on every render, avoiding unnecessary re-sorting and table re-renders in DataTable.
+  const columns: Column<Employee>[] = React.useMemo(
+    () => [
+      {
+        key: "name",
+        header: "Employee",
+        width: "min-w-[260px]",
+        sortValue: (r) => r.name,
+        cell: (r) => (
+          <div className="flex items-center gap-3">
+            <Avatar name={r.name} src={r.avatarUrl ?? undefined} size="sm" status={r.status === "active" ? "online" : r.status === "on-leave" ? "away" : r.status === "notice" ? "offline" : "busy"} />
+            <div className="min-w-0">
+              <p className="truncate text-[13px] font-medium text-foreground">{r.name}</p>
+              <p className="truncate text-[11px] text-muted-foreground">{r.email}</p>
+            </div>
           </div>
-        </div>
-      ),
-    },
-    {
-      key: "department",
-      header: "Department",
-      sortValue: (r) => r.department,
-      cell: (r) => (
-        <span className={cn("inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium", getDeptTone(r.department))}>
-          {r.department}
-        </span>
-      ),
-    },
-    {
-      key: "role",
-      header: "Job Title",
-      sortValue: (r) => r.role ?? "",
-      cell: (r) => <span className="text-[13px] text-foreground">{r.role}</span>,
-    },
-    {
-      key: "employmentType",
-      header: "Type",
-      sortValue: (r) => r.employmentType ?? "FULL_TIME",
-      cell: (r) => (
-        <Badge variant="secondary" size="sm">
-          {(r.employmentType ?? "FULL_TIME").replace("_", " ").toLowerCase()}
-        </Badge>
-      ),
-    },
-    {
-      key: "jobType",
-      header: "Work Mode",
-      sortValue: (r) => r.jobType ?? "ONSITE",
-      cell: (r) => (
-        <span className="text-[12px] text-muted-foreground capitalize">
-          {(r.jobType ?? "ONSITE").toLowerCase()}
-        </span>
-      ),
-    },
-    {
-      key: "status",
-      header: "Status",
-      sortValue: (r) => r.status,
-      cell: (r) => <Badge variant={STATUS_TONE[r.status]} dot>{STATUS_LABEL[r.status]}</Badge>,
-    },
-    {
-      key: "location",
-      header: "Location",
-      sortValue: (r) => r.location ?? "",
-      cell: (r) => (
-        <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
-          <MapPin className="h-3 w-3" /> {r.location ?? "—"}
-        </span>
-      ),
-    },
-    {
-      key: "manager",
-      header: "Manager",
-      sortValue: (r) => r.manager ?? "",
-      cell: (r) =>
-        r.manager ? (
-          <div className="flex items-center gap-1.5">
-            <EmployeeAvatar name={r.manager} size="xs" />
-            <span className="text-[13px] text-muted-foreground">{r.manager}</span>
-          </div>
-        ) : (
-          <span className="text-[13px] text-muted-foreground">—</span>
         ),
-    },
-    {
-      key: "hireDate",
-      header: "Hire Date",
-      sortValue: (r) => r.hireDate ?? r.startDate,
-      cell: (r) => <span className="tabular-nums text-[13px] text-muted-foreground">{formatDateOnly(r.hireDate ?? r.startDate)}</span>,
-    },
-    {
-      key: "salary",
-      header: "Salary",
-      align: "right",
-      sortValue: (r) => r.basicSalary ?? r.salary ?? 0,
-      cell: (r) => (
-        <div className="text-right">
-          <span className="tabular-nums text-[13px] font-medium text-foreground">
-            {formatCurrency(r.basicSalary ?? r.salary, r.currencySymbol ?? baseCurrency.symbol)}
+      },
+      {
+        key: "department",
+        header: "Department",
+        sortValue: (r) => r.department,
+        cell: (r) => (
+          <span className={cn("inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium", getDeptTone(r.department))}>
+            {r.department}
           </span>
-          {r.salary != null && r.basicSalary != null && (
-            <p className="text-[10px] text-muted-foreground">{formatCurrency(r.salary, r.currencySymbol ?? baseCurrency.symbol)}/yr</p>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: "actions",
-      header: "",
-      width: "w-[56px]",
-      align: "center",
-      hideable: false,
-      cell: (r) => (
-        <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-          <EntityRowActions
-            entity="employees" module="employee"
-            id={r.id}
-            name={r.name}
-            editActionId="create-employee"
-            onView={() => openEmployeeProfile(r)}
-          />
-        </div>
-      ),
-    },
-  ];
+        ),
+      },
+      {
+        key: "role",
+        header: "Job Title",
+        sortValue: (r) => r.role ?? "",
+        cell: (r) => <span className="text-[13px] text-foreground">{r.role}</span>,
+      },
+      {
+        key: "employmentType",
+        header: "Type",
+        sortValue: (r) => r.employmentType ?? "FULL_TIME",
+        cell: (r) => (
+          <Badge variant="secondary" size="sm">
+            {(r.employmentType ?? "FULL_TIME").replace("_", " ").toLowerCase()}
+          </Badge>
+        ),
+      },
+      {
+        key: "jobType",
+        header: "Work Mode",
+        sortValue: (r) => r.jobType ?? "ONSITE",
+        cell: (r) => (
+          <span className="text-[12px] text-muted-foreground capitalize">
+            {(r.jobType ?? "ONSITE").toLowerCase()}
+          </span>
+        ),
+      },
+      {
+        key: "status",
+        header: "Status",
+        sortValue: (r) => r.status,
+        cell: (r) => <Badge variant={STATUS_TONE[r.status]} dot>{STATUS_LABEL[r.status]}</Badge>,
+      },
+      {
+        key: "location",
+        header: "Location",
+        sortValue: (r) => r.location ?? "",
+        cell: (r) => (
+          <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+            <MapPin className="h-3 w-3" /> {r.location ?? "—"}
+          </span>
+        ),
+      },
+      {
+        key: "manager",
+        header: "Manager",
+        sortValue: (r) => r.manager ?? "",
+        cell: (r) =>
+          r.manager ? (
+            <div className="flex items-center gap-1.5">
+              <EmployeeAvatar name={r.manager} size="xs" />
+              <span className="text-[13px] text-muted-foreground">{r.manager}</span>
+            </div>
+          ) : (
+            <span className="text-[13px] text-muted-foreground">—</span>
+          ),
+      },
+      {
+        key: "hireDate",
+        header: "Hire Date",
+        sortValue: (r) => r.hireDate ?? r.startDate,
+        cell: (r) => <span className="tabular-nums text-[13px] text-muted-foreground">{formatDateOnly(r.hireDate ?? r.startDate)}</span>,
+      },
+      {
+        key: "salary",
+        header: "Salary",
+        align: "right",
+        sortValue: (r) => r.basicSalary ?? r.salary ?? 0,
+        cell: (r) => (
+          <div className="text-right">
+            <span className="tabular-nums text-[13px] font-medium text-foreground">
+              {formatCurrency(r.basicSalary ?? r.salary, r.currencySymbol ?? baseCurrency.symbol)}
+            </span>
+            {r.salary != null && r.basicSalary != null && (
+              <p className="text-[10px] text-muted-foreground">{formatCurrency(r.salary, r.currencySymbol ?? baseCurrency.symbol)}/yr</p>
+            )}
+          </div>
+        ),
+      },
+      {
+        key: "actions",
+        header: "",
+        width: "w-[56px]",
+        align: "center",
+        hideable: false,
+        cell: (r) => (
+          <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+            <EntityRowActions
+              entity="employees" module="employee"
+              id={r.id}
+              name={r.name}
+              editActionId="create-employee"
+              onView={() => openEmployeeProfile(r)}
+            />
+          </div>
+        ),
+      },
+    ],
+    [baseCurrency.symbol],
+  );
 
   const deptToolbar = (
     <FilterPopover
