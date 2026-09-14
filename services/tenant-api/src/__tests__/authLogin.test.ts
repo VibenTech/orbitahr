@@ -13,19 +13,17 @@ function makeUser(overrides: Record<string, any> = {}) {
   return {
     id: 'user-1',
     email: 'user@example.com',
-    password: TEST_HASH,
-    firstName: 'Alice',
-    lastName: 'Smith',
-    role: 'EMPLOYEE',
-    roleId: 'role-1',
-    departmentId: 'dept-1',
-    positionId: null,
-    avatar: null,
+    passwordHash: TEST_HASH,
+    name: 'Alice Smith',
+    status: 'ACTIVE',
+    deletedAt: null,
     avatarUrl: null,
-    isActive: true,
-    isOnboarded: true,
-    position: null,
-    roleRef: { id: 'role-1', permissions: [] },
+    memberships: [
+      {
+        isDefault: true,
+        workspace: { id: 'ws-1', name: 'Main Workspace', slug: TENANT_SLUG },
+      },
+    ],
     ...overrides,
   };
 }
@@ -35,12 +33,48 @@ function makeDb(overrides: Record<string, any> = {}) {
     user: {
       findUnique: mock(async () => makeUser()),
       findFirst: mock(async () => null),
+      update: mock(async () => ({})),
     },
-    refreshToken: {
+    employee: {
+      findFirst: mock(async () => ({
+        id: 'emp-1',
+        firstName: 'Alice',
+        lastName: 'Smith',
+        departmentId: null,
+        positionId: null,
+        avatarUrl: null,
+        deletedAt: null,
+      })),
+    },
+    session: {
       deleteMany: mock(async () => ({ count: 0 })),
-      create: mock(async ({ data }: any) => ({ id: 'rt-1', ...data })),
+      create: mock(async ({ data }: any) => ({ id: 'sess-1', ...data })),
       findUnique: mock(async () => null),
       delete: mock(async () => ({})),
+      update: mock(async () => ({})),
+    },
+    effectivePermissionCache: {
+      findFirst: mock(async () => null),
+      findUnique: mock(async () => null),
+      upsert: mock(async () => ({})),
+    },
+    roleAssignment: {
+      findMany: mock(async () => [
+        {
+          roleId: 'r-1',
+          role: {
+            id: 'r-1',
+            name: 'Employee',
+            permissions: [{ module: 'dashboard', action: 'VIEW', effect: 'ALLOW', scope: 'OWN', fieldMode: 'ALL', fieldList: [] }],
+          },
+        },
+      ]),
+    },
+    role: {
+      findMany: mock(async () => []),
+    },
+    positionPermission: {
+      findMany: mock(async () => []),
     },
   };
   return { ...base, ...overrides } as any;
@@ -59,7 +93,7 @@ describe('AuthService.login — valid credentials', () => {
     expect(result.authResponse.token).toBeDefined();
     expect(typeof result.authResponse.token).toBe('string');
     expect(result.authResponse.user.email).toBe('user@example.com');
-    expect((result.authResponse.user as any).password).toBeUndefined();
+    expect((result.authResponse.user as any).passwordHash).toBeUndefined();
   });
 
   it('returns a rawRefreshToken', async () => {
@@ -70,16 +104,15 @@ describe('AuthService.login — valid credentials', () => {
     expect(result.rawRefreshToken.length).toBeGreaterThan(0);
   });
 
-  it('stores a refresh token in the DB', async () => {
+  it('stores a session in the DB', async () => {
     const db = makeDb();
     await service.login({ email: 'user@example.com', password: TEST_PASSWORD }, db, TENANT_SLUG);
-    expect(db.refreshToken.create.mock.calls.length).toBe(1);
+    expect(db.session.create.mock.calls.length).toBe(1);
   });
 
   it('JWT payload contains tenantSlug', async () => {
     const db = makeDb();
     const result = await service.login({ email: 'user@example.com', password: TEST_PASSWORD }, db, TENANT_SLUG);
-    // Decode without verification to inspect payload
     const parts = result.authResponse.token.split('.');
     const raw = parts[1] ?? '';
     const payload = JSON.parse(Buffer.from(raw, 'base64url').toString()) as Record<string, unknown>;
@@ -97,12 +130,12 @@ describe('AuthService.login — invalid password', () => {
     ).rejects.toThrow('Invalid email or password');
   });
 
-  it('does NOT create a refresh token on failure', async () => {
+  it('does NOT create a session on failure', async () => {
     const db = makeDb();
     try {
       await service.login({ email: 'user@example.com', password: 'WrongPass!' }, db, TENANT_SLUG);
     } catch {}
-    expect(db.refreshToken.create.mock.calls.length).toBe(0);
+    expect(db.session.create.mock.calls.length).toBe(0);
   });
 });
 
@@ -122,7 +155,9 @@ describe('AuthService.login — non-existent user', () => {
 describe('AuthService.login — deactivated user', () => {
   it('throws "Invalid email or password" for inactive account', async () => {
     const db = makeDb({
-      user: { findUnique: mock(async () => makeUser({ isActive: false })) },
+      user: {
+        findUnique: mock(async () => makeUser({ status: 'SUSPENDED' })),
+      },
     });
     await expect(
       service.login({ email: 'user@example.com', password: TEST_PASSWORD }, db, TENANT_SLUG),
@@ -130,63 +165,54 @@ describe('AuthService.login — deactivated user', () => {
   });
 });
 
-// ── rotateRefreshToken — invalid token ────────────────────────────────────────
+// ── rotateRefreshToken ─────────────────────────────────────────────────────────
 
-describe('AuthService.rotateRefreshToken — invalid token', () => {
+describe('AuthService.rotateRefreshToken', () => {
   it('throws "Invalid refresh token" when token not in DB', async () => {
     const db = makeDb({
-      refreshToken: {
+      session: {
         findUnique: mock(async () => null),
-        deleteMany: mock(async () => ({ count: 0 })),
-        create: mock(async ({ data }: any) => ({ id: 'rt-1', ...data })),
-        delete: mock(async () => ({})),
+        deleteMany: mock(async () => ({})),
       },
     });
     await expect(
       service.rotateRefreshToken('nonexistent-raw-token', db, TENANT_SLUG),
     ).rejects.toThrow('Invalid refresh token');
   });
-});
 
-// ── rotateRefreshToken — expired token ────────────────────────────────────────
-
-describe('AuthService.rotateRefreshToken — expired token', () => {
-  it('throws "Refresh token expired" and deletes the token', async () => {
-    const deleteMock = mock(async () => ({}));
+  it('throws "Refresh token expired" and deletes the token family', async () => {
+    const deleteManyMock = mock(async () => ({ count: 1 }));
     const db = makeDb({
-      refreshToken: {
+      session: {
         findUnique: mock(async () => ({
-          tokenHash: 'some-hash',
+          token: 'expired-hash',
           userId: 'user-1',
-          expiresAt: new Date(Date.now() - 1000), // expired 1 second ago
+          familyId: 'fam-1',
+          rotatedAt: null,
+          expiresAt: new Date(Date.now() - 1000),
         })),
-        deleteMany: mock(async () => ({ count: 0 })),
-        create: mock(async ({ data }: any) => ({ id: 'rt-1', ...data })),
-        delete: deleteMock,
+        deleteMany: deleteManyMock,
       },
     });
     await expect(
       service.rotateRefreshToken('expired-raw-token', db, TENANT_SLUG),
     ).rejects.toThrow('Refresh token expired');
-    // Token should have been deleted
-    expect(deleteMock.mock.calls.length).toBe(1);
+    expect(deleteManyMock).toHaveBeenCalled();
   });
 });
 
-// ── revokeRefreshToken — logout ────────────────────────────────────────────────
+// ── revokeRefreshToken ─────────────────────────────────────────────────────────
 
-describe('AuthService.revokeRefreshToken — logout', () => {
-  it('deletes the refresh token hash from the DB', async () => {
+describe('AuthService.revokeRefreshToken', () => {
+  it('logout deletes the session from the DB', async () => {
     const deleteManyMock = mock(async () => ({ count: 1 }));
     const db = makeDb({
-      refreshToken: {
-        findUnique: mock(async () => null),
+      session: {
+        findUnique: mock(async () => ({ token: 'hash', familyId: 'fam-1' })),
         deleteMany: deleteManyMock,
-        create: mock(async ({ data }: any) => ({ id: 'rt-1', ...data })),
-        delete: mock(async () => ({})),
       },
     });
-    await service.revokeRefreshToken('some-raw-token', db);
-    expect(deleteManyMock.mock.calls.length).toBe(1);
+    await service.revokeRefreshToken('raw-token-to-revoke', db);
+    expect(deleteManyMock).toHaveBeenCalled();
   });
 });

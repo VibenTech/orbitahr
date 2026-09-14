@@ -25,10 +25,11 @@ function makeRes() {
 }
 
 describe('authenticateToken — permissions loading', () => {
-  it('loads permissions from roleRef', async () => {
+  it('loads permissions from role assignments', async () => {
     const uid = 'user-123';
+    const wid = 'ws-1';
     const token = jwt.sign(
-      { userId: uid, email: 'user@example.com', tenantSlug: 'acme' },
+      { userId: uid, email: 'user@example.com', tenantSlug: 'acme', workspaceId: wid },
       config.jwtSecret,
     );
 
@@ -39,20 +40,46 @@ describe('authenticateToken — permissions loading', () => {
           findUnique: mock(async () => ({
             id: uid,
             email: 'user@example.com',
-            roleId: 'hr-role-id',
-            departmentId: null,
-            isActive: true,
-            position: null,
-            roleRef: {
-              id: 'hr-role-id',
-              name: 'HR',
-              isSuperAdmin: false,
-              permissions: [
-                { permission: { key: 'employees:view' } }
-              ],
-            },
-            userPermissions: [],
+            status: 'ACTIVE',
+            deletedAt: null,
+            memberships: [{ id: 'mem-1' }],
+            employees: [{ id: 'emp-1', departmentId: 'dept-1', deletedAt: null }],
           })),
+        },
+        effectivePermissionCache: {
+          findFirst: mock(async () => ({
+            permissions: {
+              permissions: ['employees:view'],
+              detailedPermissions: [{ module: 'employees', action: 'view', scope: 'all', fields: { mode: 'all', list: [] } }],
+              isSuperAdmin: false,
+              primaryRoleId: 'role-1',
+              primaryRoleName: 'HR',
+            },
+            expiresAt: new Date(Date.now() + 60000),
+          })),
+          findUnique: mock(async () => ({
+            permissions: {
+              permissions: ['employees:view'],
+              detailedPermissions: [{ module: 'employees', action: 'view', scope: 'all', fields: { mode: 'all', list: [] } }],
+              isSuperAdmin: false,
+              primaryRoleId: 'role-1',
+              primaryRoleName: 'HR',
+            },
+            expiresAt: new Date(Date.now() + 60000),
+          })),
+          upsert: mock(async () => ({})),
+        },
+        roleAssignment: {
+          findMany: mock(async () => []),
+        },
+        role: {
+          findMany: mock(async () => []),
+        },
+        employee: {
+          findFirst: mock(async () => null),
+        },
+        positionPermission: {
+          findMany: mock(async () => []),
         },
       },
     } as any;
@@ -64,7 +91,7 @@ describe('authenticateToken — permissions loading', () => {
 
     expect(next).toHaveBeenCalledTimes(1);
     expect(req.user).toBeDefined();
-    expect(req.user.permissions).toContain('employees:view');
+    expect(req.userPermissions).toContain('employees:view');
   });
 });
 

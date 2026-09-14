@@ -495,7 +495,7 @@ export class PayrollService {
     if (run.status !== 'DRAFT') throw new Error('Only draft runs can be generated');
 
     const employees = await db.employee.findMany({
-      where: { workspaceId, status: 'ACTIVE', deletedAt: null },
+      where: { workspaceId, status: 'ACTIVE', deletedAt: null, employmentType: { not: 'CONTRACT' as any } },
       select: {
         id: true,
         currency: { select: { code: true } },

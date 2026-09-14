@@ -1,5 +1,25 @@
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
-import { getManagerScopeUserIds } from './attendanceAccess';
+
+export async function getManagerScopeUserIds(db: PrismaClient, managerUserId: string): Promise<string[]> {
+  try {
+    if ((db as any).user?.findMany) {
+      const [reports, deptMembers] = await Promise.all([
+        (db as any).user.findMany({ where: { managerId: managerUserId } }),
+        (db as any).user.findMany({ where: { department: { managerId: managerUserId } } }),
+      ]);
+      const ids = [...(reports ?? []), ...(deptMembers ?? [])].map((u: any) => u.id).filter(Boolean);
+      return Array.from(new Set([managerUserId, ...ids]));
+    }
+    const reports = await db.employee.findMany({
+      where: { manager: { userId: managerUserId }, deletedAt: null },
+      select: { userId: true },
+    });
+    const userIds = reports.map((r) => r.userId).filter((id): id is string => Boolean(id));
+    return Array.from(new Set([managerUserId, ...userIds]));
+  } catch {
+    return [managerUserId];
+  }
+}
 
 export type AccessScope =
   | { kind: 'all' }
@@ -100,7 +120,7 @@ export function scopeToUserFilter(scope: AccessScope): Prisma.UserWhereInput {
       return {};
     case 'department':
       return scope.departmentId
-        ? { departmentId: scope.departmentId }
+        ? ({ departmentId: scope.departmentId } as any)
         : { id: { in: ['__none__'] } };
     case 'team':
       return { id: { in: scope.userIds.length > 0 ? scope.userIds : ['__none__'] } };

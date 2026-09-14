@@ -26,7 +26,12 @@ export async function resolveEmployeeScope(
   const user = req.user!;
   if (user.isSuperAdmin) return { scope: 'all', employeeIds: null };
 
-  const scope = await resolveWidestScope(user.userId, user.workspaceId!, module, action, getDb(req));
+  // If detailed permissions are directly attached to the session user, honor the permission's scope
+  const directPerm = user.detailedPermissions?.find((p) => p.module === module && p.action === action);
+  const scope = directPerm
+    ? (directPerm.scope as PermissionScope)
+    : await resolveWidestScope(user.userId, user.workspaceId!, module, action, getDb(req));
+
   if (!scope) return null;
   if (scope === 'all') return { scope, employeeIds: null };
 

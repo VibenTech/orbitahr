@@ -32,9 +32,9 @@ function isConcreteFieldVisible(field: string, rule: FieldRule): boolean {
 
 function shouldKeepComponentAmount(componentType: string, rule: FieldRule): boolean {
   if (componentType === 'EARNING') {
-    return isConcreteFieldVisible('grossPay', rule);
+    return isConcreteFieldVisible('grossPay', rule) || isConcreteFieldVisible('base_salary', rule);
   }
-  return isConcreteFieldVisible('deductionsTotal', rule);
+  return isConcreteFieldVisible('deductionsTotal', rule) || isConcreteFieldVisible('net_pay', rule);
 }
 
 function filterPayroll(data: PayrollRunRow[], rule: FieldRule): any[];

@@ -12,6 +12,10 @@ describe('CommunicationService', () => {
             id: "group-123",
             onlyAdminsCanPost: true,
           })),
+          findUnique: mock(async () => ({
+            id: "group-123",
+            onlyAdminsCanPost: true,
+          })),
         },
         groupMember: {
           findUnique: mock(async () => ({
@@ -35,6 +39,10 @@ describe('CommunicationService', () => {
       const db = {
         group: {
           findFirst: mock(async () => ({
+            id: "group-123",
+            onlyAdminsCanPost: true,
+          })),
+          findUnique: mock(async () => ({
             id: "group-123",
             onlyAdminsCanPost: true,
           })),
@@ -62,7 +70,7 @@ describe('CommunicationService', () => {
       } as any;
 
       const result = await service.sendMessage(
-        { senderId: 'user-789', groupId: 'group-123', content: 'admin hello' },
+        { senderId: 'user-789', workspaceId: 'ws-1', groupId: 'group-123', content: 'admin hello' },
         db,
       );
 
@@ -96,6 +104,7 @@ describe('CommunicationService', () => {
       const db = {
         group: {
           findFirst: mock(async () => ({ id: "group-123" })),
+          findUnique: mock(async () => ({ id: "group-123" })),
           update: updateMock,
         },
         groupMember: {
@@ -120,6 +129,7 @@ describe('CommunicationService', () => {
       const db = {
         group: {
           findFirst: mock(async () => ({ id: "group-123" })),
+          findUnique: mock(async () => ({ id: "group-123" })),
         },
         groupMember: {
           findUnique: mock(async () => ({ role: 'member' })),
@@ -146,6 +156,7 @@ describe('CommunicationService', () => {
       const db = {
         group: {
           findFirst: mock(async () => ({ id: "group-123" })),
+          findUnique: mock(async () => ({ id: "group-123" })),
           delete: deleteMock,
         },
         groupMember: {

@@ -135,6 +135,7 @@ export const authenticateToken = async (
 /** Fire-and-forget audit entry for a permission denial. Module is taken from
  *  the first `module:action` string so the log is filterable by resource. */
 function logDenial(req: Request, permissions: string[]): void {
+  if (!req.db) return;
   const resource = permissions[0]?.split(':')[0] ?? 'unknown';
   auditService
     .log(

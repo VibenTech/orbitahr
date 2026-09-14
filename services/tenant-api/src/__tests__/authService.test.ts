@@ -12,54 +12,61 @@ describe('AuthService — refresh token flows', () => {
 
   it('rotateRefreshToken throws when token is unknown', async () => {
     const db = {
-      refreshToken: {
+      session: {
         findUnique: mock(async () => null),
         delete: mock(async () => ({})),
         deleteMany: mock(async () => ({})),
         create: mock(async () => ({})),
+        update: mock(async () => ({})),
       },
     } as unknown as PrismaClient;
 
     await expect(auth.rotateRefreshToken('deadbeef'.repeat(8), db, 'acme')).rejects.toThrow('Invalid refresh token');
   });
 
-  it('rotateRefreshToken throws when token is expired and deletes the row', async () => {
+  it('rotateRefreshToken throws when token is expired and deletes the family', async () => {
     const raw = 'aa'.repeat(48);
     const tokenHash = hashToken(raw);
-    const deleteMock = mock(async () => ({}));
+    const deleteManyMock = mock(async () => ({ count: 1 }));
     const db = {
-      refreshToken: {
+      session: {
         findUnique: mock(async () => ({
-          tokenHash,
+          token: tokenHash,
           userId: 'u1',
+          familyId: 'fam-1',
           expiresAt: new Date(Date.now() - 60_000),
+          rotatedAt: null,
         })),
-        delete: deleteMock,
-        deleteMany: mock(async () => ({})),
+        deleteMany: deleteManyMock,
         create: mock(async () => ({})),
+        update: mock(async () => ({})),
       },
     } as unknown as PrismaClient;
 
     await expect(auth.rotateRefreshToken(raw, db, 'acme')).rejects.toThrow('Refresh token expired');
-    expect(deleteMock).toHaveBeenCalled();
+    expect(deleteManyMock).toHaveBeenCalled();
   });
 
-  it('revokeRefreshToken deletes stored hash', async () => {
+  it('revokeRefreshToken deletes stored session family', async () => {
     const raw = 'bb'.repeat(48);
+    const tokenHash = hashToken(raw);
     const deleteMany = mock(async () => ({ count: 1 }));
     const db = {
-      refreshToken: { deleteMany },
+      session: {
+        findUnique: mock(async () => ({ token: tokenHash, familyId: 'fam-1' })),
+        deleteMany,
+      },
     } as unknown as PrismaClient;
 
     await auth.revokeRefreshToken(raw, db);
-    expect(deleteMany.mock.calls.length).toBe(1);
+    expect(deleteMany).toHaveBeenCalled();
   });
 
   it('createRefreshToken rotates storage for the user', async () => {
-    const deleteMany = mock(async () => ({}));
+    const deleteMany = mock(async () => ({ count: 0 }));
     const create = mock(async () => ({}));
     const db = {
-      refreshToken: { deleteMany, create },
+      session: { deleteMany, create },
     } as unknown as PrismaClient;
 
     const raw = await auth.createRefreshToken('user-1', db);
@@ -71,33 +78,75 @@ describe('AuthService — refresh token flows', () => {
   it('rotateRefreshToken returns new tokens when refresh is valid', async () => {
     const raw = 'cc'.repeat(48);
     const tokenHash = hashToken(raw);
-    const deleteMany = mock(async () => ({}));
+    const deleteMany = mock(async () => ({ count: 0 }));
     const create = mock(async () => ({}));
+    const update = mock(async () => ({}));
+
     const db = {
-      refreshToken: {
+      session: {
         findUnique: mock(async () => ({
-          tokenHash,
+          token: tokenHash,
           userId: 'u1',
+          familyId: 'fam-1',
+          rotatedAt: null,
           expiresAt: new Date(Date.now() + 86_400_000),
         })),
-        delete: mock(async () => ({})),
         deleteMany,
         create,
+        update,
       },
       user: {
         findUnique: mock(async () => ({
           id: 'u1',
           email: 'a@b.com',
-          role: 'EMPLOYEE',
-          roleId: 'r1',
-          isActive: true,
-          position: null,
-          roleRef: { id: 'r1', permissions: [] },
+          status: 'ACTIVE',
+          deletedAt: null,
+          name: 'Test User',
+          memberships: [
+            {
+              isDefault: true,
+              workspace: { id: 'ws-1', name: 'Main Workspace', slug: 'main' },
+            },
+          ],
         })),
+      },
+      employee: {
+        findFirst: mock(async () => ({
+          id: 'emp-1',
+          firstName: 'Test',
+          lastName: 'User',
+          departmentId: null,
+          positionId: null,
+          avatarUrl: null,
+          deletedAt: null,
+        })),
+      },
+      effectivePermissionCache: {
+        findFirst: mock(async () => null),
+        findUnique: mock(async () => null),
+        upsert: mock(async () => ({})),
+      },
+      roleAssignment: {
+        findMany: mock(async () => [
+          {
+            roleId: 'r-1',
+            role: {
+              id: 'r-1',
+              name: 'Employee',
+              permissions: [{ module: 'dashboard', action: 'VIEW', effect: 'ALLOW', scope: 'OWN', fieldMode: 'ALL', fieldList: [] }],
+            },
+          },
+        ]),
+      },
+      role: {
+        findMany: mock(async () => []),
+      },
+      positionPermission: {
+        findMany: mock(async () => []),
       },
     } as unknown as PrismaClient;
 
-    const out = await auth.rotateRefreshToken(raw, db, 'acme');
+    const out = await auth.rotateRefreshToken(raw, db, 'main');
     expect(out.token.split('.').length).toBe(3);
     expect(out.rawRefreshToken.length).toBeGreaterThan(40);
   });

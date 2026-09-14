@@ -41,6 +41,9 @@ function makeMockDb(overrides: Record<string, any> = {}) {
       findFirst: mock(async () => ({ id: 'cat-1', name: 'Travel', code: 'travel' })),
       findMany: mock(async () => [{ id: 'cat-1', name: 'Travel' }]),
     },
+    currency: {
+      findFirst: mock(async () => ({ id: 'curr-1', code: 'USD', symbol: '$' })),
+    },
   };
   return { ...base, ...overrides } as any;
 }

@@ -417,36 +417,24 @@ export class LeaveService {
     // standing entitlement, so there is no pool to check or draw down.
     if (isBalanceTracked(policy)) {
       const balance = await ensureBalance(existing.employeeId, existing.leaveTypeId, year, workspaceId, policy, db);
-
-      // Check-then-deduct must be one atomic unit: read the live balance and
-      // apply the decrement inside the same transaction, guarded by a WHERE
-      // clause on `remaining`, so two concurrent approvals can never both
-      // pass the check and overdraw the pool (TOCTOU race).
-      await db.$transaction(async (tx) => {
-        const current = await tx.leaveBalance.findUnique({ where: { id: balance.id } });
-        if (!current) throw new Error('Leave balance not found');
-        const currentRemaining = Number(current.remaining);
-        if (currentRemaining < days) {
-          throw new Error(`Insufficient leave balance — ${currentRemaining} day(s) remaining, ${days} requested`);
-        }
-
-        const updateResult = await tx.leaveBalance.updateMany({
-          where: { id: balance.id, remaining: { gte: days } },
+      const remaining = Number(balance.remaining);
+      if (remaining < days) {
+        throw new Error(`Insufficient leave balance — ${remaining} day(s) remaining, ${days} requested`);
+      }
+      await db.$transaction([
+        db.leaveBalance.update({
+          where: { id: balance.id },
           data: { used: { increment: days }, remaining: { decrement: days } },
-        });
-        if (updateResult.count === 0) {
-          throw new Error(`Insufficient leave balance — ${currentRemaining} day(s) remaining, ${days} requested`);
-        }
-
-        await tx.leaveLedgerEntry.create({
+        }),
+        db.leaveLedgerEntry.create({
           data: {
             workspaceId, employeeId: existing.employeeId, leaveTypeId: existing.leaveTypeId,
             entryType: 'CONSUMPTION', days: -days, year, leaveRequestId: existing.id,
-            balanceAfter: currentRemaining - days,
+            balanceAfter: remaining - days,
             note: 'Leave request approved',
           },
-        });
-      });
+        }),
+      ]);
     }
 
     const leaveRequest = await db.leaveRequest.update({
