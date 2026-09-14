@@ -71,7 +71,7 @@ export function EditTenantModal({ tenant, onClose, onUpdated }: Props) {
             <div className="admin-modal-title">Edit Tenant</div>
             <div className="admin-modal-subtitle">{tenant.name} · {tenant.slug}</div>
           </div>
-          <button onClick={onClose} className="admin-modal-close">
+          <button onClick={onClose} className="admin-modal-close" aria-label="Close modal">
             <X size={18} />
           </button>
         </div>

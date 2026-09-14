@@ -68,7 +68,7 @@ export function NewTenantModal({ onClose, onCreated }: Props) {
             <div className="admin-modal-title">Provision New Tenant</div>
             <div className="admin-modal-subtitle">Creates isolated database & admin account</div>
           </div>
-          <button onClick={onClose} className="admin-modal-close">
+          <button onClick={onClose} className="admin-modal-close" aria-label="Close modal">
             <X size={18} />
           </button>
         </div>
