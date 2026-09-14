@@ -74,7 +74,7 @@ export function ConvertModal({ demoRequest, onClose, onConverted }: Props) {
             <div className="admin-modal-title">Convert to Tenant</div>
             <div className="admin-modal-subtitle">{demoRequest.companyName}</div>
           </div>
-          <button onClick={onClose} className="admin-modal-close">
+          <button onClick={onClose} className="admin-modal-close" aria-label="Close modal">
             <X size={18} />
           </button>
         </div>

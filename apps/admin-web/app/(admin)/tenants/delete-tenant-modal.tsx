@@ -61,7 +61,7 @@ export function DeleteTenantModal({
               <div className="admin-modal-subtitle">Permanent — cannot be undone</div>
             </div>
           </div>
-          <button onClick={onClose} className="admin-modal-close" disabled={loading}>
+          <button onClick={onClose} className="admin-modal-close" aria-label="Close modal" disabled={loading}>
             <X size={17} />
           </button>
         </div>

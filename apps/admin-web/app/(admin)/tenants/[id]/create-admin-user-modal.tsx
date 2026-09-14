@@ -55,7 +55,7 @@ export function CreateAdminUserModal({ tenantId, tenantName, onClose, onCreated 
             <div className="admin-modal-title">Create Admin User</div>
             <div className="admin-modal-subtitle">{tenantName}</div>
           </div>
-          <button type="button" onClick={onClose} className="admin-modal-close"><X size={18} /></button>
+          <button type="button" onClick={onClose} className="admin-modal-close" aria-label="Close modal"><X size={18} /></button>
         </div>
 
         {success ? (

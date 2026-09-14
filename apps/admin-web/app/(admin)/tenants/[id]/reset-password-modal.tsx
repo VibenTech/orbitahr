@@ -46,7 +46,7 @@ export function ResetPasswordModal({ tenantId, tenantName, adminEmail, onClose }
             <div className="admin-modal-title">Reset Admin Password</div>
             <div className="admin-modal-subtitle">{tenantName} · {adminEmail}</div>
           </div>
-          <button onClick={onClose} className="admin-modal-close"><X size={18} /></button>
+          <button onClick={onClose} className="admin-modal-close" aria-label="Close modal"><X size={18} /></button>
         </div>
 
         {success ? (
