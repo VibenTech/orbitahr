@@ -37,28 +37,79 @@ export function filterFieldsOne<T extends object>(
   const src = obj as Record<string, unknown>;
   const keep = new Set(alwaysKeep);
   if (rule.mode === 'include') {
-    for (const f of rule.list) keep.add(f);
+    for (let i = 0; i < rule.list.length; i++) keep.add(rule.list[i]!);
     const out: Record<string, unknown> = {};
-    for (const key of Object.keys(src)) {
+    const keys = Object.keys(src);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i]!;
       if (keep.has(key)) out[key] = src[key];
     }
     return out as Partial<T>;
   }
-  // exclude
-  const drop = new Set(rule.list.filter((f) => !keep.has(f)));
+  // exclude mode
+  const drop = new Set<string>();
+  for (let i = 0; i < rule.list.length; i++) {
+    const f = rule.list[i]!;
+    if (!keep.has(f)) drop.add(f);
+  }
   const out: Record<string, unknown> = { ...src };
   for (const key of drop) delete out[key];
   return out as Partial<T>;
 }
 
 /** Same as filterFieldsOne but accepts a single object or an array — the
- *  shape most list/detail controllers already return. */
+ *  shape most list/detail controllers already return.
+ *
+ *  Performance Optimization: Hoists Set creation and rule pre-calculation
+ *  outside the array iteration loop so filtering a response array of N items
+ *  allocates 1 Set instead of N Sets, avoiding GC overhead during API responses. */
 export function filterFields<T extends object>(
   data: T | T[],
   rule: FieldRule,
   alwaysKeep: readonly string[] = ['id'],
 ): Partial<T> | Partial<T>[] {
-  if (Array.isArray(data)) return data.map((row) => filterFieldsOne(row, rule, alwaysKeep));
+  if (rule.mode === 'all') return data;
+
+  if (Array.isArray(data)) {
+    if (data.length === 0) return [];
+
+    if (rule.mode === 'include') {
+      // Pre-compute the set of allowed keys once for all rows in the array
+      const keep = new Set(alwaysKeep);
+      for (let i = 0; i < rule.list.length; i++) keep.add(rule.list[i]!);
+
+      const result = new Array(data.length);
+      for (let i = 0; i < data.length; i++) {
+        const src = data[i] as Record<string, unknown>;
+        const out: Record<string, unknown> = {};
+        const keys = Object.keys(src);
+        for (let j = 0; j < keys.length; j++) {
+          const key = keys[j]!;
+          if (keep.has(key)) out[key] = src[key];
+        }
+        result[i] = out;
+      }
+      return result as Partial<T>[];
+    } else {
+      // exclude mode — pre-compute dropped keys once for all rows
+      const keep = new Set(alwaysKeep);
+      const drop = new Set<string>();
+      for (let i = 0; i < rule.list.length; i++) {
+        const f = rule.list[i]!;
+        if (!keep.has(f)) drop.add(f);
+      }
+
+      const result = new Array(data.length);
+      for (let i = 0; i < data.length; i++) {
+        const src = data[i] as Record<string, unknown>;
+        const out: Record<string, unknown> = { ...src };
+        for (const key of drop) delete out[key];
+        result[i] = out;
+      }
+      return result as Partial<T>[];
+    }
+  }
+
   return filterFieldsOne(data, rule, alwaysKeep);
 }
 
@@ -79,10 +130,16 @@ export function canSeeField(rule: FieldRule, fieldId: string): boolean {
 export function expandFieldRule(rule: FieldRule, aliasMap: Record<string, readonly string[]>): FieldRule {
   if (rule.mode === 'all') return rule;
   const expanded = new Set<string>();
-  for (const id of rule.list) {
-    for (const key of aliasMap[id] ?? [id]) expanded.add(key);
+  for (let i = 0; i < rule.list.length; i++) {
+    const id = rule.list[i]!;
+    const aliases = aliasMap[id];
+    if (aliases) {
+      for (let j = 0; j < aliases.length; j++) expanded.add(aliases[j]!);
+    } else {
+      expanded.add(id);
+    }
   }
-  return { mode: rule.mode, list: [...expanded] };
+  return { mode: rule.mode, list: Array.from(expanded) };
 }
 
 /** Checks a request body against the field rule for a write action. Returns

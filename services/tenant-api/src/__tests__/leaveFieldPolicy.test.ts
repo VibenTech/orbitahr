@@ -60,4 +60,48 @@ describe('leave field-level enforcement', () => {
     expect(out.reason).toBe('SENSITIVE medical reason');
     expect(out.documentUrl).toBeDefined();
   });
+
+  it('filters arrays correctly in exclude mode, preserving structural keys and omitting restricted fields', () => {
+    const rule = expandFieldRule(
+      getFieldRule(reqWithFieldRule({ mode: 'exclude', list: ['reason', 'document'] }), 'leave', 'view'),
+      LEAVE_READ_MAP,
+    );
+    const list = [SAMPLE, { ...SAMPLE, id: 'lr-2', employeeName: 'Bob' }];
+    const out = filterFields(list, rule, ALWAYS_KEEP) as Record<string, unknown>[];
+    expect(Array.isArray(out)).toBe(true);
+    expect(out.length).toBe(2);
+    expect(out[0]?.reason).toBeUndefined();
+    expect(out[0]?.documentUrl).toBeUndefined();
+    expect(out[0]?.employeeName).toBe('Alice');
+    expect(out[1]?.id).toBe('lr-2');
+    expect(out[1]?.employeeName).toBe('Bob');
+    expect(out[1]?.reason).toBeUndefined();
+  });
+
+  it('filters arrays correctly in include mode, preserving structural keys and requested fields', () => {
+    const rule = expandFieldRule(
+      getFieldRule(reqWithFieldRule({ mode: 'include', list: ['status', 'days'] }), 'leave', 'view'),
+      LEAVE_READ_MAP,
+    );
+    const list = [SAMPLE, { ...SAMPLE, id: 'lr-2', days: 5 }];
+    const out = filterFields(list, rule, ALWAYS_KEEP) as Record<string, unknown>[];
+    expect(Array.isArray(out)).toBe(true);
+    expect(out.length).toBe(2);
+    expect(out[0]?.status).toBe('PENDING');
+    expect(out[0]?.days).toBe(2);
+    expect(out[0]?.id).toBe('lr-1');
+    expect(out[0]?.reason).toBeUndefined();
+    expect(out[1]?.id).toBe('lr-2');
+    expect(out[1]?.days).toBe(5);
+    expect(out[1]?.reason).toBeUndefined();
+  });
+
+  it('handles empty arrays gracefully', () => {
+    const rule = expandFieldRule(
+      getFieldRule(reqWithFieldRule({ mode: 'exclude', list: ['reason'] }), 'leave', 'view'),
+      LEAVE_READ_MAP,
+    );
+    const out = filterFields([], rule, ALWAYS_KEEP);
+    expect(out).toEqual([]);
+  });
 });
