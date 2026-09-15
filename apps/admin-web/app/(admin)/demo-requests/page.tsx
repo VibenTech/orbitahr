@@ -45,17 +45,26 @@ function DemoCard({
   req,
   onStatusChange,
   onConvert,
+  onResendConfirmation,
 }: {
   req: DemoRequest;
   onStatusChange: (id: string, status: string) => Promise<void>;
   onConvert: (req: DemoRequest) => void;
+  onResendConfirmation: (req: DemoRequest) => Promise<void>;
 }) {
   const [updating, setUpdating] = useState(false);
+  const [resending, setResending] = useState(false);
 
   const handleStatus = async (status: string) => {
     setUpdating(true);
     await onStatusChange(req.id, status);
     setUpdating(false);
+  };
+
+  const handleResend = async () => {
+    setResending(true);
+    await onResendConfirmation(req);
+    setResending(false);
   };
 
   const canAct = req.status !== 'CONVERTED' && req.status !== 'REJECTED';
@@ -79,16 +88,28 @@ function DemoCard({
             })}
           </div>
         </div>
-        {canAct && (
+        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
           <button
-            onClick={() => onConvert(req)}
-            className="admin-btn admin-btn-success admin-btn-sm"
+            onClick={handleResend}
+            disabled={resending}
+            className="admin-btn admin-btn-secondary admin-btn-sm"
             style={{ flexShrink: 0 }}
+            title="Re-send confirmation email to prospect"
           >
-            Convert
-            <ArrowRight size={12} />
+            {resending ? <Loader2 size={12} className="admin-spin" /> : <Mail size={12} />}
+            Resend Email
           </button>
-        )}
+          {canAct && (
+            <button
+              onClick={() => onConvert(req)}
+              className="admin-btn admin-btn-success admin-btn-sm"
+              style={{ flexShrink: 0 }}
+            >
+              Convert
+              <ArrowRight size={12} />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Info grid */}
@@ -189,6 +210,15 @@ export default function DemoRequestsPage() {
     setItems((prev) => prev.map((r) => (r.id === id ? { ...r, status: status as DemoRequest['status'] } : r)));
   };
 
+  const handleResendConfirmation = async (req: DemoRequest) => {
+    try {
+      const res = await api.resendDemoConfirmation(req.id);
+      alert(res.message || 'Confirmation email re-dispatched.');
+    } catch (err: any) {
+      alert(err.message || 'Failed to resend confirmation email.');
+    }
+  };
+
   const filtered = useMemo(() => items.filter(
     (r) =>
       r.companyName.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
@@ -265,6 +295,7 @@ export default function DemoRequestsPage() {
                 req={req}
                 onStatusChange={handleStatusChange}
                 onConvert={setConvertTarget}
+                onResendConfirmation={handleResendConfirmation}
               />
             ))}
           </div>

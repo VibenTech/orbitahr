@@ -8,6 +8,8 @@ import {
   LayoutDashboard,
   Building2,
   InboxIcon,
+  Megaphone,
+  MailCheck,
   LogOut,
   Menu,
   X,
@@ -19,6 +21,8 @@ const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/tenants', label: 'Tenants', icon: Building2 },
   { href: '/demo-requests', label: 'Demo Requests', icon: InboxIcon },
+  { href: '/marketing', label: 'Marketing Hub', icon: Megaphone },
+  { href: '/settings', label: 'SMTP & Mailing', icon: MailCheck },
 ];
 
 function getInitials(str: string) {

@@ -13,6 +13,8 @@ import metricsRoutes from './routes/metrics';
 import publicDemoRoutes from './routes/publicDemo';
 import publicTenantLookupRoutes from './routes/publicTenantLookup';
 import publicContactRoutes from './routes/publicContact';
+import settingsRoutes from './routes/settings';
+import marketingRoutes from './routes/marketing';
 
 const app = express();
 
@@ -66,6 +68,8 @@ app.use('/api/platform/demo-requests', demoRequestRoutes);
 app.use('/api/platform/tenants', tenantRoutes);
 app.use('/api/platform/admins', adminRoutes);
 app.use('/api/platform/metrics', metricsRoutes);
+app.use('/api/platform/settings', settingsRoutes);
+app.use('/api/platform/marketing', marketingRoutes);
 
 // Public routes — strict rate limit, no auth
 const publicLimiter = rateLimit({

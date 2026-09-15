@@ -86,3 +86,62 @@ model Plan {
   maxUsers     Int
   features     String[]
 }
+
+model PlatformSettings {
+  id                     String   @id @default("default")
+  smtpHost               String?
+  smtpPort               Int      @default(587)
+  smtpSecure             Boolean  @default(false)
+  smtpUser               String?
+  smtpPass               String?
+  fromEmail              String   @default("noreply@orbitahr.app")
+  fromName               String   @default("OrbitaHR")
+  replyTo                String?
+  preset                 String   @default("custom")
+  autoConfirmDemo        Boolean  @default(true)
+  notifyAdminOnDemo      Boolean  @default(true)
+  adminNotificationEmail String   @default("admin@orbitahr.app")
+  sendCredentialsOnCreate Boolean @default(true)
+  updatedAt              DateTime @updatedAt
+  createdAt              DateTime @default(now())
+}
+
+model MailLog {
+  id        String   @id @default(cuid())
+  to        String
+  subject   String
+  emailType String   // DEMO_CONFIRMATION | DEMO_ADMIN_ALERT | TENANT_CREDENTIALS | CAMPAIGN | TEST
+  status    String   // SENT | FAILED | PENDING
+  error     String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+}
+
+model MarketingCampaign {
+  id             String    @id @default(cuid())
+  title          String
+  subject        String
+  previewText    String?
+  contentHtml    String
+  targetAudience String    // ALL_LEADS | DEMO_REQUESTERS | TENANT_ADMINS | SUBSCRIBERS
+  templateId     String?
+  status         String    @default("DRAFT") // DRAFT | SENT | SCHEDULED
+  sentAt         DateTime?
+  sentCount      Int       @default(0)
+  openCount      Int       @default(0)
+  clickCount     Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model MarketingLead {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  company   String?
+  source    String   @default("DEMO_REQUEST") // DEMO_REQUEST | NEWSLETTER | CONTACT | MANUAL
+  status    String   @default("SUBSCRIBED")   // SUBSCRIBED | UNSUBSCRIBED | CONVERTED
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+

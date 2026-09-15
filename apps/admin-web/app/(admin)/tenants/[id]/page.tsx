@@ -92,6 +92,7 @@ export default function TenantDetailPage() {
   const [showEdit, setShowEdit] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
   const [toggling, setToggling] = useState(false);
+  const [resendingCreds, setResendingCreds] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -136,6 +137,19 @@ export default function TenantDetailPage() {
       window.open(`${result.tenantUrl}/login?impersonate=${result.token}`, '_blank');
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Impersonation failed.');
+    }
+  };
+
+  const handleResendCredentials = async () => {
+    if (!tenant) return;
+    setResendingCreds(true);
+    try {
+      const result = await api.resendTenantCredentials(tenant.id);
+      alert(result.message || 'Credentials re-dispatched to admin email.');
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to send credentials.');
+    } finally {
+      setResendingCreds(false);
     }
   };
 
@@ -230,8 +244,17 @@ export default function TenantDetailPage() {
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
             {!isDeleted && (
               <>
-                <button onClick={() => setShowCreateAdmin(true)} className="admin-btn admin-btn-ghost" style={{ gap: '0.375rem' }}>
-                  <UserPlus size={14} /> Create Admin User
+                <button
+                  onClick={handleResendCredentials}
+                  disabled={resendingCreds}
+                  className="admin-btn admin-btn-ghost admin-btn-sm"
+                  title="Re-send onboarding credentials email"
+                >
+                  {resendingCreds ? <Loader2 size={13} className="admin-spin" /> : <Mail size={13} />}
+                  Resend Credentials
+                </button>
+                <button onClick={handleImpersonate} className="admin-btn admin-btn-ghost">
+                  <UserCog size={14} /> Impersonate
                 </button>
                 <button onClick={() => setShowResetPw(true)} className="admin-btn admin-btn-ghost" style={{ gap: '0.375rem' }}>
                   <KeyRound size={14} /> Reset Password

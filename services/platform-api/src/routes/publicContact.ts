@@ -1,8 +1,7 @@
 import { Router } from 'express';
-import { Resend } from 'resend';
+import { getPlatformSettings, sendPlatformMail } from '../services/mailer';
 
 const router = Router();
-const resend = new Resend(process.env['RESEND_API_KEY']);
 
 function escapeHtml(str: string): string {
   return str
@@ -40,35 +39,36 @@ router.post('/', async (req, res) => {
   }
 
   const contactName = `${firstName.trim()} ${lastName.trim()}`;
-  const fromEmail = process.env['RESEND_FROM_EMAIL'] || 'noreply@orbitahr.app';
-  const notifyEmail = process.env['PLATFORM_NOTIFY_EMAIL'];
+  const cleanEmail = email.toLowerCase().trim();
+  const settings = await getPlatformSettings();
+  const notifyEmail = settings.adminNotificationEmail || process.env['PLATFORM_NOTIFY_EMAIL'];
 
   if (notifyEmail) {
-    await resend.emails.send({
-      from: `OrbitaHR <${fromEmail}>`,
+    sendPlatformMail({
       to: notifyEmail,
       subject: `Contact form: ${escapeHtml(subject)}`,
       html: `
         <h2>New Contact Form Submission</h2>
         <p><strong>Name:</strong> ${escapeHtml(contactName)}</p>
-        <p><strong>Email:</strong> ${escapeHtml(email)}</p>
+        <p><strong>Email:</strong> ${escapeHtml(cleanEmail)}</p>
         ${company ? `<p><strong>Company:</strong> ${escapeHtml(company)}</p>` : ''}
         <p><strong>Subject:</strong> ${escapeHtml(subject)}</p>
         <p><strong>Message:</strong></p>
         <p style="white-space:pre-wrap">${escapeHtml(message)}</p>
       `,
+      type: 'DEMO_ADMIN_ALERT',
     }).catch(() => null);
   }
 
-  await resend.emails.send({
-    from: `OrbitaHR <${fromEmail}>`,
-    to: email,
+  sendPlatformMail({
+    to: cleanEmail,
     subject: `We received your message`,
     html: `
       <h2>Thanks, ${escapeHtml(firstName.trim())}!</h2>
       <p>We've received your message and will get back to you within 1 business day.</p>
       <p>&#8212; The OrbitaHR Team</p>
     `,
+    type: 'DEMO_CONFIRMATION',
   }).catch(() => null);
 
   res.status(200).json({ success: true });

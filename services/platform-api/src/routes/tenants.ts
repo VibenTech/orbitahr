@@ -8,6 +8,11 @@ import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
 import { activeUserSeatUsage, getTenantDb, disconnectTenantDb, invalidateTenantCache } from '@orbitahr/shared-middleware';
 import type { PlatformJwtPayload } from '@orbitahr/shared-types';
 import { platformFail, platformOk } from '../utils/platformJson';
+import {
+  getPlatformSettings,
+  sendPlatformMail,
+  getTenantCredentialsTemplate,
+} from '../services/mailer';
 
 const router = Router();
 router.use(requirePlatformAuth);
@@ -112,6 +117,27 @@ router.post('/', sensitiveMutationLimiter, async (req: Request, res: Response, n
 
     if (maxUsers) {
       await masterPrisma.tenant.update({ where: { slug }, data: { maxUsers } });
+    }
+
+    const settings = await getPlatformSettings();
+    if (settings.sendCredentialsOnCreate) {
+      const credTmpl = getTenantCredentialsTemplate({
+        tenantName: name,
+        slug,
+        adminEmail,
+        tempPassword: adminPassword,
+        plan,
+        features,
+      });
+
+      sendPlatformMail({
+        to: adminEmail,
+        subject: credTmpl.subject,
+        html: credTmpl.html,
+        text: credTmpl.text,
+        type: 'TENANT_CREDENTIALS',
+        metadata: { tenantSlug: slug },
+      }).catch((err) => console.error('[tenants.create] credentials dispatch error:', err));
     }
 
     platformOk(res, result.data, 201);
@@ -461,6 +487,39 @@ router.get('/:id/usage', async (req: Request, res: Response, next: NextFunction)
     }
 
     platformOk(res, { currentMonth: current, apiCallsThisMonth: apiCallsNow, loginsThisMonth: loginsNow, storageBytes, activeUsers, featureUsage, history });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/platform/tenants/:id/resend-credentials
+router.post('/:id/resend-credentials', sensitiveMutationLimiter, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const tenant = await masterPrisma.tenant.findUnique({ where: { id: req.params['id'] } });
+    if (!tenant) { platformFail(res, 404, 'Tenant not found'); return; }
+
+    const credTmpl = getTenantCredentialsTemplate({
+      tenantName: tenant.name,
+      slug: tenant.slug,
+      adminEmail: tenant.adminEmail,
+      plan: tenant.plan,
+      features: tenant.features,
+    });
+
+    const result = await sendPlatformMail({
+      to: tenant.adminEmail,
+      subject: credTmpl.subject,
+      html: credTmpl.html,
+      text: credTmpl.text,
+      type: 'TENANT_CREDENTIALS',
+      metadata: { tenantSlug: tenant.slug, isResend: true },
+    });
+
+    if (result.success) {
+      platformOk(res, { message: `Credentials email re-dispatched to ${tenant.adminEmail}` });
+    } else {
+      platformFail(res, 500, result.error || 'Failed to dispatch credentials email');
+    }
   } catch (err) {
     next(err);
   }

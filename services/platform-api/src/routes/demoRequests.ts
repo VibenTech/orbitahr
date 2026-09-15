@@ -3,6 +3,12 @@ import axios from 'axios';
 import { masterPrisma } from '../index';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
 import { platformFail, platformOk } from '../utils/platformJson';
+import {
+  getPlatformSettings,
+  sendPlatformMail,
+  getDemoConfirmationTemplate,
+  getTenantCredentialsTemplate,
+} from '../services/mailer';
 
 const router = Router();
 router.use(requirePlatformAuth);
@@ -56,6 +62,32 @@ router.put('/:id', async (req: Request, res: Response, next: NextFunction) => {
   }
 });
 
+// POST /api/platform/demo-requests/:id/resend-confirmation
+router.post('/:id/resend-confirmation', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const demoReq = await masterPrisma.demoRequest.findUnique({ where: { id: req.params['id'] } });
+    if (!demoReq) { platformFail(res, 404, 'Demo request not found'); return; }
+
+    const tmpl = getDemoConfirmationTemplate(demoReq);
+    const result = await sendPlatformMail({
+      to: demoReq.email,
+      subject: tmpl.subject,
+      html: tmpl.html,
+      text: tmpl.text,
+      type: 'DEMO_CONFIRMATION',
+      metadata: { demoRequestId: demoReq.id, isResend: true },
+    });
+
+    if (result.success) {
+      platformOk(res, { message: `Confirmation email re-dispatched to ${demoReq.email}` });
+    } else {
+      platformFail(res, 500, result.error || 'Failed to dispatch email');
+    }
+  } catch (err) {
+    next(err);
+  }
+});
+
 // POST /api/platform/demo-requests/:id/convert
 router.post('/:id/convert', async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -66,16 +98,20 @@ router.post('/:id/convert', async (req: Request, res: Response, next: NextFuncti
     const demoReq = await masterPrisma.demoRequest.findUnique({ where: { id: req.params['id'] } });
     if (!demoReq) { platformFail(res, 404, 'Demo request not found'); return; }
 
-    const provisionUrl = `${process.env['PROVISIONING_URL']}/provision`;
-    const result = await axios.post(provisionUrl, {
-      slug, name: demoReq.companyName, adminEmail: demoReq.email,
-      adminPassword, plan, features: features ?? [],
+    const provisioningUrl = process.env['PROVISIONING_URL'] || 'http://provisioning-engine:5000';
+    const result = await axios.post(`${provisioningUrl}/provision`, {
+      slug,
+      name: demoReq.companyName,
+      adminEmail: demoReq.email,
+      adminPassword,
+      plan,
+      features: features ?? [],
     }, {
       headers: { 'x-provisioning-secret': process.env['PROVISIONING_SECRET'] },
     });
 
     if (!result.data.success) {
-      platformFail(res, 500, result.data.error ?? 'Provision failed');
+      platformFail(res, 500, result.data.error ?? 'Provisioning failed');
       return;
     }
 
@@ -83,6 +119,34 @@ router.post('/:id/convert', async (req: Request, res: Response, next: NextFuncti
       where: { id: demoReq.id },
       data: { status: 'CONVERTED', convertedTenantId: result.data.tenantId },
     });
+
+    // Update marketing lead status
+    await masterPrisma.marketingLead.updateMany({
+      where: { email: demoReq.email },
+      data: { status: 'CONVERTED' },
+    }).catch(() => null);
+
+    // Dispatch credentials email
+    const settings = await getPlatformSettings();
+    if (settings.sendCredentialsOnCreate) {
+      const credTmpl = getTenantCredentialsTemplate({
+        tenantName: demoReq.companyName,
+        slug,
+        adminEmail: demoReq.email,
+        tempPassword: adminPassword,
+        plan,
+        features,
+      });
+
+      sendPlatformMail({
+        to: demoReq.email,
+        subject: credTmpl.subject,
+        html: credTmpl.html,
+        text: credTmpl.text,
+        type: 'TENANT_CREDENTIALS',
+        metadata: { tenantSlug: slug, demoRequestId: demoReq.id },
+      }).catch((err) => console.error('[convert] credentials dispatch error:', err));
+    }
 
     platformOk(res, result.data);
   } catch (err) {

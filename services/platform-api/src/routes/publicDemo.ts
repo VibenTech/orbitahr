@@ -1,18 +1,13 @@
 import { Router } from 'express';
-import { Resend } from 'resend';
 import { masterPrisma } from '../index';
+import {
+  getPlatformSettings,
+  sendPlatformMail,
+  getDemoConfirmationTemplate,
+  getDemoAdminAlertTemplate,
+} from '../services/mailer';
 
 const router = Router();
-const resend = new Resend(process.env['RESEND_API_KEY']);
-
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
 
 // POST /api/public/demo
 router.post('/', async (req, res) => {
@@ -36,39 +31,66 @@ router.post('/', async (req, res) => {
     return;
   }
 
+  const cleanEmail = email.toLowerCase().trim();
+
+  // 1. Create Demo Request
   const demoRequest = await masterPrisma.demoRequest.create({
-    data: { companyName, contactName, email, phone, companySize, message, status: 'NEW' },
+    data: {
+      companyName: companyName.trim(),
+      contactName: contactName.trim(),
+      email: cleanEmail,
+      phone: phone?.trim() || null,
+      companySize: companySize?.trim() || null,
+      message: message?.trim() || null,
+      status: 'NEW',
+    },
   });
 
-  const notifyEmail = process.env['PLATFORM_NOTIFY_EMAIL'];
-  if (notifyEmail) {
-    await resend.emails.send({
-      from: `OrbitaHR <${process.env['RESEND_FROM_EMAIL'] || 'noreply@orbitahr.app'}>`,
-      to: notifyEmail,
-      subject: `New demo request from ${companyName}`,
-      html: `
-        <h2>New Demo Request</h2>
-        <p><strong>Company:</strong> ${escapeHtml(companyName)}</p>
-        <p><strong>Contact:</strong> ${escapeHtml(contactName)}</p>
-        <p><strong>Email:</strong> ${escapeHtml(email)}</p>
-        ${phone ? `<p><strong>Phone:</strong> ${escapeHtml(phone)}</p>` : ''}
-        ${companySize ? `<p><strong>Company Size:</strong> ${escapeHtml(companySize)}</p>` : ''}
-        ${message ? `<p><strong>Message:</strong> ${escapeHtml(message)}</p>` : ''}
-        <p><a href="https://admin.orbitahr.app/demo-requests/${escapeHtml(demoRequest.id)}">View in Admin</a></p>
-      `,
-    }).catch(() => null);
+  // 2. Automatically register / update as a Marketing Lead
+  await masterPrisma.marketingLead.upsert({
+    where: { email: cleanEmail },
+    update: {
+      name: contactName.trim(),
+      company: companyName.trim(),
+      status: 'SUBSCRIBED',
+    },
+    create: {
+      email: cleanEmail,
+      name: contactName.trim(),
+      company: companyName.trim(),
+      source: 'DEMO_REQUEST',
+      status: 'SUBSCRIBED',
+    },
+  }).catch((err) => console.warn('[publicDemo] MarketingLead upsert skipped:', err));
+
+  // 3. Automated Notifications based on Settings
+  const settings = await getPlatformSettings();
+
+  // User Confirmation Email
+  if (settings.autoConfirmDemo) {
+    const tmpl = getDemoConfirmationTemplate(demoRequest);
+    sendPlatformMail({
+      to: cleanEmail,
+      subject: tmpl.subject,
+      html: tmpl.html,
+      text: tmpl.text,
+      type: 'DEMO_CONFIRMATION',
+      metadata: { demoRequestId: demoRequest.id },
+    }).catch((err) => console.error('[publicDemo] autoConfirmDemo send error:', err));
   }
 
-  await resend.emails.send({
-    from: `OrbitaHR <${process.env['RESEND_FROM_EMAIL'] || 'noreply@orbitahr.app'}>`,
-    to: email,
-    subject: `We received your demo request`,
-    html: `
-      <h2>Thanks, ${escapeHtml(contactName)}!</h2>
-      <p>We've received your demo request for <strong>${escapeHtml(companyName)}</strong> and will be in touch within 1 business day.</p>
-      <p>&#8212; The OrbitaHR Team</p>
-    `,
-  }).catch(() => null);
+  // Internal Admin Alert
+  if (settings.notifyAdminOnDemo && settings.adminNotificationEmail) {
+    const alertTmpl = getDemoAdminAlertTemplate(demoRequest);
+    sendPlatformMail({
+      to: settings.adminNotificationEmail,
+      subject: alertTmpl.subject,
+      html: alertTmpl.html,
+      text: alertTmpl.text,
+      type: 'DEMO_ADMIN_ALERT',
+      metadata: { demoRequestId: demoRequest.id },
+    }).catch((err) => console.error('[publicDemo] notifyAdminOnDemo send error:', err));
+  }
 
   res.status(201).json({ success: true, id: demoRequest.id });
 });
