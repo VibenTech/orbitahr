@@ -42,6 +42,20 @@ function round1(n: number): number {
   return Math.round(n * 10) / 10;
 }
 
+/** Pre-groups employees by departmentId in a single O(N) pass to avoid O(D * N) nested filter scans. */
+function groupEmployeesByDept(employees: WorkforceEmployee[]): Map<string, WorkforceEmployee[]> {
+  const map = new Map<string, WorkforceEmployee[]>();
+  for (const e of employees) {
+    let list = map.get(e.departmentId);
+    if (!list) {
+      list = [];
+      map.set(e.departmentId, list);
+    }
+    list.push(e);
+  }
+  return map;
+}
+
 function lastNMonthEnds(n: number): { label: string; end: Date }[] {
   const now = new Date();
   return Array.from({ length: n }, (_, idx) => {
@@ -259,7 +273,15 @@ export class WorkforceService {
   /* ── Overview (stat cards + Overview tab) ────────────────────────── */
 
   async getOverview(workspaceId: string, db: PrismaClient) {
-    const { employees, departments, openByDept, openTotal } = await loadWorkforceData(workspaceId, db);
+    // Bolt Optimization: Parallelize workforce data loading and scenarios fetching to eliminate waterfall delay.
+    const [{ employees, departments, openByDept, openTotal }, scenarios] = await Promise.all([
+      loadWorkforceData(workspaceId, db),
+      db.workforceScenario.findMany({
+        where: { workspaceId, deletedAt: null },
+        select: { targetHeadcount: true },
+      }),
+    ]);
+
     const now = new Date();
     const oneYearAgo = new Date(now);
     oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
@@ -281,16 +303,20 @@ export class WorkforceService {
       .filter((d) => d.value > 0)
       .sort((a, b) => b.value - a.value);
 
-    const topDeptEntry = [...openByDept.entries()].sort((a, b) => b[1] - a[1])[0];
+    // Bolt Optimization: Find top department in O(K) single pass without array allocations or sorting.
+    let topDeptId: string | null = null;
+    let maxOpenings = -1;
+    for (const [deptId, count] of openByDept) {
+      if (count > maxOpenings) {
+        maxOpenings = count;
+        topDeptId = deptId;
+      }
+    }
     const deptNameMap = new Map(departments.map((d) => [d.id, d.name] as const));
-    const topDepartment = topDeptEntry
-      ? { name: deptNameMap.get(topDeptEntry[0]) ?? 'Unassigned', count: topDeptEntry[1] }
+    const topDepartment = topDeptId && maxOpenings > 0
+      ? { name: deptNameMap.get(topDeptId) ?? 'Unassigned', count: maxOpenings }
       : null;
 
-    const scenarios = await db.workforceScenario.findMany({
-      where: { workspaceId, deletedAt: null },
-      select: { targetHeadcount: true },
-    });
     const plannedHc = scenarios.reduce((m, s) => Math.max(m, s.targetHeadcount ?? 0), 0);
 
     const hires12mo = employees.filter((e) => e.startDate >= oneYearAgo && e.startDate <= now).length;
@@ -328,9 +354,12 @@ export class WorkforceService {
     const oneYearAgo = new Date(now);
     oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
 
+    // Bolt Optimization: Group employees by department ID upfront in O(N) time instead of repeated O(D * N) array filtering.
+    const employeesByDept = groupEmployeesByDept(employees);
+
     return departments
       .map((d) => {
-        const deptEmployees = employees.filter((e) => e.departmentId === d.id);
+        const deptEmployees = employeesByDept.get(d.id) ?? [];
         const current = deptEmployees.filter((e) => isActiveAt(e, now)).length;
         const open = openByDept.get(d.id) ?? 0;
         const planned = current + open;
@@ -352,9 +381,12 @@ export class WorkforceService {
     const now = new Date();
     const weeks = lastNWeekEnds(8);
 
+    // Bolt Optimization: Group employees by department ID upfront in O(N) time.
+    const employeesByDept = groupEmployeesByDept(employees);
+
     const teams = departments
       .map((d) => {
-        const deptEmployees = employees.filter((e) => e.departmentId === d.id);
+        const deptEmployees = employeesByDept.get(d.id) ?? [];
         const current = deptEmployees.filter((e) => isActiveAt(e, now)).length;
         const planned = current + (openByDept.get(d.id) ?? 0);
         return { d, deptEmployees, current, planned };
@@ -465,9 +497,12 @@ export class WorkforceService {
     const activeNow = employees.filter((e) => isActiveAt(e, now));
     const companyAvgSalary = activeNow.length > 0 ? activeNow.reduce((s, e) => s + e.salary, 0) / 100 / activeNow.length : 0;
 
+    // Bolt Optimization: Group active employees by department ID upfront in O(N) time.
+    const activeByDept = groupEmployeesByDept(activeNow);
+
     const rows = departments
       .map((d) => {
-        const deptActive = activeNow.filter((e) => e.departmentId === d.id);
+        const deptActive = activeByDept.get(d.id) ?? [];
         const current = deptActive.length;
         const open = openByDept.get(d.id) ?? 0;
         const headcount = current + open;
