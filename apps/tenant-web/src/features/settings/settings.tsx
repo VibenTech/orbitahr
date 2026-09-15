@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import {
   Settings,
+  Mail,
   Building2,
   Users,
   ShieldCheck,
@@ -61,6 +62,7 @@ import { RbacAdmin } from "@/features/settings/rbac-admin";
 import { DepartmentsManager } from "@/features/settings/departments-manager";
 import { CurrencyAdmin } from "@/features/settings/currency-admin";
 import { WorkspacesManager } from "@/features/settings/workspaces-manager";
+import { SmtpSettings } from "@/features/settings/smtp-settings";
 import { TIMEZONE_OPTIONS } from "@/features/settings/timezone-options";
 import { usePositions, useEmployees } from "@/hooks/use-entities";
 import { useTeamMembers, useRoles, useAssignRole, useUnassignRole } from "@/hooks/use-rbac";
@@ -83,6 +85,7 @@ type SectionId =
   | "rbac"
   | "authentication"
   | "integrations"
+  | "smtp"
   | "notifications"
   | "appearance"
   | "billing"
@@ -114,8 +117,9 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     ],
   },
   {
-    title: "Connected",
+    title: "Connected & Mailing",
     items: [
+      { id: "smtp", label: "SMTP & Mailing", icon: Mail },
       { id: "integrations", label: "Integrations", icon: Plug },
       { id: "notifications", label: "Notifications", icon: Bell },
       { id: "appearance", label: "Appearance", icon: Palette },
@@ -143,6 +147,7 @@ const SECTION_META: Record<SectionId, { title: string; description: string }> = 
   currencies: { title: "Currencies", description: "Choose which currencies are available for salary and payroll" },
   team: { title: "Team & Roles", description: "Roles, permissions, and access matrix" },
   authentication: { title: "Authentication", description: "SSO, MFA, and session policies" },
+  smtp: { title: "SMTP & Mailing", description: "Outbound mail server, automated demo confirmations, and tenant credentials dispatch" },
   integrations: { title: "Integrations", description: "Connect OrbitaHR to your favorite tools" },
   notifications: { title: "Notifications", description: "Default notification preferences for your workspace" },
   appearance: { title: "Appearance", description: "Theme, accent color, density, and layout" },
@@ -366,6 +371,7 @@ export function SettingsModule() {
           {effectiveActive === "team" && <TeamSection onOpenRolesPermissions={() => setActive("rbac")} />}
           {effectiveActive === "rbac" && <RbacSection />}
           {effectiveActive === "authentication" && <AuthenticationSection />}
+          {effectiveActive === "smtp" && <SmtpSettings />}
           {effectiveActive === "integrations" && <IntegrationsSection />}
           {effectiveActive === "notifications" && <NotificationsSection />}
           {effectiveActive === "appearance" && <AppearanceSection />}

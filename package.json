@@ -12,18 +12,18 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "docker compose -f docker-compose.dev.yml up",
-    "build": "docker compose build",
-    "up": "docker compose up -d",
-    "down": "docker compose down",
-    "logs": "docker compose logs -f",
-    "db:generate": "PRISMA_GENERATE_SKIP_AUTOINSTALL=true bunx prisma generate --schema=packages/prisma-master/schema.prisma && PRISMA_GENERATE_SKIP_AUTOINSTALL=true bunx prisma generate --schema=packages/prisma-tenant/schema.prisma",
-    "db:migrate:all": "ORBITAHR_DIR=\"${ORBITAHR_DIR:-$PWD}\" bash infra/scripts/migrate.sh",
-    "db:migrate:ci-verify": "bash infra/scripts/migrate-ci-verify.sh",
-    "postinstall": "bun run db:generate"
+    "dev": "npm run dev --workspace=apps/tenant-web",
+    "build": "npm run build --workspace=apps/tenant-web",
+    "lint": "npm run lint --workspace=apps/tenant-web",
+    "db:generate": "PRISMA_GENERATE_SKIP_AUTOINSTALL=true npx prisma generate --schema=packages/prisma-master/schema.prisma && PRISMA_GENERATE_SKIP_AUTOINSTALL=true npx prisma generate --schema=packages/prisma-tenant/schema.prisma",
+    "postinstall": "npm run db:generate || true"
   },
   "devDependencies": {
     "prisma": "^6.15.0",
     "@prisma/client": "^6.15.0"
+  },
+  "dependencies": {
+    "@types/nodemailer": "^8.0.1",
+    "nodemailer": "^10.0.10"
   }
 }

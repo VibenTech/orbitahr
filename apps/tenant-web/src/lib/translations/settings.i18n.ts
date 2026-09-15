@@ -18,6 +18,18 @@ export const settingsTranslations = {
   currency: "Base currency",
   dateFormat: "Date format",
   weekStart: "Week starts on",
+  tabSmtp: "SMTP & Mailing",
+  smtpTitle: "SMTP Mail Server Setup",
+  smtpDescription: "Configure outbound SMTP credentials (Host, Port, Username, Password) stored securely in the database.",
+  smtpHost: "SMTP Host",
+  smtpPort: "SMTP Port",
+  smtpUsername: "SMTP Username",
+  smtpPassword: "SMTP Password",
+  smtpSaveToDatabase: "Save to Database",
+  smtpSavingToDatabase: "Saving to database...",
+  smtpSavedSuccess: "SMTP configuration successfully saved to the database",
+  smtpTestConnection: "Test Connection",
+  smtpDatabasePersisted: "Persisted in Database",
 } as const;
 
 export type SettingsTranslationKey = keyof typeof settingsTranslations;

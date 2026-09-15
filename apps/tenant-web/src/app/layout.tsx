@@ -20,9 +20,14 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "OrbitaHR — AI-Powered Human Resource Management",
+  title: "OrbitaHR",
   description:
-    "OrbitaHR is a modern AI-powered HRMS platform for managing people, time, payroll, performance, and compliance — built for the enterprise of 2026.",
+    "Modern AI-powered HRMS platform for managing people, time, payroll, performance, and compliance.",
+  openGraph: {
+    title: "OrbitaHR",
+    description:
+      "Modern AI-powered HRMS platform for managing people, time, payroll, performance, and compliance.",
+  },
   keywords: ["HRMS", "HR Software", "OrbitaHR", "Human Resources", "Payroll", "Attendance", "Performance"],
   authors: [{ name: "OrbitaHR" }],
   // Favicon + apple-touch icon come from the file convention: src/app/icon.png

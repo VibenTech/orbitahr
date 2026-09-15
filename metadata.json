@@ -1,0 +1,6 @@
+{
+  "name": "OrbitaHR",
+  "description": "Modern AI-powered HRMS platform for managing people, time, payroll, performance, and compliance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

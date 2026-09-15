@@ -33,6 +33,7 @@ import {
   Bell,
   ScrollText,
   Settings,
+  Mail,
   Trash2,
   type LucideIcon,
 } from "lucide-react";
@@ -111,6 +112,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { id: "projects", href: "/projects", label: "Projects", icon: FolderKanban, group: "Work", description: "Project & task tracking" },
       { id: "communication", href: "/communication", label: "Communication", icon: MessageSquare, group: "Work", description: "Internal messaging" },
       { id: "announcements", href: "/announcements", label: "Announcements", icon: Megaphone, group: "Work", description: "Company-wide announcements" },
+      { id: "marketing", href: "/marketing", label: "Marketing", icon: Mail, group: "Work", description: "Email campaigns, audiences & mailing" },
     ],
   },
   {
@@ -132,6 +134,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "System",
     items: [
       { id: "settings", href: "/settings", label: "Settings", icon: Settings, group: "System", description: "Workspace & system settings" },
+      { id: "smtp", href: "/settings/smtp", label: "SMTP Setup", icon: Mail, group: "System", description: "Dedicated mail server & SMTP configuration", permission: "settings:view", badge: "Admin" },
       { id: "trash", href: "/trash", label: "Trash", icon: Trash2, group: "System", description: "Restore or permanently delete removed records", permission: "settings:view" },
     ],
   },

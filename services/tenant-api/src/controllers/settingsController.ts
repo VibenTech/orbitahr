@@ -231,4 +231,88 @@ export class SettingsController {
       res.status(500).json(errorResponse('Internal server error'));
     }
   };
+
+  getSmtpSettings = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const rows = await db.setting.findMany({
+        where: { category: 'smtp' },
+      });
+      const map: Record<string, string> = {};
+      for (const row of rows) {
+        map[row.key] = row.value;
+      }
+      res.json(
+        successResponse({
+          host: map['smtp.host'] || 'smtp.orbitahr.app',
+          port: Number(map['smtp.port']) || 587,
+          secure: map['smtp.secure'] === 'true',
+          user: map['smtp.username'] || 'smtp@orbitahr.app',
+          pass: map['smtp.password'] ? '••••••••••••' : '',
+          hasPassword: Boolean(map['smtp.password']),
+          fromEmail: map['smtp.from_email'] || 'support@orbitahr.app',
+          fromName: map['smtp.from_name'] || 'OrbitaHR Support & Sales',
+          replyTo: map['smtp.reply_to'] || 'contact@orbitahr.app',
+          autoConfirmDemo: map['smtp.auto_confirm_demo'] !== 'false',
+          notifyAdminDemo: map['smtp.notify_admin_demo'] !== 'false',
+          adminNotificationEmail: map['smtp.admin_notification_email'] || 'admin@orbitahr.app',
+          autoSendTenantCredentials: map['smtp.auto_send_tenant_credentials'] !== 'false',
+          enableMarketing: map['smtp.enable_marketing'] !== 'false',
+          database: {
+            table: 'Setting',
+            category: 'smtp',
+            recordCount: rows.length,
+          },
+        }, 'SMTP settings retrieved successfully'),
+      );
+    } catch (error) {
+      sendControllerError(req, res, error, 'Failed to retrieve SMTP settings');
+    }
+  };
+
+  updateSmtpSettings = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const b = req.body;
+      const updates: Array<{ key: string; value: string; isSensitive: boolean }> = [];
+
+      if (b.host !== undefined) updates.push({ key: 'smtp.host', value: String(b.host), isSensitive: false });
+      if (b.port !== undefined) updates.push({ key: 'smtp.port', value: String(b.port), isSensitive: false });
+      if (b.secure !== undefined) updates.push({ key: 'smtp.secure', value: String(Boolean(b.secure)), isSensitive: false });
+      if (b.user !== undefined) updates.push({ key: 'smtp.username', value: String(b.user), isSensitive: false });
+      if (b.pass && !b.pass.includes('•••')) {
+        updates.push({ key: 'smtp.password', value: String(b.pass), isSensitive: true });
+      }
+      if (b.fromEmail !== undefined) updates.push({ key: 'smtp.from_email', value: String(b.fromEmail), isSensitive: false });
+      if (b.fromName !== undefined) updates.push({ key: 'smtp.from_name', value: String(b.fromName), isSensitive: false });
+      if (b.replyTo !== undefined) updates.push({ key: 'smtp.reply_to', value: String(b.replyTo), isSensitive: false });
+      if (b.autoConfirmDemo !== undefined) updates.push({ key: 'smtp.auto_confirm_demo', value: String(Boolean(b.autoConfirmDemo)), isSensitive: false });
+      if (b.notifyAdminDemo !== undefined) updates.push({ key: 'smtp.notify_admin_demo', value: String(Boolean(b.notifyAdminDemo)), isSensitive: false });
+      if (b.adminNotificationEmail !== undefined) updates.push({ key: 'smtp.admin_notification_email', value: String(b.adminNotificationEmail), isSensitive: false });
+      if (b.autoSendTenantCredentials !== undefined) updates.push({ key: 'smtp.auto_send_tenant_credentials', value: String(Boolean(b.autoSendTenantCredentials)), isSensitive: false });
+      if (b.enableMarketing !== undefined) updates.push({ key: 'smtp.enable_marketing', value: String(Boolean(b.enableMarketing)), isSensitive: false });
+      updates.push({ key: 'smtp.last_saved_at', value: new Date().toISOString(), isSensitive: false });
+
+      await Promise.all(
+        updates.map((item) =>
+          db.setting.upsert({
+            where: { key: item.key },
+            update: { value: item.value, category: 'smtp', isSensitive: item.isSensitive },
+            create: { key: item.key, value: item.value, category: 'smtp', isSensitive: item.isSensitive },
+          }),
+        ),
+      );
+
+      res.json(
+        successResponse({
+          saved: true,
+          table: 'Setting',
+          category: 'smtp',
+          updatedKeys: updates.map((u) => u.key),
+        }, 'SMTP settings saved to database successfully'),
+      );
+    } catch (error) {
+      sendControllerError(req, res, error, 'Failed to save SMTP settings to database');
+    }
+  };
 }

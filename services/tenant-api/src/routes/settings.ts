@@ -80,6 +80,9 @@ router.put('/general', authenticateToken, requirePermission('workspace:edit'), v
 router.get('/organization', authenticateToken, requirePermission('settings:view'), settingsController.getOrganizationSettings);
 router.put('/organization', authenticateToken, requirePermission('settings:edit'), validateOrganizationSettings, settingsController.updateOrganizationSettings);
 
+router.get('/smtp', authenticateToken, requirePermission('settings:view'), settingsController.getSmtpSettings);
+router.put('/smtp', authenticateToken, requirePermission('settings:edit'), settingsController.updateSmtpSettings);
+
 router.get('/job-board', authenticateToken, requirePermission('settings:view'), jobBoardSettingsController.getStatus);
 router.put(
   '/job-board/cors-origins',
