@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { memo, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import {
   BarChart3, Briefcase, Calendar, Check, CheckCircle2,
@@ -8,25 +8,61 @@ import {
   Play, Search, Shield, Users, X, Zap
 } from "lucide-react"
 
-/* ── Dashboard App UI ───────────────────────────────────────── */
-export function DashboardAppUI({ chartHeights, isInteractive = false }: { chartHeights: number[], isInteractive?: boolean }) {
-  const [activeSection, setActiveSection] = useState("Dashboard")
-  
-  const SIDEBAR_ITEMS = [
-    { icon: LayoutDashboard, label: "Dashboard" },
-    { icon: Users, label: "Employees" },
-    { icon: FileText, label: "Payroll" },
-    { icon: Clock, label: "Attendance" },
-    { icon: Calendar, label: "Leave" },
-    { icon: BarChart3, label: "Reports" },
-  ]
+/* ── Static Data (hoisted out of render body to avoid allocation overhead) ── */
+const SIDEBAR_ITEMS = [
+  { icon: LayoutDashboard, label: "Dashboard" },
+  { icon: Users, label: "Employees" },
+  { icon: FileText, label: "Payroll" },
+  { icon: Clock, label: "Attendance" },
+  { icon: Calendar, label: "Leave" },
+  { icon: BarChart3, label: "Reports" },
+]
 
-  const METRICS = [
-    { label: "Total Employees", val: "142", trend: "+12%", color: "var(--primary)" },
-    { label: "On Leave Today",  val: "8",    trend: "-2", color: "#f59e0b" },
-    { label: "Monthly Payroll", val: "$24k", trend: "+$2k", color: "#22c55e" },
-    { label: "Open Positions",  val: "3",    trend: "1 new", color: "#a855f7" },
-  ]
+const METRICS = [
+  { label: "Total Employees", val: "142", trend: "+12%", color: "var(--primary)" },
+  { label: "On Leave Today",  val: "8",    trend: "-2", color: "#f59e0b" },
+  { label: "Monthly Payroll", val: "$24k", trend: "+$2k", color: "#22c55e" },
+  { label: "Open Positions",  val: "3",    trend: "1 new", color: "#a855f7" },
+]
+
+const EMPLOYEE_ROWS = [
+  { name: "Sarah Jenkins", role: "Frontend Engineer", dept: "Engineering", status: "Active" },
+  { name: "Michael Chen", role: "Product Manager", dept: "Product", status: "Active" },
+  { name: "Emily Rodriguez", role: "HR Specialist", dept: "Human Resources", status: "On Leave" },
+  { name: "David Kim", role: "Backend Engineer", dept: "Engineering", status: "Active" },
+]
+
+const PAYROLL_SUMMARY = [
+  { l: "Total Processed", v: "$124,500" },
+  { l: "Taxes Withheld", v: "$32,100" },
+  { l: "Next Run Date", v: "Oct 28" },
+]
+
+const ATTENDANCE_ROWS = [
+  { name: "Sarah Jenkins", in: "08:55 AM", out: "05:05 PM", status: "On Time" },
+  { name: "Michael Chen", in: "09:15 AM", out: "--:--", status: "Late" },
+  { name: "David Kim", in: "08:50 AM", out: "05:10 PM", status: "On Time" },
+]
+
+const LEAVE_REQUESTS = [
+  { name: "Emily Rodriguez", type: "Sick Leave", dates: "Oct 25 - Oct 26 (2 days)" },
+  { name: "Marcus Johnson", type: "Annual Leave", dates: "Nov 01 - Nov 05 (5 days)" },
+  { name: "Anna Smith", type: "Personal", dates: "Oct 28 (1 day)" },
+]
+
+const REPORTS_LIST = [
+  { title: "Headcount Growth", desc: "Monthly active employees", type: "line" },
+  { title: "Turnover Rate", desc: "Q3 2023 Analysis", type: "bar" },
+  { title: "Overtime Costs", desc: "Department breakdown", type: "bar" },
+  { title: "Leave Balances", desc: "End of year summary", type: "pie" },
+]
+
+/* ── Dashboard App UI ─────────────────────────────────────────
+ * Performance: Wrapped with React.memo to prevent unnecessary re-renders
+ * on every scroll tick from parent HeroDashboardShowcase's scrollY state.
+ */
+export const DashboardAppUI = memo(function DashboardAppUI({ chartHeights, isInteractive = false }: { chartHeights: number[], isInteractive?: boolean }) {
+  const [activeSection, setActiveSection] = useState("Dashboard")
 
   return (
     <div className="flex flex-1 min-h-0 text-left">
@@ -137,12 +173,7 @@ export function DashboardAppUI({ chartHeights, isInteractive = false }: { chartH
                      </tr>
                    </thead>
                    <tbody>
-                     {[
-                       { name: "Sarah Jenkins", role: "Frontend Engineer", dept: "Engineering", status: "Active" },
-                       { name: "Michael Chen", role: "Product Manager", dept: "Product", status: "Active" },
-                       { name: "Emily Rodriguez", role: "HR Specialist", dept: "Human Resources", status: "On Leave" },
-                       { name: "David Kim", role: "Backend Engineer", dept: "Engineering", status: "Active" },
-                     ].map((emp, i) => (
+                     {EMPLOYEE_ROWS.map((emp, i) => (
                        <tr key={i} className="border-b last:border-0 hover:bg-black/5 dark:hover:bg-white/5 transition-colors" style={{ borderColor: "var(--border)" }}>
                          <td className="px-4 py-3 flex items-center gap-3 font-medium">
                            <div className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs" style={{ background: "color-mix(in srgb, var(--primary) 15%, transparent)", color: "var(--primary)" }}>{emp.name.split(' ').map(n=>n[0]).join('')}</div>
@@ -164,7 +195,7 @@ export function DashboardAppUI({ chartHeights, isInteractive = false }: { chartH
           {activeSection === "Payroll" && (
             <div className="flex flex-col gap-4" style={{ animation: "slideUpFade 0.3s ease" }}>
               <div className="grid grid-cols-3 gap-4 mb-2">
-                {[{ l: "Total Processed", v: "$124,500" }, { l: "Taxes Withheld", v: "$32,100" }, { l: "Next Run Date", v: "Oct 28" }].map(x => (
+                {PAYROLL_SUMMARY.map(x => (
                    <div key={x.l} className="p-5 rounded-xl border flex flex-col gap-1" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
                      <span className="text-xs font-bold uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>{x.l}</span>
                      <span className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>{x.v}</span>
@@ -202,11 +233,7 @@ export function DashboardAppUI({ chartHeights, isInteractive = false }: { chartH
                     </tr>
                   </thead>
                   <tbody>
-                    {[
-                      { name: "Sarah Jenkins", in: "08:55 AM", out: "05:05 PM", status: "On Time" },
-                      { name: "Michael Chen", in: "09:15 AM", out: "--:--", status: "Late" },
-                      { name: "David Kim", in: "08:50 AM", out: "05:10 PM", status: "On Time" },
-                    ].map((emp, i) => (
+                    {ATTENDANCE_ROWS.map((emp, i) => (
                       <tr key={i} className="border-b last:border-0 hover:bg-black/5 dark:hover:bg-white/5 transition-colors" style={{ borderColor: "var(--border)" }}>
                         <td className="px-4 py-3 font-medium" style={{ color: "var(--text-primary)" }}>{emp.name}</td>
                         <td className="px-4 py-3" style={{ color: "var(--text-secondary)" }}>Oct 24, 2023</td>
@@ -230,11 +257,7 @@ export function DashboardAppUI({ chartHeights, isInteractive = false }: { chartH
                 <button className="px-4 py-1.5 rounded-full text-sm font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/5" style={{ background: "transparent", color: "var(--text-muted)" }}>Approved</button>
               </div>
               <div className="flex flex-col gap-3">
-                {[
-                  { name: "Emily Rodriguez", type: "Sick Leave", dates: "Oct 25 - Oct 26 (2 days)" },
-                  { name: "Marcus Johnson", type: "Annual Leave", dates: "Nov 01 - Nov 05 (5 days)" },
-                  { name: "Anna Smith", type: "Personal", dates: "Oct 28 (1 day)" },
-                ].map((req, i) => (
+                {LEAVE_REQUESTS.map((req, i) => (
                   <div key={i} className="border rounded-xl p-4 flex items-center justify-between" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
                     <div className="flex items-center gap-4">
                       <div className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm" style={{ background: "color-mix(in srgb, var(--primary) 15%, transparent)", color: "var(--primary)" }}>{req.name.split(' ').map(n=>n[0]).join('')}</div>
@@ -255,12 +278,7 @@ export function DashboardAppUI({ chartHeights, isInteractive = false }: { chartH
 
           {activeSection === "Reports" && (
             <div className="grid grid-cols-2 gap-4" style={{ animation: "slideUpFade 0.3s ease" }}>
-              {[
-                { title: "Headcount Growth", desc: "Monthly active employees", type: "line" },
-                { title: "Turnover Rate", desc: "Q3 2023 Analysis", type: "bar" },
-                { title: "Overtime Costs", desc: "Department breakdown", type: "bar" },
-                { title: "Leave Balances", desc: "End of year summary", type: "pie" },
-              ].map((rep, i) => (
+              {REPORTS_LIST.map((rep, i) => (
                 <div key={i} className="border rounded-xl p-5 flex flex-col justify-between group cursor-pointer hover:border-primary transition-all hover:-translate-y-1 h-32 relative overflow-hidden" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
                   <div className="z-10 relative">
                     <h4 className="font-bold text-sm" style={{ color: "var(--text-primary)" }}>{rep.title}</h4>
@@ -307,7 +325,7 @@ export function DashboardAppUI({ chartHeights, isInteractive = false }: { chartH
       </div>
     </div>
   )
-}
+})
 
 /* ── Hero Dashboard Showcase ────────────────────────────────── */
 export function HeroDashboardShowcase() {
