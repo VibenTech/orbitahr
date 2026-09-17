@@ -245,8 +245,10 @@ export class DashboardService {
             },
           })
         : Promise.resolve(null),
+      // Performance optimization: Filter out employees without dateOfBirth in the DB query
+      // to reduce payload size and JS processing memory/cycles.
       db.employee.findMany({
-        where: { workspaceId, status: 'ACTIVE', deletedAt: null },
+        where: { workspaceId, status: 'ACTIVE', deletedAt: null, dateOfBirth: { not: null } },
         select: {
           firstName: true,
           lastName: true,
