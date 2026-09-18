@@ -60,4 +60,30 @@ describe('leave field-level enforcement', () => {
     expect(out.reason).toBe('SENSITIVE medical reason');
     expect(out.documentUrl).toBeDefined();
   });
+
+  it('filters an array of objects correctly in batch', () => {
+    const rule = expandFieldRule(
+      getFieldRule(reqWithFieldRule({ mode: 'exclude', list: ['reason', 'document'] }), 'leave', 'view'),
+      LEAVE_READ_MAP,
+    );
+    const list = [SAMPLE, { ...SAMPLE, id: 'lr-2', employeeName: 'Bob' }];
+    const out = filterFields(list, rule, ALWAYS_KEEP) as Record<string, unknown>[];
+    expect(out).toHaveLength(2);
+    expect(out[0]!.reason).toBeUndefined();
+    expect(out[0]!.documentUrl).toBeUndefined();
+    expect(out[0]!.employeeName).toBe('Alice');
+    expect(out[1]!.reason).toBeUndefined();
+    expect(out[1]!.employeeName).toBe('Bob');
+  });
+
+  it('handles empty arrays and mode: all gracefully', () => {
+    const openRule = expandFieldRule(getFieldRule(reqWithFieldRule(null), 'leave', 'view'), LEAVE_READ_MAP);
+    expect(filterFields([], openRule, ALWAYS_KEEP)).toEqual([]);
+
+    const excRule = expandFieldRule(
+      getFieldRule(reqWithFieldRule({ mode: 'exclude', list: ['reason'] }), 'leave', 'view'),
+      LEAVE_READ_MAP,
+    );
+    expect(filterFields([], excRule, ALWAYS_KEEP)).toEqual([]);
+  });
 });
