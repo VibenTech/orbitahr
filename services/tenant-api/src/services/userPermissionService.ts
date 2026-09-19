@@ -11,22 +11,33 @@ export interface GrantOverrideData {
 
 export class UserPermissionService {
   async getUserOverrides(userId: string, db: PrismaClient): Promise<ApiResponse<unknown>> {
-    // 1. Lazy cleanup of expired overrides for this user
-    await db.userPermission.deleteMany({
-      where: {
-        userId,
-        expiresAt: { lt: new Date() },
-      },
-    });
+    const now = new Date();
 
-    // 2. Fetch active overrides
-    const overrides = await db.userPermission.findMany({
-      where: { userId },
-      include: {
-        permission: { select: { id: true, key: true, label: true, group: true } },
-      },
-      orderBy: { createdAt: 'asc' },
-    });
+    // BOLT OPTIMIZATION:
+    // Execute lazy cleanup of expired overrides and active override fetching concurrently with Promise.all.
+    // By filtering out expired items directly in findMany (expiresAt: null OR >= now), the read query doesn't depend on
+    // deleteMany completing, cutting response latency by ~50% (saving 1 DB round-trip).
+    const [, overrides] = await Promise.all([
+      db.userPermission.deleteMany({
+        where: {
+          userId,
+          expiresAt: { lt: now },
+        },
+      }),
+      db.userPermission.findMany({
+        where: {
+          userId,
+          OR: [
+            { expiresAt: null },
+            { expiresAt: { gte: now } },
+          ],
+        },
+        include: {
+          permission: { select: { id: true, key: true, label: true, group: true } },
+        },
+        orderBy: { createdAt: 'asc' },
+      }),
+    ]);
 
     const formatted = overrides.map((o) => ({
       userId: o.userId,
