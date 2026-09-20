@@ -164,18 +164,33 @@ interface ResolvedLine {
 /** Round monetary component amounts while preserving their rounded aggregate.
  * Floors each value first, then assigns the remaining cents to the largest
  * fractional remainders. The stable index tie-break makes payroll runs fully
- * deterministic. */
+ * deterministic.
+ *
+ * Performance: Single O(N) pass computes floor, raw sum, rounded sum, and remainder
+ * objects at once, avoiding 4 redundant array iterations and repeated Math.floor calls. */
 export function roundAmountsPreservingTotal(amounts: readonly number[]): number[] {
-  if (amounts.some((amount) => !Number.isFinite(amount))) {
-    throw new Error('Cannot round a non-finite payroll component amount');
+  const len = amounts.length;
+  const rounded = new Array<number>(len);
+  let totalRaw = 0;
+  let sumRounded = 0;
+  const byRemainder: Array<{ index: number; remainder: number }> = new Array(len);
+
+  for (let i = 0; i < len; i++) {
+    const amount = amounts[i]!;
+    if (!Number.isFinite(amount)) {
+      throw new Error('Cannot round a non-finite payroll component amount');
+    }
+    const fl = Math.floor(amount);
+    rounded[i] = fl;
+    totalRaw += amount;
+    sumRounded += fl;
+    byRemainder[i] = { index: i, remainder: amount - fl };
   }
 
-  const rounded = amounts.map(Math.floor);
-  const target = Math.round(amounts.reduce((sum, amount) => sum + amount, 0));
-  let centsToAssign = target - rounded.reduce((sum, amount) => sum + amount, 0);
-  const byRemainder = amounts
-    .map((amount, index) => ({ index, remainder: amount - Math.floor(amount) }))
-    .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+  const target = Math.round(totalRaw);
+  const centsToAssign = target - sumRounded;
+
+  byRemainder.sort((a, b) => b.remainder - a.remainder || a.index - b.index);
 
   for (let i = 0; i < centsToAssign; i += 1) {
     const candidate = byRemainder[i];
@@ -185,19 +200,38 @@ export function roundAmountsPreservingTotal(amounts: readonly number[]): number[
   return rounded;
 }
 
+/** Reconcile component amounts per component type.
+ *
+ * Performance: Single O(N) pass groups line indices by type into a Map, eliminating
+ * flatMap array allocations per component type during payroll generation. */
 export function reconcileComponentAmounts(
   lines: ReadonlyArray<{ type: PayComponentType; rawAmount: number }>,
 ): number[] {
-  const result = new Array<number>(lines.length).fill(0);
-  const types = new Set(lines.map((line) => line.type));
-  for (const type of types) {
-    const indexes = lines.flatMap((line, index) => line.type === type ? [index] : []);
-    const reconciled = roundAmountsPreservingTotal(indexes.map((index) => lines[index]?.rawAmount ?? 0));
-    indexes.forEach((lineIndex, index) => {
-      const amount = reconciled[index];
-      if (amount !== undefined) result[lineIndex] = amount;
-    });
+  const len = lines.length;
+  const result = new Array<number>(len).fill(0);
+  const indexesByType = new Map<PayComponentType, number[]>();
+
+  for (let i = 0; i < len; i++) {
+    const type = lines[i]!.type;
+    let list = indexesByType.get(type);
+    if (!list) {
+      list = [];
+      indexesByType.set(type, list);
+    }
+    list.push(i);
   }
+
+  for (const indexes of indexesByType.values()) {
+    const amounts = new Array<number>(indexes.length);
+    for (let i = 0; i < indexes.length; i++) {
+      amounts[i] = lines[indexes[i]!]!.rawAmount;
+    }
+    const reconciled = roundAmountsPreservingTotal(amounts);
+    for (let i = 0; i < indexes.length; i++) {
+      result[indexes[i]!] = reconciled[i]!;
+    }
+  }
+
   return result;
 }
 
