@@ -109,12 +109,45 @@ export function OvertimeModule() {
     queryFn: async () => (await overtimePolicyApi.get()).data ?? null,
   });
 
-  // ─── KPI stats (computed from live data) ─────────────────────
-  const pendingCount = overtime.filter((o) => o.status === "pending").length;
-  const approvedCount = overtime.filter((o) => o.status === "approved").length;
-  const rejectedCount = overtime.filter((o) => o.status === "rejected").length;
-  const totalCost = overtime.reduce((s, o) => s + o.amount, 0);
-  const approvedHours = overtime.filter((o) => o.status === "approved").reduce((s, o) => s + o.hours, 0);
+  // Performance optimization (Bolt ⚡): Single-pass memoized aggregation over overtime rows
+  // replacing 6 separate unmemoized .filter() and .reduce() array traversals on every render.
+  const {
+    pendingCount,
+    pendingAmount,
+    approvedCount,
+    approvedHours,
+    rejectedCount,
+    totalCost,
+  } = React.useMemo(() => {
+    let pendingCount = 0;
+    let pendingAmount = 0;
+    let approvedCount = 0;
+    let approvedHours = 0;
+    let rejectedCount = 0;
+    let totalCost = 0;
+
+    for (const o of overtime) {
+      totalCost += o.amount;
+      if (o.status === "pending") {
+        pendingCount++;
+        pendingAmount += o.amount;
+      } else if (o.status === "approved") {
+        approvedCount++;
+        approvedHours += o.hours;
+      } else if (o.status === "rejected") {
+        rejectedCount++;
+      }
+    }
+
+    return {
+      pendingCount,
+      pendingAmount,
+      approvedCount,
+      approvedHours,
+      rejectedCount,
+      totalCost,
+    };
+  }, [overtime]);
 
   // ─── Department + per-employee summary, computed from live overtime rows ──
   const deptData = React.useMemo(() => {
@@ -173,7 +206,7 @@ export function OvertimeModule() {
           trend={[2, 3, 3, 4, 3, 4, 4]}
           footer={
             <div className="flex items-center justify-between text-[13px]">
-              <span className="text-muted-foreground">{money(overtime.filter((o) => o.status === "pending").reduce((s, o) => s + o.amount, 0))} awaiting</span>
+              <span className="text-muted-foreground">{money(pendingAmount)} awaiting</span>
               <button className="font-medium text-primary hover:underline">Review →</button>
             </div>
           }
