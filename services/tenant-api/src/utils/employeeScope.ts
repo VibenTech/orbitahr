@@ -1,6 +1,7 @@
 import type { Request } from 'express';
 import { resolveWidestScope, type PermissionScope } from './permissionScope';
 import { getDb } from './getDb';
+import { dbModuleToModuleId } from '../services/rbacShared';
 
 /* ────────────────────────────────────────────────────────────────────
    Row-level (own/team/department/all) narrowing for endpoints keyed by
@@ -27,10 +28,21 @@ export async function resolveEmployeeScope(
   if (user.isSuperAdmin) return { scope: 'all', employeeIds: null };
 
   // If detailed permissions are directly attached to the session user, honor the permission's scope
-  const directPerm = user.detailedPermissions?.find((p) => p.module === module && p.action === action);
+  const normModule = dbModuleToModuleId(module);
+  const normAction = action.toLowerCase();
+  const directPerm = user.detailedPermissions?.find(
+    (p) => dbModuleToModuleId(p.module) === normModule && p.action.toLowerCase() === normAction,
+  );
   const scope = directPerm
     ? (directPerm.scope as PermissionScope)
-    : await resolveWidestScope(user.userId, user.workspaceId!, module, action, getDb(req));
+    : await resolveWidestScope(
+        user.userId,
+        user.workspaceId!,
+        module,
+        action,
+        getDb(req),
+        user.detailedPermissions,
+      );
 
   if (!scope) return null;
   if (scope === 'all') return { scope, employeeIds: null };

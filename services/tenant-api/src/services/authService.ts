@@ -152,7 +152,7 @@ async function toAuthUser(
   const leaveApprovalScope = resolved.isSuperAdmin
     ? 'all'
     : workspaceId
-      ? await resolveWidestScope(user.id, workspaceId, 'leave', 'approve', db)
+      ? await resolveWidestScope(user.id, workspaceId, 'leave', 'approve', db, resolved.detailedPermissions)
       : null;
 
   return {
