@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
-import { Shell } from '@/components/shell';
 import { api, type Metrics } from '@/lib/api';
 import {
   Building2,
@@ -102,8 +101,8 @@ export default function DashboardPage() {
   }, []);
 
   return (
-    <Shell>
-      <div className="admin-aurora admin-aurora-soft" style={{ maxWidth: '68rem', margin: '0 auto' }}>
+
+      <div className="admin-page-container admin-dashboard-content">
         {/* Page header */}
         <div className="admin-page-header">
           <div>
@@ -155,8 +154,7 @@ export default function DashboardPage() {
         )}
 
         {/* Stat cards */}
-        <div style={{ gap: '1rem', marginBottom: '1.5rem' }}
-          className="grid-stats">
+        <div className="grid-stats admin-dashboard-stats">
           {loading ? (
             [0, 1, 2, 3].map((i) => <SkeletonCard key={i} />)
           ) : metrics ? (
@@ -192,7 +190,7 @@ export default function DashboardPage() {
 
         {/* Two-col section */}
         {metrics && (
-          <div style={{ gap: '1rem' }} className="grid-2col">
+          <div className="grid-2col admin-dashboard-panels">
             {/* Plan breakdown */}
             <div className="admin-card">
               <div className="admin-card-header">
@@ -312,7 +310,7 @@ export default function DashboardPage() {
 
         {/* Quick links */}
         {metrics && (
-          <div style={{ gap: '1rem', marginTop: '1rem' }} className="grid-3col">
+          <div className="grid-3col admin-dashboard-actions">
             {[
               { href: '/tenants', label: 'Manage Tenants', desc: 'Provision, suspend, configure', icon: Building2 },
               { href: '/demo-requests', label: 'Demo Pipeline', desc: 'Review & convert leads', icon: InboxIcon },
@@ -347,6 +345,6 @@ export default function DashboardPage() {
           </div>
         )}
       </div>
-    </Shell>
+
   );
 }

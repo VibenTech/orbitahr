@@ -2,7 +2,6 @@
 
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import { Shell } from '@/components/shell';
 import { api, type DemoRequest } from '@/lib/api';
 import {
   Search,
@@ -229,8 +228,8 @@ export default function DemoRequestsPage() {
   const totalPages = Math.ceil(total / LIMIT);
 
   return (
-    <Shell>
-      <div style={{ maxWidth: '52rem', margin: '0 auto' }}>
+    <>
+      <div className="admin-page-container">
         {/* Header */}
         <div className="admin-page-header">
           <div>
@@ -332,6 +331,6 @@ export default function DemoRequestsPage() {
           onConverted={() => { setConvertTarget(null); load(); }}
         />
       )}
-    </Shell>
+    </>
   );
 }

@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { Shell } from '@/components/shell';
 import {
   ClipboardCheck,
   Building2,
@@ -13,8 +12,16 @@ import {
 
 export default function DevTestFlagshipPage() {
   return (
-    <Shell>
-      <div className="admin-aurora admin-aurora-soft" style={{ maxWidth: '48rem', margin: '0 auto' }}>
+
+      <div className="admin-page-container">
+        <div className="admin-page-header">
+          <div>
+            <h1 className="admin-page-title">Dev Test</h1>
+            <p className="admin-page-sub">Tenant technical assessments and enablement</p>
+          </div>
+          <span className="admin-flagship-chip" style={{ padding: '4px 9px' }}>Flagship</span>
+        </div>
+
         <div
           className="admin-card admin-dev-test-hero"
           style={{
@@ -24,28 +31,6 @@ export default function DevTestFlagshipPage() {
             overflow: 'hidden',
           }}
         >
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center', marginBottom: '0.75rem' }}>
-            <span className="admin-flagship-chip" style={{ padding: '3px 8px', fontSize: '0.625rem' }}>
-              Flagship
-            </span>
-            <span
-              style={{
-                fontSize: '0.6875rem',
-                fontFamily: 'JetBrains Mono, monospace',
-                color: 'var(--text-muted)',
-                letterSpacing: '0.04em',
-                textTransform: 'uppercase',
-              }}
-            >
-              Tenant experience
-            </span>
-          </div>
-          <h1 className="admin-page-title" style={{ marginBottom: '0.5rem' }}>
-            <span className="admin-page-title-gradient" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <ClipboardCheck size={28} strokeWidth={1.5} />
-              Dev Test
-            </span>
-          </h1>
           <p className="admin-page-sub" style={{ maxWidth: '36rem', lineHeight: 1.6 }}>
             OrbitaHR ships with Dev Test — structured assessments your tenants run inside their workspace.
             Admins invite engineering and product profiles, track attempts, and review scores without bolt-on tools.
@@ -67,7 +52,7 @@ export default function DevTestFlagshipPage() {
           </Link>
         </div>
 
-        <div style={{ gap: '1rem' }} className="grid-2col">
+        <div className="grid-2col admin-page-panels">
           <div className="admin-card">
             <div className="admin-card-header">
               <span className="admin-card-title">Why it matters</span>
@@ -104,6 +89,6 @@ export default function DevTestFlagshipPage() {
           </div>
         </div>
       </div>
-    </Shell>
+
   );
 }

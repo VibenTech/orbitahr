@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { api, type DemoRequest } from '@/lib/api';
 import { TENANT_FEATURE_OPTIONS } from '@/lib/tenant-features';
 import { X, Loader2, Mail, User, Eye, EyeOff } from 'lucide-react';
+import { FeatureModuleSelector } from '../tenants/feature-module-selector';
 
 const PLANS = ['STARTER', 'GROWTH', 'ENTERPRISE'];
 
@@ -44,14 +45,6 @@ export function ConvertModal({ demoRequest, onClose, onConverted }: Props) {
   const set = (key: string, value: unknown) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
-  const toggleFeature = (f: string) =>
-    setForm((prev) => ({
-      ...prev,
-      features: prev.features.includes(f)
-        ? prev.features.filter((x) => x !== f)
-        : [...prev.features, f],
-    }));
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -68,7 +61,7 @@ export function ConvertModal({ demoRequest, onClose, onConverted }: Props) {
 
   return (
     <div className="admin-modal-overlay">
-      <div className="admin-modal">
+      <div className="admin-modal admin-modal-features">
         <div className="admin-modal-header">
           <div>
             <div className="admin-modal-title">Convert to Tenant</div>
@@ -156,22 +149,12 @@ export function ConvertModal({ demoRequest, onClose, onConverted }: Props) {
               </select>
             </div>
 
-            <div>
-              <label className="admin-label">Features</label>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.125rem' }}>
-                {CONVERT_FEATURE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    title={opt.hint ?? opt.label}
-                    onClick={() => toggleFeature(opt.id)}
-                    className={`admin-chip${form.features.includes(opt.id) ? ' active' : ''}`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <FeatureModuleSelector
+              selected={form.features}
+              onChange={(features) => set('features', features)}
+              options={CONVERT_FEATURE_OPTIONS}
+              description="Choose the modules to include when creating this tenant."
+            />
 
             {error && (
               <div className="admin-alert-error">

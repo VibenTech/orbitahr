@@ -3,7 +3,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Shell } from '@/components/shell';
 import { api, type Tenant, type TenantUsage } from '@/lib/api';
 import {
   ArrowLeft,
@@ -47,7 +46,7 @@ const FEATURE_LABELS: Record<string, string> = {
   projects: 'Projects', employees: 'Employees', documents: 'Documents',
   assets: 'Assets', communication: 'Communication',
 };
-import { tenantFeatureLabel } from '@/lib/tenant-features';
+import { FeatureModuleSelector } from '../feature-module-selector';
 import { ResetPasswordModal } from './reset-password-modal';
 import { CreateAdminUserModal } from './create-admin-user-modal';
 import { EditTenantModal } from '../edit-tenant-modal';
@@ -161,18 +160,18 @@ export default function TenantDetailPage() {
 
   if (loading) {
     return (
-      <Shell>
-        <div className="admin-empty" style={{ padding: '4rem' }}>
+
+        <div className="admin-page-container admin-empty" style={{ padding: '4rem' }}>
           <div className="admin-spinner" style={{ margin: '0 auto' }} />
         </div>
-      </Shell>
+
     );
   }
 
   if (error || !tenant) {
     return (
-      <Shell>
-        <div style={{ maxWidth: '40rem', margin: '2rem auto' }}>
+
+        <div className="admin-page-container">
           <div className="admin-alert-error" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <AlertTriangle size={16} /> {error || 'Tenant not found.'}
           </div>
@@ -180,13 +179,13 @@ export default function TenantDetailPage() {
             <ArrowLeft size={14} /> Back to Tenants
           </button>
         </div>
-      </Shell>
+
     );
   }
 
   return (
-    <Shell>
-      <div style={{ maxWidth: '56rem', margin: '0 auto' }}>
+    <>
+      <div className="admin-page-container">
         {/* Breadcrumb */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.5rem' }}>
           <Link href="/tenants" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.8125rem', color: 'var(--text-muted)', textDecoration: 'none' }}
@@ -212,7 +211,7 @@ export default function TenantDetailPage() {
         )}
 
         {/* Header */}
-        <div className="admin-page-header" style={{ marginBottom: '1.5rem' }}>
+        <div className="admin-page-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
             <div style={{ width: 44, height: 44, borderRadius: 12, background: 'var(--primary-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: isDeleted ? 0.5 : 1 }}>
               <Building2 size={22} strokeWidth={1.5} style={{ color: 'var(--primary)' }} />
@@ -241,7 +240,7 @@ export default function TenantDetailPage() {
               </div>
             </div>
           </div>
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          <div className="admin-page-header-actions">
             {!isDeleted && (
               <>
                 <button
@@ -430,13 +429,7 @@ export default function TenantDetailPage() {
           {tenant.features.length === 0 ? (
             <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', margin: 0 }}>No features enabled.</p>
           ) : (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-              {tenant.features.map((f) => (
-                <span key={f} className="admin-chip active" style={{ cursor: 'default' }} title={f}>
-                  {tenantFeatureLabel(f)}
-                </span>
-              ))}
-            </div>
+            <FeatureModuleSelector selected={tenant.features} viewOnly hideHeading />
           )}
         </Section>
 
@@ -526,6 +519,6 @@ export default function TenantDetailPage() {
           }}
         />
       )}
-    </Shell>
+    </>
   );
 }

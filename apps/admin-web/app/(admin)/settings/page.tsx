@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Shell } from '@/components/shell';
 import { api, type SmtpSettings, type MailLog } from '@/lib/api';
 import {
   Server,
@@ -157,34 +156,27 @@ export default function SmtpSettingsPage() {
   }
 
   return (
-    <Shell>
-      <div style={{ maxWidth: 1200, margin: '0 auto', paddingBottom: 48 }}>
+
+      <div className="admin-page-container">
         {/* Header */}
-        <div style={{ marginBottom: 28, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div className="admin-page-header">
           <div>
-            <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0, color: 'var(--foreground)' }}>
+            <h1 className="admin-page-title">
               SMTP & Mail Server Configuration
             </h1>
-            <p style={{ margin: '4px 0 0', fontSize: 14, color: 'var(--muted-foreground)' }}>
+            <p className="admin-page-sub">
               Configure master mail delivery, live connection diagnostics, and automated platform event triggers.
             </p>
           </div>
           <button
             onClick={handleSave}
             disabled={saving || loading}
+            className={`admin-btn ${savedSuccess ? 'admin-btn-success' : 'admin-btn-primary'}`}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: 8,
-              padding: '10px 20px',
-              borderRadius: 8,
-              background: savedSuccess ? '#10b981' : 'var(--primary, #4f46e5)',
-              color: '#fff',
-              border: 'none',
-              fontWeight: 600,
-              fontSize: 14,
               cursor: saving ? 'not-allowed' : 'pointer',
-              transition: 'all 0.2s ease',
             }}
           >
             {savedSuccess ? (
@@ -717,6 +709,6 @@ export default function SmtpSettingsPage() {
           </div>
         </div>
       </div>
-    </Shell>
+
   );
 }

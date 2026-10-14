@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import { api, type Tenant } from '@/lib/api';
-import { TENANT_FEATURE_IDS, TENANT_FEATURE_OPTIONS } from '@/lib/tenant-features';
 import { X, Loader2 } from 'lucide-react';
+import { FeatureModuleSelector } from './feature-module-selector';
 
 const PLANS = ['STARTER', 'GROWTH', 'ENTERPRISE'];
 
@@ -25,23 +25,6 @@ export function EditTenantModal({ tenant, onClose, onUpdated }: Props) {
 
   const set = (key: string, value: unknown) =>
     setForm((prev) => ({ ...prev, [key]: value }));
-
-  const toggleFeature = (f: string) => {
-    setForm((prev) => ({
-      ...prev,
-      features: prev.features.includes(f)
-        ? prev.features.filter((x) => x !== f)
-        : [...prev.features, f],
-    }));
-  };
-
-  const enableAllFeatures = () => {
-    setForm((prev) => ({ ...prev, features: [...TENANT_FEATURE_IDS] }));
-  };
-
-  const clearAllFeatures = () => {
-    setForm((prev) => ({ ...prev, features: [] }));
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,7 +48,7 @@ export function EditTenantModal({ tenant, onClose, onUpdated }: Props) {
 
   return (
     <div className="admin-modal-overlay">
-      <div className="admin-modal">
+      <div className="admin-modal admin-modal-features">
         <div className="admin-modal-header">
           <div>
             <div className="admin-modal-title">Edit Tenant</div>
@@ -115,48 +98,10 @@ export function EditTenantModal({ tenant, onClose, onUpdated }: Props) {
               />
             </div>
 
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
-                <label className="admin-label">
-                  Features
-                  <span
-                    style={{
-                      display: 'block',
-                      fontWeight: 400,
-                      marginTop: '0.125rem',
-                      fontSize: '0.6875rem',
-                      color: 'var(--text-muted)',
-                    }}
-                  >
-                    Turn on Career site API tester so workspace admins get Jobs → API test (tenant still needs Recruitment).
-                  </span>
-                </label>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <button type="button" className="admin-btn admin-btn-ghost" onClick={enableAllFeatures}>
-                    Enable all
-                  </button>
-                  <button type="button" className="admin-btn admin-btn-ghost" onClick={clearAllFeatures}>
-                    Clear all
-                  </button>
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.125rem' }}>
-                {TENANT_FEATURE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    title={opt.hint ?? opt.label}
-                    onClick={() => toggleFeature(opt.id)}
-                    className={`admin-chip${form.features.includes(opt.id) ? ' active' : ''}`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-              <p style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', marginTop: '0.5rem', fontFamily: 'JetBrains Mono, monospace' }}>
-                {form.features.length} feature{form.features.length !== 1 ? 's' : ''} enabled
-              </p>
-            </div>
+            <FeatureModuleSelector
+              selected={form.features}
+              onChange={(features) => set('features', features)}
+            />
 
             {error && (
               <div className="admin-alert-error">

@@ -3,7 +3,6 @@
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { Shell } from '@/components/shell';
 import { api, type Tenant } from '@/lib/api';
 import {
   Search,
@@ -220,8 +219,8 @@ export default function TenantsPage() {
   const deletedCount = tenants.filter((t) => !!t.deletedAt).length;
 
   return (
-    <Shell>
-      <div style={{ maxWidth: '72rem', margin: '0 auto' }}>
+    <>
+      <div className="admin-page-container">
         {/* Header */}
         <div className="admin-page-header">
           <div>
@@ -341,6 +340,6 @@ export default function TenantsPage() {
           }}
         />
       )}
-    </Shell>
+    </>
   );
 }

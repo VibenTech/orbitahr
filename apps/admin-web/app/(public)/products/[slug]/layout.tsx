@@ -31,7 +31,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
 
   const canonicalUrl = `${SITE_URL}/products/${slug}`
-  const titleTag = `${feature.title} Software — ${feature.roi.value} ${feature.roi.label} | ${SITE_NAME}`
+  const titleTag = feature.availability === "coming-soon"
+    ? `${feature.title} — Coming Soon | ${SITE_NAME}`
+    : `${feature.title} Software — ${feature.roi.value} ${feature.roi.label} | ${SITE_NAME}`
   // trim description to ≤155 chars for GSC CTR optimisation
   const metaDesc = feature.description.length > 155
     ? feature.description.slice(0, 152) + "…"
@@ -89,7 +91,7 @@ function buildJsonLd(slug: string) {
     "url": canonicalUrl,
     "description": feature.description,
     "featureList": feature.highlights.map(h => `${h.name}: ${h.desc}`),
-    "offers": {
+    ...(feature.availability === "coming-soon" ? {} : { "offers": {
       "@type": "Offer",
       "price": "9.00",
       "priceCurrency": "USD",
@@ -99,14 +101,14 @@ function buildJsonLd(slug: string) {
         "priceCurrency": "USD",
         "unitText": "per employee / month",
       },
-    },
-    "aggregateRating": {
+    } }),
+    ...(feature.availability === "coming-soon" ? {} : { "aggregateRating": {
       "@type": "AggregateRating",
       "ratingValue": "4.8",
       "reviewCount": "1247",
       "bestRating": "5",
       "worstRating": "1",
-    },
+    } }),
     "provider": {
       "@type": "Organization",
       "name": SITE_NAME,

@@ -54,6 +54,36 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.75,
     },
     {
+      url: `${SITE_URL}/integrations`,
+      lastModified: NOW,
+      changeFrequency: 'monthly',
+      priority: 0.7,
+    },
+    {
+      url: `${SITE_URL}/changelog`,
+      lastModified: NOW,
+      changeFrequency: 'weekly',
+      priority: 0.55,
+    },
+    {
+      url: `${SITE_URL}/security`,
+      lastModified: NOW,
+      changeFrequency: 'monthly',
+      priority: 0.65,
+    },
+    {
+      url: `${SITE_URL}/blog`,
+      lastModified: NOW,
+      changeFrequency: 'weekly',
+      priority: 0.6,
+    },
+    {
+      url: `${SITE_URL}/press`,
+      lastModified: NOW,
+      changeFrequency: 'monthly',
+      priority: 0.4,
+    },
+    {
       url: `${SITE_URL}/careers`,
       lastModified: NOW,
       changeFrequency: 'weekly',       /* updated frequently as jobs open/close */
@@ -69,6 +99,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
     {
       url: `${SITE_URL}/terms`,
       lastModified: new Date('2025-01-01'),
+      changeFrequency: 'yearly',
+      priority: 0.30,
+    },
+    {
+      url: `${SITE_URL}/cookies`,
+      lastModified: NOW,
+      changeFrequency: 'yearly',
+      priority: 0.30,
+    },
+    {
+      url: `${SITE_URL}/gdpr`,
+      lastModified: NOW,
       changeFrequency: 'yearly',
       priority: 0.30,
     },

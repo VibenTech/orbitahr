@@ -9,19 +9,18 @@ const COLS = [
     links: [
       { href: "/products", label: "Products" },
       { href: "/pricing",  label: "Pricing" },
-      { href: "/products", label: "Integrations" },
-      { href: "/demo",     label: "Changelog" },
-      { href: "/demo",     label: "Security" },
+      { href: "/integrations", label: "Integrations" },
+      { href: "/changelog",    label: "Changelog" },
+      { href: "/security",     label: "Security" },
     ],
   },
   {
     heading: "Company",
     links: [
       { href: "/about",   label: "About" },
-      { href: "/demo",    label: "Blog" },
-      { href: "/demo",    label: "Careers" },
+      { href: "/blog",    label: "Blog" },
       { href: "/contact", label: "Contact" },
-      { href: "/demo",    label: "Press" },
+      { href: "/press",   label: "Press" },
     ],
   },
   {
@@ -29,8 +28,8 @@ const COLS = [
     links: [
       { href: "/privacy", label: "Privacy Policy" },
       { href: "/terms",   label: "Terms of Service" },
-      { href: "/privacy", label: "Cookie Policy" },
-      { href: "/privacy", label: "GDPR" },
+      { href: "/cookies", label: "Cookie Policy" },
+      { href: "/gdpr",    label: "GDPR" },
     ],
   },
 ]

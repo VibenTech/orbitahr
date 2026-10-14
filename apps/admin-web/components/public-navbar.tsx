@@ -91,7 +91,6 @@ const USE_CASE_COLS = [
 const NAV_LINKS = [
   { href: "/pricing", label: "Pricing" },
   { href: "/about",   label: "About" },
-  { href: "/careers", label: "Careers" },
   { href: "/contact", label: "Contact" },
 ]
 
@@ -180,7 +179,7 @@ export default function PublicNavbar() {
               mounted={mounted}
               delay={0}
             >
-              <div className="grid grid-cols-4 gap-6 p-7" style={{ width: "860px" }}>
+              <div className="mega-menu-panel mega-menu-platform grid grid-cols-4 gap-6 p-7">
                 {PLATFORM_COLS.map(({ heading, items }) => (
                   <div key={heading}>
                     <p className="mb-3" style={{
@@ -193,7 +192,7 @@ export default function PublicNavbar() {
                         <li key={label}>
                           <Link
                             href={href}
-                            className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-primary/5 transition-colors group"
+                            className="mega-menu-item flex items-center gap-2 px-2 py-1.5 rounded-lg transition-colors group"
                             style={{ textDecoration: "none" }}
                           >
                             <Icon size={13} style={{ color: "var(--primary)", flexShrink: 0 }} />
@@ -214,7 +213,7 @@ export default function PublicNavbar() {
               mounted={mounted}
               delay={60}
             >
-              <div className="grid grid-cols-3 gap-6 p-7" style={{ width: "700px" }}>
+              <div className="mega-menu-panel mega-menu-usecases grid grid-cols-3 gap-6 p-7">
                 {USE_CASE_COLS.map(({ heading, items }) => (
                   <div key={heading}>
                     <p className="mb-3" style={{
@@ -227,7 +226,7 @@ export default function PublicNavbar() {
                         <li key={label}>
                           <Link
                             href={href}
-                            className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-primary/5 transition-colors group"
+                            className="mega-menu-item flex items-center gap-2 px-2 py-1.5 rounded-lg transition-colors group"
                             style={{ textDecoration: "none" }}
                           >
                             <Icon size={13} style={{ color: "var(--primary)", flexShrink: 0 }} />
@@ -396,9 +395,52 @@ function MegaMenu({
 }: {
   label: string; active: boolean; mounted: boolean; delay: number; children: React.ReactNode
 }) {
+  const [open, setOpen] = useState(false)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const menuId = `mega-menu-${label.toLowerCase().replace(/\s+/g, "-")}`
+
+  const cancelClose = () => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
+    closeTimerRef.current = null
+  }
+  const scheduleClose = () => {
+    cancelClose()
+    closeTimerRef.current = setTimeout(() => setOpen(false), 400)
+  }
+
+  useEffect(() => () => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
+  }, [])
+
   return (
-    <div className="group relative">
+    <div
+      className={`mega-menu-trigger${open ? " is-open" : ""}`}
+      onMouseEnter={() => { cancelClose(); setOpen(true) }}
+      onMouseLeave={scheduleClose}
+      onFocus={() => { cancelClose(); setOpen(true) }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) scheduleClose()
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          cancelClose()
+          setOpen(false)
+          buttonRef.current?.focus()
+        }
+      }}
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest("a")) {
+          cancelClose()
+          setOpen(false)
+        }
+      }}
+    >
       <button
+        ref={buttonRef}
+        type="button"
+        aria-expanded={open}
+        aria-controls={menuId}
         className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
         style={{
           color: active ? "var(--primary)" : "var(--text-muted)",
@@ -408,8 +450,7 @@ function MegaMenu({
           transform: mounted ? "translateY(0)" : "translateY(-6px)",
           transition: `opacity 0.4s ease ${delay}ms, transform 0.4s var(--ease-spring) ${delay}ms, color 0.2s`,
         }}
-        onMouseEnter={e => { if (!active) (e.currentTarget as HTMLElement).style.color = "var(--text-primary)" }}
-        onMouseLeave={e => { if (!active) (e.currentTarget as HTMLElement).style.color = "var(--text-muted)" }}
+        onClick={() => setOpen(true)}
       >
         {label}
         <ChevronDown
@@ -417,28 +458,17 @@ function MegaMenu({
           style={{
             transition: "transform 0.25s var(--ease-spring)",
           }}
-          className="group-hover:rotate-180"
+          className="mega-menu-chevron"
         />
       </button>
 
       {/* Dropdown */}
       <div
-        className="absolute top-full left-1/2 -translate-x-1/2 pt-2 z-50"
-        style={{
-          opacity: 0, visibility: "hidden", pointerEvents: "none",
-          transform: "translateY(6px)",
-          transition: "opacity 0.22s ease, transform 0.22s var(--ease-spring), visibility 0.22s",
-        }}
-        onMouseEnter={e => {
-          const el = e.currentTarget as HTMLElement
-          el.style.opacity = "1"; el.style.visibility = "visible"
-          el.style.pointerEvents = "auto"; el.style.transform = "translateY(0)"
-        }}
-        onMouseLeave={e => {
-          const el = e.currentTarget as HTMLElement
-          el.style.opacity = "0"; el.style.visibility = "hidden"
-          el.style.pointerEvents = "none"; el.style.transform = "translateY(6px)"
-        }}
+        id={menuId}
+        className="mega-menu-dropdown"
+        aria-hidden={!open}
+        onMouseEnter={() => { cancelClose(); setOpen(true) }}
+        onMouseLeave={scheduleClose}
       >
         <div style={{
           background: "var(--background)", border: "1px solid var(--border)",
@@ -449,21 +479,6 @@ function MegaMenu({
         </div>
       </div>
 
-      {/* Invisible hover bridge (button → dropdown) */}
-      <style>{`
-        .group:hover > div[class*="absolute"] {
-          opacity: 1 !important;
-          visibility: visible !important;
-          pointer-events: auto !important;
-          transform: translateY(0) !important;
-        }
-        .group-hover\\:rotate-180 {
-          transition: transform 0.25s var(--ease-spring, cubic-bezier(0.16,1,0.3,1));
-        }
-        .group:hover .group-hover\\:rotate-180 {
-          transform: rotate(180deg);
-        }
-      `}</style>
     </div>
   )
 }

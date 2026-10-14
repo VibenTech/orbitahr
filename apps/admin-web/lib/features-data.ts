@@ -9,6 +9,7 @@ export type MockupType =
 
 export interface FeatureDetails {
   title: string
+  availability?: "coming-soon"
   category: string
   headline: string
   description: string
@@ -813,20 +814,21 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
   },
   "webhooks-api": {
     title: "Webhooks & API",
+    availability: "coming-soon",
     category: "Analytics & Admin",
-    headline: "Connect any external tool via REST API or webhooks",
-    description: "A fully documented REST API and real-time webhook system lets you connect OrbitaHR to any external tool — accounting software, ERPs, CRMs, and more.",
+    headline: "Connect your HR stack with APIs and webhooks",
+    description: "Webhooks & API is coming soon. We’re preparing integration tools to connect OrbitaHR with accounting, ERP, CRM, and internal systems.",
     highlights: [
-      { name: "REST API", desc: "Full CRUD access to employees, payroll, and HR data via API." },
-      { name: "Real-Time Webhooks", desc: "Push events to external systems on create, update, or delete." },
-      { name: "API Key Management", desc: "Issue, rotate, and revoke API keys per integration partner." },
+      { name: "REST API", desc: "Planned: securely access supported HR records and workflows through documented endpoints." },
+      { name: "Webhooks", desc: "Planned: send event updates to connected external systems." },
+      { name: "API access management", desc: "Planned: manage and revoke credentials for integration partners." },
     ],
-    roi: { label: "Integration development time", value: "-60%" },
-    stats: [{ label: "Endpoints", value: "200+" }, { label: "Webhook events", value: "50+ types" }, { label: "Auth method", value: "API Key + OAuth" }],
+    roi: { label: "Availability", value: "Coming soon" },
+    stats: [{ label: "Availability", value: "Coming soon" }, { label: "API documentation", value: "In development" }, { label: "Webhook support", value: "Planned" }],
     iconName: "Zap", mockupType: "default",
     faqs: [
-      { q: "Is there a public API documentation portal?", a: "Yes — OrbitaHR provides fully documented REST API references with sandbox access for integration development and testing." },
-      { q: "What events can trigger webhooks?", a: "Over 50 event types trigger webhooks including employee create/update/delete, payroll run completed, leave approved, and more." },
+      { q: "Is Webhooks & API available now?", a: "Not yet. The Webhooks & API product is coming soon. Contact our team to discuss your integration needs." },
+      { q: "Which integrations are planned?", a: "We are preparing API and webhook capabilities for connecting OrbitaHR to external business systems. Supported endpoints and events will be shared when the feature is ready." },
     ],
   },
 }

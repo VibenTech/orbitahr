@@ -51,9 +51,7 @@ export function ThemeSwitcher() {
             style={{
               position: 'absolute', top: 0, left: '1rem', right: '1rem',
               height: '1.5px',
-              backgroundImage: 'var(--beam-gradient)',
-              backgroundSize: '200% 100%',
-              animation: 'color-flow 6s ease-in-out infinite',
+              background: 'var(--primary)',
               borderRadius: '999px',
               pointerEvents: 'none',
             }}
@@ -93,7 +91,7 @@ export function ThemeSwitcher() {
                   left: mode === 'light' ? '2px' : 'calc(50% + 0px)',
                   width: 'calc(50% - 2px)',
                   borderRadius: '999px',
-                  background: 'linear-gradient(135deg, var(--primary), var(--accent-secondary, var(--primary-hover)))',
+                  background: 'var(--primary)',
                   boxShadow: '0 2px 8px var(--primary-glow)',
                   transition: 'left 0.3s var(--ease-spring)',
                 }}
@@ -166,8 +164,7 @@ export function ThemeSwitcher() {
                       style={{
                         height: '3px',
                         borderRadius: '2px',
-                        backgroundImage: `linear-gradient(90deg, ${p.primary}, ${p.text})`,
-                        backgroundSize: '200% 100%',
+                        background: p.primary,
                       }}
                     />
                   </div>
@@ -216,7 +213,7 @@ export function ThemeSwitcher() {
         style={{
           width: '2.75rem', height: '2.75rem', borderRadius: '50%',
           background: open
-            ? 'linear-gradient(135deg, var(--primary), var(--accent-secondary, var(--primary-hover)))'
+            ? 'var(--primary)'
             : 'var(--surface)',
           border: '1px solid var(--border)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',

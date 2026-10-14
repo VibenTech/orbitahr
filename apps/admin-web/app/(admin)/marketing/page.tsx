@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Shell } from '@/components/shell';
 import {
   api,
   type MarketingStats,
@@ -265,37 +264,25 @@ export default function MarketingPage() {
   }
 
   return (
-    <Shell>
-      <div style={{ maxWidth: 1200, margin: '0 auto', paddingBottom: 48 }}>
+
+      <div className="admin-page-container">
         {/* Top Header */}
-        <div style={{ marginBottom: 24, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div className="admin-page-header">
           <div>
-            <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0, color: 'var(--foreground)' }}>
+            <h1 className="admin-page-title">
               Marketing & Growth Hub
             </h1>
-            <p style={{ margin: '4px 0 0', fontSize: 14, color: 'var(--muted-foreground)' }}>
+            <p className="admin-page-sub">
               Create targeted campaigns, manage prospective leads, and broadcast announcements to your audience.
             </p>
           </div>
-          <div style={{ display: 'flex', gap: 10 }}>
+          <div className="admin-page-header-actions">
             <button
               onClick={() => {
                 handleSelectTemplate('feature_release_2026');
                 setActiveTab('studio');
               }}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '9px 16px',
-                borderRadius: 8,
-                background: '#4f46e5',
-                color: '#fff',
-                border: 'none',
-                fontWeight: 600,
-                fontSize: 13,
-                cursor: 'pointer',
-              }}
+              className="admin-btn admin-btn-primary"
             >
               <Plus size={16} /> New Campaign
             </button>
@@ -380,49 +367,31 @@ export default function MarketingPage() {
         )}
 
         {/* Tab Navigation */}
-        <div style={{ display: 'flex', borderBottom: '1px solid var(--border, #e2e8f0)', marginBottom: 24 }}>
+        <div className="marketing-tabs" role="tablist" aria-label="Marketing sections">
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'campaigns'}
             onClick={() => setActiveTab('campaigns')}
-            style={{
-              padding: '10px 18px',
-              fontSize: 14,
-              fontWeight: 600,
-              background: 'none',
-              border: 'none',
-              borderBottom: activeTab === 'campaigns' ? '2px solid #4f46e5' : '2px solid transparent',
-              color: activeTab === 'campaigns' ? '#4f46e5' : 'var(--muted-foreground)',
-              cursor: 'pointer',
-            }}
+            className={`marketing-tab${activeTab === 'campaigns' ? ' is-active' : ''}`}
           >
             Campaigns ({campaigns.length})
           </button>
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'studio'}
             onClick={() => setActiveTab('studio')}
-            style={{
-              padding: '10px 18px',
-              fontSize: 14,
-              fontWeight: 600,
-              background: 'none',
-              border: 'none',
-              borderBottom: activeTab === 'studio' ? '2px solid #4f46e5' : '2px solid transparent',
-              color: activeTab === 'studio' ? '#4f46e5' : 'var(--muted-foreground)',
-              cursor: 'pointer',
-            }}
+            className={`marketing-tab${activeTab === 'studio' ? ' is-active' : ''}`}
           >
             Campaign Studio & Templates
           </button>
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'leads'}
             onClick={() => setActiveTab('leads')}
-            style={{
-              padding: '10px 18px',
-              fontSize: 14,
-              fontWeight: 600,
-              background: 'none',
-              border: 'none',
-              borderBottom: activeTab === 'leads' ? '2px solid #4f46e5' : '2px solid transparent',
-              color: activeTab === 'leads' ? '#4f46e5' : 'var(--muted-foreground)',
-              cursor: 'pointer',
-            }}
+            className={`marketing-tab${activeTab === 'leads' ? ' is-active' : ''}`}
           >
             Audience & Leads Directory
           </button>
@@ -436,17 +405,7 @@ export default function MarketingPage() {
               <button
                 onClick={loadAll}
                 disabled={loading}
-                style={{
-                  padding: '6px 12px',
-                  borderRadius: 6,
-                  border: '1px solid var(--border, #cbd5e1)',
-                  background: 'var(--background)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  fontSize: 12,
-                }}
+                className="admin-btn admin-btn-ghost admin-btn-sm"
               >
                 <RefreshCw size={12} className={loading ? 'admin-spin' : ''} /> Refresh
               </button>
@@ -459,16 +418,7 @@ export default function MarketingPage() {
                 <p style={{ fontSize: 13, margin: '4px 0 16px' }}>Compose your first newsletter or feature release in Campaign Studio.</p>
                 <button
                   onClick={() => setActiveTab('studio')}
-                  style={{
-                    padding: '8px 16px',
-                    borderRadius: 6,
-                    background: '#4f46e5',
-                    color: '#fff',
-                    border: 'none',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
+                  className="admin-btn admin-btn-primary"
                 >
                   Open Campaign Studio
                 </button>
@@ -527,17 +477,9 @@ export default function MarketingPage() {
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                       <button
                         onClick={() => handleSendTest(camp.id)}
-                        style={{
-                          padding: '7px 12px',
-                          borderRadius: 6,
-                          border: '1px solid var(--border, #cbd5e1)',
-                          background: 'var(--card, #fff)',
-                          fontSize: 12,
-                          fontWeight: 500,
-                          cursor: 'pointer',
-                        }}
+                        className="admin-btn admin-btn-ghost admin-btn-sm"
                       >
-                        Send Test
+                        <Mail size={13} /> Send Test
                       </button>
 
                       {camp.status !== 'SENT' && (
@@ -964,6 +906,6 @@ export default function MarketingPage() {
           </div>
         )}
       </div>
-    </Shell>
+
   );
 }

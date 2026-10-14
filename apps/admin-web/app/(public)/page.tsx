@@ -878,7 +878,7 @@ export default function HomePage() {
 
           <div className="text-center mt-12 reveal">
             <p className="mb-4" style={{ fontSize: "0.875rem", color: "var(--text-muted)" }}>Still have questions?</p>
-            <Link href="/demo" className="btn-ghost">
+            <Link href="/demo" className="btn-ghost faq-team-link">
               Talk to our team <ArrowRight size={15} />
             </Link>
           </div>

@@ -354,6 +354,17 @@ function DefaultMockup({ Icon, title }: { Icon: React.ElementType; title: string
   )
 }
 
+function ComingSoonMockup() {
+  return (
+    <div className="product-coming-soon-panel">
+      <span className="product-coming-soon-icon"><Zap size={26} /></span>
+      <strong>In development</strong>
+      <p>We’re preparing secure API access and webhook workflows for OrbitaHR.</p>
+      <span className="product-status-pill">Coming soon</span>
+    </div>
+  )
+}
+
 /* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
    PAGE
 â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
@@ -384,6 +395,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
   }
 
   const FeatureIcon = ICON_MAP[feature.iconName] || Globe
+  const isComingSoon = feature.availability === "coming-soon"
 
   const MockupMap: Record<MockupType, React.ReactNode> = {
     directory: <DirectoryMockup />,
@@ -429,10 +441,11 @@ export default async function ProductDetailPage({ params }: PageProps) {
             className="grid-cols-1 lg:grid-cols-2">
             {/* Left â€” headline */}
             <div>
-              <div className="hero-eyebrow mb-4">
+              <div className="hero-eyebrow product-availability-row mb-4">
                 <span className="section-badge">
                   <FeatureIcon size={11} /> {feature.category}
                 </span>
+                {isComingSoon && <span className="product-status-pill">Coming soon</span>}
               </div>
               <h1 className="hero-title font-serif" style={{
                 fontSize: "clamp(2rem, 5vw, 3.75rem)",
@@ -450,8 +463,8 @@ export default async function ProductDetailPage({ params }: PageProps) {
               </p>
 
               <div className="hero-cta flex flex-wrap gap-3">
-                <Link href="/demo" className="btn-primary">
-                  Request Demo <ArrowRight size={15} />
+                <Link href={isComingSoon ? "/contact" : "/demo"} className="btn-primary">
+                  {isComingSoon ? "Ask about availability" : "Request Demo"} <ArrowRight size={15} />
                 </Link>
                 <Link href="/products" className="btn-ghost">
                   â† All Features
@@ -474,9 +487,9 @@ export default async function ProductDetailPage({ params }: PageProps) {
                 background: "var(--primary-glow)", borderRadius: "50%", filter: "blur(40px)",
               }} />
               <p style={{ fontSize: "0.625rem", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.12em", fontWeight: 700, marginBottom: "1rem" }}>
-                Estimated ROI Metric
+                {isComingSoon ? "Feature Availability" : "Estimated ROI Metric"}
               </p>
-              <div className="shimmer-text" style={{ fontSize: "clamp(3rem, 8vw, 4.5rem)", fontWeight: 800, lineHeight: 1, marginBottom: "0.5rem" }}>
+              <div className={isComingSoon ? "product-availability-value" : "shimmer-text"} style={{ fontSize: isComingSoon ? "clamp(2.2rem, 5vw, 3rem)" : "clamp(3rem, 8vw, 4.5rem)", fontWeight: 800, lineHeight: 1, marginBottom: "0.5rem" }}>
                 {feature.roi.value}
               </div>
               <p style={{ fontSize: "0.9375rem", color: "var(--text-muted)", fontWeight: 500 }}>
@@ -517,10 +530,10 @@ export default async function ProductDetailPage({ params }: PageProps) {
             {/* Interactive Console Mockup */}
             <div className="reveal">
               <p style={{ fontSize: "0.75rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--primary)", marginBottom: "1rem" }}>
-                Live Preview
+                {isComingSoon ? "Planned connection flows" : "Live Preview"}
               </p>
               <ConsoleShell>
-                {MockupMap[feature.mockupType]}
+                {isComingSoon ? <ComingSoonMockup /> : MockupMap[feature.mockupType]}
               </ConsoleShell>
             </div>
 
@@ -528,10 +541,10 @@ export default async function ProductDetailPage({ params }: PageProps) {
             <div className="reveal" style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
               <div>
                 <p style={{ fontSize: "0.75rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--primary)", marginBottom: "0.75rem" }}>
-                  Key Capabilities
+                  {isComingSoon ? "Planned Capabilities" : "Key Capabilities"}
                 </p>
                 <h2 className="font-serif" style={{ fontSize: "clamp(1.5rem, 3vw, 2.25rem)", fontWeight: 500, lineHeight: 1.15, letterSpacing: "-0.02em" }}>
-                  Everything you need, built in
+                  {isComingSoon ? "Integration tools are in development" : "Everything you need, built in"}
                 </h2>
               </div>
 
@@ -592,25 +605,31 @@ export default async function ProductDetailPage({ params }: PageProps) {
       {/* â”€â”€ CTA section â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <section style={{ padding: "6rem 0", background: "var(--surface)" }}>
         <div className="container reveal" style={{ maxWidth: 640, textAlign: "center" }}>
-          <span className="section-badge mb-5 inline-flex">
-            <span className="pulse-dot" /> Ready to get started?
-          </span>
+          {isComingSoon ? (
+            <span className="product-status-pill product-cta-status">Coming soon</span>
+          ) : (
+            <span className="section-badge mb-5 inline-flex">
+              <span className="pulse-dot" /> Ready to get started?
+            </span>
+          )}
           <h2 className="font-serif" style={{
             fontSize: "clamp(1.75rem, 4vw, 3rem)", fontWeight: 500,
             lineHeight: 1.1, letterSpacing: "-0.02em", margin: "1rem 0 1.25rem",
           }}>
-            Transform your HR with{" "}
-            <span className="shimmer-text">{feature.title}</span>
+            {isComingSoon ? "Interested in " : "Transform your HR with "}
+            {isComingSoon ? <span>{feature.title}?</span> : <span className="shimmer-text">{feature.title}</span>}
           </h2>
           <p style={{ fontSize: "1.0625rem", color: "var(--text-muted)", lineHeight: 1.75, marginBottom: "2.5rem" }}>
-            Join thousands of companies using OrbitaHR to run smarter, faster HR. Connect with our team for a tailored product walkthrough.
+            {isComingSoon
+              ? "Tell us which systems you need to connect, and our team will share updates as this capability becomes available."
+              : "Join thousands of companies using OrbitaHR to run smarter, faster HR. Connect with our team for a tailored product walkthrough."}
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.875rem", justifyContent: "center" }}>
-            <Link href="/demo" className="btn-primary">
-              Book a Product Demo <ArrowRight size={15} />
+            <Link href={isComingSoon ? "/contact" : "/demo"} className="btn-primary">
+              {isComingSoon ? "Talk to our team" : "Book a Product Demo"} <ArrowRight size={15} />
             </Link>
-            <Link href="/pricing" className="btn-ghost">
-              View Pricing Plans
+            <Link href={isComingSoon ? "/products" : "/pricing"} className="btn-ghost">
+              {isComingSoon ? "Browse other features" : "View Pricing Plans"}
             </Link>
           </div>
         </div>
