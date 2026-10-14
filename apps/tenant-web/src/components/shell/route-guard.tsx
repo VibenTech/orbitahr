@@ -3,11 +3,12 @@
 import * as React from "react";
 import { usePathname } from "next/navigation";
 import { Loader2 } from "lucide-react";
-import { useIsInitialized } from "@/lib/stores/auth-store";
+import { useIsInitialized, useAuthStore } from "@/lib/stores/auth-store";
 import { usePermission } from "@/hooks/use-permission";
-import { resolveModuleForPath } from "@/lib/orbita/nav-access";
+import { resolveModuleForPath, resolveNavItemForPath } from "@/lib/orbita/nav-access";
 import { MODULE_MAP } from "@/lib/orbita/rbac";
 import { NotAuthorized } from "./not-authorized";
+import { isFeatureEnabled } from "@/lib/orbita/feature-gate";
 
 /**
  * Route-level `view` gate for every module page. Runs in the (dashboard)
@@ -26,6 +27,8 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isInitialized = useIsInitialized();
   const module = resolveModuleForPath(pathname);
+  const navItem = resolveNavItemForPath(pathname);
+  const enabledFeatures = useAuthStore(state => state.user?.features || []);
   // Hooks must run unconditionally; the result is ignored for ungated routes.
   const perm = usePermission(module ?? "dashboard", "view");
 
@@ -42,6 +45,15 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
   }
 
   if (!perm.allowed) {
+    return <NotAuthorized moduleLabel={MODULE_MAP[module]?.label} />;
+  }
+
+  // Feature-gated module: tenant must have the feature enabled, even if the
+  // user has RBAC permission. Core modules (no .feature on the nav item)
+  // always pass. Mirrors the sidebar's filterNavGroupsByFeatures so a link
+  // the sidebar hides for lacking a feature is also unreachable by deep
+  // link / bookmark.
+  if (navItem?.feature && !isFeatureEnabled(navItem, enabledFeatures)) {
     return <NotAuthorized moduleLabel={MODULE_MAP[module]?.label} />;
   }
 

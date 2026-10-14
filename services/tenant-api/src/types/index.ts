@@ -80,6 +80,8 @@ export interface AuthUser {
   workspaceId: string | null;
   /** All workspaces the user holds an ACTIVE membership in. */
   workspaces: WorkspaceSummary[];
+  /** Enabled feature flags from the tenant (master DB) — gates module visibility in nav/routes. */
+  features: string[];
 }
 
 export interface AuthResponse {

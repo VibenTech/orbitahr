@@ -92,6 +92,9 @@ export const config = {
     10,
   ) || 10 * 1024 * 1024,
 
+  // Platform API (for fetching tenant features from master DB)
+  platformApiUrl: process.env.PLATFORM_API_URL || 'http://platform-api:4001',
+  
   // Validation
   isDevelopment: process.env.NODE_ENV === 'development',
   isProduction: process.env.NODE_ENV === 'production',

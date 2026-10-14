@@ -94,6 +94,26 @@ router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
   }
 });
 
+// GET /api/platform/tenants/:slugOrId/features — used by tenant-api to fetch enabled features
+router.get('/:slugOrId/features', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { slugOrId } = req.params;
+    const tenant = await masterPrisma.tenant.findFirst({
+      where: { OR: [{ id: slugOrId }, { slug: slugOrId }], deletedAt: null },
+      select: { features: true },
+    });
+    
+    if (!tenant) {
+      platformFail(res, 404, 'Tenant not found');
+      return;
+    }
+    
+    platformOk(res, { features: tenant.features ?? [] });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // POST /api/platform/tenants
 router.post('/', sensitiveMutationLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {

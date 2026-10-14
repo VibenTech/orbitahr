@@ -22,6 +22,8 @@ import {
 import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { useEmployees } from "@/hooks/use-entities";
 import { openEmployeeProfile, type EmployeeProfile } from "@/components/shell/employee-profile-sheet";
+import { useAuthStore } from "@/lib/stores/auth-store";
+import { isFeatureEnabled } from "@/lib/orbita/feature-gate";
 
 const QUICK_AI = [
   "Summarize today's attendance",
@@ -34,6 +36,7 @@ export function CommandPalette() {
   const router = useRouter();
   const { commandOpen, setCommandOpen, favorites, recent, toggleFavorite } =
     useUiStore();
+  const enabledFeatures = useAuthStore(state => state.user?.features || []);
   const [query, setQuery] = React.useState("");
   const debouncedQuery = useDebouncedValue(query);
   // Real employee directory for the People group — only fetched while the
@@ -164,11 +167,12 @@ export function CommandPalette() {
             )}
 
             {/* Navigation */}
-            <CommandGroup heading="Navigate" icon={ArrowRight}>
-              {NAV_GROUPS.map((group) =>
-                group.items
-                  .filter((i) => i.label.toLowerCase().includes(debouncedQuery.toLowerCase()))
-                  .map((item) => {
+                        <CommandGroup heading="Navigate" icon={ArrowRight}>
+                          {NAV_GROUPS.map((group) =>
+                            group.items
+                              .filter((i) => i.label.toLowerCase().includes(debouncedQuery.toLowerCase()))
+                              .filter((item) => !item.feature || isFeatureEnabled(item, enabledFeatures))
+                              .map((item) => {
                     const Icon = item.icon;
                     return (
                       <CommandPrimitive.Item

@@ -166,7 +166,7 @@ export class AuthController {
   // GET /api/auth/profile
   async getProfile(req: Request, res: Response): Promise<void> {
     try {
-      const profile = await authService.getUserProfile(req.user!.userId, req.user!.workspaceId!, getDb(req));
+      const profile = await authService.getUserProfile(req.user!.userId, req.user!.workspaceId!, getDb(req), getTenantSlug(req));
       const { read } = await loadModulePolicy(getTenantSlug(req), 'employee', getDb(req));
       const data = stripHiddenProfileFields(profile as unknown as Record<string, unknown>, ownProfileFieldRule(req, 'view'), read);
       res.json({ success: true, message: 'Profile retrieved successfully', data });
@@ -188,7 +188,7 @@ export class AuthController {
         res.status(403).json(errorResponse(`Not permitted to edit: ${violations.join(', ')}`));
         return;
       }
-      const profile = await authService.updateUserProfile(req.user!.userId, req.user!.workspaceId!, req.body, getDb(req));
+      const profile = await authService.updateUserProfile(req.user!.userId, req.user!.workspaceId!, req.body, getDb(req), getTenantSlug(req));
       const data = stripHiddenProfileFields(profile as unknown as Record<string, unknown>, ownProfileFieldRule(req, 'view'), read);
       res.json({ success: true, message: 'Profile updated successfully', data });
     } catch (error) {

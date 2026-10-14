@@ -16,6 +16,7 @@ import type {
   UserRole,
   WorkspaceSummary,
 } from '../types';
+import { fetchTenantFeatures } from '../lib/platformApi';
 
 const REFRESH_TOKEN_BYTES = 48;
 const REFRESH_TOKEN_TTL_DAYS = 7;
@@ -137,6 +138,7 @@ async function toAuthUser(
   employee: EmployeeContext | null,
   resolved: EffectivePermissions,
   db: PrismaClient,
+  tenantSlug: string,
 ): Promise<AuthUser> {
   const roleName = resolved.primaryRole?.name ?? '';
   const [firstFromName, ...restName] = (user.name ?? '').trim().split(/\s+/);
@@ -154,6 +156,9 @@ async function toAuthUser(
     : workspaceId
       ? await resolveWidestScope(user.id, workspaceId, 'leave', 'approve', db)
       : null;
+
+  // Fetch enabled features from master DB (via platform-api)
+  const features = await fetchTenantFeatures(tenantSlug);
 
   return {
     id: user.id,
@@ -175,6 +180,7 @@ async function toAuthUser(
     status: user.status,
     workspaceId,
     workspaces: await listWorkspaceSummaries(user.memberships, resolved, db),
+    features,
   };
 }
 
@@ -524,12 +530,12 @@ export class AuthService {
       workspaceId: active.workspace.id,
     });
 
-    return { user: await toAuthUser(user, active.workspace.id, employee, resolved, db), token };
+    return { user: await toAuthUser(user, active.workspace.id, employee, resolved, db, tenantSlug), token };
   }
 
   // ── Profile ────────────────────────────────────────────────────────────────
 
-  async getUserProfile(userId: string, workspaceId: string, db: PrismaClient) {
+  async getUserProfile(userId: string, workspaceId: string, db: PrismaClient, tenantSlug: string) {
     const user = await db.user.findUnique({
       where: { id: userId },
       select: {
@@ -577,7 +583,7 @@ export class AuthService {
       }),
     ]);
 
-    const authUser = await toAuthUser(user, workspaceId, employee, resolved, db);
+    const authUser = await toAuthUser(user, workspaceId, employee, resolved, db, tenantSlug);
     return {
       ...authUser,
       lastLoginAt: user.lastLoginAt,
@@ -612,6 +618,7 @@ export class AuthService {
     workspaceId: string,
     updateData: Record<string, unknown>,
     db: PrismaClient,
+    tenantSlug: string,
   ) {
     // Identity fields live on User; everything HR-shaped lives on the
     // workspace-scoped Employee record.
@@ -639,7 +646,7 @@ export class AuthService {
     if (Object.keys(employeeData).length > 0) {
       await db.employee.updateMany({ where: { userId, workspaceId }, data: employeeData });
     }
-    return this.getUserProfile(userId, workspaceId, db);
+    return this.getUserProfile(userId, workspaceId, db, tenantSlug);
   }
 
   async changePassword(userId: string, currentPassword: string, newPassword: string, db: PrismaClient) {

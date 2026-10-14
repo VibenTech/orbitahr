@@ -79,6 +79,8 @@ export interface User {
   salaryAllowances?: Array<{ id: string; name: string; amount: number; isActive: boolean }>;
   createdAt?: string;
   updatedAt?: string;
+  /** Enabled feature flags from tenant (master DB) — gates module visibility in nav/routes. */
+  features?: string[];
 }
 
 export interface LoginRequest {
