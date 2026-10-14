@@ -82,7 +82,8 @@ orbitahr/
 
 ### Prerequisites
 - [Bun](https://bun.sh) ≥ 1.1
-- [Docker](https://docker.com) + Docker Compose
+- Node.js 20+ and npm
+- Docker with the existing `localdb` and `localredis` containers running
 - PostgreSQL client (optional, for direct DB access)
 
 ### Setup
@@ -91,35 +92,25 @@ orbitahr/
 # 1. Clone and enter repo
 git clone <repo> orbitahr && cd orbitahr
 
-# 2. Copy env file and fill in secrets
+# 2. Copy env file and set development secrets
 cp .env.example .env
-# Edit .env — at minimum set all *_PASSWORD and *_SECRET values
+# The database URLs already point to localdb on 127.0.0.1:5432.
+# Set *_SECRET values to random strings of 32+ chars.
 
-# 3. Start all containers
-docker compose up -d
+# 3. Install every workspace, generate Prisma clients, migrate and seed both
+#    databases, then start all five apps/services as local processes.
+npm run dev
 
-# 4. Run master DB migrations
-docker compose exec platform-api bunx prisma db push \
-  --schema=/workspace/packages/prisma-master/schema.prisma
-
-# 5. Provision a test tenant
-curl -X POST http://localhost:5000/provision \
-  -H "x-provisioning-secret: <PROVISIONING_SECRET>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "slug": "demo",
-    "name": "Demo Company",
-    "adminEmail": "admin@demo.com",
-    "adminPassword": "password123",
-    "plan": "STARTER",
-    "features": ["attendance","payroll","leave","communication"]
-  }'
-
-# 6. Access apps
-#   Tenant HRMS:   http://localhost:3000  (use slug "demo" in dev login)
+# Access apps
+#   Tenant HRMS:   http://localhost:3000  (use slug "dev" in dev login)
 #   Platform admin: http://localhost:3003/login
 #   Marketing site: http://localhost:3003
+#   Tenant API:     http://localhost:4002/health
+#   Platform API:   http://localhost:4001/health
+#   Provisioning:   http://localhost:5000/health
 ```
+
+`npm run dev` runs the application processes directly on your machine. It does not start the application Docker Compose stack. It uses the existing `localdb` container, creates `orbitahr_master` and `tenant_default` there if needed, and uses the existing `localredis` service. The tenant seed creates the local demo workspace and admin account (`admin@orbitahr.app` / `password`); the platform admin uses the credentials from `PLATFORM_ADMIN_EMAIL` and `PLATFORM_ADMIN_PASSWORD` in `.env`. Use these seeded credentials only for local development.
 
 ### Running services individually (without Docker)
 

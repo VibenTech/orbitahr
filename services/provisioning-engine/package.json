@@ -3,7 +3,7 @@
   "version": "1.0.1",
   "private": true,
   "scripts": {
-    "dev": "PORT=5000 bun --watch --env-file=../../.env src/index.ts",
+    "dev": "PORT=5005 bun --watch --env-file=../../.env src/index.ts",
     "build": "tsc",
     "start": "bun src/index.ts"
   },

@@ -27,6 +27,7 @@ packages/prisma-tenant/client/
 .env.local
 .env.*.local
 !.env.example
+.local/
 
 # Logs
 *.log
