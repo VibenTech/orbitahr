@@ -105,6 +105,44 @@ function parseDate(input: unknown, field: string): Date {
   return d;
 }
 
+/** Strips time-of-day from a Date, leaving only the calendar day. Used for
+ *  date-only comparisons (DOB before today, start after DOB, etc.). */
+function dateOnly(d: Date): Date {
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+}
+
+/** Validates employee date relationships: DOB ≤ today; startDate > DOB (when
+ *  both present); probationEndDate ≥ startDate; contractEndDate ≥ startDate.
+ *  No minimum age. No probation-vs-contract rule. Future start dates allowed. */
+export function validateEmployeeDates(
+  dates: {
+    dateOfBirth?: Date | null;
+    startDate?: Date | null;
+    probationEndDate?: Date | null;
+    contractEndDate?: Date | null;
+  },
+  now: Date = new Date(),
+): void {
+  const today = dateOnly(now);
+  const dob = dates.dateOfBirth ? dateOnly(dates.dateOfBirth) : null;
+  const start = dates.startDate ? dateOnly(dates.startDate) : null;
+  const probEnd = dates.probationEndDate ? dateOnly(dates.probationEndDate) : null;
+  const contEnd = dates.contractEndDate ? dateOnly(dates.contractEndDate) : null;
+
+  if (dob && dob > today) {
+    throw new Error('Date of birth cannot be in the future');
+  }
+  if (dob && start && start <= dob) {
+    throw new Error('Start date must be after date of birth');
+  }
+  if (start && probEnd && probEnd < start) {
+    throw new Error('Probation end date must be on or after start date');
+  }
+  if (start && contEnd && contEnd < start) {
+    throw new Error('Contract end date must be on or after start date');
+  }
+}
+
 export interface EmployeeRow {
   id: string;
   employeeNumber: string | null;
@@ -666,6 +704,15 @@ export class EmployeeService {
     if (!input.phone?.trim()) throw new Error('Phone is required');
     if (!input.location?.trim()) throw new Error('Location is required');
     if (!input.departmentId && !input.department) throw new Error('Department is required');
+
+    // Parse and validate all date-only fields before any lookup, login creation,
+    // employee-number allocation, or write can have a side effect.
+    const startDate = input.startDate ? parseDate(input.startDate, 'Start date') : new Date();
+    const dateOfBirth = input.dateOfBirth ? parseDate(input.dateOfBirth, 'Date of birth') : undefined;
+    const probationEndDate = input.probationEndDate ? parseDate(input.probationEndDate, 'Probation end date') : undefined;
+    const contractEndDate = input.contractEndDate ? parseDate(input.contractEndDate, 'Contract end date') : undefined;
+    validateEmployeeDates({ dateOfBirth, startDate, probationEndDate, contractEndDate });
+
     // Salary is optional: an employee without one (e.g. an owner/CEO paid
     // outside the system) gets no EmployeeCompensation row, so payroll runs
     // skip them entirely.
@@ -698,7 +745,6 @@ export class EmployeeService {
       : await this.resolveOrCreateUser(input.email, input.firstName, input.lastName, workspaceId, input.password, db);
 
     const employeeNumber = await this.nextEmployeeNumber(workspaceId, db);
-    const startDate = input.startDate ? parseDate(input.startDate, 'Start date') : new Date();
 
     // The employee record and its opening compensation row are written
     // together: payroll reads EmployeeCompensation, so a new hire that got one
@@ -729,9 +775,9 @@ export class EmployeeService {
           managerId,
           startDate,
           endDate: input.endDate ? parseDate(input.endDate, 'End date') : undefined,
-          probationEndDate: input.probationEndDate ? parseDate(input.probationEndDate, 'Probation end date') : undefined,
-          contractEndDate: input.contractEndDate ? parseDate(input.contractEndDate, 'Contract end date') : undefined,
-          dateOfBirth: input.dateOfBirth ? parseDate(input.dateOfBirth, 'Date of birth') : undefined,
+          probationEndDate,
+          contractEndDate,
+          dateOfBirth,
           salary: salaryCents,
           currencyId,
           bankAccountNumber: input.bankAccountNumber,
@@ -771,7 +817,17 @@ export class EmployeeService {
   ): Promise<EmployeeRow> {
     const existing = await db.employee.findFirst({
       where: { id, workspaceId },
-      select: { id: true, deletedAt: true, email: true, userId: true, updatedAt: true },
+      select: {
+        id: true,
+        deletedAt: true,
+        email: true,
+        userId: true,
+        updatedAt: true,
+        startDate: true,
+        dateOfBirth: true,
+        probationEndDate: true,
+        contractEndDate: true,
+      },
     });
     if (!existing) throw new Error('Employee not found');
 
@@ -826,17 +882,48 @@ export class EmployeeService {
     if (patch.status !== undefined) data.status = normalizeStatus(patch.status);
     if (patch.employmentType !== undefined) data.employmentType = normalizeEmploymentType(patch.employmentType);
     if (patch.jobType !== undefined) data.jobType = normalizeJobType(patch.jobType);
-    if (typeof patch.startDate === 'string' && patch.startDate) data.startDate = parseDate(patch.startDate, 'Start date');
-    else if (typeof patch.hireDate === 'string' && patch.hireDate) data.startDate = parseDate(patch.hireDate, 'Hire date');
-    if (patch.endDate !== undefined) data.endDate = patch.endDate ? parseDate(patch.endDate, 'End date') : null;
-    if (patch.probationEndDate !== undefined) {
-      data.probationEndDate = patch.probationEndDate ? parseDate(patch.probationEndDate, 'Probation end date') : null;
-    }
-    if (patch.contractEndDate !== undefined) {
-      data.contractEndDate = patch.contractEndDate ? parseDate(patch.contractEndDate, 'Contract end date') : null;
-    }
-    if (typeof patch.dateOfBirth === 'string') data.dateOfBirth = patch.dateOfBirth ? parseDate(patch.dateOfBirth, 'Date of birth') : null;
-    else if (typeof patch.birthday === 'string') data.dateOfBirth = patch.birthday ? parseDate(patch.birthday, 'Birthday') : null;
+
+    // Parse incoming date changes; merge with current stored dates for validation.
+    const hasStartPatch = (typeof patch.startDate === 'string' && patch.startDate.length > 0)
+      || (typeof patch.hireDate === 'string' && patch.hireDate.length > 0);
+    const updatedStartDate = typeof patch.startDate === 'string' && patch.startDate
+      ? parseDate(patch.startDate, 'Start date')
+      : typeof patch.hireDate === 'string' && patch.hireDate
+        ? parseDate(patch.hireDate, 'Hire date')
+        : null;
+    const hasDobPatch = typeof patch.dateOfBirth === 'string' || typeof patch.birthday === 'string';
+    const updatedDob = typeof patch.dateOfBirth === 'string'
+      ? patch.dateOfBirth ? parseDate(patch.dateOfBirth, 'Date of birth') : null
+      : typeof patch.birthday === 'string'
+        ? patch.birthday ? parseDate(patch.birthday, 'Birthday') : null
+        : null;
+    const hasProbEndPatch = patch.probationEndDate !== undefined;
+    const updatedProbEnd = hasProbEndPatch
+      ? patch.probationEndDate ? parseDate(patch.probationEndDate as string, 'Probation end date') : null
+      : null;
+    const hasContEndPatch = patch.contractEndDate !== undefined;
+    const updatedContEnd = hasContEndPatch
+      ? patch.contractEndDate ? parseDate(patch.contractEndDate as string, 'Contract end date') : null
+      : null;
+
+    // Merge: incoming field (including an explicit null) if present, otherwise
+    // the stored value. This catches invalid relationships in partial updates.
+    const mergedDates = {
+      startDate: hasStartPatch ? updatedStartDate : existing.startDate,
+      dateOfBirth: hasDobPatch ? updatedDob : existing.dateOfBirth,
+      probationEndDate: hasProbEndPatch ? updatedProbEnd : existing.probationEndDate,
+      contractEndDate: hasContEndPatch ? updatedContEnd : existing.contractEndDate,
+    };
+
+    // Validate the merged state before writing.
+    validateEmployeeDates(mergedDates);
+
+    if (hasStartPatch && updatedStartDate) data.startDate = updatedStartDate;
+    if (patch.endDate !== undefined) data.endDate = patch.endDate ? parseDate(patch.endDate as string, 'End date') : null;
+    if (hasProbEndPatch) data.probationEndDate = updatedProbEnd;
+    if (hasContEndPatch) data.contractEndDate = updatedContEnd;
+    if (hasDobPatch) data.dateOfBirth = updatedDob;
+
     let newSalaryCents: number | null = null;
     let clearSalary = false;
     if (patch.salary !== undefined) {

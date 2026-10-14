@@ -2,7 +2,11 @@
 // (create / update / softDelete / duplicate / list / bulkImport), not the
 // pre-workspace-schema API the previous version of this file assumed.
 import { describe, it, expect, mock } from 'bun:test';
-import { EmployeeService, type CreateEmployeeInput } from '../services/employeeService';
+import {
+  EmployeeService,
+  validateEmployeeDates,
+  type CreateEmployeeInput,
+} from '../services/employeeService';
 
 const WORKSPACE = 'ws-1';
 
@@ -115,6 +119,71 @@ function validInput(overrides: Partial<CreateEmployeeInput> = {}): CreateEmploye
 
 const service = new EmployeeService();
 
+describe('validateEmployeeDates', () => {
+  const today = new Date('2026-10-14T18:00:00.000Z');
+
+  it('rejects a future date of birth and accepts today', () => {
+    expect(() => validateEmployeeDates({ dateOfBirth: new Date('2026-10-15') }, today)).toThrow(
+      'Date of birth cannot be in the future',
+    );
+    expect(() => validateEmployeeDates({ dateOfBirth: new Date('2026-10-14') }, today)).not.toThrow();
+  });
+
+  it('requires start date to be strictly after date of birth', () => {
+    expect(() =>
+      validateEmployeeDates(
+        { dateOfBirth: new Date('2000-01-01'), startDate: new Date('2000-01-01') },
+        today,
+      ),
+    ).toThrow('Start date must be after date of birth');
+    expect(() =>
+      validateEmployeeDates(
+        { dateOfBirth: new Date('2000-01-01'), startDate: new Date('2000-01-02') },
+        today,
+      ),
+    ).not.toThrow();
+  });
+
+  it('allows end dates on the start date and rejects dates before it', () => {
+    expect(() =>
+      validateEmployeeDates(
+        { startDate: new Date('2027-01-10'), probationEndDate: new Date('2027-01-09') },
+        today,
+      ),
+    ).toThrow('Probation end date must be on or after start date');
+    expect(() =>
+      validateEmployeeDates(
+        { startDate: new Date('2027-01-10'), contractEndDate: new Date('2027-01-09') },
+        today,
+      ),
+    ).toThrow('Contract end date must be on or after start date');
+    expect(() =>
+      validateEmployeeDates(
+        {
+          startDate: new Date('2027-01-10'),
+          probationEndDate: new Date('2027-01-10'),
+          contractEndDate: new Date('2027-01-10'),
+        },
+        today,
+      ),
+    ).not.toThrow();
+  });
+
+  it('does not impose a minimum age or probation-versus-contract rule', () => {
+    expect(() =>
+      validateEmployeeDates(
+        {
+          dateOfBirth: new Date('2026-10-13'),
+          startDate: new Date('2026-10-14'),
+          probationEndDate: new Date('2027-12-01'),
+          contractEndDate: new Date('2027-01-01'),
+        },
+        today,
+      ),
+    ).not.toThrow();
+  });
+});
+
 describe('EmployeeService.create — validation', () => {
   it('rejects a malformed email rather than storing it as a login identity', async () => {
     const db = makeDb();
@@ -149,6 +218,39 @@ describe('EmployeeService.create — validation', () => {
     await expect(service.create(validInput({ startDate: 'yesterday' }), WORKSPACE, db)).rejects.toThrow(
       'Start date is not a valid date',
     );
+  });
+
+  it('validates date relationships before any database or login side effects', async () => {
+    const db = makeDb();
+    await expect(
+      service.create(
+        validInput({
+          createLogin: true,
+          dateOfBirth: '2030-01-01',
+          startDate: '2030-01-02',
+        }),
+        WORKSPACE,
+        db,
+      ),
+    ).rejects.toThrow('Date of birth cannot be in the future');
+    expect(db.employee.findFirst).not.toHaveBeenCalled();
+    expect(db.user.findFirst).not.toHaveBeenCalled();
+    expect(db.employee.create).not.toHaveBeenCalled();
+  });
+
+  it('accepts a future start date when the date relationships are valid', async () => {
+    const db = makeDb();
+    await service.create(
+      validInput({
+        dateOfBirth: '2000-01-01',
+        startDate: '2030-01-01',
+        probationEndDate: '2030-01-01',
+        contractEndDate: '2031-01-01',
+      }),
+      WORKSPACE,
+      db,
+    );
+    expect(db.employee.create).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -298,10 +400,58 @@ describe('EmployeeService.update', () => {
     const db = makeDb();
     db.employee.findFirst = mock(async () => ({
       id: 'emp-1', deletedAt: null, email: 'a@acme.com', userId: null,
+      updatedAt: new Date(), startDate: new Date('2026-01-05'), dateOfBirth: null,
+      probationEndDate: null, contractEndDate: null,
     }));
     await expect(service.update('emp-1', { salary: -1 }, WORKSPACE, db)).rejects.toThrow(
       'Salary cannot be negative',
     );
+  });
+
+  it('merges stored dates when validating a partial update', async () => {
+    const db = makeDb();
+    db.employee.findFirst = mock(async () => ({
+      id: 'emp-1', deletedAt: null, email: 'a@acme.com', userId: null,
+      updatedAt: new Date(), startDate: new Date('2026-01-05'),
+      dateOfBirth: new Date('2000-01-01'), probationEndDate: new Date('2026-04-05'),
+      contractEndDate: new Date('2027-01-05'),
+    }));
+
+    await expect(
+      service.update('emp-1', { startDate: '1999-12-31' }, WORKSPACE, db),
+    ).rejects.toThrow('Start date must be after date of birth');
+    expect(db.employee.update).not.toHaveBeenCalled();
+  });
+
+  it('checks an updated date against an unchanged stored start date', async () => {
+    const db = makeDb();
+    db.employee.findFirst = mock(async () => ({
+      id: 'emp-1', deletedAt: null, email: 'a@acme.com', userId: null,
+      updatedAt: new Date(), startDate: new Date('2026-01-05'),
+      dateOfBirth: new Date('2000-01-01'), probationEndDate: null, contractEndDate: null,
+    }));
+
+    await expect(
+      service.update('emp-1', { contractEndDate: '2026-01-04' }, WORKSPACE, db),
+    ).rejects.toThrow('Contract end date must be on or after start date');
+    expect(db.employee.update).not.toHaveBeenCalled();
+  });
+
+  it('accepts a valid future start date during update', async () => {
+    const db = makeDb();
+    db.employee.findFirst = mock(async () => ({
+      id: 'emp-1', deletedAt: null, email: 'a@acme.com', userId: null,
+      updatedAt: new Date(), startDate: new Date('2026-01-05'),
+      dateOfBirth: new Date('2000-01-01'), probationEndDate: null, contractEndDate: null,
+    }));
+
+    await service.update(
+      'emp-1',
+      { startDate: '2030-01-01', probationEndDate: '2030-01-01' },
+      WORKSPACE,
+      db,
+    );
+    expect(db.employee.update).toHaveBeenCalledTimes(1);
   });
 
   it('throws when the employee does not exist', async () => {

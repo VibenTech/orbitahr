@@ -330,9 +330,10 @@ async function seedTenant(
   });
 
   // Owner login + workspace membership + org-wide Super Admin grant
-  // (workspaceId null = applies across all workspaces). No Employee
-  // record is created — the owner adds employees (including themselves)
-  // from the Employees module.
+  // (workspaceId null = applies across all workspaces). The linked Employee
+  // makes self-service attendance and other employee-scoped features work from
+  // the first login. Values that provisioning cannot honestly infer remain
+  // explicit bootstrap placeholders for the owner to update in their profile.
   const adminUser = await prisma.user.create({
     data: {
       email: adminEmail,
@@ -341,12 +342,49 @@ async function seedTenant(
       status: 'ACTIVE',
     },
   });
-  await prisma.workspaceMembership.create({
+  const ownerMembership = await prisma.workspaceMembership.create({
     data: {
       userId: adminUser.id,
       workspaceId: workspace.id,
       status: 'ACTIVE',
       isDefault: true,
+    },
+  });
+  const ownerDepartment = await prisma.department.create({
+    data: {
+      workspaceId: workspace.id,
+      name: 'Workspace Owners',
+      description: 'Bootstrap department for the workspace owner',
+    },
+  });
+  const ownerEmployee = await prisma.employee.create({
+    data: {
+      workspaceId: workspace.id,
+      userId: adminUser.id,
+      membershipId: ownerMembership.id,
+      employeeNumber: 'OWNER-001',
+      firstName: 'Workspace',
+      lastName: 'Owner',
+      email: adminEmail,
+      phone: 'Not provided',
+      departmentId: ownerDepartment.id,
+      jobTitle: 'Workspace Owner',
+      employmentType: 'FULL_TIME',
+      status: 'ACTIVE',
+      workingHours: 40,
+      location: 'Not provided',
+      startDate: new Date(),
+      salary: null,
+    },
+  });
+  await prisma.employeeAssignment.create({
+    data: {
+      employeeId: ownerEmployee.id,
+      departmentId: ownerDepartment.id,
+      jobTitle: 'Workspace Owner',
+      employmentType: 'FULL_TIME',
+      effectiveFrom: new Date(),
+      reason: 'Workspace provisioning',
     },
   });
   await prisma.roleAssignment.create({

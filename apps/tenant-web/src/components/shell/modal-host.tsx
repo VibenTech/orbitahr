@@ -21,6 +21,7 @@ import { departmentService, positionService, employeeService, currencyService, l
 import { usePermission } from "@/hooks/use-permission";
 import { isFieldSensitive } from "@/lib/orbita/rbac";
 import type { ActionId } from "@/lib/orbita/rbac";
+import { validateDateConstraints } from "@/lib/form-date-validation";
 
 const NONE_OPTION = { label: "— None —", value: "__none__" };
 
@@ -252,6 +253,7 @@ export function ModalHost() {
         errs[f.name] = `${f.label} is not a valid date`;
       }
     });
+    Object.assign(errs, validateDateConstraints(fieldsToValidate, values));
     // Merge: keep error state for steps not being (re-)validated right now, replace it for
     // the fields we just checked — so navigating between steps doesn't silently drop errors.
     setErrors((prev) => {

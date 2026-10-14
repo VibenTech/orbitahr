@@ -390,14 +390,14 @@ function SidebarLink({
 }) {
   const Icon = item.icon;
   return (
-    <div className="group/link relative flex items-center">
+    <div className="group/link flex items-center gap-1">
       <Link
         href={item.href}
         onClick={onNavigate}
         title={collapsed ? item.label : undefined}
         className={cn(
-          "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-all",
-          collapsed && "justify-center",
+          "flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-all",
+          collapsed && "relative justify-center",
           active
             ? "bg-sidebar-accent text-sidebar-accent-foreground"
             : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
@@ -409,9 +409,13 @@ function SidebarLink({
             active ? "text-primary" : "text-muted-foreground",
           )}
         />
-        {!collapsed && <span className="flex-1 truncate text-left">{item.label}</span>}
+        {!collapsed && <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>}
         {!collapsed && item.badge && (
-          <Badge variant={item.badgeTone === "destructive" ? "destructive" : item.badgeTone === "success" ? "success" : item.badgeTone === "warning" ? "warning" : "info"} size="sm">
+          <Badge
+            className="shrink-0"
+            variant={item.badgeTone === "destructive" ? "destructive" : item.badgeTone === "success" ? "success" : item.badgeTone === "warning" ? "warning" : "info"}
+            size="sm"
+          >
             {item.badge}
           </Badge>
         )}
@@ -429,7 +433,7 @@ function SidebarLink({
             onToggleFav();
           }}
           className={cn(
-            "absolute right-1.5 flex h-6 w-6 items-center justify-center rounded-md opacity-0 transition-opacity group-hover/link:opacity-100",
+            "flex h-6 w-6 shrink-0 items-center justify-center rounded-md opacity-0 transition-opacity group-hover/link:opacity-100",
             isFavorite && "opacity-100",
           )}
           title={isFavorite ? "Remove from favorites" : "Add to favorites"}

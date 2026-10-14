@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { CalendarIcon, ChevronDown, Check, Camera, ImageIcon, FileUp, FileText, X } from "lucide-react";
 import { PasswordInput } from "@/components/shared/password-input";
 import { parseDateOnly, toDateOnlyString, formatDateOnly } from "@/lib/date-only";
+import { getDateBounds } from "@/lib/form-date-validation";
 
 export type FieldDef = {
   name: string;
@@ -65,6 +66,10 @@ export type FieldDef = {
   colSpan?: 1 | 2;
   min?: number;
   max?: number;
+  /** For date fields: lower bound derived from another field. */
+  dateMin?: { field: string; label: string; inclusive?: boolean };
+  /** For date fields: upper calendar bound. */
+  dateMax?: "today";
   rows?: number;
   /** For "computed" fields: name of the field this one derives its value from */
   computeFrom?: string;
@@ -166,7 +171,8 @@ function renderControl(
           </SelectContent>
         </Select>
       );
-    case "date":
+    case "date": {
+      const { min, max } = getDateBounds(field, allValues ?? {});
       return (
         <Popover>
           <PopoverTrigger asChild>
@@ -194,11 +200,13 @@ function renderControl(
               // so "picked the 10th" saves and reloads as the 10th everywhere.
               selected={parseDateOnly(typeof value === "string" ? value : undefined)}
               onSelect={(d) => onChange(toDateOnlyString(d))}
+              disabled={(day) => (min ? day < min : false) || (max ? day > max : false)}
               initialFocus
             />
           </PopoverContent>
         </Popover>
       );
+    }
     case "toggle":
       return (
         <div className="flex h-9 items-center gap-2">

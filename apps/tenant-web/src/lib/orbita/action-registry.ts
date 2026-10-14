@@ -77,7 +77,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
           { name: "lastName", label: "Last name", type: "text", placeholder: "Chen", required: true },
           { name: "email", label: "Work email", type: "email", placeholder: "sarah.chen@orbitahr.com", required: true, colSpan: 2 },
           { name: "phone", label: "Phone", type: "tel", placeholder: "+1 (415) 555-0100", required: true },
-          { name: "dateOfBirth", label: "Date of birth", type: "date" },
+          { name: "dateOfBirth", label: "Date of birth", type: "date", dateMax: "today" },
           // Private home address — governed by the sensitive "Home Address"
           // catalog field. Distinct from `location` (Employment step), which is
           // the work location shown in the company directory.
@@ -110,9 +110,9 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
           // Work location — this is what the directory shows. The home address
           // lives on the Personal Information step.
           { name: "location", label: "Work location", type: "text", placeholder: "San Francisco, US", required: true, catalogField: "location", helper: "Shown in the company directory" },
-          { name: "startDate", label: "Start date", type: "date", required: true },
-          { name: "probationEndDate", label: "Probation end date", type: "date" },
-          { name: "contractEndDate", label: "Contract end date", type: "date" },
+          { name: "startDate", label: "Start date", type: "date", required: true, dateMin: { field: "dateOfBirth", label: "Date of birth", inclusive: false } },
+          { name: "probationEndDate", label: "Probation end date", type: "date", dateMin: { field: "startDate", label: "Start date", inclusive: true } },
+          { name: "contractEndDate", label: "Contract end date", type: "date", dateMin: { field: "startDate", label: "Start date", inclusive: true } },
         ],
       },
       {

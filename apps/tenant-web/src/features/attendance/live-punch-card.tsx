@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { attendanceApi, getPunchLocation, type TodayAttendance } from "@/lib/api/attendance";
 import { useCan } from "@/hooks/use-permission";
-import { useActiveWorkspaceId } from "@/lib/stores/auth-store";
+import { useActiveWorkspaceId, useUser } from "@/lib/stores/auth-store";
 
 /**
  * Employee self-service punch widget.
@@ -37,6 +37,7 @@ function elapsedLabel(today: TodayAttendance | null, now: number): string {
 export function LivePunchCard({ className = "mt-4" }: { className?: string } = {}) {
   const queryClient = useQueryClient();
   const workspaceId = useActiveWorkspaceId();
+  const user = useUser();
   const canPunch = useCan("attendance", "create");
   const [busy, setBusy] = React.useState<string | null>(null);
   const [now, setNow] = React.useState(() => Date.now());
@@ -44,6 +45,7 @@ export function LivePunchCard({ className = "mt-4" }: { className?: string } = {
   const { data: today, isLoading } = useQuery({
     queryKey: ["attendance", workspaceId, "today"],
     queryFn: async () => (await attendanceApi.today()).data ?? null,
+    enabled: canPunch && !!user?.employeeId,
   });
 
   // Drives the live elapsed-time counter while the employee is clocked in.
@@ -54,6 +56,24 @@ export function LivePunchCard({ className = "mt-4" }: { className?: string } = {
   }, [today?.checkIn, today?.checkOut]);
 
   if (!canPunch) return null;
+
+  if (!user?.employeeId) {
+    return (
+      <Card className={className}>
+        <CardContent className="flex items-start gap-4 p-4">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+            <Clock className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-foreground">My attendance today</p>
+            <p className="text-[12px] text-muted-foreground">
+              Attendance is unavailable until an employee profile is linked to your account.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   const checkedIn = !!today?.checkIn;
   const checkedOut = !!today?.checkOut;

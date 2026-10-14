@@ -6,7 +6,7 @@ import * as AvatarPrimitive from "@radix-ui/react-avatar";
 import { cva } from "class-variance-authority";
 
 const avatarVariants = cva(
-  "relative flex shrink-0 overflow-hidden rounded-full ring-2 ring-card",
+  "relative flex shrink-0 overflow-visible rounded-full ring-2 ring-card",
   {
     variants: {
       size: {
@@ -64,17 +64,19 @@ export const Avatar = React.forwardRef<
       className={cn(avatarVariants({ size }), className)}
       {...props}
     >
-      {src ? (
-        <AvatarPrimitive.Image src={src} alt={name} className="h-full w-full object-cover" />
-      ) : null}
-      <AvatarPrimitive.Fallback
-        className={cn(
-          "flex h-full w-full items-center justify-center font-semibold text-white bg-gradient-to-br",
-          gradient,
-        )}
-      >
-        {initials(name)}
-      </AvatarPrimitive.Fallback>
+      <span className="absolute inset-0 overflow-hidden rounded-full">
+        {src ? (
+          <AvatarPrimitive.Image src={src} alt={name} className="h-full w-full object-cover" />
+        ) : null}
+        <AvatarPrimitive.Fallback
+          className={cn(
+            "flex h-full w-full items-center justify-center font-semibold text-white bg-gradient-to-br",
+            gradient,
+          )}
+        >
+          {initials(name)}
+        </AvatarPrimitive.Fallback>
+      </span>
       {status && (
         <span
           className={cn(

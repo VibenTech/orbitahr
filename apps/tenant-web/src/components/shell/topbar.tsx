@@ -192,8 +192,17 @@ export function Topbar() {
         </Button>
 
         {/* Help */}
-        <Button variant="outline" size="icon-sm" className="hidden md:inline-flex" title="Help" aria-label="Help documentation">
-          <HelpCircle className="h-4 w-4" />
+        <Button
+          variant="outline"
+          size="icon-sm"
+          className="hidden md:inline-flex"
+          title="Help"
+          aria-label="Contact support"
+          asChild
+        >
+          <a href="mailto:support@orbitahr.app">
+            <HelpCircle className="h-4 w-4" />
+          </a>
         </Button>
 
         <div className="mx-1 hidden h-6 w-px bg-border md:block" />
@@ -239,8 +248,10 @@ export function Topbar() {
               <Keyboard className="h-4 w-4" /> Keyboard shortcuts
               <DropdownMenuShortcut>⌘K</DropdownMenuShortcut>
             </DropdownMenuItem>
-            <DropdownMenuItem className="gap-2">
-              <HelpCircle className="h-4 w-4" /> Help & support
+            <DropdownMenuItem className="gap-2" asChild>
+              <a href="mailto:support@orbitahr.app">
+                <HelpCircle className="h-4 w-4" /> Help & support
+              </a>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
