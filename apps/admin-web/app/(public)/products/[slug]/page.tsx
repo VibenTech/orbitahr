@@ -590,7 +590,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
               </span>
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
-              {["SOC 2 Type II", "GDPR Ready", "ISO 27001"].map(badge => (
+              {["GDPR Ready"].map(badge => (
                 <span key={badge} style={{
                   fontSize: "0.6875rem", padding: "4px 10px", borderRadius: "0.375rem",
                   background: "var(--surface)", border: "1px solid var(--border)",

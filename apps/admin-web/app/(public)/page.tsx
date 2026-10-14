@@ -187,7 +187,7 @@ export default function HomePage() {
     },
     {
       q: "Is my company's data secure and isolated?",
-      a: "Yes. Every company on OrbitaHR gets its own fully isolated database — your data is never co-mingled with other tenants. We use end-to-end encryption, role-based access controls, and SOC 2-compliant infrastructure.",
+      a: "Yes. Every company on OrbitaHR gets its own fully isolated database — your data is never co-mingled with other tenants. We use encryption and role-based access controls to protect workspace data.",
     },
     {
       q: "Does OrbitaHR integrate with our existing tools?",
@@ -920,7 +920,6 @@ export default function HomePage() {
           </div>
 
           <div className="flex flex-wrap justify-center items-center gap-x-6 gap-y-2" style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>
-            <span className="flex items-center gap-1.5"><Shield size={13} /> SOC 2 Compliant</span>
             <span className="flex items-center gap-1.5"><Lock size={13} /> End-to-end Encrypted</span>
             <span className="flex items-center gap-1.5"><Globe size={13} /> GDPR Ready</span>
             <span className="flex items-center gap-1.5"><Check size={13} className="text-green-400" /> No credit card needed</span>

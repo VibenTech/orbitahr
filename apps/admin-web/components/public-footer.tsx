@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { Globe, Lock, Shield, Star } from "lucide-react"
+import { Globe, Star } from "lucide-react"
 
 const COLS = [
   {
@@ -72,7 +72,7 @@ export default function PublicFooter() {
 
             {/* Compliance badges */}
             <div className="flex flex-wrap gap-2">
-              {["SOC 2 Type II", "GDPR", "ISO 27001"].map(c => (
+              {["GDPR"].map(c => (
                 <span key={c} style={{
                   fontSize: "0.625rem", fontFamily: "'JetBrains Mono', monospace",
                   padding: "3px 8px", borderRadius: "4px",
@@ -115,9 +115,7 @@ export default function PublicFooter() {
             © {new Date().getFullYear()} OrbitaHR, Inc. All rights reserved.
           </p>
           <div className="flex items-center gap-5" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-            <span className="flex items-center gap-1.5"><Shield size={11} /> SOC 2 Type II</span>
             <span className="flex items-center gap-1.5"><Globe size={11} /> GDPR Ready</span>
-            <span className="flex items-center gap-1.5"><Lock size={11} /> ISO 27001</span>
           </div>
         </div>
 

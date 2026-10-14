@@ -57,7 +57,7 @@ export default function AboutPage() {
               {[
                 {icon:Heart,title:"People-first",desc:"Every design decision starts with the question: does this make life better for the employee?"},
                 {icon:Zap,title:"Relentless craft",desc:"We obsess over details. If something feels clunky, we don't ship it until it sings."},
-                {icon:Shield,title:"Trust by default",desc:"We treat security as a product feature, not a checklist. SOC 2 Type II, always."},
+                {icon:Shield,title:"Trust by default",desc:"We treat security as a product feature, with practical safeguards built into the platform."},
                 {icon:Globe,title:"Built for scale",desc:"From 5 to 50,000 employees, OrbitaHR grows with you without re-implementation."},
               ].map(({icon:Icon,title,desc},i)=>(
                 <div key={i} className={`reveal card-glow sheen lift delay-${i+1}`} style={{ background:"var(--background)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.25rem" }}>

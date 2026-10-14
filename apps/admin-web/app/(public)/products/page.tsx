@@ -339,7 +339,7 @@ export default function ProductsPage() {
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-10 text-left">
             {[
               "All 7 modules included", "Unlimited admins", "Mobile app access",
-              "API & webhooks",         "Email support",    "SOC 2 compliant",
+              "API & webhooks",         "Email support",    "Role-based access",
               "99.9% uptime SLA",       "Data export anytime", "No setup fees",
             ].map(item => (
               <div key={item} className="flex items-center gap-2" style={{ fontSize: "0.875rem" }}>

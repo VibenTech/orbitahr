@@ -82,8 +82,8 @@ const INDUSTRIES = [
     id: "pharma",
     icon: Building2,
     name: "Pharmaceuticals",
-    desc: "SOC 2 compliant data handling and training records.",
-    features: ["SOC 2 compliant data isolation", "GxP training record management", "Regulatory audit-ready reports", "Lab contractor payroll"],
+    desc: "Structured data handling and training records for regulated teams.",
+    features: ["Tenant data isolation", "GxP training record management", "Regulatory audit-ready reports", "Lab contractor payroll"],
   },
   {
     id: "staffing",

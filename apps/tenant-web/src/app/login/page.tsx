@@ -140,7 +140,7 @@ export default function LoginPage() {
         {/* Footer */}
         <div className="relative flex items-center gap-2 text-[12px] text-white/50">
           <ShieldCheck className="h-4 w-4" />
-          SOC2 Type II · GDPR · ISO 27001 Certified
+          Secure access to your OrbitaHR workspace
         </div>
       </div>
 

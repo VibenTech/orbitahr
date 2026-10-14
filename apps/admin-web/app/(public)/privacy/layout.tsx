@@ -4,15 +4,15 @@ import { SITE_URL, SITE_NAME } from '@/lib/site-config'
 export const metadata: Metadata = {
   title: 'Privacy Policy — How OrbitaHR Handles Your Data',
   description:
-    'Read the OrbitaHR Privacy Policy. Learn how we collect, use, and protect your personal data. GDPR-compliant, SOC 2 Type II certified. Data encrypted at rest and in transit.',
+    'Read the OrbitaHR Privacy Policy. Learn how we collect, use, and protect your personal data. Data encrypted at rest and in transit.',
   keywords: [
     'OrbitaHR privacy policy', 'HR software GDPR', 'HRMS data privacy',
-    'employee data protection', 'HR platform privacy', 'SOC 2 HR software',
+    'employee data protection', 'HR platform privacy',
   ],
   alternates: { canonical: `${SITE_URL}/privacy` },
   openGraph: {
     title: `Privacy Policy | ${SITE_NAME}`,
-    description: 'GDPR-compliant. SOC 2 Type II certified. Data encrypted at rest (AES-256) and in transit (TLS 1.3).',
+    description: 'Learn how OrbitaHR protects and processes personal data, including encryption at rest and in transit.',
     url: `${SITE_URL}/privacy`,
     type: 'website',
   },

@@ -78,7 +78,6 @@ export default function DemoPage() {
 
           <div className="demo-trust-list" aria-label="Security and compliance">
             {[
-              { Icon: Shield, label: "SOC 2 Type II" },
               { Icon: Lock, label: "AES-256 Encrypted" },
               { Icon: Globe, label: "GDPR Compliant" },
             ].map(({ Icon, label }) => (

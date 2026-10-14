@@ -1,6 +1,6 @@
 import React from "react"
 import Link from "next/link"
-import { ArrowRight, Check, Minus, ChevronDown, Shield, RefreshCw, Award, Users, Star, Zap, TrendingUp, Lock, Globe, HeadphonesIcon, Building2, ChevronRight } from "lucide-react"
+import { ArrowRight, Check, Minus, ChevronDown, Shield, RefreshCw, Users, Star, Zap, TrendingUp, Lock, Globe, HeadphonesIcon, Building2, ChevronRight } from "lucide-react"
 import { PricingCalculator } from "@/components/pricing-calculator"
 import { plans } from "@/lib/pricing-data"
 import { FaqAccordion } from "@/components/faq-accordion"
@@ -65,7 +65,6 @@ const featureRows = [
     { name: "SSO (SAML/OIDC)",          s: false, p: false, e: true  },
     { name: "Custom API access",         s: false, p: true,  e: true  },
     { name: "Audit logs",                s: false, p: true,  e: true  },
-    { name: "SOC 2 Type II",            s: true,  p: true,  e: true  },
     { name: "IP allowlisting",           s: false, p: false, e: true  },
     { name: "Custom data retention",     s: false, p: false, e: true  },
   ]},
@@ -87,7 +86,7 @@ const faqs = [
   { q: "What counts as an 'employee' for billing?", a: "Any active user in your workspace — employees, managers, and HR admins. Deactivated accounts don't count toward your seat limit." },
   { q: "Do you offer discounts for non-profits or startups?", a: "Yes — we have a 50% non-profit discount and a startup program for companies under Series A with fewer than 50 employees. Contact us to apply." },
   { q: "How does the annual billing discount work?", a: "Paying annually gives you 20% off compared to monthly billing. Your subscription is charged once per year at the discounted rate." },
-  { q: "Is my data secure?", a: "OrbitaHR is SOC 2 Type II certified. Data is encrypted at rest (AES-256) and in transit (TLS 1.3). We perform regular penetration tests and maintain a public security status page." },
+  { q: "Is my data secure?", a: "We protect data with encryption at rest (AES-256) and in transit (TLS 1.3), role-based access controls, and regular security reviews." },
   { q: "Can I export my data if I cancel?", a: "Yes. You can export all your data in CSV or JSON format at any time, including after cancellation. We retain data for 90 days post-cancellation." },
   { q: "Do you offer implementation support?", a: "All plans include access to our onboarding docs and community. Professional includes a dedicated onboarding session, and Enterprise includes a dedicated CSM and custom implementation plan." },
 ]
@@ -213,8 +212,8 @@ export default function PricingPage() {
               },
               {
                 icon: Shield,
-                title: "SOC 2 Type II + Custom DPA",
-                desc: "Independently audited. GDPR/CCPA-ready. We'll sign your DPA, MSA, or security questionnaire.",
+                title: "Custom DPA & Security Review",
+                desc: "Our team can review your requirements and work through a DPA, MSA, or security questionnaire.",
               },
               {
                 icon: Zap,
@@ -310,7 +309,7 @@ export default function PricingPage() {
             {[
               { icon: RefreshCw, title: "Cancel anytime",   desc: "No long-term contracts. Cancel or downgrade at any point — your data stays yours." },
               { icon: Shield,    title: "No hidden fees",   desc: "The price you see is the price you pay. No setup fees, no per-module charges." },
-              { icon: Award,     title: "SOC 2 Certified",  desc: "OrbitaHR is independently audited and certified to the highest security standards." },
+              { icon: Shield,    title: "Data safeguards", desc: "Encryption in transit and at rest, plus role-based access controls." },
             ].map(({ icon: Icon, title, desc }, i) => (
               <div key={i} className={`reveal sheen lift delay-${i + 1}`} style={{ textAlign:"center",padding:"1.5rem 1rem",borderRadius:"1rem",border:"1px solid var(--border)",background:"var(--surface)" }}>
                 <div style={{ width:"3rem",height:"3rem",borderRadius:"1rem",background:"linear-gradient(135deg, var(--primary-glow), color-mix(in srgb, var(--accent-secondary, var(--primary-hover)) 12%, transparent))",border:"1px solid color-mix(in srgb, var(--primary) 25%, transparent)",display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 1rem",transition:"transform 0.3s var(--ease-spring)" }}>
