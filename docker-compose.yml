@@ -22,7 +22,7 @@ services:
 
   provisioning-engine:
     <<: *app-service
-    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-orbitahr/orbitahr}/provisioning-engine:${IMAGE_TAG:-latest}
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-vibentech/orbitahr}/provisioning-engine:${IMAGE_TAG:-latest}
     container_name: orbitahr-provisioning
     environment:
       PORT: 5000
@@ -45,7 +45,7 @@ services:
 
   platform-api:
     <<: *app-service
-    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-orbitahr/orbitahr}/platform-api:${IMAGE_TAG:-latest}
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-vibentech/orbitahr}/platform-api:${IMAGE_TAG:-latest}
     container_name: orbitahr-platform-api
     environment:
       PORT: 4001
@@ -72,7 +72,7 @@ services:
 
   tenant-api:
     <<: *app-service
-    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-orbitahr/orbitahr}/tenant-api:${IMAGE_TAG:-latest}
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-vibentech/orbitahr}/tenant-api:${IMAGE_TAG:-latest}
     container_name: orbitahr-tenant-api
     environment:
       PORT: 4002
@@ -104,7 +104,7 @@ services:
 
   platform-web:
     <<: *app-service
-    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-orbitahr/orbitahr}/platform-web:${IMAGE_TAG:-latest}
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-vibentech/orbitahr}/platform-web:${IMAGE_TAG:-latest}
     container_name: orbitahr-platform-web
     environment:
       NODE_ENV: ${NODE_ENV:-production}
@@ -116,7 +116,7 @@ services:
 
   tenant-web:
     <<: *app-service
-    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-orbitahr/orbitahr}/tenant-web:${IMAGE_TAG:-latest}
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-vibentech/orbitahr}/tenant-web:${IMAGE_TAG:-latest}
     container_name: orbitahr-tenant-web
     environment:
       NODE_ENV: ${NODE_ENV:-production}
