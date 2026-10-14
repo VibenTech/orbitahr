@@ -164,6 +164,19 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       data-theme="electric-indigo"
     >
       <head>
+        {/* Google Analytics 4 */}
+        <script async src="https://www.googletagmanager.com/gtag/js?id=G-3726JBPQG0" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              window.dataLayer = window.dataLayer || [];
+              function gtag(){window.dataLayer.push(arguments);}
+              gtag('js', new Date());
+              gtag('config', 'G-3726JBPQG0');
+            `,
+          }}
+        />
+
         {/* Anti-flicker: applies saved theme before first paint */}
         <Script id="theme-init" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: themeInitScript }} />
 
