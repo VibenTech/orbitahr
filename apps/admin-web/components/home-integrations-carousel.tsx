@@ -1,12 +1,13 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { ArrowLeft, ArrowRight, CalendarDays, Clock3 } from "lucide-react"
+import Image from "next/image"
+import { ArrowLeft, ArrowRight, ScanFace } from "lucide-react"
 
 const integrations = [
-  { name: "Google Calendar", detail: "Coordinate interviews and calendar events.", icon: CalendarDays, short: "Google" },
-  { name: "Outlook Calendar", detail: "Bring scheduling workflows into Outlook.", icon: CalendarDays, short: "Outlook" },
-  { name: "Attendance devices", detail: "Sync supported device records with attendance workflows.", icon: Clock3, short: "Devices" },
+  { name: "Google Calendar", detail: "Coordinate interviews and calendar events.", logo: "/images/integrations/google-calendar.webp", short: "Google" },
+  { name: "Microsoft Outlook Calendar", detail: "Bring scheduling workflows into Outlook.", logo: "/images/integrations/microsoft-outlook.svg", short: "Outlook" },
+  { name: "Attendance devices", detail: "Sync supported device records with attendance workflows.", logo: null, short: "Devices" },
 ]
 
 export function HomeIntegrationsCarousel() {
@@ -30,11 +31,11 @@ export function HomeIntegrationsCarousel() {
             <p>Explore calendar connections and attendance device workflows supported by OrbitaHR.</p>
           </header>
           <div className="home-integration-arc" aria-roledescription="carousel" aria-label="Supported integrations">
-            {integrations.map(({ name, icon: Icon, short }, index) => {
+            {integrations.map(({ name, logo, short }, index) => {
               const distance = (index - active + integrations.length) % integrations.length
               const position = distance === 0 ? "center" : distance === 1 ? "right" : "left"
               return <button type="button" className={`home-integration-tile home-integration-tile-${position}`} key={name} onClick={() => setActive(index)} aria-pressed={index === active} aria-label={`Show ${name}`}>
-                <span className="home-integration-logo"><Icon size={25} strokeWidth={1.7} /></span><strong>{short}</strong>
+                <span className={`home-integration-logo${logo ? " home-integration-brand-logo" : " home-integration-device-logo"}`}>{logo ? <Image src={logo} alt="" width={52} height={52} /> : <ScanFace size={25} strokeWidth={1.7} aria-hidden="true" />}</span><strong>{short}</strong>
               </button>
             })}
           </div>

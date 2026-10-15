@@ -2526,9 +2526,9 @@ body { transition: background 0.4s var(--ease-spring), color 0.4s var(--ease-spr
 .home-final-cta h2 { font-size: clamp(1.7rem, 3.2vw, 2.5rem); }
 .home-final-cta-inner > div > p:last-child { margin-top: 0.5rem; }
 
-.public-footer { overflow: hidden; padding: clamp(2rem, 5vw, 4rem) clamp(1rem, 4vw, 4rem); border-radius: 0; background: var(--bg); }
-.public-footer-inner { width: 100%; max-width: 90rem; margin-inline: auto; }
-.public-footer-card { position: relative; padding: clamp(2rem, 6vw, 5rem) clamp(1.25rem, 4vw, 3.5rem) 1.25rem; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: 1.5rem; background: var(--surface); }
+.public-footer { overflow: hidden; padding: clamp(1rem, 2vw, 1.75rem) clamp(.75rem, 2vw, 2rem) .5rem; border-radius: 0; background: var(--bg); }
+.public-footer-inner { width: 100%; max-width: 110rem; margin-inline: auto; }
+.public-footer-card { position: relative; padding: clamp(1.5rem, 3vw, 2.75rem) clamp(1.25rem, 3vw, 2.75rem) .5rem; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: 1.5rem; background: var(--surface); }
 .public-footer-main { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.8fr) auto; align-items: start; gap: clamp(2rem, 5vw, 5rem); }
 .public-footer-brand-block > p { max-width: 16rem; margin: 0; color: var(--text-primary); font-size: .9rem; line-height: 1.5; }
 .public-footer-socials { display: flex; flex-wrap: wrap; gap: .45rem; }
@@ -2545,7 +2545,7 @@ body { transition: background 0.4s var(--ease-spring), color 0.4s var(--ease-spr
 .public-footer-legal { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; }
 .public-footer-legal a { display: inline-flex; min-height: 2rem; align-items: center; color: inherit; text-decoration: underline; text-underline-offset: 0.2em; transition: color 0.15s ease; }
 .public-footer-legal a:hover { color: var(--primary-dark); }
-.public-footer-wordmark { container-type: inline-size; display: flex; justify-content: center; margin: clamp(2rem, 5vw, 5rem) -.04em 0; color: var(--primary); font-family: var(--font-sans, Inter, system-ui, sans-serif); font-size: clamp(4.5rem, 21vw, 20rem); font-weight: 500; line-height: .92; letter-spacing: -.075em; white-space: nowrap; user-select: none; }
+.public-footer-wordmark { container-type: inline-size; display: flex; justify-content: center; margin: clamp(1.5rem, 3vw, 2.75rem) -.04em 0; color: var(--primary); font-family: var(--font-sans, Inter, system-ui, sans-serif); font-size: clamp(4.5rem, 21vw, 20rem); font-weight: 500; line-height: .92; letter-spacing: -.075em; white-space: nowrap; user-select: none; }
 .public-footer-follow h2 { margin: 0 0 .85rem; color: var(--text-primary); font-size: .875rem; font-weight: 650; }
 .public-footer-wordmark span { display: inline-block; }
 .public-footer-wordmark[data-visible="true"] span { animation: footer-wordmark-focus 3600ms ease-in-out var(--letter-delay) both; }
@@ -2731,7 +2731,7 @@ body { transition: background 0.4s var(--ease-spring), color 0.4s var(--ease-spr
   .home-buying-card p { min-height: 0; }
   .home-final-cta-inner { align-items: flex-start; flex-direction: column; }
   .home-final-cta-inner .home-primary-button { width: 100%; }
-  .public-footer { padding-inline: 1rem; border-radius: 1.5rem 1.5rem 0 0; }
+  .public-footer { padding-inline: .75rem; border-radius: 1.5rem 1.5rem 0 0; }
   .public-footer-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
   .public-footer-group a { min-height: 2.75rem; }
   .public-footer-group ul { gap: 0; }
@@ -2796,6 +2796,7 @@ body { transition: background 0.4s var(--ease-spring), color 0.4s var(--ease-spr
 .home-integration-tile-left { z-index: 1; transform: translateY(1.5rem) rotate(-10deg) scale(.82); }.home-integration-tile-right { z-index: 1; transform: translateY(1.5rem) rotate(10deg) scale(.82); }.home-integration-tile-center { z-index: 2; border-color: color-mix(in srgb, var(--primary) 24%, #e7e9ed); background: #fff; color: var(--primary-dark); transform: translateY(-.5rem) rotate(0) scale(1.08); box-shadow: 0 22px 45px rgba(22,29,45,.12); }
 .home-integration-tile:focus-visible, .home-carousel-controls button:focus-visible, .home-testimonial-controls button:focus-visible, .home-testimonial-dots button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .home-integration-logo { display: grid; width: 3.25rem; height: 3.25rem; place-items: center; border: 1px solid #e9ebef; border-radius: .9rem; background: #fff; color: var(--primary-dark); }.home-integration-tile strong { font-size: .75rem; font-weight: 650; }
+.home-integration-brand-logo { overflow: hidden; }.home-integration-brand-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }.home-integration-brand-logo img[src$="microsoft-outlook.svg"] { width: 2.3rem; height: 2.3rem; }.home-integration-device-logo { color: #167a91; background: #e9f8fa; border-color: #c9e9ed; }
 .home-integration-caption { min-height: 5rem; animation: home-caption-in 320ms ease both; text-align: center; }.home-integration-caption > span { color: var(--text-primary); font-size: 1.05rem; font-weight: 650; }.home-integration-caption p { margin: .4rem auto 0; color: var(--text-muted); font-size: .8rem; line-height: 1.55; }.home-integration-footnote { margin: .8rem 0 0; color: var(--text-muted); font-size: .68rem; text-align: center; }
 @keyframes home-caption-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
 .home-carousel-controls, .home-testimonial-controls { display: flex; align-items: center; justify-content: center; gap: .7rem; }.home-carousel-controls button, .home-testimonial-controls > button { display: grid; width: 2.75rem; height: 2.75rem; place-items: center; border: 1px solid #e3e5e9; border-radius: 50%; background: #fff; color: var(--text-primary); cursor: pointer; transition: background 180ms ease, border-color 180ms ease, transform 180ms ease; }.home-carousel-controls button:hover, .home-testimonial-controls > button:hover { transform: translateY(-2px); border-color: #cfd3da; background: #f8f9fa; }.home-carousel-controls > span { display: flex; align-items: center; gap: .5rem; color: #737b88; font-size: .7rem; font-variant-numeric: tabular-nums; }.home-carousel-controls > span i { width: 1.5rem; border-top: 1px solid #d8dbe1; }
