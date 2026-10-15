@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { ArrowRight, Check, CheckCircle, Globe, Loader2, Lock, Shield, Star } from "lucide-react"
+import { ArrowRight, Check, CheckCircle, Globe, Loader2, Lock, Shield } from "lucide-react"
 
 const TEAM_SIZES = ["1–10", "11–50", "51–200", "201–500", "500+"]
 const INTERESTS = ["Employee Management", "Payroll & Benefits", "Attendance Tracking", "Leave Management", "Project Management", "Recruitment & Hiring"]
@@ -69,11 +69,12 @@ export default function DemoPage() {
           </ul>
 
           <div className="demo-quote">
-            <div className="demo-stars" aria-label="5 out of 5 stars">
-              {Array.from({ length: 5 }, (_, index) => <Star key={index} size={14} fill="currentColor" aria-hidden="true" />)}
-            </div>
-            <blockquote>“Best demo experience I've had with any HR software. They knew our industry cold.”</blockquote>
-            <p>Priya S. <span>· HR Director, Nexus Fintech</span></p>
+            <h2>What we can cover</h2>
+            <ul>
+              <li>How your current HR workflows fit the platform</li>
+              <li>Which modules match your team’s priorities</li>
+              <li>Rollout options, integrations, and pricing</li>
+            </ul>
           </div>
 
           <div className="demo-trust-list" aria-label="Security and compliance">

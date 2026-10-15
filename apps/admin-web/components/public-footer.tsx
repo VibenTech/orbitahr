@@ -1,124 +1,99 @@
-"use client"
-
 import Link from "next/link"
-import { Globe, Star } from "lucide-react"
+import { Github, Instagram, Linkedin } from "lucide-react"
+import { OrbitaMark } from "@/components/orbita-mark"
+import { SOCIAL_PROFILES } from "@/lib/site-config"
 
-const COLS = [
+const GROUPS = [
   {
     heading: "Product",
     links: [
-      { href: "/products", label: "Products" },
-      { href: "/pricing",  label: "Pricing" },
+      { href: "/products", label: "Platform" },
+      { href: "/products/attendance", label: "Attendance" },
+      { href: "/products/leave-management", label: "Leave" },
+      { href: "/products/payroll", label: "Payroll" },
+      { href: "/pricing", label: "Pricing" },
+    ],
+  },
+  {
+    heading: "Resources",
+    links: [
       { href: "/integrations", label: "Integrations" },
-      { href: "/changelog",    label: "Changelog" },
-      { href: "/security",     label: "Security" },
+      { href: "/changelog", label: "Product updates" },
+      { href: "/blog", label: "Blog" },
+      { href: "/security", label: "Security" },
     ],
   },
   {
     heading: "Company",
     links: [
-      { href: "/about",   label: "About" },
-      { href: "/blog",    label: "Blog" },
+      { href: "/about", label: "About OrbitaHR" },
       { href: "/contact", label: "Contact" },
-      { href: "/press",   label: "Press" },
-    ],
-  },
-  {
-    heading: "Legal",
-    links: [
-      { href: "/privacy", label: "Privacy Policy" },
-      { href: "/terms",   label: "Terms of Service" },
-      { href: "/cookies", label: "Cookie Policy" },
-      { href: "/gdpr",    label: "GDPR" },
+      { href: "/press", label: "Press" },
     ],
   },
 ]
 
+const LEGAL_LINKS = [
+  { href: "/privacy", label: "Privacy Policy" },
+  { href: "/terms", label: "Terms of Service" },
+  { href: "/cookies", label: "Cookie Policy" },
+  { href: "/gdpr", label: "GDPR" },
+]
+
+function XMark() {
+  return <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3L12 14.6 5.5 22H2.3l8.2-9.4L.8 2h6.5l5.4 6.7L18.9 2Zm-1.1 18h1.7L6.4 3.9H4.6L17.8 20Z" /></svg>
+}
+
+const SOCIAL_LINKS = [
+  { label: "X", href: SOCIAL_PROFILES.twitter, Icon: XMark },
+  { label: "Instagram", href: SOCIAL_PROFILES.instagram, Icon: Instagram },
+  { label: "LinkedIn", href: SOCIAL_PROFILES.linkedin, Icon: Linkedin },
+  { label: "GitHub", href: SOCIAL_PROFILES.github, Icon: Github },
+]
+
 export default function PublicFooter() {
   return (
-    <footer style={{ background: "var(--background)", borderTop: "1px solid var(--border)" }}>
-      <div className="container" style={{ paddingTop: "3.5rem", paddingBottom: "3rem" }}>
-
-        {/* Main grid */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-10 mb-12">
-
-          {/* Brand — 2 cols */}
-          <div className="col-span-2">
-            <Link href="/" className="flex items-center gap-2 mb-4" style={{ textDecoration: "none" }}>
-              <div style={{
-                width: "1.75rem", height: "1.75rem", borderRadius: "0.5rem",
-                background: "var(--primary)", color: "var(--background)",
-                display: "flex", alignItems: "center", justifyContent: "center",
-                fontSize: "0.75rem", fontWeight: 700,
-              }}>W</div>
-              <span style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--text-primary)", fontFamily: "var(--font-sans, system-ui, sans-serif)", letterSpacing: "-0.01em" }}>
-                OrbitaHR
-              </span>
-            </Link>
-
-            <p style={{ fontSize: "0.875rem", color: "var(--text-muted)", lineHeight: 1.75, maxWidth: "260px", marginBottom: "1.25rem" }}>
-              The modern HR platform for teams that want to spend less time on admin and more time on people.
-            </p>
-
-            {/* Star rating */}
-            <div className="flex items-center gap-2 mb-4">
-              <div className="flex gap-0.5">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} size={11} className="fill-yellow-400 text-yellow-400" />
+    <footer className="public-footer">
+      <div className="public-footer-inner">
+        <div className="public-footer-card">
+          <div className="public-footer-main">
+            <div className="public-footer-brand-block">
+              <Link href="/" className="public-brand" aria-label="OrbitaHR home">
+                <OrbitaMark />
+                <span>OrbitaHR</span>
+              </Link>
+              <p>A connected workspace for employee records, attendance, leave and payroll preparation.</p>
+              <nav className="public-footer-socials" aria-label="Follow OrbitaHR">
+                {SOCIAL_LINKS.map(({ label, href, Icon }) => (
+                  <a key={label} href={href} aria-label={`OrbitaHR on ${label} (opens in a new tab)`} target="_blank" rel="noopener noreferrer">
+                    <Icon />
+                  </a>
                 ))}
-              </div>
-              <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>4.8 on G2 &amp; Capterra</span>
+              </nav>
             </div>
 
-            {/* Compliance badges */}
-            <div className="flex flex-wrap gap-2">
-              {["GDPR"].map(c => (
-                <span key={c} style={{
-                  fontSize: "0.625rem", fontFamily: "'JetBrains Mono', monospace",
-                  padding: "3px 8px", borderRadius: "4px",
-                  background: "var(--surface)", border: "1px solid var(--border)",
-                  color: "var(--text-muted)",
-                }}>{c}</span>
+            <nav className="public-footer-groups" aria-label="Footer">
+              {GROUPS.map(({ heading, links }) => (
+                <div className="public-footer-group" key={heading}>
+                  <h2>{heading}</h2>
+                  <ul>
+                    {links.map(({ href, label }) => (
+                      <li key={label}><Link href={href}>{label}</Link></li>
+                    ))}
+                  </ul>
+                </div>
               ))}
-            </div>
+            </nav>
           </div>
 
-          {/* Nav columns */}
-          {COLS.map(({ heading, links }) => (
-            <div key={heading}>
-              <p style={{
-                fontSize: "0.6875rem", fontWeight: 700,
-                textTransform: "uppercase", letterSpacing: "0.1em",
-                color: "var(--text-muted)", marginBottom: "1rem",
-              }}>{heading}</p>
-              <ul style={{ listStyle: "none", padding: 0, display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-                {links.map(({ href, label }) => (
-                  <li key={label}>
-                    <Link
-                      href={href}
-                      className="hover:text-primary transition-colors"
-                      style={{ fontSize: "0.875rem", color: "var(--text-muted)", textDecoration: "none" }}
-                    >
-                      {label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-
-        {/* Bottom bar */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-8"
-          style={{ borderTop: "1px solid var(--border)" }}>
-          <p style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-            © {new Date().getFullYear()} OrbitaHR, Inc. All rights reserved.
-          </p>
-          <div className="flex items-center gap-5" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-            <span className="flex items-center gap-1.5"><Globe size={11} /> GDPR Ready</span>
+          <div className="public-footer-bottom">
+            <p>© {new Date().getFullYear()} OrbitaHR. All rights reserved.</p>
+            <nav className="public-footer-legal" aria-label="Legal">
+              {LEGAL_LINKS.map(({ href, label }) => <Link key={href} href={href}>{label}</Link>)}
+            </nav>
           </div>
         </div>
-
+        <div className="public-footer-wordmark" aria-hidden="true">OrbitaHR</div>
       </div>
     </footer>
   )

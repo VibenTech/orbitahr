@@ -297,9 +297,8 @@ export default function UseCasesPage() {
             </Link>
           </div>
           <p className="mt-6 flex flex-wrap justify-center items-center gap-4" style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>
-            <span className="flex items-center gap-1.5"><Check size={13} className="text-green-400" /> 14-day free trial</span>
-            <span className="flex items-center gap-1.5"><Shield size={13} /> No credit card required</span>
-            <span className="flex items-center gap-1.5"><Zap size={13} /> Set up in under 48 hours</span>
+            <span className="flex items-center gap-1.5"><Check size={13} className="text-green-400" /> A walkthrough tailored to your team</span>
+            <span className="flex items-center gap-1.5"><Shield size={13} /> Discuss rollout and setup needs</span>
           </p>
         </div>
       </section>

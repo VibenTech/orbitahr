@@ -1,6 +1,5 @@
 import { DM_Serif_Display, Inter, JetBrains_Mono } from 'next/font/google'
 import { ThemeProvider, themeInitScript } from '@/components/theme/theme-provider'
-import { ThemeSwitcher } from '@/components/theme/theme-switcher'
 import { WebVitalsReporter } from '@/components/web-vitals-reporter'
 import { ScrollReveal } from '@/components/scroll-reveal'
 import Script from 'next/script'
@@ -209,7 +208,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
         <ThemeProvider>
           {children}
-          <ThemeSwitcher />
           <ScrollReveal />
           {/* Core Web Vitals → GA4 */}
           <WebVitalsReporter />

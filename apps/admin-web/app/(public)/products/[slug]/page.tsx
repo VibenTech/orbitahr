@@ -6,7 +6,7 @@ import {
   CheckCircle2, Clock, CreditCard, FileText, Globe, LayoutDashboard,
   LogOut, Megaphone, MessageSquare, Scan, Settings, Shield,
   Target, TrendingUp, UserPlus, Users, Zap, Heart, Layers,
-  Network, Lock, ShieldAlert, Cpu, Star,
+  Network, Lock, ShieldAlert, Cpu,
 } from "lucide-react"
 
 /* â”€â”€â”€ icon map â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
@@ -580,13 +580,8 @@ export default async function ProductDetailPage({ params }: PageProps) {
         <div className="container">
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "1.5rem" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-              <div style={{ display: "flex", gap: "2px" }}>
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} size={14} style={{ fill: "var(--primary)", color: "var(--primary)" }} />
-                ))}
-              </div>
               <span style={{ fontSize: "0.875rem", color: "var(--text-muted)", fontWeight: 500 }}>
-                4.8 / 5 Â· Rated by 1,200+ HR teams
+                Explore the tools included in this module
               </span>
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>

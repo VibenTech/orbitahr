@@ -1,932 +1,236 @@
-import {
-  ArrowRight, BarChart3, Briefcase, Calendar, Check, CheckCircle2,
-  Clock, FileText, Globe, LayoutDashboard, Lock,
-  Rocket, Search, Shield, Smartphone, Star, Target, Users, Zap
-} from "lucide-react"
+import type { Metadata } from "next"
 import Link from "next/link"
-import { AnimatedCounter } from "@/components/animated-counter"
-import { Typewriter } from "@/components/typewriter"
-import { HeroDashboardShowcase } from "@/components/hero-showcase"
+import { ArrowRight, ArrowUpRight, CalendarDays, Check, Clock3, FileText, ShieldCheck, Smartphone, Users, WalletCards } from "lucide-react"
 import { FaqItem } from "@/components/faq-accordion"
+import { HomepageProductShowcase } from "@/components/homepage-product-showcase"
 
-/* ── Integration Hub Diagram ────────────────────────────────── */
-function HrmsIntegrationDiagram() {
-  const W = 900, H = 420
-  const HUB_X = 450, HUB_Y = 210
+export const metadata: Metadata = {
+  title: "OrbitaHR | HR, Attendance & Payroll",
+  description: "Manage employee records, attendance, leave and payroll preparation in one connected HR workspace.",
+}
 
-  const left = [
-    { x: 80,  y: 90,  Icon: FileText,        label: "Spreadsheets", color: "#f97316" },
-    { x: 220, y: 90,  Icon: Smartphone,      label: "WhatsApp",     color: "#22c55e" },
-    { x: 50,  y: 210, Icon: LayoutDashboard, label: "HR Portals",   color: "#3b82f6" },
-    { x: 210, y: 210, Icon: Globe,           label: "Web Apps",     color: "#7c3aed" },
-    { x: 80,  y: 330, Icon: Clock,           label: "Timesheets",   color: "#f59e0b" },
-    { x: 220, y: 330, Icon: Search,          label: "Reporting",    color: "#ef4444" },
-  ]
+const WORKFLOW = [
+  {
+    number: "01",
+    icon: Clock3,
+    title: "Capture attendance",
+    body: "Employees record their working time, while HR gets a clear view of the day’s attendance.",
+    points: ["Daily attendance overview", "Exceptions to review"],
+  },
+  {
+    number: "02",
+    icon: CalendarDays,
+    title: "Review changes",
+    body: "Managers and HR can review leave, missing entries and overtime before they move forward.",
+    points: ["Leave requests", "Attendance adjustments"],
+  },
+  {
+    number: "03",
+    icon: WalletCards,
+    title: "Prepare payroll",
+    body: "Use reviewed employee and time information as a clearer starting point for payroll.",
+    points: ["Review payroll inputs", "Prepare the next run"],
+  },
+]
 
-  const right = [
-    { x: 680, y: 90,  Icon: Users,     label: "Employees",   color: "#6366f1" },
-    { x: 820, y: 90,  Icon: Zap,       label: "Attendance",  color: "#3b82f6" },
-    { x: 680, y: 210, Icon: Shield,    label: "Payroll",     color: "#22c55e" },
-    { x: 820, y: 210, Icon: Calendar,  label: "Leave",       color: "#f59e0b" },
-    { x: 680, y: 330, Icon: Target,    label: "Performance", color: "#a855f7" },
-    { x: 820, y: 330, Icon: BarChart3, label: "Analytics",   color: "#ec4899" },
-  ]
+const FAQS = [
+  {
+    q: "Can we import our existing employee data?",
+    a: "Bring your current employee records to a demo. The team can review your format and talk through the available import approach for your workspace.",
+  },
+  {
+    q: "How does pricing work?",
+    a: "The pricing page shows the current plans and options. If you have a larger or more specific setup, the team can discuss it with you.",
+  },
+  {
+    q: "Which attendance devices or methods are supported?",
+    a: "Available attendance methods depend on your setup. Tell us which devices or workflows you use and we’ll confirm what OrbitaHR supports today.",
+  },
+  {
+    q: "Which countries’ payroll requirements are supported?",
+    a: "Payroll support depends on your country and configuration. We’ll confirm the current coverage for the locations where your team operates.",
+  },
+  {
+    q: "Can managers review employee requests?",
+    a: "Managers can take part in configurable approval workflows for requests such as leave. The exact steps can be tailored to your team’s process.",
+  },
+  {
+    q: "What onboarding support is included?",
+    a: "In a product walkthrough, the team can discuss workspace setup, policies, employee data and the rollout steps that fit your needs.",
+  },
+  {
+    q: "Can we export our data?",
+    a: "OrbitaHR includes data export options. Talk with the team about the information you need and the available export formats for your workspace.",
+  },
+]
 
-  const px = (x: number) => `${(x / W) * 100}%`
-  const py = (y: number) => `${(y / H) * 100}%`
-
+function EmployeeSelfServicePreview() {
   return (
-    <div className="reveal" style={{ maxWidth: "900px", margin: "0 auto" }}>
-      {/* Responsive aspect-ratio container */}
-      <div style={{ position: "relative", paddingBottom: `${(H / W) * 100}%`, width: "100%" }}>
-        <div style={{ position: "absolute", inset: 0 }}>
+    <div className="home-self-service-visual" aria-label="Illustrative employee self-service preview">
+      <div className="home-phone-frame">
+        <div className="home-phone-camera" />
+        <div className="home-phone-content">
+          <div className="home-phone-top"><span>OrbitaHR</span><span className="home-phone-avatar">AM</span></div>
+          <p className="home-phone-greeting">Good morning, Alex</p>
+          <p className="home-phone-date">Your workday at a glance</p>
 
-          {/* SVG layer — connection lines + animated dots + labels */}
-          <svg
-            viewBox={`0 0 ${W} ${H}`}
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
-            aria-hidden="true"
-          >
-            <defs>
-              <radialGradient id="wsHubGlow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#6366f1" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
-              </radialGradient>
-            </defs>
-
-            {/* Pulsing glow behind hub */}
-            <ellipse cx={HUB_X} cy={HUB_Y} rx="90" ry="90" fill="url(#wsHubGlow)">
-              <animate attributeName="rx" values="90;112;90" dur="3s" repeatCount="indefinite" />
-              <animate attributeName="ry" values="90;112;90" dur="3s" repeatCount="indefinite" />
-            </ellipse>
-
-            {/* Lines + dots: scattered tools → hub */}
-            {left.map(({ x, y, color }, i) => (
-              <g key={`ll-${i}`}>
-                <line x1={x} y1={y} x2={HUB_X} y2={HUB_Y}
-                  style={{ stroke: "var(--border)", strokeWidth: 1.5, strokeDasharray: "6 5" }} />
-                <circle r="3.5" fill={color} opacity="0.9">
-                  <animateMotion
-                    dur={`${1.4 + i * 0.18}s`}
-                    repeatCount="indefinite"
-                    path={`M ${x},${y} L ${HUB_X},${HUB_Y}`}
-                  />
-                </circle>
-              </g>
-            ))}
-
-            {/* Lines + dots: hub → HRMS modules */}
-            {right.map(({ x, y, color }, i) => (
-              <g key={`rl-${i}`}>
-                <line x1={HUB_X} y1={HUB_Y} x2={x} y2={y}
-                  style={{ stroke: "var(--border)", strokeWidth: 1.5, strokeDasharray: "6 5" }} />
-                <circle r="3.5" fill={color} opacity="0.9">
-                  <animateMotion
-                    dur={`${1.4 + i * 0.18}s`}
-                    repeatCount="indefinite"
-                    path={`M ${HUB_X},${HUB_Y} L ${x},${y}`}
-                  />
-                </circle>
-              </g>
-            ))}
-
-            {/* Section labels */}
-            <text x="142" y="393" textAnchor="middle" fontSize="10" fontWeight="700" fill="#ef4444" letterSpacing="2">BEFORE</text>
-            <text x="752" y="393" textAnchor="middle" fontSize="10" fontWeight="700" fill="#22c55e" letterSpacing="1">WITH ORBITAHR</text>
-          </svg>
-
-          {/* Hub — HTML */}
-          <div style={{
-            position: "absolute",
-            left: px(HUB_X), top: py(HUB_Y),
-            transform: "translate(-50%, -50%)",
-            width: "10.7%", aspectRatio: "1",
-            background: "var(--primary)", borderRadius: "22%",
-            display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-            color: "white", zIndex: 10,
-            boxShadow: "0 8px 32px color-mix(in srgb, var(--primary) 30%, transparent)",
-          }}>
-            <span style={{ fontFamily: "Georgia, serif", fontWeight: 800, fontSize: "clamp(14px, 2.5vw, 26px)", lineHeight: 1 }}>O</span>
-            <span style={{ fontSize: "clamp(4px, 0.65vw, 7px)", fontWeight: 700, letterSpacing: "0.12em", marginTop: "3px", opacity: 0.8 }}>OHR</span>
+          <div className="home-phone-attendance">
+            <span><Clock3 size={14} /> Today’s attendance</span>
+            <strong><i /> Checked in</strong>
+            <small>08:54 AM · Sample workspace</small>
           </div>
 
-          {/* Left items — scattered old tools */}
-          {left.map(({ x, y, Icon, label, color }, i) => (
-            <div key={`lh-${i}`} style={{
-              position: "absolute",
-              left: px(x), top: py(y),
-              transform: "translate(-50%, -50%)",
-              display: "flex", flexDirection: "column", alignItems: "center", gap: "3px",
-              zIndex: 5,
-            }}>
-              <div style={{
-                width: "clamp(38px, 6.2vw, 56px)", height: "clamp(38px, 6.2vw, 56px)",
-                borderRadius: "13px",
-                background: "var(--surface)",
-                border: `1.5px solid ${color}45`,
-                display: "flex", alignItems: "center", justifyContent: "center",
-                boxShadow: "0 2px 10px rgba(0,0,0,0.07)",
-              }}>
-                <Icon size={20} color={color} />
-              </div>
-              <span style={{ fontSize: "clamp(7px, 0.95vw, 10px)", color: "var(--text-muted)", fontWeight: 600, whiteSpace: "nowrap" }}>
-                {label}
-              </span>
-            </div>
-          ))}
+          <div className="home-phone-section-head"><strong>Quick actions</strong><span>View all</span></div>
+          <div className="home-phone-actions">
+            <span><CalendarDays size={15} /> Request leave <ArrowUpRight size={13} /></span>
+            <span><FileText size={15} /> View payslip <ArrowUpRight size={13} /></span>
+          </div>
 
-          {/* Right items — OrbitaHR modules */}
-          {right.map(({ x, y, Icon, label, color }, i) => (
-            <div key={`rh-${i}`} style={{
-              position: "absolute",
-              left: px(x), top: py(y),
-              transform: "translate(-50%, -50%)",
-              display: "flex", flexDirection: "column", alignItems: "center", gap: "3px",
-              zIndex: 5,
-            }}>
-              <div style={{
-                width: "clamp(38px, 6.2vw, 56px)", height: "clamp(38px, 6.2vw, 56px)",
-                borderRadius: "13px",
-                background: `${color}18`,
-                border: `1.5px solid ${color}55`,
-                display: "flex", alignItems: "center", justifyContent: "center",
-                boxShadow: "0 2px 10px rgba(0,0,0,0.07)",
-              }}>
-                <Icon size={20} color={color} />
-              </div>
-              <span style={{ fontSize: "clamp(7px, 0.95vw, 10px)", color: "var(--text-muted)", fontWeight: 600, whiteSpace: "nowrap" }}>
-                {label}
-              </span>
-            </div>
-          ))}
-
+          <div className="home-phone-request">
+            <span className="home-phone-request-icon"><CalendarDays size={15} /></span>
+            <span><small>Leave request</small><strong>Awaiting review</strong></span>
+            <ArrowUpRight size={14} />
+          </div>
+          <div className="home-phone-nav"><span>Home</span><span>Attendance</span><span>Profile</span></div>
         </div>
       </div>
-
-      {/* Caption */}
-      <p style={{ textAlign: "center", marginTop: "1.5rem", fontSize: "0.9375rem", color: "var(--text-muted)", lineHeight: 1.6 }}>
-        Replace <strong style={{ color: "var(--text-primary)" }}>6+ scattered tools</strong> with one unified HRMS — no more context-switching, no more data silos.
-      </p>
+      <p className="home-visual-caption"><Smartphone size={14} /> A clear view of everyday employee tasks</p>
     </div>
   )
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   HOME PAGE
-   ═══════════════════════════════════════════════════════════════ */
 export default function HomePage() {
-
-  const faqs = [
-    {
-      q: "How long does it take to set up OrbitaHR?",
-      a: "Most teams are fully onboarded in under 48 hours. Our guided setup wizard walks you through importing employee data, configuring payroll rules, and connecting your existing tools. Onboarding specialists are available to help at every step.",
-    },
-    {
-      q: "Can OrbitaHR handle multi-location or remote teams?",
-      a: "Absolutely. OrbitaHR is built for distributed teams — with geofenced clock-ins, timezone-aware scheduling, and per-location payroll compliance rules. Manage teams across multiple offices from a single dashboard.",
-    },
-    {
-      q: "Is my company's data secure and isolated?",
-      a: "Yes. Every company on OrbitaHR gets its own fully isolated database — your data is never co-mingled with other tenants. We use encryption and role-based access controls to protect workspace data.",
-    },
-    {
-      q: "Does OrbitaHR integrate with our existing tools?",
-      a: "OrbitaHR connects with biometric devices, calendar systems (Google/Outlook), communication tools, and accounting software via webhooks and our open API. Custom integrations are available on enterprise plans.",
-    },
-    {
-      q: "What happens when the free trial ends?",
-      a: "At the end of your 14-day free trial you choose a plan that fits your team size. No data is deleted, no features are locked — you'll receive plenty of notice before any billing begins. Cancel anytime, no questions asked.",
-    },
-    {
-      q: "Is there a limit on the number of employees?",
-      a: "No artificial limits during the trial. Paid plans are per-employee per-month with flexible tiers for startups (10–50), growing teams (50–500), and enterprise (500+). Volume discounts apply automatically.",
-    },
-  ]
-
   return (
-    <main style={{ background: "var(--background)", color: "var(--text-primary)", overflowX: "hidden" }}>
-
-      {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-          HERO
-      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-      <section style={{
-        minHeight: "100svh",
-        display: "flex", flexDirection: "column",
-        alignItems: "center", justifyContent: "center",
-        paddingTop: "7rem", paddingBottom: "5rem",
-        position: "relative", overflow: "hidden",
-      }}>
-        <div className="dot-grid" />
-        <div style={{
-          position: "absolute", top: "-5%", left: "50%", transform: "translateX(-50%)",
-          width: "min(800px, 140vw)", height: "min(600px, 100vw)",
-          background: "radial-gradient(ellipse, var(--primary-glow) 0%, transparent 70%)",
-          filter: "blur(40px)", opacity: 0.9, pointerEvents: "none",
-        }} />
-
-        <div className="container" style={{ position: "relative", zIndex: 10, textAlign: "center" }}>
-
-          {/* Review badges (SpaceXis top style) */}
-          <div className="flex flex-wrap justify-center items-center gap-3 mb-6">
-            {[
-              { platform: "G2",           rating: "4.8★", label: "Leader" },
-              { platform: "Capterra",     rating: "4.7★", label: "Top Rated" },
-              { platform: "Product Hunt", rating: "#1",   label: "of the Day" },
-            ].map(({ platform, rating, label }) => (
-              <div key={platform} className="flex items-center gap-2 px-4 py-1.5 rounded-full" style={{
-                background: "var(--surface)", border: "1px solid var(--border)", fontSize: "0.75rem",
-              }}>
-                <span style={{ color: "#facc15", fontWeight: 700 }}>{rating}</span>
-                <span style={{ color: "var(--text-muted)" }}>{platform} · {label}</span>
-              </div>
-            ))}
-          </div>
-
-          {/* Eyebrow badge */}
-          <div className="hero-badge flex justify-center mb-6">
-            <span className="section-badge flex items-center gap-2 px-4 py-1.5 rounded-full" style={{ background: "color-mix(in srgb, var(--primary) 5%, transparent)", border: "1px solid color-mix(in srgb, var(--primary) 15%, transparent)", fontSize: "0.8125rem", color: "var(--text-primary)", fontWeight: 500 }}>
-              <Lock size={14} style={{ color: "var(--primary)" }} /> Built for modern growing teams
-            </span>
-          </div>
-
-          {/* H1 */}
-          <h1 className="hero-title font-sans" style={{
-            fontSize: "clamp(2.5rem, 6vw, 4.5rem)",
-            lineHeight: 1.05, fontWeight: 800, letterSpacing: "-0.03em",
-            maxWidth: "900px", margin: "0 auto 1.5rem",
-          }}>
-            One platform. Every <span style={{ color: "var(--primary)" }}>tool</span><br className="hidden sm:block" /> your team needs.
-          </h1>
-
-          {/* Sub + typewriter */}
-          <div className="flex justify-center items-center gap-3 mb-4" style={{ fontSize: "1.25rem", color: "var(--text-primary)", fontWeight: 500 }}>
-             <ArrowRight size={18} style={{ color: "var(--text-muted)" }} /> <span>Automate <Typewriter /></span>
-          </div>
-          
-          <p className="hero-sub" style={{
-            fontSize: "1rem", color: "var(--text-muted)",
-            maxWidth: "38rem", margin: "0 auto 2.5rem", lineHeight: 1.6,
-          }}>
-            Manage employees, payroll, attendance, leave, and recruitment in one central hub. Professional automation your team will trust.
-          </p>
-
-          {/* Feature Pills (SpaceXis style) */}
-          <div className="flex flex-wrap justify-center gap-3 mb-8">
-            {[
-              { icon: FileText, label: "Automated payroll" },
-              { icon: Users, label: "Employee portal" },
-              { icon: Clock, label: "Attendance tracking" },
-              { icon: Briefcase, label: "Recruitment (ATS)" },
-            ].map(({ icon: Icon, label }) => (
-              <div key={label} className="flex items-center gap-2 px-3 py-1.5 rounded-xl" style={{ border: "1px solid var(--border)", background: "var(--surface)", fontSize: "0.8125rem", color: "var(--text-secondary)" }}>
-                <Icon size={14} style={{ color: "var(--text-muted)" }} /> {label}
-              </div>
-            ))}
-          </div>
-
-          {/* CTAs */}
-          <div className="hero-cta flex flex-col sm:flex-row justify-center items-center gap-4 mb-4">
-            <Link href="/demo" className="btn-primary w-full sm:w-auto flex items-center justify-center gap-2" style={{ padding: "0.875rem 2.5rem", borderRadius: "999px", fontWeight: 600 }}>
-              Book a Demo <ArrowRight size={16} />
-            </Link>
-            <Link href="/products" className="btn-ghost w-full sm:w-auto flex items-center justify-center gap-2 transition-colors hover:bg-[var(--surface)]" style={{ padding: "0.875rem 2.5rem", borderRadius: "999px", border: "1px solid var(--border)", background: "var(--background)", fontWeight: 600 }}>
-              Explore Features
-            </Link>
-          </div>
-
-          {/* Trust line */}
-          <div className="hero-trust text-center mb-14 text-xs" style={{ color: "var(--text-muted)" }}>
-            Enterprise-grade security. Cancel anytime.
-          </div>
-
-          {/* Dashboard preview */}
-          <HeroDashboardShowcase />
-        </div>
-      </section>
-
-      {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-          LOGO MARQUEE
-      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-      <section style={{
-        background: "var(--surface)",
-        borderTop: "1px solid var(--border)", borderBottom: "1px solid var(--border)",
-        padding: "2.5rem 0",
-      }}>
-        <div className="container mb-5 text-center">
-          <p style={{ fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.12em", color: "var(--text-muted)" }}>
-            Trusted by 5,000+ companies worldwide
-          </p>
-        </div>
-        <div className="marquee-wrap">
-          <div className="marquee-track">
-            {[...Array(2)].map((_, set) => (
-              <div key={set} className="flex items-center gap-16 px-8">
-                {["Acme Corp", "Synergy Group", "NexusTech", "GlobalOps", "PulseTech", "BuildCo", "FinEdge", "LogiGroup", "StartBridge", "QuantumHR"].map(name => (
-                  <span key={`${set}-${name}`} className="font-bold text-lg whitespace-nowrap" style={{ color: "var(--text-muted)", opacity: 0.45 }}>
-                    {name}
-                  </span>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-          PAIN → SOLUTION  (Integration Hub)
-      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-      <section className="section-responsive" style={{ padding: "6rem 0", background: "var(--background)" }}>
-        <div className="container">
-          <div className="text-center reveal" style={{ maxWidth: "600px", margin: "0 auto 3rem" }}>
-            <span className="section-badge mb-4 inline-flex">Why Teams Switch</span>
-            <h2 className="font-serif mt-4 mb-4" style={{ fontSize: "clamp(1.875rem, 4vw, 3rem)", fontWeight: 500, lineHeight: 1.1 }}>
-              HR shouldn&apos;t be this hard
-            </h2>
-            <p style={{ fontSize: "1.0625rem", color: "var(--text-muted)", lineHeight: 1.7 }}>
-              Sound familiar? OrbitaHR was built to eliminate these daily frustrations.
+    <main className="public-home">
+      <section className="home-hero">
+        <div className="container home-hero-grid">
+          <div className="home-hero-copy">
+            <p className="home-eyebrow"><span /> HR · Attendance · Payroll</p>
+            <h1>Less HR admin.<br /><em>More time for your people.</em></h1>
+            <p className="home-hero-description">
+              Manage employee records, attendance, leave and payroll preparation in one connected workspace—so your team spends less time chasing updates.
             </p>
+            <div className="home-hero-actions">
+              <Link className="home-primary-button" href="/demo">Book a demo <ArrowRight size={16} aria-hidden="true" /></Link>
+              <Link className="home-secondary-link" href="#platform">Explore the platform <ArrowRight size={15} aria-hidden="true" /></Link>
+            </div>
+            <p className="home-hero-note"><Check size={14} aria-hidden="true" /> Employee records, time and leave, and payroll preparation</p>
           </div>
-          <HrmsIntegrationDiagram />
+          <HomepageProductShowcase />
         </div>
       </section>
 
-      {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-          FEATURES BENTO
-      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-      <section className="section-responsive" style={{ padding: "6rem 0", background: "var(--surface)" }}>
-        <div className="container">
-          <div className="text-center reveal" style={{ maxWidth: "640px", margin: "0 auto 4rem" }}>
-            <span className="section-badge mb-4 inline-flex">Platform Overview</span>
-            <h2 className="font-serif mt-4 mb-4" style={{ fontSize: "clamp(1.875rem, 4vw, 3rem)", fontWeight: 500, lineHeight: 1.1 }}>
-              Everything your HR team needs
-            </h2>
-            <p style={{ fontSize: "1.0625rem", color: "var(--text-muted)", lineHeight: 1.7 }}>
-              Say goodbye to fragmented tools. OrbitaHR unifies HR, Payroll, Talent, and Operations in one beautifully designed platform.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-
-            {/* Core HR — 2 cols */}
-            <div className="reveal lift group col-span-1 md:col-span-2 rounded-2xl p-8 relative overflow-hidden" style={{ background: "var(--background)", border: "1px solid var(--border)" }}>
-              <div className="absolute top-0 right-0 rounded-full pointer-events-none transition-transform duration-700 group-hover:scale-125" style={{
-                width: "300px", height: "300px", marginRight: "-100px", marginTop: "-100px",
-                background: "var(--primary)", filter: "blur(90px)", opacity: 0.08,
-              }} />
-              <div className="flex justify-between items-start mb-6 relative z-10">
-                <div className="w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm" style={{ background: "color-mix(in srgb, var(--primary) 12%, transparent)", color: "var(--primary)" }}>
-                  <Users size={24} />
-                </div>
-                <div className="flex -space-x-2">
-                  {[...Array(4)].map((_, i) => (
-                    <div key={i} className="w-8 h-8 rounded-full border-2" style={{ borderColor: "var(--background)", background: "var(--surface)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", fontSize: "0.6rem", fontWeight: "bold" }}>
-                      {["AB","CD","EF","+5"][i]}
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <h3 className="font-semibold mb-3 relative z-10" style={{ fontSize: "1.25rem" }}>Core HR Database</h3>
-              <p className="mb-6 relative z-10" style={{ fontSize: "0.9375rem", color: "var(--text-muted)", maxWidth: "32rem", lineHeight: 1.65 }}>
-                A single source of truth for all employee data — profiles, org charts, digital documents, and lifecycle milestones from hire to exit.
-              </p>
-              <ul className="flex flex-col gap-3 relative z-10">
-                {[
-                  "Customizable employee profiles & org charts",
-                  "Secure document vault with e-signatures",
-                  "Automated onboarding & offboarding checklists",
-                ].map(item => (
-                  <li key={item} className="flex items-center gap-3" style={{ fontSize: "0.875rem", color: "var(--text-primary)" }}>
-                    <CheckCircle2 size={16} style={{ color: "var(--primary)", flexShrink: 0 }} /> {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Payroll */}
-            <div className="reveal lift group rounded-2xl p-8 relative overflow-hidden flex flex-col" style={{ background: "var(--background)", border: "1px solid var(--border)" }}>
-              <div className="absolute top-0 right-0 rounded-full pointer-events-none transition-transform duration-700 group-hover:scale-125" style={{
-                width: "220px", height: "220px", marginRight: "-70px", marginTop: "-70px",
-                background: "#22c55e", filter: "blur(70px)", opacity: 0.1,
-              }} />
-              <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-6 relative z-10 shadow-sm" style={{ background: "color-mix(in srgb, #22c55e 12%, transparent)", color: "#22c55e" }}>
-                <FileText size={24} />
-              </div>
-              <h3 className="font-semibold mb-3 relative z-10" style={{ fontSize: "1.25rem" }}>Automated Payroll</h3>
-              <p className="relative z-10 flex-1" style={{ fontSize: "0.9375rem", color: "var(--text-muted)", lineHeight: 1.65 }}>
-                Error-free payroll in one click. Compliant with local tax laws, multi-currency payouts, and instant payslips.
-              </p>
-              {/* Mini visual */}
-              <div className="mt-6 p-3.5 rounded-xl relative z-10 flex items-center justify-between" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>
-                 <div className="flex flex-col gap-1.5">
-                   <div className="w-10 h-1.5 rounded-full" style={{ background: "color-mix(in srgb, var(--text-muted) 30%, transparent)" }} />
-                   <div className="w-16 h-2 rounded-full" style={{ background: "color-mix(in srgb, var(--text-primary) 80%, transparent)" }} />
-                 </div>
-                 <div className="text-green-500 font-bold bg-green-500/10 px-2 py-1 rounded-md" style={{ fontSize: "0.75rem" }}>Paid</div>
-              </div>
-            </div>
-
-            {/* Time & Leave */}
-            <div className="reveal lift group rounded-2xl p-8 relative overflow-hidden flex flex-col" style={{ background: "var(--background)", border: "1px solid var(--border)" }}>
-              <div className="absolute top-0 right-0 rounded-full pointer-events-none transition-transform duration-700 group-hover:scale-125" style={{
-                width: "220px", height: "220px", marginRight: "-70px", marginTop: "-70px",
-                background: "#3b82f6", filter: "blur(70px)", opacity: 0.1,
-              }} />
-              <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-6 relative z-10 shadow-sm" style={{ background: "color-mix(in srgb, #3b82f6 12%, transparent)", color: "#3b82f6" }}>
-                <Clock size={24} />
-              </div>
-              <h3 className="font-semibold mb-3 relative z-10" style={{ fontSize: "1.25rem" }}>Time &amp; Leave</h3>
-              <p className="relative z-10 flex-1" style={{ fontSize: "0.9375rem", color: "var(--text-muted)", lineHeight: 1.65 }}>
-                GPS geofencing, biometric sync, shift scheduling, and automated leave balance accruals — all in one place.
-              </p>
-              {/* Mini visual */}
-              <div className="mt-6 flex gap-1.5 h-10 relative z-10 items-end">
-                 {[40, 70, 100, 30, 80, 60, 90].map((h, i) => (
-                    <div key={i} className="flex-1 rounded-sm transition-all duration-500 group-hover:opacity-100" style={{ height: `${h}%`, background: i === 2 ? "#3b82f6" : "color-mix(in srgb, #3b82f6 20%, transparent)", opacity: i === 2 ? 1 : 0.6 }} />
-                 ))}
-              </div>
-            </div>
-
-            {/* Performance — 2 cols */}
-            <div className="reveal lift group col-span-1 md:col-span-2 rounded-2xl p-8 relative overflow-hidden flex flex-col justify-between" style={{ background: "var(--background)", border: "1px solid var(--border)" }}>
-              <div className="absolute top-0 right-0 rounded-full pointer-events-none transition-transform duration-700 group-hover:scale-125" style={{
-                width: "300px", height: "300px", marginRight: "-100px", marginTop: "-100px",
-                background: "#a855f7", filter: "blur(90px)", opacity: 0.08,
-              }} />
-              <div>
-                <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-6 relative z-10 shadow-sm" style={{ background: "color-mix(in srgb, #a855f7 12%, transparent)", color: "#a855f7" }}>
-                  <Target size={24} />
-                </div>
-                <h3 className="font-semibold mb-3 relative z-10" style={{ fontSize: "1.25rem" }}>Talent &amp; Performance</h3>
-                <p className="mb-6 relative z-10" style={{ fontSize: "0.9375rem", color: "var(--text-muted)", maxWidth: "34rem", lineHeight: 1.65 }}>
-                  360° reviews, OKR tracking, and pulse surveys. Build a culture of continuous growth and high performance.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2.5 relative z-10 mt-auto">
-                {["Appraisals", "Goal Tracking", "Pulse Surveys", "360° Reviews", "Succession Planning"].map(tag => (
-                  <span key={tag} className="px-3 py-1.5 rounded-lg transition-colors duration-300 hover:bg-[#a855f7] hover:text-white cursor-default" style={{
-                    fontSize: "0.8125rem", fontWeight: 500,
-                    background: "color-mix(in srgb, #a855f7 10%, transparent)",
-                    color: "#a855f7", border: "1px solid color-mix(in srgb, #a855f7 20%, transparent)"
-                  }}>{tag}</span>
-                ))}
-              </div>
-            </div>
-
-            {/* ATS */}
-            <div className="reveal lift group col-span-1 md:col-span-1 rounded-2xl p-8 relative overflow-hidden flex flex-col" style={{ background: "var(--background)", border: "1px solid var(--border)" }}>
-              <div className="absolute top-0 right-0 rounded-full pointer-events-none transition-transform duration-700 group-hover:scale-125" style={{
-                width: "220px", height: "220px", marginRight: "-70px", marginTop: "-70px",
-                background: "#f59e0b", filter: "blur(70px)", opacity: 0.1,
-              }} />
-              <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-6 relative z-10 shadow-sm" style={{ background: "color-mix(in srgb, #f59e0b 12%, transparent)", color: "#f59e0b" }}>
-                <Briefcase size={24} />
-              </div>
-              <h3 className="font-semibold mb-3 relative z-10" style={{ fontSize: "1.25rem" }}>Recruitment (ATS)</h3>
-              <p className="relative z-10 flex-1" style={{ fontSize: "0.9375rem", color: "var(--text-muted)", lineHeight: 1.65 }}>
-                Post jobs, track candidates, schedule interviews, and onboard new hires seamlessly.
-              </p>
-              {/* Mini Pipeline */}
-              <div className="mt-6 flex gap-1.5 relative z-10 items-center">
-                 {[1,2,3,4].map((i) => (
-                    <div key={i} className="flex-1 h-1.5 rounded-full transition-all duration-300" style={{ background: i <= 2 ? "#f59e0b" : "color-mix(in srgb, #f59e0b 20%, transparent)" }} />
-                 ))}
-                 <CheckCircle2 size={14} className="text-amber-500 flex-shrink-0 ml-1" />
-              </div>
-            </div>
-
-            {/* Analytics — 2 cols */}
-            <div className="reveal lift group col-span-1 md:col-span-2 rounded-2xl p-8 relative overflow-hidden flex flex-col justify-between" style={{ background: "var(--background)", border: "1px solid var(--border)" }}>
-              <div className="absolute top-0 right-0 rounded-full pointer-events-none transition-transform duration-700 group-hover:scale-125" style={{
-                width: "300px", height: "300px", marginRight: "-100px", marginTop: "-100px",
-                background: "#06b6d4", filter: "blur(90px)", opacity: 0.08,
-              }} />
-              <div>
-                <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-6 relative z-10 shadow-sm" style={{ background: "color-mix(in srgb, #06b6d4 12%, transparent)", color: "#06b6d4" }}>
-                  <BarChart3 size={24} />
-                </div>
-                <h3 className="font-semibold mb-3 relative z-10" style={{ fontSize: "1.25rem" }}>Reporting & Analytics</h3>
-                <p className="mb-6 relative z-10" style={{ fontSize: "0.9375rem", color: "var(--text-muted)", maxWidth: "34rem", lineHeight: 1.65 }}>
-                  Make data-driven decisions with real-time dashboards. Export custom reports for headcount, turnover, and payroll costs.
-                </p>
-              </div>
-              <div className="flex gap-3 relative z-10 items-end h-12 mt-auto">
-                 {[30, 50, 40, 75, 95, 60, 85].map((h, i) => (
-                    <div key={i} className="flex-1 rounded-t-md transition-all duration-500 group-hover:opacity-100" style={{ height: `${h}%`, background: "color-mix(in srgb, #06b6d4 80%, transparent)", opacity: 0.7 }} />
-                 ))}
-              </div>
-            </div>
-
-          </div>
+      <section className="home-capability-strip" aria-label="OrbitaHR capabilities">
+        <div className="container home-capability-inner">
+          <span className="home-capability-label">One workspace for everyday HR</span>
+          <span><Users size={16} /> Employee records</span>
+          <span><Clock3 size={16} /> Attendance and shifts</span>
+          <span><CalendarDays size={16} /> Leave and approvals</span>
+          <span><WalletCards size={16} /> Payroll preparation</span>
         </div>
       </section>
 
-      {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-          HOW IT WORKS
-      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-      <section className="section-responsive" style={{ padding: "6rem 0", background: "var(--background)" }}>
+      <section className="home-workflow-section" id="platform">
         <div className="container">
-          <div className="text-center reveal" style={{ maxWidth: "580px", margin: "0 auto 4rem" }}>
-            <span className="section-badge mb-4 inline-flex">Get Started</span>
-            <h2 className="font-serif mt-4 mb-4" style={{ fontSize: "clamp(1.875rem, 4vw, 3rem)", fontWeight: 500, lineHeight: 1.1 }}>
-              Up and running in 3 steps
-            </h2>
-            <p style={{ fontSize: "1.0625rem", color: "var(--text-muted)", lineHeight: 1.7 }}>
-              No lengthy implementation. No consultants required. Most teams are fully set up in under 48 hours.
-            </p>
+          <div className="home-section-heading">
+            <p className="home-eyebrow">A connected HR workflow</p>
+            <h2>From the workday to payroll preparation.</h2>
+            <p>See how everyday people operations can move through one clear process.</p>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {([
-              {
-                icon: Users,
-                title: "Import your team",
-                desc: "Upload employee data via CSV or connect your existing HR tools. Our migration wizard handles the rest in minutes.",
-              },
-              {
-                icon: LayoutDashboard,
-                title: "Configure workflows",
-                desc: "Set up payroll rules, leave policies, attendance settings, and approval chains — no coding needed.",
-              },
-              {
-                icon: Rocket,
-                title: "Go live & grow",
-                desc: "Invite your team, launch self-service, and watch HR overhead shrink. Real-time dashboards keep you in control.",
-              },
-            ] as const).map(({ icon: Icon, title, desc }, i) => (
-              <div key={i} className="reveal flex flex-col items-center text-center gap-5" style={{ transitionDelay: `${i * 120}ms` }}>
-                <div className="relative">
-                  <div className="w-16 h-16 rounded-2xl flex items-center justify-center" style={{
-                    background: "var(--primary-glow)",
-                    border: "1px solid color-mix(in srgb, var(--primary) 22%, transparent)",
-                  }}>
-                    <Icon size={26} style={{ color: "var(--primary)" }} />
-                  </div>
-                  <span className="absolute -top-2 -right-2 w-6 h-6 rounded-full flex items-center justify-center font-bold" style={{
-                    fontSize: "0.625rem", background: "var(--primary)", color: "var(--background)",
-                  }}>{i + 1}</span>
-                </div>
-                <div>
-                  <p className="font-semibold mb-2" style={{ fontSize: "1rem" }}>{title}</p>
-                  <p style={{ fontSize: "0.875rem", color: "var(--text-muted)", lineHeight: 1.7 }}>{desc}</p>
-                </div>
-              </div>
+          <div className="home-workflow-grid">
+            {WORKFLOW.map(({ number, icon: Icon, title, body, points }) => (
+              <article className="home-workflow-card" key={number}>
+                <div className="home-workflow-card-top"><span>{number}</span><Icon size={19} aria-hidden="true" /></div>
+                <h3>{title}</h3>
+                <p>{body}</p>
+                <ul>{points.map(point => <li key={point}><Check size={13} aria-hidden="true" />{point}</li>)}</ul>
+              </article>
             ))}
           </div>
+          <p className="home-workflow-note">Available workflows depend on your workspace setup and payroll configuration.</p>
+        </div>
+      </section>
 
-          <div className="flex justify-center mt-12 reveal">
-            <Link href="/demo" className="btn-primary">
-              Start for free — no card needed <ArrowRight size={15} />
-            </Link>
+      <section className="home-self-service-section">
+        <div className="container home-self-service-grid">
+          <div className="home-self-service-copy">
+            <p className="home-eyebrow">Employee self-service</p>
+            <h2>Give employees answers without another HR message.</h2>
+            <p>Make common tasks easier to find, from checking attendance to requesting leave and accessing payslips.</p>
+            <ul className="home-check-list">
+              <li><Check size={15} /> Request leave and follow its status</li>
+              <li><Check size={15} /> Review attendance information</li>
+              <li><Check size={15} /> Find payslips in the employee workspace</li>
+            </ul>
+            <p className="home-self-service-note">Managers can review requests through the configured approval process.</p>
+            <Link href="/products/employee-directory" className="home-text-link">Explore employee tools <ArrowRight size={15} /></Link>
+          </div>
+          <EmployeeSelfServicePreview />
+        </div>
+      </section>
+
+      <section className="home-setup-section">
+        <div className="container home-setup-grid">
+          <div className="home-setup-intro">
+            <p className="home-eyebrow">A useful first conversation</p>
+            <h2>Start with the way your team works today.</h2>
+            <p>Walk through your current process with the OrbitaHR team and focus on the parts of the platform that matter to you.</p>
+            <Link href="/demo" className="home-text-link">Talk through your workflow <ArrowRight size={15} /></Link>
+          </div>
+          <div className="home-setup-steps">
+            <article><span>1</span><div><h3>Bring your questions</h3><p>Share the tools, policies and day-to-day tasks your team manages.</p></div></article>
+            <article><span>2</span><div><h3>Explore relevant modules</h3><p>Review employee records, attendance, leave and payroll workflows.</p></div></article>
+            <article><span>3</span><div><h3>Discuss your rollout</h3><p>Confirm setup needs, supported connections and next steps together.</p></div></article>
           </div>
         </div>
       </section>
 
-      {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-          FEATURE DEEP DIVE — PWA
-      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-      <section className="section-responsive" style={{ padding: "6rem 0", background: "var(--surface)", borderTop: "1px solid var(--border)" }}>
-        <div className="container">
-          <div className="grid-feature-row gap-16">
-
-            {/* Text */}
-            <div className="reveal">
-              <span className="section-badge mb-5 inline-flex"><Smartphone size={11} /> Progressive Web App</span>
-              <h2 className="font-serif mt-4 mb-4" style={{ fontSize: "clamp(1.75rem, 3.5vw, 2.75rem)", fontWeight: 500, lineHeight: 1.1 }}>
-                HR in your team&apos;s pocket
-              </h2>
-              <p className="mb-7" style={{ fontSize: "1.0625rem", color: "var(--text-muted)", lineHeight: 1.75 }}>
-                Give employees the power to manage their own HR needs on the go. Installable directly from the browser on any device — no app store needed. The OrbitaHR PWA cuts admin overhead by 40%.
-              </p>
-              <ul className="flex flex-col gap-5 mb-8">
-                {[
-                  { title: "One-tap Clock In/Out",   desc: "Biometric verification + geofencing. Always accurate, never disputed." },
-                  { title: "Instant Leave Requests", desc: "Check balances and submit requests from anywhere. Get instant approvals." },
-                  { title: "Payslip Downloads",      desc: "Employees access payslips, tax docs, and employment letters anytime." },
-                ].map(({ title, desc }) => (
-                  <li key={title} className="flex items-start gap-3">
-                    <div className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5" style={{ background: "var(--primary-glow)" }}>
-                      <Check size={12} style={{ color: "var(--primary)" }} />
-                    </div>
-                    <div>
-                      <p className="font-semibold" style={{ fontSize: "0.9rem" }}>{title}</p>
-                      <p className="mt-0.5" style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>{desc}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <Link href="/demo" className="btn-primary">
-                Explore Web App <ArrowRight size={15} />
-              </Link>
-            </div>
-
-            {/* Phone mockup */}
-            <div className="reveal flex justify-center relative">
-              <div className="absolute inset-0 rounded-full pointer-events-none" style={{
-                background: "var(--primary)", filter: "blur(120px)", opacity: 0.1,
-              }} />
-              <div className="relative flex flex-col" style={{
-                width: "260px", height: "548px", borderRadius: "38px",
-                background: "var(--background)",
-                border: "8px solid color-mix(in srgb, var(--text-primary) 12%, var(--background))",
-                boxShadow: "0 40px 80px rgba(0,0,0,0.35), inset 0 0 0 1px rgba(255,255,255,0.04)",
-                overflow: "hidden",
-              }}>
-                {/* Notch */}
-                <div className="flex justify-center pt-2 flex-shrink-0" style={{
-                  height: "24px",
-                  background: "color-mix(in srgb, var(--text-primary) 8%, var(--background))",
-                }}>
-                  <div className="rounded-b-xl" style={{
-                    width: "80px", height: "14px",
-                    background: "color-mix(in srgb, var(--text-primary) 16%, var(--background))",
-                  }} />
-                </div>
-                {/* App UI */}
-                <div className="flex-1 flex flex-col gap-3 p-4" style={{ overflowY: "hidden" }}>
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <p style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>Good morning,</p>
-                      <p className="font-bold" style={{ fontSize: "0.875rem" }}>Sarah Chen</p>
-                    </div>
-                    <div className="w-9 h-9 rounded-xl flex items-center justify-center font-bold" style={{
-                      fontSize: "0.75rem", background: "var(--primary-glow)", color: "var(--primary)",
-                    }}>SC</div>
-                  </div>
-                  <div className="rounded-2xl p-4 text-center" style={{
-                    background: "var(--primary)", boxShadow: "0 10px 28px -8px var(--primary)",
-                  }}>
-                    <p style={{ fontSize: "0.6875rem", color: "rgba(255,255,255,0.7)", marginBottom: "4px" }}>Shift starts at</p>
-                    <p className="font-bold text-white" style={{ fontSize: "1.5rem", marginBottom: "12px" }}>09:00 AM</p>
-                    <div className="w-full rounded-xl flex items-center justify-center gap-2 font-bold text-white" style={{
-                      padding: "10px", background: "rgba(255,255,255,0.18)", fontSize: "0.8125rem",
-                    }}>
-                      <Clock size={14} /> Clock In Now
-                    </div>
-                  </div>
-                  <p className="font-semibold mt-1" style={{ fontSize: "0.75rem" }}>Quick Actions</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      { icon: Calendar,  label: "Leave",   color: "text-blue-400" },
-                      { icon: FileText,  label: "Payslips",color: "text-green-400" },
-                      { icon: Users,     label: "Team",    color: "text-purple-400" },
-                      { icon: BarChart3, label: "Reports", color: "text-amber-400" },
-                    ].map(({ icon: Icon, label, color }) => (
-                      <div key={label} className="rounded-xl p-3 text-center" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>
-                        <Icon size={17} className={`${color} mx-auto mb-1.5`} />
-                        <p style={{ fontSize: "0.6875rem", fontWeight: 500 }}>{label}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+      <section className="home-buying-section">
+        <div className="container home-buying-grid">
+          <article className="home-buying-card">
+            <span className="home-buying-icon"><ShieldCheck size={19} /></span>
+            <h2>Security information</h2>
+            <p>Review the safeguards and privacy information available for OrbitaHR.</p>
+            <Link href="/security">Read about security <ArrowRight size={14} /></Link>
+          </article>
+          <article className="home-buying-card">
+            <span className="home-buying-icon"><ArrowUpRight size={19} /></span>
+            <h2>Supported connections</h2>
+            <p>See the current integration options and how to ask about a connection.</p>
+            <Link href="/integrations">Explore integrations <ArrowRight size={14} /></Link>
+          </article>
+          <article className="home-buying-card home-pricing-card">
+            <span className="home-buying-icon"><FileText size={19} /></span>
+            <h2>Pricing that’s easy to compare</h2>
+            <p>Review current plan options and bring any specific requirements to the team.</p>
+            <Link href="/pricing">View pricing <ArrowRight size={14} /></Link>
+          </article>
         </div>
       </section>
 
-      {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-          FEATURE DEEP DIVE — ATS
-      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-      <section className="section-responsive" style={{ padding: "6rem 0", background: "var(--background)" }}>
-        <div className="container">
-          <div className="grid-feature-row gap-16">
-
-            {/* ATS mockup */}
-            <div className="reveal relative">
-              <div className="absolute inset-0 rounded-full pointer-events-none" style={{ background: "#3b82f6", filter: "blur(100px)", opacity: 0.06 }} />
-              <div className="relative rounded-2xl p-6" style={{
-                background: "var(--surface)", border: "1px solid var(--border)",
-                boxShadow: "0 20px 60px rgba(0,0,0,0.15)",
-              }}>
-                <div className="flex justify-between items-center mb-5">
-                  <h3 className="font-bold" style={{ fontSize: "0.875rem" }}>Active Positions</h3>
-                  <span className="px-3 py-1 rounded-full font-semibold" style={{
-                    fontSize: "0.75rem", background: "var(--primary-glow)", color: "var(--primary)",
-                  }}>+ New Job</span>
-                </div>
-                <div className="flex flex-col gap-3">
-                  {[
-                    { role: "Senior Frontend Engineer", candidates: 42,  status: "Interviewing", progress: 72 },
-                    { role: "Product Designer",          candidates: 18,  status: "Sourcing",     progress: 28 },
-                    { role: "HR Generalist",             candidates: 105, status: "Reviewing",    progress: 55 },
-                  ].map(({ role, candidates, status, progress }) => (
-                    <div key={role} className="p-4 rounded-xl" style={{ background: "var(--background)", border: "1px solid var(--border)" }}>
-                      <div className="flex justify-between items-start mb-3">
-                        <div>
-                          <p className="font-semibold" style={{ fontSize: "0.875rem" }}>{role}</p>
-                          <p className="mt-0.5" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{candidates} applicants</p>
-                        </div>
-                        <span className="px-2 py-0.5 rounded-full" style={{
-                          fontSize: "0.6875rem",
-                          background: "color-mix(in srgb, var(--primary) 10%, transparent)",
-                          color: "var(--primary)",
-                        }}>{status}</span>
-                      </div>
-                      <div className="admin-progress-track">
-                        <div className="admin-progress-fill" style={{ width: `${progress}%` }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Text */}
-            <div className="reveal">
-              <span className="section-badge mb-5 inline-flex"><Briefcase size={11} /> Recruitment</span>
-              <h2 className="font-serif mt-4 mb-4" style={{ fontSize: "clamp(1.75rem, 3.5vw, 2.75rem)", fontWeight: 500, lineHeight: 1.1 }}>
-                Hire faster with a built-in ATS
-              </h2>
-              <p className="mb-7" style={{ fontSize: "1.0625rem", color: "var(--text-muted)", lineHeight: 1.75 }}>
-                From job posting to signed offer letter — all in one place. Track applicants, schedule interviews, gather feedback, and transition new hires with zero data re-entry.
-              </p>
-              <ul className="flex flex-col gap-5 mb-8">
-                {[
-                  { title: "Multi-board job publishing", desc: "Post to your careers page and job boards with one click." },
-                  { title: "Kanban applicant pipeline",  desc: "Visual drag-and-drop board to move candidates through stages." },
-                  { title: "Automated offer letters",    desc: "Generate and e-sign offer letters directly inside the platform." },
-                ].map(({ title, desc }) => (
-                  <li key={title} className="flex items-start gap-3">
-                    <div className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5" style={{ background: "color-mix(in srgb, #3b82f6 12%, transparent)" }}>
-                      <Check size={12} className="text-blue-400" />
-                    </div>
-                    <div>
-                      <p className="font-semibold" style={{ fontSize: "0.9rem" }}>{title}</p>
-                      <p className="mt-0.5" style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>{desc}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <Link href="/demo" className="btn-ghost inline-flex">
-                Explore Recruitment <ArrowRight size={15} />
-              </Link>
-            </div>
+      <section className="home-faq-section" id="faq">
+        <div className="container home-faq-container">
+          <div className="home-section-heading">
+            <p className="home-eyebrow">Questions before you choose?</p>
+            <h2>Useful details for your next step.</h2>
           </div>
+          <div className="home-faq-list">
+            {FAQS.map(({ q, a }) => <FaqItem key={q} q={q} a={a} />)}
+          </div>
+          <p className="home-faq-contact">Still have questions? <Link href="/contact">Talk to our team <ArrowRight size={14} /></Link></p>
         </div>
       </section>
 
-      {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-          METRICS
-      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-      <section style={{ padding: "5rem 0", background: "var(--surface)", borderTop: "1px solid var(--border)", borderBottom: "1px solid var(--border)" }}>
-        <div className="container">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
-            {[
-              { to: 40,  suffix: "%", label: "Reduction in HR admin time", color: "var(--primary)" },
-              { to: 100, suffix: "%", label: "Payroll accuracy guarantee",  color: "#22c55e" },
-              { to: 3,   suffix: "x", label: "Faster employee onboarding",  color: "#a855f7" },
-              { to: 98,  suffix: "%", label: "Customer satisfaction rate",   color: "#f59e0b" },
-            ].map(({ to, suffix, label, color }) => (
-              <div key={label} className="reveal flex flex-col items-center gap-2">
-                <h3 className="font-serif" style={{ fontSize: "clamp(2.25rem, 4vw, 3.5rem)", fontWeight: 500, color }}>
-                  <AnimatedCounter to={to} suffix={suffix} />
-                </h3>
-                <p style={{ fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-muted)" }}>
-                  {label}
-                </p>
-              </div>
-            ))}
+      <section className="home-final-cta">
+        <div className="container home-final-cta-inner">
+          <div>
+            <p className="home-eyebrow">Have a workflow in mind?</p>
+            <h2>Let’s talk through what your team needs.</h2>
+            <p>Tell us what you’re looking to improve, and we’ll point you to the relevant parts of OrbitaHR.</p>
           </div>
+          <Link className="home-primary-button" href="/contact">Talk to our team <ArrowRight size={16} aria-hidden="true" /></Link>
         </div>
       </section>
-
-      {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-          TESTIMONIALS
-      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-      <section className="section-responsive" style={{ padding: "6rem 0", background: "var(--background)" }}>
-        <div className="container">
-          <div className="text-center reveal" style={{ maxWidth: "520px", margin: "0 auto 4rem" }}>
-            <span className="section-badge mb-4 inline-flex">Testimonials</span>
-            <h2 className="font-serif mt-4" style={{ fontSize: "clamp(1.875rem, 4vw, 3rem)", fontWeight: 500, lineHeight: 1.1 }}>
-              What HR leaders are saying
-            </h2>
-          </div>
-
-          <div className="grid-testimonials gap-5">
-            {[
-              {
-                quote: "OrbitaHR replaced 4 separate tools we were juggling. Payroll alone saves us 2 full days every month-end. The mobile app is genuinely loved by our field team.",
-                name: "Aisha Rahman", role: "Head of HR", company: "BuildCo Pakistan",
-                initials: "AR", color: "var(--primary)",
-              },
-              {
-                quote: "The tenant isolation architecture gave our CTO full confidence to sign off immediately. Enterprise-grade data security without the enterprise price tag. We onboarded 200 employees in a single weekend.",
-                name: "James Liu", role: "COO", company: "FinEdge Solutions",
-                initials: "JL", color: "#22c55e",
-              },
-              {
-                quote: "Our HR team used to dread month-end. Now payroll just runs. The performance module has also transformed our appraisals — managers actually complete reviews on time.",
-                name: "Priya Kapoor", role: "People Ops Manager", company: "QuantumHR",
-                initials: "PK", color: "#a855f7",
-              },
-            ].map(({ quote, name, role, company, initials, color }) => (
-              <div key={name} className="reveal reveal-scale lift rounded-2xl p-7 flex flex-col gap-5" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>
-                <div className="flex gap-0.5">
-                  {[...Array(5)].map((_, i) => <Star key={i} size={13} className="fill-yellow-400 text-yellow-400" />)}
-                </div>
-                <p className="flex-1" style={{ fontSize: "0.875rem", color: "var(--text-muted)", lineHeight: 1.75 }}>
-                  &ldquo;{quote}&rdquo;
-                </p>
-                <div className="flex items-center gap-3 pt-4" style={{ borderTop: "1px solid var(--border)" }}>
-                  <div className="w-9 h-9 rounded-full flex items-center justify-center font-bold flex-shrink-0" style={{
-                    fontSize: "0.7rem",
-                    background: `color-mix(in srgb, ${color} 14%, transparent)`, color,
-                  }}>{initials}</div>
-                  <div>
-                    <p className="font-semibold" style={{ fontSize: "0.875rem" }}>{name}</p>
-                    <p style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{role} · {company}</p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-          INTEGRATIONS
-      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-      <section style={{ padding: "5rem 0", background: "var(--surface)", borderTop: "1px solid var(--border)" }}>
-        <div className="container">
-          <div className="text-center reveal" style={{ maxWidth: "460px", margin: "0 auto 3rem" }}>
-            <span className="section-badge mb-4 inline-flex"><Zap size={11} /> Integrations</span>
-            <h2 className="font-serif mt-4 mb-3" style={{ fontSize: "clamp(1.5rem, 3vw, 2.25rem)", fontWeight: 500, lineHeight: 1.15 }}>
-              Works with your existing stack
-            </h2>
-            <p style={{ fontSize: "1rem", color: "var(--text-muted)", lineHeight: 1.7 }}>
-              Connect OrbitaHR with the tools your team already uses, including seamless Job Board API integrations for effortless recruitment.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-          FAQ
-      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-      <section className="section-responsive" style={{ padding: "6rem 0", background: "var(--background)" }}>
-        <div className="container" style={{ maxWidth: "700px" }}>
-          <div className="text-center reveal mb-12">
-            <span className="section-badge mb-4 inline-flex">FAQ</span>
-            <h2 className="font-serif mt-4" style={{ fontSize: "clamp(1.875rem, 4vw, 3rem)", fontWeight: 500, lineHeight: 1.1 }}>
-              Frequently asked questions
-            </h2>
-          </div>
-
-          <div className="reveal">
-            {faqs.map(({ q, a }) => <FaqItem key={q} q={q} a={a} />)}
-          </div>
-
-          <div className="text-center mt-12 reveal">
-            <p className="mb-4" style={{ fontSize: "0.875rem", color: "var(--text-muted)" }}>Still have questions?</p>
-            <Link href="/demo" className="btn-ghost faq-team-link">
-              Talk to our team <ArrowRight size={15} />
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-          FINAL CTA
-      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-      <section style={{
-        padding: "7rem 0", background: "var(--surface)",
-        borderTop: "1px solid var(--border)",
-        position: "relative", overflow: "hidden",
-      }}>
-        <div className="dot-grid" style={{ opacity: 0.04 }} />
-        <div style={{
-          position: "absolute", inset: 0, pointerEvents: "none",
-          background: "radial-gradient(ellipse 70% 60% at 50% 50%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 70%)",
-        }} />
-
-        <div className="container relative z-10 text-center" style={{ maxWidth: "800px" }}>
-          <span className="section-badge mb-6 inline-flex">Get Started Today</span>
-          <h2 className="font-serif mt-4 mb-6" style={{ fontSize: "clamp(2rem, 5vw, 4rem)", fontWeight: 500, lineHeight: 1.08 }}>
-            Ready to transform your HR?
-          </h2>
-          <p className="mb-10 mx-auto" style={{
-            fontSize: "1.125rem", color: "var(--text-muted)", lineHeight: 1.75, maxWidth: "34rem",
-          }}>
-            Join thousands of companies using OrbitaHR to automate HR, run payroll on time, and give employees a self-service experience they love.
-          </p>
-
-          <div className="flex flex-col sm:flex-row justify-center items-center gap-4 mb-8">
-            <Link href="/demo" className="btn-primary w-full sm:w-auto" style={{ fontSize: "1rem", padding: "1rem 2.25rem" }}>
-              Start 14-Day Free Trial <ArrowRight size={16} />
-            </Link>
-            <Link href="/demo" className="btn-ghost w-full sm:w-auto flex items-center justify-center gap-2" style={{ fontSize: "1rem", padding: "1rem 2.25rem" }}>
-              Book a Personalized Demo
-            </Link>
-          </div>
-
-          <div className="flex flex-wrap justify-center items-center gap-x-6 gap-y-2" style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>
-            <span className="flex items-center gap-1.5"><Lock size={13} /> End-to-end Encrypted</span>
-            <span className="flex items-center gap-1.5"><Globe size={13} /> GDPR Ready</span>
-            <span className="flex items-center gap-1.5"><Check size={13} className="text-green-400" /> No credit card needed</span>
-          </div>
-        </div>
-      </section>
-
     </main>
   )
 }

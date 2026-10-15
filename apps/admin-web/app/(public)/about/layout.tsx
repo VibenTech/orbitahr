@@ -4,9 +4,9 @@ import { SITE_URL } from '@/lib/site-config'
 
 
 export const metadata: Metadata = {
-  title: 'About OrbitaHR — Built by HR People, for HR People',
+  title: 'About OrbitaHR',
   description:
-    'Learn how OrbitaHR was founded by HR veterans to eliminate administrative overhead and give HR teams back their time. Our story, mission, and team.',
+    'Learn about OrbitaHR and our approach to simplifying everyday people operations.',
   keywords: [
     'OrbitaHR about', 'HR software company', 'HRMS startup',
     'HR platform founders', 'HR tech company', 'workforce management company',
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'About OrbitaHR — Our Story, Mission & Team',
     description:
-      'Built by HR veterans to eliminate administrative overhead. Meet the team, our values, and why 10,000+ HR teams chose OrbitaHR.',
+      'Meet OrbitaHR, explore our values, and learn about our approach to people operations.',
     url: `${SITE_URL}/about`,
     type: 'website',
     images: [{ url: `${SITE_URL}/og-about.png`, width: 1200, height: 630, alt: 'OrbitaHR — About Us' }],
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'About OrbitaHR — Our Story, Mission & Team',
-    description: 'Built by HR veterans. Trusted by 10,000+ HR teams worldwide.',
+    description: 'Learn about OrbitaHR and our approach to people operations.',
     images: [`${SITE_URL}/og-about.png`],
   },
 }

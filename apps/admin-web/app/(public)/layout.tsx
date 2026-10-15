@@ -3,10 +3,10 @@ import PublicFooter from "@/components/public-footer"
 
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
-    <>
+    <div className="public-site-shell">
       <PublicNavbar />
       {children}
       <PublicFooter />
-    </>
+    </div>
   )
 }

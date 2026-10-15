@@ -33,8 +33,8 @@ const MODULES = [
     id: "time-leave",
     label: "Time & Leave",
     icon: Clock,
-    color: "#3b82f6",
-    colorMix: "color-mix(in srgb, #3b82f6 12%, transparent)",
+    color: "var(--primary)",
+    colorMix: "color-mix(in srgb, var(--primary) 10%, transparent)",
     headline: "Time tracking that works in the real world",
     sub: "Whether your team is on-site, hybrid, or fully remote — OrbitaHR captures every clock-in accurately and manages leave without the spreadsheets.",
     features: [
@@ -50,8 +50,8 @@ const MODULES = [
     id: "payroll",
     label: "Payroll",
     icon: CreditCard,
-    color: "#22c55e",
-    colorMix: "color-mix(in srgb, #22c55e 12%, transparent)",
+    color: "var(--primary)",
+    colorMix: "color-mix(in srgb, var(--primary) 10%, transparent)",
     headline: "Payroll that runs itself — accurately, every time",
     sub: "Stop manually computing payroll. OrbitaHR pulls attendance, leave, and expense data automatically, applies your tax rules, and generates payslips in one click.",
     features: [
@@ -68,8 +68,8 @@ const MODULES = [
     id: "talent",
     label: "Talent & Performance",
     icon: Target,
-    color: "#a855f7",
-    colorMix: "color-mix(in srgb, #a855f7 12%, transparent)",
+    color: "var(--primary)",
+    colorMix: "color-mix(in srgb, var(--primary) 10%, transparent)",
     headline: "Build a high-performance culture, systematically",
     sub: "From OKR-setting to 360° reviews and pulse surveys — OrbitaHR gives managers and HR the tools to develop people, not just measure them.",
     features: [
@@ -87,8 +87,8 @@ const MODULES = [
     id: "recruitment",
     label: "Recruitment",
     icon: Briefcase,
-    color: "#f59e0b",
-    colorMix: "color-mix(in srgb, #f59e0b 12%, transparent)",
+    color: "var(--primary)",
+    colorMix: "color-mix(in srgb, var(--primary) 10%, transparent)",
     headline: "Hire faster without losing quality",
     sub: "A full ATS built into your HRMS — post jobs, track candidates, schedule interviews, and transition new hires into HR with zero data re-entry.",
     features: [
@@ -104,8 +104,8 @@ const MODULES = [
     id: "productivity",
     label: "Productivity",
     icon: MessageSquare,
-    color: "#ec4899",
-    colorMix: "color-mix(in srgb, #ec4899 12%, transparent)",
+    color: "var(--primary)",
+    colorMix: "color-mix(in srgb, var(--primary) 10%, transparent)",
     headline: "Built-in collaboration — no Slack required",
     sub: "Give your team a place to communicate, collaborate, and stay aligned — right inside the HRMS they're already using every day.",
     features: [
@@ -120,8 +120,8 @@ const MODULES = [
     id: "analytics",
     label: "Analytics & Admin",
     icon: BarChart3,
-    color: "#f97316",
-    colorMix: "color-mix(in srgb, #f97316 12%, transparent)",
+    color: "var(--primary)",
+    colorMix: "color-mix(in srgb, var(--primary) 10%, transparent)",
     headline: "Data-driven decisions, not gut feelings",
     sub: "Every action in OrbitaHR generates data. Our analytics layer turns that data into dashboards, exports, and insights that help you run HR more strategically.",
     features: [
@@ -204,7 +204,7 @@ export default function ProductsPage() {
             fontSize: "clamp(1rem, 2vw, 1.2rem)", color: "var(--text-muted)",
             maxWidth: "34rem", margin: "0 auto 2.5rem", lineHeight: 1.75,
           }}>
-            7 integrated modules. 40+ features. Zero context-switching. Explore everything OrbitaHR can do for your team.
+            Explore the tools OrbitaHR brings together for your team’s everyday people operations.
           </p>
 
           {/* Module jump-links */}

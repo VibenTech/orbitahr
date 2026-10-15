@@ -12,12 +12,12 @@ import { SITE_URL } from "@/lib/site-config"
 export const metadata: Metadata = {
   title: "HR Platform Features — Complete HRMS Product Suite | OrbitaHR",
   description:
-    "Explore OrbitaHR's full HR platform: automated payroll, attendance tracking, ATS, performance reviews, and 40+ features built for growing teams.",
+    "Explore OrbitaHR's HR platform, including payroll preparation, attendance tracking, recruitment, and performance tools.",
   alternates: { canonical: `${SITE_URL}/products` },
   openGraph: {
     title: "OrbitaHR HR Platform Features",
     description:
-      "Automated payroll, attendance, ATS, performance reviews, and 40+ HR features — all in one platform.",
+      "Explore HR tools for payroll preparation, attendance, recruitment, and performance in one platform.",
     url: `${SITE_URL}/products`,
     siteName: "OrbitaHR",
     type: "website",

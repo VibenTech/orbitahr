@@ -129,9 +129,9 @@ export default function AboutPage() {
             <p style={{ fontSize:"clamp(1.125rem,2vw,1.375rem)",color:"var(--text-muted)",lineHeight:1.8,marginBottom:"2rem" }}>
               We've sat in the HR manager's chair. We've reconciled attendance sheets at midnight before payday. We've onboarded 50 people in a month with nothing but a Google Sheet and sheer determination.
             </p>
-            <blockquote style={{ fontSize:"clamp(1.5rem,3vw,2rem)",color:"var(--primary)",fontFamily:"'DM Serif Display', serif",lineHeight:1.4,marginBottom:"2rem",padding:"0 2rem",position:"relative" }}>
-              "HR doesn't need another tool. It needs a platform that actually understands the work."
-            </blockquote>
+            <h2 style={{ fontSize:"clamp(1.5rem,3vw,2rem)",color:"var(--primary)",fontFamily:"'DM Serif Display', serif",lineHeight:1.4,marginBottom:"2rem",padding:"0 2rem",position:"relative" }}>
+              Built around the everyday work of supporting people.
+            </h2>
             <p style={{ fontSize:"clamp(1.125rem,2vw,1.375rem)",color:"var(--text-muted)",lineHeight:1.8,marginBottom:"2.5rem" }}>
               That conviction drives every product decision at OrbitaHR. We are relentlessly focused on reducing the cognitive overhead of running a people function — so you can spend more time on what matters: your people.
             </p>
