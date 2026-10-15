@@ -1,31 +1,29 @@
 "use client"
 
-import { useState } from "react"
-import { ChevronDown } from "lucide-react"
+import { useId, useState } from "react"
+import { ChevronDown, Plus } from "lucide-react"
 
 /* Individual toggleable FAQ item (used on home page) */
 export function FaqItem({ q, a }: { q: string; a: string }) {
   const [open, setOpen] = useState(false)
+  const answerId = useId()
 
   return (
     <div style={{ borderBottom: "1px solid var(--border)" }}>
       <button
+        type="button"
         onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center justify-between py-5 text-left gap-4"
+        className="home-faq-trigger w-full flex items-center justify-between py-5 text-left gap-4"
+        aria-expanded={open}
+        aria-controls={answerId}
         style={{ color: "var(--text-primary)", background: "none", border: "none", cursor: "pointer" }}
       >
         <span className="font-semibold" style={{ fontSize: "0.9375rem" }}>{q}</span>
-        <span style={{
-          flexShrink: 0,
-          color: "var(--primary)",
-          display: "flex",
-          transition: "transform 0.3s var(--ease-spring)",
-          transform: open ? "rotate(180deg)" : "rotate(0deg)",
-        }}>
-          <ChevronDown size={18} />
+        <span className={`home-faq-icon${open ? " is-open" : ""}`} aria-hidden="true">
+          <Plus size={18} />
         </span>
       </button>
-      <div className={`faq-content${open ? " open" : ""}`}>
+      <div id={answerId} className={`faq-content${open ? " open" : ""}`} aria-hidden={!open}>
         <p style={{ paddingBottom: "1.25rem", fontSize: "0.9rem", lineHeight: 1.75, color: "var(--text-muted)" }}>{a}</p>
       </div>
     </div>
@@ -35,13 +33,17 @@ export function FaqItem({ q, a }: { q: string; a: string }) {
 /* Accordion-style FAQ (only one open at a time, used on pricing page) */
 export function FaqAccordion({ items }: { items: { q: string; a: string }[] }) {
   const [openFaq, setOpenFaq] = useState<number | null>(0)
+  const listId = useId()
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "0" }}>
       {items.map(({ q, a }, i) => (
         <div key={i} className="reveal visible" style={{ borderBottom: "1px solid var(--border)" }}>
           <button
+            type="button"
             onClick={() => setOpenFaq(openFaq === i ? null : i)}
+            aria-expanded={openFaq === i}
+            aria-controls={`${listId}-answer-${i}`}
             style={{
               width: "100%",
               display: "flex",
@@ -69,7 +71,7 @@ export function FaqAccordion({ items }: { items: { q: string; a: string }[] }) {
               }}
             />
           </button>
-          <div className={`faq-content${openFaq === i ? " open" : ""}`}>
+          <div id={`${listId}-answer-${i}`} className={`faq-content${openFaq === i ? " open" : ""}`} aria-hidden={openFaq !== i}>
             <p style={{ fontSize: "0.9375rem", color: "var(--text-muted)", lineHeight: 1.75, paddingBottom: "1.25rem" }}>{a}</p>
           </div>
         </div>

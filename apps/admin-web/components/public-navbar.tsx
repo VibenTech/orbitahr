@@ -13,25 +13,30 @@ import { OrbitaMark } from "@/components/orbita-mark"
 const MENUS = {
   Product: [
     {
-      heading: "People",
+      heading: "Core HR",
       items: [
-        { label: "Employee records", href: "/products/employee-directory", icon: Users },
-        { label: "Documents", href: "/products/document-vault", icon: FileText },
+        { label: "Employee management", description: "Keep employee records and team details together.", href: "/products/employee-directory", icon: Users },
+        { label: "Documents", description: "Organize employee documents in one workspace.", href: "/products/document-vault", icon: FileText },
       ],
     },
     {
-      heading: "Time and pay",
+      heading: "Time & Attendance",
       items: [
-        { label: "Attendance", href: "/products/attendance", icon: Clock3 },
-        { label: "Leave management", href: "/products/leave-management", icon: CalendarDays },
-        { label: "Payroll", href: "/products/payroll", icon: Building2 },
+        { label: "Attendance", description: "Review work time, shifts and attendance records.", href: "/products/attendance", icon: Clock3 },
+        { label: "Leave management", description: "Manage leave requests and approvals.", href: "/products/leave-management", icon: CalendarDays },
       ],
     },
     {
-      heading: "Talent and insights",
+      heading: "Payroll",
       items: [
-        { label: "Recruitment", href: "/products/job-postings", icon: BriefcaseBusiness },
-        { label: "Performance", href: "/products/performance-reviews", icon: BarChart3 },
+        { label: "Payroll preparation", description: "Review payroll inputs and employee changes.", href: "/products/payroll", icon: Building2 },
+      ],
+    },
+    {
+      heading: "Talent",
+      items: [
+        { label: "Recruitment", description: "Track job openings and candidate progress.", href: "/products/job-postings", icon: BriefcaseBusiness },
+        { label: "Performance", description: "Support reviews and employee development.", href: "/products/performance-reviews", icon: BarChart3 },
       ],
     },
   ],
@@ -39,15 +44,15 @@ const MENUS = {
     {
       heading: "Use cases",
       items: [
-        { label: "Explore all use cases", href: "/use-cases", icon: Users },
+        { label: "Explore all use cases", description: "See how teams use OrbitaHR in daily work.", href: "/use-cases", icon: Users },
       ],
     },
     {
       heading: "Common workflows",
       items: [
-        { label: "Attendance and shifts", href: "/products/attendance", icon: Clock3 },
-        { label: "Leave approvals", href: "/products/leave-management", icon: CalendarDays },
-        { label: "Payroll preparation", href: "/products/payroll", icon: FileText },
+        { label: "Attendance and shifts", description: "Review schedules, time and exceptions.", href: "/products/attendance", icon: Clock3 },
+        { label: "Leave approvals", description: "Help managers review employee requests.", href: "/products/leave-management", icon: CalendarDays },
+        { label: "Payroll preparation", description: "Bring approved changes into payroll review.", href: "/products/payroll", icon: FileText },
       ],
     },
   ],
@@ -55,10 +60,10 @@ const MENUS = {
     {
       heading: "Explore",
       items: [
-        { label: "Integrations", href: "/integrations", icon: Globe2 },
-        { label: "Product updates", href: "/changelog", icon: BookOpen },
-        { label: "Security", href: "/security", icon: ShieldCheck },
-        { label: "Company blog", href: "/blog", icon: LifeBuoy },
+        { label: "Integrations", description: "Explore current connection options.", href: "/integrations", icon: Globe2 },
+        { label: "Product updates", description: "See what’s new across the platform.", href: "/changelog", icon: BookOpen },
+        { label: "Security", description: "Read about data handling and safeguards.", href: "/security", icon: ShieldCheck },
+        { label: "Company blog", description: "Ideas and updates from OrbitaHR.", href: "/blog", icon: LifeBuoy },
       ],
     },
   ],
@@ -75,6 +80,15 @@ export default function PublicNavbar() {
   const mobileTriggerRef = useRef<HTMLButtonElement>(null)
   const [openMenu, setOpenMenu] = useState<MenuName | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [mobileGroup, setMobileGroup] = useState<MenuName | null>(null)
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    const updateScrollState = () => setScrolled(window.scrollY > 12)
+    updateScrollState()
+    window.addEventListener("scroll", updateScrollState, { passive: true })
+    return () => window.removeEventListener("scroll", updateScrollState)
+  }, [])
 
   useEffect(() => {
     if (!openMenu) return
@@ -130,10 +144,10 @@ export default function PublicNavbar() {
   }, [pathname])
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`)
-  const closeMenus = () => { setOpenMenu(null); setMobileOpen(false) }
+  const closeMenus = () => { setOpenMenu(null); setMobileOpen(false); setMobileGroup(null) }
 
   return (
-    <header className="public-header">
+    <header className={`public-header${scrolled ? " has-scrolled" : ""}`}>
       <nav ref={navRef} className="public-nav-shell" aria-label="Main navigation">
         <div className="public-nav-row">
           <Link href="/" className="public-brand" aria-label="OrbitaHR home" onClick={closeMenus}>
@@ -151,15 +165,15 @@ export default function PublicNavbar() {
                 aria-controls="public-nav-dropdown"
                 onClick={() => setOpenMenu(current => current === name ? null : name)}
               >
-                {name} <ChevronDown size={14} aria-hidden="true" />
+                {name === "Product" ? "Platform" : name} <ChevronDown size={14} aria-hidden="true" />
               </button>
             ))}
             <Link href="/pricing" className={`public-nav-link${isActive("/pricing") ? " is-active" : ""}`}>Pricing</Link>
           </div>
 
           <div className="public-nav-actions">
-            <a className="public-nav-login" href={LOGIN_URL}>Log in</a>
-            <Link className="public-nav-cta" href="/demo">Book a demo <ArrowRight size={15} aria-hidden="true" /></Link>
+            <a className="public-nav-login" href={LOGIN_URL}>Sign in</a>
+            <Link className="public-nav-cta" href="/demo">Book a Demo <ArrowRight size={15} aria-hidden="true" /></Link>
           </div>
 
           <button
@@ -181,17 +195,17 @@ export default function PublicNavbar() {
               {MENUS[openMenu].map(group => (
                 <div className="public-nav-dropdown-group" key={group.heading}>
                   <h2>{group.heading}</h2>
-                  {group.items.map(({ label, href, icon: Icon }) => (
+                  {group.items.map(({ label, description, href, icon: Icon }) => (
                     <Link href={href} key={label} onClick={closeMenus}>
                       <Icon size={16} aria-hidden="true" />
-                      <span>{label}</span>
+                      <span className="public-nav-item-copy"><strong>{label}</strong><small>{description}</small></span>
                       <ArrowUpRight size={13} className="public-nav-item-arrow" aria-hidden="true" />
                     </Link>
                   ))}
                 </div>
               ))}
             </div>
-            {openMenu === "Product" && <Link href="/products" className="public-nav-dropdown-all" onClick={closeMenus}>Explore all products <ArrowRight size={14} /></Link>}
+            {openMenu === "Product" && <Link href="/products" className="public-nav-dropdown-all" onClick={closeMenus}>Explore the platform <ArrowRight size={14} /></Link>}
           </div>
         )}
       </nav>
@@ -209,14 +223,24 @@ export default function PublicNavbar() {
             }}><X size={21} /></button>
           </div>
           <nav aria-label="Mobile navigation" className="public-mobile-links">
-            <Link href="/products" onClick={closeMenus}>Product <ArrowRight size={18} /></Link>
-            <Link href="/use-cases" onClick={closeMenus}>Solutions <ArrowRight size={18} /></Link>
+            {(Object.keys(MENUS) as MenuName[]).map(name => (
+              <div className="public-mobile-group" key={name}>
+                <button type="button" aria-expanded={mobileGroup === name} onClick={() => setMobileGroup(current => current === name ? null : name)}>
+                  {name === "Product" ? "Platform" : name}<ChevronDown size={17} aria-hidden="true" />
+                </button>
+                {mobileGroup === name && <div className="public-mobile-subnav">
+                  {MENUS[name].map(group => <section key={group.heading}><h2>{group.heading}</h2>{group.items.map(({ label, description, href }) => (
+                    <Link key={href} href={href} onClick={closeMenus}><span>{label}<small>{description}</small></span><ArrowUpRight size={15} aria-hidden="true" /></Link>
+                  ))}</section>)}
+                </div>}
+              </div>
+            ))}
             <Link href="/pricing" onClick={closeMenus}>Pricing <ArrowRight size={18} /></Link>
-            <Link href="/integrations" onClick={closeMenus}>Integrations <ArrowRight size={18} /></Link>
-            <Link href="/about" onClick={closeMenus}>About <ArrowRight size={18} /></Link>
-            <a href={LOGIN_URL}>Log in <ArrowUpRight size={18} /></a>
           </nav>
-          <Link href="/demo" className="public-nav-cta public-mobile-cta" onClick={closeMenus}>Book a demo <ArrowRight size={16} /></Link>
+          <div className="public-mobile-actions">
+            <a className="public-mobile-signin" href={LOGIN_URL}>Sign in <ArrowUpRight size={16} aria-hidden="true" /></a>
+            <Link href="/demo" className="public-nav-cta public-mobile-cta" onClick={closeMenus}>Book a Demo <ArrowRight size={16} aria-hidden="true" /></Link>
+          </div>
         </div>
       )}
     </header>
