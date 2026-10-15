@@ -10,6 +10,8 @@ import { MODULE_MAP } from "@/lib/orbita/rbac";
 import { NotAuthorized } from "./not-authorized";
 import { isFeatureEnabled } from "@/lib/orbita/feature-gate";
 
+const EMPTY_FEATURES: string[] = [];
+
 /**
  * Route-level `view` gate for every module page. Runs in the (dashboard)
  * layout, ABOVE the page component — so when access is denied the page never
@@ -28,7 +30,7 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
   const isInitialized = useIsInitialized();
   const module = resolveModuleForPath(pathname);
   const navItem = resolveNavItemForPath(pathname);
-  const enabledFeatures = useAuthStore(state => state.user?.features || []);
+  const enabledFeatures = useAuthStore(state => state.user?.features ?? EMPTY_FEATURES);
   // Hooks must run unconditionally; the result is ignored for ungated routes.
   const perm = usePermission(module ?? "dashboard", "view");
 

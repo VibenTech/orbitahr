@@ -112,6 +112,8 @@ services:
       # Server-side only — used by the BFF proxy in app/api/[...path]/route.ts.
       # Never exposed to the browser.
       PLATFORM_API_URL: http://platform-api:4001
+      BASE_DOMAIN: ${BASE_DOMAIN:-orbitahr.app}
+      TENANT_SHOWCASE_URL: ${TENANT_SHOWCASE_URL:-}
     # ports: ["3003:3003"]  # uncomment for local debugging
 
   tenant-web:

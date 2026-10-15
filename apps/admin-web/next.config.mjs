@@ -1,6 +1,15 @@
 ﻿/** @type {import('next').NextConfig} */
 // build: 2026-05-17 â€” QA hardening (proxy whitelist, timeout, platform tenant pagination)
 const isProd = process.env.NODE_ENV === 'production';
+const showcaseUrl = process.env.TENANT_SHOWCASE_URL || (isProd
+  ? `https://showcase.${process.env.BASE_DOMAIN || 'orbitahr.app'}`
+  : 'http://localhost:3000');
+let showcaseOrigin;
+try {
+  showcaseOrigin = new URL(showcaseUrl).origin;
+} catch {
+  showcaseOrigin = "'self'";
+}
 
 // CSP â€” strict by default; relaxed for inline styles (Tailwind generates them)
 // and Google Fonts. 'unsafe-inline' on script-src is needed for the anti-flicker
@@ -13,6 +22,7 @@ const csp = [
   "font-src 'self' data:",
   "img-src 'self' data: blob: https: https://www.facebook.com",
   "connect-src 'self' https://www.facebook.com https://connect.facebook.net",
+  `frame-src 'self' ${showcaseOrigin}`,
   "frame-ancestors 'none'",
   "form-action 'self'",
   "base-uri 'self'",

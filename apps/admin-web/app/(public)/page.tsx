@@ -23,6 +23,7 @@ const FAQS = [
 ]
 
 export default function HomePage() {
+  const showcaseUrl = process.env.TENANT_SHOWCASE_URL || (process.env.NODE_ENV === "production" ? `https://showcase.${process.env.BASE_DOMAIN || "orbitahr.app"}` : "http://localhost:3000")
   return (
     <main className="public-home home-reference-layout">
       <HomeHero />
@@ -35,7 +36,7 @@ export default function HomePage() {
             <h2 id="home-tour-heading">See how the work fits together.</h2>
             <p>From the first employee record to the next payroll run, give your team a clearer way to work. Choose a workflow and try it below.</p>
           </div>
-          <HomepageProductShowcase />
+          <HomepageProductShowcase showcaseUrl={showcaseUrl} />
         </div>
       </section>
 

@@ -95,6 +95,7 @@ export function PayrollModule() {
   const { items: runs, isLoading } = usePayroll();
   const rows = runs as PayrollRun[];
   const canExport = useCan("payroll", "export");
+  const canCreate = useCan("payroll", "create");
 
   // Export acts on the most recent run — that's what the page's headline
   // figures describe, so exporting anything else would surprise the user.
@@ -142,9 +143,9 @@ export function PayrollModule() {
                 <Download className="h-4 w-4" /> {exporting ? "Exporting..." : "Export"}
               </Button>
             )}
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-payroll-run")}>
+            {canCreate && <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-payroll-run")}>
               <Plus className="h-4 w-4" /> New run
-            </Button>
+            </Button>}
           </React.Fragment>
         }
       />
@@ -205,6 +206,7 @@ export function PayrollModule() {
 /* ------------------------------------------------------------------ */
 
 function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean }) {
+  const canCreate = useCan("payroll", "create");
   const baseCurrency = useBaseCurrency();
   const canEditPayroll = useCan("payroll", "edit");
   const canApprovePayroll = useCan("payroll", "approve");
@@ -400,8 +402,7 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
         icon={Wallet}
         title="No payroll runs"
         description="Start a new payroll cycle to process employee payslips."
-        primaryLabel="New run"
-        primaryAction={() => openActionById("create-payroll-run")}
+        {...(canCreate ? { primaryLabel: "New run", primaryAction: () => openActionById("create-payroll-run") } : {})}
       />
     );
   }

@@ -25,6 +25,8 @@ import { openEmployeeProfile, type EmployeeProfile } from "@/components/shell/em
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { isFeatureEnabled } from "@/lib/orbita/feature-gate";
 
+const EMPTY_FEATURES: string[] = [];
+
 const QUICK_AI = [
   "Summarize today's attendance",
   "Who is on leave this week?",
@@ -36,7 +38,7 @@ export function CommandPalette() {
   const router = useRouter();
   const { commandOpen, setCommandOpen, favorites, recent, toggleFavorite } =
     useUiStore();
-  const enabledFeatures = useAuthStore(state => state.user?.features || []);
+  const enabledFeatures = useAuthStore(state => state.user?.features ?? EMPTY_FEATURES);
   const [query, setQuery] = React.useState("");
   const debouncedQuery = useDebouncedValue(query);
   // Real employee directory for the People group — only fetched while the
