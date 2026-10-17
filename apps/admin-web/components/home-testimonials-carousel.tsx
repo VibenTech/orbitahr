@@ -71,7 +71,8 @@ export function HomeTestimonialsCarousel() {
   return (
     <section className="home-testimonials-section" aria-labelledby="home-testimonials-heading">
       <div className={`container home-testimonials-panel${introComplete ? " home-testimonials-ready" : ""}`} onFocus={() => setHovered(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setHovered(false) }}>
-        <header className={`home-reference-heading home-testimonial-heading${hasEntered ? " home-testimonial-heading-seen" : ""}`}>
+        <header className={`home-reference-heading home-section-intro home-testimonial-heading${hasEntered ? " home-testimonial-heading-seen" : ""}`}>
+          <p className="home-eyebrow">From the workday</p>
           <h2 id="home-testimonials-heading">Words of Appreciation</h2>
           <p>Teams use OrbitaHR to make everyday people operations clearer, from attendance and leave to payroll and onboarding.</p>
         </header>

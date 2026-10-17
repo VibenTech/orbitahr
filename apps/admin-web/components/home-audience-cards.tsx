@@ -11,7 +11,7 @@ export function HomeAudienceCards() {
   return (
     <section className="home-audience-section" aria-labelledby="home-audience-heading">
       <div className="container">
-        <header className="home-reference-heading reveal">
+        <header className="home-reference-heading home-section-intro reveal">
           <p className="home-eyebrow">A workspace for real work</p>
           <h2 id="home-audience-heading">Built for everyone.</h2>
           <p>Give every person a useful view of the same connected workplace.</p>

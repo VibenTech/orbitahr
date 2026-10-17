@@ -31,7 +31,7 @@ export default function HomePage() {
 
       <section className="home-tour-section" id="platform" aria-labelledby="home-tour-heading">
         <div className="container home-tour-grid">
-          <div className="home-tour-copy reveal">
+          <div className="home-tour-copy home-section-intro reveal">
             <p className="home-eyebrow">One connected workspace</p>
             <h2 id="home-tour-heading">See how the work fits together.</h2>
             <p>From the first employee record to the next payroll run, give your team a clearer way to work. Choose a workflow and try it below.</p>
@@ -45,14 +45,14 @@ export default function HomePage() {
 
       <section className="home-reference-faq" id="faq">
         <div className="container home-faq-container">
-          <div className="home-section-heading reveal"><p className="home-eyebrow">A few useful details</p><h2>Questions before you choose?</h2></div>
+          <header className="home-section-heading home-section-intro reveal"><p className="home-eyebrow">A few useful details</p><h2>Questions before you choose?</h2><p>Find out how OrbitaHR can fit your team and its everyday workflows.</p></header>
           <div className="home-faq-list reveal">{FAQS.map(({ q, a }) => <FaqItem key={q} q={q} a={a} />)}</div>
           <p className="home-faq-contact">Still have questions? <Link href="/contact">Talk to our team <ArrowRight size={14} /></Link></p>
         </div>
       </section>
 
       <section className="home-reference-cta">
-        <div className="container home-reference-cta-inner reveal">
+        <div className="container home-reference-cta-inner home-section-intro reveal">
           <p className="home-eyebrow">See OrbitaHR in context</p>
           <h2>Make more room for your people.</h2>
           <p>Walk through your team’s attendance, leave and payroll workflows with our team.</p>
