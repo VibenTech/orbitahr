@@ -20,7 +20,7 @@ const MENUS = {
       ],
     },
     {
-      heading: "Time & Attendance",
+      heading: "Time & Leave",
       items: [
         { label: "Attendance", description: "Review work time, shifts and attendance records.", href: "/products/attendance", icon: Clock3 },
         { label: "Leave management", description: "Manage leave requests and approvals.", href: "/products/leave-management", icon: CalendarDays },

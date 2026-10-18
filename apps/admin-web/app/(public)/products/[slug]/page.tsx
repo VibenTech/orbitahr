@@ -6,10 +6,10 @@ import {
   CheckCircle2, Clock, CreditCard, FileText, Globe, LayoutDashboard,
   LogOut, Megaphone, MessageSquare, Scan, Settings, Shield,
   Target, TrendingUp, UserPlus, Users, Zap, Heart, Layers,
-  Network, Lock, ShieldAlert, Cpu,
+  Network, Lock, ShieldAlert, Cpu, Search,
 } from "lucide-react"
 
-/* â”€â”€â”€ icon map â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* Icon map */
 const ICON_MAP: Record<string, React.ElementType> = {
   Users, Clock, FileText, Target, Briefcase, BarChart3,
   LayoutDashboard, Globe, Zap, Settings, Shield, Award,
@@ -68,8 +68,8 @@ function DirectoryMockup() {
         background: "var(--primary-glow)", border: "1px solid color-mix(in srgb, var(--primary) 20%, transparent)",
         marginBottom: "0.25rem",
       }}>
-        <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>ðŸ”</span>
-        <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontFamily: "'JetBrains Mono', monospace" }}>Search employeesâ€¦</span>
+        <Search size={12} style={{ color: "var(--text-muted)" }} aria-hidden="true" />
+        <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Search employees…</span>
       </div>
       {employees.map(({ initials, name, role, dept, color }) => (
         <div key={name} style={{
@@ -220,8 +220,8 @@ function PayrollMockup() {
     <div style={{ borderRadius: "0.625rem", border: "1px solid var(--border)", overflow: "hidden", fontSize: "0.8125rem" }}>
       {[
         { label: "Base Salary (Monthly)", value: "$6,450.00", color: "var(--text-primary)", bold: true },
-        { label: "Overtime Allowance (1.5Ã—)", value: "+$325.00", color: "#22c55e", bold: false },
-        { label: "Tax Deduction (W-4)", value: "âˆ’$1,245.00", color: "#f43f5e", bold: false },
+        { label: "Overtime Allowance (1.5×)", value: "+$325.00", color: "#22c55e", bold: false },
+        { label: "Tax Deduction", value: "−$1,245.00", color: "#f43f5e", bold: false },
       ].map(({ label, value, color, bold }) => (
         <div key={label} style={{
           display: "flex", justifyContent: "space-between",
@@ -365,9 +365,7 @@ function ComingSoonMockup() {
   )
 }
 
-/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-   PAGE
-â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
+/* Product detail page */
 interface PageProps {
   params: Promise<{ slug: string }>
 }
@@ -388,7 +386,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
           The requested platform feature could not be located in our product index.
         </p>
         <Link href="/products" className="btn-primary">
-          Browse Platform <ArrowRight size={15} />
+          Explore the platform <ArrowRight size={15} />
         </Link>
       </main>
     )
@@ -411,9 +409,9 @@ export default async function ProductDetailPage({ params }: PageProps) {
   }
 
   return (
-    <main style={{ background: "var(--background)", color: "var(--text-primary)", minHeight: "100vh", overflowX: "hidden" }}>
+    <main className="product-page" style={{ background: "var(--background)", color: "var(--text-primary)", minHeight: "100vh", overflowX: "hidden" }}>
 
-      {/* â”€â”€ Hero â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* Hero */}
       <section style={{ paddingTop: "8rem", paddingBottom: "5rem", position: "relative", overflow: "hidden" }}>
         <div className="dot-grid" />
         {/* Ambient glow */}
@@ -429,7 +427,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
           <nav className="hero-badge flex items-center gap-2" style={{ fontSize: "0.8125rem", marginBottom: "2rem" }}>
             <Link href="/products" style={{ color: "var(--text-muted)", textDecoration: "none", display: "flex", alignItems: "center", gap: "0.375rem" }}
               className="hover:text-primary transition-colors">
-              <ArrowLeft size={13} /> Platform
+              <ArrowLeft size={13} /> Explore the platform
             </Link>
             <ArrowRight size={12} style={{ color: "var(--border)" }} />
             <span style={{ color: "var(--primary)" }}>{feature.category}</span>
@@ -439,7 +437,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: "3rem", alignItems: "start", maxWidth: "72rem" }}
             className="grid-cols-1 lg:grid-cols-2">
-            {/* Left â€” headline */}
+            {/* Feature headline */}
             <div>
               <div className="hero-eyebrow product-availability-row mb-4">
                 <span className="section-badge">
@@ -464,15 +462,15 @@ export default async function ProductDetailPage({ params }: PageProps) {
 
               <div className="hero-cta flex flex-wrap gap-3">
                 <Link href={isComingSoon ? "/contact" : "/demo"} className="btn-primary">
-                  {isComingSoon ? "Ask about availability" : "Request Demo"} <ArrowRight size={15} />
+                  {isComingSoon ? "Ask about availability" : "Book a Demo"} <ArrowRight size={15} />
                 </Link>
                 <Link href="/products" className="btn-ghost">
-                  â† All Features
+                  <ArrowLeft size={15} /> Explore the platform
                 </Link>
               </div>
             </div>
 
-            {/* Right â€” ROI card */}
+            {/* ROI card */}
             <div className="hero-visual" style={{
               background: "var(--surface)",
               border: "1px solid var(--border)",
@@ -521,7 +519,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
         </div>
       </section>
 
-      {/* â”€â”€ Mockup + Highlights â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* Mockup and highlights */}
       <section style={{ background: "var(--surface)", borderTop: "1px solid var(--border)", borderBottom: "1px solid var(--border)", padding: "5rem 0" }}>
         <div className="container">
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "2.5rem", alignItems: "start" }}
@@ -575,7 +573,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
         </div>
       </section>
 
-      {/* â”€â”€ Social proof strip â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* Product details */}
       <section style={{ padding: "3rem 0", background: "var(--background)", borderBottom: "1px solid var(--border)" }}>
         <div className="container">
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "1.5rem" }}>
@@ -597,7 +595,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
         </div>
       </section>
 
-      {/* â”€â”€ CTA section â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* Call to action */}
       <section style={{ padding: "6rem 0", background: "var(--surface)" }}>
         <div className="container reveal" style={{ maxWidth: 640, textAlign: "center" }}>
           {isComingSoon ? (
@@ -621,10 +619,10 @@ export default async function ProductDetailPage({ params }: PageProps) {
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.875rem", justifyContent: "center" }}>
             <Link href={isComingSoon ? "/contact" : "/demo"} className="btn-primary">
-              {isComingSoon ? "Talk to our team" : "Book a Product Demo"} <ArrowRight size={15} />
+              {isComingSoon ? "Talk to our team" : "Book a Demo"} <ArrowRight size={15} />
             </Link>
             <Link href={isComingSoon ? "/products" : "/pricing"} className="btn-ghost">
-              {isComingSoon ? "Browse other features" : "View Pricing Plans"}
+              {isComingSoon ? "Explore the platform" : "View Pricing"}
             </Link>
           </div>
         </div>

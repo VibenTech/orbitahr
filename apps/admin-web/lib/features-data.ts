@@ -275,7 +275,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
   /* ── Payroll & Comp ──────────────────────────────────── */
   "payroll": {
     title: "Automated Payroll",
-    category: "Payroll & Comp",
+    category: "Payroll",
     headline: "Run payroll in minutes, not days",
     description: "Calculate base salary, regional tax withholdings, custom allowances, and deductions. Automatically updates when shifts, overtime, or unpaid leave change.",
     highlights: [
@@ -293,7 +293,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
   },
   "expense-management": {
     title: "Expense Management",
-    category: "Payroll & Comp",
+    category: "Payroll",
     headline: "Receipt OCR and policy compliance checks",
     description: "Submit expenses with OCR receipt scanning, link transactions to business trips, and sync data directly with accounting software.",
     highlights: [
@@ -310,7 +310,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
   },
   "benefits": {
     title: "Benefits Administration",
-    category: "Payroll & Comp",
+    category: "Payroll",
     headline: "Employee benefit plans and COBRA automation",
     description: "Enroll employees in medical and retirement benefits, compare packages side-by-side, and trigger compliance alerts automatically.",
     highlights: [
@@ -327,7 +327,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
   },
   "leave-encashment": {
     title: "Leave Encashment",
-    category: "Payroll & Comp",
+    category: "Payroll",
     headline: "Unused leave cash-out processor",
     description: "Auto-calculate payouts for unused leave balances during annual cycles or offboarding processes, conforming to local compliance guidelines.",
     highlights: [
@@ -344,7 +344,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
   },
   "payslip-generation": {
     title: "Payslip Generation",
-    category: "Payroll & Comp",
+    category: "Payroll",
     headline: "Branded, itemized payslips delivered automatically",
     description: "Generate professional payslips on every payroll run. Employees receive a notification and can access their payslip in the self-service vault.",
     highlights: [
@@ -361,7 +361,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
   },
   "multi-currency-support": {
     title: "Multi-Currency Payroll",
-    category: "Payroll & Comp",
+    category: "Payroll",
     headline: "Pay international employees in local currencies",
     description: "Run payroll across multiple currencies simultaneously. Exchange rates are applied automatically and payslips are generated in each employee's local currency.",
     highlights: [
@@ -378,7 +378,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
   },
   "tax-compliance": {
     title: "Tax Compliance",
-    category: "Payroll & Comp",
+    category: "Payroll",
     headline: "Always-current tax tables for local compliance",
     description: "Pre-loaded tax schedules for multiple countries and tax brackets, updated as legislation changes so your payroll never falls out of compliance.",
     highlights: [
@@ -537,7 +537,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
   /* ── Talent & Recruitment ────────────────────────────── */
   "job-postings": {
     title: "Job Postings (ATS)",
-    category: "Talent & Recruitment",
+    category: "Recruitment",
     headline: "A complete applicant tracking system",
     description: "Manage candidate pipelines from application to hiring. Host branded careers portals, schedule interviews, and auto-generate offer letters.",
     highlights: [
@@ -554,7 +554,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
   },
   "applicant-tracking": {
     title: "Applicant Tracking",
-    category: "Talent & Recruitment",
+    category: "Recruitment",
     headline: "Kanban pipeline from applied to hired",
     description: "Visualize the entire candidate journey on a drag-and-drop Kanban board. Stage automations handle emails, scorecards, and handoffs without manual steps.",
     highlights: [
@@ -571,7 +571,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
   },
   "interview-scheduling": {
     title: "Interview Scheduling",
-    category: "Talent & Recruitment",
+    category: "Recruitment",
     headline: "Calendar-linked scheduling with candidate self-booking",
     description: "Sync interviewer calendars from Google or Outlook. Send candidates a booking link so they can self-schedule without back-and-forth email.",
     highlights: [
@@ -588,7 +588,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
   },
   "offer-letter-automation": {
     title: "Offer Letter Automation",
-    category: "Talent & Recruitment",
+    category: "Recruitment",
     headline: "Generate, customize, and e-sign offers in minutes",
     description: "Pull candidate and role data to auto-populate offer letters. Customise terms, send for digital signature, and track acceptance status in real time.",
     highlights: [
@@ -605,7 +605,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
   },
   "onboarding-tasks": {
     title: "Onboarding Tasks",
-    category: "Talent & Recruitment",
+    category: "Recruitment",
     headline: "Automated checklists from day-zero to day-ninety",
     description: "Assign structured task sequences to new hires, IT, HR, and managers. Track completion, send reminders, and ensure every new employee hits their milestones.",
     highlights: [
@@ -622,7 +622,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
   },
   "employee-offboarding": {
     title: "Employee Offboarding",
-    category: "Talent & Recruitment",
+    category: "Recruitment",
     headline: "Structured exit with knowledge transfer and clearance",
     description: "Guide departing employees through exit interviews, asset return, system deprovisioning, and final payment workflows in a structured, compliant process.",
     highlights: [

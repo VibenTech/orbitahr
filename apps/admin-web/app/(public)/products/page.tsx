@@ -113,7 +113,7 @@ const MODULES = [
       { icon: CheckCircle2, name: "Task Management",          desc: "Personal and shared task lists with priority flags and due dates." },
       { icon: MessageSquare,name: "Internal Messaging",       desc: "Direct messages and group channels for departments and teams." },
       { icon: Megaphone,    name: "Company Announcements",   desc: "Broadcast news to all staff or specific groups with read receipts." },
-      { icon: BookOpen,     name: "Knowledge Base (soon)",   desc: "Internal wiki for policies, SOPs, and company documentation." },
+      { icon: BookOpen,     name: "Knowledge Base (coming soon)",   desc: "Internal wiki for policies, SOPs, and company documentation." },
     ],
   },
   {
@@ -173,7 +173,7 @@ function getFeatureSlug(name: string): string {
 export default function ProductsPage() {
 
   return (
-    <main style={{ background: "var(--background)", color: "var(--text-primary)", overflowX: "hidden" }}>
+    <main className="product-page" style={{ background: "var(--background)", color: "var(--text-primary)", overflowX: "hidden" }}>
 
       {/* ── Hero ──────────────────────────────────────────────── */}
       <section style={{
@@ -312,8 +312,8 @@ export default function ProductsPage() {
                     </div>
                     <div className="flex items-center gap-1.5 mt-auto pt-2" style={{ borderTop: "1px solid var(--border)" }}>
                       <CheckCircle2 size={12} style={{ color: "var(--primary)", flexShrink: 0 }} />
-                      <span className="flex items-center gap-1 hover:text-primary transition-colors" style={{ fontSize: "0.6875rem", color: "var(--text-muted)", fontFamily: "'JetBrains Mono', monospace" }}>
-                        View Details <ArrowRight size={10} className="group-hover:translate-x-1 transition-transform" />
+                      <span className="flex items-center gap-1 hover:text-primary transition-colors" style={{ fontSize: "0.6875rem", color: "var(--text-muted)" }}>
+                        Explore feature <ArrowRight size={10} className="group-hover:translate-x-1 transition-transform" />
                       </span>
                     </div>
                   </Link>
@@ -348,7 +348,7 @@ export default function ProductsPage() {
             ))}
           </div>
           <div className="flex flex-col sm:flex-row justify-center gap-3">
-            <Link href="/pricing" className="btn-primary">View Pricing Plans <ArrowRight size={15} /></Link>
+            <Link href="/pricing" className="btn-primary">View Pricing <ArrowRight size={15} /></Link>
             <Link href="/demo" className="btn-ghost">Book a Demo</Link>
           </div>
         </div>

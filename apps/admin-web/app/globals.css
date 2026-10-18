@@ -416,6 +416,12 @@ body {
   text-transform: uppercase;
 }
 
+.product-page .section-badge {
+  font-family: var(--font-sans, 'Inter', system-ui, sans-serif);
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
 /* ─── Pulsing dot ────────────────────────────────────────────── */
 .pulse-dot {
   width: 6px;
