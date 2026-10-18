@@ -10,6 +10,7 @@ const SIZES = [
   {
     id: "startup",
     name: "Startup",
+    groupLabel: "startups",
     range: "1 – 50 employees",
     icon: Rocket,
     color: "var(--primary)",
@@ -26,6 +27,7 @@ const SIZES = [
   {
     id: "small-business",
     name: "Small Business",
+    groupLabel: "small businesses",
     range: "51 – 200 employees",
     icon: Building2,
     color: "#3b82f6",
@@ -42,6 +44,7 @@ const SIZES = [
   {
     id: "mid-market",
     name: "Mid-Market",
+    groupLabel: "mid-market teams",
     range: "201 – 1,000 employees",
     icon: TrendingUp,
     color: "#a855f7",
@@ -58,6 +61,7 @@ const SIZES = [
   {
     id: "enterprise",
     name: "Enterprise",
+    groupLabel: "enterprise teams",
     range: "1,000+ employees",
     icon: Globe,
     color: "#f59e0b",
@@ -151,7 +155,7 @@ export function CompanySizeTabs() {
       </div>
 
       {/* Active card — only one shown at a time */}
-      {SIZES.map(({ id, name, range, icon: Icon, color, colorMix, tagline, desc, wins }, i) =>
+      {SIZES.map(({ id, name, groupLabel, range, icon: Icon, color, colorMix, tagline, desc, wins }, i) =>
         i !== activeSize ? null : (
           <div key={id} style={{
             maxWidth: "860px", margin: "0 auto",
@@ -169,14 +173,14 @@ export function CompanySizeTabs() {
                   </div>
                   <div>
                     <p className="font-bold" style={{ fontSize: "1.25rem", color: "var(--text-primary)" }}>{name}</p>
-                    <p style={{ fontSize: "0.8125rem", color: "var(--text-muted)", fontFamily: "'JetBrains Mono', monospace" }}>{range}</p>
+                    <p style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>{range}</p>
                   </div>
                 </div>
                 <p className="font-semibold mb-3" style={{ fontSize: "1.25rem", lineHeight: 1.3 }}>{tagline}</p>
                 <p className="mb-6" style={{ fontSize: "0.9375rem", color: "var(--text-muted)", lineHeight: 1.75 }}>{desc}</p>
                 <div className="flex flex-wrap gap-3">
                   <Link href="/demo" className="btn-primary" style={{ fontSize: "0.875rem", padding: "0.625rem 1.25rem" }}>
-                    Get Started <ArrowRight size={14} />
+                    Book a Demo <ArrowRight size={14} />
                   </Link>
                   <Link href="/pricing" className="btn-ghost" style={{ fontSize: "0.875rem", padding: "0.625rem 1.25rem" }}>
                     View Pricing
@@ -187,7 +191,7 @@ export function CompanySizeTabs() {
               {/* Right — wins checklist */}
               <div style={{ background: colorMix, borderRadius: "1rem", padding: "1.5rem", border: `1px solid ${color}20` }}>
                 <p className="font-semibold mb-4" style={{ fontSize: "0.8125rem", color, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-                  Why {name}s choose OrbitaHR
+                  Why {groupLabel} choose OrbitaHR
                 </p>
                 <ul className="flex flex-col gap-3">
                   {wins.map(w => (
@@ -256,7 +260,7 @@ export function WorkforceTypeTabs() {
                 <p className="mb-6" style={{ fontSize: "0.9375rem", color: "var(--text-muted)", lineHeight: 1.75 }}>{desc}</p>
                 <div className="flex flex-wrap gap-3">
                   <Link href="/demo" className="btn-primary" style={{ fontSize: "0.875rem", padding: "0.625rem 1.25rem" }}>
-                    Get Started <ArrowRight size={14} />
+                    Book a Demo <ArrowRight size={14} />
                   </Link>
                   <Link href="/pricing" className="btn-ghost" style={{ fontSize: "0.875rem", padding: "0.625rem 1.25rem" }}>
                     View Pricing

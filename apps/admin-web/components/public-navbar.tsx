@@ -42,9 +42,9 @@ const MENUS = {
   ],
   Solutions: [
     {
-      heading: "Use cases",
+      heading: "Use Cases",
       items: [
-        { label: "Explore all use cases", description: "See how teams use OrbitaHR in daily work.", href: "/use-cases", icon: Users },
+        { label: "Explore use cases", description: "Explore how OrbitaHR supports teams, industries, and workforce types.", href: "/use-cases", icon: Users },
       ],
     },
     {
@@ -70,8 +70,6 @@ const MENUS = {
 } as const
 
 type MenuName = keyof typeof MENUS
-
-const LOGIN_URL = "https://app.orbitahr.app/login"
 
 export default function PublicNavbar() {
   const pathname = usePathname()
@@ -172,7 +170,6 @@ export default function PublicNavbar() {
           </div>
 
           <div className="public-nav-actions">
-            <a className="public-nav-login" href={LOGIN_URL}>Sign in</a>
             <Link className="public-nav-cta" href="/demo">Book a Demo <ArrowRight size={15} aria-hidden="true" /></Link>
           </div>
 
@@ -238,7 +235,6 @@ export default function PublicNavbar() {
             <Link href="/pricing" onClick={closeMenus}>Pricing <ArrowRight size={18} /></Link>
           </nav>
           <div className="public-mobile-actions">
-            <a className="public-mobile-signin" href={LOGIN_URL}>Sign in <ArrowUpRight size={16} aria-hidden="true" /></a>
             <Link href="/demo" className="public-nav-cta public-mobile-cta" onClick={closeMenus}>Book a Demo <ArrowRight size={16} aria-hidden="true" /></Link>
           </div>
         </div>

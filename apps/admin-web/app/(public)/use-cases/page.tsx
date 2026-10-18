@@ -99,7 +99,7 @@ const INDUSTRIES = [
    ════════════════════════════════════════════════════════════ */
 export default function UseCasesPage() {
   return (
-    <main style={{ background: "var(--background)", color: "var(--text-primary)", overflowX: "hidden" }}>
+    <main className="use-cases-page" style={{ background: "var(--background)", color: "var(--text-primary)", overflowX: "hidden" }}>
 
       {/* ── Hero ──────────────────────────────────────────────── */}
       <section style={{
@@ -137,7 +137,7 @@ export default function UseCasesPage() {
             {[
               { label: "By Company Size", href: "#size" },
               { label: "By Industry",     href: "#industry" },
-              { label: "By Workforce",    href: "#workforce" },
+              { label: "By Workforce Type", href: "#workforce" },
             ].map(({ label, href }) => (
               <a key={label} href={href} className="btn-ghost text-sm"
                 style={{ padding: "0.5rem 1.25rem", textDecoration: "none" }}>
@@ -220,7 +220,7 @@ export default function UseCasesPage() {
                   className="flex items-center gap-1 text-xs font-medium mt-auto pt-3 transition-all hover:gap-2"
                   style={{ color: "var(--primary)", textDecoration: "none", borderTop: "1px solid var(--border)" }}
                 >
-                  Learn more <ArrowRight size={11} />
+                  Book a Demo <ArrowRight size={11} />
                 </Link>
               </div>
             ))}
@@ -290,10 +290,10 @@ export default function UseCasesPage() {
           </p>
           <div className="flex flex-col sm:flex-row justify-center gap-3">
             <Link href="/demo" className="btn-primary w-full sm:w-auto" style={{ fontSize: "1rem", padding: "0.9375rem 2rem" }}>
-              Book a Personalised Demo <ArrowRight size={15} />
+              Book a Demo <ArrowRight size={15} />
             </Link>
             <Link href="/pricing" className="btn-ghost w-full sm:w-auto flex items-center justify-center gap-2" style={{ fontSize: "1rem", padding: "0.9375rem 2rem" }}>
-              View Pricing Plans
+              View Pricing
             </Link>
           </div>
           <p className="mt-6 flex flex-wrap justify-center items-center gap-4" style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>
