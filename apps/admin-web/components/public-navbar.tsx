@@ -63,7 +63,7 @@ const MENUS = {
         { label: "Integrations", description: "Explore current connection options.", href: "/integrations", icon: Globe2 },
         { label: "Product updates", description: "See what’s new across the platform.", href: "/changelog", icon: BookOpen },
         { label: "Security", description: "Read about data handling and safeguards.", href: "/security", icon: ShieldCheck },
-        { label: "Company blog", description: "Ideas and updates from OrbitaHR.", href: "/blog", icon: LifeBuoy },
+        { label: "Company blog", description: "Ideas and practical guidance from OrbitaHR.", href: "/blog", icon: LifeBuoy },
       ],
     },
   ],

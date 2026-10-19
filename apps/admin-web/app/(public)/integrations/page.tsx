@@ -16,8 +16,8 @@ export default function IntegrationsPage() {
       { title: "Calendars and interviews", body: "Connect scheduling workflows with Google and Outlook calendars to coordinate interviews and team events." },
       { title: "Attendance devices", body: "Bring time records into your attendance workflows through supported biometric and device sync options." },
       { title: "Email and notifications", body: "Use workspace email settings and notification workflows to keep employees and admins informed." },
-      { title: "Need a specific connection?", body: "Tell us which systems your team uses. We can discuss the available integration path for your workspace.", link: { href: "/contact", label: "Discuss an integration" } },
+      { title: "Need a specific connection?", body: "Tell us which systems your team uses. We can discuss the available integration path for your workspace.", link: { href: "/contact", label: "Contact our team" } },
     ]}
-    action={{ href: "/demo", label: "See OrbitaHR in action" }}
+    action={{ href: "/demo", label: "Book a Demo" }}
   />
 }

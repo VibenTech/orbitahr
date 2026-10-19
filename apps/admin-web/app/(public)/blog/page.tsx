@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function BlogPage() {
   return <PublicInfoPage
-    eyebrow="OrbitaHR journal"
+    eyebrow="Company blog"
     title="Ideas for better people operations."
     description="Practical perspectives on HR workflows, employee experience, and building teams that can do their best work."
     sections={[

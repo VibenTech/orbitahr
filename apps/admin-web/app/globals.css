@@ -1487,13 +1487,13 @@ body {
 }
 
 /* Public footer destination pages */
-.public-info-page { min-height: 100vh; padding-top: 4.5rem; background: var(--background); color: var(--text-primary); }
+.public-info-page { min-height: 100vh; background: var(--background); color: var(--text-primary); font-family: var(--font-sans, 'Inter', system-ui, sans-serif); }
 .public-info-container { width: min(100% - 3rem, 920px); margin: 0 auto; }
-.public-info-hero { padding: clamp(3.5rem, 8vw, 6.5rem) 0 3rem; border-bottom: 1px solid var(--border); background: var(--surface); }
-.public-info-eyebrow { margin: 0 0 1rem; color: var(--primary); font: 600 0.75rem 'JetBrains Mono', monospace; letter-spacing: 0.08em; text-transform: uppercase; }
-.public-info-hero h1 { max-width: 48rem; margin: 0; color: var(--text-primary); font: 500 clamp(2.4rem, 6vw, 4.25rem)/1.08 Georgia, serif; letter-spacing: -0.035em; }
+.public-info-hero { padding: clamp(2.25rem, 4vw, 3.5rem) 0 3rem; border-bottom: 1px solid var(--border); background: var(--surface); }
+.public-info-eyebrow { margin: 0 0 1rem; color: var(--primary); font: 600 0.75rem/1.4 var(--font-sans, 'Inter', system-ui, sans-serif); letter-spacing: 0.01em; }
+.public-info-hero h1 { max-width: 48rem; margin: 0; color: var(--text-primary); font: 500 clamp(2.4rem, 6vw, 4.25rem)/1.08 var(--font-serif, 'DM Serif Display', Georgia, serif); letter-spacing: -0.035em; }
 .public-info-description { max-width: 43rem; margin: 1.1rem 0 0; color: var(--text-muted); font-size: clamp(1rem, 2vw, 1.125rem); line-height: 1.7; }
-.public-info-updated { margin: 1rem 0 0; color: var(--text-muted); font: 0.75rem 'JetBrains Mono', monospace; }
+.public-info-updated { margin: 1rem 0 0; color: var(--text-muted); font-size: 0.75rem; }
 .public-info-content { display: flex; flex-direction: column; gap: 1rem; padding-top: 2.5rem; padding-bottom: 4rem; }
 .public-info-section { padding: 1.35rem 1.5rem; border: 1px solid var(--border); border-radius: 0.9rem; background: var(--surface); }
 .public-info-section h2 { margin: 0 0 0.55rem; color: var(--text-primary); font-size: 1rem; font-weight: 650; }
@@ -1504,7 +1504,7 @@ body {
 .public-info-inline-link { display: inline-flex; align-items: center; gap: 0.35rem; margin-top: 0.75rem; color: var(--primary); font-size: 0.8125rem; font-weight: 600; text-decoration: none; }
 .public-info-inline-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .public-info-action { display: flex; align-items: center; justify-content: space-between; gap: 1.25rem; margin-top: 0.5rem; padding: 1.5rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--surface); }
-.public-info-action h2 { margin: 0; color: var(--text-primary); font: 500 1.25rem Georgia, serif; }
+.public-info-action h2 { margin: 0; color: var(--text-primary); font: 500 1.25rem var(--font-serif, 'DM Serif Display', Georgia, serif); }
 .public-info-action p { margin: 0.4rem 0 0; color: var(--text-muted); font-size: 0.8125rem; line-height: 1.6; }
 .public-info-button { display: inline-flex; min-height: 2.75rem; flex: 0 0 auto; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.65rem 1rem; border: 1px solid var(--primary); border-radius: 0.6rem; background: var(--primary); color: var(--background); font-size: 0.8125rem; font-weight: 600; text-decoration: none; transition: background 0.15s, box-shadow 0.15s; }
 .public-info-button:hover { background: var(--primary-hover); box-shadow: 0 0 0 3px var(--primary-glow); }
@@ -1971,12 +1971,37 @@ body {
 }
 
 /* Pricing comparison table row hover - avoiding client-side event handlers */
-.pricing-row-hover {
-  transition: background 0.15s ease-in-out !important;
-}
-.pricing-row-hover:hover {
-  background: var(--surface) !important;
-}
+.pricing-page .section-badge { font-family: var(--font-sans, 'Inter', system-ui, sans-serif); letter-spacing: 0.01em; text-transform: none; }
+.pricing-comparison-intro { margin: 0.65rem 0 0; color: var(--text-muted); font-size: 0.95rem; line-height: 1.6; }
+.pricing-comparison-hint { margin: 0 0 0.625rem; color: var(--text-muted); font-size: 0.75rem; text-align: right; }
+.pricing-comparison-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; margin: 0 0 0.75rem; color: var(--text-muted); font-size: 0.75rem; }
+.pricing-comparison-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.pricing-comparison-legend span:first-child svg { color: var(--primary); }
+.pricing-comparison-legend span:nth-child(2) svg { color: var(--text-faint); }
+.pricing-comparison-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 1rem; background: var(--surface); scrollbar-color: var(--text-faint) transparent; }
+.pricing-comparison-scroll:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.pricing-comparison-table { width: 100%; min-width: 800px; border-collapse: separate; border-spacing: 0; color: var(--text-primary); }
+.pricing-comparison-table .pricing-feature-column { width: 36%; }
+.pricing-comparison-table th, .pricing-comparison-table td { border-bottom: 1px solid var(--border); }
+.pricing-comparison-table thead th { padding: 1rem 1.25rem; background: var(--surface); }
+.pricing-comparison-table .pricing-feature-heading { position: sticky; left: 0; z-index: 3; text-align: left; color: var(--text-muted); font-size: 0.8rem; font-weight: 650; }
+.pricing-plan-heading { min-width: 10rem; text-align: center; font-size: 1rem; font-weight: 700; }
+.pricing-plan-heading > span { display: block; }
+.pricing-plan-heading.is-featured { color: var(--primary); background: color-mix(in srgb, var(--primary) 7%, var(--surface)); }
+.pricing-popular-label { width: fit-content; margin: 0.4rem auto 0; padding: 0.2rem 0.55rem; border-radius: 999px; background: var(--primary-glow); color: var(--primary); font-size: 0.65rem; font-weight: 650; }
+.pricing-plan-tag { margin-top: 0.4rem; color: var(--text-muted); font-size: 0.7rem; font-weight: 450; }
+.pricing-category-row th { padding: 0.8rem 1.25rem 0.55rem; background: var(--background); color: var(--text-muted); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-align: left; text-transform: uppercase; }
+.pricing-comparison-row { transition: background 0.15s ease; }
+.pricing-comparison-row:hover { background: color-mix(in srgb, var(--primary) 3%, var(--surface)); }
+.pricing-feature-name { position: sticky; left: 0; z-index: 1; padding: 0.85rem 1.25rem; background: var(--surface); color: var(--text-primary); font-size: 0.875rem; font-weight: 500; text-align: left; }
+.pricing-comparison-row:hover .pricing-feature-name { background: color-mix(in srgb, var(--primary) 3%, var(--surface)); }
+.pricing-comparison-row td { padding: 0.8rem 1rem; text-align: center; }
+.pricing-comparison-row .pricing-professional-cell { background: color-mix(in srgb, var(--primary) 3%, var(--surface)); }
+.pricing-value-included, .pricing-value-excluded { display: inline-flex; min-height: 1.5rem; align-items: center; justify-content: center; }
+.pricing-value-included { color: var(--primary); }
+.pricing-value-excluded { color: var(--text-faint); }
+.pricing-value-limit { display: inline-flex; min-height: 1.5rem; align-items: center; color: var(--text-primary); font-size: 0.8125rem; font-weight: 550; }
+.pricing-feature-group:last-child .pricing-comparison-row:last-child th, .pricing-feature-group:last-child .pricing-comparison-row:last-child td { border-bottom: 0; }
 
 /* ─── Stat card polish ─────────────────────────────────── */
 .admin-stat-card { transition: border-color 0.25s, box-shadow 0.25s, transform 0.25s var(--ease-spring); position: relative; overflow: hidden; }

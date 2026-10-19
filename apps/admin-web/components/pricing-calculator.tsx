@@ -40,14 +40,14 @@ export function PricingCalculator() {
             <button
               onClick={() => setAnnual(false)}
               aria-pressed={!annual}
-              style={{ position: "relative", zIndex: 1, padding: "0.5rem 1.5rem", border: "none", background: "transparent", color: !annual ? "var(--background)" : "var(--text-muted)", fontWeight: 600, fontSize: "0.875rem", cursor: "pointer", transition: "color 0.3s", fontFamily: "inherit" }}
+              style={{ position: "relative", zIndex: 1, minHeight: "2.75rem", padding: "0.5rem 1.25rem", border: "none", background: "transparent", color: !annual ? "var(--background)" : "var(--text-muted)", fontWeight: 600, fontSize: "0.875rem", cursor: "pointer", transition: "color 0.3s", fontFamily: "inherit" }}
             >
               Monthly
             </button>
             <button
               onClick={() => setAnnual(true)}
               aria-pressed={annual}
-              style={{ position: "relative", zIndex: 1, padding: "0.5rem 1.5rem", border: "none", background: "transparent", color: annual ? "var(--background)" : "var(--text-muted)", fontWeight: 600, fontSize: "0.875rem", cursor: "pointer", transition: "color 0.3s", display: "inline-flex", alignItems: "center", gap: "0.5rem", fontFamily: "inherit" }}
+              style={{ position: "relative", zIndex: 1, minHeight: "2.75rem", padding: "0.5rem 1.25rem", border: "none", background: "transparent", color: annual ? "var(--background)" : "var(--text-muted)", fontWeight: 600, fontSize: "0.875rem", cursor: "pointer", transition: "color 0.3s", display: "inline-flex", alignItems: "center", gap: "0.5rem", fontFamily: "inherit" }}
             >
               Annual
               <span style={{ fontSize: "0.625rem", fontWeight: 700, padding: "2px 6px", borderRadius: "4px", background: annual ? "rgba(255,255,255,0.22)" : "var(--primary-glow)", color: annual ? "var(--background)" : "var(--primary)", transition: "background 0.3s, color 0.3s" }}>
@@ -59,7 +59,7 @@ export function PricingCalculator() {
           {/* Headcount slider */}
           <div className="sheen" style={{ width: "100%", padding: "1.25rem 1.5rem", borderRadius: "1rem", background: "var(--surface)", border: "1px solid var(--border)" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.875rem" }}>
-              <span className="font-mono" style={{ fontSize: "0.6875rem", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.1em" }}>
+              <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: 600 }}>
                 <Users size={11} style={{ display: "inline", marginRight: "6px", verticalAlign: "-1px" }} />
                 Team size
               </span>
@@ -83,7 +83,7 @@ export function PricingCalculator() {
               className="pricing-range"
               style={{ width: "100%", "--fill": `${((headcount - 5) / (500 - 5)) * 100}%` } as React.CSSProperties}
             />
-            <div style={{ display: "flex", justifyContent: "space-between", marginTop: "0.5rem", fontSize: "0.6875rem", color: "var(--text-faint)", fontFamily: "monospace" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", marginTop: "0.5rem", fontSize: "0.6875rem", color: "var(--text-muted)" }}>
               <span>5</span><span>50</span><span>200</span><span>500+</span>
             </div>
           </div>
@@ -128,12 +128,12 @@ export function PricingCalculator() {
                 <div style={{ position: "relative", zIndex: 2 }}>
                   {/* Badge */}
                   {featured ? (
-                    <span className="shimmer-badge" style={{ display: "inline-flex", alignItems: "center", gap: "0.375rem", padding: "0.25rem 0.75rem", background: "rgba(255,255,255,0.18)", border: "1px solid rgba(255,255,255,0.3)", borderRadius: "999px", fontSize: "0.6875rem", fontWeight: 700, color: "#ffffff", fontFamily: "'JetBrains Mono', monospace", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: "1rem", backdropFilter: "blur(8px)" }}>
+                    <span className="shimmer-badge" style={{ display: "inline-flex", alignItems: "center", gap: "0.375rem", padding: "0.25rem 0.75rem", background: "rgba(255,255,255,0.18)", border: "1px solid rgba(255,255,255,0.3)", borderRadius: "999px", fontSize: "0.6875rem", fontWeight: 700, color: "#ffffff", marginBottom: "1rem", backdropFilter: "blur(8px)" }}>
                       <Star size={10} fill="#ffffff" stroke="none" />
                       Most popular
                     </span>
                   ) : (
-                    <p style={{ fontSize: "0.6875rem", color: "var(--text-muted)", fontFamily: "'JetBrains Mono', monospace", marginBottom: "0.625rem", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                    <p style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: 600, marginBottom: "0.625rem" }}>
                       {tag}
                     </p>
                   )}
@@ -157,7 +157,7 @@ export function PricingCalculator() {
                           </span>
                           <span style={{ fontSize: "0.8125rem", color: featured ? "rgba(255,255,255,0.7)" : "var(--text-muted)" }}>/emp/mo</span>
                         </div>
-                        <p style={{ marginTop: "0.5rem", fontSize: "0.8125rem", fontFamily: "'JetBrains Mono', monospace", color: featured ? "rgba(255,255,255,0.85)" : "var(--text-primary)", fontWeight: 500 }}>
+                        <p style={{ marginTop: "0.5rem", fontSize: "0.8125rem", color: featured ? "rgba(255,255,255,0.85)" : "var(--text-primary)", fontWeight: 500 }}>
                           {fits ? (
                             <>
                               <span style={{ color: featured ? "rgba(255,255,255,0.6)" : "var(--text-muted)" }}>Your team:</span>{" "}
@@ -166,7 +166,7 @@ export function PricingCalculator() {
                             </>
                           ) : (
                             <span style={{ color: featured ? "rgba(255,255,255,0.65)" : "var(--text-muted)" }}>
-                              Beyond {maxSeats} seats — see Enterprise →
+                              Beyond {maxSeats} seats — see {i === 0 ? "Professional" : "Enterprise"} →
                             </span>
                           )}
                         </p>
@@ -174,7 +174,7 @@ export function PricingCalculator() {
                     ) : (
                       <>
                         <p className="font-serif" style={{ fontSize: "2.5rem", lineHeight: 1, color: "var(--text-primary)", fontWeight: 400, letterSpacing: "-0.02em" }}>Custom</p>
-                        <p style={{ marginTop: "0.5rem", fontSize: "0.8125rem", fontFamily: "'JetBrains Mono', monospace", color: "var(--text-muted)" }}>Volume pricing & custom terms</p>
+                        <p style={{ marginTop: "0.5rem", fontSize: "0.8125rem", color: "var(--text-muted)" }}>Volume pricing & custom terms</p>
                       </>
                     )}
                   </div>

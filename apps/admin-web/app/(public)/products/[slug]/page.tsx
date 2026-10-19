@@ -412,7 +412,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
     <main className="product-page" style={{ background: "var(--background)", color: "var(--text-primary)", minHeight: "100vh", overflowX: "hidden" }}>
 
       {/* Hero */}
-      <section style={{ paddingTop: "8rem", paddingBottom: "5rem", position: "relative", overflow: "hidden" }}>
+      <section style={{ paddingTop: "clamp(2rem, 4vw, 4rem)", paddingBottom: "5rem", position: "relative", overflow: "hidden" }}>
         <div className="dot-grid" />
         {/* Ambient glow */}
         <div style={{

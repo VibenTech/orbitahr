@@ -1,6 +1,5 @@
-import React from "react"
 import Link from "next/link"
-import { ArrowRight, Check, Minus, ChevronDown, Shield, RefreshCw, Users, Star, Zap, TrendingUp, Lock, Globe, HeadphonesIcon, Building2, ChevronRight } from "lucide-react"
+import { ArrowRight, Check, Minus, Shield, RefreshCw, Users, Star, Zap, TrendingUp, Lock, Globe, HeadphonesIcon, Building2, ChevronRight } from "lucide-react"
 import { PricingCalculator } from "@/components/pricing-calculator"
 import { plans } from "@/lib/pricing-data"
 import { FaqAccordion } from "@/components/faq-accordion"
@@ -92,17 +91,17 @@ const faqs = [
 ]
 
 function CellValue({ val }: { val: boolean | string }) {
-  if (val === true) return <Check size={16} color="var(--primary)" strokeWidth={2.5} />
-  if (val === false) return <Minus size={14} color="var(--text-muted)" />
-  return <span style={{ fontSize: "0.8125rem", color: "var(--text-primary)", fontWeight: 500 }}>{val}</span>
+  if (val === true) return <span className="pricing-value-included"><Check size={16} aria-hidden="true" /><span className="sr-only">Included</span></span>
+  if (val === false) return <span className="pricing-value-excluded"><Minus size={14} aria-hidden="true" /><span className="sr-only">Not included</span></span>
+  return <span className="pricing-value-limit">{val}</span>
 }
 
 export default function PricingPage() {
 
   return (
-    <>
+    <main className="pricing-page">
       {/* ── Hero ──────────────────────────────────────────── */}
-      <section className="noise" style={{ background:"var(--background)",paddingTop:"6rem",paddingBottom:"4rem",textAlign:"center",position:"relative",overflow:"hidden" }}>
+      <section className="noise" style={{ background:"var(--background)",paddingTop:"clamp(2.5rem, 5vw, 4rem)",paddingBottom:"4rem",textAlign:"center",position:"relative",overflow:"hidden" }}>
         <div className="spotlight" />
         <div className="dot-grid" />
         <div className="beam" style={{ top:"50%" }} />
@@ -129,42 +128,53 @@ export default function PricingPage() {
       <PricingCalculator />
 
       {/* ── Comparison table ─────────────────────────────── */}
-      <section style={{ background:"var(--background)",padding:"5rem 0",borderTop:"1px solid var(--border)" }}>
+      <section style={{ background:"var(--background)",padding:"clamp(3rem, 6vw, 5rem) 0",borderTop:"1px solid var(--border)" }}>
         <div className="container">
           <div className="reveal" style={{ textAlign:"center",marginBottom:"3rem" }}>
             <h2 className="font-serif" style={{ fontSize:"clamp(1.75rem,3vw,2.5rem)",color:"var(--text-primary)" }}>
-              Compare <span className="shimmer-text">plans</span> in detail
+              Compare <span className="shimmer-text">plans</span>
             </h2>
+            <p className="pricing-comparison-intro">See what each plan includes, side by side.</p>
           </div>
-          <div style={{ overflowX:"auto" }}>
-            <table style={{ width:"100%",borderCollapse:"collapse" }}>
+          <p id="pricing-comparison-help" className="pricing-comparison-hint">Scroll horizontally on smaller screens to compare all plans.</p>
+          <div className="pricing-comparison-legend" aria-label="Table key">
+            <span><Check size={14} aria-hidden="true" /> Included</span>
+            <span><Minus size={14} aria-hidden="true" /> Not included</span>
+            <span>Text values show plan limits</span>
+          </div>
+          <div className="pricing-comparison-scroll" role="region" aria-label="Pricing plan feature comparison" aria-describedby="pricing-comparison-help" tabIndex={0}>
+            <table className="pricing-comparison-table">
+              <caption className="sr-only">Feature comparison for Starter, Professional, and Enterprise plans</caption>
+              <colgroup>
+                <col className="pricing-feature-column" />
+                <col /><col /><col />
+              </colgroup>
               <thead>
-                <tr style={{ position:"sticky",top:0,background:"var(--background)",zIndex:10,borderBottom:"2px solid var(--border)" }}>
-                  <th style={{ width:"40%",textAlign:"left",padding:"1rem 0",fontSize:"0.8125rem",color:"var(--text-muted)",fontWeight:500 }}>Feature</th>
-                  {plans.map(({ name, featured }, i) => (
-                    <th key={i} style={{ textAlign:"center",padding:"1rem",fontSize:"0.9375rem",fontWeight:700,color:featured?"var(--primary)":"var(--text-primary)" }}>{name}</th>
+                <tr>
+                  <th scope="col" className="pricing-feature-heading">Feature</th>
+                  {plans.map(({ name, tag, featured }) => (
+                    <th key={name} scope="col" className={`pricing-plan-heading${featured ? " is-featured" : ""}`}>
+                      <span>{name}</span>
+                      {featured ? <span className="pricing-popular-label">Most popular</span> : <span className="pricing-plan-tag">{tag}</span>}
+                    </th>
                   ))}
                 </tr>
               </thead>
-              <tbody>
-                {featureRows.map(({ category, features }) => (
-                  <React.Fragment key={category}>
-                    <tr style={{ background:"var(--surface)" }}>
-                      <td colSpan={4} style={{ padding:"0.75rem 0",fontSize:"0.75rem",fontWeight:700,color:"var(--text-muted)",textTransform:"uppercase",letterSpacing:"0.08em",fontFamily:"monospace" }}>
-                        {category}
-                      </td>
+              {featureRows.map(({ category, features }) => (
+                <tbody className="pricing-feature-group" key={category}>
+                  <tr className="pricing-category-row">
+                    <th scope="colgroup" colSpan={4}>{category}</th>
+                  </tr>
+                  {features.map(({ name, s, p, e }) => (
+                    <tr key={name} className="pricing-comparison-row">
+                      <th scope="row" className="pricing-feature-name">{name}</th>
+                      <td><CellValue val={s} /></td>
+                      <td className="pricing-professional-cell"><CellValue val={p} /></td>
+                      <td><CellValue val={e} /></td>
                     </tr>
-                    {features.map(({ name, s, p, e }, fi) => (
-                      <tr key={fi} className="reveal pricing-row-hover" style={{ borderBottom:"1px solid var(--border)" }}>
-                        <td style={{ padding:"0.875rem 0",fontSize:"0.9rem",color:"var(--text-muted)" }}>{name}</td>
-                        <td style={{ textAlign:"center",padding:"0.875rem" }}><CellValue val={s} /></td>
-                        <td style={{ textAlign:"center",padding:"0.875rem" }}><CellValue val={p} /></td>
-                        <td style={{ textAlign:"center",padding:"0.875rem" }}><CellValue val={e} /></td>
-                      </tr>
-                    ))}
-                  </React.Fragment>
-                ))}
-              </tbody>
+                  ))}
+                </tbody>
+              ))}
             </table>
           </div>
         </div>
@@ -254,7 +264,7 @@ export default function PricingPage() {
           >
             <div aria-hidden="true" style={{ position:"absolute",top:"-40%",right:"-5%",width:"320px",height:"320px",borderRadius:"50%",background:"radial-gradient(circle, var(--primary-glow) 0%, transparent 70%)",filter:"blur(48px)",pointerEvents:"none",opacity:0.6 }} />
             <div style={{ position:"relative",zIndex:1,flex:"1 1 24rem" }}>
-              <p className="font-mono" style={{ fontSize:"0.6875rem",textTransform:"uppercase",letterSpacing:"0.1em",color:"var(--primary)",marginBottom:"0.625rem" }}>Enterprise plan</p>
+              <p style={{ fontSize:"0.75rem",fontWeight:600,color:"var(--primary)",marginBottom:"0.625rem" }}>Enterprise plan</p>
               <h3 className="font-serif" style={{ fontSize:"clamp(1.5rem,2.5vw,2rem)",color:"var(--text-primary)",marginBottom:"0.75rem",lineHeight:1.2 }}>
                 Let&apos;s build a plan around <em>your</em> requirements
               </h3>
@@ -282,7 +292,7 @@ export default function PricingPage() {
                 className="btn-ghost flex justify-center w-full"
                 style={{ color: "var(--primary)", borderColor: "color-mix(in srgb, var(--primary) 35%, transparent)" }}
               >
-                Book a demo <ArrowRight size={15} />
+                Book a Demo <ArrowRight size={15} />
               </Link>
             </div>
           </div>
@@ -322,6 +332,6 @@ export default function PricingPage() {
           </div>
         </div>
       </section>
-    </>
+    </main>
   )
 }

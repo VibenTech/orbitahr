@@ -13,8 +13,8 @@ export default function ChangelogPage() {
     description="A home for product improvements, new capabilities, and platform updates."
     sections={[
       { title: "Release notes are coming soon", body: "We’re preparing a public release notes feed. For current product capabilities, explore the product directory or talk with our team." },
-      { title: "What you can explore today", body: "OrbitaHR brings employee records, payroll, time tracking, hiring, talent workflows, and reporting into one platform.", link: { href: "/products", label: "Browse product modules" } },
+      { title: "What you can explore today", body: "OrbitaHR brings employee records, payroll, time tracking, hiring, talent workflows, and reporting into one platform.", link: { href: "/products", label: "Explore the platform" } },
     ]}
-    action={{ href: "/contact", label: "Ask about a platform update" }}
+    action={{ href: "/contact", label: "Contact our team" }}
   />
 }
