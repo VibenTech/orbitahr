@@ -15,9 +15,9 @@ export function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const hasSession = Boolean(req.cookies.get(TOKEN_COOKIE)?.value);
   const isLoginPage = pathname === "/login" || pathname.startsWith("/login/");
-  const isShowcaseEntry = pathname === "/showcase";
+  const isPublicPage = ["/showcase", "/forgot-password", "/reset-password"].includes(pathname);
 
-  if (!hasSession && !isLoginPage && !isShowcaseEntry) {
+  if (!hasSession && !isLoginPage && !isPublicPage) {
     const loginUrl = new URL("/login", req.url);
     const returnTo = `${pathname}${search}`;
     if (returnTo !== "/") loginUrl.searchParams.set("next", returnTo);

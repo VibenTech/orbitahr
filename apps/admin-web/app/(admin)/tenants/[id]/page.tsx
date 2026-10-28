@@ -133,7 +133,7 @@ export default function TenantDetailPage() {
       const result = await api.post<{ token: string; tenantUrl: string; adminEmail: string }>(
         `/api/platform/tenants/${tenant.id}/impersonate`,
       );
-      window.open(`${result.tenantUrl}/login?impersonate=${result.token}`, '_blank');
+      window.open(`${result.tenantUrl}/api/auth/impersonate?token=${encodeURIComponent(result.token)}`, '_blank');
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Impersonation failed.');
     }

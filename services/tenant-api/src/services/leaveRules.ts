@@ -1,4 +1,4 @@
-import type { PrismaClient, LeavePolicy, EmploymentType, LeaveStatus } from '@prisma/tenant-client';
+import type { Prisma, PrismaClient, LeavePolicy, EmploymentType, LeaveStatus } from '@prisma/tenant-client';
 
 /* ────────────────────────────────────────────────────────────────────
    Leave rules engine — the single place LeavePolicy stops being a
@@ -53,7 +53,7 @@ function monthsBetween(from: Date, to: Date): number {
 export async function resolveLeavePolicy(
   leaveTypeId: string,
   workspaceId: string,
-  db: PrismaClient,
+  db: PrismaClient | Prisma.TransactionClient,
   asOf: Date = new Date(),
 ): Promise<LeavePolicy | null> {
   const candidates = await db.leavePolicy.findMany({
@@ -79,7 +79,7 @@ export function isBalanceTracked(policy: LeavePolicy | null): boolean {
 }
 
 /** Working-week for the workspace: AttendancePolicy → TenantConfig → Mon-Fri. */
-export async function resolveWorkingDays(workspaceId: string, db: PrismaClient): Promise<Set<string>> {
+export async function resolveWorkingDays(workspaceId: string, db: PrismaClient | Prisma.TransactionClient): Promise<Set<string>> {
   const policy = await db.attendancePolicy.findFirst({
     where: { workspaceId, isActive: true },
     select: { workingDays: true },
@@ -104,7 +104,7 @@ export async function countLeaveDays(
   end: Date,
   halfDay: boolean,
   workspaceId: string,
-  db: PrismaClient,
+  db: PrismaClient | Prisma.TransactionClient,
 ): Promise<number> {
   const [workingDays, holidays] = await Promise.all([
     resolveWorkingDays(workspaceId, db),
@@ -165,7 +165,7 @@ export async function assertLeavePolicy(
   employee: LeaveRuleEmployee,
   request: LeaveRuleRequest,
   workspaceId: string,
-  db: PrismaClient,
+  db: PrismaClient | Prisma.TransactionClient,
 ): Promise<void> {
   if (!policy) return;
 
@@ -245,7 +245,7 @@ export async function assertNoOverlap(
   startDate: Date,
   endDate: Date,
   workspaceId: string,
-  db: PrismaClient,
+  db: PrismaClient | Prisma.TransactionClient,
   excludeRequestId?: string,
 ): Promise<void> {
   const clash = await db.leaveRequest.findFirst({

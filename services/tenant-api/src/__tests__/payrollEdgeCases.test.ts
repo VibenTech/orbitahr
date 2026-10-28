@@ -69,6 +69,23 @@ describe('PayrollService — edge cases & validation', () => {
     } as any;
   };
 
+  it('uses the compensation interval covering the run date, including a closed historical row', async () => {
+    const historical = { id: 'old', baseSalary: 100000, payFrequency: 'MONTHLY', structureId: null, currency: { code: 'USD' }, overrides: [], effectiveFrom: new Date('2026-01-01'), effectiveTo: new Date('2026-10-01') };
+    const future = { ...historical, id: 'future', baseSalary: 200000, effectiveFrom: new Date('2026-10-01'), effectiveTo: null };
+    let selected: any;
+    const db = makeMockDb({ employee: { findMany: mock(async ({ select }: any) => {
+      const filter = select.compensations.where;
+      const date = filter.effectiveFrom.lte;
+      expect(date.toISOString()).toBe('2026-09-30T00:00:00.000Z');
+      expect(filter.OR).toEqual([{ effectiveTo: null }, { effectiveTo: { gt: date } }]);
+      selected = [historical, future].filter((c) => c.effectiveFrom <= date && (!c.effectiveTo || c.effectiveTo > date))[0];
+      return [{ id: 'employee', currency: { code: 'USD' }, compensations: [selected] }];
+    }) } });
+    await service.generate('run-1', 'ws-1', db);
+    expect(selected.id).toBe('old');
+    expect(db.payrollRun.updateMany.mock.calls[0][0].data.grossTotal).toBe(100000);
+  });
+
   it('filters out contractor employees from standard payroll run', async () => {
     const findManyMock = mock(async (args: any) => {
       expect(args.where.employmentType).toBeDefined();

@@ -1,6 +1,5 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import axios from 'axios';
-import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
 import { masterPrisma, redis } from '../index';
@@ -8,6 +7,7 @@ import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
 import { activeUserSeatUsage, getTenantDb, disconnectTenantDb, invalidateTenantCache } from '@orbitahr/shared-middleware';
 import type { PlatformJwtPayload } from '@orbitahr/shared-types';
 import { platformFail, platformOk } from '../utils/platformJson';
+import { createTenantAdministrator, findTenantAdministrator, resetTenantAdministratorPassword, issueTenantImpersonationToken } from '../services/tenantAdminService';
 import {
   getPlatformSettings,
   sendPlatformMail,
@@ -294,7 +294,7 @@ router.post('/:id/admin-user', sensitiveMutationLimiter, async (req: Request, re
       lastName?: string;
     };
 
-    const trimmedEmail = typeof email === 'string' ? email.trim() : '';
+    const trimmedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
     if (!trimmedEmail || !trimmedEmail.includes('@')) {
       platformFail(res, 400, 'Valid email is required');
       return;
@@ -332,18 +332,10 @@ router.post('/:id/admin-user', sensitiveMutationLimiter, async (req: Request, re
 
     const hashed = await bcrypt.hash(password, 12);
     const fullName = `${(typeof firstName === 'string' && firstName.trim()) ? firstName.trim() : 'Admin'} ${(typeof lastName === 'string' && lastName.trim()) ? lastName.trim() : 'User'}`.trim();
-    const user = await db.user.create({
-      data: {
-        email: trimmedEmail,
-        passwordHash: hashed,
-        name: fullName,
-        status: 'ACTIVE',
-      },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-      },
+    const user = await createTenantAdministrator(db, {
+      email: trimmedEmail,
+      passwordHash: hashed,
+      name: fullName,
     });
 
     const formattedUser = {
@@ -393,11 +385,11 @@ router.post('/:id/reset-password', sensitiveMutationLimiter, async (req: Request
     }
 
     const db = await getTenantDb(tenant.slug, tenant.secretsPath);
-    const adminUser = await db.user.findFirst({ where: { status: 'ACTIVE', deletedAt: null } });
+    const adminUser = await findTenantAdministrator(db, tenant.adminEmail);
     if (!adminUser) { platformFail(res, 404, 'No admin user found in tenant'); return; }
 
     const hashed = await bcrypt.hash(newPassword, 12);
-    await db.user.update({ where: { id: adminUser.id }, data: { passwordHash: hashed } });
+    await resetTenantAdministratorPassword(db, adminUser.id, hashed);
 
     platformOk(res, { message: `Password updated for ${adminUser.email}` });
   } catch (err) {
@@ -416,25 +408,13 @@ router.post('/:id/impersonate', impersonateLimiter, async (req: Request, res: Re
     }
 
     const db = await getTenantDb(tenant.slug, tenant.secretsPath);
-    const adminUser = await db.user.findFirst({
-      where: { status: 'ACTIVE', deletedAt: null },
-      select: { id: true, email: true, name: true }
-    });
+    const adminUser = await findTenantAdministrator(db, tenant.adminEmail);
     if (!adminUser) { platformFail(res, 404, 'No admin user found in tenant'); return; }
+    const workspaceId = adminUser.memberships[0]?.workspaceId;
+    if (!workspaceId) { platformFail(res, 409, 'Administrator has no active workspace membership'); return; }
 
     const impersonator = (req.platformAdmin as PlatformJwtPayload).email;
-    const token = jwt.sign(
-      {
-        userId: adminUser.id,
-        email: adminUser.email,
-        role: 'ADMIN',
-        tenantSlug: tenant.slug,
-        impersonatedBy: impersonator,
-        isImpersonated: true,
-      },
-      process.env['JWT_SECRET']!,
-      { expiresIn: '15m' },
-    );
+    const token = issueTenantImpersonationToken(adminUser, tenant.slug, impersonator, process.env['JWT_SECRET']!);
 
     console.log(JSON.stringify({
       level: 'warn',

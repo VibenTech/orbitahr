@@ -18,6 +18,7 @@ import {
   type SeedRole,
 } from '@orbitahr/shared-types';
 import bcrypt from 'bcryptjs';
+import { buildTenantDatabaseUrl } from './databaseUrl';
 
 const masterPrisma = new PrismaClient({
   datasources: { db: { url: process.env['MASTER_DATABASE_URL'] } },
@@ -92,10 +93,13 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
   const secretsDir = process.env['SECRETS_DIR'] ?? '/run/secrets/tenants';
   const secretsPath = path.join(secretsDir, `${slug}.env`);
   const dbPassword = generateSecurePassword(32);
-  const databaseUrl = `postgresql://${dbUser}:${dbPassword}@${process.env['TENANT_DB_HOST'] ?? 'tenant-db'}:${process.env['TENANT_DB_PORT'] ?? '5432'}/${dbName}`;
+  const databaseUrl = buildTenantDatabaseUrl(dbUser, dbPassword, dbName);
 
   let pgClient: PgClient | null = null;
   let tenantCreated = false;
+  let userCreated = false;
+  let databaseCreated = false;
+  let secretsCreated = false;
 
   try {
     // ── STEP 1: Validate ──────────────────────────────────
@@ -116,7 +120,9 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
     // Use dollar-quoting to safely embed the password without SQL injection risk,
     // regardless of what special characters the generated password contains.
     await pgClient.query(`CREATE USER "${dbUser}" WITH PASSWORD $password$${dbPassword}$password$`);
+    userCreated = true;
     await pgClient.query(`CREATE DATABASE "${dbName}" OWNER "${dbUser}"`);
+    databaseCreated = true;
     await pgClient.query(`GRANT ALL PRIVILEGES ON DATABASE "${dbName}" TO "${dbUser}"`);
     await pgClient.end();
     pgClient = null;
@@ -128,7 +134,13 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
       `TENANT_SLUG=${slug}`,
       `TENANT_NAME=${name}`,
     ].join('\n') + '\n';
-    fs.writeFileSync(secretsPath, secretsContent, { mode: 0o600 });
+    const secretsFd = fs.openSync(secretsPath, 'wx', 0o600);
+    secretsCreated = true;
+    try {
+      fs.writeFileSync(secretsFd, secretsContent);
+    } finally {
+      fs.closeSync(secretsFd);
+    }
 
     // ── STEP 4: Run Prisma migrations ────────────────────
     const schemaPath =
@@ -193,24 +205,21 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
     if (pgClient) await pgClient.end().catch(() => null);
 
     try {
-      const rollbackClient = await pgSuperuserConnect().catch(() => null);
+      const rollbackClient = userCreated || databaseCreated
+        ? await pgSuperuserConnect().catch(() => null)
+        : null;
       if (rollbackClient) {
-        // Terminate active connections before dropping
-        await rollbackClient
-          .query(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()`, [dbName])
-          .catch(() => null);
-        await rollbackClient
-          .query(`DROP DATABASE IF EXISTS "${dbName}"`)
-          .catch(() => null);
-        await rollbackClient
-          .query(`REASSIGN OWNED BY "${dbUser}" TO CURRENT_USER`)
-          .catch(() => null);
-        await rollbackClient
-          .query(`DROP OWNED BY "${dbUser}"`)
-          .catch(() => null);
-        await rollbackClient
-          .query(`DROP USER IF EXISTS "${dbUser}"`)
-          .catch(() => null);
+        if (databaseCreated) {
+          await rollbackClient
+            .query(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()`, [dbName])
+            .catch(() => null);
+          await rollbackClient.query(`DROP DATABASE IF EXISTS "${dbName}"`).catch(() => null);
+        }
+        if (userCreated) {
+          await rollbackClient.query(`REASSIGN OWNED BY "${dbUser}" TO CURRENT_USER`).catch(() => null);
+          await rollbackClient.query(`DROP OWNED BY "${dbUser}"`).catch(() => null);
+          await rollbackClient.query(`DROP USER IF EXISTS "${dbUser}"`).catch(() => null);
+        }
         await rollbackClient.end().catch(() => null);
       }
     } catch (rollbackErr) {
@@ -218,7 +227,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
     }
 
     try {
-      if (fs.existsSync(secretsPath)) {
+      if (secretsCreated && fs.existsSync(secretsPath)) {
         fs.unlinkSync(secretsPath);
       }
     } catch (rollbackErr) {

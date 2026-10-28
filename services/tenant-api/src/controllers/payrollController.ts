@@ -11,6 +11,7 @@ import { disallowedWriteFields, expandFieldRule, filterFields, getFieldRule, typ
 import { loadModulePolicy } from '../utils/fieldPolicyLoader';
 import { isEmployeeInScope, resolveEmployeeScope, type EmployeeScopeContext } from '../utils/employeeScope';
 import { jsonToCsv } from '../utils/csv';
+import { filterPayslip, canDownloadPayslip } from '../utils/payslipAccess';
 
 const PAYROLL_READ_ALWAYS_KEEP = [
   'id', 'workspaceId', 'period', 'type', 'status', 'runDate', 'employeeCount',
@@ -244,7 +245,9 @@ export class PayrollController {
     try {
       const slip = await loadScopedPayslip(req, res);
       if (!slip) return; // loadScopedPayslip already answered (404/403)
-      res.json({ success: true, data: slip });
+      const { read } = await loadModulePolicy(getTenantSlug(req), 'payroll', getDb(req));
+      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
+      res.json({ success: true, data: filterPayslip(slip, rule) });
     } catch (error) {
       logApiError(req, 'payroll.payslip', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load payslip')));
@@ -257,6 +260,12 @@ export class PayrollController {
       const slip = await loadScopedPayslip(req, res);
       if (!slip) return;
       const db = getDb(req);
+      const { read } = await loadModulePolicy(getTenantSlug(req), 'payroll', db);
+      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
+      if (!canDownloadPayslip(rule)) {
+        res.status(403).json(errorResponse('Your field permissions do not allow downloading this payslip'));
+        return;
+      }
       const workspace = await db.workspace.findFirst({
         where: { id: req.user!.workspaceId! },
         select: { name: true },

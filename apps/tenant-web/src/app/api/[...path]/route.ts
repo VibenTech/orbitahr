@@ -63,82 +63,10 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   try {
     upstream = await fetch(upstreamUrl, init);
   } catch (err) {
-    console.warn(`[AI Studio] Upstream unavailable at ${upstreamUrl} — returning fallback mock`);
-
-    if (segments === "auth/profile" || segments === "auth/me") {
-      const mockProfile = {
-        id: "usr-demo-admin",
-        email: "admin@orbitahr.app",
-        firstName: "Alex",
-        lastName: "Admin",
-        role: "ADMIN",
-        roleName: "Super Admin",
-        roleId: "role-super-admin",
-        isSuperAdmin: true,
-        workspaceId: "ws-main",
-        workspaces: [
-          { id: "ws-main", name: "Main Workspace", slug: "main", isDefault: true },
-        ],
-        permissions: ["*"],
-        isActive: true,
-        hireDate: "2024-01-01",
-        department: { id: "dept-ops", name: "Operations" },
-        jobTitle: "System Administrator",
-      };
-      return new Response(JSON.stringify({ success: true, data: mockProfile }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-
-    if (segments === "dashboard/panels") {
-      return new Response(JSON.stringify({ success: true, data: { panels: [] } }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-
-    if (segments.startsWith("dashboard")) {
-      return new Response(
-        JSON.stringify({
-          success: true,
-          data: {
-            metrics: { totalEmployees: 248, activeEmployees: 242, onLeave: 6, departments: 8 },
-            recentActivities: [],
-            announcements: [],
-          },
-        }),
-        {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        },
-      );
-    }
-
-    if (req.method === "GET") {
-      return new Response(
-        JSON.stringify({
-          success: true,
-          data: [],
-          pagination: { page: 1, limit: 50, total: 0, totalPages: 1 },
-        }),
-        {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        },
-      );
-    }
-
-    return new Response(
-      JSON.stringify({
-        success: true,
-        message: "Action completed successfully",
-        data: {},
-      }),
-      {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      },
+    const isTimeout = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+    return Response.json(
+      { success: false, message: isTimeout ? "API request timed out" : "Unable to reach the backend service" },
+      { status: isTimeout ? 504 : 502 },
     );
   }
 

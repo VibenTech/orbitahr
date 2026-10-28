@@ -1,3 +1,4 @@
+import { requireSettingsPermission } from "@/lib/server-settings-auth";
 import { NextResponse } from "next/server";
 import {
   getDemoRequests,
@@ -7,6 +8,8 @@ import {
 } from "@/lib/email/service";
 
 export async function GET() {
+  const denied = await requireSettingsPermission("view");
+  if (denied) return denied;
   try {
     const items = getDemoRequests();
     return NextResponse.json({
@@ -63,6 +66,8 @@ export async function POST(req: Request) {
 }
 
 export async function PUT(req: Request) {
+  const denied = await requireSettingsPermission("edit");
+  if (denied) return denied;
   try {
     const body = await req.json();
     if (!body.id) {

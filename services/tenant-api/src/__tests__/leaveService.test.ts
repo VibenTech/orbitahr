@@ -68,7 +68,7 @@ function makeDb(opts: {
 
   const updated: Record<string, any> = { ...request };
 
-  return {
+  const db = {
     attendancePolicy: { findFirst: mock(async () => ({ workingDays: 'mon,tue,wed,thu,fri' })) },
     tenantConfig: { findFirst: mock(async () => ({ workingDays: 'mon,tue,wed,thu,fri' })) },
     holiday: { findMany: mock(async () => []) },
@@ -99,6 +99,8 @@ function makeDb(opts: {
       findUnique: mock(async () => balance),
       create: mock(async ({ data }: any) => ({ id: 'bal-new', ...data })),
       update: mock(async () => ({ ...balance })),
+      updateMany: mock(async () => ({ count: 1 })),
+      upsert: mock(async ({ create }: any) => ({ id: 'bal-new', ...create })),
     },
     leaveLedgerEntry: {
       create: mock(async ({ data }: any) => data),
@@ -108,8 +110,9 @@ function makeDb(opts: {
     },
     notification: { create: mock(async ({ data }: any) => data) },
     pushSubscription: { findMany: mock(async () => []) },
-    $transaction: mock(async (ops: any) => (Array.isArray(ops) ? ops : ops())),
+    $transaction: mock(async (ops: any) => (Array.isArray(ops) ? Promise.all(ops) : ops(db))),
   } as any;
+  return db;
 }
 
 describe('LeaveService.create — policy enforcement at submission (C-1)', () => {
@@ -122,7 +125,7 @@ describe('LeaveService.create — policy enforcement at submission (C-1)', () =>
       db,
     );
     expect(row.status).toBe('pending_manager');
-    expect(db.leaveBalance.update).not.toHaveBeenCalled();
+    expect(db.leaveBalance.updateMany).not.toHaveBeenCalled();
   });
 
   it('notifies the reporting manager that a request is waiting on them (C-3)', async () => {
@@ -161,7 +164,7 @@ describe('LeaveService.create — policy enforcement at submission (C-1)', () =>
       db,
     );
     expect(row.status).toBe('approved');
-    expect(db.leaveBalance.update).toHaveBeenCalled();
+    expect(db.leaveBalance.updateMany).toHaveBeenCalled();
     expect(db.leaveLedgerEntry.create).toHaveBeenCalled();
   });
 
@@ -203,14 +206,14 @@ describe('LeaveService approval — balance guard (C-2)', () => {
     await expect(
       leaveService.update('lr-1', { status: 'approved' }, 'ws-1', 'hr-1', 'all', db),
     ).rejects.toThrow(/insufficient leave balance/i);
-    expect(db.leaveBalance.update).not.toHaveBeenCalled();
+    expect(db.leaveBalance.updateMany).not.toHaveBeenCalled();
   });
 
   it('approves and deducts when the balance covers the request', async () => {
     const db = makeDb({ request: leaveRow({ status: 'PENDING_HR', days: 2 }) });
     const row = await leaveService.update('lr-1', { status: 'approved' }, 'ws-1', 'hr-1', 'all', db);
     expect(row.status).toBe('approved');
-    expect(db.leaveBalance.update).toHaveBeenCalled();
+    expect(db.leaveBalance.updateMany).toHaveBeenCalled();
   });
 
   it('does not balance-gate an ON_REQUEST type, which carries no standing entitlement', async () => {
@@ -226,7 +229,7 @@ describe('LeaveService approval — balance guard (C-2)', () => {
     });
     const row = await leaveService.update('lr-1', { status: 'approved' }, 'ws-1', 'hr-1', 'all', db);
     expect(row.status).toBe('approved');
-    expect(db.leaveBalance.update).not.toHaveBeenCalled();
+    expect(db.leaveBalance.updateMany).not.toHaveBeenCalled();
   });
 
   it('notifies the requester in-app when their leave is approved (C-3)', async () => {
@@ -251,14 +254,14 @@ describe('LeaveService — two-stage approval machine', () => {
     const db = makeDb({ request: leaveRow({ status: 'PENDING_MANAGER' }) });
     const row = await leaveService.update('lr-1', { status: 'approved' }, 'ws-1', 'mgr-1', 'team', db);
     expect(row.status).toBe('pending_hr');
-    expect(db.leaveBalance.update).not.toHaveBeenCalled(); // balance only moves on final approval
+    expect(db.leaveBalance.updateMany).not.toHaveBeenCalled(); // balance only moves on final approval
   });
 
   it('HR (all scope) fast-tracks straight from PENDING_MANAGER to APPROVED', async () => {
     const db = makeDb({ request: leaveRow({ status: 'PENDING_MANAGER' }) });
     const row = await leaveService.update('lr-1', { status: 'approved' }, 'ws-1', 'hr-1', 'all', db);
     expect(row.status).toBe('approved');
-    expect(db.leaveBalance.update).toHaveBeenCalled();
+    expect(db.leaveBalance.updateMany).toHaveBeenCalled();
   });
 
   it('a manager cannot act once the request has reached HR review', async () => {
@@ -368,5 +371,48 @@ describe('LeaveService.idsInScope — the guard behind delete/bulk (C-5)', () =>
     const where = db.leaveRequest.findMany.mock.calls.at(-1)[0].where;
     expect(where.employeeId).toBeUndefined();
     expect(where.employee).toBeUndefined();
+  });
+});
+
+
+describe('LeaveService — atomic transitions', () => {
+  it('does not debit twice after a competing approval commits', async () => {
+    const db = makeDb({ request: leaveRow({ status: 'PENDING_HR' }) });
+    let attempts = 0;
+    db.$transaction = mock(async (work: any, options: any) => {
+      expect(options.isolationLevel).toBe('Serializable');
+      if (attempts++ === 0) {
+        db.leaveRequest.findFirst = mock(async () => leaveRow({ status: 'APPROVED' }));
+        db.leaveRequest.findFirstOrThrow = mock(async () => leaveRow({ status: 'APPROVED' }));
+        throw Object.assign(new Error('conflict'), { code: 'P2034' });
+      }
+      return work(db);
+    });
+    const row = await leaveService.update('lr-1', { status: 'approved' }, 'ws-1', 'hr-1', 'all', db);
+    expect(row.status).toBe('approved');
+    expect(db.leaveBalance.updateMany).not.toHaveBeenCalled();
+    expect(db.leaveLedgerEntry.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a debit when the conditional balance update loses a race', async () => {
+    const db = makeDb({ request: leaveRow({ status: 'PENDING_HR' }) });
+    db.leaveBalance.updateMany = mock(async () => ({ count: 0 }));
+    await expect(leaveService.update('lr-1', { status: 'approved' }, 'ws-1', 'hr-1', 'all', db)).rejects.toThrow(/insufficient leave balance/i);
+    expect(db.leaveLedgerEntry.create).not.toHaveBeenCalled();
+    expect(db.leaveRequest.update).not.toHaveBeenCalled();
+  });
+
+  it('does not credit an already cancelled request again', async () => {
+    const db = makeDb({ request: leaveRow({ status: 'CANCELLED' }), consumedLedger: { days: -2, year: 2026 } });
+    await leaveService.cancel('lr-1', 'ws-1', db);
+    expect(db.leaveBalance.update).not.toHaveBeenCalled();
+    expect(db.leaveLedgerEntry.create).not.toHaveBeenCalled();
+  });
+
+  it('archives an approved request as cancelled so restoring cannot reuse its refunded approval', async () => {
+    const db = makeDb({ request: leaveRow({ status: 'APPROVED' }), consumedLedger: { days: -2, year: 2026 } });
+    await leaveService.softDelete('lr-1', 'ws-1', db);
+    expect(db.leaveRequest.update.mock.calls.at(-1)[0].data.status).toBe('CANCELLED');
+    expect(db.leaveBalance.update).toHaveBeenCalledTimes(1);
   });
 });

@@ -494,13 +494,20 @@ export class PayrollService {
     if (!run) throw new Error('Payroll run not found');
     if (run.status !== 'DRAFT') throw new Error('Only draft runs can be generated');
 
+    // Compensation periods are half-open calendar-day intervals.
+    const compensationDate = new Date(run.runDate);
+    compensationDate.setUTCHours(0, 0, 0, 0);
     const employees = await db.employee.findMany({
       where: { workspaceId, status: 'ACTIVE', deletedAt: null, employmentType: { not: 'CONTRACT' as any } },
       select: {
         id: true,
         currency: { select: { code: true } },
         compensations: {
-          where: { effectiveTo: null },
+          where: {
+            effectiveFrom: { lte: compensationDate },
+            OR: [{ effectiveTo: null }, { effectiveTo: { gt: compensationDate } }],
+          },
+          orderBy: { effectiveFrom: 'desc' },
           select: {
             id: true, baseSalary: true, payFrequency: true, structureId: true,
             currency: { select: { code: true } },

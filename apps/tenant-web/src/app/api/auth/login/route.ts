@@ -32,51 +32,13 @@ export async function POST(req: NextRequest) {
       },
       body: JSON.stringify(credentials),
       cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
     });
   } catch {
-    // Backend service offline fallback
-    console.warn("[AI Studio] Backend offline — using simulated auth session");
-    const mockUser = {
-      id: "usr-demo-admin",
-      email: credentials.email || "admin@orbitahr.app",
-      firstName: "Alex",
-      lastName: "Admin",
-      role: "ADMIN",
-      roleName: "Super Admin",
-      roleId: "role-super-admin",
-      isSuperAdmin: true,
-      workspaceId: "ws-main",
-      workspaces: [
-        { id: "ws-main", name: "Main Workspace", slug: "main", isDefault: true },
-      ],
-      permissions: ["*"],
-      isActive: true,
-      hireDate: "2024-01-01",
-      department: { id: "dept-ops", name: "Operations" },
-      jobTitle: "System Administrator",
-    };
-
-    const cookieStore = await cookies();
-    cookieStore.set(TOKEN_COOKIE, "mock_token_orbitahr", {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: "strict",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7,
-    });
-    cookieStore.set(SLUG_COOKIE, tenantSlug, {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: "strict",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 30,
-    });
-
-    return NextResponse.json({
-      success: true,
-      message: "Welcome to OrbitaHR",
-      data: { user: mockUser },
-    });
+    return NextResponse.json(
+      { success: false, message: "Unable to reach auth service" },
+      { status: 502 },
+    );
   }
 
   const data = await upstream.json().catch(() => ({}));

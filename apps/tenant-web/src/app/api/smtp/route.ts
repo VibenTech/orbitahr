@@ -1,8 +1,11 @@
+import { requireSettingsPermission } from "@/lib/server-settings-auth";
 import { NextResponse } from "next/server";
 import { getSmtpConfig, updateSmtpConfig, getEmailLogs } from "@/lib/email/service";
 import { saveSmtpToDatabase, loadSmtpFromDatabase } from "@/lib/email/smtp-db";
 
 export async function GET() {
+  const denied = await requireSettingsPermission("view");
+  if (denied) return denied;
   try {
     // Attempt to load persistent database records (Setting model)
     const dbData = await loadSmtpFromDatabase();
@@ -49,6 +52,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const denied = await requireSettingsPermission("edit");
+  if (denied) return denied;
   try {
     const body = await req.json();
     const current = getSmtpConfig();

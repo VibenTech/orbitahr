@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient, LeaveStatus, LeavePolicy } from '@prisma/ten
 import type { PermissionScope } from '../utils/permissionScope';
 import { emailService } from './emailService';
 import { NotificationService } from './notificationService';
+import { serializableTransaction } from '../utils/serializableTransaction';
 import {
   assertLeavePolicy,
   assertNoOverlap,
@@ -10,6 +11,8 @@ import {
   resolveLeavePolicy,
   startOfUtcDay,
 } from './leaveRules';
+
+type LeaveDb = PrismaClient | Prisma.TransactionClient;
 
 /* ────────────────────────────────────────────────────────────────────
    Leave service — enterprise (workspace-scoped) schema.
@@ -170,13 +173,15 @@ async function ensureBalance(
   year: number,
   workspaceId: string,
   policy: LeavePolicy | null,
-  db: PrismaClient,
+  db: LeaveDb,
 ) {
   const existing = await db.leaveBalance.findUnique({ where: { employeeId_leaveTypeId_year: { employeeId, leaveTypeId, year } } });
   if (existing) return existing;
   const allocated = await estimateAllocation(policy, year);
-  return db.leaveBalance.create({
-    data: { workspaceId, employeeId, leaveTypeId, year, allocated, used: 0, carryOver: 0, remaining: allocated },
+  return db.leaveBalance.upsert({
+    where: { employeeId_leaveTypeId_year: { employeeId, leaveTypeId, year } },
+    update: {},
+    create: { workspaceId, employeeId, leaveTypeId, year, allocated, used: 0, carryOver: 0, remaining: allocated },
   });
 }
 
@@ -283,29 +288,31 @@ export class LeaveService {
     // request is approved and the balance deducted on submission.
     const autoApprove = !!policy && !policy.requiresApproval;
 
-    const leaveRequest = await db.leaveRequest.create({
-      data: {
-        workspaceId,
-        employeeId,
-        leaveTypeId: input.leaveTypeId,
-        startDate,
-        endDate,
-        days,
-        halfDay: input.halfDay ?? false,
-        reason: input.reason,
-        documentUrl: input.documentUrl?.trim() || null,
-        status: autoApprove ? 'PENDING_HR' : employee.managerId ? 'PENDING_MANAGER' : 'PENDING_HR',
-      },
-      include: LEAVE_INCLUDE,
-    });
+    const row = await serializableTransaction(db, async (tx) => {
+      const leaveRequest = await tx.leaveRequest.create({
+        data: {
+          workspaceId,
+          employeeId,
+          leaveTypeId: input.leaveTypeId,
+          startDate,
+          endDate,
+          days,
+          halfDay: input.halfDay ?? false,
+          reason: input.reason,
+          documentUrl: input.documentUrl?.trim() || null,
+          status: autoApprove ? 'PENDING_HR' : employee.managerId ? 'PENDING_MANAGER' : 'PENDING_HR',
+        },
+        include: LEAVE_INCLUDE,
+      });
 
+      if (autoApprove) {
+        return this.finalizeApproval(leaveRequest, null, workspaceId, tx);
+      }
+      return toRow(leaveRequest);
+    });
     if (autoApprove) {
-      return this.finalizeApproval(
-        { ...leaveRequest, status: 'PENDING_HR' },
-        null,
-        workspaceId,
-        db,
-      );
+      await this.notifyCommittedDecision(row.id, 'APPROVED', db).catch(() => null);
+      return row;
     }
 
     // Tell the approver there's something waiting on them.
@@ -314,7 +321,7 @@ export class LeaveService {
       if (manager?.userId) {
         notificationService.leavePendingManagerApproval(
           manager.userId,
-          `${leaveRequest.employee.firstName} ${leaveRequest.employee.lastName}`.trim(),
+          row.employeeName,
           leaveType.name,
           days,
           db,
@@ -322,7 +329,7 @@ export class LeaveService {
       }
     }
 
-    return toRow(leaveRequest);
+    return row;
   }
 
   async update(
@@ -333,19 +340,35 @@ export class LeaveService {
     actingScope: PermissionScope | null,
     db: PrismaClient,
   ): Promise<LeaveRequestRow> {
-    const existing = await db.leaveRequest.findFirst({ where: { id, workspaceId }, select: TRANSITION_SELECT });
-    if (!existing) throw new Error('Leave request not found');
-
     const status = normalizeStatus(patch.status);
     if (status) {
+      const existing = await db.leaveRequest.findFirst({ where: { id, workspaceId }, select: TRANSITION_SELECT });
+      if (!existing) throw new Error('Leave request not found');
       return this.transitionStatus(existing, status, actingEmployeeId, actingScope, workspaceId, db);
     }
+    return serializableTransaction(db, (tx) => this.updateFields(id, patch, workspaceId, tx));
+  }
+
+  private async updateFields(
+    id: string,
+    patch: Record<string, unknown>,
+    workspaceId: string,
+    db: LeaveDb,
+  ): Promise<LeaveRequestRow> {
+    const existing = await db.leaveRequest.findFirst({ where: { id, workspaceId }, select: TRANSITION_SELECT });
+    if (!existing) throw new Error('Leave request not found');
 
     const data: Prisma.LeaveRequestUpdateInput = {};
     if (typeof patch.reason === 'string') data.reason = patch.reason;
     if (typeof patch.documentUrl === 'string') data.documentUrl = patch.documentUrl.trim() || null;
     if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null;
-    if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date();
+    if ('archivedAt' in patch && typeof patch.archivedAt === 'string') {
+      if (existing.status === 'APPROVED') {
+        await this.reverseApproval(existing, 'CANCELLED', workspaceId, db);
+        data.status = 'CANCELLED';
+      }
+      data.deletedAt = new Date();
+    }
 
     // Any change to the date range or half-day flag re-derives `days` — the
     // stored count (and therefore any later balance deduction) must always
@@ -407,7 +430,7 @@ export class LeaveService {
     existing: TransitionRecord,
     actingEmployeeId: string | null,
     workspaceId: string,
-    db: PrismaClient,
+    db: LeaveDb,
   ): Promise<LeaveRequestRow> {
     const year = existing.startDate.getUTCFullYear();
     const days = Number(existing.days);
@@ -421,20 +444,19 @@ export class LeaveService {
       if (remaining < days) {
         throw new Error(`Insufficient leave balance — ${remaining} day(s) remaining, ${days} requested`);
       }
-      await db.$transaction([
-        db.leaveBalance.update({
-          where: { id: balance.id },
-          data: { used: { increment: days }, remaining: { decrement: days } },
-        }),
-        db.leaveLedgerEntry.create({
-          data: {
-            workspaceId, employeeId: existing.employeeId, leaveTypeId: existing.leaveTypeId,
-            entryType: 'CONSUMPTION', days: -days, year, leaveRequestId: existing.id,
-            balanceAfter: remaining - days,
-            note: 'Leave request approved',
-          },
-        }),
-      ]);
+      const debited = await db.leaveBalance.updateMany({
+        where: { id: balance.id, remaining: { gte: days } },
+        data: { used: { increment: days }, remaining: { decrement: days } },
+      });
+      if (debited.count !== 1) throw new Error('Insufficient leave balance');
+      await db.leaveLedgerEntry.create({
+        data: {
+          workspaceId, employeeId: existing.employeeId, leaveTypeId: existing.leaveTypeId,
+          entryType: 'CONSUMPTION', days: -days, year, leaveRequestId: existing.id,
+          balanceAfter: remaining - days,
+          note: 'Leave request approved',
+        },
+      });
     }
 
     const leaveRequest = await db.leaveRequest.update({
@@ -442,7 +464,6 @@ export class LeaveService {
       data: { status: 'APPROVED', hrApprovedBy: actingEmployeeId, hrApprovedAt: new Date() },
       include: LEAVE_INCLUDE,
     });
-    this.notifyDecision(leaveRequest, 'APPROVED', db);
     return toRow(leaveRequest);
   }
 
@@ -456,7 +477,7 @@ export class LeaveService {
     existing: TransitionRecord,
     next: 'CANCELLED' | 'REJECTED',
     workspaceId: string,
-    db: PrismaClient,
+    db: LeaveDb,
   ): Promise<void> {
     const [consumed, alreadyReversed] = await Promise.all([
       db.leaveLedgerEntry.findFirst({ where: { leaveRequestId: existing.id, entryType: 'CONSUMPTION' } }),
@@ -471,20 +492,18 @@ export class LeaveService {
     });
     if (!balance) return;
 
-    await db.$transaction([
-      db.leaveBalance.update({
-        where: { id: balance.id },
-        data: { used: { decrement: days }, remaining: { increment: days } },
-      }),
-      db.leaveLedgerEntry.create({
-        data: {
-          workspaceId, employeeId: existing.employeeId, leaveTypeId: existing.leaveTypeId,
-          entryType: 'REVERSAL', days, year, leaveRequestId: existing.id,
-          balanceAfter: Number(balance.remaining) + days,
-          note: `Leave request ${next.toLowerCase()}`,
-        },
-      }),
-    ]);
+    await db.leaveBalance.update({
+      where: { id: balance.id },
+      data: { used: { decrement: days }, remaining: { increment: days } },
+    });
+    await db.leaveLedgerEntry.create({
+      data: {
+        workspaceId, employeeId: existing.employeeId, leaveTypeId: existing.leaveTypeId,
+        entryType: 'REVERSAL', days, year, leaveRequestId: existing.id,
+        balanceAfter: Number(balance.remaining) + days,
+        note: `Leave request ${next.toLowerCase()}`,
+      },
+    });
   }
 
   /** Email + in-app notification to the requester when their request is decided. */
@@ -510,6 +529,11 @@ export class LeaveService {
     }
   }
 
+  private async notifyCommittedDecision(id: string, outcome: 'APPROVED' | 'REJECTED', db: PrismaClient): Promise<void> {
+    const request = await db.leaveRequest.findFirstOrThrow({ where: { id }, include: LEAVE_INCLUDE });
+    this.notifyDecision(request, outcome, db);
+  }
+
   private async transitionStatus(
     existing: TransitionRecord,
     next: LeaveStatus,
@@ -517,6 +541,28 @@ export class LeaveService {
     actingScope: PermissionScope | null,
     workspaceId: string,
     db: PrismaClient,
+  ): Promise<LeaveRequestRow> {
+    const result = await serializableTransaction(db, async (tx) => {
+      const current = await tx.leaveRequest.findFirst({
+        where: { id: existing.id, workspaceId, deletedAt: null }, select: TRANSITION_SELECT,
+      });
+      if (!current) throw new Error('Leave request not found');
+      const row = await this.applyTransition(current, next, actingEmployeeId, actingScope, workspaceId, tx);
+      return { row, changed: current.status !== next };
+    });
+    if (result.changed && (result.row.status === 'approved' || result.row.status === 'rejected')) {
+      await this.notifyCommittedDecision(existing.id, result.row.status === 'approved' ? 'APPROVED' : 'REJECTED', db).catch(() => null);
+    }
+    return result.row;
+  }
+
+  private async applyTransition(
+    existing: TransitionRecord,
+    next: LeaveStatus,
+    actingEmployeeId: string | null,
+    actingScope: PermissionScope | null,
+    workspaceId: string,
+    db: LeaveDb,
   ): Promise<LeaveRequestRow> {
     if (existing.status === next) {
       const unchanged = await db.leaveRequest.findFirstOrThrow({ where: { id: existing.id }, include: LEAVE_INCLUDE });
@@ -550,7 +596,6 @@ export class LeaveService {
         throw new Error(`Cannot reject a request that is already ${existing.status.toLowerCase()}`);
       }
       const updated = await db.leaveRequest.update({ where: { id: existing.id }, data: { status: 'REJECTED' }, include: LEAVE_INCLUDE });
-      this.notifyDecision(updated, 'REJECTED', db);
       return toRow(updated);
     }
 
@@ -572,13 +617,13 @@ export class LeaveService {
   }
 
   async softDelete(id: string, workspaceId: string, db: PrismaClient): Promise<void> {
-    const existing = await db.leaveRequest.findFirst({ where: { id, workspaceId, deletedAt: null }, select: TRANSITION_SELECT });
-    if (!existing) throw new Error('Leave request not found');
-    // Deleting an approved request must give the days back, exactly as cancelling does.
-    if (existing.status === 'APPROVED') {
-      await this.reverseApproval(existing, 'CANCELLED', workspaceId, db);
-    }
-    await db.leaveRequest.update({ where: { id }, data: { deletedAt: new Date() } });
+    await serializableTransaction(db, async (tx) => {
+      const existing = await tx.leaveRequest.findFirst({ where: { id, workspaceId, deletedAt: null }, select: TRANSITION_SELECT });
+      if (!existing) throw new Error('Leave request not found');
+      if (existing.status === 'APPROVED') await this.reverseApproval(existing, 'CANCELLED', workspaceId, tx);
+      // Keep the terminal status on restore; the balance has already been refunded.
+      await tx.leaveRequest.update({ where: { id }, data: { deletedAt: new Date(), ...(existing.status === 'APPROVED' ? { status: 'CANCELLED' as const } : {}) } });
+    });
   }
 
   /** Rows the viewer's scope actually permits them to write to — the guard for delete/bulk. */
@@ -602,16 +647,20 @@ export class LeaveService {
       const res = await db.leaveRequest.updateMany({ where: { id: { in: ids }, workspaceId }, data: { deletedAt: null } });
       return res.count;
     }
-    // Give back any balance the approved rows in this batch are holding.
-    const approved = await db.leaveRequest.findMany({
-      where: { id: { in: ids }, workspaceId, deletedAt: null, status: 'APPROVED' },
-      select: TRANSITION_SELECT,
+    return serializableTransaction(db, async (tx) => {
+      const rows = await tx.leaveRequest.findMany({
+        where: { id: { in: ids }, workspaceId, deletedAt: null }, select: TRANSITION_SELECT,
+      });
+      const approved = rows.filter((row) => row.status === 'APPROVED');
+      for (const row of approved) await this.reverseApproval(row, 'CANCELLED', workspaceId, tx);
+      if (approved.length > 0) {
+        await tx.leaveRequest.updateMany({ where: { id: { in: approved.map((row) => row.id) }, workspaceId }, data: { status: 'CANCELLED' } });
+      }
+      const result = await tx.leaveRequest.updateMany({
+        where: { id: { in: rows.map((row) => row.id) }, workspaceId }, data: { deletedAt: new Date() },
+      });
+      return result.count;
     });
-    for (const row of approved) {
-      await this.reverseApproval(row, 'CANCELLED', workspaceId, db);
-    }
-    const res = await db.leaveRequest.updateMany({ where: { id: { in: ids }, workspaceId, deletedAt: null }, data: { deletedAt: new Date() } });
-    return res.count;
   }
 }
 
