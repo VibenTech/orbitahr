@@ -219,7 +219,7 @@ export default function SmtpSettingsPage() {
           {/* Column 1: Server Config & Presets */}
           <div style={{ background: 'var(--card, #fff)', border: '1px solid var(--border, #e2e8f0)', borderRadius: 12, padding: 24 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-              <Server size={18} style={{ color: '#6366f1' }} />
+              <Server size={18} style={{ color: '#098A9E' }} />
               <h2 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>Mail Server & Provider</h2>
             </div>
 
@@ -239,7 +239,7 @@ export default function SmtpSettingsPage() {
                       fontSize: 12,
                       fontWeight: 500,
                       borderRadius: 6,
-                      border: settings.preset === p.id ? '2px solid #6366f1' : '1px solid var(--border, #e2e8f0)',
+                      border: settings.preset === p.id ? '2px solid #098A9E' : '1px solid var(--border, #e2e8f0)',
                       background: settings.preset === p.id ? '#eef2ff' : 'var(--background, #f8fafc)',
                       color: settings.preset === p.id ? '#4338ca' : 'var(--foreground)',
                       cursor: 'pointer',

@@ -95,7 +95,14 @@ export const metadata: Metadata = {
 
   applicationName: 'OrbitaHR',
   category: 'business',
-  icons: { icon: '/favicon.ico', shortcut: '/favicon-16x16.png', apple: '/apple-touch-icon.png' },
+  icons: {
+    icon: [
+      { url: '/favicon.ico' },
+      ...[16, 32, 48].map(size => ({ url: `/favicon-${size}x${size}.png`, sizes: `${size}x${size}`, type: 'image/png' })),
+    ],
+    shortcut: '/favicon.ico',
+    apple: { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+  },
   verification: { google: GOOGLE_VERIFICATION },
 }
 
@@ -105,7 +112,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   themeColor: [
-    { media: '(prefers-color-scheme: dark)',  color: '#0a0a14' },
+    { media: '(prefers-color-scheme: dark)',  color: '#040B32' },
     { media: '(prefers-color-scheme: light)', color: '#ffffff' },
   ],
 }
@@ -117,7 +124,7 @@ const ORGANIZATION_SCHEMA = {
   '@id': `${SITE_URL}/#organization`,
   name: 'OrbitaHR',
   url: SITE_URL,
-  logo: { '@type': 'ImageObject', url: `${SITE_URL}/logo.png`, width: 512, height: 512 },
+  logo: { '@type': 'ImageObject', url: `${SITE_URL}/brand/orbithr-primary-website-logo-2000x600.png`, width: 2000, height: 600 },
   description: 'OrbitaHR is an all-in-one HR platform providing payroll, attendance, ATS, performance reviews, and analytics for growing teams worldwide.',
   foundingDate: '2020',
   numberOfEmployees: { '@type': 'QuantitativeValue', value: 150 },
@@ -160,7 +167,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="en"
       className={`scroll-smooth ${inter.variable} ${dmSerifDisplay.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
-      data-theme="electric-indigo"
+      data-theme="orbitahr"
     >
       <head>
         {/* Google Analytics 4 */}

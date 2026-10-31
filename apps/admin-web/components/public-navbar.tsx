@@ -8,7 +8,7 @@ import {
   Building2, CalendarDays, ChevronDown, Clock3, FileText, Globe2,
   LifeBuoy, Menu, ShieldCheck, Users, X,
 } from "lucide-react"
-import { OrbitaMark } from "@/components/orbita-mark"
+import { BrandLogo } from "@/components/brand-logo"
 
 const MENUS = {
   Product: [
@@ -149,8 +149,7 @@ export default function PublicNavbar() {
       <nav ref={navRef} className="public-nav-shell" aria-label="Main navigation">
         <div className="public-nav-row">
           <Link href="/" className="public-brand" aria-label="OrbitaHR home" onClick={closeMenus}>
-            <OrbitaMark />
-            <span>OrbitaHR</span>
+            <BrandLogo />
           </Link>
 
           <div className="public-nav-desktop">
@@ -211,8 +210,7 @@ export default function PublicNavbar() {
         <div id="public-mobile-overlay" className="public-mobile-overlay" role="dialog" aria-modal="true" aria-label="Main menu">
           <div className="public-mobile-topbar">
             <Link href="/" className="public-brand" aria-label="OrbitaHR home" onClick={closeMenus}>
-              <OrbitaMark />
-              <span>OrbitaHR</span>
+              <BrandLogo />
             </Link>
             <button ref={mobileCloseRef} type="button" className="public-mobile-close" aria-label="Close navigation" onClick={() => {
               closeMenus()

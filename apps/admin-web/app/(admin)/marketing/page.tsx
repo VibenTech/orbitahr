@@ -33,7 +33,7 @@ const CURATED_TEMPLATES = [
     previewText: 'Explore multi-currency payroll, automated shifts, and enhanced compliance matrices.',
     html: `
 <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0;">
-  <div style="background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); padding: 36px 24px; text-align: center; color: #ffffff;">
+  <div style="background: #040B32; padding: 36px 24px; text-align: center; color: #ffffff;">
     <h1 style="margin: 0 0 8px; font-size: 26px; font-weight: 800; letter-spacing: -0.02em;">OrbitaHR 2.0 is Here</h1>
     <p style="margin: 0; font-size: 15px; opacity: 0.9;">Supercharge your team operations with intelligent automation</p>
   </div>
@@ -45,13 +45,13 @@ const CURATED_TEMPLATES = [
       <li style="margin-bottom: 10px;"><strong>Atomic Leave Concurrency:</strong> Zero risk of double-spend on annual leave balances.</li>
     </ul>
     <div style="text-align: center; margin: 32px 0 16px;">
-      <a href="https://orbitahr.app/demo" style="display: inline-block; background: #4f46e5; color: #ffffff; padding: 12px 28px; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 14px;">
+      <a href="https://orbitahr.app/demo" style="display: inline-block; background: #098A9E; color: #ffffff; padding: 12px 28px; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 14px;">
         Schedule a Live Walkthrough →
       </a>
     </div>
   </div>
   <div style="background: #f8fafc; padding: 16px; text-align: center; font-size: 12px; color: #94a3b8; border-top: 1px solid #e2e8f0;">
-    OrbitaHR Platform · <a href="https://orbitahr.app" style="color: #6366f1;">orbitahr.app</a>
+    OrbitaHR Platform · <a href="https://orbitahr.app" style="color: #098A9E;">orbitahr.app</a>
   </div>
 </div>`,
   },
@@ -315,7 +315,7 @@ export default function MarketingPage() {
             <div style={{ background: 'var(--card, #fff)', border: '1px solid var(--border, #e2e8f0)', borderRadius: 10, padding: 18 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--muted-foreground)', fontSize: 13, fontWeight: 500 }}>
                 <span>Total Reachable Audience</span>
-                <Users size={16} style={{ color: '#6366f1' }} />
+                <Users size={16} style={{ color: '#098A9E' }} />
               </div>
               <div style={{ fontSize: 24, fontWeight: 700, marginTop: 8, color: 'var(--foreground)' }}>
                 {stats.totalAudience.toLocaleString()}
@@ -544,7 +544,7 @@ export default function MarketingPage() {
                       }}
                     >
                       <span style={{ fontWeight: 500 }}>{t.name}</span>
-                      <Sparkles size={14} style={{ color: '#6366f1' }} />
+                      <Sparkles size={14} style={{ color: '#098A9E' }} />
                     </button>
                   ))}
                 </div>
@@ -627,7 +627,7 @@ export default function MarketingPage() {
                       flex: 1,
                       padding: '10px 18px',
                       borderRadius: 6,
-                      background: '#4f46e5',
+                      background: '#098A9E',
                       color: '#fff',
                       border: 'none',
                       fontWeight: 600,
@@ -734,7 +734,7 @@ export default function MarketingPage() {
                   gap: 6,
                   padding: '8px 14px',
                   borderRadius: 6,
-                  background: '#4f46e5',
+                  background: '#098A9E',
                   color: '#fff',
                   border: 'none',
                   fontSize: 13,
@@ -896,7 +896,7 @@ export default function MarketingPage() {
                   </button>
                   <button
                     type="submit"
-                    style={{ padding: '8px 16px', borderRadius: 6, background: '#4f46e5', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer' }}
+                    style={{ padding: '8px 16px', borderRadius: 6, background: '#098A9E', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer' }}
                   >
                     Add Lead
                   </button>

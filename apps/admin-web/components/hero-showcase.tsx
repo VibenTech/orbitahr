@@ -1,5 +1,6 @@
 "use client"
 
+import { BrandLogo } from "@/components/brand-logo"
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import {
@@ -33,8 +34,7 @@ export function DashboardAppUI({ chartHeights, isInteractive = false }: { chartH
       {/* Sidebar */}
       <div className="hidden md:flex flex-col w-56 border-r p-4 gap-6" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
         <div className="flex items-center gap-2 px-2">
-          <div className="w-7 h-7 rounded-lg flex items-center justify-center text-white font-bold text-xs" style={{ background: "var(--primary)", boxShadow: "0 0 10px color-mix(in srgb, var(--primary) 40%, transparent)" }}>W</div>
-          <span className="font-bold text-sm" style={{ color: "var(--text-primary)" }}>OrbitaHR</span>
+          <BrandLogo />
         </div>
         <nav className="flex flex-col gap-1">
           {SIDEBAR_ITEMS.map(({ icon: Icon, label }) => {

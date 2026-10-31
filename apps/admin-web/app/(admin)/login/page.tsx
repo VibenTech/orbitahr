@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { BrandLogo } from '@/components/brand-logo';
 import { useAuthStore } from '@/lib/auth-store';
-import { Eye, EyeOff, Loader2, Zap } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -38,20 +39,10 @@ export default function LoginPage() {
 
   return (
     <div className="admin-login-page">
-      {/* Ambient orbs */}
-      <div className="admin-login-orb-1" />
-      <div className="admin-login-orb-2" />
-
-      {/* Dot grid */}
-      <div className="dot-grid" />
-
       <div className="admin-login-card">
         {/* Brand */}
         <div className="admin-login-brand">
-          <div className="admin-login-logo">
-            <Zap size={20} strokeWidth={2.5} />
-          </div>
-          <span className="admin-login-logo-name admin-gradient-text">OrbitaHR</span>
+          <BrandLogo />
           <span className="admin-login-logo-sub">Platform Admin</span>
         </div>
 
@@ -88,6 +79,7 @@ export default function LoginPage() {
               />
               <button
                 type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
                 onClick={() => setShowPassword((v) => !v)}
                 style={{
                   position: 'absolute',

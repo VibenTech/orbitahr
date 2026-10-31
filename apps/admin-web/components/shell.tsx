@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { BrandLogo } from '@/components/brand-logo';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/lib/auth-store';
 import {
@@ -13,7 +14,6 @@ import {
   LogOut,
   Menu,
   X,
-  Zap,
   ChevronRight,
 } from 'lucide-react';
 
@@ -60,11 +60,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <aside className={`admin-sidebar${sidebarOpen ? ' open' : ''}`}>
         {/* Logo */}
         <div className="admin-sidebar-logo">
-          <div className="admin-logo-mark">
-            <Zap size={14} strokeWidth={2.5} />
-          </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="admin-logo-name">OrbitaHR</div>
+            <Link href="/dashboard" aria-label="OrbitaHR dashboard"><BrandLogo /></Link>
             <div className="admin-logo-badge">Platform</div>
           </div>
           <button
