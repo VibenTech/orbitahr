@@ -49,8 +49,10 @@ purpose-built Home sections when those values have no renderer mapping. Home
 feature-card media/alt text/links, audience images, integration destinations,
 and testimonial destinations are passed to their public components. Generic
 feature-grid fallback rendering now includes item media, alt text, eyebrow,
-body, and destination. Pricing schema unit text now uses the CMS billing-unit
-labels.
+body, and destination. Form-copy items expose the stable key and edit the
+rendered text; irrelevant image, CTA, type, and layout inputs are hidden for
+block types or fixed Home sections that do not render them. Pricing schema unit
+text now uses the CMS billing-unit labels.
 
 Verification on 2026-11-02: Next route types were regenerated after removed
 Careers routes; admin-web TypeScript validation and `git diff --check` pass. The
@@ -240,8 +242,8 @@ save/publish behavior still need interactive review.
   block library, page template picker, or editor-created section type. Existing
   sections can be added, reordered with controls, edited, and removed.
 - **Page field coverage:** the field-to-component audit remains in progress.
-  Home hero design, Home workflow tabs, feature-card media/alt/links, and pricing
-  schema units now map to their renderers. Contact/Demo forms, product actions,
+  Home hero design, Home workflow tabs, feature-card media/alt/links, stable
+  form-copy keys/text, and pricing schema units now map to their renderers. Contact/Demo forms, product actions,
   and other route-specific controls still need field-by-field verification.
 - **Actual-page preview:** page preview grants capture saved draft theme,
   navbar, and footer settings and offer desktop, tablet, and mobile viewport

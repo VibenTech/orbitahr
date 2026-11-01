@@ -179,6 +179,8 @@ destinations, and testimonial destinations are rendered from CMS fields. The
 Home editor hides generic layout/type/media/CTA controls for its fixed visual
 sections where those controls have no public renderer mapping. Generic Home
 feature-grid fallbacks now render image, alt, eyebrow, title, body, and link.
+Form-copy keys remain stable while displayed text is editable; the editor hides
+fields that the selected generic block or fixed Home section does not render.
 Pricing JSON-LD uses CMS billing-unit labels.
 
 The Home renderer returned HTTP 200 from the running local server and its SSR

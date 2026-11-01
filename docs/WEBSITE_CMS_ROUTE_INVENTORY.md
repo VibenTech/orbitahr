@@ -289,8 +289,9 @@ and optional media to its public component; Home feature-card media, alt text,
 and destinations now reach custom/generic card renderers; audience images,
 integration destinations, testimonial destinations, and workflow tab copy are
 passed to their dedicated components. Home generic section type/layout/image/CTA
-controls with no supported custom-renderer mapping are hidden. Pricing JSON-LD
-unit text reads the CMS billing unit. The Home SSR returned HTTP 200 with its
+controls with no supported custom-renderer mapping are hidden. Form-copy keys
+are stable and their display text is editable; unsupported block-level image
+and CTA inputs are hidden. Pricing JSON-LD unit text reads the CMS billing unit. The Home SSR returned HTTP 200 with its
 CMS hero attributes; interactive review of these latest changes remains open
 because the browser-control host was unavailable. Admin-web TypeScript and
 `git diff --check` pass.

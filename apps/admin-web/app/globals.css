@@ -3121,7 +3121,7 @@ body { transition: background 0.4s var(--ease-spring), color 0.4s var(--ease-spr
 .cms-block-card > .cms-field, .cms-block-card > .cms-grid-2, .cms-block-card > .cms-section-items { margin-inline: .9rem; }
 .cms-block-card > .cms-field:last-child, .cms-block-card > .cms-section-items:last-child { margin-bottom: .9rem; }
 .cms-block-inserter-wrap { position: relative; flex: 0 0 auto; }
-.cms-block-inserter { position: absolute; top: calc(100% + .5rem); right: 0; z-index: 8; display: grid; width: min(320px, calc(100vw - 2rem)); padding: .4rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 16px 44px color-mix(in srgb, var(--brand-navy) 16%, transparent); }
+.cms-block-inserter { position: fixed; z-index: 10050; display: grid; width: min(320px, calc(100vw - 2rem)); max-width: calc(100vw - 2rem); overflow-y: auto; overscroll-behavior: contain; padding: .4rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 16px 44px color-mix(in srgb, var(--brand-navy) 16%, transparent); }
 .cms-block-inserter button { display: grid; gap: .22rem; padding: .7rem .75rem; border: 0; border-radius: 8px; background: transparent; color: var(--text-primary); text-align: left; cursor: pointer; }
 .cms-block-inserter button:hover, .cms-block-inserter button:focus-visible { background: color-mix(in srgb, var(--primary) 8%, var(--surface)); outline: none; }
 .cms-block-inserter strong { font-size: .78rem; font-weight: 650; }

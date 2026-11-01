@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { ArrowUpRight, CalendarDays, Check, Clock3, Users, WalletCards } from "lucide-react"
 
-export function HomeAudienceCards({ audiences: cmsAudiences, eyebrow, heading, description, exploreLabel, exploreSuffix, illustrationNote, copy = {} }: { audiences?: { id: string; label: string; title: string; description: string; href: string; imageUrl?: string; imageAlt?: string }[]; eyebrow?: string; heading?: string; description?: string; exploreLabel?: string; exploreSuffix?: string; illustrationNote?: string; copy?: Record<string, string> }) {
+export function HomeAudienceCards({ audiences: cmsAudiences, eyebrow, heading, description, exploreLabel, exploreSuffix, illustrationNote, copy = {} }: { audiences?: { id: string; label: string; title: string; description: string; href?: string; imageUrl?: string; imageAlt?: string }[]; eyebrow?: string; heading?: string; description?: string; exploreLabel?: string; exploreSuffix?: string; illustrationNote?: string; copy?: Record<string, string> }) {
   const audiences = cmsAudiences ?? []
   return (
     <section className="home-audience-section" aria-labelledby="home-audience-heading">
@@ -21,7 +21,7 @@ export function HomeAudienceCards({ audiences: cmsAudiences, eyebrow, heading, d
                   {audience.id === "employees" && <div className="audience-self-visual"><div className="audience-self-top"><span>{copy.myWorkspaceLabel}</span><i /></div><div className="audience-self-profile"><span className="audience-self-avatar"><Users /></span><span><b>{copy.employeeSelfServiceLabel}</b><small>{copy.workInOnePlaceLabel}</small></span></div><div className="audience-self-actions"><span><Clock3 />{copy.audienceAttendanceLabel}</span><span><CalendarDays />{copy.requestLeaveLabel}</span><span><WalletCards />{copy.payslipsLabel}</span></div></div>}
                 </>}
               </div>
-              <div className="home-audience-copy"><span>{audience.label}</span><h3>{audience.title}</h3><p>{audience.description}</p><Link href={audience.href} aria-label={`${audience.label}: ${exploreSuffix ?? ''}`}>{exploreLabel} <ArrowUpRight size={15} /></Link></div>
+              <div className="home-audience-copy"><span>{audience.label}</span><h3>{audience.title}</h3><p>{audience.description}</p>{audience.href && <Link href={audience.href} aria-label={`${audience.label}: ${exploreSuffix ?? ''}`}>{exploreLabel} <ArrowUpRight size={15} /></Link>}</div>
             </article>
           ))}
         </div>
