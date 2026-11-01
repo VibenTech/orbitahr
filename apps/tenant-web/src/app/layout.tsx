@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   keywords: ["HRMS", "HR Software", "OrbitaHR", "Human Resources", "Payroll", "Attendance", "Performance"],
   authors: [{ name: "OrbitaHR" }],
   // Favicon + apple-touch icon come from the file convention: src/app/icon.png
-  // and src/app/apple-icon.png (generated from the brand mark). No manual
+  // and src/app/apple-icon.png (official brand exports). No manual
   // `icons` entry — the old one pointed at a non-existent /logo.svg.
 };
 

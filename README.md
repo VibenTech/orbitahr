@@ -94,7 +94,7 @@ git clone <repo> orbitahr && cd orbitahr
 
 # 2. Copy env file and set development secrets
 cp .env.example .env
-# The database URLs already point to localdb on 127.0.0.1:5432.
+# The database URLs reach localdb through 127.0.0.1:55432.
 # Set *_SECRET values to random strings of 32+ chars.
 
 # 3. Install every workspace, generate Prisma clients, migrate and seed both
@@ -111,6 +111,22 @@ npm run dev
 ```
 
 `npm run dev` runs the application processes directly on your machine. It does not start the application Docker Compose stack. It uses the existing `localdb` container, creates `orbitahr_master` and `tenant_default` there if needed, and uses the existing `localredis` service. The tenant seed creates the local demo workspace and admin account (`admin@orbitahr.app` / `password`); the platform admin uses the credentials from `PLATFORM_ADMIN_EMAIL` and `PLATFORM_ADMIN_PASSWORD` in `.env`. Use these seeded credentials only for local development.
+
+If startup stops at database preparation, the runner checks Docker's engine,
+starts the existing database container if it is stopped, and waits for PostgreSQL
+before checking databases. Docker commands time out after 15 seconds rather than
+waiting indefinitely. If the engine does not respond, open or restart Docker
+Desktop, wait for the engine to be ready, then rerun `npm run dev`. A missing
+container must be restored separately; the runner does not replace containers or
+delete database data.
+
+The default host database port is `55432`, leaving `5432` available for a native
+PostgreSQL installation. When `localdb` has no matching published port,
+`LOCALDB_PROXY_PORT=55432` enables the `orbitahr-localdb-proxy` container, bound
+only to `127.0.0.1`. This forwards connections to the existing database without
+recreating it. The first run may download `alpine/socat`. Keep `LOCALDB_PORT`,
+`LOCALDB_PROXY_PORT`, both database URL ports, and `TENANT_DB_PORT` consistent.
+If `localdb` already publishes the desired port, the runner uses that directly.
 
 ### Running services individually (without Docker)
 

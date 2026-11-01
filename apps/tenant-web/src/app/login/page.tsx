@@ -98,16 +98,12 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen w-full bg-background">
       {/* ─── Left: Brand Panel (desktop only) ─── */}
-      <div className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-gradient-to-br from-primary via-primary to-indigo-700 p-12 lg:flex">
+      <div className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-[#040B32] p-12 lg:flex">
         {/* Decorative grid */}
         <div className="absolute inset-0 bg-grid opacity-10" />
 
-        {/* Logo — mark sits in a white chip since the wordmark is dark blue */}
-        <div className="relative flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white p-1.5 shadow-sm">
-            <BrandLogo variant="mark" className="h-full w-auto" priority />
-          </div>
-          <span className="text-xl font-semibold text-white">OrbitaHR</span>
+        <div className="relative">
+          <BrandLogo surface="dark" className="h-14 w-auto" priority />
         </div>
 
         {/* Hero text */}
@@ -147,9 +143,9 @@ export default function LoginPage() {
       {/* ─── Right: Login Form ─── */}
       <div className="flex w-full flex-col items-center justify-center p-6 lg:w-1/2">
         <div className="w-full max-w-sm">
-          {/* Mobile logo — full wordmark on the light form surface */}
+          {/* Mobile logo — follows the form surface theme */}
           <div className="mb-8 flex items-center justify-center lg:hidden">
-            <BrandLogo variant="horizontal" className="h-9 w-auto" priority />
+            <BrandLogo variant="horizontal" className="h-12 w-auto" priority />
           </div>
 
           {/* Form header */}

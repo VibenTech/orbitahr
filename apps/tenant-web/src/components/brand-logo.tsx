@@ -1,43 +1,32 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 
-/**
- * OrbitHR brand logo. Assets live in /public with backgrounds removed
- * (transparent PNG), so they sit cleanly on any surface.
- *
- * Sizing: pass a Tailwind height (e.g. `className="h-8 w-auto"`). Setting both
- * height and width (auto) is the responsive pattern next/image expects, so it
- * won't warn about aspect ratio.
- *
- * The wordmark is dark blue — use `variant="mark"` on dark surfaces (see the
- * login page's dark panel) rather than the horizontal/stacked wordmarks.
- */
-type Variant = "horizontal" | "stacked" | "mark";
-
-const ASSETS: Record<Variant, { src: string; w: number; h: number }> = {
-  horizontal: { src: "/logo-horizontal.png", w: 570, h: 148 },
-  stacked: { src: "/logo-stacked.png", w: 146, h: 143 },
-  mark: { src: "/logo-mark.png", w: 132, h: 136 },
-};
-
+/** Approved OrbitaHR artwork, with an explicit override for dark brand panels. */
 export function BrandLogo({
   variant = "horizontal",
+  surface = "auto",
   className,
   priority = false,
 }: {
-  variant?: Variant;
+  variant?: "horizontal" | "mark";
+  surface?: "auto" | "light" | "dark";
   className?: string;
   priority?: boolean;
 }) {
-  const { src, w, h } = ASSETS[variant];
+  if (variant === "mark") {
+    return <Image src="/brand/orbithr-standalone-symbol-transparent-1024x1024.png" width={1024} height={1024} alt="OrbitaHR" priority={priority} className={cn("select-none object-contain", className)} />;
+  }
+
+  const light = "/brand/orbithr-primary-website-logo-2000x600.png";
+  const dark = "/brand/orbithr-dark-mode-website-logo-2000x600.png";
+  if (surface !== "auto") {
+    return <Image src={surface === "dark" ? dark : light} width={2000} height={600} alt="OrbitaHR" priority={priority} className={cn("select-none object-contain", className)} />;
+  }
+
   return (
-    <Image
-      src={src}
-      width={w}
-      height={h}
-      alt="OrbitHR"
-      priority={priority}
-      className={cn("select-none", className)}
-    />
+    <>
+      <Image src={light} width={2000} height={600} alt="OrbitaHR" priority={priority} className={cn("select-none object-contain", className, "block dark:hidden")} />
+      <Image src={dark} width={2000} height={600} alt="OrbitaHR" priority={priority} className={cn("select-none object-contain", className, "hidden dark:block")} />
+    </>
   );
 }

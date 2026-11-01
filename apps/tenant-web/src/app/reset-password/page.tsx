@@ -46,7 +46,7 @@ function ResetPasswordInner() {
     <div className="flex min-h-screen w-full items-center justify-center bg-background p-6">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex items-center justify-center">
-          <BrandLogo variant="horizontal" className="h-9 w-auto" priority />
+          <BrandLogo variant="horizontal" className="h-12 w-auto" priority />
         </div>
 
         {!token ? (

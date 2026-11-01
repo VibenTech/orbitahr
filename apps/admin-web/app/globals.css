@@ -2985,8 +2985,6 @@ body { transition: background 0.4s var(--ease-spring), color 0.4s var(--ease-spr
 .admin-logo-badge { margin-left: 12px; }
 .admin-login-brand .brand-logo { width: 240px; }
 .admin-login-logo-sub { margin-top: 8px; color: var(--text-muted); font-family: var(--font-sans); letter-spacing: .02em; text-transform: none; font-size: .75rem; }
-.public-footer-wordmark { display: flex; margin: 2rem 0 0; font-size: initial; line-height: normal; letter-spacing: normal; }
-.public-footer-wordmark .brand-logo { display: inline-block; width: min(100%, 580px); }
 .brand-mode-toggle { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 9999; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text-primary); cursor: pointer; transition: background .2s, border-color .2s; }
 .brand-mode-toggle:hover { border-color: var(--primary); background: var(--surface-raised); }
 .brand-mode-toggle:focus-visible { outline: 2px solid var(--primary-dark); outline-offset: 4px; }
