@@ -21,7 +21,7 @@ export function PricingCalculator() {
           <div
             role="group"
             aria-label="Billing period"
-            style={{ position: "relative", display: "inline-flex", padding: "4px", borderRadius: "999px", border: "1px solid var(--border)", background: "var(--surface)", boxShadow: "0 4px 16px rgba(0,0,0,0.08)" }}
+            style={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", width: "20rem", maxWidth: "100%", padding: "4px", borderRadius: "999px", border: "1px solid var(--border)", background: "var(--surface)", boxShadow: "0 4px 16px rgba(0,0,0,0.08)" }}
           >
             <span
               aria-hidden="true"
@@ -32,25 +32,27 @@ export function PricingCalculator() {
                 left: annual ? "calc(50%)" : "4px",
                 width: "calc(50% - 4px)",
                 borderRadius: "999px",
-                background: "linear-gradient(135deg, var(--primary), var(--accent-secondary, var(--primary-hover)))",
+                background: "var(--primary-hover)",
                 boxShadow: "0 4px 14px var(--primary-glow)",
                 transition: "left 0.35s var(--ease-spring)",
               }}
             />
             <button
+              type="button"
               onClick={() => setAnnual(false)}
               aria-pressed={!annual}
-              style={{ position: "relative", zIndex: 1, minHeight: "2.75rem", padding: "0.5rem 1.25rem", border: "none", background: "transparent", color: !annual ? "var(--background)" : "var(--text-muted)", fontWeight: 600, fontSize: "0.875rem", cursor: "pointer", transition: "color 0.3s", fontFamily: "inherit" }}
+              style={{ position: "relative", zIndex: 1, minHeight: "2.75rem", minWidth: 0, padding: "0.5rem 1rem", whiteSpace: "nowrap", borderRadius: "999px", border: "none", background: "transparent", color: !annual ? "#ffffff" : "var(--text-muted)", fontWeight: 600, fontSize: "0.875rem", cursor: "pointer", transition: "color 0.3s", display: "inline-flex", alignItems: "center", justifyContent: "center", fontFamily: "inherit" }}
             >
               Monthly
             </button>
             <button
+              type="button"
               onClick={() => setAnnual(true)}
               aria-pressed={annual}
-              style={{ position: "relative", zIndex: 1, minHeight: "2.75rem", padding: "0.5rem 1.25rem", border: "none", background: "transparent", color: annual ? "var(--background)" : "var(--text-muted)", fontWeight: 600, fontSize: "0.875rem", cursor: "pointer", transition: "color 0.3s", display: "inline-flex", alignItems: "center", gap: "0.5rem", fontFamily: "inherit" }}
+              style={{ position: "relative", zIndex: 1, minHeight: "2.75rem", minWidth: 0, padding: "0.5rem 1rem", whiteSpace: "nowrap", borderRadius: "999px", border: "none", background: "transparent", color: annual ? "#ffffff" : "var(--text-muted)", fontWeight: 600, fontSize: "0.875rem", cursor: "pointer", transition: "color 0.3s", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "0.5rem", fontFamily: "inherit" }}
             >
               Annual
-              <span style={{ fontSize: "0.625rem", fontWeight: 700, padding: "2px 6px", borderRadius: "4px", background: annual ? "rgba(255,255,255,0.22)" : "var(--primary-glow)", color: annual ? "var(--background)" : "var(--primary)", transition: "background 0.3s, color 0.3s" }}>
+              <span style={{ fontSize: "0.625rem", fontWeight: 700, flexShrink: 0, padding: "2px 6px", borderRadius: "4px", background: annual ? "rgba(255,255,255,0.22)" : "var(--primary-glow)", color: annual ? "#ffffff" : "var(--primary)", transition: "background 0.3s, color 0.3s" }}>
                 −20%
               </span>
             </button>
