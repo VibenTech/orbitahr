@@ -26,7 +26,7 @@ calls out an exception.
 
 | Route | Renderer and runtime source | CMS-editable fields and data sources | Preview and publish behavior |
 | --- | --- | --- | --- |
-| `/` | `app/(public)/page.tsx` → `CmsHomePage`; server fetch by slug `home` | CMS hero, workflow showcase, audience cards, integration carousel, testimonials, FAQs, closing CTA, and their interface labels map from the Home page record. | Preview grant loads the draft into this same purpose-built Home layout and snapshots saved draft theme/navbar/footer. Public render reads the published snapshot. Temporary Home preview check returned HTTP 200, rendered a draft-only marker, applied noindex, left the draft version unchanged, and kept the published API free of the marker. Preview API response was `no-store, private` with `noindex, nofollow, noarchive`. |
+| `/` | `app/(public)/page.tsx` → `CmsHomePage`; server fetch by slug `home` | CMS hero, workflow showcase, audience cards, integration carousel, testimonials, FAQs, closing CTA, and their interface labels map from the Home page record. Sections render in CMS order; the seeded order preserves the original audience-before-workflow layout. | Preview grant loads the draft into this same purpose-built Home layout and snapshots saved draft theme/navbar/footer. Public render reads the published snapshot. Temporary Home preview check returned HTTP 200, rendered a draft-only marker, applied noindex, left the draft version unchanged, and kept the published API free of the marker. Preview API response was `no-store, private` with `noindex, nofollow, noarchive`. Chrome confirmed the restored Home layout and sans-serif heading style. |
 | `/pricing` | `pricing/page.tsx` → `CmsPublicPage` plus the interactive `PricingCalculator`; shared renderer emits Product/Offer JSON-LD | CMS page fields plus `pricing.plans` (plan name/tag/monthly and annual price/currency/billing basis/seats/features/CTA), comparison groups/features/values, pricing FAQs, and `pricing-ui-copy` labels, billing units, slider markers, and trust copy. The calculator, comparison display, FAQs, and JSON-LD read the current page snapshot. | Page preview applies draft page/pricing JSON, including calculator plans and copy; JSON-LD uses the same draft. Publish snapshots all pricing content and SEO together. Page-preview grants include saved draft navbar/footer/theme snapshots. |
 | `/about` | `about/page.tsx` → `CmsPublicPage`; CMS metadata helper and shared renderer emits AboutPage JSON-LD | CMS page fields and all About text/media/CTAs in sections; metadata and schema name/description/url derive from the current page CMS snapshot. | Server route draft preview with saved draft theme/header/footer snapshots; metadata and JSON-LD use the same draft snapshot; publish page snapshot. |
 | `/products` | `products/page.tsx` → `CmsPublicPage`; `products/layout.tsx` supplies CMS metadata | CMS page fields; platform categories and feature cards are `feature-grid` sections/items with title, description/body, href, optional icon/image/alt text. | Server route draft preview with saved draft theme/header/footer snapshots; publish page snapshot. |
@@ -34,7 +34,7 @@ calls out an exception.
 | `/integrations` | `integrations/page.tsx` → `CmsPublicPage` | CMS page fields; integration labels, descriptions, images, and links are section/item content where present. | Server route draft preview with saved draft theme/header/footer snapshots; publish page snapshot. |
 | `/blog` | `blog/page.tsx`: CMS landing page rendered by `CmsPublicPage`, followed by published post cards | Landing hero/sections, `blog-ui-copy` article-list heading and display labels, and SEO from CMS page. Article card title, excerpt, author, category, cover/alt text, slug, publish date, and noindex come from each published blog-post snapshot. | Landing page preview uses page draft, but article cards are fetched from published posts. Post preview is a separate admin modal, not a route preview. Page and post publish operations are separate. |
 | `/changelog` | `changelog/page.tsx` → `CmsPublicPage` | CMS page fields; current seed provides release/update intro copy. No separate CMS changelog-entry model is used by this renderer. | Server route draft preview; publish page snapshot. Any future release feed data has no CMS mapping here. |
-| `/careers` | Server page loads CMS via `getPublishedCmsPage('careers')`; interactive jobs list uses the admin-web public-jobs proxy to the tenant API | CMS title/hero and `career-openings`, `career-empty`, `career-cta`, and `career-ui-copy` sections. Editable copy covers search, loading/error/empty states, count labels, remote labels, job links, and validation messages shared with the job application. Open job records from the tenant's default workspace provide titles, departments, locations, type, remote flag, and IDs. | Server route preview applies the draft career page; saved draft theme/header/footer are included in the preview grant. Publishing page content does not publish job records. Runtime API verification remains pending because tenant-api was not running on port 4002. |
+| `/careers` | Server page loads CMS via `getPublishedCmsPage('careers')`; interactive jobs list uses the admin-web public-jobs proxy to the tenant API | CMS title/hero and `career-openings`, `career-empty`, `career-cta`, and `career-ui-copy` sections. Editable copy covers search, loading/error/empty states, count labels, remote and employment-type labels, CTA text/destination, and validation messages shared with the job application. Open job records from the tenant's default workspace provide titles, departments, locations, type, remote flag, and IDs. | Server route preview applies the draft career page; saved draft theme/header/footer are included in the preview grant. Publishing page content does not publish job records. Careers page/workflow is deferred from current Phase 1 acceptance per user direction. |
 | `/security` | `security/page.tsx` → `CmsPublicPage` | CMS page fields; security claims and section text come from page content. | Server route draft preview with saved draft theme/header/footer snapshots; publish page snapshot. |
 | `/press` | `press/page.tsx` → `CmsPublicPage` | CMS page fields; press copy, contact wording, and CTAs are section content. | Server route draft preview with saved draft theme/header/footer snapshots; publish page snapshot. |
 | `/contact` | Server page loads CMS via `getPublishedCmsPage('contact')`; client form submits to `/api/public/contact` | CMS title/hero, `contact-info`, and `contact-form-copy` section. Form labels, address label, reply badge, required-field and invalid-email validation messages, submit/loading text, and success/error copy are editable. The existing contact endpoint receives the submitted name, email, company, subject, and message. | Server route preview applies the draft contact page; saved draft theme/header/footer are included in the preview grant. Publishing page content does not change the endpoint workflow. |
@@ -92,7 +92,7 @@ workflow separate from the page CMS.
 | Route pattern | Renderer and current data source | Editable fields | Preview behavior | Publish behavior |
 | --- | --- | --- | --- | --- |
 | `/blog/[slug]` | `blog/[slug]/page.tsx` loads the published post and Blog page display copy; `CmsBlogArticle` renders both | Blog post draft fields: title, slug, excerpt, Markdown body, author, category, tags, cover image URL/alt text, SEO title/description, noindex. The Blog page owns the back-link label, default category label, and author prefix. Published date is generated by publishing. | Admin preview is an in-panel modal rendering the draft with `CmsBlogArticle`, Blog page draft labels, shared public navbar/footer, and saved draft theme. Desktop/tablet/mobile and light/dark controls are available. No temporary public article URL/draft token is provided. Public route reads published post and published Blog page display copy. | Save creates/updates a versioned draft; publish copies draft to the published snapshot and updates published slug/time; archive removes it from public listing/route; restore returns archived item to editable state. Public blog index lists published posts only. |
-| `/careers/[id]` | Server wrapper loads CMS career page; client detail form fetches live job by ID and submits multipart application through the public-jobs proxy | Job details remain job-workflow data. Application headings, field labels, buttons, required-field and invalid-email validation messages, loading/success/error copy, and job-not-found copy read from the `career-ui-copy` section on the career page. Client field names map to the tenant API contract. | CMS career copy follows the `careers` draft preview grant. Job data itself is live workflow data and is not editable or previewed through website CMS. | Jobs are created/edited through the tenant jobs workflow. Applications create workflow records in the default workspace. Server-side application submission needs `ORBITAHR_PUBLIC_JOBS_APPLY_SECRET` configured with the tenant integration secret. |
+| `/careers/[id]` | Server wrapper loads CMS career page; client detail form fetches live job by ID and submits multipart application through the public-jobs proxy | Job details remain job-workflow data. Application headings, field labels, buttons, required-field and invalid-email validation messages, loading/success/error copy, and job-not-found copy read from the `career-ui-copy` section on the career page. Client field names map to the tenant API contract. | CMS career copy follows the `careers` draft preview grant. Job data itself is live workflow data and is not editable or previewed through website CMS. | Career job detail, listings, and applications are deferred from current Phase 1 acceptance per user direction. |
 | `/<custom-route>` (one or more path segments) | `app/(public)/[...slug]/page.tsx` resolves the exact path with `/api/public/content/by-route`; `CmsPublicPage` renders the page | CMS page title, common hero/section fields, and SEO fields. Custom routes created in CMS start with a custom-page template and generated slug. Reserved roots and duplicate paths are rejected by the create API. | Same server-side page preview grant as fixed CMS pages; preview is route-specific, private, uncached, and expires after 10 minutes. | Save draft creates revisions; publish snapshots the page and makes the custom route public. Public route is unavailable until a published snapshot exists. |
 
 ## Shared preview, save, and publish behavior
@@ -250,6 +250,46 @@ not been performed. Dates remain unassigned as requested; actual team capacity
 and owners have not been confirmed. The roadmap contains a role-lane matrix for
 those assignments; repository evidence did not establish individuals or their
 availability. Phase 0 is in progress and is not signed off.
+
+## Latest Phase 1 verification (2026-11-02)
+
+The live published theme endpoint returned the brand palette (`#098A9E` teal,
+`#040B32` navy) and Inter typography. Theme CSS was corrected so teal remains
+the action color, navy remains the accent/text color, the default body/heading
+font stacks do not form a CSS variable cycle, and CMS heading overrides do not
+replace typography on existing designed public pages. Server-rendered Home HTML
+contains the expected brand tokens and Home hero. TypeScript validation and
+`git diff --check` pass.
+
+The authenticated temporary Home preview check was repeated against the live
+services: the page rendered HTTP 200 with the draft marker and noindex; the
+preview API used `no-store, private` and `noindex, nofollow, noarchive`; the
+draft version stayed unchanged and the published API stayed free of the marker.
+Ten representative public route requests returned HTTP 200: Home, Pricing,
+About, Platform, Attendance, Contact, Demo, Careers, a dynamic Careers detail
+route, and Blog. Eight routes were in the current scope; the two Careers routes
+were checked incidentally but are excluded from Phase 1 acceptance. Their HTTP
+responses do not verify that a real job record or application workflow is
+available.
+
+Per the user's current scope, Careers listings, job details, and applications
+are deferred and excluded from Phase 1 acceptance. The public jobs proxy's local
+`404 Workspace not found` response is recorded for future follow-up, not as a
+blocker. Interactive Chrome review on 2026-11-02 opened the authenticated CMS,
+loaded the grouped list of all 63 pages, and opened Home's actual page preview.
+The preview rendered the public navbar, Home sections, and footer. Desktop and
+mobile preview controls both rendered their selected layouts. The preview took
+about one second to finish loading after opening. The Blog article modal,
+in-scope form validation/submission, and save/publish interaction remain
+unverified.
+
+A source-level scan of all public route files and renderer components found no
+literal visible page-copy nodes in active renderers. The only JSX literals
+identified were in unreferenced legacy components (`PublicInfoPage` and
+`HeroShowcase`); the remaining route literals are not-found metadata fallbacks.
+In-scope public route body text is sourced from page snapshots or published
+blog posts. The scan does not verify the completeness of every
+individual editable field or visual detail.
 
 ## Sources reviewed
 

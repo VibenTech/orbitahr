@@ -46,7 +46,7 @@ export const DEFAULT_CMS_THEME: CmsTheme = {
     darkPrimary: '#21A2B4', darkBackground: '#040B32', darkSurface: '#0B1430', darkText: '#FFFFFF', darkMuted: '#B2B9CC', darkBorder: '#263453',
   },
   typography: {
-    bodyFont: 'Inter', headingFont: 'DM Serif Display', bodySize: 16, bodyLineHeight: 1.65,
+    bodyFont: 'Inter', headingFont: 'Inter', bodySize: 16, bodyLineHeight: 1.65,
     headingLineHeight: 1.12, h1Size: 60, h2Size: 32,
   },
   layout: { contentWidth: 1280, sectionSpacing: 80, cardPadding: 24, cardRadius: 16, buttonRadius: 10, buttonHeight: 44 },
@@ -86,16 +86,16 @@ export function normalizeCmsTheme(value?: CmsThemeInput | null): CmsTheme {
 export function cmsThemeCss(value?: CmsThemeInput | null, scopeSelector = ':root'): string {
   const theme = normalizeCmsTheme(value);
   const { colors, typography, layout } = theme;
-  const bodyFont = typography.bodyFont === 'Inter' ? 'var(--font-sans)' : typography.bodyFont === 'system-ui' ? 'system-ui, sans-serif' : 'Arial, sans-serif';
-  const headingFont = typography.headingFont === 'DM Serif Display' ? 'var(--font-serif)' : typography.headingFont === 'Inter' ? 'var(--font-sans)' : 'Georgia, serif';
+  const bodyFont = typography.bodyFont === 'Inter' ? 'Inter, system-ui, sans-serif' : typography.bodyFont === 'system-ui' ? 'system-ui, sans-serif' : 'Arial, sans-serif';
+  const headingFont = typography.headingFont === 'DM Serif Display' ? "'DM Serif Display', Georgia, serif" : typography.headingFont === 'Inter' ? 'Inter, system-ui, sans-serif' : 'Georgia, serif';
   return `
 ${scopeSelector} {
   --brand-teal: ${colors.primary}; --brand-navy: ${colors.accent}; --brand-white: ${colors.lightBackground};
-  --primary: ${colors.primary}; --primary-hover: color-mix(in srgb, ${colors.primary} 84%, ${colors.accent}); --primary-glow: color-mix(in srgb, ${colors.primary} 12%, transparent); --accent-secondary: ${colors.accent};
+  --primary: ${colors.primary}; --primary-hover: color-mix(in srgb, ${colors.primary} 84%, ${colors.accent}); --primary-glow: color-mix(in srgb, ${colors.primary} 12%, transparent); --accent-secondary: ${colors.primary};
   --cms-font-sans: ${bodyFont}; --cms-font-heading: ${headingFont}; --cms-body-size: ${typography.bodySize}px; --cms-body-line-height: ${typography.bodyLineHeight}; --cms-heading-line-height: ${typography.headingLineHeight}; --cms-h1-size: ${typography.h1Size}px; --cms-h2-size: ${typography.h2Size}px;
   --cms-content-width: ${layout.contentWidth}px; --cms-section-spacing: ${layout.sectionSpacing}px; --cms-card-padding: ${layout.cardPadding}px; --cms-card-radius: ${layout.cardRadius}px; --cms-button-radius: ${layout.buttonRadius}px; --cms-button-height: ${layout.buttonHeight}px;
 }
-${scopeSelector}:not(.dark) { --background: ${colors.lightBackground}; --surface: ${colors.lightSurface}; --surface-raised: color-mix(in srgb, ${colors.lightText} 4%, ${colors.lightSurface}); --text-primary: ${colors.lightText}; --text-muted: ${colors.lightMuted}; --text-faint: ${colors.lightMuted}; --border: ${colors.lightBorder}; --border-subtle: color-mix(in srgb, ${colors.lightBorder} 55%, transparent); --primary: ${colors.primary}; --primary-dark: ${colors.accent}; color-scheme: light; }
-${scopeSelector}.dark { --background: ${colors.darkBackground}; --surface: ${colors.darkSurface}; --surface-raised: color-mix(in srgb, ${colors.darkSurface} 82%, white); --text-primary: ${colors.darkText}; --text-muted: ${colors.darkMuted}; --text-faint: ${colors.darkMuted}; --border: ${colors.darkBorder}; --border-subtle: color-mix(in srgb, ${colors.darkBorder} 65%, transparent); --primary: ${colors.darkPrimary}; --primary-hover: color-mix(in srgb, ${colors.darkPrimary} 84%, ${colors.darkBackground}); --primary-dark: ${colors.darkPrimary}; --primary-glow: color-mix(in srgb, ${colors.darkPrimary} 18%, transparent); color-scheme: dark; }
+${scopeSelector}:not(.dark) { --background: ${colors.lightBackground}; --surface: ${colors.lightSurface}; --surface-raised: color-mix(in srgb, ${colors.lightText} 4%, ${colors.lightSurface}); --text-primary: ${colors.lightText}; --text-muted: ${colors.lightMuted}; --text-faint: ${colors.lightMuted}; --border: ${colors.lightBorder}; --border-subtle: color-mix(in srgb, ${colors.lightBorder} 55%, transparent); --primary: ${colors.primary}; --primary-dark: color-mix(in srgb, ${colors.primary} 85%, ${colors.accent}); --accent-secondary: ${colors.primary}; color-scheme: light; }
+${scopeSelector}.dark { --background: ${colors.darkBackground}; --surface: ${colors.darkSurface}; --surface-raised: color-mix(in srgb, ${colors.darkSurface} 82%, white); --text-primary: ${colors.darkText}; --text-muted: ${colors.darkMuted}; --text-faint: ${colors.darkMuted}; --border: ${colors.darkBorder}; --border-subtle: color-mix(in srgb, ${colors.darkBorder} 65%, transparent); --primary: ${colors.darkPrimary}; --primary-hover: color-mix(in srgb, ${colors.darkPrimary} 84%, ${colors.darkBackground}); --primary-dark: color-mix(in srgb, ${colors.darkPrimary} 65%, white); --accent-secondary: ${colors.darkPrimary}; --primary-glow: color-mix(in srgb, ${colors.darkPrimary} 18%, transparent); color-scheme: dark; }
 `;
 }

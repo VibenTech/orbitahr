@@ -39,7 +39,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    restore().then(() => setReady(true));
+    let mounted = true;
+    void restore().finally(() => { if (mounted) setReady(true); });
+    return () => { mounted = false; };
   }, [restore]);
 
   useEffect(() => {

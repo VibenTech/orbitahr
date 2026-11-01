@@ -3311,7 +3311,13 @@ body { transition: background 0.4s var(--ease-spring), color 0.4s var(--ease-spr
 @media (max-width: 900px) { .cms-blog-admin, .cms-crawler-layout { grid-template-columns: 1fr; }.cms-blog-admin-list, .cms-crawler-previews { position: static; }.cms-blog-admin-items { max-height: 18rem; } }
 @media (max-width: 600px) { .cms-workspace-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }.cms-workspace-tab { justify-content: center; padding-inline: .4rem; font-size: .7rem; }.cms-media-search { flex-wrap: wrap; }.cms-media-search .admin-input { flex-basis: 70%; } }
 
-.public-site-shell h1, .public-site-shell h2, .public-site-shell h3, .public-site-shell .font-serif { font-family: var(--font-serif, Georgia, serif); }
+.public-site-shell .font-serif,
+.public-site-shell .cms-public-page h1,
+.public-site-shell .cms-public-page h2,
+.public-site-shell .cms-public-page h3,
+.public-site-shell .cms-blog-article h1,
+.public-site-shell .cms-blog-article h2,
+.public-site-shell .cms-blog-article h3 { font-family: var(--font-serif, Georgia, serif); }
 .cms-public-hero h1 { font-size: clamp(2rem, 5vw, var(--cms-h1-size, 60px)); }
 .public-site-shell .btn-primary, .public-site-shell .home-primary-button, .public-site-shell .public-nav-cta { min-height: var(--cms-button-height, 44px); border-radius: var(--cms-button-radius, 10px); }
 .cms-theme-color-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem 1rem; }
