@@ -48,7 +48,7 @@ export async function GET() {
       let pageLinks: string[] = [];
       if (pagesResponse.ok) {
         const result = await pagesResponse.json() as { success?: boolean; data?: CmsIndexPage[] };
-        pageLinks = (result.data ?? []).filter((page) => !page.seo.noIndex).map((page) => {
+        pageLinks = (result.data ?? []).filter((page) => page.route !== '/careers' && !page.route.startsWith('/careers/') && !page.seo.noIndex).map((page) => {
           const href = page.seo.canonicalUrl || new URL(page.route, SITE_URL).toString();
           const label = page.seo.title || page.route.replaceAll('-', ' ').replaceAll('/', '').trim() || 'Home';
           return `- [${label}](${href})${page.seo.description ? `: ${page.seo.description}` : ''}`;

@@ -17,7 +17,6 @@ const fixedPages = [
   { slug: 'integrations', route: '/integrations', title: 'Integrations', template: 'listing' },
   { slug: 'blog', route: '/blog', title: 'Blog', template: 'blog-index' },
   { slug: 'changelog', route: '/changelog', title: 'Product updates', template: 'listing' },
-  { slug: 'careers', route: '/careers', title: 'Careers', template: 'careers' },
   { slug: 'security', route: '/security', title: 'Security', template: 'standard' },
   { slug: 'press', route: '/press', title: 'Press', template: 'standard' },
   { slug: 'contact', route: '/contact', title: 'Contact', template: 'contact' },

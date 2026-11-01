@@ -160,109 +160,44 @@ unconfirmed. Dates remain unassigned as requested.
 
 ### Phase 1 — Finish content mapping and real previews
 
-**Status: in progress (started 2026-11-02).** Contact, Demo, and Careers now
-load CMS page data on the server and have seeded CMS fields for form/interface
-copy. Contact and Demo keep their existing submission APIs; Careers job and
-application data stays in its workflow. Page preview grants now snapshot saved
-draft theme/navigation/footer settings, and viewport controls support desktop,
-tablet, and mobile widths. Admin-web TypeScript validation passed; the local
-preview-settings migration and seed ran successfully. Contact, Demo, and
-Careers was visually rechecked; its public jobs integration has now been wired
-through a dedicated admin-web proxy to the tenant API, and the tenant API mounts
-its tenant-aware public-jobs router. The API reads open listings from the
-default workspace and writes applications using the current job schema. The
-Careers client maps listing payload and multipart form fields to that contract.
-Both admin-web and tenant-api TypeScript checks pass. Runtime verification is
-pending because the tenant API was not listening on port 4002 during this
-review. Application submission requires the one-time job-board secret in the
-server-only `ORBITAHR_PUBLIC_JOBS_APPLY_SECRET` environment variable.
-The route audit also removed hardcoded About/Use Cases parent-layout metadata
-that overrode CMS tags. About and Use Cases JSON-LD and Pricing Product/Offer
-JSON-LD now derive from the exact page snapshot passed to the shared renderer,
-so draft previews use draft content and SEO values. The direct-text scan found
-no hardcoded visible body copy in active renderers; the semantic field mapping
-audit is still open. Authenticated local
-preview requests confirmed the draft heading, title, description, and JSON-LD
-for all three routes with HTTP 200 and noindex metadata; no content was saved
-or published.
-An authenticated HTTP preview check now creates a temporary unsaved draft
-marker and confirms server rendering with private/noindex metadata. Home,
-Pricing, Contact, Demo, Careers, About, and `/products/attendance` all rendered
-their preview marker with HTTP 200; Home also confirmed the saved global
-navbar/footer snapshot, public API isolation, and unchanged draft version.
-Responsive controls and the Blog article modal still need browser review;
-save/publish and form-submission flows remain unverified. Full field audits
-across all routes are not complete. An earlier seed sync synchronized the Blog page and preserved
-62 unchanged or customized pages, and a prior sync updated Pricing. Pricing
-calculator plans and display
-units/labels, the contact address label, and workflow error messages were moved
-to seeded CMS copy. The pricing calculator is restored with CMS-driven plans
-and copy; published/admin-preview blog articles read display labels from the
-Blog page published/draft content respectively. Generic public rendering omits
-CMS-internal `form-copy` sections. A follow-up removed hardcoded copy fallbacks
-from Contact, Demo, Careers listing, and Careers application components; form
-labels, options, and messages now resolve from seeded CMS fields. The
-admin-web TypeScript check passes after this change. Browser verification of
-these latest edits remains pending. Read-only local HTTP checks returned 200
-for Home, Pricing, Contact, Demo, and Careers; server-rendered CMS headings,
-pricing labels, and form copy were present in the returned HTML. This does not
-verify interactive preview controls, save/publish, or form submission behavior. The Blog
-article draft preview now renders the public navbar/footer and saved theme
-draft, with responsive and light/dark controls. Contact, Demo, and Careers
-form validation messages now resolve from CMS copy; the latest safe seed sync
-updated 3 seed-owned pages and preserved 60 unchanged or customized pages.
-Interactive preview controls and form validation behavior still need browser
-verification.
-**Latest local verification (2026-11-02):** all three local services responded
-successfully and ten representative public routes returned HTTP 200. The
-published theme API and rendered Home HTML confirmed the teal/navy brand values
-and Inter font setting. Theme CSS was corrected so teal remains the primary
-action color, navy stays the text/brand accent, the default font stacks are
-non-circular, and existing designed pages keep their own heading typography.
-Admin-web TypeScript validation and `git diff --check` pass. A fresh authenticated
-Home preview still renders an unsaved draft marker with HTTP 200 and noindex;
-its API response is private/no-store, the public snapshot stays unchanged, and
-the draft version does not increment. Per the user's current scope, Careers
-listings, job details, and applications are deferred and excluded from Phase 1
-acceptance. The local `404 Workspace not found` response is retained as a
-follow-up note, not a blocker. A source-level JSX scan found no literal visible page-copy
-nodes in active public renderers; the remaining literals are in not-found
-metadata and unreferenced legacy components. The per-field semantic audit,
-browser interaction review, and complete workflow verification remain open.
+**Status: in progress (started 2026-11-02).** Contact and Demo load their CMS
+page data on the server and use CMS-managed form labels, choices, validation,
+and displayed states; their existing submission APIs remain connected. Pricing
+plans, comparison data, FAQs, calculator labels, and billing units come from
+CMS. About and Use Cases metadata/JSON-LD and Pricing Product/Offer JSON-LD use
+the exact page snapshot passed to the public renderer, including draft previews.
+Blog article previews use draft article content and the Blog page's draft labels,
+shared public navbar/footer, and saved draft theme. Page preview grants include
+page and saved global draft settings and support desktop, tablet, and mobile.
 
-The global Header & footer editor now includes CMS-managed accessibility labels
-for desktop/mobile navigation, the home link, footer navigation, social/legal
-navigation, and the external-link announcement. Existing settings receive
-compatibility defaults at load time without a database migration. Public
-navigation suppresses visible default menu content if CMS settings are
-unavailable. The save API validates the new fields. Admin-web and tenant-api
-TypeScript checks pass. Platform-api typecheck still reports existing Prisma
-JSON typing errors in blog, crawler settings, and other CMS handlers; the new
-Header & footer validation adds no errors. `git diff --check` passes.
-The Home route was restored to its purpose-built design (hero, audience cards,
-workflow showcase, integrations, testimonials, FAQ, and closing CTA) after the
-generic page renderer had flattened that presentation. Those sections and their
-display copy now read from the Home CMS record, and section output follows the
-CMS order. The seeded order matches the original design: audiences before the
-workflow showcase. The original Home headings use the sans-serif font again, and
-the hero eyebrow retains its uppercase treatment. Careers listing and application
-employment-type labels and the Careers CTA destination now read from CMS fields.
-The latest seed synchronized two seed-owned pages and preserved 61 unchanged or
-customized pages. An authenticated temporary Home preview rendered a draft
-marker through the restored layout with HTTP 200 and `noindex`; the preview API
-returned `no-store, private` and `noindex, nofollow, noarchive`. The Home draft
-version remained unchanged and the published content API did not contain the
-marker. Chrome review confirmed the restored Home typography and layout.
-Admin-web TypeScript validation and `git diff --check` pass. Phase 1 remains
-open: semantic field-to-component verification for every in-scope route,
-in-scope form runtime verification and save/publish verification are not
-complete. Interactive Chrome review on 2026-11-02 confirmed the CMS Pages
-workspace loads all 63 grouped records. Home's actual preview rendered its
-public navbar, sections, and footer in desktop and mobile modes after the brief
-initial load. Blog article preview remains unreviewed. Careers content, jobs,
-and applications are deferred per the user's current scope.
-See `docs/WEBSITE_CMS_PLAN.md` and
-`docs/WEBSITE_CMS_REMAINING_WORK.md` for the detailed progress record.
+Home keeps its purpose-built public composition while reading hero, section,
+FAQ, CTA, integration, testimonial, and UI copy from its CMS page. The editor
+now edits workflow preview tab labels, eyebrow, and descriptions; Home hero
+layout/alignment/tone/size and optional image affect the public component.
+Home audience images, feature-card media/alt text/links, integration
+destinations, and testimonial destinations are rendered from CMS fields. The
+Home editor hides generic layout/type/media/CTA controls for its fixed visual
+sections where those controls have no public renderer mapping. Generic Home
+feature-grid fallbacks now render image, alt, eyebrow, title, body, and link.
+Pricing JSON-LD uses CMS billing-unit labels.
+
+The Home renderer returned HTTP 200 from the running local server and its SSR
+HTML contained the expected hero heading and `centered`, `soft`, `large` CMS
+attributes. Next route types were regenerated after route removal; admin-web
+TypeScript validation and `git diff --check` pass. The browser-control host was
+unavailable for a fresh interactive review during this continuation. Earlier
+authenticated preview checks verified draft-only markers, noindex/private/no-
+store behavior, no published API leak, unchanged draft version, and saved Home
+navbar/footer settings. No content was saved or published during this review.
+
+Careers and its job detail/application pages and public-jobs proxy were removed
+from admin-web at the user's direction. The old database row is hidden and
+retained; the CMS shows 62 active records out of 63 records. Careers is excluded
+from Phase 1 acceptance. Phase 1 remains open: complete semantic field-to-
+component mapping for all remaining routes/forms, fresh representative preview
+reviews, Blog preview interaction, and save/publish and form runtime verification.
+The public Home visual-editor coverage for arbitrary block types remains limited
+to the supported purpose-built components and generic approved blocks.
 
 **Goal:** every agreed public route uses published CMS content for all supported
 copy and metadata, and editors can preview the same layout visitors will see.
@@ -271,14 +206,14 @@ copy and metadata, and editors can preview the same layout visitors will see.
 
 1. Finish field mappings for Home, Platform, Solutions, product details, Pricing,
    About, Resources, Contact, Demo, Legal, and all in-scope forms. Careers is
-   deferred until the user requests it.
+   removed from admin-web and excluded unless the user requests it again.
 2. Move remaining hardcoded copy, labels, consent text, validation messages,
    success messages, and section content into validated CMS fields.
 3. Keep in-scope dynamic workflows connected: contact/demo submissions and
    product actions continue through their existing services.
 4. Make draft previews apply the matching page draft and relevant global draft
    settings. Keep preview access short-lived, private, uncached, and noindex.
-5. Add explicit preview states for desktop, tablet, and mobile widths.
+5. Verify desktop, tablet, and mobile previews against the public route layout.
 6. Remove page-specific seed/import fallbacks from runtime rendering once the
    corresponding CMS content is present and verified.
 
@@ -291,7 +226,7 @@ copy and metadata, and editors can preview the same layout visitors will see.
 - The Blog article draft preview uses the public navbar, footer, draft article,
   and saved CMS theme; desktop/tablet/mobile and light/dark controls are
   available. Verify it interactively before sign-off.
-- Existing forms, applications, links, and product actions still work.
+- Existing forms and product actions still work.
 - Public pages read the published snapshot; drafts do not leak into public APIs,
   metadata, or generated SEO outputs.
 

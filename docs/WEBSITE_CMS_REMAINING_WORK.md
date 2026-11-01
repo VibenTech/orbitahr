@@ -12,9 +12,9 @@ documents to reflect delivered work, verification results, and remaining gaps.
 ### Page content coverage
 
 - Complete the field-to-component audit for every in-scope route. The route renderer,
-  current CMS field, source, preview, and publish map is already recorded in
-  `docs/WEBSITE_CMS_ROUTE_INVENTORY.md`; the remaining audit is to identify
-  visitor-facing text still embedded in page components and add its CMS fields.
+  current CMS field, source, preview, and publish map is recorded in
+  `docs/WEBSITE_CMS_ROUTE_INVENTORY.md`; the remaining audit must verify that
+  every visible editor field reaches the public renderer and the correct draft.
 - Move remaining static sections, detailed product copy, and form text into the
   CMS, including field labels, consent copy, and success messages.
 - Source-level JSX copy scan (2026-11-02) covered the public route files and
@@ -25,21 +25,19 @@ documents to reflect delivered work, verification results, and remaining gaps.
   `hero-showcase.tsx`) and in not-found metadata fallbacks. The unused legacy
   components are not routed or imported. This source scan does not replace
   rendered review of every page or verification of every editor field.
-- Contact, demo, and careers now server-render CMS page content. CMS fields
+- Contact and demo now server-render CMS page content. CMS fields
   cover their primary form labels, choices, and displayed states. Contact and
   demo retain their existing submission APIs. Per the user's current scope,
-  Careers page, listings, job detail, and application workflows are deferred
-  and are not Phase 1 acceptance items. The local public-jobs proxy currently
-  returns `404 Workspace not found`; this is recorded for future follow-up,
-  not as a blocker. Pricing plan values and
+  Careers page and job workflows were removed from admin-web per user direction.
+  The legacy CMS database row is hidden and retained; it was not deleted.
+  Pricing plan values and
   calculator labels are
   also CMS-managed and the calculator renders from the page's current published
   or preview data. Blog article navigation/category/author labels now read from
-  Blog page CMS data in public articles and admin draft previews. Contact,
-  Demo, Careers listing, and Careers application components no longer use
-  hardcoded UI-copy fallbacks; their labels, choices, and messages resolve from
-  seeded CMS fields, including required-field and invalid-email validation
-  copy. Audit in-scope routes for any remaining hardcoded visitor-facing copy
+  Blog page CMS data in public articles and admin draft previews. Contact and
+  Demo components no longer use hardcoded UI-copy fallbacks; their labels,
+  choices, and messages resolve from seeded CMS fields, including required-field
+  and invalid-email validation copy. Audit in-scope routes for any remaining hardcoded visitor-facing copy
   and verify Contact and Demo form submissions end to end. About
   and Use Cases no longer have hardcoded parent-layout SEO metadata. About and
   Use Cases JSON-LD and Pricing Product/Offer JSON-LD now derive from the page
@@ -65,16 +63,17 @@ documents to reflect delivered work, verification results, and remaining gaps.
   testimonials, FAQ, CTA, and interface copy. It renders sections in CMS order;
   the seed order preserves the original audience-before-workflow sequence. The
   original sans-serif Home heading and uppercase eyebrow styling were restored
-  and checked in Chrome. Careers employment-type labels and the Careers CTA
-  destination now come from CMS fields. The latest seed synchronized two
+  and checked in Chrome. The Careers page and job-detail/application UI were
+  subsequently removed from admin-web. The latest seed synchronized two
   seed-owned pages and preserved 61 unchanged or customized pages. An
   authenticated temporary draft preview passed the SSR isolation check
   (HTTP 200, noindex, private/no-store API response, unchanged draft version,
   and no published API leak). A direct-text source scan is complete; the
   semantic field-to-component audit remains. Editor preview controls,
   save/publish behavior, and in-scope
-  form workflow checks remain outstanding. Careers jobs/application review is
-  deferred per the user's current scope.
+  form workflow checks remain outstanding. Careers and job workflow support
+  was removed from admin-web per the user's current scope; the legacy CMS row is
+  hidden and retained in the database.
 
 ### Page builder and previews
 
@@ -96,12 +95,16 @@ documents to reflect delivered work, verification results, and remaining gaps.
   remains token/sample UI rather than a full public page.
 
 - Interactive Chrome review on 2026-11-02 confirmed the CMS Pages workspace
-  loads all 63 grouped records and Home's actual preview renders the public
-  navbar, page sections, and footer. Desktop and mobile preview controls were
+  loaded all 63 grouped records before the later Careers removal. The editor now
+  shows 62 active records. Home's actual preview rendered the public navbar,
+  page sections, and footer. Desktop and mobile preview controls were
   exercised successfully after the initial loading state. Blog article preview,
   in-scope form validation/submission, and save/publish interaction still need
-  review. Careers workflows are excluded from current Phase 1 scope per user
-  direction.
+  review. Per user direction, the Careers page and job-detail/application UI,
+  public jobs proxy, CMS seed/list entry, sitemap entry, and generated
+  `llms.txt` entry have been removed from admin-web. The old CMS database row
+  is hidden and retained; it was not deleted. The tenant recruitment workflow
+  remains separate.
 
 ### Rich text and editorial taxonomy
 

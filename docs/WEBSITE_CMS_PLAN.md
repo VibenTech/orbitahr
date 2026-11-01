@@ -6,79 +6,71 @@ Purpose: show what is implemented, what is partial, and what remains for review.
 This document describes the current repository state. Items in the roadmap are
 planned work, not features that are already available in the admin.
 The Phase 0 repository route/content inventory is in
-`docs/WEBSITE_CMS_ROUTE_INVENTORY.md`. Its route-by-route renderer, editable
-fields, content source, preview, and publish mapping is complete, as is the
+`docs/WEBSITE_CMS_ROUTE_INVENTORY.md`. Its source-level route renderer, editable
+fields, content source, preview, and publish mapping is documented, as is the
 screen-level interactive CMS editor review. Phase 0 is still in progress because
 editor save/publish verification and team capacity/owner confirmation remain
 incomplete. No repository source establishes named owners or available hours.
-Dates are unassigned. The local
-migration/seed preserved all 63 website CMS page records, and all fixed/product
-routes passed the HTTP availability sweep. Interactive Chrome review covered
+Dates are unassigned. The local migration/seed preserved all 63 website CMS database records; the
+editor now shows 62 active records after Careers was removed. Fixed/product
+routes passed the original HTTP availability sweep. Interactive Chrome review covered
 Pages, Design & theme, Header & Footer, Blog, Media, and Search & crawlers. It
 verified the page editor and actual-page preview, shared header/footer preview,
 theme controls, article draft preview, media controls, and crawler previews. The
 Pages review covered page content, hero/design, sections and FAQs, SEO/social,
 revision history, CMS pricing, and page switching. It also found and
 fixed a false unsaved-changes warning when switching clean pages. No draft
-changes were saved or published. Pricing, Payroll, and About rendered in the
-initial public review. That review also found loading/empty states on Contact,
-Careers, and Demo; follow-up review after Phase 1 server-loading changes
-confirmed those pages now show their CMS copy and forms. Per the user's current
-scope, Careers page, listings, job detail, and application workflows are
-deferred and excluded from Phase 1 acceptance; their local jobs-proxy issue is
-not a blocker. See the route inventory for details.
+changes were saved or published. Pricing, Payroll, and About rendered in the initial public review. That review
+also found loading/empty states on Contact, Careers, and Demo; Contact and Demo
+were subsequently changed to server-load their CMS copy and forms. Per user
+direction, the Careers page, job detail/application routes, public jobs proxy,
+and CMS navigation exposure were removed from admin-web. Its legacy database
+row is hidden and retained. See the route inventory for details.
 Phase 0 remains open until editor save/publish paths are verified and team
 capacity/owners are confirmed.
 
 ## Phase 1 progress — in progress (2026-11-02)
 
-Phase 1 work has started. Contact, Demo, and Careers now load their CMS page on
-the server, so their public copy is visible before client-side workflows load.
-Their form labels, options, and user-facing states are seeded as CMS sections;
-Contact and Demo submissions still use their existing public APIs, and Careers
-job/application records remain in the job workflow. Page preview grants now
-snapshot saved draft theme, navigation, and footer settings, and the page editor
-offers desktop, tablet, and mobile viewport controls. Contact, Demo, and Careers
-were visually rechecked. The Careers jobs integration now connects through a
-dedicated server proxy to the tenant API; the tenant API mounts its public jobs
-router using the current job/application schema, and the client maps listing
-payload and multipart form fields to that API. Admin-web and tenant-api TypeScript
-checks pass. Runtime verification remains pending because tenant-api was not
-listening on port 4002. Job applications require the one-time tenant job-board
-secret in the server-only `ORBITAHR_PUBLIC_JOBS_APPLY_SECRET` environment
-variable. An authenticated HTTP preview check successfully
-rendered an unsaved draft marker on Home, Pricing, Contact, Demo, Careers,
-About, and `/products/attendance`; each route returned 200 with noindex
-metadata. Home also rendered its saved navbar/footer snapshot, the published
-API excluded the marker, and the page draft version stayed unchanged. Interactive
-viewport controls, save, publish, and form submission checks have not been
-completed. Pricing display
-labels and units, the contact address label, and contact/demo/careers workflow
-errors now use seeded CMS copy rather than hardcoded or raw API error text. The
-Pricing route renders its interactive calculator from CMS plans and copy. Blog
-article navigation/category/author labels come from the CMS Blog page for both
-published articles and admin draft previews. CMS-internal `form-copy` sections
-no longer render as public page sections. Contact, Demo, Careers listing, and
-Careers job-application components no longer contain hardcoded UI-copy
-fallbacks; labels, choices, and user-facing states come from CMS fields seeded
-with the current wording. The admin-web TypeScript check passes. Browser review
-of these latest changes is still pending. Read-only local route checks returned
-HTTP 200 for Home, Pricing, Contact, Demo, and Careers, with expected CMS
-headings, pricing labels, and form copy in server-rendered HTML. These checks do not
-verify interactive preview controls, save/publish, or form submission
-behavior. The Blog
-article preview has also been updated to render the shared public navbar,
-footer, and saved theme draft with responsive and light/dark controls. That UI
-change still needs interactive browser review. Required-field and invalid-email
-messages now use CMS fields on Contact, Demo, and Careers job application. About
-and Use Cases had static parent-layout SEO metadata that overrode CMS data; those
-static tags were removed. About and Use Cases JSON-LD and Pricing Product/Offer
-JSON-LD now use the page snapshot passed to the shared renderer, including draft
-preview content. The latest safe seed synchronized 3 seed-owned pages and
-preserved 60 unchanged or customized pages. Authenticated local preview requests
-confirmed the draft heading, title, description, and JSON-LD on About, Use Cases,
-and Pricing (HTTP 200, noindex); no draft was saved or published. Phase 1 is not
-complete.
+Page content, pricing, common SEO/social metadata, shared header/footer settings,
+and the public page draft-preview grant are implemented. Contact and Demo
+server-render their CMS copy and retain their existing submission APIs. Pricing
+plans, comparison data, FAQs, calculator labels, and units come from the CMS
+page snapshot. About and Use Cases metadata and structured data, plus Pricing
+Product/Offer structured data, use the same page snapshot as the renderer.
+Blog article admin previews use draft article content, Blog page display labels,
+and the shared public header/footer and theme.
+
+The purpose-built Home renderer preserves the approved visual layout while
+reading its hero, sections, FAQ, CTA, integrations, testimonials, and interface
+copy from its CMS page. This review connected hero layout/alignment/tone/size
+and optional media to that renderer. The Home editor now exposes workflow tab
+content and hides generic section layout/type/media/CTA controls for fixed
+purpose-built Home sections when those values have no renderer mapping. Home
+feature-card media/alt text/links, audience images, integration destinations,
+and testimonial destinations are passed to their public components. Generic
+feature-grid fallback rendering now includes item media, alt text, eyebrow,
+body, and destination. Pricing schema unit text now uses the CMS billing-unit
+labels.
+
+Verification on 2026-11-02: Next route types were regenerated after removed
+Careers routes; admin-web TypeScript validation and `git diff --check` pass. The
+running local Home route returned HTTP 200 and server-rendered the expected
+CMS hero heading with centered/soft/large design data attributes. The browser
+control host was unavailable for a fresh interactive review in this
+continuation, so these renderer changes have not been visually reviewed in the
+CMS preview. Earlier authenticated preview checks confirmed draft-only content,
+noindex/private/no-store behavior, unchanged draft version, no published API
+leak, and saved Home navigation/footer snapshots. No page was saved or
+published during this review.
+
+Phase 1 remains open. The field-to-component audit and representative previews
+must cover every in-scope route family, remaining dedicated form/product
+components, save/publish behavior, and form runtime behavior. Blog article
+preview interaction also needs review. Careers and job-detail/application UI
+and the admin-web public-jobs proxy were removed per user direction; the legacy
+CMS database row is hidden and retained. There are 63 database records and 62
+active records shown in the CMS. Team owners/capacity remain unconfirmed and
+dates are unassigned.
 
 The shared Header & footer editor and public components now support CMS-managed
 screen-reader labels for desktop/mobile navigation, the home link, footer
@@ -106,9 +98,11 @@ rendered its public navbar, sections, and footer in both desktop and mobile
 preview modes after the brief initial loading state. The Blog article modal,
 in-scope form validation/submission, and save/publish interaction remain
 unverified. Per the user's current scope, Careers listings, job details, and
-application workflows are deferred and excluded from Phase 1 acceptance. The
-local jobs proxy error (`404 Workspace not found`) is recorded for future
-follow-up and is not a current phase blocker.
+application workflows are outside the requested scope. On 2026-11-02 the
+Careers landing page and job-detail/application routes, public-jobs proxy,
+seeded admin copy, CMS editor listing, sitemap entry, and `llms.txt` listing
+were removed from admin-web. The legacy CMS database row remains hidden and was
+not deleted. The tenant recruitment workflow remains separate from admin-web.
 
 A source-level JSX scan of public route files and renderer components found no
 literal visible page-copy nodes in active renderers. The remaining literals
@@ -122,8 +116,7 @@ and CTA content and supporting labels resolve from the Home CMS record, and
 their rendered order follows the stored CMS section order. The seed order now
 matches the original layout, with the audience cards before the workflow
 showcase. Chrome review confirmed the original sans-serif Home headings and
-uppercase hero eyebrow. Careers employment-type labels and the Careers CTA
-destination are also CMS-managed. The latest safe seed synchronized two
+uppercase hero eyebrow. The latest safe seed synchronized two
 seed-owned pages and preserved 61 unchanged or customized pages. An authenticated
 temporary Home preview rendered a draft-only marker through the public Home
 layout (HTTP 200, noindex); the preview API returned private/no-store and noindex
@@ -171,9 +164,9 @@ save/publish behavior still need interactive review.
 
 ### Website content and seed
 
-- The CMS seed inventory contains 63 routes: the fixed marketing/legal routes
-  and 46 product detail routes. Seed synchronization preserves pages that have
-  been customized.
+- The seed inventory contains 62 active routes: 16 fixed marketing/legal routes
+  and 46 product detail routes. A legacy Careers CMS database row remains hidden.
+  Seed synchronization preserves pages that have been customized.
 - The CMS seed was run with `CMS_SEED_ONLY=1`; the most recent run synchronized
   one seed-managed page and preserved 62 unchanged or customized pages. The
   latest run synchronized the Blog page to add reusable article display labels;
@@ -186,14 +179,12 @@ save/publish behavior still need interactive review.
   calculator. This is the
   source of truth for **website pricing**; it is not a shared commercial plan
   catalogue for tenant subscriptions or existing customer contracts.
-- Contact, demo, and careers load their page content from CMS on the server.
-  Contact and demo form labels, choices, and displayed states have CMS fields;
-  form submissions remain connected to their existing APIs. Careers page copy
-  and job/application interface labels have CMS fields, while jobs and
-  applications remain in the job workflow. Careers is deferred from the
-  current acceptance scope per user direction. The source-level direct-text
-  scan found no hardcoded visible copy in active public renderers; field-level
-  completeness and interactions still need review for the in-scope routes.
+- Contact and Demo load their page content from CMS on the server. Their form
+  labels, choices, and displayed states have CMS fields; submissions remain
+  connected to existing APIs. Careers and job-detail/application UI were
+  removed from admin-web per user direction. The source-level direct-text scan
+  found no hardcoded visible copy in active public renderers; field-level
+  completeness and interactions still need review for in-scope routes.
 
 ### Global site settings
 
@@ -248,15 +239,16 @@ save/publish behavior still need interactive review.
   builder. There is no drag-and-drop, duplicate/hide/nest workflow, reusable
   block library, page template picker, or editor-created section type. Existing
   sections can be added, reordered with controls, edited, and removed.
-- **Page field coverage:** page templates still need a complete field-to-
-  component audit. Contact and demo forms and any remaining specialized page
-  controls need field-by-field verification. Careers is deferred from the
-  current scope by user direction.
-- **Actual-page preview:** page preview grants now capture saved draft theme,
+- **Page field coverage:** the field-to-component audit remains in progress.
+  Home hero design, Home workflow tabs, feature-card media/alt/links, and pricing
+  schema units now map to their renderers. Contact/Demo forms, product actions,
+  and other route-specific controls still need field-by-field verification.
+- **Actual-page preview:** page preview grants capture saved draft theme,
   navbar, and footer settings and offer desktop, tablet, and mobile viewport
-  controls. This behavior has not yet been rechecked in an authenticated admin
-  browser session. Theme settings still have a token/sample preview, not a
-  full-site interactive theme preview.
+  controls. Chrome previously confirmed Home's actual preview at desktop and
+  mobile widths. Current field-mapping changes still need a fresh interactive
+  preview review. Theme settings have a token/sample preview, not a full-site
+  interactive theme preview.
 - **Publishing foundation:** there is no scheduled publishing, review/approval
   workflow, redirect manager, durable cache-invalidation outbox, or CMS activity
   log. Publishing relies on the current API/cache revalidation windows.

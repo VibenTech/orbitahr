@@ -29,7 +29,7 @@ export function CmsHomePage({ page }: { page: PublishedCmsPage }) {
         exploreSuffix={copy('audienceExploreSuffix')}
         illustrationNote={copy('audienceIllustrationNote')}
         copy={Object.fromEntries((labelsSection?.items ?? []).map((label) => [label.id, label.body]))}
-        audiences={(item.items ?? []).map((audience) => ({ id: audience.id, label: audience.eyebrow ?? '', title: audience.title, description: audience.body, href: audience.href ?? '' }))}
+        audiences={(item.items ?? []).map((audience) => ({ id: audience.id, label: audience.eyebrow ?? '', title: audience.title, description: audience.body, href: audience.href ?? '', imageUrl: audience.imageUrl, imageAlt: audience.imageAlt }))}
       />;
       if (item.id === 'workflow') return <section key={item.id} className="home-tour-section" id="platform" aria-labelledby="home-tour-heading">
         <div className="container home-tour-grid">
@@ -50,7 +50,7 @@ export function CmsHomePage({ page }: { page: PublishedCmsPage }) {
         eyebrow={item.eyebrow}
         heading={item.title}
         description={item.body}
-        items={item.items.map((integration) => ({ name: integration.title, detail: integration.body, logo: integration.imageUrl || null, short: integration.eyebrow ?? integration.title, comingSoon: integration.eyebrow?.toLowerCase() === 'coming soon' }))}
+        items={item.items.map((integration) => ({ name: integration.title, detail: integration.body, logo: integration.imageUrl || null, logoAlt: integration.imageAlt, href: integration.href, short: integration.eyebrow ?? integration.title, comingSoon: integration.eyebrow?.toLowerCase() === 'coming soon' }))}
         copy={Object.fromEntries((labelsSection?.items ?? []).map((label) => [label.id, label.body]))}
       /> : null;
       if (item.id === 'testimonials') return item.items?.length ? <HomeTestimonialsCarousel
@@ -58,7 +58,7 @@ export function CmsHomePage({ page }: { page: PublishedCmsPage }) {
         eyebrow={item.eyebrow}
         heading={item.title}
         description={item.body}
-        items={item.items.map((testimonial) => ({ id: testimonial.id, name: testimonial.title, role: testimonial.eyebrow ?? '', quote: testimonial.body, portrait: testimonial.imageUrl }))}
+        items={item.items.map((testimonial) => ({ id: testimonial.id, name: testimonial.title, role: testimonial.eyebrow ?? '', quote: testimonial.body, portrait: testimonial.imageUrl, href: testimonial.href }))}
         copy={Object.fromEntries((labelsSection?.items ?? []).map((label) => [label.id, label.body]))}
       /> : null;
       if (item.id === 'faq') return <section key={item.id} className="home-reference-faq" id="faq">
@@ -86,7 +86,12 @@ function FallbackSection({ section }: { section: HomeSection }) {
   return <section id={section.id} className="cms-public-section" data-layout={section.layout ?? 'standard'} data-kind={section.kind ?? 'content'}>
     <div className="cms-public-section-copy">{section.eyebrow && <p className="home-eyebrow">{section.eyebrow}</p>}{section.title && <h2>{section.title}</h2>}{section.body && <p>{section.body}</p>}{section.ctaLabel && section.ctaHref && <Link className="btn-primary" href={section.ctaHref}>{section.ctaLabel}</Link>}</div>
     {section.kind === 'faq' && <div className="cms-public-faq">{(section.items ?? []).map((item: CmsContentItem) => <details key={item.id}><summary>{item.title}</summary><p>{item.body}</p></details>)}</div>}
-    {section.kind === 'feature-grid' && <div className="cms-public-card-grid">{(section.items ?? []).map((item: CmsContentItem) => <article className="cms-public-card" key={item.id}><strong>{item.title}</strong><p>{item.body}</p></article>)}</div>}
+    {section.kind === 'feature-grid' && <div className="cms-public-card-grid">{(section.items ?? []).map((item: CmsContentItem) => {
+      const card = <>{item.imageUrl && <img src={item.imageUrl} alt={item.imageAlt ?? ''} loading="lazy" />}{item.eyebrow && <small>{item.eyebrow}</small>}<strong>{item.title}</strong>{item.body && <p>{item.body}</p>}</>;
+      return item.href
+        ? <Link className="cms-public-card" key={item.id} href={item.href}>{card}</Link>
+        : <article className="cms-public-card" key={item.id}>{card}</article>;
+    })}</div>}
     {section.kind === 'stats' && <div className="cms-public-stats">{(section.items ?? []).map((item: CmsContentItem) => <div key={item.id}><strong>{item.body}</strong><span>{item.title}</span></div>)}</div>}
     {section.kind === 'bullet-list' && <ul className="cms-public-bullets">{(section.items ?? []).map((item: CmsContentItem) => <li key={item.id}><strong>{item.title}</strong>{item.body && <span>{item.body}</span>}</li>)}</ul>}
     {section.kind !== 'faq' && section.kind !== 'feature-grid' && section.kind !== 'stats' && section.kind !== 'bullet-list' && section.imageUrl && <img src={section.imageUrl} alt={section.imageAlt} loading="lazy" />}

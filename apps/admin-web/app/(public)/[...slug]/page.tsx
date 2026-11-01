@@ -9,7 +9,9 @@ interface Props {
 
 async function resolvePage({ params }: Props) {
   const { slug } = await params;
-  return getPublishedCmsPageByRoute(`/${slug.join('/')}`);
+  const route = `/${slug.join('/')}`;
+  if (route === '/careers' || route.startsWith('/careers/')) return null;
+  return getPublishedCmsPageByRoute(route);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

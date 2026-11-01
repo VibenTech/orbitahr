@@ -41,7 +41,7 @@ export function CmsPublicPage({ page }: { page: PublishedCmsPage }) {
                 '@type': 'UnitPriceSpecification',
                 price: plan.perMo.toFixed(2),
                 priceCurrency: plan.currency,
-                unitText: plan.billingBasis === 'PER_EMPLOYEE' ? 'per employee / month' : 'per month',
+                unitText: plan.billingBasis === 'PER_EMPLOYEE' ? copy('pricePerEmployeeUnit') : copy('pricePerMonthUnit'),
               },
             }),
         description: plan.features.join(', '),

@@ -1,10 +1,11 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import Link from "next/link"
 import { ArrowLeft, ArrowRight, Pause, Play, Star } from "lucide-react"
 
-export function HomeTestimonialsCarousel({ items: cmsItems, eyebrow, heading, description, copy = {} }: { items?: { id: string; name: string; role: string; quote: string; portrait?: string }[]; eyebrow?: string; heading?: string; description?: string; copy?: Record<string, string> }) {
-  const testimonials = (cmsItems ?? []).map((item) => ({ name: item.name, role: item.role, quote: item.quote, portrait: item.portrait ?? '' }))
+export function HomeTestimonialsCarousel({ items: cmsItems, eyebrow, heading, description, copy = {} }: { items?: { id: string; name: string; role: string; quote: string; portrait?: string; href?: string }[]; eyebrow?: string; heading?: string; description?: string; copy?: Record<string, string> }) {
+  const testimonials = (cmsItems ?? []).map((item) => ({ name: item.name, role: item.role, quote: item.quote, portrait: item.portrait ?? '', href: item.href }))
   const [active, setActive] = useState(0)
   const [paused, setPaused] = useState(false)
   const [hovered, setHovered] = useState(false)
@@ -78,7 +79,7 @@ export function HomeTestimonialsCarousel({ items: cmsItems, eyebrow, heading, de
               <article className={`home-testimonial-card home-testimonial-${position}`} key={testimonial.name} role="group" aria-roledescription="slide" aria-live={isActive ? "polite" : undefined} aria-hidden={!isActive} aria-label={isActive ? `${testimonial.name}, ${index + 1} of ${testimonials.length}` : undefined}>
                 <div className="home-testimonial-content">
                   {testimonial.portrait && <div className="home-testimonial-avatar" aria-hidden="true"><img src={testimonial.portrait} alt="" width={64} height={64} /></div>}
-                  <h3>{testimonial.name}</h3>
+                  <h3>{testimonial.href ? <Link href={testimonial.href}>{testimonial.name}</Link> : testimonial.name}</h3>
                   <p className="home-testimonial-role">{testimonial.role}</p>
                   <div className="home-testimonial-rating" aria-label={copy.testimonialRatingLabel}><span>{Array.from({ length: 5 }, (_, star) => <Star key={star} fill="currentColor" />)}</span><b>{copy.testimonialRatingValue}</b></div>
                   <blockquote>“{testimonial.quote}”</blockquote>

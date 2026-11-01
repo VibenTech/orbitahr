@@ -60,20 +60,6 @@ export interface PlatformAdmin {
   name: string;
 }
 
-export interface PublicJob {
-  id: string;
-  title: string;
-  description: string;
-  department: string;
-  location: string;
-  type: string;
-  isRemote: boolean;
-  salaryRange?: string;
-  postedAt: string;
-  requirements?: string;
-  benefits?: string;
-}
-
 export interface Tenant {
   id: string;
   slug: string;
@@ -475,15 +461,4 @@ export const api = {
   resendTenantCredentials: (id: string) =>
     request<{ message: string }>(`/api/platform/tenants/${id}/resend-credentials`, { method: 'POST' }),
 
-  // ── Public Jobs ───────────────────────────────────────────────────────────
-  getPublicJobs: async () => (await request<{ items: PublicJob[] }>('/api/public/jobs/v1/listings?tenant=orbitahr')).items,
-  getPublicJob: (id: string) => request<PublicJob>(`/api/public/jobs/v1/listings/${encodeURIComponent(id)}?tenant=orbitahr`),
-  applyForJob: (data: FormData) => fetch('/api/public/jobs/v1/applications?tenant=orbitahr', {
-    method: 'POST',
-    body: data,
-  }).then(async res => {
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.message || 'Failed to apply');
-    return json;
-  }),
 };

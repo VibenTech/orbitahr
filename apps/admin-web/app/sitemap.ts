@@ -116,12 +116,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'monthly',
       priority: 0.4,
     },
-    {
-      url: `${SITE_URL}/careers`,
-      lastModified: NOW,
-      changeFrequency: 'weekly',       /* updated frequently as jobs open/close */
-      priority: 0.65,
-    },
     /* Legal — low priority but must be indexed */
     {
       url: `${SITE_URL}/privacy`,
@@ -164,12 +158,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const route = new URL(entry.url).pathname
     knownRoutes.add(route)
     const cms = cmsByRoute.get(route)
-    if (cms?.seo.noIndex) return []
+    if (route === '/careers' || cms?.seo.noIndex) return []
     if (!cms) return [entry]
     return [{ ...entry, url: safeCanonical(cms), lastModified: cms.publishedAt ? new Date(cms.publishedAt) : entry.lastModified }]
   })
   for (const cms of publishedPages) {
-    if (!cms.route.startsWith('/') || cms.route.startsWith('//') || knownRoutes.has(cms.route) || cms.seo.noIndex) continue
+    if (cms.route === '/careers' || cms.route.startsWith('/careers/') || !cms.route.startsWith('/') || cms.route.startsWith('//') || knownRoutes.has(cms.route) || cms.seo.noIndex) continue
     cmsPages.push({ url: safeCanonical(cms), lastModified: cms.publishedAt ? new Date(cms.publishedAt) : NOW, changeFrequency: 'monthly', priority: 0.6 })
   }
   const blogEntries: MetadataRoute.Sitemap = blogPosts.filter((post) => !post.noIndex).map((post) => ({ url: `${SITE_URL}/blog/${post.slug}`, lastModified: post.publishedAt ? new Date(post.publishedAt) : NOW, changeFrequency: 'monthly', priority: 0.55 }))
