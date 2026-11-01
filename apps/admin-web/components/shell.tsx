@@ -11,6 +11,7 @@ import {
   InboxIcon,
   Megaphone,
   MailCheck,
+  PanelsTopLeft,
   LogOut,
   Menu,
   X,
@@ -22,6 +23,7 @@ const navItems = [
   { href: '/tenants', label: 'Tenants', icon: Building2 },
   { href: '/demo-requests', label: 'Demo Requests', icon: InboxIcon },
   { href: '/marketing', label: 'Marketing Hub', icon: Megaphone },
+  { href: '/website-cms', label: 'Website CMS', icon: PanelsTopLeft },
   { href: '/settings', label: 'SMTP & Mailing', icon: MailCheck },
 ];
 

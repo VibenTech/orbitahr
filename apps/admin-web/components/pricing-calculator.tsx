@@ -4,14 +4,18 @@ import React, { useState } from "react"
 import Link from "next/link"
 import { ArrowRight, Check, Users, Star, Zap, Shield, TrendingUp } from "lucide-react"
 
-import { plans } from "@/lib/pricing-data"
+import type { Plan } from "@/lib/pricing-data"
 
-export function PricingCalculator() {
+type CmsPlan = Omit<Plan, 'currency' | 'billingBasis'> & { currency: string; billingBasis: 'PER_EMPLOYEE' | 'FLAT_FEE' }
+
+export function PricingCalculator({ plans: activePlans, copy }: { plans: CmsPlan[]; copy: Record<string, string> }) {
   const [annual, setAnnual] = useState(false)
   const [headcount, setHeadcount] = useState(25)
+  const text = (key: string) => copy[key] ?? ''
+  const markers = text('teamSizeRangeMarkers').split('\n').map((value) => value.trim()).filter(Boolean)
 
   return (
-    <section style={{ background: "var(--surface)", padding: "3rem 0 5rem", borderTop: "1px solid var(--border)" }}>
+    <section aria-label={text('plansRegionLabel')} style={{ background: "var(--surface)", padding: "3rem 0 5rem", borderTop: "1px solid var(--border)" }}>
       <div className="container">
 
         {/* Controls: segmented toggle + headcount slider */}
@@ -20,7 +24,7 @@ export function PricingCalculator() {
           {/* Segmented toggle */}
           <div
             role="group"
-            aria-label="Billing period"
+            aria-label={text('billingPeriodLabel')}
             style={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", width: "20rem", maxWidth: "100%", padding: "4px", borderRadius: "999px", border: "1px solid var(--border)", background: "var(--surface)", boxShadow: "0 4px 16px rgba(0,0,0,0.08)" }}
           >
             <span
@@ -43,7 +47,7 @@ export function PricingCalculator() {
               aria-pressed={!annual}
               style={{ position: "relative", zIndex: 1, minHeight: "2.75rem", minWidth: 0, padding: "0.5rem 1rem", whiteSpace: "nowrap", borderRadius: "999px", border: "none", background: "transparent", color: !annual ? "#ffffff" : "var(--text-muted)", fontWeight: 600, fontSize: "0.875rem", cursor: "pointer", transition: "color 0.3s", display: "inline-flex", alignItems: "center", justifyContent: "center", fontFamily: "inherit" }}
             >
-              Monthly
+              {text('monthlyLabel')}
             </button>
             <button
               type="button"
@@ -51,9 +55,9 @@ export function PricingCalculator() {
               aria-pressed={annual}
               style={{ position: "relative", zIndex: 1, minHeight: "2.75rem", minWidth: 0, padding: "0.5rem 1rem", whiteSpace: "nowrap", borderRadius: "999px", border: "none", background: "transparent", color: annual ? "#ffffff" : "var(--text-muted)", fontWeight: 600, fontSize: "0.875rem", cursor: "pointer", transition: "color 0.3s", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "0.5rem", fontFamily: "inherit" }}
             >
-              Annual
+              {text('annualLabel')}
               <span style={{ fontSize: "0.625rem", fontWeight: 700, flexShrink: 0, padding: "2px 6px", borderRadius: "4px", background: annual ? "rgba(255,255,255,0.22)" : "var(--primary-glow)", color: annual ? "#ffffff" : "var(--primary)", transition: "background 0.3s, color 0.3s" }}>
-                −20%
+                {text('annualDiscountLabel')}
               </span>
             </button>
           </div>
@@ -63,14 +67,14 @@ export function PricingCalculator() {
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.875rem" }}>
               <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: 600 }}>
                 <Users size={11} style={{ display: "inline", marginRight: "6px", verticalAlign: "-1px" }} />
-                Team size
+                {text('teamSizeLabel')}
               </span>
               <span style={{ display: "flex", alignItems: "baseline", gap: "0.25rem" }}>
                 <span className="font-serif" style={{ fontSize: "1.625rem", color: "var(--primary)", lineHeight: 1, fontWeight: 400 }}>
                   {headcount}{headcount >= 500 ? "+" : ""}
                 </span>
                 <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                  employee{headcount === 1 ? "" : "s"}
+                  {headcount === 1 ? text('employeeSingularLabel') : text('employeePluralLabel')}
                 </span>
               </span>
             </div>
@@ -81,23 +85,24 @@ export function PricingCalculator() {
               step={5}
               value={headcount}
               onChange={(e) => setHeadcount(Number(e.target.value))}
-              aria-label="Team size"
+              aria-label={text('teamSizeLabel')}
               className="pricing-range"
               style={{ width: "100%", "--fill": `${((headcount - 5) / (500 - 5)) * 100}%` } as React.CSSProperties}
             />
             <div style={{ display: "flex", justifyContent: "space-between", marginTop: "0.5rem", fontSize: "0.6875rem", color: "var(--text-muted)" }}>
-              <span>5</span><span>50</span><span>200</span><span>500+</span>
+              {markers.map((marker) => <span key={marker}>{marker}</span>)}
             </div>
           </div>
         </div>
 
         {/* Plan cards */}
         <div className="grid-pricing" style={{ gap: "1.25rem", maxWidth: "62rem", margin: "0 auto" }}>
-          {plans.map(({ name, tag, perMo, perAnnualMo, maxSeats, features, cta, href, featured }, i) => {
+          {activePlans.map(({ name, tag, perMo, perAnnualMo, maxSeats, features, cta, href, featured, currency, billingBasis }, i) => {
             const per = annual ? perAnnualMo : perMo
-            const seats = Math.min(headcount, maxSeats === Infinity ? headcount : maxSeats)
-            const fits = headcount <= maxSeats
-            const monthlyTotal = per !== null ? seats * per : null
+            const seats = maxSeats === null ? headcount : Math.min(headcount, maxSeats)
+            const fits = maxSeats === null || headcount <= maxSeats
+            const monthlyTotal = per !== null ? (billingBasis === "FLAT_FEE" ? per : seats * per) : null
+            const money = (amount: number) => new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount)
             return (
               <div
                 key={name}
@@ -132,7 +137,7 @@ export function PricingCalculator() {
                   {featured ? (
                     <span className="shimmer-badge" style={{ display: "inline-flex", alignItems: "center", gap: "0.375rem", padding: "0.25rem 0.75rem", background: "rgba(255,255,255,0.18)", border: "1px solid rgba(255,255,255,0.3)", borderRadius: "999px", fontSize: "0.6875rem", fontWeight: 700, color: "#ffffff", marginBottom: "1rem", backdropFilter: "blur(8px)" }}>
                       <Star size={10} fill="#ffffff" stroke="none" />
-                      Most popular
+                      {text('featuredPlanLabel')}
                     </span>
                   ) : (
                     <p style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: 600, marginBottom: "0.625rem" }}>
@@ -153,30 +158,29 @@ export function PricingCalculator() {
                     {per !== null ? (
                       <>
                         <div style={{ display: "flex", alignItems: "baseline", gap: "0.25rem" }}>
-                          <span style={{ fontSize: "0.9375rem", color: featured ? "rgba(255,255,255,0.7)" : "var(--text-muted)" }}>$</span>
                           <span className="font-serif" style={{ fontSize: "3.25rem", lineHeight: 1, fontWeight: 400, color: featured ? "#ffffff" : "var(--text-primary)", letterSpacing: "-0.02em", transition: "color 0.3s" }}>
-                            {per}
+                            {money(per)}
                           </span>
-                          <span style={{ fontSize: "0.8125rem", color: featured ? "rgba(255,255,255,0.7)" : "var(--text-muted)" }}>/emp/mo</span>
+                          <span style={{ fontSize: "0.8125rem", color: featured ? "rgba(255,255,255,0.7)" : "var(--text-muted)" }}>{billingBasis === "PER_EMPLOYEE" ? text('pricePerEmployeeUnit') : text('pricePerMonthUnit')}</span>
                         </div>
                         <p style={{ marginTop: "0.5rem", fontSize: "0.8125rem", color: featured ? "rgba(255,255,255,0.85)" : "var(--text-primary)", fontWeight: 500 }}>
                           {fits ? (
                             <>
-                              <span style={{ color: featured ? "rgba(255,255,255,0.6)" : "var(--text-muted)" }}>Your team:</span>{" "}
-                              ${(monthlyTotal ?? 0).toLocaleString()}/mo
-                              {annual && <span style={{ color: featured ? "rgba(255,255,255,0.6)" : "var(--text-muted)" }}> · billed yearly</span>}
+                              <span style={{ color: featured ? "rgba(255,255,255,0.6)" : "var(--text-muted)" }}>{text('teamTotalPrefix')}</span>{" "}
+                              {money(monthlyTotal ?? 0)}{text('pricePerMonthUnit')}
+                              {annual && <span style={{ color: featured ? "rgba(255,255,255,0.6)" : "var(--text-muted)" }}> · {text('billedYearlyLabel')}</span>}
                             </>
                           ) : (
                             <span style={{ color: featured ? "rgba(255,255,255,0.65)" : "var(--text-muted)" }}>
-                              Beyond {maxSeats} seats — see {i === 0 ? "Professional" : "Enterprise"} →
+                              {text('beyondSeatLimitPrefix')} {maxSeats} {text('seatsLabel')} — {text('seePlanPrefix')} {activePlans[i + 1]?.name ?? text('enterprisePlanLabel')} →
                             </span>
                           )}
                         </p>
                       </>
                     ) : (
                       <>
-                        <p className="font-serif" style={{ fontSize: "2.5rem", lineHeight: 1, color: "var(--text-primary)", fontWeight: 400, letterSpacing: "-0.02em" }}>Custom</p>
-                        <p style={{ marginTop: "0.5rem", fontSize: "0.8125rem", color: "var(--text-muted)" }}>Volume pricing & custom terms</p>
+                        <p className="font-serif" style={{ fontSize: "2.5rem", lineHeight: 1, color: "var(--text-primary)", fontWeight: 400, letterSpacing: "-0.02em" }}>{text('customPriceLabel')}</p>
+                        <p style={{ marginTop: "0.5rem", fontSize: "0.8125rem", color: "var(--text-muted)" }}>{text('customTermsLabel')}</p>
                       </>
                     )}
                   </div>
@@ -215,9 +219,9 @@ export function PricingCalculator() {
         {/* Inline trust strip */}
         <div className="reveal visible" style={{ marginTop: "2.5rem", display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: "1.75rem", fontSize: "0.8125rem", color: "var(--text-muted)" }}>
           {[
-            { icon: Shield,      label: "No credit card required" },
-            { icon: Zap,         label: "Setup in 48 hours" },
-            { icon: TrendingUp,  label: "Cancel anytime" },
+            { icon: Shield,      label: text('trustNoCardLabel') },
+            { icon: Zap,         label: text('trustSetupLabel') },
+            { icon: TrendingUp,  label: text('trustCancelLabel') },
           ].map(({ icon: Icon, label }, i) => (
             <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
               <Icon size={13} color="var(--primary)" />

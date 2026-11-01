@@ -1,3 +1,6 @@
+import type { CmsFooter, CmsNavigation } from '@/lib/site-chrome';
+import type { CmsTheme } from '@/lib/cms-theme';
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
@@ -191,6 +194,185 @@ export interface MarketingCampaign {
   createdAt: string;
 }
 
+export interface CmsPage {
+  id: string;
+  slug: string;
+  route: string;
+  title: string;
+  template: string;
+  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+  draftContent: CmsContent;
+  draftSeo: CmsSeo;
+  draftVersion: number;
+  publishedVersion: number | null;
+  publishedAt: string | null;
+  updatedAt: string;
+  revisions?: CmsRevision[];
+}
+
+export interface CmsRevision {
+  id: string;
+  version: number;
+  title?: string;
+  changeNote: string | null;
+  createdById: string | null;
+  createdAt: string;
+}
+
+export interface CmsBlogDraft {
+  title: string;
+  excerpt: string;
+  body: string;
+  author: string;
+  category: string;
+  tags: string[];
+  coverImageUrl: string;
+  coverImageAlt: string;
+  seoTitle: string;
+  seoDescription: string;
+  noIndex: boolean;
+}
+
+export interface CmsBlogPost {
+  id: string;
+  slug: string;
+  publishedSlug: string | null;
+  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+  draft: CmsBlogDraft;
+  draftVersion: number;
+  publishedVersion: number | null;
+  publishedAt: string | null;
+  updatedAt: string;
+  revisions?: Array<CmsRevision & { slug?: string; snapshot?: CmsBlogDraft }>;
+}
+
+export interface CmsMediaAsset {
+  id: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  width: number | null;
+  height: number | null;
+  altText: string;
+  createdAt: string;
+  url: string;
+}
+
+export interface CmsCrawlerSettings {
+  robotsGroups: Array<{ userAgent: string; allow: string[]; disallow: string[] }>;
+  llmsTitle: string;
+  llmsDescription: string;
+  llmsLinks: Array<{ label: string; href: string; description: string }>;
+  includePublishedPages: boolean;
+}
+
+export interface CmsSiteThemeSettings {
+  theme: CmsTheme;
+  publishedTheme: CmsTheme;
+  draftVersion: number;
+  publishedVersion: number;
+  publishedAt: string;
+  revisions?: Array<{ id: string; version: number; theme: CmsTheme; changeNote: string | null; createdAt: string }>;
+}
+
+export interface CmsSiteChromeSettings {
+  navigation: CmsNavigation;
+  footer: CmsFooter;
+  draftVersion: number;
+  publishedVersion: number;
+  publishedAt: string;
+  revisions?: Array<{ id: string; version: number; navigation: CmsNavigation; footer: CmsFooter; changeNote: string | null; createdAt: string }>;
+}
+
+export interface CmsContent {
+  hero: {
+    heading: string;
+    description: string;
+    eyebrow?: string;
+    layout?: 'centered' | 'split';
+    alignment?: 'left' | 'center';
+    tone?: 'default' | 'soft' | 'brand';
+    size?: 'compact' | 'standard' | 'large';
+    imageUrl?: string;
+    imageAlt?: string;
+    primaryCtaLabel?: string;
+    primaryCtaHref?: string;
+    secondaryCtaLabel?: string;
+    secondaryCtaHref?: string;
+  };
+  sections: Array<{
+    id: string;
+    layout?: 'standard' | 'split' | 'banner';
+    kind?: 'content' | 'feature-grid' | 'stats' | 'faq' | 'bullet-list' | 'form-copy';
+    eyebrow: string;
+    title: string;
+    body: string;
+    imageUrl: string;
+    imageAlt: string;
+    ctaLabel: string;
+    ctaHref: string;
+    items?: CmsContentItem[];
+  }>;
+  pricing?: CmsPricingCatalog;
+  navigation?: CmsNavigation;
+  footer?: CmsFooter;
+}
+
+export interface CmsContentItem {
+  id: string;
+  eyebrow?: string;
+  title: string;
+  body: string;
+  imageUrl?: string;
+  imageAlt?: string;
+  href?: string;
+}
+
+export interface CmsPricingPlan {
+  id: string;
+  name: string;
+  tag: string;
+  monthlyPrice: number | null;
+  annualMonthlyPrice: number | null;
+  currency: string;
+  billingBasis: 'PER_EMPLOYEE' | 'FLAT_FEE';
+  maxSeats: number | null;
+  features: string[];
+  cta: string;
+  href: string;
+  featured: boolean;
+}
+
+export interface CmsPricingCatalog {
+  plans: CmsPricingPlan[];
+  comparisonGroups?: CmsPricingComparisonGroup[];
+  faqs?: CmsPricingFaq[];
+}
+
+export interface CmsPricingComparisonGroup {
+  id: string;
+  category: string;
+  features: Array<{ id: string; name: string; values: Record<string, boolean | string> }>;
+}
+
+export interface CmsPricingFaq { id: string; question: string; answer: string }
+
+export interface CmsSeo {
+  title: string;
+  description: string;
+  canonicalUrl: string;
+  noIndex: boolean;
+  noFollow?: boolean;
+  openGraphTitle?: string;
+  openGraphDescription?: string;
+  openGraphImageUrl?: string;
+  openGraphImageAlt?: string;
+  twitterTitle?: string;
+  twitterDescription?: string;
+  twitterImageUrl?: string;
+  twitterCard?: 'summary' | 'summary_large_image';
+}
+
 export const api = {
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, body?: unknown) =>
@@ -199,6 +381,39 @@ export const api = {
     request<T>(path, { method: 'PUT', body: JSON.stringify(body) }),
   delete: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'DELETE', ...(body !== undefined && { body: JSON.stringify(body) }) }),
+
+  getCmsPages: () => request<CmsPage[]>('/api/platform/cms/pages'),
+  createCmsPage: (data: { title: string; route: string }) =>
+    request<CmsPage>('/api/platform/cms/pages', { method: 'POST', body: JSON.stringify(data) }),
+  getCmsPage: (slug: string) => request<CmsPage>(`/api/platform/cms/pages/${encodeURIComponent(slug)}`),
+  saveCmsPageDraft: (slug: string, data: { expectedVersion: number; title: string; content: CmsContent; seo: CmsSeo }) =>
+    request<CmsPage>(`/api/platform/cms/pages/${encodeURIComponent(slug)}/draft`, { method: 'PUT', body: JSON.stringify(data) }),
+  publishCmsPage: (slug: string) =>
+    request<CmsPage>(`/api/platform/cms/pages/${encodeURIComponent(slug)}/publish`, { method: 'POST' }),
+  restoreCmsPageRevision: (slug: string, version: number, expectedVersion: number) =>
+    request<CmsPage>(`/api/platform/cms/pages/${encodeURIComponent(slug)}/revisions/${version}/restore`, { method: 'POST', body: JSON.stringify({ expectedVersion }) }),
+  createCmsPagePreview: (slug: string, data: { title: string; content: CmsContent; seo: CmsSeo }) =>
+    request<{ token: string; route: string; expiresAt: string }>(`/api/platform/cms/pages/${encodeURIComponent(slug)}/preview`, { method: 'POST', body: JSON.stringify(data) }),
+  getCmsBlogPosts: () => request<CmsBlogPost[]>('/api/platform/cms/blog/posts'),
+  createCmsBlogPost: (data: { slug: string; draft: CmsBlogDraft }) => request<CmsBlogPost>('/api/platform/cms/blog/posts', { method: 'POST', body: JSON.stringify(data) }),
+  getCmsBlogPost: (id: string) => request<CmsBlogPost>(`/api/platform/cms/blog/posts/${encodeURIComponent(id)}`),
+  saveCmsBlogDraft: (id: string, data: { slug: string; expectedVersion: number; draft: CmsBlogDraft }) => request<CmsBlogPost>(`/api/platform/cms/blog/posts/${encodeURIComponent(id)}/draft`, { method: 'PUT', body: JSON.stringify(data) }),
+  publishCmsBlogPost: (id: string) => request<CmsBlogPost>(`/api/platform/cms/blog/posts/${encodeURIComponent(id)}/publish`, { method: 'POST' }),
+  archiveCmsBlogPost: (id: string) => request<{ archived: boolean }>(`/api/platform/cms/blog/posts/${encodeURIComponent(id)}/archive`, { method: 'POST' }),
+  restoreCmsBlogPost: (id: string) => request<CmsBlogPost>(`/api/platform/cms/blog/posts/${encodeURIComponent(id)}/restore`, { method: 'POST' }),
+  restoreCmsBlogRevision: (id: string, version: number, expectedVersion: number) => request<CmsBlogPost>(`/api/platform/cms/blog/posts/${encodeURIComponent(id)}/revisions/${version}/restore`, { method: 'POST', body: JSON.stringify({ expectedVersion }) }),
+  getCmsMedia: (q = '') => request<CmsMediaAsset[]>(`/api/platform/cms/media${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+  uploadCmsMedia: (data: { filename: string; dataUrl: string; altText?: string }) => request<CmsMediaAsset>('/api/platform/cms/media', { method: 'POST', body: JSON.stringify(data) }),
+  updateCmsMedia: (id: string, altText: string) => request<CmsMediaAsset>(`/api/platform/cms/media/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ altText }) }),
+  deleteCmsMedia: (id: string) => request<{ removed: boolean }>(`/api/platform/cms/media/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  getCmsCrawlerSettings: () => request<CmsCrawlerSettings>('/api/platform/cms/crawler-settings'),
+  saveCmsCrawlerSettings: (settings: CmsCrawlerSettings) => request<CmsCrawlerSettings>('/api/platform/cms/crawler-settings', { method: 'PUT', body: JSON.stringify(settings) }),
+  getCmsSiteTheme: () => request<CmsSiteThemeSettings>('/api/platform/cms/theme'),
+  saveCmsSiteThemeDraft: (expectedVersion: number, theme: CmsTheme) => request<CmsSiteThemeSettings>('/api/platform/cms/theme/draft', { method: 'PUT', body: JSON.stringify({ expectedVersion, theme }) }),
+  publishCmsSiteTheme: () => request<CmsSiteThemeSettings>('/api/platform/cms/theme/publish', { method: 'POST' }),
+  getCmsSiteChrome: () => request<CmsSiteChromeSettings>('/api/platform/cms/site-chrome'),
+  saveCmsSiteChromeDraft: (expectedVersion: number, navigation: CmsNavigation, footer: CmsFooter) => request<CmsSiteChromeSettings>('/api/platform/cms/site-chrome/draft', { method: 'PUT', body: JSON.stringify({ expectedVersion, navigation, footer }) }),
+  publishCmsSiteChrome: () => request<CmsSiteChromeSettings>('/api/platform/cms/site-chrome/publish', { method: 'POST' }),
 
   // ── SMTP & Settings ────────────────────────────────────────────────────────
   getSmtpSettings: () => request<SmtpSettings>('/api/platform/settings/smtp'),
@@ -261,7 +476,7 @@ export const api = {
     request<{ message: string }>(`/api/platform/tenants/${id}/resend-credentials`, { method: 'POST' }),
 
   // ── Public Jobs ───────────────────────────────────────────────────────────
-  getPublicJobs: () => request<PublicJob[]>('/api/public/jobs/v1/listings?tenant=orbitahr'),
+  getPublicJobs: async () => (await request<{ items: PublicJob[] }>('/api/public/jobs/v1/listings?tenant=orbitahr')).items,
   getPublicJob: (id: string) => request<PublicJob>(`/api/public/jobs/v1/listings/${encodeURIComponent(id)}?tenant=orbitahr`),
   applyForJob: (data: FormData) => fetch('/api/public/jobs/v1/applications?tenant=orbitahr', {
     method: 'POST',

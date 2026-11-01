@@ -1,20 +1,14 @@
-import type { Metadata } from "next"
-import { PublicInfoPage } from "@/components/public-info-page"
+import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
+import { CmsPublicPage } from '@/components/cms-public-page'
+import { getPublishedCmsMetadata, getPublishedCmsPage } from '@/lib/cms-public'
 
-export const metadata: Metadata = {
-  title: "Changelog | OrbitaHR",
-  description: "Product updates and release notes for the OrbitaHR platform.",
+export async function generateMetadata(): Promise<Metadata> {
+  return (await getPublishedCmsMetadata('changelog')) ?? {}
 }
 
-export default function ChangelogPage() {
-  return <PublicInfoPage
-    eyebrow="Product updates"
-    title="What’s new at OrbitaHR."
-    description="A home for product improvements, new capabilities, and platform updates."
-    sections={[
-      { title: "Release notes are coming soon", body: "We’re preparing a public release notes feed. For current product capabilities, explore the product directory or talk with our team." },
-      { title: "What you can explore today", body: "OrbitaHR brings employee records, payroll, time tracking, hiring, talent workflows, and reporting into one platform.", link: { href: "/products", label: "Explore the platform" } },
-    ]}
-    action={{ href: "/contact", label: "Contact our team" }}
-  />
+export default async function ChangelogPage() {
+  const page = await getPublishedCmsPage('changelog')
+  if (!page?.content.hero.heading) notFound()
+  return <CmsPublicPage page={page} />
 }

@@ -15,6 +15,7 @@ import publicTenantLookupRoutes from './routes/publicTenantLookup';
 import publicContactRoutes from './routes/publicContact';
 import settingsRoutes from './routes/settings';
 import marketingRoutes from './routes/marketing';
+import { adminCmsRoutes, publicCmsRoutes } from './routes/cms';
 
 const app = express();
 
@@ -41,6 +42,8 @@ app.use(
     },
   }),
 );
+// Allow the dedicated CMS media upload endpoint to receive bounded inline images.
+app.use('/api/platform/cms/media', express.json({ limit: '12mb' }));
 app.use(express.json({ limit: '1mb' }));
 app.disable('x-powered-by');
 app.use((_req, res, next) => {
@@ -70,6 +73,7 @@ app.use('/api/platform/admins', adminRoutes);
 app.use('/api/platform/metrics', metricsRoutes);
 app.use('/api/platform/settings', settingsRoutes);
 app.use('/api/platform/marketing', marketingRoutes);
+app.use('/api/platform/cms', adminCmsRoutes);
 
 // Public routes — strict rate limit, no auth
 const publicLimiter = rateLimit({
@@ -81,6 +85,7 @@ const publicLimiter = rateLimit({
 app.use('/api/public/demo', publicLimiter, publicDemoRoutes);
 app.use('/api/public/tenant', publicLimiter, publicTenantLookupRoutes);
 app.use('/api/public/contact', publicLimiter, publicContactRoutes);
+app.use('/api/public/content', publicCmsRoutes);
 
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });

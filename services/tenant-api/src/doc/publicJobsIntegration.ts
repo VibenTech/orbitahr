@@ -43,28 +43,22 @@ export function buildPublicJobsIntegrationDoc(tenantApiBaseUrl: string, tenantSl
   const applyUrl = `${base}/api/public/jobs/v1/applications`;
   const docsUrl = `${base}/api/public/jobs/v1`;
 
-  const sampleJobId = 'aaaaaaaa-bbbb-4ccc-dddd-eeeeeeeeeeee';
+  const sampleJobId = 'cmh7x4k2a00003c6s2f8p4abc';
   const sampleJobPayload = {
     id: sampleJobId,
     title: 'Example — Senior Backend Engineer',
     description:
-      'Short public listing description. Full HTML/markdown styling depends on what you saved when publishing the role.',
+      'Short public listing description maintained in the tenant job workflow.',
     department: 'Engineering',
     location: 'Berlin · Hybrid',
     type: 'FULL_TIME',
-    salaryMin: '80000',
-    salaryMax: '110000',
-    salaryRange: null as string | null,
-    postedDate: '2026-05-01T08:00:00.000Z',
-    deadline: '2026-06-30T23:59:59.999Z',
-    requirements: '5+ years backend experience.',
-    benefits: 'Health insurance, equity, learning budget.',
-    experienceLevel: 'SENIOR',
+    salaryRange: '80,000 – 110,000',
+    postedAt: '2026-05-01T08:00:00.000Z',
+    requirements: 'TypeScript, PostgreSQL',
     isRemote: false,
-    status: 'PUBLISHED',
   };
 
-  const sampleApplicationId = 'bbbbbbbb-bbbb-4ccc-dddd-ffffffffffff';
+  const sampleApplicationId = 'cmh7x9p4b00013c6s7n2k5def';
 
   /** Abbreviated `data` for catalog sample — live GET /v1 includes full endpoint definitions + embedded samples. */
   const docEnvelopeSample: Record<string, unknown> = {
@@ -74,7 +68,7 @@ export function buildPublicJobsIntegrationDoc(tenantApiBaseUrl: string, tenantSl
       'Prefer calling these endpoints from your own backend (Next.js route handler, PHP, etc.) so the apply secret never ships to browsers.',
       'If you must call POST from the browser, treat the apply secret like a password — anyone with it can submit applications until you rotate it.',
       'Rotate the apply secret from OrbitaHR → Jobs → Website integration if it may have leaked.',
-      'Only published, active jobs accept applications; unknown job IDs return 404.',
+      'Only open, non-deleted jobs without an expired deadline in the tenant default workspace are listed; unknown job IDs return 404.',
     ],
     authentication: {
       listJobsGet: 'No login. Rate limited per IP and workspace. Send X-Tenant-Slug on every request.',
@@ -105,7 +99,7 @@ export function buildPublicJobsIntegrationDoc(tenantApiBaseUrl: string, tenantSl
       'Prefer calling these endpoints from your own backend (Next.js route handler, PHP, etc.) so the apply secret never ships to browsers.',
       'If you must call POST from the browser, treat the apply secret like a password — anyone with it can submit applications until you rotate it.',
       'Rotate the apply secret from OrbitaHR → Jobs → Website integration if it may have leaked.',
-      'Only published, active jobs accept applications; unknown job IDs return 404.',
+      'Only open, non-deleted jobs without an expired deadline in the tenant default workspace are listed; unknown job IDs return 404.',
     ],
     authentication: {
       listJobsGet: 'No login. Rate limited per IP and workspace. Send X-Tenant-Slug on every request.',
@@ -153,7 +147,7 @@ export function buildPublicJobsIntegrationDoc(tenantApiBaseUrl: string, tenantSl
         id: 'listOpenJobs',
         method: 'GET',
         path: '/api/public/jobs/v1/listings',
-        summary: 'Published, active vacancies for your careers page.',
+        summary: 'Open, active vacancies from the tenant default workspace for your careers page.',
         authentication: 'None beyond rate limit + tenant header.',
         queryOrBodySchema: {},
         successResponseShape: {
@@ -177,25 +171,22 @@ export function buildPublicJobsIntegrationDoc(tenantApiBaseUrl: string, tenantSl
         id: 'getJobDetail',
         method: 'GET',
         path: '/api/public/jobs/v1/listings/{jobId}',
-        summary: 'Single published job detail (omit applications pipeline data).',
+        summary: 'Single open job detail in the tenant default workspace (omit applications pipeline data).',
         authentication: 'None beyond rate limit + tenant header.',
-        queryOrBodySchema: { jobId: 'uuid' },
+        queryOrBodySchema: { jobId: 'string job id (current records use CUID identifiers)' },
         successResponseShape: {
           '(root) message': `e.g. "Job"`,
           'data': 'Single public job object',
-          'data.id': 'uuid',
+          'data.id': 'string job id (current records use CUID identifiers)',
           'data.title': 'string',
           'data.description': 'string',
           'data.department': 'string',
-          'data.location': 'string | null',
+          'data.location': 'string (empty when not set)',
           'data.type': 'enum string — e.g. FULL_TIME',
-          'data.salaryMin / salaryMax': 'decimal serialized as string, or null',
           'data.salaryRange': 'optional display string',
-          'data.postedDate / deadline': 'ISO8601 string or null',
-          'data.requirements / benefits': 'nullable text',
-          'data.experienceLevel': 'nullable string',
+          'data.postedAt': 'ISO8601 timestamp',
+          'data.requirements': 'optional comma-separated skills text',
           'data.isRemote': 'boolean',
-          'data.status': 'PUBLISHED when returned',
         },
         successStatusCode: 200,
         sampleSuccessResponse: {
@@ -216,21 +207,20 @@ export function buildPublicJobsIntegrationDoc(tenantApiBaseUrl: string, tenantSl
         summary: 'Create a candidate application for one open role.',
         authentication: 'Integration apply secret (Bearer or X-Job-Board-Apply-Secret) + same rate limits.',
         queryOrBodySchema: {
-          jobId: 'uuid — must be published & active',
+          jobId: 'string job id — must be open in the tenant default workspace',
           candidateName: 'string 1–200 chars',
           candidateEmail: 'valid email',
           candidatePhone: 'optional string ≤ 40',
-          resume: 'optional text ≤ 500k chars (JSON body or multipart field)',
+          resume: 'optional plain text ≤ 10k chars',
           resumeFile: 'optional binary — field name resumeFile; PDF or Word only; max 10 MB (multipart only)',
-          coverLetter: 'optional string ≤ 50k chars',
-          experience: 'optional string ≤ 20k chars',
+          coverLetter: 'optional string ≤ 10k chars',
         },
         successResponseShape: {
           '(root) message': 'string — typically "Application received"',
-          'data.id': 'new application UUID',
-          'data.jobId': 'uuid',
+          'data.id': 'new application id (CUID)',
+          'data.jobId': 'string job id',
           'data.candidateName / candidateEmail': 'echo of submitted applicant',
-          'data.status': 'ApplicationStatus enum string (e.g. APPLIED)',
+          'data.status': 'ApplicationStage enum string (e.g. APPLIED)',
           'data.appliedDate': 'ISO8601 timestamp when persisted',
           'data.resumeUrl': 'present when a resumeFile was stored (tenant-relative URL to the file)',
         },
@@ -254,11 +244,11 @@ export function buildPublicJobsIntegrationDoc(tenantApiBaseUrl: string, tenantSl
             `  -H "X-Tenant-Slug: ${tenantSlug}" \\\n` +
             `  -H "Authorization: Bearer YOUR_APPLY_SECRET" \\\n` +
             `  -H "Content-Type: application/json" \\\n` +
-            `  -d '{"jobId":"<JOB_UUID>","candidateName":"Jane Doe","candidateEmail":"jane@example.com","coverLetter":"..."}'`,
+            `  -d '{"jobId":"<JOB_ID>","candidateName":"Jane Doe","candidateEmail":"jane@example.com","coverLetter":"..."}'`,
           javascriptFetchListing: '',
           javascriptFetchApply:
             `const fd = new FormData();\n` +
-            `fd.append("jobId", jobIdUuid);\n` +
+            `fd.append("jobId", jobId);\n` +
             `fd.append("candidateName", candidateName);\n` +
             `fd.append("candidateEmail", candidateEmail);\n` +
             `// fd.append("resume", optionalPlainText);\n` +

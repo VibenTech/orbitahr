@@ -9,76 +9,22 @@ import {
   LifeBuoy, Menu, ShieldCheck, Users, X,
 } from "lucide-react"
 import { BrandLogo } from "@/components/brand-logo"
+import { DEFAULT_SITE_NAVIGATION, type CmsNavigation } from "@/lib/site-chrome"
 
-const MENUS = {
-  Product: [
-    {
-      heading: "Core HR",
-      items: [
-        { label: "Employee management", description: "Keep employee records and team details together.", href: "/products/employee-directory", icon: Users },
-        { label: "Documents", description: "Organize employee documents in one workspace.", href: "/products/document-vault", icon: FileText },
-      ],
-    },
-    {
-      heading: "Time & Leave",
-      items: [
-        { label: "Attendance", description: "Review work time, shifts and attendance records.", href: "/products/attendance", icon: Clock3 },
-        { label: "Leave management", description: "Manage leave requests and approvals.", href: "/products/leave-management", icon: CalendarDays },
-      ],
-    },
-    {
-      heading: "Payroll",
-      items: [
-        { label: "Payroll preparation", description: "Review payroll inputs and employee changes.", href: "/products/payroll", icon: Building2 },
-      ],
-    },
-    {
-      heading: "Talent",
-      items: [
-        { label: "Recruitment", description: "Track job openings and candidate progress.", href: "/products/job-postings", icon: BriefcaseBusiness },
-        { label: "Performance", description: "Support reviews and employee development.", href: "/products/performance-reviews", icon: BarChart3 },
-      ],
-    },
-  ],
-  Solutions: [
-    {
-      heading: "Use Cases",
-      items: [
-        { label: "Explore use cases", description: "Explore how OrbitaHR supports teams, industries, and workforce types.", href: "/use-cases", icon: Users },
-      ],
-    },
-    {
-      heading: "Common workflows",
-      items: [
-        { label: "Attendance and shifts", description: "Review schedules, time and exceptions.", href: "/products/attendance", icon: Clock3 },
-        { label: "Leave approvals", description: "Help managers review employee requests.", href: "/products/leave-management", icon: CalendarDays },
-        { label: "Payroll preparation", description: "Bring approved changes into payroll review.", href: "/products/payroll", icon: FileText },
-      ],
-    },
-  ],
-  Resources: [
-    {
-      heading: "Explore",
-      items: [
-        { label: "Integrations", description: "Explore current connection options.", href: "/integrations", icon: Globe2 },
-        { label: "Product updates", description: "See what’s new across the platform.", href: "/changelog", icon: BookOpen },
-        { label: "Security", description: "Read about data handling and safeguards.", href: "/security", icon: ShieldCheck },
-        { label: "Company blog", description: "Ideas and practical guidance from OrbitaHR.", href: "/blog", icon: LifeBuoy },
-      ],
-    },
-  ],
-} as const
+const NAV_ICONS: Record<string, React.ElementType> = { Users, FileText, Clock3, CalendarDays, Building2, BriefcaseBusiness, BarChart3, Globe2, BookOpen, ShieldCheck, LifeBuoy }
 
-type MenuName = keyof typeof MENUS
-
-export default function PublicNavbar() {
+export default function PublicNavbar({ siteNavigation }: { siteNavigation?: CmsNavigation }) {
+  const navigation = siteNavigation
+    ? { ...DEFAULT_SITE_NAVIGATION, ...siteNavigation }
+    : { ...DEFAULT_SITE_NAVIGATION, menus: [], pricingLabel: '', pricingHref: '', ctaLabel: '', ctaHref: '', platformExploreLabel: '', platformExploreHref: '' }
+  const menus = navigation.menus
   const pathname = usePathname()
   const navRef = useRef<HTMLElement>(null)
   const mobileCloseRef = useRef<HTMLButtonElement>(null)
   const mobileTriggerRef = useRef<HTMLButtonElement>(null)
-  const [openMenu, setOpenMenu] = useState<MenuName | null>(null)
+  const [openMenu, setOpenMenu] = useState<string | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [mobileGroup, setMobileGroup] = useState<MenuName | null>(null)
+  const [mobileGroup, setMobileGroup] = useState<string | null>(null)
   const [scrolled, setScrolled] = useState(false)
 
   useEffect(() => {
@@ -143,40 +89,47 @@ export default function PublicNavbar() {
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`)
   const closeMenus = () => { setOpenMenu(null); setMobileOpen(false); setMobileGroup(null) }
+  const activeMenu = menus.find((menu) => menu.id === openMenu)
+  const navPricingLabel = navigation.pricingLabel
+  const navPricingHref = navigation.pricingHref
+  const navCtaLabel = navigation.ctaLabel
+  const navCtaHref = navigation.ctaHref
+  const exploreLabel = navigation.platformExploreLabel
+  const exploreHref = navigation.platformExploreHref
 
   return (
     <header className={`public-header${scrolled ? " has-scrolled" : ""}`}>
-      <nav ref={navRef} className="public-nav-shell" aria-label="Main navigation">
+      <nav ref={navRef} className="public-nav-shell" aria-label={navigation.mainNavigationLabel}>
         <div className="public-nav-row">
-          <Link href="/" className="public-brand" aria-label="OrbitaHR home" onClick={closeMenus}>
+          <Link href="/" className="public-brand" aria-label={navigation.brandHomeLabel} onClick={closeMenus}>
             <BrandLogo />
           </Link>
 
           <div className="public-nav-desktop">
-            {(Object.keys(MENUS) as MenuName[]).map(name => (
+            {menus.map(({ id, label }) => (
               <button
-                key={name}
+                key={id}
                 type="button"
-                className={`public-nav-menu-button${openMenu === name ? " is-open" : ""}`}
-                aria-expanded={openMenu === name}
+                className={`public-nav-menu-button${openMenu === id ? " is-open" : ""}`}
+                aria-expanded={openMenu === id}
                 aria-controls="public-nav-dropdown"
-                onClick={() => setOpenMenu(current => current === name ? null : name)}
+                onClick={() => setOpenMenu(current => current === id ? null : id)}
               >
-                {name === "Product" ? "Platform" : name} <ChevronDown size={14} aria-hidden="true" />
+                {label} <ChevronDown size={14} aria-hidden="true" />
               </button>
             ))}
-            <Link href="/pricing" className={`public-nav-link${isActive("/pricing") ? " is-active" : ""}`}>Pricing</Link>
+            {navPricingHref && navPricingLabel && <Link href={navPricingHref} className={`public-nav-link${isActive(navPricingHref) ? " is-active" : ""}`}>{navPricingLabel}</Link>}
           </div>
 
           <div className="public-nav-actions">
-            <Link className="public-nav-cta" href="/demo">Book a Demo <ArrowRight size={15} aria-hidden="true" /></Link>
+            {navCtaHref && navCtaLabel && <Link className="public-nav-cta" href={navCtaHref}>{navCtaLabel} <ArrowRight size={15} aria-hidden="true" /></Link>}
           </div>
 
           <button
             ref={mobileTriggerRef}
             className="public-mobile-menu-button"
             type="button"
-            aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
+            aria-label={mobileOpen ? navigation.mobileMenuCloseLabel : navigation.mobileMenuOpenLabel}
             aria-expanded={mobileOpen}
             aria-controls="public-mobile-overlay"
             onClick={() => setMobileOpen(value => !value)}
@@ -185,55 +138,57 @@ export default function PublicNavbar() {
           </button>
         </div>
 
-        {openMenu && (
-          <div id="public-nav-dropdown" className={`public-nav-dropdown public-nav-dropdown-${openMenu.toLowerCase()}`}>
+        {activeMenu && (
+          <div id="public-nav-dropdown" className={`public-nav-dropdown public-nav-dropdown-${activeMenu.id.toLowerCase() === 'product' ? 'product' : activeMenu.id.toLowerCase()}`}>
             <div className="public-nav-dropdown-columns">
-              {MENUS[openMenu].map(group => (
+              {activeMenu.groups.map(group => (
                 <div className="public-nav-dropdown-group" key={group.heading}>
                   <h2>{group.heading}</h2>
-                  {group.items.map(({ label, description, href, icon: Icon }) => (
+                  {group.items.map(({ label, description, href, icon }) => {
+                    const Icon = NAV_ICONS[icon] ?? ArrowUpRight
+                    return (
                     <Link href={href} key={label} onClick={closeMenus}>
                       <Icon size={16} aria-hidden="true" />
                       <span className="public-nav-item-copy"><strong>{label}</strong><small>{description}</small></span>
                       <ArrowUpRight size={13} className="public-nav-item-arrow" aria-hidden="true" />
                     </Link>
-                  ))}
+                  )})}
                 </div>
               ))}
             </div>
-            {openMenu === "Product" && <Link href="/products" className="public-nav-dropdown-all" onClick={closeMenus}>Explore the platform <ArrowRight size={14} /></Link>}
+            {activeMenu.id === "Product" && exploreHref && exploreLabel && <Link href={exploreHref} className="public-nav-dropdown-all" onClick={closeMenus}>{exploreLabel} <ArrowRight size={14} /></Link>}
           </div>
         )}
       </nav>
 
       {mobileOpen && (
-        <div id="public-mobile-overlay" className="public-mobile-overlay" role="dialog" aria-modal="true" aria-label="Main menu">
+        <div id="public-mobile-overlay" className="public-mobile-overlay" role="dialog" aria-modal="true" aria-label={navigation.mobileMenuLabel}>
           <div className="public-mobile-topbar">
-            <Link href="/" className="public-brand" aria-label="OrbitaHR home" onClick={closeMenus}>
+            <Link href="/" className="public-brand" aria-label={navigation.brandHomeLabel} onClick={closeMenus}>
               <BrandLogo />
             </Link>
-            <button ref={mobileCloseRef} type="button" className="public-mobile-close" aria-label="Close navigation" onClick={() => {
+            <button ref={mobileCloseRef} type="button" className="public-mobile-close" aria-label={navigation.mobileMenuCloseLabel} onClick={() => {
               closeMenus()
               window.requestAnimationFrame(() => mobileTriggerRef.current?.focus())
             }}><X size={21} /></button>
           </div>
-          <nav aria-label="Mobile navigation" className="public-mobile-links">
-            {(Object.keys(MENUS) as MenuName[]).map(name => (
-              <div className="public-mobile-group" key={name}>
-                <button type="button" aria-expanded={mobileGroup === name} onClick={() => setMobileGroup(current => current === name ? null : name)}>
-                  {name === "Product" ? "Platform" : name}<ChevronDown size={17} aria-hidden="true" />
+          <nav aria-label={navigation.mobileNavigationLabel} className="public-mobile-links">
+            {menus.map(({ id, label, groups }) => (
+              <div className="public-mobile-group" key={id}>
+                <button type="button" aria-expanded={mobileGroup === id} onClick={() => setMobileGroup(current => current === id ? null : id)}>
+                  {label}<ChevronDown size={17} aria-hidden="true" />
                 </button>
-                {mobileGroup === name && <div className="public-mobile-subnav">
-                  {MENUS[name].map(group => <section key={group.heading}><h2>{group.heading}</h2>{group.items.map(({ label, description, href }) => (
-                    <Link key={href} href={href} onClick={closeMenus}><span>{label}<small>{description}</small></span><ArrowUpRight size={15} aria-hidden="true" /></Link>
+                {mobileGroup === id && <div className="public-mobile-subnav">
+                  {groups.map(group => <section key={group.heading}><h2>{group.heading}</h2>{group.items.map(({ label: itemLabel, description, href }) => (
+                    <Link key={href} href={href} onClick={closeMenus}><span>{itemLabel}<small>{description}</small></span><ArrowUpRight size={15} aria-hidden="true" /></Link>
                   ))}</section>)}
                 </div>}
               </div>
             ))}
-            <Link href="/pricing" onClick={closeMenus}>Pricing <ArrowRight size={18} /></Link>
+            {navPricingHref && navPricingLabel && <Link href={navPricingHref} onClick={closeMenus}>{navPricingLabel} <ArrowRight size={18} /></Link>}
           </nav>
           <div className="public-mobile-actions">
-            <Link href="/demo" className="public-nav-cta public-mobile-cta" onClick={closeMenus}>Book a Demo <ArrowRight size={16} aria-hidden="true" /></Link>
+            {navCtaHref && navCtaLabel && <Link href={navCtaHref} className="public-nav-cta public-mobile-cta" onClick={closeMenus}>{navCtaLabel} <ArrowRight size={16} aria-hidden="true" /></Link>}
           </div>
         </div>
       )}

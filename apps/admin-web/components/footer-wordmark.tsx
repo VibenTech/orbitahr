@@ -15,7 +15,7 @@ export function FooterWordmark() {
   }, [])
 
   return (
-    <div ref={ref} className="public-footer-wordmark" data-visible={visible} aria-label="OrbitaHR">
+    <div ref={ref} className="public-footer-wordmark" data-visible={visible} aria-hidden="true">
       {Array.from("OrbitaHR").map((letter, index) => (
         <span key={index} aria-hidden="true" style={{ "--letter-delay": `${index * 90}ms` } as CSSProperties}>{letter}</span>
       ))}

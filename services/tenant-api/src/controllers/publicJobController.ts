@@ -1,14 +1,62 @@
 import type { Request, Response } from 'express';
-import { ApplicationStatus } from '@prisma/tenant-client';
-import { JobNotAcceptingApplicationsError } from '../errors/scopeErrors';
+import { ApplicationStage, type PrismaClient } from '@prisma/tenant-client';
 import { buildPublicJobsIntegrationDoc } from '../doc/publicJobsIntegration';
-import { JobService } from '../services/jobService';
 import { storageService } from '../services/storageService';
 import { getDb } from '../utils/getDb';
 import { errorResponse, successResponse } from '../utils/response';
 import { publicServerErrorMessage } from '../utils/publicError';
 
-const jobService = new JobService();
+type PublicJobRow = {
+  id: string;
+  title: string;
+  description: string | null;
+  department: { name: string } | null;
+  location: string | null;
+  employmentType: string;
+  isRemote: boolean;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  postedDate: Date;
+  skills: unknown;
+};
+
+async function getPublicWorkspaceId(db: PrismaClient): Promise<string | null> {
+  const workspace = await db.workspace.findFirst({
+    where: { isDefault: true, deletedAt: null },
+    select: { id: true },
+  });
+  return workspace?.id ?? null;
+}
+
+function toPublicJob(job: PublicJobRow) {
+  const skills = Array.isArray(job.skills)
+    ? job.skills.filter((item): item is string => typeof item === 'string')
+    : [];
+  const salaryRange = job.salaryMin != null || job.salaryMax != null
+    ? [job.salaryMin, job.salaryMax].map((value) => value == null ? null : new Intl.NumberFormat('en-US').format(value)).filter(Boolean).join(' – ')
+    : undefined;
+  return {
+    id: job.id,
+    title: job.title,
+    description: job.description ?? '',
+    department: job.department?.name ?? '',
+    location: job.location ?? '',
+    type: job.employmentType,
+    isRemote: job.isRemote,
+    ...(salaryRange ? { salaryRange } : {}),
+    postedAt: job.postedDate.toISOString(),
+    ...(skills.length ? { requirements: skills.join(', ') } : {}),
+  };
+}
+
+function publicJobWhere(workspaceId: string) {
+  return {
+    workspaceId,
+    status: 'OPEN' as const,
+    deletedAt: null,
+    OR: [{ deadline: null }, { deadline: { gte: new Date() } }],
+  };
+}
 
 const RESUME_FILE_MIMES = new Set([
   'application/pdf',
@@ -50,7 +98,16 @@ export class PublicJobController {
 
   listPublished = async (req: Request, res: Response): Promise<void> => {
     try {
-      const items = await jobService.getPublicPublishedJobs(getDb(req));
+      const db = getDb(req);
+      const workspaceId = await getPublicWorkspaceId(db);
+      const rows = workspaceId
+        ? await db.job.findMany({
+            where: publicJobWhere(workspaceId),
+            include: { department: { select: { name: true } } },
+            orderBy: { postedDate: 'desc' },
+          })
+        : [];
+      const items = rows.map(toPublicJob);
       res.status(200).json(successResponse({ items }, `${items.length} open role(s)`));
     } catch {
       res.status(500).json(errorResponse('Failed to list jobs'));
@@ -65,12 +122,19 @@ export class PublicJobController {
         res.status(400).json(errorResponse('Job id required'));
         return;
       }
-      const job = await jobService.getPublicPublishedJobById(id, getDb(req));
+      const db = getDb(req);
+      const workspaceId = await getPublicWorkspaceId(db);
+      const job = workspaceId
+        ? await db.job.findFirst({
+            where: { id, ...publicJobWhere(workspaceId) },
+            include: { department: { select: { name: true } } },
+          })
+        : null;
       if (!job) {
         res.status(404).json(errorResponse('Job not found or not accepting public listings'));
         return;
       }
-      res.status(200).json(successResponse(job, 'Job'));
+      res.status(200).json(successResponse(toPublicJob(job), 'Job'));
     } catch {
       res.status(500).json(errorResponse('Failed to load job'));
     }
@@ -88,7 +152,6 @@ export class PublicJobController {
         candidatePhone,
         resume,
         coverLetter,
-        experience,
       } = req.body as Record<string, string | undefined>;
 
       if (!jobId || typeof jobId !== 'string') {
@@ -140,7 +203,17 @@ export class PublicJobController {
         }
       }
 
-      const duplicate = await getDb(req).jobApplication.findFirst({
+      const db = getDb(req);
+      const workspaceId = await getPublicWorkspaceId(db);
+      const publishedJob = workspaceId
+        ? await db.job.findFirst({ where: { id: jobId, ...publicJobWhere(workspaceId) }, select: { id: true, workspaceId: true } })
+        : null;
+      if (!publishedJob) {
+        res.status(404).json(errorResponse('Job not found or not accepting public applications'));
+        return;
+      }
+
+      const duplicate = await db.jobApplication.findFirst({
         where: { jobId, candidateEmail: email },
       });
       if (duplicate) {
@@ -148,39 +221,29 @@ export class PublicJobController {
         return;
       }
 
-      let row;
-      try {
-        row = await jobService.createJobApplication(
-        {
+      const row = await db.jobApplication.create({
+        data: {
+          workspaceId: publishedJob.workspaceId,
           jobId,
           candidateName: name,
           candidateEmail: email,
+          source: 'WEBSITE',
+          stage: ApplicationStage.APPLIED,
           ...(candidatePhone != null && String(candidatePhone).trim() !== ''
             ? { candidatePhone: String(candidatePhone).trim() }
             : {}),
-          ...(resumeText != null ? { resume: resumeText } : {}),
           ...(resumeUrl != null ? { resumeUrl } : {}),
           ...(coverLetter != null && String(coverLetter).trim() !== '' ? { coverLetter: String(coverLetter).trim() } : {}),
-          ...(experience != null && String(experience).trim() !== '' ? { experience: String(experience).trim() } : {}),
-          status: ApplicationStatus.APPLIED,
+          ...(resumeText != null && !resumeUrl ? { notes: resumeText } : {}),
         },
-        getDb(req),
-        { requirePublicListing: true },
-      );
-      } catch (e) {
-        if (e instanceof JobNotAcceptingApplicationsError) {
-          res.status(404).json(errorResponse(e.message));
-          return;
-        }
-        throw e;
-      }
+      });
 
       const safe = {
         id: row.id,
         jobId: row.jobId,
         candidateName: row.candidateName,
         candidateEmail: row.candidateEmail,
-        status: row.status,
+        status: row.stage,
         appliedDate: row.appliedDate instanceof Date ? row.appliedDate.toISOString() : row.appliedDate,
         ...(resumeUrl != null ? { resumeUrl } : {}),
       };

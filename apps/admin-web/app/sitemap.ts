@@ -8,9 +8,42 @@ import { ALL_FEATURE_SLUGS } from "@/lib/features-data"
 import { SITE_URL } from "@/lib/site-config"
 const NOW = new Date()
 
-export default function sitemap(): MetadataRoute.Sitemap {
+interface PublishedCmsSitemapPage {
+  route: string;
+  seo: { canonicalUrl?: string; noIndex?: boolean };
+  publishedAt: string | null;
+}
+
+interface PublishedBlogSitemapPost { slug: string; publishedAt: string | null; noIndex?: boolean }
+
+function safeCanonical(page: PublishedCmsSitemapPage) {
+  const value = page.seo.canonicalUrl || `${SITE_URL}${page.route}`
+  try {
+    const url = new URL(value, SITE_URL)
+    return url.origin === new URL(SITE_URL).origin ? url.toString() : `${SITE_URL}${page.route}`
+  } catch {
+    return `${SITE_URL}${page.route}`
+  }
+}
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  let publishedPages: PublishedCmsSitemapPage[] = []
+  let blogPosts: PublishedBlogSitemapPost[] = []
+  try {
+    const apiUrl = process.env.PLATFORM_API_URL || 'http://localhost:4001'
+    const [response, postsResponse] = await Promise.all([
+      fetch(`${apiUrl}/api/public/content`, { next: { revalidate: 60 } }),
+      fetch(`${apiUrl}/api/public/content/blog-posts`, { next: { revalidate: 60 } }),
+    ])
+    if (response.ok) { const result = await response.json() as { success?: boolean; data?: PublishedCmsSitemapPage[] }; if (result.success && Array.isArray(result.data)) publishedPages = result.data }
+    if (postsResponse.ok) { const result = await postsResponse.json() as { success?: boolean; data?: PublishedBlogSitemapPost[] }; if (result.success && Array.isArray(result.data)) blogPosts = result.data }
+  } catch {
+    // Keep the established route inventory available if the CMS API is temporarily unavailable.
+  }
+  const cmsByRoute = new Map(publishedPages.map((page) => [page.route, page]))
+
   /* ── Core marketing pages ─────────────────────────────── */
-  const corePages: MetadataRoute.Sitemap = [
+  const staticPages: MetadataRoute.Sitemap = [
     {
       url: SITE_URL,
       lastModified: NOW,
@@ -124,5 +157,21 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.8,
   }))
 
-  return [...corePages, ...productPages]
+  const knownPages = [...staticPages, ...productPages]
+  const knownRoutes = new Set<string>()
+  const cmsPages: MetadataRoute.Sitemap = []
+  const merged = knownPages.flatMap((entry) => {
+    const route = new URL(entry.url).pathname
+    knownRoutes.add(route)
+    const cms = cmsByRoute.get(route)
+    if (cms?.seo.noIndex) return []
+    if (!cms) return [entry]
+    return [{ ...entry, url: safeCanonical(cms), lastModified: cms.publishedAt ? new Date(cms.publishedAt) : entry.lastModified }]
+  })
+  for (const cms of publishedPages) {
+    if (!cms.route.startsWith('/') || cms.route.startsWith('//') || knownRoutes.has(cms.route) || cms.seo.noIndex) continue
+    cmsPages.push({ url: safeCanonical(cms), lastModified: cms.publishedAt ? new Date(cms.publishedAt) : NOW, changeFrequency: 'monthly', priority: 0.6 })
+  }
+  const blogEntries: MetadataRoute.Sitemap = blogPosts.filter((post) => !post.noIndex).map((post) => ({ url: `${SITE_URL}/blog/${post.slug}`, lastModified: post.publishedAt ? new Date(post.publishedAt) : NOW, changeFrequency: 'monthly', priority: 0.55 }))
+  return [...merged, ...cmsPages, ...blogEntries]
 }

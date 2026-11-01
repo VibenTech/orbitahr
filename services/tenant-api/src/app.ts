@@ -18,6 +18,10 @@ import { config } from './config/server';
 import { publicServerErrorMessage } from './utils/publicError';
 import { generalLimiter } from './middleware/rateLimiting';
 import { usageCounter } from './middleware/usageCounter';
+import {
+  publicJobsDynamicCors,
+  tenantMainCorsWithPublicJobsBypass,
+} from './middleware/publicJobsCors';
 
 // Routes — migrated to the new tenant schema (workspaces + RBAC v2).
 // Legacy modules (projects, …) are parked until they are ported; their
@@ -108,6 +112,7 @@ import auditLogRoutes from './routes/audit-logs';
 import countryComplianceRoutes from './routes/countryComplianceRoutes';
 import internalJobsRoutes from './routes/internalJobs';
 import settingsRoutes from './routes/settings';
+import publicJobsRoutes from './routes/publicJobs';
 
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
@@ -154,7 +159,7 @@ const tenantMainCorsOptions: Parameters<typeof cors>[0] = {
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Tenant-Slug'],
 };
 
-app.use(cors(tenantMainCorsOptions));
+app.use(tenantMainCorsWithPublicJobsBypass(tenantMainCorsOptions));
 
 app.use(
   config.isDevelopment
@@ -172,6 +177,7 @@ app.use('/api', generalLimiter as unknown as express.RequestHandler);
 // Caddy reverse-proxy sets X-Tenant-Slug from the incoming subdomain.
 app.use('/api', resolveTenantMiddleware as unknown as express.RequestHandler);
 app.use('/api', getTenantDbMiddleware as unknown as express.RequestHandler);
+app.use('/api', publicJobsDynamicCors());
 app.use('/api', requireActiveTenant as unknown as express.RequestHandler);
 app.use('/api', usageCounter);
 
@@ -195,6 +201,7 @@ app.get('/health', async (_req, res) => {
 });
 
 // ── API routes ────────────────────────────────────────────────────────────────
+app.use('/api/public/jobs', publicJobsRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/tenant', tenantContextRoutes);
