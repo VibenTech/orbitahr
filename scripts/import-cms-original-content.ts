@@ -49,6 +49,9 @@ try {
         const changed=await tx.cmsPage.updateMany({where:{id:row.id,draftVersion:row.draftVersion,publishedVersion:row.publishedVersion,updatedAt:row.updatedAt,status:'PUBLISHED'},data:{draftContent:content,publishedContent:content,draftVersion:version,publishedVersion:version,publishedAt:new Date(),updatedByAdminId:null,publishedByAdminId:null}});
         if(changed.count!==1)throw new Error(`${row.route}: version conflict; entire import rolled back`);
         await tx.cmsPageRevision.create({data:{pageId:row.id,version,title:row.title,content,seo:row.draftSeo as Prisma.InputJsonValue,changeNote:'Imported missing original website content; published by authorized local migration',createdById:null}});
+        const target = `page:${row.slug}`;
+        await tx.cmsActivity.create({data:{actorId:null,action:'migration.content.import',target,version}});
+        await tx.cmsDelivery.create({data:{target,version}});
       }
     },{isolationLevel:'Serializable',timeout:60000,maxWait:10000});
     console.log(JSON.stringify({mode:'applied',backup,...summary},null,2));

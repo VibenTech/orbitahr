@@ -14,7 +14,7 @@ Targets are `page:<slug>`, `blog:<id>`, `site-chrome:global`, `theme:global`.
 A review binds a target and draft version. Saving/restoring invalidates approval.
 Owners can publish directly; publishers require approval of the exact version.
 Scheduled jobs require approved versions even for owners, store UTC, and cancel
-on draft-version changes or revoked publishing access. A worker executes each job
+on draft-version changes; execution fails safely if publishing access is revoked. A worker executes each job
 once under a database lock; failed jobs have visible errors and explicit retry.
 
 `GET /api/platform/cms/governance`: permissions, targets, reviews, jobs, delivery,
@@ -40,3 +40,16 @@ are excluded.
 Verification uses an isolated local database copied from the current CMS and
 synthetic admins/content. Existing published content is never used for destructive
 workflow tests. Mail submission checks must use a local capture transport.
+
+
+New media uploads are private. Editors can fetch bytes through the authenticated
+media-file endpoint. Page preview capabilities expire and can read only media
+referenced by that snapshot. Publishing activates referenced media atomically.
+Images public before the migration remain available. Removal checks drafts,
+publications and revisions, preventing restore points from losing their assets.
+
+Run `bun run dev:cms` to load root .env once and start the local API/worker and
+website with matching cache credentials. Do not pass Bun's --env-file flag to
+Next directly: it can reach Node workers through NODE_OPTIONS and break builds.
+The configured revalidation URL must point to this website's
+`/api/cms-revalidate`; the same random secret is server-side in both processes.

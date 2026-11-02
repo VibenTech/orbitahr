@@ -6,6 +6,7 @@ import { parse } from 'dotenv';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const env = { ...process.env, ...parse(readFileSync(resolve(root, '.env'))) };
+if (!['127.0.0.1', 'localhost'].includes(new URL(env.MASTER_DATABASE_URL || '').hostname)) throw new Error('dev:cms requires a local master database.');
 if (!env.CMS_REVALIDATION_SECRET || env.CMS_REVALIDATION_SECRET.length < 32) throw new Error('Set CMS_REVALIDATION_SECRET in root .env to at least 32 random characters.');
 env.PLATFORM_API_URL ||= 'http://127.0.0.1:4001';
 env.CMS_REVALIDATION_URL ||= 'http://127.0.0.1:3003/api/cms-revalidate';

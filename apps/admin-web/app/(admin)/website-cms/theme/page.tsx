@@ -60,12 +60,12 @@ export default function CmsThemePage() {
   }
 
   return <div>
-    <header className="admin-page-header"><div><h1 className="admin-page-title">Website CMS</h1><p className="admin-page-sub">Manage site-wide content, appearance, and publishing.</p></div></header>
+    <header className="admin-page-header"><div><h1 className="admin-page-title">Website CMS</h1><p className="admin-page-sub">Manage versioned CMS settings and publishing.</p></div></header>
     <CmsWorkspaceNav />
     <section className="admin-card cms-theme-workspace">
       <div className="admin-card-header cms-editor-header"><div className="cms-editor-title-block"><span className="admin-card-title"><Palette size={20} aria-hidden="true" /> <span>Design &amp; theme</span></span><span className="cms-editor-route">Global settings · Draft v{settings?.draftVersion ?? '—'} · {settings?.publishedVersion ? `Live v${settings.publishedVersion}` : 'Not published yet'}</span></div><div className="cms-actions"><span className={`cms-save-indicator${dirty ? ' unsaved' : ''}`} role="status"><i />{dirty ? 'Unsaved changes' : 'Saved'}</span><button className="admin-btn admin-btn-ghost" type="button" disabled={busy || loading || !dirty} onClick={() => void saveDraft()}><Save size={15} /> Save draft</button><button className="admin-btn admin-btn-primary" type="button" disabled={busy || loading || !settings} onClick={() => void publish()}><Send size={15} /> {busy ? 'Saving…' : 'Publish site theme'}</button></div></div>
       <div className="admin-card-body cms-form cms-theme-form">
-        <p className="cms-theme-intro">Colors, typography, spacing, and component sizes shared across every public page.</p>
+        <p className="cms-theme-intro">Legacy theme settings are stored and versioned here. Existing website layouts, colors, typography, animations, and interactions stay controlled by code and are not overridden by these settings.</p>
         {message && <div className="cms-notice success" role="status"><Check size={15} />{message}</div>}
         {error && <div className="cms-theme-error" role="alert"><div><strong>Theme settings couldn’t load</strong><p>{error}</p></div><button className="admin-btn admin-btn-ghost" type="button" disabled={loading} onClick={() => { setLoading(true); void load().catch((reason: Error) => setError(reason.message)); }}>Try again</button></div>}
         {loading && !error && <div className="cms-theme-loading" role="status"><span className="admin-spinner" /> Loading global theme…</div>}

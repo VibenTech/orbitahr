@@ -162,13 +162,15 @@ export function governedHandler(handler: (req: Request, res: Response, next: Nex
         }
     };
 }
-export async function requireCmsRead(req: Request, res: Response, next: NextFunction) { try {
-    await cmsActor(req);
-    res.setHeader('Cache-Control', 'private, no-store');
-    next();
+export async function requireCmsRead(req: Request, res: Response, next: NextFunction) {
+    try {
+        await cmsActor(req);
+        res.setHeader('Cache-Control', 'private, no-store');
+        next();
+    }
+    catch (e) {
+        if (e instanceof CmsError)
+            return platformFail(res, e.status, e.message);
+        next(e);
+    }
 }
-catch (e) {
-    if (e instanceof CmsError)
-        return platformFail(res, e.status, e.message);
-    next(e);
-} }

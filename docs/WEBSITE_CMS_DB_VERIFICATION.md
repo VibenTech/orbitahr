@@ -58,3 +58,23 @@ Before import, the local database contained 63 pages (62 active website routes),
 139 active-page revisions, published header/footer/theme settings, and 11
 completed migration records with no unfinished migrations. The earlier
 61-page/4,697-field missing-content finding is resolved by this operation.
+
+
+## Local governance rollout — 2026-11-03
+
+Both governance/private-media migrations are now applied to the main local
+master database as well as QA. A fresh protected SQL backup was taken at
+`.local/cms-qa/master-before-final-rollout.sql`; SHA-256:
+`c295c439b408e7470ed057a6290756a5cbcf5a98fdd13f4d6077717d2e1cd1ca`.
+Page/article/global-setting and revision snapshots were unchanged by migration.
+Two existing local administrators retained Owner permission.
+
+Subsequently repaired five exact imported apostrophe defaults on Pricing and
+Use cases using `scripts/repair-cms-encoded-defaults.ts --apply`. The protected
+backup is `.local/cms-backups/before-encoded-copy-1793648748032.json`; two new
+revisions, audit events and cache deliveries preserve the repair history. No
+customized copy was changed. A repeat run returned no-op.
+
+See [current acceptance evidence](WEBSITE_CMS_ACCEPTANCE.md) for verified
+workflows, browser coverage, HTTP sweep and automatic delivery. Historical
+statements above that call those checks pending are superseded by that report.

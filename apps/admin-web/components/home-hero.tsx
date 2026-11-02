@@ -65,7 +65,7 @@ export function HomeHero({ hero, copy = {} }: { hero?: CmsContent['hero']; copy?
       <OrbitArtwork modules={modules} ariaLabel={copy.orbitArtworkLabel} exploreLabel={copy.orbitExplorePrefix} mobile />
       <div className={styles.content}>
         <p className={styles.eyebrow}>{hero?.eyebrow || copy.heroEyebrow}</p>
-        <h1 id="home-title">{(hero?.heading ?? '').split("\n").map((line, index) => <Fragment key={index}>{index > 0 && <br />}{line}</Fragment>)}</h1>
+        <h1 id="home-title">{(hero?.heading ?? '').split("\n").map((line, index) => <Fragment key={index}>{index > 0 && <br />}{index > 0 && " "}{line}</Fragment>)}</h1>
         <p className={styles.description}>{hero?.description ?? ''}</p>
         <div className={styles.actions}>
           {hero?.primaryCtaLabel && hero.primaryCtaHref && <Link href={hero.primaryCtaHref} className={styles.primary}>{hero.primaryCtaLabel} <ArrowRight size={17} aria-hidden="true" /></Link>}

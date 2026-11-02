@@ -17,8 +17,11 @@ async function publicGet(path: string) { const response = await fetch(`${base}/a
 let page: any, post: any, chrome: any, theme: any, previewToken: string, jobId: string;
 const draft = (heading: string) => ({ hero: { heading, description: 'QA content' }, sections: [] });
 const seo = { title: 'CMS QA', description: 'Isolated test content', canonicalUrl: '', noIndex: true, noFollow: true };
-test('active accounts have database-backed roles; unauthenticated CMS is rejected', async () => { expect((await fetch(`${base}/api/platform/cms/pages`)).status).toBe(401); for (const role of ['OWNER', 'EDITOR', 'PUBLISHER'])
-    expect((await api('/governance', 'GET', undefined, role)).data.role).toBe(role); });
+test('active accounts have database-backed roles; unauthenticated CMS is rejected', async () => {
+    expect((await fetch(`${base}/api/platform/cms/pages`)).status).toBe(401);
+    for (const role of ['OWNER', 'EDITOR', 'PUBLISHER'])
+        expect((await api('/governance', 'GET', undefined, role)).data.role).toBe(role);
+});
 test('Editor creates and saves a private page; Publisher cannot edit', async () => {
     const created = await api('/pages', 'POST', { title: 'CMS workflow QA', route }, 'EDITOR');
     expect(created.status).toBe(201);
@@ -272,4 +275,15 @@ test('last Owner cannot be demoted, deactivated or deleted', async () => {
         await db.platformAdmin.updateMany({ where: { id: { in: others.map(a => a.id) } }, data: { isActive: true } });
     }
 });
+test('website serves published SEO, applies redirects, and authenticates cache refresh', async () => {
+    const html = await (await fetch(`http://127.0.0.1:3313${route}`)).text();
+    expect(html).toContain('<title>CMS QA');
+    expect(html).not.toContain('Unpublished SEO marker');
+    expect(html).not.toContain('QA_NEW_UNAPPROVED_DRAFT');
+    const redirect = await fetch(`http://127.0.0.1:3313/cms-qa-old-${stamp}`, { redirect: 'manual' });
+    expect(redirect.status).toBe(308);
+    expect(new URL(redirect.headers.get('location')!, 'http://127.0.0.1:3313').href).toBe(`http://127.0.0.1:3313/cms-qa-new-${stamp}`);
+    expect((await fetch('http://127.0.0.1:3313/api/cms-revalidate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status).toBe(401);
+    expect((await fetch('http://127.0.0.1:3313/api/cms-revalidate', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.cacheSecret}` }, body: '{}' })).status).toBe(400);
+}, 30000);
 afterAll(async () => { await db.$disconnect(); });

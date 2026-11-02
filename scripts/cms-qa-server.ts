@@ -2,6 +2,8 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 const previous = existsSync('.local/cms-qa/session.json') ? JSON.parse(readFileSync('.local/cms-qa/session.json', 'utf8')) : {};
 import { randomBytes } from 'node:crypto';
 process.env.MASTER_DATABASE_URL = readFileSync('.local/cms-qa/database-url', 'utf8').trim();
+const qaDatabase = new URL(process.env.MASTER_DATABASE_URL);
+if (!['127.0.0.1', 'localhost'].includes(qaDatabase.hostname) || !qaDatabase.pathname.includes('cms_qa_')) throw new Error('QA server requires an isolated local cms_qa_ database; refusing target before any writes.');
 process.env.PLATFORM_JWT_SECRET = previous.jwtSecret ?? randomBytes(32).toString('hex');
 process.env.PLATFORM_API_NO_LISTEN = '1';
 process.env.REDIS_URL = '';

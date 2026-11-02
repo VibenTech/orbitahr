@@ -25,8 +25,10 @@ function wrap(fn: any) {
         }
     };
 }
-function publisher(role: string) { if (!['OWNER', 'PUBLISHER'].includes(role))
-    throw new CmsError(403, 'Publisher permission required'); }
+function publisher(role: string) {
+    if (!['OWNER', 'PUBLISHER'].includes(role))
+        throw new CmsError(403, 'Publisher permission required');
+}
 export function cleanRedirectPath(value: unknown): string {
     if (typeof value !== 'string' || value.length > 500 || !/^\/(?:[a-zA-Z0-9_-]+\/?)*$/.test(value) || value === '/' || value.endsWith('/'))
         throw new CmsError(400, 'Use a local path without a trailing slash, encoding, query or fragment');
@@ -159,8 +161,26 @@ governance.post('/redirects', wrap(async (req: any, res: any, tx: any) => {
     await enqueueDelivery(tx, `redirect:${row.id}`, 1);
     platformOk(res, row, 201);
 }));
-governance.delete('/redirects/:id', wrap(async (req: any, res: any, tx: any) => { const actor = await cmsActor(req); publisher(actor.cmsRole); const row = await tx.cmsRedirect.findUnique({ where: { id: req.params.id } }); if (!row)
-    throw new CmsError(404, 'Redirect not found'); await tx.cmsRedirect.delete({ where: { id: row.id } }); await activity(tx, actor.id, 'redirect.delete', row.source); await enqueueDelivery(tx, `redirect:${row.id}`, 2); platformOk(res, { removed: true }); }));
-governance.post('/deliveries/:id/retry', wrap(async (req: any, res: any, tx: any) => { const actor = await cmsActor(req); publisher(actor.cmsRole); const row = await tx.cmsDelivery.findUnique({ where: { id: req.params.id } }); if (!row)
-    throw new CmsError(404, 'Delivery not found'); if (row.state === 'DELIVERED')
-    throw new CmsError(409, 'Delivery already completed'); await tx.cmsDelivery.update({ where: { id: row.id }, data: { state: 'PENDING', nextAttempt: new Date(), error: null } }); await activity(tx, actor.id, 'delivery.retry', row.target, row.version); platformOk(res, { queued: true }); }));
+governance.delete('/redirects/:id', wrap(async (req: any, res: any, tx: any) => {
+    const actor = await cmsActor(req);
+    publisher(actor.cmsRole);
+    const row = await tx.cmsRedirect.findUnique({ where: { id: req.params.id } });
+    if (!row)
+        throw new CmsError(404, 'Redirect not found');
+    await tx.cmsRedirect.delete({ where: { id: row.id } });
+    await activity(tx, actor.id, 'redirect.delete', row.source);
+    await enqueueDelivery(tx, `redirect:${row.id}`, 2);
+    platformOk(res, { removed: true });
+}));
+governance.post('/deliveries/:id/retry', wrap(async (req: any, res: any, tx: any) => {
+    const actor = await cmsActor(req);
+    publisher(actor.cmsRole);
+    const row = await tx.cmsDelivery.findUnique({ where: { id: req.params.id } });
+    if (!row)
+        throw new CmsError(404, 'Delivery not found');
+    if (row.state === 'DELIVERED')
+        throw new CmsError(409, 'Delivery already completed');
+    await tx.cmsDelivery.update({ where: { id: row.id }, data: { state: 'PENDING', nextAttempt: new Date(), error: null } });
+    await activity(tx, actor.id, 'delivery.retry', row.target, row.version);
+    platformOk(res, { queued: true });
+}));

@@ -17,27 +17,44 @@ interface State {
     redirects: any[];
     admins: any[];
 }
-async function call(path = '', method = 'GET', body?: unknown) { const r = await fetch(`/api/platform/cms/governance${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }); const data = await r.json(); if (!r.ok)
-    throw new Error(data.error ?? data.message ?? 'Request failed'); return data.data; }
+async function call(path = '', method = 'GET', body?: unknown) {
+    const r = await fetch(`/api/platform/cms/governance${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const data = await r.json();
+    if (!r.ok)
+        throw new Error(data.error ?? data.message ?? 'Request failed');
+    return data.data;
+}
 export default function PublishingPage() {
     const [state, setState] = useState<State | null>(null), [target, setTarget] = useState(''), [note, setNote] = useState(''), [dueAt, setDueAt] = useState(''), [source, setSource] = useState(''), [destination, setDestination] = useState(''), [statusCode, setStatusCode] = useState(308), [error, setError] = useState(''), [message, setMessage] = useState(''), [busy, setBusy] = useState(false);
     const load = useCallback(async () => { const value = await call(); setState(value); setTarget(current => current || value.targets[0]?.target || ''); }, []);
     useEffect(() => { void load().catch(e => setError(e.message)); }, [load]);
     const selected = state?.targets.find(t => t.target === target), review = state?.reviews.find(r => r.target === target), publisher = state?.role === 'OWNER' || state?.role === 'PUBLISHER';
-    async function run(fn: () => Promise<unknown>, success: string) { setBusy(true); setError(''); setMessage(''); try {
-        await fn();
-        await load();
-        setMessage(success);
+    async function run(fn: () => Promise<unknown>, success: string) {
+        setBusy(true);
+        setError('');
+        setMessage('');
+        try {
+            await fn();
+            await load();
+            setMessage(success);
+        }
+        catch (e) {
+            setError(e instanceof Error ? e.message : 'Request failed');
+        }
+        finally {
+            setBusy(false);
+        }
     }
-    catch (e) {
-        setError(e instanceof Error ? e.message : 'Request failed');
+    async function publish() {
+        if (!selected)
+            return;
+        const [kind, id] = selected.target.split(':');
+        const path = kind === 'page' ? `pages/${id}` : kind === 'blog' ? `blog/posts/${id}` : kind;
+        const r = await fetch(`/api/platform/cms/${path}/publish`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expectedVersion: selected.version }) });
+        const value = await r.json();
+        if (!r.ok)
+            throw new Error(value.error ?? 'Publication failed');
     }
-    finally {
-        setBusy(false);
-    } }
-    async function publish() { if (!selected)
-        return; const [kind, id] = selected.target.split(':'); const path = kind === 'page' ? `pages/${id}` : kind === 'blog' ? `blog/posts/${id}` : kind; const r = await fetch(`/api/platform/cms/${path}/publish`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expectedVersion: selected.version }) }); const value = await r.json(); if (!r.ok)
-        throw new Error(value.error ?? 'Publication failed'); }
     return <div><div className="admin-page-header"><div><h1 className="admin-page-title">Publishing</h1><p className="admin-page-sub">Review drafts, schedule publication, and track delivery.</p></div><button className="admin-btn admin-btn-ghost" disabled={busy} onClick={() => void run(load, 'Status refreshed')}>Refresh</button></div><CmsWorkspaceNav />
  {error && <div className="cms-notice error" role="alert">{error}</div>}{message && <div className="cms-notice success" role="status">{message}</div>}
  {state && <><p className="cms-field-help">Your CMS role: {state.role}. All times below use your browser timezone. Website layout and styling stay controlled by code.</p>
