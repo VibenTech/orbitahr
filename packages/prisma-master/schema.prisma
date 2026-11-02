@@ -243,7 +243,8 @@ model CmsMediaAsset {
   width           Int?
   height          Int?
   altText         String   @default("")
-  data            Bytes
+  data            Bytes?
+  storageKey      String?  @unique
   publishedAt     DateTime?
   createdByAdminId String?
   createdAt       DateTime @default(now())

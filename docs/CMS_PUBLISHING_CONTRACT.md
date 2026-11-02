@@ -42,11 +42,17 @@ synthetic admins/content. Existing published content is never used for destructi
 workflow tests. Mail submission checks must use a local capture transport.
 
 
-New media uploads are private. Editors can fetch bytes through the authenticated
-media-file endpoint. Page preview capabilities expire and can read only media
+New media uploads are stored as private MinIO objects when MinIO is configured;
+without MinIO, local development retains the database-byte fallback. Media
+metadata and publication state remain in the master database. The public media
+URL and authenticated editor preview URL do not change. Editors can fetch bytes
+through the authenticated media-file endpoint. Page preview capabilities expire and can read only media
 referenced by that snapshot. Publishing activates referenced media atomically.
 Images public before the migration remain available. Removal checks drafts,
 publications and revisions, preventing restore points from losing their assets.
+Existing database-backed CMS objects can be moved with
+`bun run cms:migrate-media-minio -- --apply`; run the dry-run form first and
+back up the master database before applying.
 
 Run `bun run dev:cms` to load root .env once and start the local API/worker and
 website with matching cache credentials. Do not pass Bun's --env-file flag to

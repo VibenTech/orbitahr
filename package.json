@@ -30,7 +30,8 @@
     "cms:audit-content": "bun run scripts/audit-cms-content.ts",
     "cms:import-original-content": "bun run scripts/import-cms-original-content.ts",
     "dev:cms": "node scripts/cms-local-dev.mjs",
-    "cms:repair-encoded-defaults": "bun scripts/repair-cms-encoded-defaults.ts"
+    "cms:repair-encoded-defaults": "bun scripts/repair-cms-encoded-defaults.ts",
+    "cms:migrate-media-minio": "bun scripts/migrate-cms-media-to-minio.ts"
   },
   "devDependencies": {
     "prisma": "^6.15.0",

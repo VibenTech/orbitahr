@@ -7,6 +7,7 @@ import { governance } from './cmsGovernance';
 import { normalizeSiteChromeAccessibility, type CmsNavigation, type CmsFooter } from '../../../../apps/admin-web/lib/site-chrome';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
 import { platformFail, platformOk } from '../utils/platformJson';
+import { cmsMediaStorage } from '../services/cmsMediaStorage';
 
 const admin = Router();
 admin.use(requirePlatformAuth);
@@ -443,12 +444,37 @@ admin.post('/media', governedHandler(async (req: Request, res: Response, next: N
     if (!validSignature) return platformFail(res, 400, 'The image contents do not match the selected image type');
     const altText = typeof body.altText === 'string' ? body.altText.slice(0, 300) : '';
     const adminId = (req as Request & { platformAdmin?: { adminId: string } }).platformAdmin?.adminId ?? null;
-    const asset = await masterPrisma.cmsMediaAsset.create({ data: { filename, mimeType: mime, sizeBytes: data.length, altText, data, createdByAdminId: adminId }, select: { id: true, filename: true, mimeType: true, sizeBytes: true, width: true, height: true, altText: true, createdAt: true } });
+    const id = randomUUID();
+    const storageKey = cmsMediaStorage.isConfigured() ? `cms/${id}` : null;
+    if (storageKey) {
+      await cmsMediaStorage.put(storageKey, filename, mime, data);
+      // governedHandler commits audit/outbox work after this handler returns. If that
+      // transaction fails, remove the object so a rejected upload does not leak.
+      res.once('finish', () => {
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          void cmsMediaStorage.delete(storageKey).catch((error) => console.error('[cms-media] failed to clean up rejected upload:', error));
+        }
+      });
+    }
+    const asset = await masterPrisma.cmsMediaAsset.create({ data: { id, filename, mimeType: mime, sizeBytes: data.length, altText, data: storageKey ? null : data, storageKey, createdByAdminId: adminId }, select: { id: true, filename: true, mimeType: true, sizeBytes: true, width: true, height: true, altText: true, createdAt: true } });
     platformOk(res, { ...asset, url: `/api/public/content/media/${asset.id}`, previewUrl: `/api/platform/cms/media/${asset.id}/file` }, 201);
   } catch (error) { next(error); }
 }));
 
-admin.get('/media/:id/file',async(req,res,next)=>{try{const asset=await masterPrisma.cmsMediaAsset.findUnique({where:{id:req.params['id']}});if(!asset)return platformFail(res,404,'Image not found');res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Type',asset.mimeType);res.send(Buffer.from(asset.data));}catch(e){next(e)}});
+admin.get('/media/:id/file', async (req, res, next) => {
+  try {
+    const asset = await masterPrisma.cmsMediaAsset.findUnique({ where: { id: req.params['id'] }, select: { storageKey: true, data: true, mimeType: true } });
+    if (!asset) return platformFail(res, 404, 'Image not found');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Content-Type', asset.mimeType);
+    if (asset.storageKey) {
+      const stream = await cmsMediaStorage.get(asset.storageKey);
+      stream.on('error', (error) => { if (res.headersSent) res.destroy(error); else next(error); });
+      stream.pipe(res);
+    } else if (asset.data) res.send(Buffer.from(asset.data));
+    else platformFail(res, 404, 'Image data not found');
+  } catch (error) { next(error); }
+});
 
 admin.put('/media/:id', governedHandler(async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -471,8 +497,18 @@ admin.delete('/media/:id', governedHandler(async (req: Request, res: Response, n
       masterPrisma.cmsSiteChromeRevision.findMany({select:{navigation:true,footer:true}}),
     ]);
     if ([...pages.flatMap((page) => [page.draftContent, page.publishedContent, page.draftSeo, page.publishedSeo]), ...posts.flatMap((post) => [post.draft, post.published]), ...pageRevisions.flatMap(row=>[row.content,row.seo]), ...blogRevisions.map(row=>row.snapshot), ...chromeRevisions.flatMap(row=>[row.navigation,row.footer])].some((value) => value && references.some(reference=>JSON.stringify(value).includes(reference)))) return platformFail(res, 409, 'This image is used by page or post content and cannot be removed yet');
+    const asset = await masterPrisma.cmsMediaAsset.findUnique({ where: { id }, select: { storageKey: true } });
+    if (!asset) return platformFail(res, 404, 'Image not found');
     const removed = await masterPrisma.cmsMediaAsset.deleteMany({ where: { id } });
     if (!removed.count) return platformFail(res, 404, 'Image not found');
+    if (asset.storageKey) {
+      // Delete the object only after the governance transaction commits.
+      res.once('finish', () => {
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          void cmsMediaStorage.delete(asset.storageKey!).catch((error) => console.error('[cms-media] failed to remove object:', error));
+        }
+      });
+    }
     platformOk(res, { removed: true });
   } catch (error) { next(error); }
 }));
@@ -845,7 +881,7 @@ publicContent.get('/blog-posts/:slug', async (req: Request, res: Response, next:
 
 publicContent.get('/media/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const asset = await masterPrisma.cmsMediaAsset.findUnique({ where: { id: req.params['id'] }, select: { id: true, publishedAt: true, data: true, mimeType: true, filename: true, updatedAt: true } });
+    const asset = await masterPrisma.cmsMediaAsset.findUnique({ where: { id: req.params['id'] }, select: { id: true, publishedAt: true, storageKey: true, data: true, mimeType: true, filename: true, sizeBytes: true, updatedAt: true } });
     if (!asset) return platformFail(res, 404, 'Image not found');
     if(!asset.publishedAt){
       const token=typeof req.query['preview_token']==='string'?req.query['preview_token']:'';
@@ -860,7 +896,13 @@ publicContent.get('/media/:id', async (req: Request, res: Response, next: NextFu
     res.setHeader('X-Content-Type-Options', 'nosniff');
     if(asset.publishedAt)res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400');
     res.setHeader('Last-Modified', asset.updatedAt.toUTCString());
-    res.status(200).send(Buffer.from(asset.data));
+    if (asset.storageKey) {
+      res.setHeader('Content-Length', String(asset.sizeBytes));
+      const stream = await cmsMediaStorage.get(asset.storageKey);
+      stream.on('error', (error) => { if (res.headersSent) res.destroy(error); else next(error); });
+      stream.pipe(res);
+    } else if (asset.data) res.status(200).send(Buffer.from(asset.data));
+    else platformFail(res, 404, 'Image data not found');
   } catch (error) { next(error); }
 });
 

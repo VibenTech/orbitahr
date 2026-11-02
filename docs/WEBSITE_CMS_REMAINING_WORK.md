@@ -41,8 +41,9 @@ installed browser/device availability, existing foundations and specific gaps.
 - Safari/Firefox/device-lab coverage and an automated pixel-diff matrix across
   every route. Current browser evidence is representative Chrome review;
   structural/content tests cover all fixed template types.
-- Object storage migration, folders, image transformations and a richer media
-  reference report. Media currently uses PostgreSQL bytes with an 8 MB limit.
+- Existing CMS uploads now use private MinIO objects when configured; the current
+  database-byte assets can be moved with `bun run cms:migrate-media-minio -- --apply`.
+  Folders, image transformations and a richer media reference report remain open.
 - Visual rich text, taxonomy, reusable templates/blocks and advanced composition
   for custom pages. Existing website composition must remain code-owned.
 - Global head/script management, a sitemap inspection screen, removal of the

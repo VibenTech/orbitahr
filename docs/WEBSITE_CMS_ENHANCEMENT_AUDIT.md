@@ -46,17 +46,26 @@ Implemented:
 - Private uploads, authenticated previews and publication activation.
 - Deletion protection for references in drafts, publications and revisions.
 
-Not implemented:
+Implemented after this audit:
 
-- CMS object-storage backend, migration/backfill and rollback path.
+- New CMS uploads use private MinIO objects when MinIO is configured; the
+  existing CMS API URLs and public/preview authorization remain unchanged.
+- A schema migration adds an object key and makes the legacy database bytes
+  nullable. Existing database-backed assets continue to read until migrated.
+- `bun run cms:migrate-media-minio` previews the number of legacy assets;
+  adding `-- --apply` moves them to MinIO and removes their database byte copy.
+  Keep a database backup and verify MinIO access before applying it.
+
+Still not implemented:
+
 - Media folders, folder navigation or folder API/model.
 - Author-controlled crop/resize/focal point, stored derivatives or transform jobs.
 - A usage-report endpoint/screen showing referencing records and revisions.
 - Width/height population during CMS upload (nullable schema fields already exist).
 
-MinIO infrastructure and a tenant-api storage service exist. They are not wired
-to CmsMediaAsset. Tenant storage uses its own categories and public-read rules;
-CMS draft assets need a separate private storage contract. Next.js image
+MinIO infrastructure and a tenant-api storage service exist. CMS media now uses
+the same S3-compatible bucket configuration with a separate private `cms/` key
+namespace and no public bucket-policy changes. Next.js image
 optimization for site images is not a CMS transformation-management workflow.
 
 Recommended implementation: keep existing CMS URLs; add object keys and storage
