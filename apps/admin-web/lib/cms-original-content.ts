@@ -48,7 +48,7 @@ export function withOriginalLayoutCopy(content: CmsContent, route: string): CmsC
   const stored = content.sections.filter(isCopy);
   const items = stored.flatMap(section => section.items ?? []);
   const existing = new Set(items.map(item => item.id));
-  items.push(...Object.entries(fields).filter(([id, field]) => !field.path && !existing.has(id)).map(([id, field]) => ({ id, title: field.text.trim().slice(0, 90), body: field.text })));
+  items.push(...Object.entries(fields).filter(([id, field]) => (!field.path || readPath(content, field.path) === undefined) && !existing.has(id)).map(([id, field]) => ({ id, title: field.text.trim().slice(0, 90), body: field.text })));
   const sections: CmsContent['sections'] = [];
   // Respect the API's 60-item block limit without changing the public layout.
   for (let offset = 0; offset < items.length; offset += 60) {
@@ -65,7 +65,8 @@ export function withOriginalLayoutCopy(content: CmsContent, route: string): CmsC
 export function originalText(page: PublishedCmsPage, template: string, key: string): string {
   const field = copyByTemplate[template]?.[key] ?? definitions(page.route)[key];
   const stored = page.content.sections.filter(s => s.id.startsWith(ORIGINAL_COPY_SECTION)).flatMap(s => s.items ?? []).find(item => item.id === key);
-  const value = stored?.body ?? (field?.path ? readPath(page.content, field.path) : undefined) ?? field?.text ?? '';
+  // Bootstrap values belong to the import/editor only. Public readers use the snapshot.
+  const value = stored?.body ?? (field?.path ? readPath(page.content, field.path) : undefined) ?? '';
   if (field?.kind === 'url' && !safeContentUrl(value)) return '';
   return value;
 }
@@ -73,17 +74,17 @@ export function originalText(page: PublishedCmsPage, template: string, key: stri
 export function originalFeature(page: PublishedCmsPage, feature: FeatureDetails | undefined): FeatureDetails | undefined {
   if (!feature) return undefined;
   const fields = page.content.sections.filter(s => s.id.startsWith(ORIGINAL_COPY_SECTION)).flatMap(s => s.items ?? []);
-  const value = (key: string, fallback: string) => fields.find(i => i.id === `feature-${key}`)?.body ?? fallback;
+  const value = (key: string) => fields.find(i => i.id === `feature-${key}`)?.body ?? '';
   const stats = page.content.sections.find(s => s.id === 'feature-stats');
   return {
-    ...feature, title: value('title', feature.title), category: value('category', feature.category),
+    ...feature, title: value('title'), category: value('category'),
     headline: page.content.hero.heading, description: page.content.hero.description,
-    roi: { ...feature.roi, value: value('roiValue', feature.roi.value), label: value('roiLabel', feature.roi.label) },
+    roi: { ...feature.roi, value: value('roiValue'), label: value('roiLabel') },
     highlights: feature.highlights.map((highlight, index) => {
       const section = page.content.sections.find(s => s.id === `highlight-${index + 1}`);
-      return section ? { ...highlight, name: section.title, desc: section.body } : highlight;
+      return { ...highlight, name: section?.title ?? '', desc: section?.body ?? '' };
     }),
-    stats: stats?.items?.map(item => ({label: item.title, value: item.body})) ?? feature.stats,
+    stats: stats?.items?.map(item => ({label: item.title, value: item.body})) ?? [],
   };
 }
 
@@ -102,4 +103,12 @@ export function missingOriginalContentFields(content: CmsContent, route: string)
   return Object.entries(definitions(route)).filter(([key, field]) => field.path
     ? readPath(content, field.path) === undefined && !stored.has(key)
     : !stored.has(key)).map(([key]) => key);
+}
+
+
+/** Fixed templates expose only hero properties consumed by their renderer. */
+export function originalHeroFieldIsEditable(route: string, key: string): boolean {
+  if (route === '/') return ['heading','description','eyebrow','primaryCtaLabel','primaryCtaHref','secondaryCtaLabel','secondaryCtaHref'].includes(key);
+  if (route.startsWith('/products/')) return ['heading','description'].includes(key);
+  return Object.values(definitions(route)).some(field => field.path === `hero.${key}`);
 }

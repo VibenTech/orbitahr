@@ -14,6 +14,41 @@ confirmed.
 authorized Phase 1. Named owners and weekly capacity remain unconfirmed and
 must be recorded when supplied.
 
+## Content persistence completed — 2026-11-03
+
+The user-authorized import saved and published all 4,697 missing original-layout
+field instances across 61 pages, using a checksum-verified local CMS backup,
+one serializable transaction, version conflict checks, and 61 new revisions.
+Existing content/SEO/pricing and all prior revisions were preserved. Home and
+Careers were unchanged. The final audit reports 62 active pages, zero missing
+draft/published fields, and zero unpublished pages. Re-running the import is a
+no-op.
+
+Public original-copy/product-copy readers no longer use bootstrap text defaults.
+Before/after rendering of all 62 published routes produced identical HTML hashes
+with only React IDs normalized, preserving content and code-owned layout.
+Earlier missing-field/default-dependency statements below are historical and
+superseded. See `docs/WEBSITE_CMS_DB_VERIFICATION.md` for backup and verification
+details. Browser interaction, form submissions, and authenticated editor
+Save → Preview → Publish review remain separate outstanding checks.
+
+
+## Database verification — 2026-11-03
+
+The database is reachable following Docker recovery. Read-only verification
+passed for 62 active published pages, 139 revisions, global published settings,
+and 11 completed migration records. Import-readiness checks passed for all 124
+draft/published snapshots without changing existing content.
+
+The audit confirmed 61 pages lack newly added original-layout fields in both
+drafts and publications (4,697 missing field instances per snapshot set). These
+fields currently use compatibility defaults. Saving/importing and publishing
+them remains required before claiming all restored content is stored in CMS.
+No records were changed. Authenticated Save → Preview → Publish and visual
+browser checks remain open. See `docs/WEBSITE_CMS_DB_VERIFICATION.md` for evidence
+and reproduction. This supersedes the earlier database-unreachable status.
+
+
 ## Content/design ownership audit — 2026-11-02
 
 For existing website routes, code owns composition, spacing, typography, colors,
@@ -57,16 +92,19 @@ and browser verification before claiming all live content is database-backed.
 
 ## Original website UI restored — 2026-11-02
 
-The user selected the website before CMS work as the visual reference: commit
-`afb1cd2`. Existing public routes must preserve that version's layout, classes,
-inline styles, responsive CSS, typography, colors, animations, and interactions.
+The user selected the website before CMS work as the visual reference. Page
+structure uses `afb1cd2`; approved branding uses the later pre-CMS commit
+`2bd889d` (teal/navy/white, sans-serif typography, and actual image logos).
+Using `afb1cd2` for branding had incorrectly restored the old purple palette
+and legacy SVG logo; this regression was corrected on 2026-11-03. Preserve
+the approved layout, responsive styles, typography, colors, animations, and interactions.
 CMS work may change text/content; design changes need explicit user direction.
 
 The original About, Platform, Solutions, product detail/console illustrations,
 Pricing comparison/FAQ/calculator, Contact, Demo, informational, and legal page
 markup now lives in `apps/admin-web/components/original-pages/`. Home, navbar,
-footer, hero CSS, theme behavior, and the shared public CSS are restored to the
-same baseline. Careers remains removed as previously requested. Blog entries
+footer structure follows the original layout. Hero CSS, theme behavior, shared
+public CSS and logo images follow the approved `2bd889d` branding baseline. Careers remains removed as previously requested. Blog entries
 use the original informational-page sections instead of an appended card grid.
 
 Content still reads the matching published or private-preview CMS snapshot.
@@ -560,3 +598,18 @@ Review this roadmap in order:
 5. Confirm commercial pricing remains separate or approve a separate design
    phase for it.
 6. Confirm capacity and assign delivery owners before dates are added.
+
+
+Branding correction verified locally on 2026-11-03: Chrome showed the real
+OrbitaHR logo in light and dark modes on the CMS-connected pricing page. Both
+logo URLs returned HTTP 200; 48 original-layout/content-binding checks passed
+and admin-web TypeScript passed. This does not sign off the remaining complete
+responsive and publishing-workflow acceptance tests.
+
+Latest main verification — 2026-11-03: fetched `origin/main` at `0c55b34`.
+This is the authoritative visual reference, including the newer pricing toggle
+fix (equal-width buttons, stable width, white selected labels and solid active
+background). Applied those exact styles to the CMS-connected calculator.
+Sixteen branding components/assets and the public global CSS prefix match main.
+Calculator regression markup is generated from main, with CMS content bindings
+retained in the implementation.

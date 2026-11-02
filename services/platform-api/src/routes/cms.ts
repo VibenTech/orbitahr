@@ -1,12 +1,17 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/master-client';
-import { masterPrisma } from '../index';
+import { masterPrisma } from '../db';
+import { governedHandler, requireCmsRead } from '../services/cmsGovernance';
+import { governance } from './cmsGovernance';
+import { normalizeSiteChromeAccessibility, type CmsNavigation, type CmsFooter } from '../../../../apps/admin-web/lib/site-chrome';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
 import { platformFail, platformOk } from '../utils/platformJson';
 
 const admin = Router();
 admin.use(requirePlatformAuth);
+admin.use(requireCmsRead);
+admin.use('/governance', governance);
 
 const fixedPages = [
   { slug: 'home', route: '/', title: 'Home', template: 'home' },
@@ -130,7 +135,11 @@ function validSiteFooter(value: unknown): boolean {
 
 async function getOrCreateCmsSiteChrome() {
   const existing = await masterPrisma.cmsSiteChrome.findUnique({ where: { id: 'global' } });
-  if (existing) return existing;
+  if (existing) {
+    const draft = normalizeSiteChromeAccessibility(existing.draftNavigation as unknown as CmsNavigation, existing.draftFooter as unknown as CmsFooter);
+    const published = normalizeSiteChromeAccessibility(existing.publishedNavigation as unknown as CmsNavigation, existing.publishedFooter as unknown as CmsFooter);
+    return { ...existing, draftNavigation: draft.navigation as unknown as Prisma.JsonValue, draftFooter: draft.footer as unknown as Prisma.JsonValue, publishedNavigation: published.navigation as unknown as Prisma.JsonValue, publishedFooter: published.footer as unknown as Prisma.JsonValue };
+  }
   const home = await masterPrisma.cmsPage.findUnique({ where: { slug: 'home' }, select: { publishedContent: true, draftContent: true } });
   const published = (home?.publishedContent ?? home?.draftContent ?? {}) as Record<string, unknown>;
   const navigation = validSiteNavigation(published.navigation) ? published.navigation : DEFAULT_CMS_NAVIGATION;
@@ -197,7 +206,7 @@ admin.get('/blog/posts', async (_req: Request, res: Response, next: NextFunction
   } catch (error) { next(error); }
 });
 
-admin.post('/blog/posts', async (req: Request, res: Response, next: NextFunction) => {
+admin.post('/blog/posts', governedHandler(async (req: Request, res: Response, next: NextFunction) => {
   try {
     const body = req.body as Record<string, unknown>;
     const slug = typeof body.slug === 'string' ? body.slug.trim() : '';
@@ -207,13 +216,13 @@ admin.post('/blog/posts', async (req: Request, res: Response, next: NextFunction
     if (await masterPrisma.cmsBlogPost.findFirst({ where: { OR: [{ slug }, { publishedSlug: slug }] }, select: { id: true } })) return platformFail(res, 409, 'That blog URL is already in use');
     const adminId = (req as Request & { platformAdmin?: { adminId: string } }).platformAdmin?.adminId ?? null;
     const created = await masterPrisma.$transaction(async (tx) => {
-      const post = await tx.cmsBlogPost.create({ data: { slug, draft, createdById: adminId, updatedById: adminId } });
-      await tx.cmsBlogRevision.create({ data: { postId: post.id, version: 1, slug, snapshot: draft, changeNote: 'Post created', createdById: adminId } });
+      const post = await tx.cmsBlogPost.create({ data: { slug, draft: draft as Prisma.InputJsonValue, createdById: adminId, updatedById: adminId } });
+      await tx.cmsBlogRevision.create({ data: { postId: post.id, version: 1, slug, snapshot: draft as Prisma.InputJsonValue, changeNote: 'Post created', createdById: adminId } });
       return post;
     });
     platformOk(res, created, 201);
   } catch (error) { next(error); }
-});
+}));
 
 admin.get('/blog/posts/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -223,7 +232,7 @@ admin.get('/blog/posts/:id', async (req: Request, res: Response, next: NextFunct
   } catch (error) { next(error); }
 });
 
-admin.put('/blog/posts/:id/draft', async (req: Request, res: Response, next: NextFunction) => {
+admin.put('/blog/posts/:id/draft', governedHandler(async (req: Request, res: Response, next: NextFunction) => {
   try {
     const post = await masterPrisma.cmsBlogPost.findUnique({ where: { id: req.params['id'] } });
     if (!post) return platformFail(res, 404, 'Blog post not found');
@@ -245,9 +254,9 @@ admin.put('/blog/posts/:id/draft', async (req: Request, res: Response, next: Nex
     if (!saved) return platformFail(res, 409, 'This post changed while saving. Reload and try again.');
     platformOk(res, saved);
   } catch (error) { next(error); }
-});
+}));
 
-admin.post('/blog/posts/:id/publish', async (req: Request, res: Response, next: NextFunction) => {
+admin.post('/blog/posts/:id/publish', governedHandler(async (req: Request, res: Response, next: NextFunction) => {
   try {
     const post = await masterPrisma.cmsBlogPost.findUnique({ where: { id: req.params['id'] } });
     if (!post) return platformFail(res, 404, 'Blog post not found');
@@ -259,17 +268,17 @@ admin.post('/blog/posts/:id/publish', async (req: Request, res: Response, next: 
     if (updated.count !== 1) return platformFail(res, 409, 'This post changed while publishing. Reload and try again.');
     platformOk(res, await masterPrisma.cmsBlogPost.findUnique({ where: { id: post.id } }));
   } catch (error) { next(error); }
-});
+}));
 
-admin.post('/blog/posts/:id/archive', async (req: Request, res: Response, next: NextFunction) => {
+admin.post('/blog/posts/:id/archive', governedHandler(async (req: Request, res: Response, next: NextFunction) => {
   try {
     const changed = await masterPrisma.cmsBlogPost.updateMany({ where: { id: req.params['id'] }, data: { status: 'ARCHIVED' } });
     if (!changed.count) return platformFail(res, 404, 'Blog post not found');
     platformOk(res, { archived: true });
   } catch (error) { next(error); }
-});
+}));
 
-admin.post('/blog/posts/:id/restore', async (req: Request, res: Response, next: NextFunction) => {
+admin.post('/blog/posts/:id/restore', governedHandler(async (req: Request, res: Response, next: NextFunction) => {
   try {
     const post = await masterPrisma.cmsBlogPost.findUnique({ where: { id: req.params['id'] } });
     if (!post) return platformFail(res, 404, 'Blog post not found');
@@ -277,9 +286,9 @@ admin.post('/blog/posts/:id/restore', async (req: Request, res: Response, next: 
     const updated = await masterPrisma.cmsBlogPost.update({ where: { id: post.id }, data: { status }, include: { revisions: { orderBy: { version: 'desc' }, take: 30 } } });
     platformOk(res, updated);
   } catch (error) { next(error); }
-});
+}));
 
-admin.post('/blog/posts/:id/revisions/:version/restore', async (req: Request, res: Response, next: NextFunction) => {
+admin.post('/blog/posts/:id/revisions/:version/restore', governedHandler(async (req: Request, res: Response, next: NextFunction) => {
   try {
     const post = await masterPrisma.cmsBlogPost.findUnique({ where: { id: req.params['id'] } });
     if (!post) return platformFail(res, 404, 'Blog post not found');
@@ -293,15 +302,15 @@ admin.post('/blog/posts/:id/revisions/:version/restore', async (req: Request, re
     if (duplicate) return platformFail(res, 409, 'That post URL now belongs to another article. Change the URL before restoring this version.');
     const nextVersion = post.draftVersion + 1;
     const saved = await masterPrisma.$transaction(async (tx) => {
-      const changed = await tx.cmsBlogPost.updateMany({ where: { id: post.id, draftVersion: post.draftVersion }, data: { slug: revision.slug, draft: revision.snapshot, draftVersion: nextVersion, status: 'DRAFT' } });
+      const changed = await tx.cmsBlogPost.updateMany({ where: { id: post.id, draftVersion: post.draftVersion }, data: { slug: revision.slug, draft: revision.snapshot as Prisma.InputJsonValue, draftVersion: nextVersion, status: post.publishedVersion ? 'PUBLISHED' : 'DRAFT' } });
       if (changed.count !== 1) return null;
-      await tx.cmsBlogRevision.create({ data: { postId: post.id, version: nextVersion, slug: revision.slug, snapshot: revision.snapshot, changeNote: `Restored from revision ${version}` } });
+      await tx.cmsBlogRevision.create({ data: { postId: post.id, version: nextVersion, slug: revision.slug, snapshot: revision.snapshot as Prisma.InputJsonValue, changeNote: `Restored from revision ${version}` } });
       return tx.cmsBlogPost.findUnique({ where: { id: post.id }, include: { revisions: { orderBy: { version: 'desc' }, take: 30 } } });
     });
     if (!saved) return platformFail(res, 409, 'This post changed while restoring. Reload and try again.');
     platformOk(res, saved);
   } catch (error) { next(error); }
-});
+}));
 
 admin.get('/theme', async (_req: Request, res: Response, next: NextFunction) => {
   try {
@@ -311,7 +320,7 @@ admin.get('/theme', async (_req: Request, res: Response, next: NextFunction) => 
   } catch (error) { next(error); }
 });
 
-admin.put('/theme/draft', async (req: Request, res: Response, next: NextFunction) => {
+admin.put('/theme/draft', governedHandler(async (req: Request, res: Response, next: NextFunction) => {
   try {
     const body = req.body as Record<string, unknown>;
     if (!Number.isSafeInteger(body.expectedVersion)) return platformFail(res, 400, 'Theme draft version is required');
@@ -328,9 +337,9 @@ admin.put('/theme/draft', async (req: Request, res: Response, next: NextFunction
     if (!saved) return platformFail(res, 409, 'Theme changed while saving. Reload and try again.');
     platformOk(res, { theme: saved.draftTheme, draftVersion: saved.draftVersion, publishedTheme: saved.publishedTheme, publishedVersion: saved.publishedVersion, publishedAt: saved.publishedAt });
   } catch (error) { next(error); }
-});
+}));
 
-admin.post('/theme/publish', async (_req: Request, res: Response, next: NextFunction) => {
+admin.post('/theme/publish', governedHandler(async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const current = await getOrCreateCmsTheme();
     const published = await masterPrisma.cmsSiteTheme.updateMany({ where: { id: 'global', draftVersion: current.draftVersion }, data: { publishedTheme: current.draftTheme as Prisma.InputJsonValue, publishedVersion: current.draftVersion, publishedAt: new Date() } });
@@ -338,7 +347,7 @@ admin.post('/theme/publish', async (_req: Request, res: Response, next: NextFunc
     const saved = await masterPrisma.cmsSiteTheme.findUniqueOrThrow({ where: { id: 'global' } });
     platformOk(res, { theme: saved.draftTheme, draftVersion: saved.draftVersion, publishedTheme: saved.publishedTheme, publishedVersion: saved.publishedVersion, publishedAt: saved.publishedAt });
   } catch (error) { next(error); }
-});
+}));
 
 admin.get('/site-chrome', async (_req: Request, res: Response, next: NextFunction) => {
   try {
@@ -348,7 +357,7 @@ admin.get('/site-chrome', async (_req: Request, res: Response, next: NextFunctio
   } catch (error) { next(error); }
 });
 
-admin.put('/site-chrome/draft', async (req: Request, res: Response, next: NextFunction) => {
+admin.put('/site-chrome/draft', governedHandler(async (req: Request, res: Response, next: NextFunction) => {
   try {
     const body = req.body as Record<string, unknown>;
     if (!Number.isSafeInteger(body.expectedVersion)) return platformFail(res, 400, 'Header and footer draft version is required');
@@ -365,9 +374,9 @@ admin.put('/site-chrome/draft', async (req: Request, res: Response, next: NextFu
     if (!saved) return platformFail(res, 409, 'Header or footer changed while saving. Reload and try again.');
     platformOk(res, { navigation: saved.draftNavigation, footer: saved.draftFooter, draftVersion: saved.draftVersion, publishedVersion: saved.publishedVersion, publishedAt: saved.publishedAt });
   } catch (error) { next(error); }
-});
+}));
 
-admin.post('/site-chrome/publish', async (_req: Request, res: Response, next: NextFunction) => {
+admin.post('/site-chrome/publish', governedHandler(async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const current = await getOrCreateCmsSiteChrome();
     const published = await masterPrisma.cmsSiteChrome.updateMany({ where: { id: 'global', draftVersion: current.draftVersion }, data: { publishedNavigation: current.draftNavigation as Prisma.InputJsonValue, publishedFooter: current.draftFooter as Prisma.InputJsonValue, publishedVersion: current.draftVersion, publishedAt: new Date() } });
@@ -375,7 +384,7 @@ admin.post('/site-chrome/publish', async (_req: Request, res: Response, next: Ne
     const saved = await masterPrisma.cmsSiteChrome.findUniqueOrThrow({ where: { id: 'global' } });
     platformOk(res, { navigation: saved.draftNavigation, footer: saved.draftFooter, draftVersion: saved.draftVersion, publishedVersion: saved.publishedVersion, publishedAt: saved.publishedAt });
   } catch (error) { next(error); }
-});
+}));
 
 admin.get('/crawler-settings', async (_req: Request, res: Response, next: NextFunction) => {
   try {
@@ -384,7 +393,7 @@ admin.get('/crawler-settings', async (_req: Request, res: Response, next: NextFu
   } catch (error) { next(error); }
 });
 
-admin.put('/crawler-settings', async (req: Request, res: Response, next: NextFunction) => {
+admin.put('/crawler-settings', governedHandler(async (req: Request, res: Response, next: NextFunction) => {
   try {
     const settings = req.body as Record<string, unknown>;
     if (!Array.isArray(settings.robotsGroups) || settings.robotsGroups.length > 30) return platformFail(res, 400, 'Add up to 30 robots.txt user-agent groups');
@@ -400,10 +409,10 @@ admin.put('/crawler-settings', async (req: Request, res: Response, next: NextFun
       if (!textField(link.label, 120) || !link.label.trim() || /[\r\n]/.test(link.label) || !textField(link.href, 300) || !link.href.trim() || /[\r\n]/.test(link.href) || !safeInternalUrl(link.href) || !textField(link.description, 300) || /[\r\n]/.test(link.description)) return platformFail(res, 400, 'AI discovery links need a label, local path, and short description');
     }
     if (typeof settings.includePublishedPages !== 'boolean') return platformFail(res, 400, 'Choose whether published pages should be included in llms.txt');
-    const row = await masterPrisma.cmsCrawlerSettings.upsert({ where: { id: 'default' }, create: { id: 'default', settings }, update: { settings } });
+    const row = await masterPrisma.cmsCrawlerSettings.upsert({ where: { id: 'default' }, create: { id: 'default', settings: settings as Prisma.InputJsonValue }, update: { settings: settings as Prisma.InputJsonValue } });
     platformOk(res, row.settings);
   } catch (error) { next(error); }
-});
+}));
 
 admin.get('/media', async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -413,11 +422,11 @@ admin.get('/media', async (req: Request, res: Response, next: NextFunction) => {
       orderBy: { createdAt: 'desc' }, take: 200,
       select: { id: true, filename: true, mimeType: true, sizeBytes: true, width: true, height: true, altText: true, createdAt: true },
     });
-    platformOk(res, assets.map((asset) => ({ ...asset, url: `/api/public/media/${asset.id}` })));
+    platformOk(res, assets.map((asset) => ({ ...asset, url: `/api/public/content/media/${asset.id}`, previewUrl: `/api/platform/cms/media/${asset.id}/file` })));
   } catch (error) { next(error); }
 });
 
-admin.post('/media', async (req: Request, res: Response, next: NextFunction) => {
+admin.post('/media', governedHandler(async (req: Request, res: Response, next: NextFunction) => {
   try {
     const body = req.body as Record<string, unknown>;
     const filename = typeof body.filename === 'string' ? body.filename.trim().replace(/[\\/\0]/g, '').slice(0, 180) : '';
@@ -435,33 +444,38 @@ admin.post('/media', async (req: Request, res: Response, next: NextFunction) => 
     const altText = typeof body.altText === 'string' ? body.altText.slice(0, 300) : '';
     const adminId = (req as Request & { platformAdmin?: { adminId: string } }).platformAdmin?.adminId ?? null;
     const asset = await masterPrisma.cmsMediaAsset.create({ data: { filename, mimeType: mime, sizeBytes: data.length, altText, data, createdByAdminId: adminId }, select: { id: true, filename: true, mimeType: true, sizeBytes: true, width: true, height: true, altText: true, createdAt: true } });
-    platformOk(res, { ...asset, url: `/api/public/media/${asset.id}` }, 201);
+    platformOk(res, { ...asset, url: `/api/public/content/media/${asset.id}`, previewUrl: `/api/platform/cms/media/${asset.id}/file` }, 201);
   } catch (error) { next(error); }
-});
+}));
 
-admin.put('/media/:id', async (req: Request, res: Response, next: NextFunction) => {
+admin.get('/media/:id/file',async(req,res,next)=>{try{const asset=await masterPrisma.cmsMediaAsset.findUnique({where:{id:req.params['id']}});if(!asset)return platformFail(res,404,'Image not found');res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Type',asset.mimeType);res.send(Buffer.from(asset.data));}catch(e){next(e)}});
+
+admin.put('/media/:id', governedHandler(async (req: Request, res: Response, next: NextFunction) => {
   try {
     const altText = (req.body as Record<string, unknown>).altText;
     if (!textField(altText, 300)) return platformFail(res, 400, 'Alt text must be at most 300 characters');
     const asset = await masterPrisma.cmsMediaAsset.update({ where: { id: req.params['id'] }, data: { altText }, select: { id: true, filename: true, mimeType: true, sizeBytes: true, width: true, height: true, altText: true, createdAt: true } });
-    platformOk(res, { ...asset, url: `/api/public/media/${asset.id}` });
+    platformOk(res, { ...asset, url: `/api/public/content/media/${asset.id}`, previewUrl: `/api/platform/cms/media/${asset.id}/file` });
   } catch (error) { next(error); }
-});
+}));
 
-admin.delete('/media/:id', async (req: Request, res: Response, next: NextFunction) => {
+admin.delete('/media/:id', governedHandler(async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = req.params['id'];
-    const reference = `/api/public/media/${id}`;
-    const [pages, posts] = await Promise.all([
+    const references = [`/api/public/media/${id}`, `/api/public/content/media/${id}`];
+    const [pages, posts, pageRevisions, blogRevisions, chromeRevisions] = await Promise.all([
       masterPrisma.cmsPage.findMany({ select: { draftContent: true, publishedContent: true, draftSeo: true, publishedSeo: true } }),
       masterPrisma.cmsBlogPost.findMany({ select: { draft: true, published: true } }),
+      masterPrisma.cmsPageRevision.findMany({select:{content:true,seo:true}}),
+      masterPrisma.cmsBlogRevision.findMany({select:{snapshot:true}}),
+      masterPrisma.cmsSiteChromeRevision.findMany({select:{navigation:true,footer:true}}),
     ]);
-    if ([...pages.flatMap((page) => [page.draftContent, page.publishedContent, page.draftSeo, page.publishedSeo]), ...posts.flatMap((post) => [post.draft, post.published])].some((value) => value && JSON.stringify(value).includes(reference))) return platformFail(res, 409, 'This image is used by page or post content and cannot be removed yet');
+    if ([...pages.flatMap((page) => [page.draftContent, page.publishedContent, page.draftSeo, page.publishedSeo]), ...posts.flatMap((post) => [post.draft, post.published]), ...pageRevisions.flatMap(row=>[row.content,row.seo]), ...blogRevisions.map(row=>row.snapshot), ...chromeRevisions.flatMap(row=>[row.navigation,row.footer])].some((value) => value && references.some(reference=>JSON.stringify(value).includes(reference)))) return platformFail(res, 409, 'This image is used by page or post content and cannot be removed yet');
     const removed = await masterPrisma.cmsMediaAsset.deleteMany({ where: { id } });
     if (!removed.count) return platformFail(res, 404, 'Image not found');
     platformOk(res, { removed: true });
   } catch (error) { next(error); }
-});
+}));
 
 admin.get('/pages', async (_req: Request, res: Response, next: NextFunction) => {
   try {
@@ -478,15 +492,15 @@ admin.get('/pages', async (_req: Request, res: Response, next: NextFunction) => 
   } catch (error) { next(error); }
 });
 
-admin.post('/pages', async (req: Request, res: Response, next: NextFunction) => {
+admin.post('/pages', governedHandler(async (req: Request, res: Response, next: NextFunction) => {
   try {
     const body = req.body as Record<string, unknown>;
-    const title = typeof body.title === 'string' ? body.title.trim() : '';
+    const title = typeof body.title === 'string' ? (body.title as string).trim() : '';
     const route = typeof body.route === 'string' ? body.route.trim() : '';
     if (title.length < 1 || title.length > 160) return platformFail(res, 400, 'Page title must contain between 1 and 160 characters');
     if (route.length < 2 || route.length > 200 || !route.startsWith('/') || route.startsWith('//') || route.endsWith('/') || !route.slice(1).split('/').every((part) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(part))) return platformFail(res, 400, 'Use a lowercase URL path such as /company/our-story');
     const reservedRoots = new Set(['products', 'blog', 'careers', 'api', 'admin', 'dashboard', 'auth']);
-    if (reservedRoots.has(route.split('/')[1] ?? '') || await masterPrisma.cmsPage.findUnique({ where: { route }, select: { id: true } })) return platformFail(res, 409, 'That URL is reserved or already managed by a page');
+    if (await masterPrisma.cmsRedirect.findUnique({where:{source:route}}) || reservedRoots.has(route.split('/')[1] ?? '') || await masterPrisma.cmsPage.findUnique({ where: { route }, select: { id: true } })) return platformFail(res, 409, 'That URL is reserved or already managed by a page');
     const content = { hero: { heading: title, description: '' }, sections: [] };
     const seo = { title: `${title} | OrbitaHR`, description: '', canonicalUrl: `${siteOrigin}${route}`, noIndex: false, noFollow: false };
     const created = await masterPrisma.$transaction(async (tx) => {
@@ -496,7 +510,7 @@ admin.post('/pages', async (req: Request, res: Response, next: NextFunction) => 
     });
     platformOk(res, created, 201);
   } catch (error) { next(error); }
-});
+}));
 
 admin.get('/pages/:slug', async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -509,12 +523,12 @@ admin.get('/pages/:slug', async (req: Request, res: Response, next: NextFunction
   } catch (error) { next(error); }
 });
 
-admin.post('/pages/:slug/preview', async (req: Request, res: Response, next: NextFunction) => {
+admin.post('/pages/:slug/preview', governedHandler(async (req: Request, res: Response, next: NextFunction) => {
   try {
     const page = await masterPrisma.cmsPage.findUnique({ where: { slug: req.params['slug'], status: { not: 'ARCHIVED' } }, select: { slug: true, route: true } });
     if (!page) return platformFail(res, 404, 'CMS page not found');
     const body = req.body as Record<string, unknown>;
-    if (typeof body.title !== 'string' || !body.title.trim() || body.title.length > 160 || !body.content || typeof body.content !== 'object' || Array.isArray(body.content) || !body.seo || typeof body.seo !== 'object' || Array.isArray(body.seo)) return platformFail(res, 400, 'Preview page content is invalid');
+    if (typeof body.title !== 'string' || !(body.title as string).trim() || body.title.length > 160 || !body.content || typeof body.content !== 'object' || Array.isArray(body.content) || !body.seo || typeof body.seo !== 'object' || Array.isArray(body.seo)) return platformFail(res, 400, 'Preview page content is invalid');
     if (!safePreviewDocument(body.content) || !safePreviewDocument(body.seo)) return platformFail(res, 400, 'Preview page contains an unsafe URL or oversized value');
     const token = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
@@ -530,16 +544,16 @@ admin.post('/pages/:slug/preview', async (req: Request, res: Response, next: Nex
     res.setHeader('Cache-Control', 'no-store');
     platformOk(res, { token, route: page.route, expiresAt });
   } catch (error) { next(error); }
-});
+}));
 
-admin.put('/pages/:slug/draft', async (req: Request, res: Response, next: NextFunction) => {
+admin.put('/pages/:slug/draft', governedHandler(async (req: Request, res: Response, next: NextFunction) => {
   try {
     const page = await masterPrisma.cmsPage.findUnique({ where: { slug: req.params['slug'] } });
     if (!page) return platformFail(res, 404, 'CMS page not found');
     if (page.status === 'ARCHIVED') return platformFail(res, 409, 'Archived pages must be restored before editing');
     const body = req.body as Record<string, unknown>;
     if (body.expectedVersion !== page.draftVersion) return platformFail(res, 409, 'This page changed since you opened it. Reload the draft before saving.');
-    if (typeof body.title !== 'string' || body.title.trim().length < 1 || body.title.trim().length > 160) return platformFail(res, 400, 'Page title must contain between 1 and 160 characters');
+    if (typeof body.title !== 'string' || (body.title as string).trim().length < 1 || (body.title as string).trim().length > 160) return platformFail(res, 400, 'Page title must contain between 1 and 160 characters');
     if (!body.content || typeof body.content !== 'object' || Array.isArray(body.content)) return platformFail(res, 400, 'Page content must be a structured object');
     if (!body.seo || typeof body.seo !== 'object' || Array.isArray(body.seo)) return platformFail(res, 400, 'SEO settings must be a structured object');
     const content = body.content as Record<string, unknown>;
@@ -696,22 +710,22 @@ admin.put('/pages/:slug/draft', async (req: Request, res: Response, next: NextFu
       const changed = await tx.cmsPage.updateMany({
         where: { id: page.id, draftVersion: page.draftVersion, status: { not: 'ARCHIVED' } },
         data: {
-          title: body.title.trim(), draftContent: content, draftSeo: seo,
+          title: (body.title as string).trim(), draftContent: content as Prisma.InputJsonValue, draftSeo: seo as Prisma.InputJsonValue,
           draftVersion: nextVersion, updatedByAdminId: adminId,
         },
       });
       if (changed.count !== 1) return null;
       await tx.cmsPageRevision.create({
-        data: { pageId: page.id, version: nextVersion, title: body.title.trim(), content, seo, changeNote: typeof body.changeNote === 'string' ? body.changeNote.slice(0, 200) : null, createdById: adminId },
+        data: { pageId: page.id, version: nextVersion, title: (body.title as string).trim(), content: content as Prisma.InputJsonValue, seo: seo as Prisma.InputJsonValue, changeNote: typeof body.changeNote === 'string' ? body.changeNote.slice(0, 200) : null, createdById: adminId },
       });
       return tx.cmsPage.findUnique({ where: { id: page.id } });
     });
     if (!updated) return platformFail(res, 409, 'This page changed while you were saving. Reload before trying again.');
     platformOk(res, updated);
   } catch (error) { next(error); }
-});
+}));
 
-admin.post('/pages/:slug/revisions/:version/restore', async (req: Request, res: Response, next: NextFunction) => {
+admin.post('/pages/:slug/revisions/:version/restore', governedHandler(async (req: Request, res: Response, next: NextFunction) => {
   try {
     const page = await masterPrisma.cmsPage.findUnique({ where: { slug: req.params['slug'] } });
     if (!page) return platformFail(res, 404, 'CMS page not found');
@@ -725,17 +739,17 @@ admin.post('/pages/:slug/revisions/:version/restore', async (req: Request, res: 
     const nextVersion = page.draftVersion + 1;
     const adminId = (req as Request & { platformAdmin?: { adminId: string } }).platformAdmin?.adminId ?? null;
     const restored = await masterPrisma.$transaction(async (tx) => {
-      const changed = await tx.cmsPage.updateMany({ where: { id: page.id, draftVersion: page.draftVersion, status: { not: 'ARCHIVED' } }, data: { title: revision.title || page.title, draftContent: revision.content, draftSeo: revision.seo, draftVersion: nextVersion, updatedByAdminId: adminId } });
+      const changed = await tx.cmsPage.updateMany({ where: { id: page.id, draftVersion: page.draftVersion, status: { not: 'ARCHIVED' } }, data: { title: revision.title || page.title, draftContent: revision.content as Prisma.InputJsonValue, draftSeo: revision.seo as Prisma.InputJsonValue, draftVersion: nextVersion, updatedByAdminId: adminId } });
       if (changed.count !== 1) return null;
-      await tx.cmsPageRevision.create({ data: { pageId: page.id, version: nextVersion, title: revision.title || page.title, content: revision.content, seo: revision.seo, changeNote: `Restored from revision ${version}`, createdById: adminId } });
+      await tx.cmsPageRevision.create({ data: { pageId: page.id, version: nextVersion, title: revision.title || page.title, content: revision.content as Prisma.InputJsonValue, seo: revision.seo as Prisma.InputJsonValue, changeNote: `Restored from revision ${version}`, createdById: adminId } });
       return tx.cmsPage.findUnique({ where: { id: page.id }, include: { revisions: { orderBy: { version: 'desc' }, take: 30, select: { id: true, version: true, title: true, changeNote: true, createdById: true, createdAt: true } } } });
     });
     if (!restored) return platformFail(res, 409, 'This page changed while restoring the revision. Reload and try again.');
     platformOk(res, restored);
   } catch (error) { next(error); }
-});
+}));
 
-admin.post('/pages/:slug/publish', async (req: Request, res: Response, next: NextFunction) => {
+admin.post('/pages/:slug/publish', governedHandler(async (req: Request, res: Response, next: NextFunction) => {
   try {
     const page = await masterPrisma.cmsPage.findUnique({ where: { slug: req.params['slug'] } });
     if (!page) return platformFail(res, 404, 'CMS page not found');
@@ -749,7 +763,7 @@ admin.post('/pages/:slug/publish', async (req: Request, res: Response, next: Nex
       const changed = await tx.cmsPage.updateMany({
         where: { id: page.id, draftVersion: page.draftVersion, status: { not: 'ARCHIVED' } },
         data: {
-          publishedTitle: page.title, publishedContent: page.draftContent, publishedSeo: page.draftSeo,
+          publishedTitle: page.title, publishedContent: page.draftContent as Prisma.InputJsonValue, publishedSeo: page.draftSeo as Prisma.InputJsonValue,
           publishedVersion: page.draftVersion, status: 'PUBLISHED',
           publishedAt: new Date(), publishedByAdminId: adminId,
         },
@@ -759,13 +773,13 @@ admin.post('/pages/:slug/publish', async (req: Request, res: Response, next: Nex
     if (!published) return platformFail(res, 409, 'The page changed while you were publishing. Reload and try again.');
     platformOk(res, published);
   } catch (error) { next(error); }
-});
+}));
 
 const publicContent = Router();
 publicContent.get('/site-chrome', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const row = await getOrCreateCmsSiteChrome();
-    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400');
+    res.setHeader('Cache-Control', 'no-store');
     res.setHeader('ETag', `W/\"site-chrome-${row.publishedVersion}\"`);
     if (req.fresh) return res.status(304).end();
     platformOk(res, { navigation: row.publishedNavigation, footer: row.publishedFooter, version: row.publishedVersion, publishedAt: row.publishedAt });
@@ -774,7 +788,7 @@ publicContent.get('/site-chrome', async (req: Request, res: Response, next: Next
 publicContent.get('/theme', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const row = await getOrCreateCmsTheme();
-    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400');
+    res.setHeader('Cache-Control', 'no-store');
     res.setHeader('ETag', `W/\"theme-${row.publishedVersion}\"`);
     if (req.fresh) return res.status(304).end();
     platformOk(res, { theme: row.publishedTheme, version: row.publishedVersion, publishedAt: row.publishedAt });
@@ -805,7 +819,7 @@ publicContent.get('/preview/:token/settings', async (req: Request, res: Response
 publicContent.get('/crawler-settings', async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const row = await masterPrisma.cmsCrawlerSettings.findUnique({ where: { id: 'default' } });
-    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300');
+    res.setHeader('Cache-Control', 'no-store');
     platformOk(res, row?.settings ?? DEFAULT_CRAWLER_SETTINGS);
   } catch (error) { next(error); }
 });
@@ -813,7 +827,7 @@ publicContent.get('/crawler-settings', async (_req: Request, res: Response, next
 publicContent.get('/blog-posts', async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const posts = await masterPrisma.cmsBlogPost.findMany({ where: { status: 'PUBLISHED', publishedVersion: { not: null }, publishedSlug: { not: null } }, orderBy: { publishedAt: 'desc' }, select: { publishedSlug: true, published: true, publishedVersion: true, publishedAt: true } });
-    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400');
+    res.setHeader('Cache-Control', 'no-store');
     platformOk(res, posts.map((post) => ({ slug: post.publishedSlug!, ...(post.published as Record<string, unknown>), version: post.publishedVersion, publishedAt: post.publishedAt })));
   } catch (error) { next(error); }
 });
@@ -822,7 +836,7 @@ publicContent.get('/blog-posts/:slug', async (req: Request, res: Response, next:
   try {
     const post = await masterPrisma.cmsBlogPost.findUnique({ where: { publishedSlug: req.params['slug'] } });
     if (!post || post.status !== 'PUBLISHED' || !post.published || post.publishedVersion === null) return platformFail(res, 404, 'Published post not found');
-    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400');
+    res.setHeader('Cache-Control', 'no-store');
     res.setHeader('ETag', `W/"blog-${post.id}-${post.publishedVersion}"`);
     if (req.fresh) return res.status(304).end();
     platformOk(res, { slug: post.publishedSlug, ...(post.published as Record<string, unknown>), version: post.publishedVersion, publishedAt: post.publishedAt });
@@ -831,15 +845,27 @@ publicContent.get('/blog-posts/:slug', async (req: Request, res: Response, next:
 
 publicContent.get('/media/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const asset = await masterPrisma.cmsMediaAsset.findUnique({ where: { id: req.params['id'] }, select: { data: true, mimeType: true, filename: true, updatedAt: true } });
+    const asset = await masterPrisma.cmsMediaAsset.findUnique({ where: { id: req.params['id'] }, select: { id: true, publishedAt: true, data: true, mimeType: true, filename: true, updatedAt: true } });
     if (!asset) return platformFail(res, 404, 'Image not found');
+    if(!asset.publishedAt){
+      const token=typeof req.query['preview_token']==='string'?req.query['preview_token']:'';
+      const grant=token?await masterPrisma.cmsPreviewGrant.findUnique({where:{token}}):null;
+      const references=grant?JSON.stringify([grant.content,grant.siteNavigation,grant.siteFooter]):'';
+      if(!grant||grant.expiresAt<=new Date()||![...references.matchAll(/\/api\/public\/(?:content\/)?media\/([a-zA-Z0-9_-]+)/g)].some(match=>match[1]===asset.id))return platformFail(res,404,'Published image not found');
+      res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Robots-Tag','noindex');
+    }
+
     res.setHeader('Content-Type', asset.mimeType);
     res.setHeader('Content-Disposition', `inline; filename="${asset.filename.replace(/["\\\r\n]/g, '')}"`);
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400');
+    if(asset.publishedAt)res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400');
     res.setHeader('Last-Modified', asset.updatedAt.toUTCString());
     res.status(200).send(Buffer.from(asset.data));
   } catch (error) { next(error); }
+});
+
+publicContent.get('/redirect', async (req, res, next) => {
+ try { const source = typeof req.query['path'] === 'string' ? req.query['path'] : ''; const row = await masterPrisma.cmsRedirect.findUnique({where:{source}}); res.setHeader('Cache-Control','no-store'); if(!row)return platformFail(res,404,'Redirect not found'); platformOk(res,{destination:row.destination,statusCode:row.statusCode}); }catch(e){next(e)}
 });
 
 publicContent.get('/by-route', async (req: Request, res: Response, next: NextFunction) => {
@@ -847,7 +873,7 @@ publicContent.get('/by-route', async (req: Request, res: Response, next: NextFun
     const route = typeof req.query['route'] === 'string' ? req.query['route'] : '';
     const page = await masterPrisma.cmsPage.findUnique({ where: { route } });
     if (!page || page.status !== 'PUBLISHED' || !page.publishedContent || !page.publishedSeo || page.publishedVersion === null) return platformFail(res, 404, 'Published page not found');
-    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400');
+    res.setHeader('Cache-Control', 'no-store');
     res.setHeader('ETag', `W/\"cms-${page.id}-${page.publishedVersion}\"`);
     if (req.fresh) return res.status(304).end();
     if (page.publishedAt) res.setHeader('Last-Modified', page.publishedAt.toUTCString());
@@ -862,7 +888,7 @@ publicContent.get('/', async (_req: Request, res: Response, next: NextFunction) 
       orderBy: { route: 'asc' },
       select: { route: true, publishedSeo: true, publishedAt: true, publishedVersion: true },
     });
-    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400');
+    res.setHeader('Cache-Control', 'no-store');
     platformOk(res, pages.map((page) => ({ route: page.route, seo: page.publishedSeo, publishedAt: page.publishedAt, version: page.publishedVersion })));
   } catch (error) { next(error); }
 });
@@ -874,7 +900,7 @@ publicContent.get('/:slug', async (req: Request, res: Response, next: NextFuncti
       return platformFail(res, 404, 'Published page not found');
     }
     const etag = `W/"cms-${page.id}-${page.publishedVersion}"`;
-    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400');
+    res.setHeader('Cache-Control', 'no-store');
     res.setHeader('ETag', etag);
     if (req.fresh) return res.status(304).end();
     if (page.publishedAt) res.setHeader('Last-Modified', page.publishedAt.toUTCString());
@@ -892,3 +918,28 @@ publicContent.get('/:slug', async (req: Request, res: Response, next: NextFuncti
 });
 
 export { admin as adminCmsRoutes, publicContent as publicCmsRoutes };
+
+// Restoring global settings creates a new draft; the published snapshot stays live.
+for (const kind of ['theme', 'site-chrome'] as const) {
+ admin.post(`/${kind}/revisions/:version/restore`, governedHandler(async(req,res,next)=>{
+  try{
+   const body=req.body as {expectedVersion?:number};const version=Number(req.params['version']);
+   if(!Number.isSafeInteger(version)||version<1)return platformFail(res,400,'Invalid revision');
+   const current=kind==='theme'?await getOrCreateCmsTheme():await getOrCreateCmsSiteChrome();
+   if(body.expectedVersion!==current.draftVersion)return platformFail(res,409,'Settings changed; reload before restoring');
+   const revision=kind==='theme'?await masterPrisma.cmsSiteThemeRevision.findUnique({where:{themeId_version:{themeId:'global',version}}}):await masterPrisma.cmsSiteChromeRevision.findUnique({where:{chromeId_version:{chromeId:'global',version}}});
+   if(!revision)return platformFail(res,404,'Revision not found');
+   const nextVersion=current.draftVersion+1;
+   if(kind==='theme'){
+    const theme=(revision as any).theme;
+    await masterPrisma.cmsSiteTheme.update({where:{id:'global'},data:{draftTheme:theme,draftVersion:nextVersion}});
+    await masterPrisma.cmsSiteThemeRevision.create({data:{themeId:'global',version:nextVersion,theme,changeNote:`Restored from revision ${version}`}});
+   }else{
+    const{navigation,footer}=revision as any;
+    await masterPrisma.cmsSiteChrome.update({where:{id:'global'},data:{draftNavigation:navigation,draftFooter:footer,draftVersion:nextVersion}});
+    await masterPrisma.cmsSiteChromeRevision.create({data:{chromeId:'global',version:nextVersion,navigation,footer,changeNote:`Restored from revision ${version}`}});
+   }
+   platformOk(res,{draftVersion:nextVersion});
+  }catch(e){next(e)}
+ }));
+}

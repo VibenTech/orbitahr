@@ -68,10 +68,17 @@ model DemoRequest {
   updatedAt         DateTime          @updatedAt
 }
 
+enum CmsRole {
+  OWNER
+  EDITOR
+  PUBLISHER
+}
+
 model PlatformAdmin {
   id           String    @id @default(cuid())
   email        String    @unique
   passwordHash String
+  cmsRole      CmsRole   @default(EDITOR)
   name         String
   isActive     Boolean   @default(true)
   lastLoginAt  DateTime?
@@ -237,6 +244,7 @@ model CmsMediaAsset {
   height          Int?
   altText         String   @default("")
   data            Bytes
+  publishedAt     DateTime?
   createdByAdminId String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -317,3 +325,63 @@ model CmsPreviewGrant {
   @@index([expiresAt])
 }
 
+
+// CMS publishing workflow and durable delivery state.
+model CmsReview {
+  target       String   @id
+  version      Int
+  state        String
+  submittedBy  String?
+  reviewedBy   String?
+  note         String   @default("")
+  updatedAt    DateTime @updatedAt
+}
+
+model CmsActivity {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  target    String
+  version   Int?
+  note      String   @default("")
+  createdAt DateTime @default(now())
+  @@index([target, createdAt])
+}
+
+model CmsPublicationJob {
+  id          String   @id @default(cuid())
+  target      String
+  version     Int
+  dueAt       DateTime
+  actorId     String
+  state       String   @default("PENDING")
+  attempts    Int      @default(0)
+  error       String?
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([state, dueAt])
+}
+
+model CmsDelivery {
+  id          String   @id @default(cuid())
+  target      String
+  version     Int
+  state       String   @default("PENDING")
+  attempts    Int      @default(0)
+  nextAttempt DateTime @default(now())
+  error       String?
+  deliveredAt DateTime?
+  createdAt   DateTime @default(now())
+  @@unique([target, version])
+  @@index([state, nextAttempt])
+}
+
+model CmsRedirect {
+  id          String   @id @default(cuid())
+  source      String   @unique
+  destination String
+  statusCode  Int      @default(308)
+  createdBy   String
+  createdAt   DateTime @default(now())
+}

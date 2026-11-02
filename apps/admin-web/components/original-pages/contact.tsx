@@ -35,7 +35,7 @@ function OriginalView() {
     setError("")
     const [firstName, ...lastParts] = form.name.trim().split(/\s+/)
     const copy = page.content.sections.find(section => section.id === 'contact-form-copy')
-    const errorMessage = copy?.items?.find(item => item.id === 'errorMessage')?.body ?? 'Please try again.'
+    const errorMessage = copy?.items?.find(item => item.id === 'errorMessage')?.body ?? ''
     try {
       const response = await fetch('/api/public/contact', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },

@@ -13,6 +13,41 @@ Demo, Careers, and every authenticated CMS workspace area (Pages, Design &
 theme, Header & footer, Blog, Media, and Search & crawlers); observed render
 states are recorded in the review findings below.
 
+## Content persistence completed — 2026-11-03
+
+The user-authorized import saved and published all 4,697 missing original-layout
+field instances across 61 pages, using a checksum-verified local CMS backup,
+one serializable transaction, version conflict checks, and 61 new revisions.
+Existing content/SEO/pricing and all prior revisions were preserved. Home and
+Careers were unchanged. The final audit reports 62 active pages, zero missing
+draft/published fields, and zero unpublished pages. Re-running the import is a
+no-op.
+
+Public original-copy/product-copy readers no longer use bootstrap text defaults.
+Before/after rendering of all 62 published routes produced identical HTML hashes
+with only React IDs normalized, preserving content and code-owned layout.
+Earlier missing-field/default-dependency statements below are historical and
+superseded. See `docs/WEBSITE_CMS_DB_VERIFICATION.md` for backup and verification
+details. Browser interaction, form submissions, and authenticated editor
+Save → Preview → Publish review remain separate outstanding checks.
+
+
+## Database verification — 2026-11-03
+
+The database is reachable following Docker recovery. Read-only verification
+passed for 62 active published pages, 139 revisions, global published settings,
+and 11 completed migration records. Import-readiness checks passed for all 124
+draft/published snapshots without changing existing content.
+
+The audit confirmed 61 pages lack newly added original-layout fields in both
+drafts and publications (4,697 missing field instances per snapshot set). These
+fields currently use compatibility defaults. Saving/importing and publishing
+them remains required before claiming all restored content is stored in CMS.
+No records were changed. Authenticated Save → Preview → Publish and visual
+browser checks remain open. See `docs/WEBSITE_CMS_DB_VERIFICATION.md` for evidence
+and reproduction. This supersedes the earlier database-unreachable status.
+
+
 ## Content/design ownership audit — 2026-11-02
 
 For existing website routes, code owns composition, spacing, typography, colors,

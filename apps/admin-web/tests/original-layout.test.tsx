@@ -75,7 +75,9 @@ test('restored copy defaults fit CMS save and preview limits for every page', as
   }
 });
 
-test('original responsive CSS, artwork and theme interactions stay unchanged', async () => {
+// Visual reference: origin/main 0c55b34, including branding and pricing-toggle fixes.
+// Unchanged page structure fixtures originated at afb1cd2; calculator/navbar use main.
+test('approved teal/navy branding, responsive CSS and theme interactions stay unchanged', async () => {
   const {readFileSync} = await import('node:fs');
   const {createHash} = await import('node:crypto');
   const hashes = (await import('./original-style-hashes.json')).default;
@@ -197,4 +199,43 @@ test('original page templates do not introduce literal visitor copy or destinati
     visit(source);
   }
   expect(failures).toEqual([]);
+});
+
+test('public content readers never substitute bootstrap text for absent CMS values', async () => {
+  const {originalFeature}=await import('../lib/cms-original-content');
+  const {FEATURES_DATA}=await import('../lib/features-data');
+  const page=pageFor('about');
+  const key=Object.entries((await import('../lib/cms-original-copy.json')).default.about).find(([,field])=>!('path'in field))![0];
+  page.content.sections=page.content.sections.filter(s=>!s.id.startsWith('original-layout-copy'));
+  expect(originalText(page,'about',key)).toBe('');
+  const product=pageFor('product-detail');
+  product.content.sections=[];
+  const result=originalFeature(product,FEATURES_DATA.attendance)!;
+  expect(result.title).toBe('');
+  expect(result.category).toBe('');
+  expect(result.roi.value).toBe('');
+  expect(result.roi.label).toBe('');
+  expect(result.highlights.every(h=>h.name===''&&h.desc==='')).toBe(true);
+  expect(result.stats).toEqual([]);
+});
+
+
+test('database JSON object key ordering does not create unsaved edits', async () => {
+  const {pageDraftIsDirty,blankSeo}=await import('../lib/cms-draft-state');
+  const page=pageFor('about');
+  const reorder=(value:any):any=>Array.isArray(value)?value.map(reorder):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().reverse().map(key=>[key,reorder(value[key])])):value;
+  const persisted={title:page.title,draftContent:reorder(page.content),draftSeo:reorder({...blankSeo(page.title),...page.seo})};
+  expect(pageDraftIsDirty(persisted,page.title,withOriginalLayoutCopy(page.content,page.route),{...blankSeo(page.title),...page.seo})).toBe(false);
+  const edited=structuredClone(page.content);edited.hero.heading='An actual edit';
+  expect(pageDraftIsDirty(persisted,page.title,edited,{...blankSeo(page.title),...page.seo})).toBe(true);
+});
+
+
+test('fixed-template hero editing exposes consumed fields only', async () => {
+  const {originalHeroFieldIsEditable: editable}=await import('../lib/cms-original-content');
+  expect(editable('/about','heading')).toBe(false);
+  expect(editable('/pricing','primaryCtaLabel')).toBe(false);
+  expect(editable('/integrations','heading')).toBe(true);
+  expect(editable('/products/attendance','description')).toBe(true);
+  expect(editable('/','primaryCtaLabel')).toBe(true);
 });

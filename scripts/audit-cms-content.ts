@@ -15,8 +15,8 @@ try {
     missingDraftFields: missingOriginalContentFields(page.draftContent as unknown as CmsContent, page.route),
     missingPublishedFields: page.publishedContent ? missingOriginalContentFields(page.publishedContent as unknown as CmsContent, page.route) : null,
   }));
-  console.log(JSON.stringify({ pages: report.length, results: report }, null, 2));
-  if (report.some(page => page.missingDraftFields.length || page.missingPublishedFields?.length)) process.exitCode = 1;
+  console.log(JSON.stringify({ pages: report.length, missingDraftFields: report.reduce((count, page) => count + page.missingDraftFields.length, 0), missingPublishedFields: report.reduce((count, page) => count + (page.missingPublishedFields?.length ?? 0), 0), unpublishedPages: report.filter(page => page.missingPublishedFields === null).length, results: report }, null, 2));
+  if (report.some(page => page.missingDraftFields.length || page.missingPublishedFields === null || page.missingPublishedFields.length)) process.exitCode = 1;
 } catch {
   console.error('CMS content audit could not connect to the configured master database. No content was changed.');
   process.exitCode = 2;

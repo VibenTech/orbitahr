@@ -10,6 +10,7 @@ const items = [
   { href: '/website-cms/site-chrome', label: 'Header & footer', icon: PanelTop },
   { href: '/website-cms/blog', label: 'Blog', icon: FileText },
   { href: '/website-cms/media', label: 'Media', icon: Image },
+  { href: '/website-cms/publishing', label: 'Publishing', icon: FileText },
   { href: '/website-cms/search', label: 'Search & crawlers', icon: Globe2 },
 ];
 

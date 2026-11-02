@@ -45,6 +45,7 @@ const securityHeaders = [
 
 const nextConfig = {
   output: 'standalone',
+  ...(process.env.CMS_QA_DIST_DIR ? { distDir: process.env.CMS_QA_DIST_DIR } : {}),
   poweredByHeader: false,
   async headers() {
     return [

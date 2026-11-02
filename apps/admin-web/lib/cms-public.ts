@@ -60,7 +60,7 @@ export async function getPublishedCmsTheme(): Promise<CmsTheme | null> {
   if (previewSettings?.theme) return previewSettings.theme;
   const apiUrl = process.env.PLATFORM_API_URL || 'http://localhost:4001';
   try {
-    const response = await fetch(`${apiUrl}/api/public/content/theme`, { headers: { accept: 'application/json' }, next: { revalidate: 60 } });
+    const response = await fetch(`${apiUrl}/api/public/content/theme`, { headers: { accept: 'application/json' }, cache: 'no-store' });
     if (!response.ok) return null;
     const result = await response.json() as { success?: boolean; data?: { theme?: CmsTheme } };
     return result.success && result.data?.theme ? result.data.theme : null;
@@ -72,7 +72,7 @@ export async function getPublishedCmsSiteChrome(): Promise<{ navigation: CmsNavi
   if (previewSettings?.navigation && previewSettings.footer) return { navigation: previewSettings.navigation, footer: previewSettings.footer };
   const apiUrl = process.env.PLATFORM_API_URL || 'http://localhost:4001';
   try {
-    const response = await fetch(`${apiUrl}/api/public/content/site-chrome`, { headers: { accept: 'application/json' }, next: { revalidate: 60 } });
+    const response = await fetch(`${apiUrl}/api/public/content/site-chrome`, { headers: { accept: 'application/json' }, cache: 'no-store' });
     if (!response.ok) return null;
     const result = await response.json() as { success?: boolean; data?: { navigation?: CmsNavigation; footer?: CmsFooter } };
     if (!result.success || !result.data?.navigation || !result.data.footer) return null;
@@ -91,7 +91,15 @@ async function getDraftPreview(selector: { slug?: string; route?: string }): Pro
     const response = await fetch(`${apiUrl}/api/public/content/preview/${encodeURIComponent(token)}?${query.toString()}`, { cache: 'no-store', headers: { accept: 'application/json' } });
     if (!response.ok) return null;
     const result = await response.json() as { success?: boolean; data?: PublishedCmsPage };
-    return result.success && result.data ? result.data : null;
+    if (!result.success || !result.data) return null;
+    // Grant-scoped private image access is limited to this preview's snapshot.
+    const bindMedia = (value: unknown): unknown => {
+      if (typeof value === 'string' && /^\/api\/public\/(?:content\/)?media\/[a-zA-Z0-9_-]+$/.test(value)) return `${value}?preview_token=${encodeURIComponent(token)}`;
+      if (Array.isArray(value)) return value.map(bindMedia);
+      if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,bindMedia(item)]));
+      return value;
+    };
+    return {...result.data, content: bindMedia(result.data.content) as CmsContent};
   } catch { return null; }
 }
 
@@ -103,7 +111,7 @@ export async function getPublishedCmsPage(slug: string): Promise<PublishedCmsPag
   try {
     const response = await fetch(`${apiUrl}/api/public/content/${encodeURIComponent(slug)}`, {
       headers: { accept: 'application/json' },
-      next: { revalidate: 60 },
+      cache: 'no-store',
     });
     if (!response.ok) return null;
     const result = await response.json() as { success?: boolean; data?: PublishedCmsPage };
@@ -120,7 +128,7 @@ export async function getPublishedCmsPageByRoute(route: string): Promise<Publish
   try {
     const response = await fetch(`${apiUrl}/api/public/content/by-route?route=${encodeURIComponent(route)}`, {
       headers: { accept: 'application/json' },
-      next: { revalidate: 60 },
+      cache: 'no-store',
     });
     if (!response.ok) return null;
     const result = await response.json() as { success?: boolean; data?: PublishedCmsPage };
@@ -133,7 +141,7 @@ export async function getPublishedCmsPageByRoute(route: string): Promise<Publish
 export async function getPublishedCmsBlogPosts(): Promise<PublishedCmsBlogPost[]> {
   const apiUrl = process.env.PLATFORM_API_URL || 'http://localhost:4001';
   try {
-    const response = await fetch(`${apiUrl}/api/public/content/blog-posts`, { headers: { accept: 'application/json' }, next: { revalidate: 60 } });
+    const response = await fetch(`${apiUrl}/api/public/content/blog-posts`, { headers: { accept: 'application/json' }, cache: 'no-store' });
     if (!response.ok) return [];
     const result = await response.json() as { success?: boolean; data?: PublishedCmsBlogPost[] };
     return result.success && Array.isArray(result.data) ? result.data : [];
@@ -143,7 +151,7 @@ export async function getPublishedCmsBlogPosts(): Promise<PublishedCmsBlogPost[]
 export async function getPublishedCmsBlogPost(slug: string): Promise<PublishedCmsBlogPost | null> {
   const apiUrl = process.env.PLATFORM_API_URL || 'http://localhost:4001';
   try {
-    const response = await fetch(`${apiUrl}/api/public/content/blog-posts/${encodeURIComponent(slug)}`, { headers: { accept: 'application/json' }, next: { revalidate: 60 } });
+    const response = await fetch(`${apiUrl}/api/public/content/blog-posts/${encodeURIComponent(slug)}`, { headers: { accept: 'application/json' }, cache: 'no-store' });
     if (!response.ok) return null;
     const result = await response.json() as { success?: boolean; data?: PublishedCmsBlogPost };
     return result.success && result.data ? result.data : null;

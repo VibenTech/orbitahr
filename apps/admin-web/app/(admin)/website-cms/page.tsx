@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api, type CmsContent, type CmsPage, type CmsSeo, type CmsPricingPlan } from '@/lib/api';
-import { blankContent, blankSeo, pageDraftIsDirty } from '@/lib/cms-draft-state';
+import { blankContent, blankSeo, cmsSnapshotJson, pageDraftIsDirty } from '@/lib/cms-draft-state';
 import { hasFixedWebsiteLayout } from '@/lib/cms-layout-policy';
-import { withOriginalLayoutCopy } from '@/lib/cms-original-content';
+import { originalHeroFieldIsEditable, withOriginalLayoutCopy } from '@/lib/cms-original-content';
 import { getWebsiteCmsSeed } from '@/lib/cms-seed';
 import { CmsWorkspaceNav } from '@/components/cms-workspace-nav';
 import { CmsMediaPicker } from '@/components/cms-media-picker';
@@ -83,13 +83,14 @@ export default function WebsiteCmsPage() {
       setContent(withOriginalLayoutCopy(pageContent, data.route));
       setSeo({ ...blankSeo(data.title), ...data.draftSeo, noFollow: data.draftSeo.noFollow ?? false });
     }
-    setMessage(needsStarterImport ? 'Current page copy is prefilled. Save the draft to store this imported starting point.' : JSON.stringify(withOriginalLayoutCopy(data.draftContent, data.route)) !== JSON.stringify(data.draftContent) ? 'Original website content fields are prefilled. Save the draft to store them in the CMS; publish when ready.' : '');
+    setMessage(needsStarterImport ? 'Current page copy is prefilled. Save the draft to store this imported starting point.' : cmsSnapshotJson(withOriginalLayoutCopy(data.draftContent, data.route)) !== cmsSnapshotJson(data.draftContent) ? 'Original website content fields are prefilled. Save the draft to store them in the CMS; publish when ready.' : '');
     setError('');
   }, []);
 
   useEffect(() => { void loadPages().catch((e: Error) => setError(e.message)); }, [loadPages]);
   useEffect(() => { if (pagesLoaded) void loadPage(activeSlug).catch((e: Error) => setError(e.message)); }, [activeSlug, pagesLoaded, loadPage]);
   const fixedLayout = Boolean(page && hasFixedWebsiteLayout(page.route));
+  const heroFieldEditable = (key: string) => !fixedLayout || Boolean(page && originalHeroFieldIsEditable(page.route, key));
   const visiblePages = pages.filter((item) => `${item.title} ${item.route} ${item.template}`.toLowerCase().includes(pageQuery.trim().toLowerCase()));
   const groupedPages = pageGroups.map((group) => ({ ...group, pages: visiblePages.filter(group.matches) })).filter((group) => group.pages.length > 0);
   const hasUnsavedChanges = Boolean(page && pageDraftIsDirty(page, title, content, seo));
@@ -214,7 +215,7 @@ export default function WebsiteCmsPage() {
       if (pageDraftIsDirty(page, title, content, seo)) {
         current = await api.saveCmsPageDraft(page.slug, { expectedVersion: page.draftVersion, title, content, seo });
       }
-      const published = await api.publishCmsPage(current.slug);
+      const published = await api.publishCmsPage(current.slug, current.draftVersion);
       setPage(await api.getCmsPage(published.slug));
       await loadPages();
       setMessage(`Published ${published.route}.`);
@@ -316,9 +317,10 @@ export default function WebsiteCmsPage() {
             <section className="cms-form-section cms-panel-content" hidden={activeEditorTab !== 'content'}><div className="cms-panel-heading"><div><span className="cms-panel-kicker">PAGE BUILDER</span><h2>Page content</h2><p>Edit this page’s title and structured content.</p></div></div><div className="cms-field"><label htmlFor="cms-title">Page title</label><input id="cms-title" className="admin-input" value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} /></div>
             </section>
             <section className="cms-form-section cms-panel-content" hidden={activeEditorTab !== 'hero'}><div className="cms-panel-heading"><div><span className="cms-panel-kicker">HERO SECTION</span><h2>{fixedLayout ? 'Hero content' : 'Hero content and design'}</h2><p>{fixedLayout ? 'Edit the content inside the existing hero. Its design is controlled by code. Original website content blocks include copy for the fixed page templates.' : 'Edit the first section visitors see, including layout, appearance, image, and buttons.'}</p></div></div>
-              <div className="cms-field"><label htmlFor="cms-hero-eyebrow">Eyebrow</label><input id="cms-hero-eyebrow" className="admin-input" value={content.hero.eyebrow ?? ''} placeholder="One workspace for every part of HR" onChange={(e) => setContent((v) => ({ ...v, hero: { ...v.hero, eyebrow: e.target.value } }))} /></div>
-              <div className="cms-field"><label htmlFor="cms-hero-heading">Hero heading</label><textarea id="cms-hero-heading" className="admin-input cms-textarea" value={content.hero.heading} onChange={(e) => setContent((v) => ({ ...v, hero: { ...v.hero, heading: e.target.value } }))} /></div>
-              <div className="cms-field"><label htmlFor="cms-hero-description">Hero description</label><textarea id="cms-hero-description" className="admin-input cms-textarea" value={content.hero.description} onChange={(e) => setContent((v) => ({ ...v, hero: { ...v.hero, description: e.target.value } }))} /></div>
+              {fixedLayout && <p className="cms-field-help">For individually styled headline lines and other template copy, use <button type="button" className="admin-btn admin-btn-ghost" onClick={() => setActiveEditorTab('layout')}>Page content</button>.</p>}
+              {heroFieldEditable('eyebrow') && <div className="cms-field"><label htmlFor="cms-hero-eyebrow">Eyebrow</label><input id="cms-hero-eyebrow" className="admin-input" value={content.hero.eyebrow ?? ''} placeholder="One workspace for every part of HR" onChange={(e) => setContent((v) => ({ ...v, hero: { ...v.hero, eyebrow: e.target.value } }))} /></div>}
+              {heroFieldEditable('heading') && <div className="cms-field"><label htmlFor="cms-hero-heading">Hero heading</label><textarea id="cms-hero-heading" className="admin-input cms-textarea" value={content.hero.heading} onChange={(e) => setContent((v) => ({ ...v, hero: { ...v.hero, heading: e.target.value } }))} /></div>}
+              {heroFieldEditable('description') && <div className="cms-field"><label htmlFor="cms-hero-description">Hero description</label><textarea id="cms-hero-description" className="admin-input cms-textarea" value={content.hero.description} onChange={(e) => setContent((v) => ({ ...v, hero: { ...v.hero, description: e.target.value } }))} /></div>}
               {!fixedLayout && <fieldset className="cms-content-section"><legend>Hero layout and style</legend><div className="cms-grid-2">
                 <div className="cms-field"><label>Layout</label><select className="admin-input" value={content.hero.layout ?? 'centered'} onChange={(e) => setContent((v) => ({ ...v, hero: { ...v.hero, layout: e.target.value as NonNullable<CmsContent['hero']['layout']> } }))}><option value="centered">Centered</option><option value="split">Text with image</option></select></div>
                 <div className="cms-field"><label>Text alignment</label><select className="admin-input" value={content.hero.alignment ?? 'center'} onChange={(e) => setContent((v) => ({ ...v, hero: { ...v.hero, alignment: e.target.value as NonNullable<CmsContent['hero']['alignment']> } }))}><option value="center">Centered</option><option value="left">Left aligned</option></select></div>
@@ -327,7 +329,7 @@ export default function WebsiteCmsPage() {
               </div></fieldset>}
               {!fixedLayout && <><div className="cms-field"><label>Hero image</label><div className="cms-image-picker-field"><input className="admin-input" value={content.hero.imageUrl ?? ''} onChange={(e) => setContent((v) => ({ ...v, hero: { ...v.hero, imageUrl: e.target.value } }))} /><button type="button" className="admin-btn admin-btn-ghost" onClick={() => setMediaPickerTarget('hero')}><ImagePlus size={14} /> Media</button></div></div>
               <div className="cms-field"><label>Hero image alt text</label><input className="admin-input" value={content.hero.imageAlt ?? ''} onChange={(e) => setContent((v) => ({ ...v, hero: { ...v.hero, imageAlt: e.target.value } }))} /></div></>}
-              <fieldset className="cms-content-section"><legend>Hero buttons</legend><div className="cms-grid-2"><div className="cms-field"><label>Primary button label</label><input className="admin-input" value={content.hero.primaryCtaLabel ?? ''} placeholder="Book a demo" onChange={(e) => setContent((v) => ({ ...v, hero: { ...v.hero, primaryCtaLabel: e.target.value } }))} /></div><div className="cms-field"><label>Primary button destination</label><input className="admin-input" value={content.hero.primaryCtaHref ?? ''} placeholder="/demo" onChange={(e) => setContent((v) => ({ ...v, hero: { ...v.hero, primaryCtaHref: e.target.value } }))} /></div><div className="cms-field"><label>Secondary button label</label><input className="admin-input" value={content.hero.secondaryCtaLabel ?? ''} placeholder="Explore the platform" onChange={(e) => setContent((v) => ({ ...v, hero: { ...v.hero, secondaryCtaLabel: e.target.value } }))} /></div><div className="cms-field"><label>Secondary button destination</label><input className="admin-input" value={content.hero.secondaryCtaHref ?? ''} placeholder="#platform" onChange={(e) => setContent((v) => ({ ...v, hero: { ...v.hero, secondaryCtaHref: e.target.value } }))} /></div></div></fieldset>
+              {heroFieldEditable('primaryCtaLabel') && <fieldset className="cms-content-section"><legend>Hero buttons</legend><div className="cms-grid-2"><div className="cms-field"><label>Primary button label</label><input className="admin-input" value={content.hero.primaryCtaLabel ?? ''} placeholder="Book a demo" onChange={(e) => setContent((v) => ({ ...v, hero: { ...v.hero, primaryCtaLabel: e.target.value } }))} /></div><div className="cms-field"><label>Primary button destination</label><input className="admin-input" value={content.hero.primaryCtaHref ?? ''} placeholder="/demo" onChange={(e) => setContent((v) => ({ ...v, hero: { ...v.hero, primaryCtaHref: e.target.value } }))} /></div><div className="cms-field"><label>Secondary button label</label><input className="admin-input" value={content.hero.secondaryCtaLabel ?? ''} placeholder="Explore the platform" onChange={(e) => setContent((v) => ({ ...v, hero: { ...v.hero, secondaryCtaLabel: e.target.value } }))} /></div><div className="cms-field"><label>Secondary button destination</label><input className="admin-input" value={content.hero.secondaryCtaHref ?? ''} placeholder="#platform" onChange={(e) => setContent((v) => ({ ...v, hero: { ...v.hero, secondaryCtaHref: e.target.value } }))} /></div></div></fieldset>}
             </section>
             {page.slug === 'pricing' && content.pricing && <section className="cms-form-section" hidden={activeEditorTab !== 'content'}>
               <div className="cms-section-heading"><div><h2>Pricing plans</h2><p className="cms-field-help">Published plans power the pricing cards and team cost calculator.</p></div><button type="button" className="admin-btn admin-btn-ghost" onClick={() => setContent((current) => ({ ...current, pricing: current.pricing && { ...current.pricing, plans: [...current.pricing.plans, { id: `plan-${crypto.randomUUID()}`, name: 'New plan', tag: '', monthlyPrice: null, annualMonthlyPrice: null, currency: 'USD', billingBasis: 'PER_EMPLOYEE', maxSeats: null, features: [], cta: 'Contact Sales', href: '/contact', featured: false }] } }))}><Plus size={15} /> Add plan</button></div>

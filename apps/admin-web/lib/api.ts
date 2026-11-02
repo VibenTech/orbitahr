@@ -233,6 +233,7 @@ export interface CmsBlogPost {
 }
 
 export interface CmsMediaAsset {
+  previewUrl?: string;
   id: string;
   filename: string;
   mimeType: string;
@@ -368,14 +369,15 @@ export const api = {
   delete: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'DELETE', ...(body !== undefined && { body: JSON.stringify(body) }) }),
 
+  restoreCmsSiteSettings: (kind: 'theme' | 'site-chrome', version: number, expectedVersion: number) => request<{draftVersion:number}>(`/api/platform/cms/${kind}/revisions/${version}/restore`, {method:'POST',body:JSON.stringify({expectedVersion})}),
   getCmsPages: () => request<CmsPage[]>('/api/platform/cms/pages'),
   createCmsPage: (data: { title: string; route: string }) =>
     request<CmsPage>('/api/platform/cms/pages', { method: 'POST', body: JSON.stringify(data) }),
   getCmsPage: (slug: string) => request<CmsPage>(`/api/platform/cms/pages/${encodeURIComponent(slug)}`),
   saveCmsPageDraft: (slug: string, data: { expectedVersion: number; title: string; content: CmsContent; seo: CmsSeo }) =>
     request<CmsPage>(`/api/platform/cms/pages/${encodeURIComponent(slug)}/draft`, { method: 'PUT', body: JSON.stringify(data) }),
-  publishCmsPage: (slug: string) =>
-    request<CmsPage>(`/api/platform/cms/pages/${encodeURIComponent(slug)}/publish`, { method: 'POST' }),
+  publishCmsPage: (slug: string, expectedVersion: number) =>
+    request<CmsPage>(`/api/platform/cms/pages/${encodeURIComponent(slug)}/publish`, { method: 'POST', body: JSON.stringify({expectedVersion}) }),
   restoreCmsPageRevision: (slug: string, version: number, expectedVersion: number) =>
     request<CmsPage>(`/api/platform/cms/pages/${encodeURIComponent(slug)}/revisions/${version}/restore`, { method: 'POST', body: JSON.stringify({ expectedVersion }) }),
   createCmsPagePreview: (slug: string, data: { title: string; content: CmsContent; seo: CmsSeo }) =>
@@ -384,7 +386,7 @@ export const api = {
   createCmsBlogPost: (data: { slug: string; draft: CmsBlogDraft }) => request<CmsBlogPost>('/api/platform/cms/blog/posts', { method: 'POST', body: JSON.stringify(data) }),
   getCmsBlogPost: (id: string) => request<CmsBlogPost>(`/api/platform/cms/blog/posts/${encodeURIComponent(id)}`),
   saveCmsBlogDraft: (id: string, data: { slug: string; expectedVersion: number; draft: CmsBlogDraft }) => request<CmsBlogPost>(`/api/platform/cms/blog/posts/${encodeURIComponent(id)}/draft`, { method: 'PUT', body: JSON.stringify(data) }),
-  publishCmsBlogPost: (id: string) => request<CmsBlogPost>(`/api/platform/cms/blog/posts/${encodeURIComponent(id)}/publish`, { method: 'POST' }),
+  publishCmsBlogPost: (id: string, expectedVersion: number) => request<CmsBlogPost>(`/api/platform/cms/blog/posts/${encodeURIComponent(id)}/publish`, { method: 'POST', body: JSON.stringify({expectedVersion}) }),
   archiveCmsBlogPost: (id: string) => request<{ archived: boolean }>(`/api/platform/cms/blog/posts/${encodeURIComponent(id)}/archive`, { method: 'POST' }),
   restoreCmsBlogPost: (id: string) => request<CmsBlogPost>(`/api/platform/cms/blog/posts/${encodeURIComponent(id)}/restore`, { method: 'POST' }),
   restoreCmsBlogRevision: (id: string, version: number, expectedVersion: number) => request<CmsBlogPost>(`/api/platform/cms/blog/posts/${encodeURIComponent(id)}/revisions/${version}/restore`, { method: 'POST', body: JSON.stringify({ expectedVersion }) }),
@@ -396,10 +398,10 @@ export const api = {
   saveCmsCrawlerSettings: (settings: CmsCrawlerSettings) => request<CmsCrawlerSettings>('/api/platform/cms/crawler-settings', { method: 'PUT', body: JSON.stringify(settings) }),
   getCmsSiteTheme: () => request<CmsSiteThemeSettings>('/api/platform/cms/theme'),
   saveCmsSiteThemeDraft: (expectedVersion: number, theme: CmsTheme) => request<CmsSiteThemeSettings>('/api/platform/cms/theme/draft', { method: 'PUT', body: JSON.stringify({ expectedVersion, theme }) }),
-  publishCmsSiteTheme: () => request<CmsSiteThemeSettings>('/api/platform/cms/theme/publish', { method: 'POST' }),
+  publishCmsSiteTheme: (expectedVersion: number) => request<CmsSiteThemeSettings>('/api/platform/cms/theme/publish', { method: 'POST', body: JSON.stringify({expectedVersion}) }),
   getCmsSiteChrome: () => request<CmsSiteChromeSettings>('/api/platform/cms/site-chrome'),
   saveCmsSiteChromeDraft: (expectedVersion: number, navigation: CmsNavigation, footer: CmsFooter) => request<CmsSiteChromeSettings>('/api/platform/cms/site-chrome/draft', { method: 'PUT', body: JSON.stringify({ expectedVersion, navigation, footer }) }),
-  publishCmsSiteChrome: () => request<CmsSiteChromeSettings>('/api/platform/cms/site-chrome/publish', { method: 'POST' }),
+  publishCmsSiteChrome: (expectedVersion: number) => request<CmsSiteChromeSettings>('/api/platform/cms/site-chrome/publish', { method: 'POST', body: JSON.stringify({expectedVersion}) }),
 
   // ── SMTP & Settings ────────────────────────────────────────────────────────
   getSmtpSettings: () => request<SmtpSettings>('/api/platform/settings/smtp'),
