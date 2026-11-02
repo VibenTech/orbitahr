@@ -8,19 +8,19 @@ export default function OriginalPage({ page }: { page: PublishedCmsPage }) {
 
 
 function OriginalView() {
-  return <PublicInfoPage actionHeading={text("shared-actionHeading")} actionDescription={text("shared-actionDescription")}
+  return <PublicInfoPage updatedPrefix={text("shared-updatedPrefix")} actionHeading={text("shared-actionHeading")} actionDescription={text("shared-actionDescription")}
     eyebrow={text("copy-b8c21e4adfb3")}
     title={text("copy-354d8121cde2")}
     description={text("copy-e7eaf24443c5")}
     updated={"October 14, 2026"}
     sections={[
-      { title: "Your organization and your data", body: "When an organization uses OrbitaHR to manage workforce information, that organization generally determines why and how the information is used. OrbitaHR processes workspace data to provide the service, as described in our Privacy Policy." },
-      { title: "Making a data rights request", body: "Depending on the circumstances, GDPR rights can include access, correction, erasure, restriction, objection, and data portability. If your information is part of an employer’s workspace, contact your employer or workspace administrator first. For information held by OrbitaHR about your direct relationship with us, email privacy@orbitahr.app." },
-      { title: "How requests are handled", body: "We may need enough information to verify and route a request. We coordinate with the relevant organization when a request concerns data it controls. The applicable law and specific circumstances determine the response and timing." },
-      { title: "Official text", body: "For the full regulation and the rights it describes, consult the official text of the General Data Protection Regulation.", link: { href: "https://eur-lex.europa.eu/eli/reg/2016/679/oj", label: "Read Regulation (EU) 2016/679 on EUR-Lex", external: true } },
-      { title: "Related information", body: "Our Privacy Policy explains what personal information we collect, how we use it, and how to contact us.", link: { href: "/privacy", label: "View the Privacy Policy" } },
+      { title: text("copy-d576d8843f9a"), body: text("copy-198e7dc7400a") },
+      { title: text("copy-f40c2493f97b"), body: text("copy-e79f8417e089") },
+      { title: text("copy-1d2685b19510"), body: text("copy-6b114f3229aa") },
+      { title: text("copy-8e8006398d0f"), body: text("copy-167d8ec569a7"), link: { href: text("url-b70dd85399ae"), label: text("copy-5739752b9064"), external: true } },
+      { title: text("copy-f2d6f2822808"), body: text("copy-64f8bc54224c"), link: { href: text("url-0ece7f7c306b"), label: text("copy-d018205194dd") } },
     ]}
-    action={{ href: "mailto:privacy@orbitahr.app", label: "Contact privacy team" }}
+    action={{ href: text("url-af9a5978efc9"), label: text("copy-e5de533f1077") }}
   />
 }
   return <OriginalView />

@@ -26,7 +26,8 @@
     "db:seed:master": "bun run packages/prisma-master/seed.ts",
     "db:seed:tenant": "bun run services/tenant-api/src/utils/seed.ts",
     "db:setup:local": "bun run db:generate && bun run db:migrate:master && bun run db:seed:master && bun run db:migrate:tenant && bun run db:seed:tenant",
-    "postinstall": "bun run db:generate"
+    "postinstall": "bun run db:generate",
+    "cms:audit-content": "bun run scripts/audit-cms-content.ts"
   },
   "devDependencies": {
     "prisma": "^6.15.0",

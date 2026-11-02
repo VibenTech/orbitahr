@@ -352,8 +352,8 @@ function OriginalView() {
             ))}
           </div>
           <div className="flex flex-col sm:flex-row justify-center gap-3">
-            <Link href="/pricing" className="btn-primary">{text("copy-714c95769f7c")}<ArrowRight size={15} /></Link>
-            <Link href="/demo" className="btn-ghost">{text("copy-beae4de3a674")}</Link>
+            <Link href={text("url-7394a2bb7666")} className="btn-primary">{text("copy-714c95769f7c")}<ArrowRight size={15} /></Link>
+            <Link href={text("url-c918c7721b18")} className="btn-ghost">{text("copy-beae4de3a674")}</Link>
           </div>
         </div>
       </section>

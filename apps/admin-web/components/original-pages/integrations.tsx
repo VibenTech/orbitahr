@@ -8,18 +8,18 @@ export default function OriginalPage({ page }: { page: PublishedCmsPage }) {
 
 
 function OriginalView() {
-  return <PublicInfoPage actionHeading={text("shared-actionHeading")} actionDescription={text("shared-actionDescription")}
+  return <PublicInfoPage updatedPrefix={text("shared-updatedPrefix")} actionHeading={text("shared-actionHeading")} actionDescription={text("shared-actionDescription")}
     eyebrow={text("copy-16aec167aa02")}
     title={text("copy-7c4d3e3c7559")}
     description={text("copy-83cc78914ecd")}
     sections={[
-      { title: "REST API and webhooks", body: "Build connections to accounting, ERP, CRM, and internal systems using the OrbitaHR API and event driven webhooks.", link: { href: "/products/webhooks-api", label: "Explore API and webhook capabilities" } },
-      { title: "Calendars and interviews", body: "Connect scheduling workflows with Google and Outlook calendars to coordinate interviews and team events." },
-      { title: "Attendance devices", body: "Bring time records into your attendance workflows through supported biometric and device sync options." },
-      { title: "Email and notifications", body: "Use workspace email settings and notification workflows to keep employees and admins informed." },
-      { title: "Need a specific connection?", body: "Tell us which systems your team uses. We can discuss the available integration path for your workspace.", link: { href: "/contact", label: "Contact our team" } },
+      { title: text("copy-64fe696a9347"), body: text("copy-8d915b837de5"), link: { href: text("url-9c5544db949c"), label: text("copy-5a756181d2bf") } },
+      { title: text("copy-7c1348481ccf"), body: text("copy-2399be2a1a0f") },
+      { title: text("copy-30ec258a5ca5"), body: text("copy-ab7957ea42e6") },
+      { title: text("copy-5ce1980fd864"), body: text("copy-19dd1607f7f0") },
+      { title: text("copy-c0f994fb0432"), body: text("copy-a1eed96b50ae"), link: { href: text("url-4eb950636535"), label: text("copy-836837791d12") } },
     ]}
-    action={{ href: "/demo", label: "Book a Demo" }}
+    action={{ href: text("url-c918c7721b18"), label: text("copy-beae4de3a674") }}
   />
 }
   return <OriginalView />

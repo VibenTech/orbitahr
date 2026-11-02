@@ -8,18 +8,18 @@ export default function OriginalPage({ page }: { page: PublishedCmsPage }) {
 
 
 function OriginalView() {
-  return <PublicInfoPage actionHeading={text("shared-actionHeading")} actionDescription={text("shared-actionDescription")}
+  return <PublicInfoPage updatedPrefix={text("shared-updatedPrefix")} actionHeading={text("shared-actionHeading")} actionDescription={text("shared-actionDescription")}
     eyebrow={text("copy-cb422f905a3c")}
     title={text("copy-66a30ba4729e")}
     description={text("copy-108dc4ab9271")}
     sections={[
-      { title: "Tenant data isolation", body: "Each workspace is provisioned with its own tenant database, keeping one organization’s records separate from another’s." },
-      { title: "Access controls and accountability", body: "Role based permissions help administrators control who can access sensitive workflows. Audit history supports review of important changes." },
-      { title: "Encryption and infrastructure", body: "OrbitaHR’s published security materials describe encryption at rest and in transit, along with monitoring and regular security reviews." },
-      { title: "Security documentation", body: "For current audit reports, security questionnaires, or details about controls relevant to your organization, contact our team." },
-      { title: "Privacy", body: "Read how OrbitaHR handles personal information and privacy requests.", link: { href: "/privacy", label: "View the Privacy Policy" } },
+      { title: text("copy-0e664e7396ea"), body: text("copy-c5dc80779a22") },
+      { title: text("copy-22869285a72b"), body: text("copy-986b8ba29b3e") },
+      { title: text("copy-39cf86359977"), body: text("copy-f12c5695aaeb") },
+      { title: text("copy-9cfd4fea13c3"), body: text("copy-11ec0cfe16fd") },
+      { title: text("copy-54a57c3147c4"), body: text("copy-aa94e3b6b795"), link: { href: text("url-0ece7f7c306b"), label: text("copy-d018205194dd") } },
     ]}
-    action={{ href: "/contact", label: "Contact our team" }}
+    action={{ href: text("url-4eb950636535"), label: text("copy-836837791d12") }}
   />
 }
   return <OriginalView />

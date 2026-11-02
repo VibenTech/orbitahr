@@ -399,7 +399,7 @@ function OriginalView() {
           {text("copy-e8b45070dbee")}</h1>
         <p style={{ color: "var(--text-muted)", fontSize: "0.9375rem", textAlign: "center", maxWidth: 360, marginBottom: "1.5rem" }}>
           {text("copy-deb7c61e3ab1")}</p>
-        <Link href="/products" className="btn-primary">
+        <Link href={text("url-d66ca189b1e7")} className="btn-primary">
           {text("copy-64e4ddb3c2a7")}<ArrowRight size={15} />
         </Link>
       </main>
@@ -439,7 +439,7 @@ function OriginalView() {
         <div className="container" style={{ position: "relative", zIndex: 10 }}>
           {/* Breadcrumb */}
           <nav className="hero-badge flex items-center gap-2" style={{ fontSize: "0.8125rem", marginBottom: "2rem" }}>
-            <Link href="/products" style={{ color: "var(--text-muted)", textDecoration: "none", display: "flex", alignItems: "center", gap: "0.375rem" }}
+            <Link href={text("url-d66ca189b1e7")} style={{ color: "var(--text-muted)", textDecoration: "none", display: "flex", alignItems: "center", gap: "0.375rem" }}
               className="hover:text-primary transition-colors">
               <ArrowLeft size={13} /> {text("copy-64e4ddb3c2a7")}</Link>
             <ArrowRight size={12} style={{ color: "var(--border)" }} />
@@ -477,7 +477,7 @@ function OriginalView() {
                 <Link href={isComingSoon ? text("copy-4eb950636535") : text("copy-c918c7721b18")} className="btn-primary">
                   {isComingSoon ? text("copy-c83239f9f916") : text("copy-beae4de3a674")} <ArrowRight size={15} />
                 </Link>
-                <Link href="/products" className="btn-ghost">
+                <Link href={text("url-d66ca189b1e7")} className="btn-ghost">
                   <ArrowLeft size={15} /> {text("copy-64e4ddb3c2a7")}</Link>
               </div>
             </div>

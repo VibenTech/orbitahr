@@ -103,7 +103,7 @@ function OriginalView() {
               <span className="demo-success-icon"><CheckCircle size={34} /></span>
               <h2>{text("copy-50c751be20a5")}</h2>
               <p>{text("copy-e3fd509687fb")}</p>
-              <Link href="/" className="btn-primary">{text("copy-01f639e62caa")}<ArrowRight size={16} /></Link>
+              <Link href={text("url-8a5edab28263")} className="btn-primary">{text("copy-01f639e62caa")}<ArrowRight size={16} /></Link>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="demo-form">

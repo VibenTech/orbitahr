@@ -4,7 +4,7 @@ import type { FeatureDetails } from './features-data';
 import { FEATURES_DATA } from './features-data';
 import originalCopy from './cms-original-copy.json';
 
-type CopyField = { text: string; path?: string };
+type CopyField = { text: string; path?: string; kind?: 'url' };
 const copyByTemplate = originalCopy as Record<string, Record<string, CopyField>>;
 export const ORIGINAL_COPY_SECTION = 'original-layout-copy';
 export const originalTemplate = (route: string) => route.startsWith('/products/') ? 'product-detail' : route.slice(1);
@@ -12,6 +12,7 @@ function definitions(route: string): Record<string, CopyField> {
   const template = originalTemplate(route);
   const fields: Record<string, CopyField> = { ...copyByTemplate[template], ...(template === "pricing" ? copyByTemplate.calculator : {}) };
   if (['integrations', 'blog', 'changelog', 'security', 'press', 'cookies', 'gdpr'].includes(template)) {
+    fields['shared-updatedPrefix'] = {text: 'Last updated:'};
     fields['shared-actionHeading'] = {text: 'Need more information?'};
     fields['shared-actionDescription'] = {text: 'Our team can help with questions about OrbitaHR and your organization’s needs.'};
   }
@@ -29,6 +30,18 @@ function readPath(content: CmsContent, path: string): string | undefined {
 }
 /** Add editable defaults without writing, publishing, or replacing stored content. */
 export function withOriginalLayoutCopy(content: CmsContent, route: string): CmsContent {
+  if (route === '/') {
+    const labels = content.sections.filter(section => section.id === 'home-ui-copy' || section.id.startsWith('home-ui-copy-'));
+    const items = labels.flatMap(section => section.items ?? []);
+    if (labels.length && (items.length > 60 || labels.length > 1)) {
+      const groups = [];
+      for (let offset = 0; offset < items.length; offset += 60) groups.push({
+        ...labels[0]!, id: offset ? `home-ui-copy-${offset / 60 + 1}` : 'home-ui-copy',
+        items: items.slice(offset, offset + 60),
+      });
+      content = { ...content, sections: [...content.sections.filter(section => !labels.includes(section)), ...groups] };
+    }
+  }
   const fields = definitions(route);
   if (!Object.keys(fields).length) return content;
   const isCopy = (section: CmsContent['sections'][number]) => section.id === ORIGINAL_COPY_SECTION || section.id.startsWith(ORIGINAL_COPY_SECTION + '-');
@@ -52,8 +65,9 @@ export function withOriginalLayoutCopy(content: CmsContent, route: string): CmsC
 export function originalText(page: PublishedCmsPage, template: string, key: string): string {
   const field = copyByTemplate[template]?.[key] ?? definitions(page.route)[key];
   const stored = page.content.sections.filter(s => s.id.startsWith(ORIGINAL_COPY_SECTION)).flatMap(s => s.items ?? []).find(item => item.id === key);
-  if (stored) return stored.body;
-  return (field?.path ? readPath(page.content, field.path) : undefined) ?? field?.text ?? '';
+  const value = stored?.body ?? (field?.path ? readPath(page.content, field.path) : undefined) ?? field?.text ?? '';
+  if (field?.kind === 'url' && !safeContentUrl(value)) return '';
+  return value;
 }
 /** Keep product illustrations and structure while reading the matching CMS snapshot. */
 export function originalFeature(page: PublishedCmsPage, feature: FeatureDetails | undefined): FeatureDetails | undefined {
@@ -71,4 +85,21 @@ export function originalFeature(page: PublishedCmsPage, feature: FeatureDetails 
     }),
     stats: stats?.items?.map(item => ({label: item.title, value: item.body})) ?? feature.stats,
   };
+}
+
+/** Copy fields can supply destinations, never executable URLs. */
+export function safeContentUrl(value: string): boolean {
+  if (!value) return true;
+  if (/[\\\u0000-\u0020\u007f]/.test(value)) return false;
+  if (value.startsWith('#')) return true;
+  if (value.startsWith('/')) return !value.startsWith('//');
+  try { return ['https:', 'mailto:', 'tel:'].includes(new URL(value).protocol); } catch { return false; }
+}
+
+/** Inspect persisted data without applying bootstrap defaults. Empty editor text is a valid value. */
+export function missingOriginalContentFields(content: CmsContent, route: string): string[] {
+  const stored = new Set(content.sections.filter(section => section.id.startsWith(ORIGINAL_COPY_SECTION)).flatMap(section => section.items ?? []).map(item => item.id));
+  return Object.entries(definitions(route)).filter(([key, field]) => field.path
+    ? readPath(content, field.path) === undefined && !stored.has(key)
+    : !stored.has(key)).map(([key]) => key);
 }

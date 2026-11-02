@@ -71,7 +71,7 @@ test('restored copy defaults fit CMS save and preview limits for every page', as
   for (const p of pages) {
     const seed = getWebsiteCmsSeed(p)!;
     expect(seed.content.sections.length).toBeLessThanOrEqual(40);
-    for (const section of seed.content.sections.filter(s=>s.id.startsWith('original-layout-copy'))) expect(section.items?.length ?? 0).toBeLessThanOrEqual(60);
+    for (const section of seed.content.sections) expect(section.items?.length ?? 0).toBeLessThanOrEqual(60);
   }
 });
 
@@ -87,4 +87,114 @@ test('original responsive CSS, artwork and theme interactions stay unchanged', a
   const prefix = hashes.globalsPrefix;
   const css = readFileSync(new URL('../app/globals.css', import.meta.url));
   expect(digest(css.subarray(0,prefix.length))).toBe(prefix.hash);
+});
+
+function setContentPath(content: any, path: string, value: string) {
+  const parts = path.split('.');
+  let parent = content;
+  for (const key of parts.slice(0,-1)) parent = key.startsWith('@') ? parent.find((item: any)=>item.id===key.slice(1)) : parent[key];
+  parent[parts.at(-1)!] = value;
+}
+for (const template of slugs) {
+  test(`${template}: registered copy is editable in CMS and cannot restyle the page`, async () => {
+    const registry: Record<string, Record<string, {text:string;path?:string;kind?:string}>> = (await import('../lib/cms-original-copy.json')).default;
+    const Component = (await import(`../components/original-pages/${template}.tsx`)).default;
+    const page = pageFor(template);
+    const plans = page.content.pricing?.plans.map(p=>({name:p.name,tag:p.tag,perMo:p.monthlyPrice,perAnnualMo:p.annualMonthlyPrice,maxSeats:p.maxSeats,features:p.features,cta:p.cta,href:p.href,featured:p.featured}));
+    const render = (snapshot: PublishedCmsPage) => renderToStaticMarkup(<Component page={snapshot} plans={plans} />);
+    const baseline = render(page);
+    const missingControls: string[] = [], disconnected: string[] = [], changedLayout: string[] = [];
+    let renderedOverrides = 0;
+    for (const [key,field] of Object.entries(registry[template]!)) {
+      const draft = structuredClone(page);
+      const marker = field.kind === 'url' ? `/cms-binding-${key}` : `CMS_BINDING_${key}`;
+      const current = originalText(page,template,key);
+      if (field.path) setContentPath(draft.content,field.path,marker);
+      else {
+        const item = draft.content.sections.flatMap(s=>s.items??[]).find(i=>i.id===key);
+        if (!item) { missingControls.push(key); continue; }
+        item.body=marker;
+      }
+      if (originalText(draft,template,key)!==marker) disconnected.push(key);
+      const changed = render(draft);
+      // Inactive error/loading/carousel states still have editor controls and a resolver check above.
+      if (changed.includes(marker)) renderedOverrides++;
+      if (skeleton(changed)!==skeleton(baseline)) changedLayout.push(key);
+    }
+    expect(renderedOverrides).toBeGreaterThan(0);
+    expect(missingControls).toEqual([]);
+    expect(disconnected).toEqual([]);
+    expect(changedLayout).toEqual([]);
+  });
+}
+test('Home ignores CMS section order, added blocks and design variants', async () => {
+  const {CmsHomePage} = await import('../components/cms-home-page');
+  const seed = getWebsiteCmsSeed({slug:'home',route:'/',title:'Home'})!;
+  const published: PublishedCmsPage = {...seed,route:'/',template:'home',version:1,publishedAt:null};
+  const draft=structuredClone(published);
+  draft.content.sections.reverse();
+  draft.content.sections.push({id:'injected-layout',kind:'content',layout:'banner',eyebrow:'',title:'Unexpected section',body:'Unexpected content',imageUrl:'',imageAlt:'',ctaLabel:'',ctaHref:''});
+  Object.assign(draft.content.hero,{layout:'split',alignment:'left',tone:'brand',size:'compact',imageUrl:'/unexpected.png'});
+  const before=renderToStaticMarkup(<CmsHomePage page={published}/>);
+  const after=renderToStaticMarkup(<CmsHomePage page={draft}/>);
+  expect(after).toBe(before);
+});
+test('CMS destinations accept content URLs and reject executable or protocol-relative links', async () => {
+  const {safeContentUrl}=await import('../lib/cms-original-content');
+  for(const url of ['/contact','#platform','https://example.com','mailto:hello@example.com','tel:+1234'])expect(safeContentUrl(url)).toBe(true);
+  for(const url of ['javascript:alert(1)','//example.com','/\\example.com','\njavascript:alert(1)','data:text/html,example'])expect(safeContentUrl(url)).toBe(false);
+});
+
+test('imported content requires a real CMS save and becomes clean only after persistence', async () => {
+  const {pageDraftIsDirty,blankSeo}=await import('../lib/cms-draft-state');
+  const seed=getWebsiteCmsSeed({slug:'about',route:'/about',title:'About'})!;
+  const persisted={title:seed.title,draftContent:structuredClone(seed.content),draftSeo:{...blankSeo(seed.title),...seed.seo}};
+  persisted.draftContent.sections=persisted.draftContent.sections.filter(s=>!s.id.startsWith('original-layout-copy'));
+  const imported=withOriginalLayoutCopy(persisted.draftContent,'/about');
+  expect(pageDraftIsDirty(persisted,persisted.title,imported,persisted.draftSeo)).toBe(true);
+  const saved={...persisted,draftContent:structuredClone(imported)};
+  expect(pageDraftIsDirty(saved,saved.title,imported,saved.draftSeo)).toBe(false);
+});
+
+test('changing an integration name or status copy cannot change its design variant', async () => {
+  const {CmsHomePage}=await import('../components/cms-home-page');
+  const seed=getWebsiteCmsSeed({slug:'home',route:'/',title:'Home'})!;
+  const page:PublishedCmsPage={...seed,route:'/',template:'home',version:1,publishedAt:null};
+  const before=renderToStaticMarkup(<CmsHomePage page={page}/>);
+  const item=page.content.sections.find(s=>s.id==='integrations')!.items!.find(i=>i.id==='zkteco')!;
+  item.title='A renamed integration'; item.eyebrow='An edited status';
+  const after=renderToStaticMarkup(<CmsHomePage page={page}/>);
+  expect(skeleton(after)).toBe(skeleton(before));
+});
+
+test('persistence audit distinguishes saved CMS content from code bootstrap defaults', async () => {
+  const {missingOriginalContentFields}=await import('../lib/cms-original-content');
+  const page=pageFor('integrations');
+  expect(missingOriginalContentFields(page.content,page.route)).toEqual([]);
+  const raw=structuredClone(page.content);
+  raw.sections=raw.sections.filter(section=>!section.id.startsWith('original-layout-copy'));
+  expect(missingOriginalContentFields(raw,page.route).length).toBeGreaterThan(0);
+  expect(missingOriginalContentFields(withOriginalLayoutCopy(raw,page.route),page.route)).toEqual([]);
+});
+
+test('original page templates do not introduce literal visitor copy or destinations', async () => {
+  const ts=await import('typescript');
+  const {readFileSync}=await import('node:fs');
+  const failures:string[]=[];
+  const contentAttrs=new Set(['title','alt','placeholder','aria-label','href','src','eyebrow','description','updated']);
+  const copyKeys=new Set(['title','body','label','name','headline','sub','desc','q','a','quote','author','description','href']);
+  for(const template of slugs){
+    const file=readFileSync(new URL(`../components/original-pages/${template}.tsx`,import.meta.url),'utf8');
+    const source=ts.createSourceFile(template+'.tsx',file,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+    const visit=(node: import('typescript').Node)=>{
+      if(ts.isJsxText(node)&&node.text.trim())failures.push(`${template}: literal JSX copy`);
+      if(ts.isStringLiteral(node)&&node.text.trim()){
+        if(ts.isJsxAttribute(node.parent)&&contentAttrs.has(node.parent.name.getText(source)))failures.push(`${template}: literal ${node.parent.name.getText(source)}`);
+        if(ts.isPropertyAssignment(node.parent)&&node.parent.initializer===node&&copyKeys.has(node.parent.name.getText(source)))failures.push(`${template}: literal ${node.parent.name.getText(source)}`);
+      }
+      ts.forEachChild(node,visit);
+    };
+    visit(source);
+  }
+  expect(failures).toEqual([]);
 });

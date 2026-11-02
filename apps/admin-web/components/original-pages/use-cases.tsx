@@ -141,9 +141,9 @@ function OriginalView() {
             {text("copy-2575a0aa7f0a")}</p>
           <div className="hero-cta flex flex-wrap justify-center gap-3">
             {[
-              { label: text("copy-84d34d1dcd71"), href: "#size" },
-              { label: text("copy-c4cf18ff89a6"),     href: "#industry" },
-              { label: text("copy-4b015967f476"), href: "#workforce" },
+              { label: text("copy-84d34d1dcd71"), href: text("url-fbbac41dd3d7") },
+              { label: text("copy-c4cf18ff89a6"),     href: text("url-192a7af339be") },
+              { label: text("copy-4b015967f476"), href: text("url-d2d450f2d575") },
             ].map(({ label, href }) => (
               <a key={label} href={href} className="btn-ghost text-sm"
                 style={{ padding: "0.5rem 1.25rem", textDecoration: "none" }}>
@@ -218,7 +218,7 @@ function OriginalView() {
                   ))}
                 </ul>
                 <Link
-                  href="/demo"
+                  href={text("url-c918c7721b18")}
                   className="flex items-center gap-1 text-xs font-medium mt-auto pt-3 transition-all hover:gap-2"
                   style={{ color: "var(--primary)", textDecoration: "none", borderTop: "1px solid var(--border)" }}
                 >
@@ -286,10 +286,10 @@ function OriginalView() {
           <p className="mb-8" style={{ fontSize: "1.0625rem", color: "var(--text-muted)", lineHeight: 1.75 }}>
             {text("copy-31de8569546a")}</p>
           <div className="flex flex-col sm:flex-row justify-center gap-3">
-            <Link href="/demo" className="btn-primary w-full sm:w-auto" style={{ fontSize: "1rem", padding: "0.9375rem 2rem" }}>
+            <Link href={text("url-c918c7721b18")} className="btn-primary w-full sm:w-auto" style={{ fontSize: "1rem", padding: "0.9375rem 2rem" }}>
               {text("copy-4355edbac253")}<ArrowRight size={15} />
             </Link>
-            <Link href="/pricing" className="btn-ghost w-full sm:w-auto flex items-center justify-center gap-2" style={{ fontSize: "1rem", padding: "0.9375rem 2rem" }}>
+            <Link href={text("url-7394a2bb7666")} className="btn-ghost w-full sm:w-auto flex items-center justify-center gap-2" style={{ fontSize: "1rem", padding: "0.9375rem 2rem" }}>
               {text("copy-714c95769f7c")}</Link>
           </div>
           <p className="mt-6 flex flex-wrap justify-center items-center gap-4" style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>

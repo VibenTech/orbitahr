@@ -8,15 +8,15 @@ export default function OriginalPage({ page, posts = [] }: { page: PublishedCmsP
 
 
 function OriginalView() {
-  return <PublicInfoPage actionHeading={text("shared-actionHeading")} actionDescription={text("shared-actionDescription")}
+  return <PublicInfoPage updatedPrefix={text("shared-updatedPrefix")} actionHeading={text("shared-actionHeading")} actionDescription={text("shared-actionDescription")}
     eyebrow={text("copy-7f5a7ccd11ed")}
     title={text("copy-e23837657004")}
     description={text("copy-764cbf0903ab")}
     sections={posts.length ? posts.map(post => ({title: post.title, body: post.excerpt, link: {href: `/blog/${post.slug}`, label: post.title}})) : [
-      { title: "Articles are on the way", body: "We’re putting together our first collection of guides and perspectives for HR and people operations teams. In the meantime, explore the platform or get in touch with our team." },
-      { title: "Topics we’ll cover", items: ["Simplifying recurring HR administration", "Designing thoughtful onboarding experiences", "Building reliable payroll and attendance workflows", "Using people data to make better decisions"] },
+      { title: text("copy-f0c8acfd990b"), body: text("copy-e7b04ac5f96f") },
+      { title: text("copy-82d131a43d8e"), items: [text("copy-47da9e8d98d8"), text("copy-0dab8f2382b5"), text("copy-75945165ca10"), text("copy-da1196e32e5c")] },
     ]}
-    action={{ href: "/products", label: "Explore the platform" }}
+    action={{ href: text("url-d66ca189b1e7"), label: text("copy-0a187a75c740") }}
   />
 }
   return <OriginalView />

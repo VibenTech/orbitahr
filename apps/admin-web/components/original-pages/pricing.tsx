@@ -1,7 +1,6 @@
 import Link from "next/link"
 import { ArrowRight, Check, Minus, Shield, RefreshCw, Users, Star, Zap, TrendingUp, Lock, Globe, HeadphonesIcon, Building2, ChevronRight } from "lucide-react"
 import { PricingCalculator } from "@/components/pricing-calculator"
-import { plans as defaultPlans } from "@/lib/pricing-data"
 import { FaqAccordion } from "@/components/faq-accordion"
 import type { PublishedCmsPage } from '@/lib/cms-public'
 import { originalText } from '@/lib/cms-original-content'
@@ -11,92 +10,10 @@ export default function OriginalPage({ page }: { page: PublishedCmsPage }) {
   const text = (key: string) => originalText(page, "pricing", key)
 
 
-const defaultFeatureRows = [
-  { category: text("copy-69f4ad28d8e3"), features: [
-    { name: text("copy-a1a35e2ee468"),         s: true,  p: true,  e: true  },
-    { name: text("copy-c7f55a035ec6"),     s: true,  p: true,  e: true  },
-    { name: text("copy-1be66d8c4689"),            s: "50GB", p: "500GB", e: "Unlimited" },
-    { name: text("copy-94238105f239"),    s: "5",   p: "Unlimited", e: "Unlimited" },
-    { name: text("copy-d34ce6a833d3"),       s: true,  p: true,  e: true  },
-    { name: text("copy-e390564832ed"),     s: false, p: true,  e: true  },
-    { name: text("copy-23564464f88a"),     s: false, p: true,  e: true  },
-    { name: text("copy-3a20fc5c4ff8"),          s: false, p: false, e: true  },
-  ]},
-  { category: text("copy-b6f61fc5930f"), features: [
-    { name: text("copy-5afb097e5dd6"),      s: true,  p: true,  e: true  },
-    { name: text("copy-b78917d556a5"),            s: false, p: true,  e: true  },
-    { name: text("copy-a6f11b1a081f"),            s: false, p: true,  e: true  },
-    { name: text("copy-25fb87cfbaa3"),          s: true,  p: true,  e: true  },
-    { name: text("copy-ac31b4df71aa"),            s: false, p: true,  e: true  },
-    { name: text("copy-dea82aacc096"),    s: false, p: true,  e: true  },
-    { name: text("copy-66d0865b4b6d"),                s: false, p: false, e: true  },
-  ]},
-  { category: text("copy-5cff70f0505b"), features: [
-    { name: text("copy-92ee3681ea4a"), s: true,  p: true,  e: true  },
-    { name: text("copy-3c6e07b2b46b"),       s: "3 policies", p: "Unlimited", e: "Unlimited" },
-    { name: text("copy-e8754e8da123"),     s: true,  p: true,  e: true  },
-    { name: text("copy-c4a76185f630"),           s: "1 region",   p: "5 regions",  e: "Unlimited"  },
-    { name: text("copy-e5c71a5affaf"),s: false, p: true,  e: true  },
-    { name: text("copy-a83df863a0ae"),        s: false, p: true,  e: true  },
-  ]},
-  { category: text("copy-53fe8dfb6d9e"), features: [
-    { name: text("copy-1ffce56dcbd9"),        s: true,  p: true,  e: true  },
-    { name: text("copy-c0c4efbcabfd"),      s: "1 country", p: "10 countries", e: "50+ countries" },
-    { name: text("copy-caaffed93076"),        s: true,  p: true,  e: true  },
-    { name: text("copy-57c62b1f2c1b"),      s: false, p: true,  e: true  },
-    { name: text("copy-cc5c0eaedcbc"),       s: false, p: true,  e: true  },
-    { name: text("copy-db21334c6e66"),    s: false, p: false, e: true  },
-    { name: text("copy-6268c80ef393"), s: false, p: false, e: true  },
-  ]},
-  { category: text("copy-347810f79910"), features: [
-    { name: text("copy-585bbf4ae571"), s: true,  p: true,  e: true  },
-    { name: text("copy-d568256ca104"),           s: "50 apps/mo", p: "Unlimited", e: "Unlimited" },
-    { name: text("copy-43c48f05263d"),         s: false, p: true,  e: true  },
-    { name: text("copy-216d8f3bda92"),      s: false, p: true,  e: true  },
-    { name: text("copy-e7885a5dd9b8"),         s: false, p: true,  e: true  },
-    { name: text("copy-d2d50b4f73c7"),         s: false, p: false, e: true  },
-    { name: text("copy-03d419bdec4e"),    s: false, p: false, e: true  },
-  ]},
-  { category: text("copy-69cfeb01fea3"), features: [
-    { name: text("copy-c282a6fdcbaf"),          s: true,  p: true,  e: true  },
-    { name: text("copy-57f032d060b8"),      s: true,  p: true,  e: true  },
-    { name: text("copy-bbf80b8a2b3e"),     s: false, p: true,  e: true  },
-    { name: text("copy-77999c8fe707"),       s: false, p: true,  e: true  },
-    { name: text("copy-b78ec87e306c"),   s: false, p: true,  e: true  },
-    { name: text("copy-a59b73d55cc4"), s: false, p: false, e: true  },
-    { name: text("copy-6aa583def3d9"), s: false, p: false, e: true  },
-  ]},
-  { category: text("copy-f8748edb36e7"), features: [
-    { name: text("copy-7753194ef685"), s: false, p: true,  e: true  },
-    { name: text("copy-1afcedebe856"),          s: false, p: false, e: true  },
-    { name: text("copy-0e6f140aabe9"),         s: false, p: true,  e: true  },
-    { name: text("copy-569ef18ca840"),                s: false, p: true,  e: true  },
-    { name: text("copy-ad9bd5b5a671"),           s: false, p: false, e: true  },
-    { name: text("copy-6577f4f9e9bc"),     s: false, p: false, e: true  },
-  ]},
-  { category: text("copy-1e0f23b7ee16"), features: [
-    { name: text("copy-1862a20b7e2b"), s: true, p: true, e: true  },
-    { name: text("copy-26307ce73c1f"),             s: true, p: true, e: true  },
-    { name: text("copy-403151089cb1"),               s: true, p: true, e: true  },
-    { name: text("copy-421593654336"), s: false, p: true, e: true  },
-    { name: text("copy-95826f01c5b5"),          s: false, p: "1 session", e: "Dedicated CSM" },
-    { name: text("copy-e40b75655c73"), s: false, p: false, e: true  },
-    { name: text("copy-034a967f5f34"), s: false, p: false, e: true  },
-    { name: text("copy-576e89dc5f81"), s: false, p: false, e: true  },
-  ]},
-]
 
 
-const defaultFaqs = [
-  { q: text("copy-c69a5211cd6c"), a: text("copy-11d3794cef70") },
-  { q: text("copy-9f639805761d"), a: text("copy-13f94d66207d") },
-  { q: text("copy-76dbfd1dfe84"), a: text("copy-452208522ed6") },
-  { q: text("copy-1d0fe8f0d3f7"), a: text("copy-f53cfb4b436b") },
-  { q: text("copy-dd168dfb2d9e"), a: text("copy-bddffce59d0d") },
-  { q: text("copy-cfa182c6c533"), a: text("copy-91c41a3faa2c") },
-  { q: text("copy-9d5276e58549"), a: text("copy-67cb484b18f1") },
-  { q: text("copy-bf759a07696b"), a: text("copy-f49a07d518ce") },
-]
+
+
 
 
 function CellValue({ val }: { val: boolean | string }) {
@@ -107,9 +24,9 @@ function CellValue({ val }: { val: boolean | string }) {
 
 
 function OriginalView() {
-  const featureRows = page.content.pricing?.comparisonGroups?.map(group => ({ category: group.category, features: group.features.map(f => ({name: f.name, s: f.values.starter ?? false, p: f.values.professional ?? false, e: f.values.enterprise ?? false})) })) ?? defaultFeatureRows;
-  const faqs = page.content.pricing?.faqs?.map(faq => ({q: faq.question, a: faq.answer})) ?? defaultFaqs;
-  const activePlans = page.content.pricing?.plans.map(plan => ({name:plan.name,tag:plan.tag,perMo:plan.monthlyPrice,perAnnualMo:plan.annualMonthlyPrice,maxSeats:plan.maxSeats,currency:plan.currency,billingBasis:plan.billingBasis,features:plan.features,cta:plan.cta,href:plan.href,featured:plan.featured})) ?? defaultPlans.map(plan => ({...plan, currency: plan.currency ?? "USD", billingBasis: plan.billingBasis ?? "PER_EMPLOYEE"}));
+  const featureRows = page.content.pricing?.comparisonGroups?.map(group => ({ category: group.category, features: group.features.map(f => ({name: f.name, s: f.values.starter ?? false, p: f.values.professional ?? false, e: f.values.enterprise ?? false})) })) ?? [];
+  const faqs = page.content.pricing?.faqs?.map(faq => ({q: faq.question, a: faq.answer})) ?? [];
+  const activePlans = page.content.pricing?.plans.map(plan => ({name:plan.name,tag:plan.tag,perMo:plan.monthlyPrice,perAnnualMo:plan.annualMonthlyPrice,maxSeats:plan.maxSeats,currency:plan.currency,billingBasis:plan.billingBasis,features:plan.features,cta:plan.cta,href:plan.href,featured:plan.featured})) ?? [];
 
   const plans = activePlans
   return (
@@ -290,13 +207,13 @@ function OriginalView() {
             </div>
             <div style={{ position:"relative",zIndex:1,display:"flex",flexDirection:"column",gap:"0.75rem",minWidth:"220px" }}>
               <Link
-                href="/contact?plan=enterprise"
+                href={text("url-5c6afa961786")}
                 className="btn-primary flex justify-center w-full"
               >
                 {text("copy-440809507630")}<ChevronRight size={15} />
               </Link>
               <Link
-                href="/demo"
+                href={text("url-c918c7721b18")}
                 className="btn-ghost flex justify-center w-full"
                 style={{ color: "var(--primary)", borderColor: "color-mix(in srgb, var(--primary) 35%, transparent)" }}
               >

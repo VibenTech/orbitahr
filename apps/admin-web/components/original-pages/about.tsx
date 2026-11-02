@@ -131,7 +131,7 @@ function OriginalView() {
               {text("copy-6e35ea5cad73")}</h2>
             <p style={{ fontSize:"clamp(1.125rem,2vw,1.375rem)",color:"var(--text-muted)",lineHeight:1.8,marginBottom:"2.5rem" }}>
               {text("copy-8269d749b733")}</p>
-            <Link href="/demo" className="btn-primary">
+            <Link href={text("url-c918c7721b18")} className="btn-primary">
               {text("copy-112a34629ee2")}<ArrowRight size={16}/>
             </Link>
           </div>

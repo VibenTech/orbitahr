@@ -84,9 +84,9 @@ function OriginalView() {
               <h2 className="font-serif" style={{ fontSize:"1.5rem",color:"var(--text-primary)",marginBottom:"2rem" }}>{text("copy-cbc7311e953e")}</h2>
               <div style={{ display:"flex",flexDirection:"column",gap:"1.5rem",marginBottom:"2.5rem" }}>
                 {[
-                  {icon:Mail,label:text("copy-969ccbd3cf63"),value:text("copy-f8d57bfb8f98"),href:"mailto:hello@orbitahr.app"},
-                  {icon:Phone,label:text("copy-63dceb8800b2"),value:text("copy-755f8457b982"),href:"tel:+14155002048"},
-                  {icon:MapPin,label:text("copy-a688d83ae858"),value:text("copy-0a896340dd8a"),href:"#"},
+                  {icon:Mail,label:text("copy-969ccbd3cf63"),value:text("copy-f8d57bfb8f98"),href:text("url-a96a5867c4ae")},
+                  {icon:Phone,label:text("copy-63dceb8800b2"),value:text("copy-755f8457b982"),href:text("url-86d5eb32ec55")},
+                  {icon:MapPin,label:text("copy-a688d83ae858"),value:text("copy-0a896340dd8a"),href:text("url-334359b90efe")},
                 ].map(({icon:Icon,label,value,href},i)=>(
                   <a key={i} href={href} style={{ display:"flex",alignItems:"flex-start",gap:"1rem",textDecoration:"none",transition:"transform 0.2s" }}
                     onMouseEnter={e=>{(e.currentTarget as HTMLElement).style.transform="translateX(4px)"}}

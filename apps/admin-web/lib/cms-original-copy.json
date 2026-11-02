@@ -24,13 +24,13 @@
       "path": "sections.@mission.title"
     },
     "copy-771d62075b1f": {
-      "text": "We believe the operational backbone of every company \u2014 payroll, attendance, compliance, hiring \u2014 shouldn't be a source of stress. It should be invisible. Automated. Trusted. "
+      "text": "We believe the operational backbone of every company — payroll, attendance, compliance, hiring — shouldn't be a source of stress. It should be invisible. Automated. Trusted. "
     },
     "copy-58959374b702": {
       "text": "Our mission is to free HR teams from repetitive administration so they can do what they actually joined the profession to do: build great cultures, develop people, and make the workplace a place worth being. "
     },
     "copy-1160bf59545f": {
-      "text": "Our vision is a world where every company \u2014 from a ten-person startup to a 50,000-person enterprise \u2014 has access to the same quality of people infrastructure that was previously only available to the Fortune 500. "
+      "text": "Our vision is a world where every company — from a ten-person startup to a 50,000-person enterprise — has access to the same quality of people infrastructure that was previously only available to the Fortune 500. "
     },
     "copy-0e0c1bdc0911": {
       "text": "People-first",
@@ -137,12 +137,16 @@
       "path": "sections.@why.title"
     },
     "copy-8269d749b733": {
-      "text": "That conviction drives every product decision at OrbitaHR. We are relentlessly focused on reducing the cognitive overhead of running a people function \u2014 so you can spend more time on what matters: your people. ",
+      "text": "That conviction drives every product decision at OrbitaHR. We are relentlessly focused on reducing the cognitive overhead of running a people function — so you can spend more time on what matters: your people. ",
       "path": "sections.@why.body"
     },
     "copy-112a34629ee2": {
       "text": "Experience it yourself ",
       "path": "sections.@why.ctaLabel"
+    },
+    "url-c918c7721b18": {
+      "text": "/demo",
+      "kind": "url"
     }
   },
   "products": {
@@ -153,7 +157,7 @@
       "text": "One source of truth for your entire workforce"
     },
     "copy-b2a914133179": {
-      "text": "Maintain rich employee records, visualize your org structure, and store every document securely \u2014 all from a single, unified database."
+      "text": "Maintain rich employee records, visualize your org structure, and store every document securely — all from a single, unified database."
     },
     "copy-24907a79b7cb": {
       "text": "Live Dashboard",
@@ -218,13 +222,13 @@
       "text": "Time tracking that works in the real world"
     },
     "copy-6b33e78f9c43": {
-      "text": "Whether your team is on-site, hybrid, or fully remote \u2014 OrbitaHR captures every clock-in accurately and manages leave without the spreadsheets."
+      "text": "Whether your team is on-site, hybrid, or fully remote — OrbitaHR captures every clock-in accurately and manages leave without the spreadsheets."
     },
     "copy-47afce688ffd": {
       "text": "GPS Attendance"
     },
     "copy-f48b973694bd": {
-      "text": "Geofenced mobile clock-in/out. Know who's on site \u2014 always."
+      "text": "Geofenced mobile clock-in/out. Know who's on site — always."
     },
     "copy-52ddca237644": {
       "text": "QR & Biometric"
@@ -263,7 +267,7 @@
       "text": "Payroll"
     },
     "copy-a60e8f226f6b": {
-      "text": "Payroll that runs itself \u2014 accurately, every time"
+      "text": "Payroll that runs itself — accurately, every time"
     },
     "copy-1599597affbe": {
       "text": "Stop manually computing payroll. OrbitaHR pulls attendance, leave, and expense data automatically, applies your tax rules, and generates payslips in one click."
@@ -322,7 +326,7 @@
       "text": "Build a high-performance culture, systematically"
     },
     "copy-b8b620097740": {
-      "text": "From OKR-setting to 360\u00b0 reviews and pulse surveys \u2014 OrbitaHR gives managers and HR the tools to develop people, not just measure them."
+      "text": "From OKR-setting to 360° reviews and pulse surveys — OrbitaHR gives managers and HR the tools to develop people, not just measure them."
     },
     "copy-e21d66ec8e02": {
       "text": "Performance Reviews",
@@ -386,7 +390,7 @@
       "text": "Hire faster without losing quality"
     },
     "copy-05d97fe5562f": {
-      "text": "A full ATS built into your HRMS \u2014 post jobs, track candidates, schedule interviews, and transition new hires into HR with zero data re-entry."
+      "text": "A full ATS built into your HRMS — post jobs, track candidates, schedule interviews, and transition new hires into HR with zero data re-entry."
     },
     "copy-628f2b7a72ee": {
       "text": "Job Board Publishing"
@@ -399,7 +403,7 @@
       "path": "sections.@recruitment.items.@applicant-tracking.title"
     },
     "copy-a39ff48b401a": {
-      "text": "Kanban pipeline from applied to hired \u2014 with stage-specific automations."
+      "text": "Kanban pipeline from applied to hired — with stage-specific automations."
     },
     "copy-0b3657513e06": {
       "text": "Interview Scheduling",
@@ -433,10 +437,10 @@
       "text": "Productivity"
     },
     "copy-4c8ec0fb8587": {
-      "text": "Built-in collaboration \u2014 no Slack required"
+      "text": "Built-in collaboration — no Slack required"
     },
     "copy-8857f53b183e": {
-      "text": "Give your team a place to communicate, collaborate, and stay aligned \u2014 right inside the HRMS they're already using every day."
+      "text": "Give your team a place to communicate, collaborate, and stay aligned — right inside the HRMS they're already using every day."
     },
     "copy-58a34ff5ee9e": {
       "text": "Project Management",
@@ -512,7 +516,7 @@
       "text": "Multi-tenancy"
     },
     "copy-7953d1ea3b58": {
-      "text": "Each company gets an isolated DB \u2014 your data never touches another tenant."
+      "text": "Each company gets an isolated DB — your data never touches another tenant."
     },
     "copy-6083a2daf256": {
       "text": "Webhooks & API",
@@ -531,7 +535,7 @@
       "text": "one platform"
     },
     "copy-b493cc8c4d98": {
-      "text": "Explore the tools OrbitaHR brings together for your team\u2019s everyday people operations. ",
+      "text": "Explore the tools OrbitaHR brings together for your team’s everyday people operations. ",
       "path": "hero.description"
     },
     "copy-a8d02a495856": {
@@ -590,6 +594,14 @@
     },
     "copy-3b105035bd5d": {
       "text": "No setup fees"
+    },
+    "url-7394a2bb7666": {
+      "text": "/pricing",
+      "kind": "url"
+    },
+    "url-c918c7721b18": {
+      "text": "/demo",
+      "kind": "url"
     }
   },
   "use-cases": {
@@ -891,7 +903,7 @@
       "text": "your kind of team"
     },
     "copy-2575a0aa7f0a": {
-      "text": "Whether you&apos;re a 10-person startup or a 10,000-person enterprise \u2014 in tech, construction, healthcare, or retail \u2014 OrbitaHR adapts to how you work. "
+      "text": "Whether you&apos;re a 10-person startup or a 10,000-person enterprise — in tech, construction, healthcare, or retail — OrbitaHR adapts to how you work. "
     },
     "copy-84d34d1dcd71": {
       "text": "By Company Size"
@@ -923,7 +935,7 @@
       "text": "Wherever your people work "
     },
     "copy-49f02f0b3719": {
-      "text": "Remote, hybrid, on-site, or global \u2014 OrbitaHR adapts to how your team is structured, not the other way around. "
+      "text": "Remote, hybrid, on-site, or global — OrbitaHR adapts to how your team is structured, not the other way around. "
     },
     "copy-4b2435dde5e4": {
       "text": "Companies worldwide"
@@ -944,7 +956,7 @@
       "text": "Let us find the right fit for your team "
     },
     "copy-31de8569546a": {
-      "text": "Tell us about your team size and industry \u2014 we&apos;ll walk you through a personalised demo of the features that matter most to you. "
+      "text": "Tell us about your team size and industry — we&apos;ll walk you through a personalised demo of the features that matter most to you. "
     },
     "copy-714c95769f7c": {
       "text": "View Pricing "
@@ -954,327 +966,29 @@
     },
     "copy-6703c4ef3f57": {
       "text": "Discuss rollout and setup needs"
+    },
+    "url-fbbac41dd3d7": {
+      "text": "#size",
+      "kind": "url"
+    },
+    "url-192a7af339be": {
+      "text": "#industry",
+      "kind": "url"
+    },
+    "url-d2d450f2d575": {
+      "text": "#workforce",
+      "kind": "url"
+    },
+    "url-c918c7721b18": {
+      "text": "/demo",
+      "kind": "url"
+    },
+    "url-7394a2bb7666": {
+      "text": "/pricing",
+      "kind": "url"
     }
   },
   "pricing": {
-    "copy-69f4ad28d8e3": {
-      "text": "Core HR",
-      "path": "pricing.comparisonGroups.@core-hr.category"
-    },
-    "copy-a1a35e2ee468": {
-      "text": "Employee profiles",
-      "path": "pricing.comparisonGroups.@core-hr.features.@core-hr-1.name"
-    },
-    "copy-c7f55a035ec6": {
-      "text": "Org chart & hierarchy",
-      "path": "pricing.comparisonGroups.@core-hr.features.@core-hr-2.name"
-    },
-    "copy-1be66d8c4689": {
-      "text": "Document vault",
-      "path": "pricing.comparisonGroups.@core-hr.features.@core-hr-3.name"
-    },
-    "copy-94238105f239": {
-      "text": "Custom employee fields",
-      "path": "pricing.comparisonGroups.@core-hr.features.@core-hr-4.name"
-    },
-    "copy-d34ce6a833d3": {
-      "text": "Self-service portal",
-      "path": "pricing.comparisonGroups.@core-hr.features.@core-hr-5.name"
-    },
-    "copy-e390564832ed": {
-      "text": "Onboarding checklists",
-      "path": "pricing.comparisonGroups.@core-hr.features.@core-hr-6.name"
-    },
-    "copy-23564464f88a": {
-      "text": "Offboarding workflows",
-      "path": "pricing.comparisonGroups.@core-hr.features.@core-hr-7.name"
-    },
-    "copy-3a20fc5c4ff8": {
-      "text": "Custom workflows",
-      "path": "pricing.comparisonGroups.@core-hr.features.@core-hr-8.name"
-    },
-    "copy-b6f61fc5930f": {
-      "text": "Attendance & Scheduling",
-      "path": "pricing.comparisonGroups.@attendance-scheduling.category"
-    },
-    "copy-5afb097e5dd6": {
-      "text": "Clock-in / clock-out",
-      "path": "pricing.comparisonGroups.@attendance-scheduling.features.@attendance-scheduling-1.name"
-    },
-    "copy-b78917d556a5": {
-      "text": "GPS geofencing",
-      "path": "pricing.comparisonGroups.@attendance-scheduling.features.@attendance-scheduling-2.name"
-    },
-    "copy-a6f11b1a081f": {
-      "text": "Biometric sync",
-      "path": "pricing.comparisonGroups.@attendance-scheduling.features.@attendance-scheduling-3.name"
-    },
-    "copy-25fb87cfbaa3": {
-      "text": "Shift scheduling",
-      "path": "pricing.comparisonGroups.@attendance-scheduling.features.@attendance-scheduling-4.name"
-    },
-    "copy-ac31b4df71aa": {
-      "text": "Overtime rules",
-      "path": "pricing.comparisonGroups.@attendance-scheduling.features.@attendance-scheduling-5.name"
-    },
-    "copy-dea82aacc096": {
-      "text": "Multi-location support",
-      "path": "pricing.comparisonGroups.@attendance-scheduling.features.@attendance-scheduling-6.name"
-    },
-    "copy-66d0865b4b6d": {
-      "text": "Kiosk mode",
-      "path": "pricing.comparisonGroups.@attendance-scheduling.features.@attendance-scheduling-7.name"
-    },
-    "copy-5cff70f0505b": {
-      "text": "Leave Management",
-      "path": "pricing.comparisonGroups.@leave-management.category"
-    },
-    "copy-92ee3681ea4a": {
-      "text": "Leave requests & approvals",
-      "path": "pricing.comparisonGroups.@leave-management.features.@leave-management-1.name"
-    },
-    "copy-3c6e07b2b46b": {
-      "text": "Leave policy builder",
-      "path": "pricing.comparisonGroups.@leave-management.features.@leave-management-2.name"
-    },
-    "copy-e8754e8da123": {
-      "text": "Leave balance tracking",
-      "path": "pricing.comparisonGroups.@leave-management.features.@leave-management-3.name"
-    },
-    "copy-c4a76185f630": {
-      "text": "Holiday calendar",
-      "path": "pricing.comparisonGroups.@leave-management.features.@leave-management-4.name"
-    },
-    "copy-e5c71a5affaf": {
-      "text": "FMLA / statutory compliance",
-      "path": "pricing.comparisonGroups.@leave-management.features.@leave-management-5.name"
-    },
-    "copy-a83df863a0ae": {
-      "text": "Carry-forward rules",
-      "path": "pricing.comparisonGroups.@leave-management.features.@leave-management-6.name"
-    },
-    "copy-53fe8dfb6d9e": {
-      "text": "Payroll",
-      "path": "pricing.comparisonGroups.@payroll.category"
-    },
-    "copy-1ffce56dcbd9": {
-      "text": "Payroll processing",
-      "path": "pricing.comparisonGroups.@payroll.features.@payroll-1.name"
-    },
-    "copy-c0c4efbcabfd": {
-      "text": "Tax auto-calculation",
-      "path": "pricing.comparisonGroups.@payroll.features.@payroll-2.name"
-    },
-    "copy-caaffed93076": {
-      "text": "Payslip generation",
-      "path": "pricing.comparisonGroups.@payroll.features.@payroll-3.name"
-    },
-    "copy-57c62b1f2c1b": {
-      "text": "Direct bank transfer",
-      "path": "pricing.comparisonGroups.@payroll.features.@payroll-4.name"
-    },
-    "copy-cc5c0eaedcbc": {
-      "text": "Benefits management",
-      "path": "pricing.comparisonGroups.@payroll.features.@payroll-5.name"
-    },
-    "copy-db21334c6e66": {
-      "text": "Multi-currency payroll",
-      "path": "pricing.comparisonGroups.@payroll.features.@payroll-6.name"
-    },
-    "copy-6268c80ef393": {
-      "text": "EOR / contractor payments",
-      "path": "pricing.comparisonGroups.@payroll.features.@payroll-7.name"
-    },
-    "copy-347810f79910": {
-      "text": "Recruitment & Hiring",
-      "path": "pricing.comparisonGroups.@recruitment-hiring.category"
-    },
-    "copy-585bbf4ae571": {
-      "text": "Job listings (public portal)",
-      "path": "pricing.comparisonGroups.@recruitment-hiring.features.@recruitment-hiring-1.name"
-    },
-    "copy-d568256ca104": {
-      "text": "Applicant tracking",
-      "path": "pricing.comparisonGroups.@recruitment-hiring.features.@recruitment-hiring-2.name"
-    },
-    "copy-43c48f05263d": {
-      "text": "Interview scheduling",
-      "path": "pricing.comparisonGroups.@recruitment-hiring.features.@recruitment-hiring-3.name"
-    },
-    "copy-216d8f3bda92": {
-      "text": "Offer letter generation",
-      "path": "pricing.comparisonGroups.@recruitment-hiring.features.@recruitment-hiring-4.name"
-    },
-    "copy-e7885a5dd9b8": {
-      "text": "Branded careers page",
-      "path": "pricing.comparisonGroups.@recruitment-hiring.features.@recruitment-hiring-5.name"
-    },
-    "copy-d2d50b4f73c7": {
-      "text": "AI candidate scoring",
-      "path": "pricing.comparisonGroups.@recruitment-hiring.features.@recruitment-hiring-6.name"
-    },
-    "copy-03d419bdec4e": {
-      "text": "Bulk hiring / high-volume",
-      "path": "pricing.comparisonGroups.@recruitment-hiring.features.@recruitment-hiring-7.name"
-    },
-    "copy-69cfeb01fea3": {
-      "text": "Reporting & Analytics",
-      "path": "pricing.comparisonGroups.@reporting-analytics.category"
-    },
-    "copy-c282a6fdcbaf": {
-      "text": "Standard reports",
-      "path": "pricing.comparisonGroups.@reporting-analytics.features.@reporting-analytics-1.name"
-    },
-    "copy-57f032d060b8": {
-      "text": "Export (CSV / Excel)",
-      "path": "pricing.comparisonGroups.@reporting-analytics.features.@reporting-analytics-2.name"
-    },
-    "copy-bbf80b8a2b3e": {
-      "text": "Custom report builder",
-      "path": "pricing.comparisonGroups.@reporting-analytics.features.@reporting-analytics-3.name"
-    },
-    "copy-77999c8fe707": {
-      "text": "AI-powered insights"
-    },
-    "copy-b78ec87e306c": {
-      "text": "Scheduled email reports",
-      "path": "pricing.comparisonGroups.@reporting-analytics.features.@reporting-analytics-5.name"
-    },
-    "copy-a59b73d55cc4": {
-      "text": "Advanced BI / data warehouse export",
-      "path": "pricing.comparisonGroups.@reporting-analytics.features.@reporting-analytics-6.name"
-    },
-    "copy-6aa583def3d9": {
-      "text": "Dedicated analytics dashboard",
-      "path": "pricing.comparisonGroups.@reporting-analytics.features.@reporting-analytics-7.name"
-    },
-    "copy-f8748edb36e7": {
-      "text": "Integrations & Security",
-      "path": "pricing.comparisonGroups.@integrations-security.category"
-    },
-    "copy-7753194ef685": {
-      "text": "Slack & Teams integration",
-      "path": "pricing.comparisonGroups.@integrations-security.features.@integrations-security-1.name"
-    },
-    "copy-1afcedebe856": {
-      "text": "SSO (SAML/OIDC)",
-      "path": "pricing.comparisonGroups.@integrations-security.features.@integrations-security-2.name"
-    },
-    "copy-0e6f140aabe9": {
-      "text": "Custom API access",
-      "path": "pricing.comparisonGroups.@integrations-security.features.@integrations-security-3.name"
-    },
-    "copy-569ef18ca840": {
-      "text": "Audit logs",
-      "path": "pricing.comparisonGroups.@integrations-security.features.@integrations-security-4.name"
-    },
-    "copy-ad9bd5b5a671": {
-      "text": "IP allowlisting",
-      "path": "pricing.comparisonGroups.@integrations-security.features.@integrations-security-5.name"
-    },
-    "copy-6577f4f9e9bc": {
-      "text": "Custom data retention",
-      "path": "pricing.comparisonGroups.@integrations-security.features.@integrations-security-6.name"
-    },
-    "copy-1e0f23b7ee16": {
-      "text": "Support & Services",
-      "path": "pricing.comparisonGroups.@support-services.category"
-    },
-    "copy-1862a20b7e2b": {
-      "text": "Documentation & help center",
-      "path": "pricing.comparisonGroups.@support-services.features.@support-services-1.name"
-    },
-    "copy-26307ce73c1f": {
-      "text": "Community forum",
-      "path": "pricing.comparisonGroups.@support-services.features.@support-services-2.name"
-    },
-    "copy-403151089cb1": {
-      "text": "Email support"
-    },
-    "copy-421593654336": {
-      "text": "Priority support (SLA 4hr)",
-      "path": "pricing.comparisonGroups.@support-services.features.@support-services-4.name"
-    },
-    "copy-95826f01c5b5": {
-      "text": "Onboarding session",
-      "path": "pricing.comparisonGroups.@support-services.features.@support-services-5.name"
-    },
-    "copy-e40b75655c73": {
-      "text": "Custom SLA (99.99% uptime)",
-      "path": "pricing.comparisonGroups.@support-services.features.@support-services-6.name"
-    },
-    "copy-034a967f5f34": {
-      "text": "24/7 phone & Slack support",
-      "path": "pricing.comparisonGroups.@support-services.features.@support-services-7.name"
-    },
-    "copy-576e89dc5f81": {
-      "text": "Custom implementation plan",
-      "path": "pricing.comparisonGroups.@support-services.features.@support-services-8.name"
-    },
-    "copy-c69a5211cd6c": {
-      "text": "How do I get started?",
-      "path": "pricing.faqs.@pricing-faq-1.question"
-    },
-    "copy-11d3794cef70": {
-      "text": "Book a demo with our team and we'll walk you through the platform, answer your questions, and set up your workspace \u2014 all in under an hour.",
-      "path": "pricing.faqs.@pricing-faq-1.answer"
-    },
-    "copy-9f639805761d": {
-      "text": "Can I switch plans later?",
-      "path": "pricing.faqs.@pricing-faq-2.question"
-    },
-    "copy-13f94d66207d": {
-      "text": "Absolutely. You can upgrade or downgrade at any time from your workspace settings. Billing is prorated automatically.",
-      "path": "pricing.faqs.@pricing-faq-2.answer"
-    },
-    "copy-76dbfd1dfe84": {
-      "text": "What counts as an 'employee' for billing?",
-      "path": "pricing.faqs.@pricing-faq-3.question"
-    },
-    "copy-452208522ed6": {
-      "text": "Any active user in your workspace \u2014 employees, managers, and HR admins. Deactivated accounts don't count toward your seat limit.",
-      "path": "pricing.faqs.@pricing-faq-3.answer"
-    },
-    "copy-1d0fe8f0d3f7": {
-      "text": "Do you offer discounts for non-profits or startups?",
-      "path": "pricing.faqs.@pricing-faq-4.question"
-    },
-    "copy-f53cfb4b436b": {
-      "text": "Yes \u2014 we have a 50% non-profit discount and a startup program for companies under Series A with fewer than 50 employees. Contact us to apply.",
-      "path": "pricing.faqs.@pricing-faq-4.answer"
-    },
-    "copy-dd168dfb2d9e": {
-      "text": "How does the annual billing discount work?",
-      "path": "pricing.faqs.@pricing-faq-5.question"
-    },
-    "copy-bddffce59d0d": {
-      "text": "Paying annually gives you 20% off compared to monthly billing. Your subscription is charged once per year at the discounted rate.",
-      "path": "pricing.faqs.@pricing-faq-5.answer"
-    },
-    "copy-cfa182c6c533": {
-      "text": "Is my data secure?",
-      "path": "pricing.faqs.@pricing-faq-6.question"
-    },
-    "copy-91c41a3faa2c": {
-      "text": "We protect data with encryption at rest (AES-256) and in transit (TLS 1.3), role-based access controls, and regular security reviews.",
-      "path": "pricing.faqs.@pricing-faq-6.answer"
-    },
-    "copy-9d5276e58549": {
-      "text": "Can I export my data if I cancel?",
-      "path": "pricing.faqs.@pricing-faq-7.question"
-    },
-    "copy-67cb484b18f1": {
-      "text": "Yes. You can export all your data in CSV or JSON format at any time, including after cancellation. We retain data for 90 days post-cancellation.",
-      "path": "pricing.faqs.@pricing-faq-7.answer"
-    },
-    "copy-bf759a07696b": {
-      "text": "Do you offer implementation support?",
-      "path": "pricing.faqs.@pricing-faq-8.question"
-    },
-    "copy-f49a07d518ce": {
-      "text": "All plans include access to our onboarding docs and community. Professional includes a dedicated onboarding session, and Enterprise includes a dedicated CSM and custom implementation plan.",
-      "path": "pricing.faqs.@pricing-faq-8.answer"
-    },
     "copy-ba829a98b799": {
       "text": "Included"
     },
@@ -1333,13 +1047,13 @@
       "text": "downtime"
     },
     "copy-7ad21b715ba2": {
-      "text": "When you have hundreds of employees across multiple regions, you need more than software \u2014 you need a partner. OrbitaHR Enterprise gives you dedicated humans, custom contracts, and SLAs with teeth. "
+      "text": "When you have hundreds of employees across multiple regions, you need more than software — you need a partner. OrbitaHR Enterprise gives you dedicated humans, custom contracts, and SLAs with teeth. "
     },
     "copy-9ae75971d053": {
       "text": "Dedicated Customer Success"
     },
     "copy-6ec6851e2f10": {
-      "text": "A named CSM who knows your org, attends your QBRs, and owns your outcome \u2014 not a ticketing queue."
+      "text": "A named CSM who knows your org, attends your QBRs, and owns your outcome — not a ticketing queue."
     },
     "copy-e823ca6efaf6": {
       "text": "Global Payroll (50+ countries)"
@@ -1406,7 +1120,7 @@
       "path": "sections.@pricing-ui-copy.items.@trustCancelLabel.body"
     },
     "copy-6d208ab7b1e4": {
-      "text": "No long-term contracts. Cancel or downgrade at any point \u2014 your data stays yours."
+      "text": "No long-term contracts. Cancel or downgrade at any point — your data stays yours."
     },
     "copy-eb6889783ce4": {
       "text": "No hidden fees"
@@ -1428,6 +1142,14 @@
     },
     "copy-4c45be839335": {
       "text": "Net-30 invoicing available"
+    },
+    "url-5c6afa961786": {
+      "text": "/contact?plan=enterprise",
+      "kind": "url"
+    },
+    "url-c918c7721b18": {
+      "text": "/demo",
+      "kind": "url"
     }
   },
   "integrations": {
@@ -1442,6 +1164,57 @@
     "copy-83cc78914ecd": {
       "text": "Connect HR workflows with the systems your team already uses, and keep people data moving where it needs to go.",
       "path": "hero.description"
+    },
+    "copy-64fe696a9347": {
+      "text": "REST API and webhooks"
+    },
+    "copy-8d915b837de5": {
+      "text": "Build connections to accounting, ERP, CRM, and internal systems using the OrbitaHR API and event driven webhooks."
+    },
+    "url-9c5544db949c": {
+      "text": "/products/webhooks-api",
+      "kind": "url"
+    },
+    "copy-5a756181d2bf": {
+      "text": "Explore API and webhook capabilities"
+    },
+    "copy-7c1348481ccf": {
+      "text": "Calendars and interviews"
+    },
+    "copy-2399be2a1a0f": {
+      "text": "Connect scheduling workflows with Google and Outlook calendars to coordinate interviews and team events."
+    },
+    "copy-30ec258a5ca5": {
+      "text": "Attendance devices"
+    },
+    "copy-ab7957ea42e6": {
+      "text": "Bring time records into your attendance workflows through supported biometric and device sync options."
+    },
+    "copy-5ce1980fd864": {
+      "text": "Email and notifications"
+    },
+    "copy-19dd1607f7f0": {
+      "text": "Use workspace email settings and notification workflows to keep employees and admins informed."
+    },
+    "copy-c0f994fb0432": {
+      "text": "Need a specific connection?"
+    },
+    "copy-a1eed96b50ae": {
+      "text": "Tell us which systems your team uses. We can discuss the available integration path for your workspace."
+    },
+    "url-4eb950636535": {
+      "text": "/contact",
+      "kind": "url"
+    },
+    "copy-836837791d12": {
+      "text": "Contact our team"
+    },
+    "url-c918c7721b18": {
+      "text": "/demo",
+      "kind": "url"
+    },
+    "copy-beae4de3a674": {
+      "text": "Book a Demo"
     }
   },
   "blog": {
@@ -1455,6 +1228,34 @@
     "copy-764cbf0903ab": {
       "text": "Practical perspectives on HR workflows, employee experience, and building teams that can do their best work.",
       "path": "hero.description"
+    },
+    "copy-f0c8acfd990b": {
+      "text": "Articles are on the way"
+    },
+    "copy-e7b04ac5f96f": {
+      "text": "We’re putting together our first collection of guides and perspectives for HR and people operations teams. In the meantime, explore the platform or get in touch with our team."
+    },
+    "copy-82d131a43d8e": {
+      "text": "Topics we’ll cover"
+    },
+    "copy-47da9e8d98d8": {
+      "text": "Simplifying recurring HR administration"
+    },
+    "copy-0dab8f2382b5": {
+      "text": "Designing thoughtful onboarding experiences"
+    },
+    "copy-75945165ca10": {
+      "text": "Building reliable payroll and attendance workflows"
+    },
+    "copy-da1196e32e5c": {
+      "text": "Using people data to make better decisions"
+    },
+    "url-d66ca189b1e7": {
+      "text": "/products",
+      "kind": "url"
+    },
+    "copy-0a187a75c740": {
+      "text": "Explore the platform"
     }
   },
   "changelog": {
@@ -1463,12 +1264,38 @@
       "path": "sections.@release-notes.eyebrow"
     },
     "copy-72c05367b44c": {
-      "text": "What\u2019s new at OrbitaHR.",
+      "text": "What’s new at OrbitaHR.",
       "path": "hero.heading"
     },
     "copy-b3dacc438595": {
       "text": "A home for product improvements, new capabilities, and platform updates.",
       "path": "hero.description"
+    },
+    "copy-2348e45c0119": {
+      "text": "Release notes are coming soon"
+    },
+    "copy-8734abbacadc": {
+      "text": "We’re preparing a public release notes feed. For current product capabilities, explore the product directory or talk with our team."
+    },
+    "copy-c3c034a3564b": {
+      "text": "What you can explore today"
+    },
+    "copy-d160942d920d": {
+      "text": "OrbitaHR brings employee records, payroll, time tracking, hiring, talent workflows, and reporting into one platform."
+    },
+    "url-d66ca189b1e7": {
+      "text": "/products",
+      "kind": "url"
+    },
+    "copy-0a187a75c740": {
+      "text": "Explore the platform"
+    },
+    "url-4eb950636535": {
+      "text": "/contact",
+      "kind": "url"
+    },
+    "copy-836837791d12": {
+      "text": "Contact our team"
     }
   },
   "security": {
@@ -1480,8 +1307,52 @@
       "path": "hero.heading"
     },
     "copy-108dc4ab9271": {
-      "text": "HR platforms handle sensitive employee information. OrbitaHR\u2019s security approach focuses on protecting that information throughout everyday work.",
+      "text": "HR platforms handle sensitive employee information. OrbitaHR’s security approach focuses on protecting that information throughout everyday work.",
       "path": "hero.description"
+    },
+    "copy-0e664e7396ea": {
+      "text": "Tenant data isolation"
+    },
+    "copy-c5dc80779a22": {
+      "text": "Each workspace is provisioned with its own tenant database, keeping one organization’s records separate from another’s."
+    },
+    "copy-22869285a72b": {
+      "text": "Access controls and accountability"
+    },
+    "copy-986b8ba29b3e": {
+      "text": "Role based permissions help administrators control who can access sensitive workflows. Audit history supports review of important changes."
+    },
+    "copy-39cf86359977": {
+      "text": "Encryption and infrastructure"
+    },
+    "copy-f12c5695aaeb": {
+      "text": "OrbitaHR’s published security materials describe encryption at rest and in transit, along with monitoring and regular security reviews."
+    },
+    "copy-9cfd4fea13c3": {
+      "text": "Security documentation"
+    },
+    "copy-11ec0cfe16fd": {
+      "text": "For current audit reports, security questionnaires, or details about controls relevant to your organization, contact our team."
+    },
+    "copy-54a57c3147c4": {
+      "text": "Privacy"
+    },
+    "copy-aa94e3b6b795": {
+      "text": "Read how OrbitaHR handles personal information and privacy requests."
+    },
+    "url-0ece7f7c306b": {
+      "text": "/privacy",
+      "kind": "url"
+    },
+    "copy-d018205194dd": {
+      "text": "View the Privacy Policy"
+    },
+    "url-4eb950636535": {
+      "text": "/contact",
+      "kind": "url"
+    },
+    "copy-836837791d12": {
+      "text": "Contact our team"
     }
   },
   "press": {
@@ -1496,6 +1367,42 @@
     "copy-3afeb23b177c": {
       "text": "Find a concise introduction to OrbitaHR and reach our team for current company information, product details, or interview requests.",
       "path": "hero.description"
+    },
+    "copy-87e0333c12b1": {
+      "text": "About OrbitaHR"
+    },
+    "copy-f3dc1fe3ac0e": {
+      "text": "OrbitaHR is a modern HR platform designed to bring people operations, payroll, attendance, hiring, and employee workflows into one place."
+    },
+    "copy-0e3585d944f7": {
+      "text": "Media inquiries"
+    },
+    "copy-d4affd50f3b5": {
+      "text": "For press questions, interview requests, or approved brand assets, contact our team and include your publication and deadline."
+    },
+    "url-a96a5867c4ae": {
+      "text": "mailto:hello@orbitahr.app",
+      "kind": "url"
+    },
+    "copy-b53526c527d6": {
+      "text": "Email hello@orbitahr.app"
+    },
+    "copy-46a84ec52053": {
+      "text": "Company information"
+    },
+    "copy-20f75834e5fa": {
+      "text": "For product details and company background, visit our About page."
+    },
+    "url-979bddc4a8ca": {
+      "text": "/about",
+      "kind": "url"
+    },
+    "url-4eb950636535": {
+      "text": "/contact",
+      "kind": "url"
+    },
+    "copy-4314f5b56450": {
+      "text": "Send a media inquiry"
     }
   },
   "privacy": {
@@ -1654,7 +1561,7 @@
       "path": "sections.@description.body"
     },
     "copy-69a99bfe63cd": {
-      "text": "You are responsible for maintaining the security of your account credentials. You must immediately notify us of any unauthorized use of your account. You agree not to share login credentials across users \u2014 each user must have a unique account. Workspace Administrators are responsible for the actions of all users within their workspace. OrbitaHR is not liable for any loss or damage arising from unauthorized access to your account.",
+      "text": "You are responsible for maintaining the security of your account credentials. You must immediately notify us of any unauthorized use of your account. You agree not to share login credentials across users — each user must have a unique account. Workspace Administrators are responsible for the actions of all users within their workspace. OrbitaHR is not liable for any loss or damage arising from unauthorized access to your account.",
       "path": "sections.@account.body"
     },
     "copy-93545ed1e836": {
@@ -1666,7 +1573,7 @@
       "path": "sections.@payment.body"
     },
     "copy-8ce938cf60d4": {
-      "text": "OrbitaHR and its licensors retain all intellectual property rights in the Service, including software, design, and documentation. You are granted a limited, non-exclusive, non-transferable license to use the Service for your internal business purposes. Your data remains yours \u2014 we claim no ownership over content you upload or create within the Service. You grant OrbitaHR a limited license to process your data solely to provide the Service.",
+      "text": "OrbitaHR and its licensors retain all intellectual property rights in the Service, including software, design, and documentation. You are granted a limited, non-exclusive, non-transferable license to use the Service for your internal business purposes. Your data remains yours — we claim no ownership over content you upload or create within the Service. You grant OrbitaHR a limited license to process your data solely to provide the Service.",
       "path": "sections.@ip.body"
     },
     "copy-faf4fe810186": {
@@ -1697,6 +1604,57 @@
     "copy-246112d8bbe6": {
       "text": "This page explains the browser storage and analytics technologies used on the OrbitaHR website.",
       "path": "hero.description"
+    },
+    "copy-2a5508aa9829": {
+      "text": "Browser preferences"
+    },
+    "copy-3edca5e54ec1": {
+      "text": "The website stores your selected visual theme in local browser storage so it can be remembered when you return. This preference is stored in your browser and is not a cookie."
+    },
+    "copy-94c116ee118a": {
+      "text": "Analytics"
+    },
+    "copy-84166a8c9cdd": {
+      "text": "The website uses Google Analytics to understand visits and improve the site. Google Analytics may use cookies or similar browser technologies to collect information about site usage. Google’s use of information is governed by Google’s own terms and privacy disclosures."
+    },
+    "copy-9d9d6acfc021": {
+      "text": "Managing browser storage"
+    },
+    "copy-a5cd79451b37": {
+      "text": "You can clear or restrict cookies and local storage through your browser settings. Blocking storage may affect remembered preferences or some site behavior. For details on cookie rules and consent, consult the relevant guidance for your region."
+    },
+    "url-82651887cbb0": {
+      "text": "https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/guide-to-pecr/cookies-and-similar-technologies/",
+      "kind": "url"
+    },
+    "copy-c3cecab0b463": {
+      "text": "UK ICO cookies and similar technologies guidance"
+    },
+    "copy-86cb08a84ff4": {
+      "text": "Changes to this policy"
+    },
+    "copy-4fcf994aaaf6": {
+      "text": "We may update this page when the technologies used on the website change. The date above shows when this page was last revised."
+    },
+    "copy-2b5c3d26721a": {
+      "text": "Contact"
+    },
+    "copy-8fd96b0e0656": {
+      "text": "Questions about privacy or browser data can be sent to privacy@orbitahr.app."
+    },
+    "url-af9a5978efc9": {
+      "text": "mailto:privacy@orbitahr.app",
+      "kind": "url"
+    },
+    "copy-d96584a1aa27": {
+      "text": "Email our privacy contact"
+    },
+    "url-0ece7f7c306b": {
+      "text": "/privacy",
+      "kind": "url"
+    },
+    "copy-fe22f2b376c9": {
+      "text": "Read the Privacy Policy"
     }
   },
   "gdpr": {
@@ -1710,6 +1668,57 @@
     "copy-e7eaf24443c5": {
       "text": "This page explains how to start a privacy request related to OrbitaHR and where organizations can find more information.",
       "path": "hero.description"
+    },
+    "copy-d576d8843f9a": {
+      "text": "Your organization and your data"
+    },
+    "copy-198e7dc7400a": {
+      "text": "When an organization uses OrbitaHR to manage workforce information, that organization generally determines why and how the information is used. OrbitaHR processes workspace data to provide the service, as described in our Privacy Policy."
+    },
+    "copy-f40c2493f97b": {
+      "text": "Making a data rights request"
+    },
+    "copy-e79f8417e089": {
+      "text": "Depending on the circumstances, GDPR rights can include access, correction, erasure, restriction, objection, and data portability. If your information is part of an employer’s workspace, contact your employer or workspace administrator first. For information held by OrbitaHR about your direct relationship with us, email privacy@orbitahr.app."
+    },
+    "copy-1d2685b19510": {
+      "text": "How requests are handled"
+    },
+    "copy-6b114f3229aa": {
+      "text": "We may need enough information to verify and route a request. We coordinate with the relevant organization when a request concerns data it controls. The applicable law and specific circumstances determine the response and timing."
+    },
+    "copy-8e8006398d0f": {
+      "text": "Official text"
+    },
+    "copy-167d8ec569a7": {
+      "text": "For the full regulation and the rights it describes, consult the official text of the General Data Protection Regulation."
+    },
+    "url-b70dd85399ae": {
+      "text": "https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+      "kind": "url"
+    },
+    "copy-5739752b9064": {
+      "text": "Read Regulation (EU) 2016/679 on EUR-Lex"
+    },
+    "copy-f2d6f2822808": {
+      "text": "Related information"
+    },
+    "copy-64f8bc54224c": {
+      "text": "Our Privacy Policy explains what personal information we collect, how we use it, and how to contact us."
+    },
+    "url-0ece7f7c306b": {
+      "text": "/privacy",
+      "kind": "url"
+    },
+    "copy-d018205194dd": {
+      "text": "View the Privacy Policy"
+    },
+    "url-af9a5978efc9": {
+      "text": "mailto:privacy@orbitahr.app",
+      "kind": "url"
+    },
+    "copy-e5de533f1077": {
+      "text": "Contact privacy team"
     }
   },
   "contact": {
@@ -1783,7 +1792,7 @@
       "path": "sections.@contact-form-copy.items.@messageLabel.body"
     },
     "copy-b8ed5279e897": {
-      "text": "Sending\u2026",
+      "text": "Sending…",
       "path": "sections.@contact-form-copy.items.@submittingLabel.body"
     },
     "copy-572cbc7a4f32": {
@@ -1791,36 +1800,48 @@
       "path": "sections.@contact-form-copy.items.@submitLabel.body"
     },
     "copy-38cc8cf5e51b": {
-      "text": "Mon \u2013 Fri"
+      "text": "Mon – Fri"
     },
     "copy-3274278af053": {
-      "text": "9am \u2013 6pm PST"
+      "text": "9am – 6pm PST"
     },
     "copy-dbe35c7363c2": {
       "text": "Saturday"
     },
     "copy-00e02322a7df": {
-      "text": "10am \u2013 2pm PST"
+      "text": "10am – 2pm PST"
     },
     "copy-873fef760e5d": {
       "text": "Sunday"
     },
     "copy-c21ead0614e7": {
       "text": "Closed"
+    },
+    "url-a96a5867c4ae": {
+      "text": "mailto:hello@orbitahr.app",
+      "kind": "url"
+    },
+    "url-86d5eb32ec55": {
+      "text": "tel:+14155002048",
+      "kind": "url"
+    },
+    "url-334359b90efe": {
+      "text": "#",
+      "kind": "url"
     }
   },
   "demo": {
     "copy-3aec9cdaa1b7": {
-      "text": "1\u201310"
+      "text": "1–10"
     },
     "copy-8eb421345d71": {
-      "text": "11\u201350"
+      "text": "11–50"
     },
     "copy-8acec79a3704": {
-      "text": "51\u2013200"
+      "text": "51–200"
     },
     "copy-84f974740204": {
-      "text": "201\u2013500"
+      "text": "201–500"
     },
     "copy-3d5e9acf0f56": {
       "text": "500+"
@@ -1876,7 +1897,7 @@
       "text": "How your current HR workflows fit the platform"
     },
     "copy-267811f7d873": {
-      "text": "Which modules match your team\u2019s priorities"
+      "text": "Which modules match your team’s priorities"
     },
     "copy-4f9b3c6f1626": {
       "text": "Rollout options, integrations, and pricing"
@@ -1919,7 +1940,7 @@
       "path": "sections.@demo-form-copy.items.@formHeading.body"
     },
     "copy-f3d88f4b309a": {
-      "text": "We\u2019ll tailor the walkthrough to your team.",
+      "text": "We’ll tailor the walkthrough to your team.",
       "path": "sections.@demo-form-copy.items.@formIntro.body"
     },
     "copy-e52e32bd2ddb": {
@@ -1958,7 +1979,7 @@
       "path": "sections.@demo-form-copy.items.@messageLabel.body"
     },
     "copy-8880063037e6": {
-      "text": "Booking your demo\u2026",
+      "text": "Booking your demo…",
       "path": "sections.@demo-form-copy.items.@submittingLabel.body"
     },
     "copy-b3a4d25dd8e1": {
@@ -1966,12 +1987,16 @@
       "path": "sections.@demo-form-copy.items.@submitLabel.body"
     },
     "copy-67c2791920c1": {
-      "text": "No spam, ever. We\u2019ll only use this to reach you about your demo.",
+      "text": "No spam, ever. We’ll only use this to reach you about your demo.",
       "path": "sections.@demo-form-copy.items.@privacyText.body"
     },
     "demo-error": {
       "text": "Something went wrong. Please try again.",
       "path": "sections.@demo-form-copy.items.@errorMessage.body"
+    },
+    "url-8a5edab28263": {
+      "text": "/",
+      "kind": "url"
     }
   },
   "product-detail": {
@@ -2018,7 +2043,7 @@
       "text": "Design"
     },
     "copy-2409705e1af8": {
-      "text": "Search employees\u2026"
+      "text": "Search employees…"
     },
     "copy-9fa05b947b66": {
       "text": "Sarah Jenkins"
@@ -2066,7 +2091,7 @@
       "text": "$6,450.00"
     },
     "copy-b338a27fcd33": {
-      "text": "Overtime Allowance (1.5\u00d7)"
+      "text": "Overtime Allowance (1.5×)"
     },
     "copy-7ee76b151e75": {
       "text": "+$325.00"
@@ -2075,7 +2100,7 @@
       "text": "Tax Deduction"
     },
     "copy-046f57ba5c22": {
-      "text": "\u2212$1,245.00"
+      "text": "−$1,245.00"
     },
     "copy-8966a8f31ee6": {
       "text": "Net Pay"
@@ -2120,7 +2145,7 @@
       "text": "In development"
     },
     "copy-89021a02f30d": {
-      "text": "We\u2019re preparing secure API access and webhook workflows for OrbitaHR."
+      "text": "We’re preparing secure API access and webhook workflows for OrbitaHR."
     },
     "copy-4f7d64017689": {
       "text": "Coming soon"
@@ -2135,10 +2160,12 @@
       "text": "Explore the platform "
     },
     "copy-4eb950636535": {
-      "text": "/contact"
+      "text": "/contact",
+      "kind": "url"
     },
     "copy-c918c7721b18": {
-      "text": "/demo"
+      "text": "/demo",
+      "kind": "url"
     },
     "copy-c83239f9f916": {
       "text": "Ask about availability"
@@ -2195,10 +2222,12 @@
       "text": "Talk to our team"
     },
     "copy-d66ca189b1e7": {
-      "text": "/products"
+      "text": "/products",
+      "kind": "url"
     },
     "copy-7394a2bb7666": {
-      "text": "/pricing"
+      "text": "/pricing",
+      "kind": "url"
     },
     "copy-0a187a75c740": {
       "text": "Explore the platform"
@@ -2241,6 +2270,10 @@
     },
     "copy-e452bd1bcf46": {
       "text": "GDPR Ready"
+    },
+    "url-d66ca189b1e7": {
+      "text": "/products",
+      "kind": "url"
     }
   },
   "calculator": {
@@ -2257,7 +2290,7 @@
       "path": "sections.@pricing-ui-copy.items.@annualLabel.body"
     },
     "copy-32b7d1848b54": {
-      "text": "\u221220% ",
+      "text": "−20% ",
       "path": "sections.@pricing-ui-copy.items.@annualDiscountLabel.body"
     },
     "copy-65032decf76e": {
@@ -2310,14 +2343,14 @@
       "path": "sections.@pricing-ui-copy.items.@pricePerMonthUnit.body"
     },
     "copy-1b616829874e": {
-      "text": "\u00b7 billed yearly"
+      "text": "· billed yearly"
     },
     "copy-3d951aef0e43": {
       "text": "Beyond ",
       "path": "sections.@pricing-ui-copy.items.@beyondSeatLimitPrefix.body"
     },
     "copy-54afc79ab4e4": {
-      "text": "seats \u2014 see "
+      "text": "seats — see "
     },
     "copy-19c73a5cdf34": {
       "text": "Professional",
@@ -2327,7 +2360,7 @@
       "text": "Enterprise"
     },
     "copy-a53933592425": {
-      "text": "\u2192 "
+      "text": "→ "
     },
     "copy-494ca78f7374": {
       "text": "Custom",

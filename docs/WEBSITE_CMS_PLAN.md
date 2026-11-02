@@ -29,6 +29,47 @@ row is hidden and retained. See the route inventory for details.
 Phase 0 remains open until editor save/publish paths are verified and team
 capacity/owners are confirmed.
 
+## Content/design ownership audit — 2026-11-02
+
+For existing website routes, code owns composition, spacing, typography, colors,
+responsive behavior, animations, and interactions. CMS fields own editable copy,
+link destinations, media content, page metadata, and marketing pricing values.
+Home now renders its approved section order from a code constant and ignores
+inserted CMS blocks and hero design variants. Integration design variants use
+stable code-owned IDs rather than editable display names/status copy. Existing
+page editors no longer offer section reordering, block insertion/removal, or
+hero/block design controls for those fixed routes.
+
+A follow-up source audit connected 109 additional text/destination occurrences,
+including informational-page sections and CTA links. URLs read from copy fields
+are restricted to supported destinations. A source guard prevents literal
+visitor copy/destinations from being added to the restored page templates.
+Registered copy fields are checked for editor exposure, CMS overrides, and
+unchanged rendered structure. Pricing reads its comparison/FAQ/plan data from
+the CMS snapshot instead of unused code-owned fallback arrays.
+
+Imported copy is now compared with the actual persisted draft when determining
+whether Save is needed. Newly introduced fields are explicitly unsaved until
+stored; Publish uses the existing save-before-publish path. Home interface copy
+is split into blocks of at most 60 items, matching the API save limit without
+changing public rendering. This corrects the earlier assertion that prefilled
+fields necessarily meant the CMS records already contained them.
+
+Verification: 47 tests / 598 assertions pass, plus admin-web TypeScript and
+`git diff --check`. The tests cover registered content overrides, stable design,
+original visual structure/styles, literal-copy guards, destination validation,
+and imported-versus-persisted draft state. These are code/rendering checks,
+not a completed browser or live-database workflow review.
+
+Remaining persistence gate: the configured local master database was unreachable
+in this session. No database data was changed. Initial-copy compatibility
+fallbacks remain available until editors save/publish imported fields; their
+presence is not proof of persisted CMS coverage. Run `bun run cms:audit-content`
+against the running database to report missing draft/published fields without
+writing or applying fallback defaults. Finish actual Save → Preview → Publish
+and browser verification before claiming all live content is database-backed.
+
+
 ## Original website UI restored — 2026-11-02
 
 The user selected the website before CMS work as the visual reference: commit
