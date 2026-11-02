@@ -33,6 +33,10 @@ content was preserved.
 
 ## Future work outside this completion
 
+These areas were rechecked on 2026-11-03. See the
+[detailed enhancement audit](WEBSITE_CMS_ENHANCEMENT_AUDIT.md) for source evidence,
+installed browser/device availability, existing foundations and specific gaps.
+
 - Production deployment and environment-specific operational acceptance.
 - Safari/Firefox/device-lab coverage and an automated pixel-diff matrix across
   every route. Current browser evidence is representative Chrome review;
