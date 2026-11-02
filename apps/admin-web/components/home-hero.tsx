@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { Fragment, useState } from "react"
 import Link from "next/link"
 import {
   ArrowRight, BarChart3, BriefcaseBusiness, CalendarDays, Check,
@@ -60,36 +60,25 @@ export function HomeHero({ hero, copy = {} }: { hero?: CmsContent['hero']; copy?
   })
 
   return (
-    <section
-      className={styles.hero}
-      data-layout={hero?.layout ?? 'centered'}
-      data-alignment={hero?.alignment ?? 'center'}
-      data-tone={hero?.tone ?? 'default'}
-      data-size={hero?.size ?? 'standard'}
-      data-has-image={hero?.imageUrl ? 'true' : 'false'}
-      aria-labelledby="home-title"
-    >
+    <section className={styles.hero} aria-labelledby="home-title">
       <OrbitArtwork modules={modules} ariaLabel={copy.orbitArtworkLabel} exploreLabel={copy.orbitExplorePrefix} />
       <OrbitArtwork modules={modules} ariaLabel={copy.orbitArtworkLabel} exploreLabel={copy.orbitExplorePrefix} mobile />
       <div className={styles.content}>
-        <div className={styles.copy}>
-          <p className={styles.eyebrow}>{hero?.eyebrow || copy.heroEyebrow}</p>
-          <h1 id="home-title" style={{ whiteSpace: "pre-line" }}>{hero?.heading ?? ''}</h1>
-          <p className={styles.description}>{hero?.description ?? ''}</p>
-          <div className={styles.actions}>
-            {hero?.primaryCtaLabel && hero.primaryCtaHref && <Link href={hero.primaryCtaHref} className={styles.primary}>{hero.primaryCtaLabel} <ArrowRight size={17} aria-hidden="true" /></Link>}
-            {hero?.secondaryCtaLabel && hero.secondaryCtaHref && <Link href={hero.secondaryCtaHref} className={styles.secondary}>{hero.secondaryCtaLabel} <ArrowRight size={17} aria-hidden="true" /></Link>}
-          </div>
-          <div className={`${styles.activity} ${activityPlaying ? "" : styles.activityPaused}`} aria-label={copy.activityAriaLabel}>
-            <div className={`${styles.activityCard} ${styles.cardFront}`}><span className={styles.cardIcon}><CalendarDays size={19} /></span><span><strong>{copy.activityOneTitle}</strong><small>{copy.activityOneMeta}</small></span><span className={styles.cardCheck}><Check size={15} /></span></div>
-            <div className={`${styles.activityCard} ${styles.cardMiddle}`}><span className={styles.cardIcon}><Clock3 size={18} /></span><span><strong>{copy.activityTwoTitle}</strong><small>{copy.activityTwoMeta}</small></span></div>
-            <div className={`${styles.activityCard} ${styles.cardBack}`}><span className={styles.cardIcon}><WalletCards size={18} /></span><span><strong>{copy.activityThreeTitle}</strong><small>{copy.activityThreeMeta}</small></span></div>
-            <button className={styles.activityControl} type="button" onClick={() => setActivityPlaying((playing) => !playing)} aria-label={activityPlaying ? copy.pauseActivityLabel : copy.playActivityLabel}>
-              {activityPlaying ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
-            </button>
-          </div>
+        <p className={styles.eyebrow}>{hero?.eyebrow || copy.heroEyebrow}</p>
+        <h1 id="home-title">{(hero?.heading ?? '').split("\n").map((line, index) => <Fragment key={index}>{index > 0 && <br />}{line}</Fragment>)}</h1>
+        <p className={styles.description}>{hero?.description ?? ''}</p>
+        <div className={styles.actions}>
+          {hero?.primaryCtaLabel && hero.primaryCtaHref && <Link href={hero.primaryCtaHref} className={styles.primary}>{hero.primaryCtaLabel} <ArrowRight size={17} aria-hidden="true" /></Link>}
+          {hero?.secondaryCtaLabel && hero.secondaryCtaHref && <Link href={hero.secondaryCtaHref} className={styles.secondary}>{hero.secondaryCtaLabel} <ArrowRight size={17} aria-hidden="true" /></Link>}
         </div>
-        {hero?.imageUrl && <div className={styles.heroMedia}><img src={hero.imageUrl} alt={hero.imageAlt ?? ''} /></div>}
+        <div className={`${styles.activity} ${activityPlaying ? "" : styles.activityPaused}`} aria-label={copy.activityAriaLabel}>
+          <div className={`${styles.activityCard} ${styles.cardFront}`}><span className={styles.cardIcon}><CalendarDays size={19} /></span><span><strong>{copy.activityOneTitle}</strong><small>{copy.activityOneMeta}</small></span><span className={styles.cardCheck}><Check size={15} /></span></div>
+          <div className={`${styles.activityCard} ${styles.cardMiddle}`}><span className={styles.cardIcon}><Clock3 size={18} /></span><span><strong>{copy.activityTwoTitle}</strong><small>{copy.activityTwoMeta}</small></span></div>
+          <div className={`${styles.activityCard} ${styles.cardBack}`}><span className={styles.cardIcon}><WalletCards size={18} /></span><span><strong>{copy.activityThreeTitle}</strong><small>{copy.activityThreeMeta}</small></span></div>
+          <button className={styles.activityControl} type="button" onClick={() => setActivityPlaying((playing) => !playing)} aria-label={activityPlaying ? copy.pauseActivityLabel : copy.playActivityLabel}>
+            {activityPlaying ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+          </button>
+        </div>
       </div>
       <div className={styles.featureStrip} aria-label={copy.featureStripAriaLabel}>
         <span>{copy.featureStripHeading}</span>

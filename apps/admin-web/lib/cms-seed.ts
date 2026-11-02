@@ -1,3 +1,4 @@
+import { withOriginalLayoutCopy } from './cms-original-content';
 import type { CmsContent, CmsPage, CmsSeo } from './api';
 import { FEATURES_DATA } from './features-data';
 import { plans, pricingFeatureRows, pricingFaqs } from './pricing-data';
@@ -236,5 +237,5 @@ export function getWebsiteCmsSeed(page: SeedPage): { title: string; content: Cms
   };
   const canonical = page.route === '/' ? `${SITE_URL}/` : `${SITE_URL}${page.route}`;
   const seo: CmsSeo = { title: page.slug === 'pricing' ? 'HR Software Pricing — Transparent, Per-Employee Plans' : page.slug === 'home' ? 'OrbitaHR | HR, Attendance & Payroll' : `${title} | OrbitaHR`, description: FEATURES_DATA[page.slug]?.description ?? descriptions[page.slug] ?? content.hero.description.slice(0, 320), canonicalUrl: canonical, noIndex: false, noFollow: false };
-  return { title, content, seo };
+  return { title, content: withOriginalLayoutCopy(content, page.route), seo };
 }

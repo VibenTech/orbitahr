@@ -1,9 +1,46 @@
+import OriginalAboutPage from './original-pages/about';
+import OriginalPlatformPage from './original-pages/products';
+import OriginalSolutionsPage from './original-pages/use-cases';
+import OriginalPricingPage from './original-pages/pricing';
+import OriginalIntegrationsPage from './original-pages/integrations';
+import OriginalBlogPage from './original-pages/blog';
+import OriginalChangelogPage from './original-pages/changelog';
+import OriginalSecurityPage from './original-pages/security';
+import OriginalPressPage from './original-pages/press';
+import OriginalPrivacyPage from './original-pages/privacy';
+import OriginalTermsPage from './original-pages/terms';
+import OriginalCookiesPage from './original-pages/cookies';
+import OriginalGdprPage from './original-pages/gdpr';
+import OriginalContactPage from './original-pages/contact';
+import OriginalDemoPage from './original-pages/demo';
+import OriginalProductDetailPage from './original-pages/product-detail';
 import Link from 'next/link';
+import { FEATURES_DATA } from '@/lib/features-data';
 import type { PublishedCmsPage } from '@/lib/cms-public';
 import { PricingCalculator } from '@/components/pricing-calculator';
 import { SITE_NAME, SITE_URL } from '@/lib/site-config';
 
+const originalPages = {
+  '/about': OriginalAboutPage,
+  '/products': OriginalPlatformPage,
+  '/use-cases': OriginalSolutionsPage,
+  '/pricing': OriginalPricingPage,
+  '/integrations': OriginalIntegrationsPage,
+  '/blog': OriginalBlogPage,
+  '/changelog': OriginalChangelogPage,
+  '/security': OriginalSecurityPage,
+  '/press': OriginalPressPage,
+  '/privacy': OriginalPrivacyPage,
+  '/terms': OriginalTermsPage,
+  '/cookies': OriginalCookiesPage,
+  '/gdpr': OriginalGdprPage,
+  '/contact': OriginalContactPage,
+  '/demo': OriginalDemoPage,
+};
+
 export function CmsPublicPage({ page }: { page: PublishedCmsPage }) {
+  const Original = page.route.startsWith('/products/') && FEATURES_DATA[page.route.split('/').at(-1)!] ? OriginalProductDetailPage : originalPages[page.route as keyof typeof originalPages];
+
   const hero = page.content.hero;
   const primaryLabel = hero.primaryCtaLabel ?? '';
   const primaryHref = hero.primaryCtaHref ?? '';
@@ -72,6 +109,7 @@ export function CmsPublicPage({ page }: { page: PublishedCmsPage }) {
       inLanguage: 'en-US',
     });
   }
+  if (Original) return <>{structuredData.map((schema, index) => <script key={index} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} />)}<Original page={page} /></>;
   return (
     <>
     {structuredData.map((schema, index) => <script key={index} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }} />)}
@@ -91,7 +129,7 @@ export function CmsPublicPage({ page }: { page: PublishedCmsPage }) {
         </div>
       </section>
       {page.content.pricing && <>
-        <PricingCalculator plans={calculatorPlans} copy={pricingLabels} />
+        <PricingCalculator page={page} plans={calculatorPlans} copy={pricingLabels} />
         <section className="cms-public-pricing container" aria-label={copy('comparisonRegionLabel')}>
         {page.content.pricing.comparisonGroups?.map((group) => <section className="cms-public-section" key={group.id}><h2>{group.category}</h2><ul>{group.features.map((feature) => <li key={feature.id}><strong>{feature.name}</strong>{Object.entries(feature.values).map(([plan, value]) => <span key={plan}> · {plan}: {String(value)}</span>)}</li>)}</ul></section>)}
         {!!page.content.pricing.faqs?.length && <section className="cms-public-section"><h2>{copy('faqHeading')}</h2>{page.content.pricing.faqs.map((faq) => <details key={faq.id}><summary>{faq.question}</summary><p>{faq.answer}</p></details>)}</section>}

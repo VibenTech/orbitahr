@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
 import { getPublishedCmsPage } from '@/lib/cms-public'
-import ContactClient from './contact-client'
+import ContactClient from '@/components/original-pages/contact'
 
 export default async function ContactPage() {
   const page = await getPublishedCmsPage('contact')

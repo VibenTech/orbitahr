@@ -29,6 +29,40 @@ row is hidden and retained. See the route inventory for details.
 Phase 0 remains open until editor save/publish paths are verified and team
 capacity/owners are confirmed.
 
+## Original website UI restored — 2026-11-02
+
+The user selected the website before CMS work as the visual reference: commit
+`afb1cd2`. Existing public routes must preserve that version's layout, classes,
+inline styles, responsive CSS, typography, colors, animations, and interactions.
+CMS work may change text/content; design changes need explicit user direction.
+
+The original About, Platform, Solutions, product detail/console illustrations,
+Pricing comparison/FAQ/calculator, Contact, Demo, informational, and legal page
+markup now lives in `apps/admin-web/components/original-pages/`. Home, navbar,
+footer, hero CSS, theme behavior, and the shared public CSS are restored to the
+same baseline. Careers remains removed as previously requested. Blog entries
+use the original informational-page sections instead of an appended card grid.
+
+Content still reads the matching published or private-preview CMS snapshot.
+Existing matching CMS fields remain bound; additional original copy is editable
+in “Original website content” blocks with stable keys. Defaults are merged into
+editor state without a database migration, save, or publication. Additional copy
+blocks respect the API's 60-item limit, and existing customized values survive.
+Original route design is fixed: CMS theme/hero-layout controls no longer restyle
+these routes. Their earlier design-control acceptance claims are superseded.
+Custom pages retain the generic block renderer. Contact keeps its real submit
+API behind the original form; Demo keeps its existing API handler.
+
+Verification: 24 rendering/content/style checks pass, including pre-CMS element,
+class, inline-style, Home/header/footer comparisons, draft copy isolation,
+section-reorder mappings, and added-copy limits. Admin-web TypeScript validation
+passes. A local read-only fixture preview returned HTTP 200 for Home, About,
+Platform, Attendance, Pricing, Contact, Demo, Privacy, and Integrations. This
+establishes local rendering, not production publication or live form delivery.
+The browser-control host was unavailable; interactive and screenshot comparison
+remain pending. No database content was saved, seeded, or published.
+
+
 ## Phase 1 progress — in progress (2026-11-02)
 
 Page content, pricing, common SEO/social metadata, shared header/footer settings,

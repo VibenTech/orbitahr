@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useCallback, useEffect, useState } from 'react';
 import { api, type CmsContent, type CmsPage, type CmsSeo, type CmsPricingPlan } from '@/lib/api';
+import { withOriginalLayoutCopy } from '@/lib/cms-original-content';
 import { getWebsiteCmsSeed } from '@/lib/cms-seed';
 import { CmsWorkspaceNav } from '@/components/cms-workspace-nav';
 import { CmsMediaPicker } from '@/components/cms-media-picker';
@@ -22,7 +22,7 @@ const blockOptions = [
 ] as const;
 const homeVisualSectionIds = new Set(['audiences', 'workflow', 'integrations', 'testimonials', 'faq', 'closing-cta', 'home-ui-copy']);
 function pageDraftIsDirty(page: CmsPage, title: string, content: CmsContent, seo: CmsSeo) {
-  const storedContent = { ...blankContent(), ...page.draftContent, hero: { ...blankContent().hero, ...page.draftContent.hero } };
+  const storedContent = withOriginalLayoutCopy({ ...blankContent(), ...page.draftContent, hero: { ...blankContent().hero, ...page.draftContent.hero } }, page.route);
   delete (storedContent as CmsContent & { theme?: unknown }).theme;
   delete storedContent.navigation;
   delete storedContent.footer;
@@ -57,9 +57,6 @@ export default function WebsiteCmsPage() {
   const [error, setError] = useState('');
   const [showCreatePage, setShowCreatePage] = useState(false);
   const [showBlockInserter, setShowBlockInserter] = useState(false);
-  const [blockInserterPosition, setBlockInserterPosition] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
-  const blockInserterButtonRef = useRef<HTMLButtonElement>(null);
-  const blockInserterMenuRef = useRef<HTMLDivElement>(null);
   const [confirmation, setConfirmation] = useState<CmsConfirmation | null>(null);
   const [newPageTitle, setNewPageTitle] = useState('');
   const [newPageRoute, setNewPageRoute] = useState('');
@@ -85,13 +82,13 @@ export default function WebsiteCmsPage() {
       setTitle(seed.title);
       const pageContent = structuredClone(seed.content);
       delete pageContent.navigation; delete pageContent.footer; delete (pageContent as CmsContent & { theme?: unknown }).theme;
-      setContent(pageContent);
+      setContent(withOriginalLayoutCopy(pageContent, data.route));
       setSeo(seed.seo);
     } else {
       setTitle(data.title);
       const pageContent = { ...blankContent(), ...(data.draftContent as CmsContent), hero: { ...blankContent().hero, ...data.draftContent?.hero } };
       delete pageContent.navigation; delete pageContent.footer; delete (pageContent as CmsContent & { theme?: unknown }).theme;
-      setContent(pageContent);
+      setContent(withOriginalLayoutCopy(pageContent, data.route));
       setSeo({ ...blankSeo(data.title), ...data.draftSeo, noFollow: data.draftSeo.noFollow ?? false });
     }
     setMessage(needsStarterImport ? 'Current page copy is prefilled. Save the draft to store this imported starting point.' : '');
@@ -148,46 +145,6 @@ export default function WebsiteCmsPage() {
     setShowBlockInserter(false);
   }
 
-  function toggleBlockInserter(button: HTMLButtonElement) {
-    if (showBlockInserter) {
-      setShowBlockInserter(false);
-      return;
-    }
-    const rect = button.getBoundingClientRect();
-    const menuWidth = Math.min(320, window.innerWidth - 32);
-    const maxHeight = Math.min(460, window.innerHeight - 32);
-    const left = Math.min(Math.max(16, rect.left), window.innerWidth - menuWidth - 16);
-    const below = window.innerHeight - rect.bottom - 16;
-    const above = rect.top - 16;
-    const opensBelow = below >= Math.min(360, maxHeight) || below >= above;
-    const availableHeight = Math.max(160, Math.min(maxHeight, opensBelow ? below : above));
-    const top = opensBelow ? rect.bottom + 8 : Math.max(16, rect.top - availableHeight - 8);
-    setBlockInserterPosition({ top, left, maxHeight: availableHeight });
-    setShowBlockInserter(true);
-  }
-
-  useEffect(() => {
-    if (!showBlockInserter) return;
-    const closeOnOutsidePress = (event: PointerEvent) => {
-      const target = event.target;
-      if (!(target instanceof Node)) return;
-      if (blockInserterButtonRef.current?.contains(target) || blockInserterMenuRef.current?.contains(target)) return;
-      setShowBlockInserter(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setShowBlockInserter(false);
-    };
-    const closeOnScroll = () => setShowBlockInserter(false);
-    document.addEventListener('pointerdown', closeOnOutsidePress);
-    document.addEventListener('keydown', closeOnEscape);
-    window.addEventListener('scroll', closeOnScroll, true);
-    return () => {
-      document.removeEventListener('pointerdown', closeOnOutsidePress);
-      document.removeEventListener('keydown', closeOnEscape);
-      window.removeEventListener('scroll', closeOnScroll, true);
-    };
-  }, [showBlockInserter]);
-
   async function saveDraft() {
     if (!page || busy) return;
     setBusy(true); setMessage(''); setError('');
@@ -209,7 +166,7 @@ export default function WebsiteCmsPage() {
       setPage(restored); setTitle(restored.title);
       const pageContent = { ...blankContent(), ...restored.draftContent, hero: { ...blankContent().hero, ...restored.draftContent.hero } };
       delete pageContent.navigation; delete pageContent.footer; delete (pageContent as CmsContent & { theme?: unknown }).theme;
-      setContent(pageContent);
+      setContent(withOriginalLayoutCopy(pageContent, restored.route));
       setSeo({ ...blankSeo(restored.title), ...restored.draftSeo, noFollow: restored.draftSeo.noFollow ?? false });
       setPages((current) => current.map((item) => item.slug === restored.slug ? { ...item, title: restored.title, draftVersion: restored.draftVersion, updatedAt: restored.updatedAt } : item));
       setMessage(`Revision ${version} restored as draft ${restored.draftVersion}.`);
@@ -402,7 +359,7 @@ export default function WebsiteCmsPage() {
               <div className="cms-section-heading"><div><h3 className="cms-subheading">Pricing FAQs</h3><p className="cms-field-help">Questions and answers displayed on the pricing page.</p></div><button type="button" className="admin-btn admin-btn-ghost" onClick={() => mutatePricing((pricing) => { pricing.faqs ??= []; pricing.faqs.push({ id: `faq-${crypto.randomUUID()}`, question: 'New question', answer: '' }); })}><Plus size={14} /> Add question</button></div>
               {(content.pricing.faqs ?? []).map((faq, faqIndex) => <fieldset className="cms-content-section" key={faq.id}><legend>{faq.question || `Question ${faqIndex + 1}`}</legend><div className="cms-section-tools"><button type="button" aria-label="Remove pricing question" onClick={() => mutatePricing((pricing) => { pricing.faqs!.splice(faqIndex, 1); })}><Trash2 size={15} /></button></div><div className="cms-field"><label>Question</label><input className="admin-input" value={faq.question} onChange={(e) => mutatePricing((pricing) => { pricing.faqs![faqIndex]!.question = e.target.value; })} /></div><div className="cms-field"><label>Answer</label><textarea className="admin-input cms-textarea" value={faq.answer} onChange={(e) => mutatePricing((pricing) => { pricing.faqs![faqIndex]!.answer = e.target.value; })} /></div></fieldset>)}
             </section>}
-            <section className="cms-form-section" hidden={activeEditorTab !== 'layout'}><div className="cms-section-heading"><div><span className="cms-panel-kicker">PAGE LAYOUT</span><h2>Page sections</h2><p className="cms-field-help">Arrange reusable content blocks in the order they appear on the page. The hero is edited separately under Hero &amp; design.</p></div><div className="cms-block-inserter-wrap"><button ref={blockInserterButtonRef} type="button" className="admin-btn admin-btn-ghost" aria-expanded={showBlockInserter} aria-haspopup="menu" onClick={(event) => toggleBlockInserter(event.currentTarget)}><Plus size={15} /> Add block</button></div>{showBlockInserter && blockInserterPosition && typeof document !== 'undefined' && createPortal(<div ref={blockInserterMenuRef} style={{ top: blockInserterPosition.top, left: blockInserterPosition.left, maxHeight: blockInserterPosition.maxHeight }} className="cms-block-inserter" role="menu" aria-label="Choose a content block">{blockOptions.map((option) => <button type="button" role="menuitem" key={option.kind} onClick={() => addSectionBlock(option.kind)}><strong>{option.label}</strong><small>{option.description}</small></button>)}</div>, document.body)}</div>
+            <section className="cms-form-section" hidden={activeEditorTab !== 'layout'}><div className="cms-section-heading"><div><span className="cms-panel-kicker">PAGE LAYOUT</span><h2>Page sections</h2><p className="cms-field-help">Arrange reusable content blocks in the order they appear on the page. The hero is edited separately under Hero &amp; design.</p></div><div className="cms-block-inserter-wrap"><button type="button" className="admin-btn admin-btn-ghost" aria-expanded={showBlockInserter} onClick={() => setShowBlockInserter((value) => !value)}><Plus size={15} /> Add block</button>{showBlockInserter && <div className="cms-block-inserter" role="menu" aria-label="Choose a content block">{blockOptions.map((option) => <button type="button" role="menuitem" key={option.kind} onClick={() => addSectionBlock(option.kind)}><strong>{option.label}</strong><small>{option.description}</small></button>)}</div>}</div></div>
               <div className="cms-content-section cms-hero-editor-card"><span className="cms-block-number">H</span><span><strong>Hero · {content.hero.heading || 'Add a hero heading'}</strong><small>First section on the page · content, layout, image, buttons, and style</small></span><button type="button" className="admin-btn admin-btn-ghost" onClick={() => setActiveEditorTab('hero')}>Edit hero</button></div>
               {content.sections.map((section, index) => <details className="cms-content-section cms-block-card" key={section.id}><summary className="cms-block-summary"><span className="cms-block-number">{index + 1}</span><span className="cms-block-title"><strong>{section.title || `Untitled section ${index + 1}`}</strong><small>{page.slug === 'home' && homeVisualSectionIds.has(section.id) ? 'Purpose-built Home section' : `${(section.kind ?? 'content').replaceAll('-', ' ')} · ${section.layout ?? 'standard'} layout`}</small></span><span className="cms-block-expand">Edit</span></summary><div className="cms-section-tools"><button type="button" aria-label={`Move section ${index + 1} up`} disabled={index === 0} onClick={() => moveSection(index, -1)}><ArrowUp size={15} /></button><button type="button" aria-label={`Move section ${index + 1} down`} disabled={index === content.sections.length - 1} onClick={() => moveSection(index, 1)}><ArrowDown size={15} /></button><button type="button" aria-label={`Remove section ${index + 1}`} onClick={() => setContent((v) => ({ ...v, sections: v.sections.filter((_, i) => i !== index) }))}><Trash2 size={15} /></button></div>
                 {section.kind !== 'form-copy' && !(page.slug === 'home' && homeVisualSectionIds.has(section.id)) && <div className="cms-field"><label>Section layout</label><select className="admin-input" value={section.layout ?? 'standard'} onChange={(e) => changeSection(index, 'layout', e.target.value as 'standard' | 'split' | 'banner')}><option value="standard">Standard content</option><option value="split">Image beside content</option><option value="banner">Emphasized callout</option></select></div>}

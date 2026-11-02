@@ -1,7 +1,6 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import Link from "next/link"
 import Image from "next/image"
 import { ArrowLeft, ArrowRight, ScanFace } from "lucide-react"
 
@@ -38,7 +37,7 @@ export function HomeIntegrationsCarousel({ items: cmsItems, eyebrow, heading, de
             })}
           </div>
           {integrations[active] && <div className="home-integration-caption" aria-live="polite" aria-atomic="true" key={integrations[active].name}>
-            {integrations[active].href ? <Link href={integrations[active].href}>{integrations[active].name}</Link> : <span>{integrations[active].name}</span>}<p>{integrations[active].detail}</p>
+            <span>{integrations[active].name}</span><p>{integrations[active].detail}</p>
           </div>}
           <div className="home-carousel-controls">
             <button type="button" onClick={() => move(-1)} aria-label={copy.previousIntegrationLabel}><ArrowLeft size={17} /></button>

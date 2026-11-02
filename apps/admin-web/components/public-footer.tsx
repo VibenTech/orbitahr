@@ -10,8 +10,7 @@ function XMark() {
 const SOCIAL_ICONS: Record<string, React.ElementType> = { X: XMark, Instagram, Linkedin, Github }
 
 export default function PublicFooter({ siteFooter }: { siteFooter?: CmsFooter }) {
-  const footer = siteFooter ? { ...DEFAULT_SITE_FOOTER, ...siteFooter } : null
-  if (!footer) return null
+  const footer = siteFooter ? { ...DEFAULT_SITE_FOOTER, ...siteFooter } : DEFAULT_SITE_FOOTER
   return (
     <footer className="public-footer">
       <div className="public-footer-inner">

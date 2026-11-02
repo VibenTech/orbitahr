@@ -9,6 +9,8 @@ export interface InfoPageSection {
 }
 
 interface Props {
+  actionHeading?: string
+  actionDescription?: string
   eyebrow: string
   title: string
   description: string
@@ -17,7 +19,7 @@ interface Props {
   updated?: string
 }
 
-export function PublicInfoPage({ eyebrow, title, description, sections, action, updated }: Props) {
+export function PublicInfoPage({ eyebrow, title, description, sections, action, updated, actionHeading = "Need more information?", actionDescription = "Our team can help with questions about OrbitaHR and your organization’s needs." }: Props) {
   return (
     <main className="public-info-page">
       <header className="public-info-hero">
@@ -56,8 +58,8 @@ export function PublicInfoPage({ eyebrow, title, description, sections, action, 
         {action && (
           <div className="public-info-action">
             <div>
-              <h2>Need more information?</h2>
-              <p>Our team can help with questions about OrbitaHR and your organization’s needs.</p>
+              <h2>{actionHeading}</h2>
+              <p>{actionDescription}</p>
             </div>
             <Link href={action.href} className="public-info-button">{action.label}<ArrowRight size={16} /></Link>
           </div>

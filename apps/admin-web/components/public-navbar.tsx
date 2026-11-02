@@ -8,7 +8,7 @@ import {
   Building2, CalendarDays, ChevronDown, Clock3, FileText, Globe2,
   LifeBuoy, Menu, ShieldCheck, Users, X,
 } from "lucide-react"
-import { BrandLogo } from "@/components/brand-logo"
+import { OrbitaMark } from "@/components/orbita-mark"
 import { DEFAULT_SITE_NAVIGATION, type CmsNavigation } from "@/lib/site-chrome"
 
 const NAV_ICONS: Record<string, React.ElementType> = { Users, FileText, Clock3, CalendarDays, Building2, BriefcaseBusiness, BarChart3, Globe2, BookOpen, ShieldCheck, LifeBuoy }
@@ -16,7 +16,7 @@ const NAV_ICONS: Record<string, React.ElementType> = { Users, FileText, Clock3, 
 export default function PublicNavbar({ siteNavigation }: { siteNavigation?: CmsNavigation }) {
   const navigation = siteNavigation
     ? { ...DEFAULT_SITE_NAVIGATION, ...siteNavigation }
-    : { ...DEFAULT_SITE_NAVIGATION, menus: [], pricingLabel: '', pricingHref: '', ctaLabel: '', ctaHref: '', platformExploreLabel: '', platformExploreHref: '' }
+    : DEFAULT_SITE_NAVIGATION
   const menus = navigation.menus
   const pathname = usePathname()
   const navRef = useRef<HTMLElement>(null)
@@ -102,7 +102,7 @@ export default function PublicNavbar({ siteNavigation }: { siteNavigation?: CmsN
       <nav ref={navRef} className="public-nav-shell" aria-label={navigation.mainNavigationLabel}>
         <div className="public-nav-row">
           <Link href="/" className="public-brand" aria-label={navigation.brandHomeLabel} onClick={closeMenus}>
-            <BrandLogo />
+            <OrbitaMark /><span>OrbitaHR</span>
           </Link>
 
           <div className="public-nav-desktop">
@@ -165,7 +165,7 @@ export default function PublicNavbar({ siteNavigation }: { siteNavigation?: CmsN
         <div id="public-mobile-overlay" className="public-mobile-overlay" role="dialog" aria-modal="true" aria-label={navigation.mobileMenuLabel}>
           <div className="public-mobile-topbar">
             <Link href="/" className="public-brand" aria-label={navigation.brandHomeLabel} onClick={closeMenus}>
-              <BrandLogo />
+              <OrbitaMark /><span>OrbitaHR</span>
             </Link>
             <button ref={mobileCloseRef} type="button" className="public-mobile-close" aria-label={navigation.mobileMenuCloseLabel} onClick={() => {
               closeMenus()
