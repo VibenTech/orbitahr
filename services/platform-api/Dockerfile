@@ -9,6 +9,8 @@ COPY package.json ./
 
 # Shared workspace packages
 COPY packages/ ./packages/
+# CMS routes share the site chrome normalizer with admin-web.
+COPY apps/admin-web/lib/site-chrome.ts ./apps/admin-web/lib/site-chrome.ts
 
 # Service source
 COPY services/platform-api/ ./services/platform-api/
