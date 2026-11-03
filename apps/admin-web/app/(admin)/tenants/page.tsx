@@ -4,6 +4,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { api, type Tenant } from '@/lib/api';
+import { useHasPlatformPermission } from '@/lib/auth-store';
 import {
   Search,
   Plus,
@@ -37,6 +38,9 @@ function TenantRow({
   onDelete: (tenant: Tenant) => void;
 }) {
   const [toggling, setToggling] = useState(false);
+  const canEdit = useHasPlatformPermission('tenants.edit');
+  const canToggle = useHasPlatformPermission('tenants.manage_status');
+  const canDelete = useHasPlatformPermission('tenants.delete');
   const isDeleted = !!tenant.deletedAt;
 
   const handleToggle = async () => {
@@ -138,28 +142,28 @@ function TenantRow({
           </Link>
           {!isDeleted && (
             <>
-              <button
+              {canEdit && <button
                 onClick={() => onEdit(tenant)}
                 className="admin-btn admin-btn-ghost admin-btn-sm"
               >
                 Edit
-              </button>
-              <button
+              </button>}
+              {canToggle && <button
                 onClick={handleToggle}
                 disabled={toggling}
                 className={`admin-btn admin-btn-sm ${tenant.isActive ? 'admin-btn-danger' : 'admin-btn-success'}`}
               >
                 {toggling && <Loader2 size={12} style={{ animation: 'spin 0.75s linear infinite' }} />}
                 {tenant.isActive ? 'Suspend' : 'Activate'}
-              </button>
-              <button
+              </button>}
+              {canDelete && <button
                 onClick={() => onDelete(tenant)}
                 className="admin-btn admin-btn-ghost admin-btn-sm"
                 title="Delete tenant"
                 style={{ color: '#ef4444' }}
               >
                 <Trash2 size={13} />
-              </button>
+              </button>}
             </>
           )}
         </div>
@@ -169,6 +173,7 @@ function TenantRow({
 }
 
 export default function TenantsPage() {
+  const canCreateTenant = useHasPlatformPermission('tenants.create');
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -230,13 +235,13 @@ export default function TenantsPage() {
               {deletedCount > 0 && ` · ${deletedCount} deleted`}
             </p>
           </div>
-          <button
+          {canCreateTenant && <button
             onClick={() => setShowModal(true)}
             className="admin-btn admin-btn-primary"
           >
             <Plus size={15} strokeWidth={2.5} />
             New Tenant
-          </button>
+          </button>}
         </div>
 
         {/* Filters */}

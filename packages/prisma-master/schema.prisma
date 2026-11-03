@@ -84,6 +84,53 @@ model PlatformAdmin {
   lastLoginAt  DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+  platformRoles PlatformRoleAssignment[] @relation("PlatformRoleMember")
+  grantedPlatformRoles PlatformRoleAssignment[] @relation("PlatformRoleGrantedBy")
+  platformAccessEvents PlatformAccessEvent[] @relation("PlatformAccessActor")
+  targetedPlatformAccessEvents PlatformAccessEvent[] @relation("PlatformAccessTarget")
+}
+
+/// Portal access roles are separate from CmsRole, which governs editorial workflow.
+model PlatformRole {
+  id             String   @id @default(cuid())
+  name           String   @unique
+  description    String?
+  permissionKeys String[] @default([])
+  isSystem       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  admins PlatformRoleAssignment[]
+}
+
+model PlatformRoleAssignment {
+  adminId     String
+  roleId      String
+  assignedById String?
+  createdAt   DateTime @default(now())
+
+  admin     PlatformAdmin @relation("PlatformRoleMember", fields: [adminId], references: [id], onDelete: Cascade)
+  role      PlatformRole  @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  assignedBy PlatformAdmin? @relation("PlatformRoleGrantedBy", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@id([adminId, roleId])
+  @@index([roleId])
+}
+
+model PlatformAccessEvent {
+  id            String   @id @default(cuid())
+  actorAdminId  String?
+  targetAdminId String?
+  target        String
+  action        String
+  details       Json?
+  createdAt     DateTime @default(now())
+
+  actor  PlatformAdmin? @relation("PlatformAccessActor", fields: [actorAdminId], references: [id], onDelete: SetNull)
+  targetAdmin PlatformAdmin? @relation("PlatformAccessTarget", fields: [targetAdminId], references: [id], onDelete: SetNull)
+
+  @@index([actorAdminId, createdAt])
+  @@index([targetAdminId, createdAt])
 }
 
 model Plan {

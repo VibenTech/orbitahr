@@ -12,6 +12,7 @@ import {
   Megaphone,
   MailCheck,
   PanelsTopLeft,
+  ShieldCheck,
   LogOut,
   Menu,
   X,
@@ -19,12 +20,13 @@ import {
 } from 'lucide-react';
 
 const navItems = [
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/tenants', label: 'Tenants', icon: Building2 },
-  { href: '/demo-requests', label: 'Demo Requests', icon: InboxIcon },
-  { href: '/marketing', label: 'Marketing Hub', icon: Megaphone },
-  { href: '/website-cms', label: 'Website CMS', icon: PanelsTopLeft },
-  { href: '/settings', label: 'SMTP & Mailing', icon: MailCheck },
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard.view' },
+  { href: '/tenants', label: 'Tenants', icon: Building2, permission: 'tenants.view' },
+  { href: '/demo-requests', label: 'Demo Requests', icon: InboxIcon, permission: 'demo_requests.view' },
+  { href: '/marketing', label: 'Marketing Hub', icon: Megaphone, permission: 'marketing.view' },
+  { href: '/website-cms', label: 'Website CMS', icon: PanelsTopLeft, permission: 'cms.access' },
+  { href: '/settings', label: 'SMTP & Mailing', icon: MailCheck, permission: 'mail.view_settings' },
+  { href: '/platform-access', label: 'Platform Access', icon: ShieldCheck, permission: 'platform_access.manage' },
 ];
 
 function getInitials(str: string) {
@@ -56,7 +58,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const currentNav = navItems.find((n) => pathname.startsWith(n.href));
+  const visibleNavItems = navItems.filter(({ permission }) => {
+    const hasPermission = admin?.permissions?.includes(permission)
+      || (permission === 'mail.view_settings' && admin?.permissions?.includes('mail.view_logs'));
+    return hasPermission && (permission !== 'platform_access.manage' || admin?.cmsRole === 'OWNER');
+  });
+  const currentNav = visibleNavItems.find((n) => pathname.startsWith(n.href));
 
   return (
     <div className="admin-shell">
@@ -80,7 +87,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {/* Nav */}
         <nav className="admin-nav">
           <div className="admin-nav-section">Navigation</div>
-          {navItems.map(({ href, label, icon: Icon }) => {
+          {visibleNavItems.map(({ href, label, icon: Icon }) => {
             const active = pathname.startsWith(href);
             return (
               <Link

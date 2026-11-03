@@ -2,6 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import axios from 'axios';
 import { masterPrisma } from '../index';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
+import { requirePlatformAreaPermission } from '../middleware/requirePlatformPermission';
 import { platformFail, platformOk } from '../utils/platformJson';
 import {
   getPlatformSettings,
@@ -11,7 +12,7 @@ import {
 } from '../services/mailer';
 
 const router = Router();
-router.use(requirePlatformAuth);
+router.use(requirePlatformAuth, requirePlatformAreaPermission('demo_requests'));
 
 // GET /api/platform/demo-requests
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {

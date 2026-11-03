@@ -20,11 +20,12 @@ export const useAuthStore = create<AuthState>((set) => ({
   login: async (email, password) => {
     set({ isLoading: true });
     try {
-      const data = await api.post<{ admin: PlatformAdmin }>(
+      await api.post<{ admin: PlatformAdmin }>(
         '/api/auth/login',
         { email, password },
       );
-      set({ admin: data.admin, isAuthenticated: true, isLoading: false });
+      const profile = await api.get<{ admin: PlatformAdmin }>('/api/auth/me');
+      set({ admin: profile.admin, isAuthenticated: true, isLoading: false });
       return true;
     } catch {
       set({ isLoading: false });
@@ -55,3 +56,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
 }));
+
+export function useHasPlatformPermission(permission: string): boolean {
+  return useAuthStore((state) => Boolean(state.admin?.permissions?.includes(permission)));
+}

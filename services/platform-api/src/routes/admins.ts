@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { masterPrisma } from '../index';
 import { cmsActor, CmsError, governedHandler } from '../services/cmsGovernance';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
+import { requirePlatformPermission } from '../middleware/requirePlatformPermission';
 import { platformFail, platformOk } from '../utils/platformJson';
 
 
@@ -18,6 +19,7 @@ function ownerMutation(handler: (req: Request, res: Response, next: NextFunction
 
 const router = Router();
 router.use(requirePlatformAuth);
+router.use(requirePlatformPermission('platform_access.manage'));
 // Account/password administration must not bypass CMS publishing roles.
 router.use(async(req,res,next)=>{try{const actor=await cmsActor(req);if(actor.cmsRole!=='OWNER')return platformFail(res,403,'Owner permission required for account administration');next()}catch(e){if(e instanceof CmsError)return platformFail(res,e.status,e.message);next(e)}});
 
@@ -37,7 +39,7 @@ router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
 // POST /api/platform/admins
 router.post('/', ownerMutation(async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { email, password, name } = req.body as { email: string; password: string; name: string };
+    const { email, password, name, roleIds: requestedRoleIds } = req.body as { email: string; password: string; name: string; roleIds?: unknown };
     if (!email || !password || !name) {
       platformFail(res, 400, 'email, password, and name are required');
       return;
@@ -50,9 +52,23 @@ router.post('/', ownerMutation(async (req: Request, res: Response, next: NextFun
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
+    if (requestedRoleIds !== undefined && (!Array.isArray(requestedRoleIds) || requestedRoleIds.some((id) => typeof id !== 'string'))) {
+      platformFail(res, 400, 'roleIds must be an array of platform role ids');
+      return;
+    }
+    const roleIds = requestedRoleIds === undefined ? ['platform-administrator'] : [...new Set(requestedRoleIds as string[])];
+    const roles = await masterPrisma.platformRole.findMany({ where: { id: { in: roleIds } }, select: { id: true, permissionKeys: true } });
+    if (roles.length !== roleIds.length) { platformFail(res, 400, 'One or more platform roles do not exist'); return; }
+    if (roles.some((role) => role.permissionKeys.includes('platform_access.manage'))) {
+      platformFail(res, 400, 'New admins default to CMS Editor; assign platform access management after granting CMS Owner');
+      return;
+    }
     const admin = await masterPrisma.platformAdmin.create({
       data: { email, passwordHash, name, isActive: true },
       select: { id: true, email: true, name: true, isActive: true, createdAt: true },
+    });
+    if (roleIds.length) await masterPrisma.platformRoleAssignment.createMany({
+      data: roleIds.map((roleId) => ({ adminId: admin.id, roleId, assignedById: req.platformAdmin?.adminId })),
     });
 
     platformOk(res, admin, 201);

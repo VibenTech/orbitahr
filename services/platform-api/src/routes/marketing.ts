@@ -1,11 +1,12 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { masterPrisma } from '../index';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
+import { requirePlatformAreaPermission } from '../middleware/requirePlatformPermission';
 import { platformOk, platformFail } from '../utils/platformJson';
 import { sendPlatformMail } from '../services/mailer';
 
 const router = Router();
-router.use(requirePlatformAuth);
+router.use(requirePlatformAuth, requirePlatformAreaPermission('marketing'));
 
 // ── GET /api/platform/marketing/stats ─────────────────────────────────────────
 router.get('/stats', async (_req: Request, res: Response, next: NextFunction) => {

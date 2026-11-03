@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api, type SmtpSettings, type MailLog } from '@/lib/api';
+import { useHasPlatformPermission } from '@/lib/auth-store';
 import {
   Server,
   Send,
@@ -27,6 +28,10 @@ const PRESETS = [
 ];
 
 export default function SmtpSettingsPage() {
+  const canViewSettings = useHasPlatformPermission('mail.view_settings');
+  const canManageSettings = useHasPlatformPermission('mail.manage_settings');
+  const canTestConnection = useHasPlatformPermission('mail.test_connection');
+  const canViewMailLogs = useHasPlatformPermission('mail.view_logs');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -61,9 +66,10 @@ export default function SmtpSettingsPage() {
   const [statusFilter, setStatusFilter] = useState('');
 
   useEffect(() => {
-    loadSettings();
-    loadLogs();
-  }, []);
+    if (canViewSettings) loadSettings();
+    else setLoading(false);
+    if (canViewMailLogs) loadLogs();
+  }, [canViewSettings, canViewMailLogs]);
 
   async function loadSettings() {
     setLoading(true);
@@ -168,7 +174,7 @@ export default function SmtpSettingsPage() {
               Configure master mail delivery, live connection diagnostics, and automated platform event triggers.
             </p>
           </div>
-          <button
+          {canManageSettings && <button
             onClick={handleSave}
             disabled={saving || loading}
             className={`admin-btn ${savedSuccess ? 'admin-btn-success' : 'admin-btn-primary'}`}
@@ -192,7 +198,7 @@ export default function SmtpSettingsPage() {
                 <Save size={16} /> Save Configuration
               </>
             )}
-          </button>
+          </button>}
         </div>
 
         {error && (
@@ -215,7 +221,7 @@ export default function SmtpSettingsPage() {
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 24, marginBottom: 32 }}>
+        {canViewSettings && <fieldset disabled={!canManageSettings} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 24, marginBottom: 32, border: 0, padding: 0, minWidth: 0 }}>
           {/* Column 1: Server Config & Presets */}
           <div style={{ background: 'var(--card, #fff)', border: '1px solid var(--border, #e2e8f0)', borderRadius: 12, padding: 24 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
@@ -490,10 +496,10 @@ export default function SmtpSettingsPage() {
               </div>
             </div>
           </div>
-        </div>
+        </fieldset>}
 
         {/* Section: Live Connection Diagnostics */}
-        <div style={{ background: 'var(--card, #fff)', border: '1px solid var(--border, #e2e8f0)', borderRadius: 12, padding: 24, marginBottom: 32 }}>
+        {canTestConnection && canViewSettings && <div style={{ background: 'var(--card, #fff)', border: '1px solid var(--border, #e2e8f0)', borderRadius: 12, padding: 24, marginBottom: 32 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Terminal size={18} style={{ color: '#0284c7' }} />
@@ -566,10 +572,10 @@ export default function SmtpSettingsPage() {
               ))}
             </div>
           )}
-        </div>
+        </div>}
 
         {/* Section: Live Transmission Audit / Mail Logs */}
-        <div style={{ background: 'var(--card, #fff)', border: '1px solid var(--border, #e2e8f0)', borderRadius: 12, padding: 24 }}>
+        {canViewMailLogs && <div style={{ background: 'var(--card, #fff)', border: '1px solid var(--border, #e2e8f0)', borderRadius: 12, padding: 24 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Clock size={18} style={{ color: '#8b5cf6' }} />
@@ -707,7 +713,7 @@ export default function SmtpSettingsPage() {
               </tbody>
             </table>
           </div>
-        </div>
+        </div>}
       </div>
 
   );

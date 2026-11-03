@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api, type Tenant, type TenantUsage } from '@/lib/api';
+import { useHasPlatformPermission } from '@/lib/auth-store';
 import {
   ArrowLeft,
   ExternalLink,
@@ -82,6 +83,14 @@ function Section({ title, icon: Icon, children }: { title: string; icon: React.E
 export default function TenantDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const canEdit = useHasPlatformPermission('tenants.edit');
+  const canToggle = useHasPlatformPermission('tenants.manage_status');
+  const canDelete = useHasPlatformPermission('tenants.delete');
+  const canCreateAdmin = useHasPlatformPermission('tenants.create_admin');
+  const canResetAdminPassword = useHasPlatformPermission('tenants.reset_admin_password');
+  const canResendCredentials = useHasPlatformPermission('tenants.resend_credentials');
+  const canImpersonate = useHasPlatformPermission('tenants.impersonate');
+  const canViewUsage = useHasPlatformPermission('tenants.view_usage');
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [usage, setUsage] = useState<TenantUsage | null>(null);
   const [loading, setLoading] = useState(true);
@@ -243,7 +252,7 @@ export default function TenantDetailPage() {
           <div className="admin-page-header-actions">
             {!isDeleted && (
               <>
-                <button
+                {canResendCredentials && <button
                   onClick={handleResendCredentials}
                   disabled={resendingCreds}
                   className="admin-btn admin-btn-ghost admin-btn-sm"
@@ -251,34 +260,34 @@ export default function TenantDetailPage() {
                 >
                   {resendingCreds ? <Loader2 size={13} className="admin-spin" /> : <Mail size={13} />}
                   Resend Credentials
-                </button>
-                <button onClick={handleImpersonate} className="admin-btn admin-btn-ghost">
+                </button>}
+                {canImpersonate && <button onClick={handleImpersonate} className="admin-btn admin-btn-ghost">
                   <UserCog size={14} /> Impersonate
-                </button>
-                <button onClick={() => setShowResetPw(true)} className="admin-btn admin-btn-ghost" style={{ gap: '0.375rem' }}>
+                </button>}
+                {canResetAdminPassword && <button onClick={() => setShowResetPw(true)} className="admin-btn admin-btn-ghost" style={{ gap: '0.375rem' }}>
                   <KeyRound size={14} /> Reset Password
-                </button>
-                <button onClick={handleImpersonate} className="admin-btn admin-btn-ghost" style={{ gap: '0.375rem' }}>
+                </button>}
+                {canImpersonate && <button onClick={handleImpersonate} className="admin-btn admin-btn-ghost" style={{ gap: '0.375rem' }}>
                   <UserCog size={14} /> Impersonate
-                </button>
-                <button onClick={() => setShowEdit(true)} className="admin-btn admin-btn-ghost">
+                </button>}
+                {canEdit && <button onClick={() => setShowEdit(true)} className="admin-btn admin-btn-ghost">
                   Edit
-                </button>
-                <button
+                </button>}
+                {canToggle && <button
                   onClick={handleToggle}
                   disabled={toggling}
                   className={`admin-btn admin-btn-sm ${tenant.isActive ? 'admin-btn-danger' : 'admin-btn-success'}`}
                 >
                   {toggling && <Loader2 size={13} style={{ animation: 'spin 0.75s linear infinite' }} />}
                   {tenant.isActive ? 'Suspend' : 'Activate'}
-                </button>
-                <button
+                </button>}
+                {canDelete && <button
                   onClick={() => setShowDelete(true)}
                   className="admin-btn admin-btn-danger admin-btn-sm"
                   style={{ gap: '0.375rem' }}
                 >
                   <Trash2 size={13} /> Delete
-                </button>
+                </button>}
               </>
             )}
           </div>
@@ -364,7 +373,7 @@ export default function TenantDetailPage() {
         )}
 
         {/* Metrics & Activity */}
-        {!isDeleted && usage && (() => {
+        {!isDeleted && canViewUsage && usage && (() => {
           const maxFeat = Math.max(...Object.values(usage.featureUsage), 1);
           const maxHist = Math.max(...usage.history.map(h => h.apiCalls), 1);
           return (
@@ -455,20 +464,20 @@ export default function TenantDetailPage() {
             </DetailRow>
             <DetailRow label="Admin users">
               <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
-                <button
+                {canCreateAdmin && <button
                   type="button"
                   onClick={() => setShowCreateAdmin(true)}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary)', fontSize: '0.875rem', padding: 0 }}
                 >
                   <UserPlus size={13} /> Create admin in tenant
-                </button>
-                <button
+                </button>}
+                {canResetAdminPassword && <button
                   type="button"
                   onClick={() => setShowResetPw(true)}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary)', fontSize: '0.875rem', padding: 0 }}
                 >
                   <KeyRound size={13} /> Reset admin password
-                </button>
+                </button>}
               </span>
             </DetailRow>
           </Section>

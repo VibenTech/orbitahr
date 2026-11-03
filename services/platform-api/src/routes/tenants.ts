@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
 import { masterPrisma, redis } from '../index';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
+import { requirePlatformAreaPermission } from '../middleware/requirePlatformPermission';
 import { activeUserSeatUsage, getTenantDb, disconnectTenantDb, invalidateTenantCache } from '@orbitahr/shared-middleware';
 import type { PlatformJwtPayload } from '@orbitahr/shared-types';
 import { platformFail, platformOk } from '../utils/platformJson';
@@ -15,7 +16,7 @@ import {
 } from '../services/mailer';
 
 const router = Router();
-router.use(requirePlatformAuth);
+router.use(requirePlatformAuth, requirePlatformAreaPermission('tenants'));
 
 const impersonateLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,

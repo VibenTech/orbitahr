@@ -6,6 +6,8 @@ import { masterPrisma } from '../index';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
 import { platformOk } from '../utils/platformJson';
 import type { PlatformJwtPayload } from '@orbitahr/shared-types';
+import { loadPlatformAccessProfile } from '../middleware/requirePlatformPermission';
+import { platformFail } from '../utils/platformJson';
 
 const router = Router();
 
@@ -56,8 +58,14 @@ router.post('/login', loginLimiter, async (req, res) => {
 });
 
 // GET /api/platform/auth/me
-router.get('/me', requirePlatformAuth, (req, res) => {
-  platformOk(res, { admin: req.platformAdmin });
+router.get('/me', requirePlatformAuth, async (req, res, next) => {
+  try {
+    const adminId = req.platformAdmin?.adminId;
+    if (!adminId) return platformFail(res, 401, 'Authentication required');
+    const profile = await loadPlatformAccessProfile(adminId);
+    if (!profile) return platformFail(res, 403, 'Active platform admin account required');
+    platformOk(res, { admin: { ...profile.admin, roles: profile.roles, permissions: profile.permissions } });
+  } catch (error) { next(error); }
 });
 
 export default router;

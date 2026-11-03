@@ -58,6 +58,31 @@ export interface PlatformAdmin {
   id: string;
   email: string;
   name: string;
+  cmsRole?: 'OWNER' | 'EDITOR' | 'PUBLISHER';
+  roles?: Array<{ id: string; name: string; description?: string | null; isSystem?: boolean }>;
+  permissions?: string[];
+}
+
+export interface PlatformRole {
+  id: string;
+  name: string;
+  description: string | null;
+  permissionKeys: string[];
+  isSystem: boolean;
+  assignedCount?: number;
+}
+
+export interface PlatformPermissionDefinition {
+  key: string;
+  area: string;
+  label: string;
+}
+
+export interface PlatformAdminAccess extends PlatformAdmin {
+  cmsRole: 'OWNER' | 'EDITOR' | 'PUBLISHER';
+  isActive: boolean;
+  lastLoginAt: string | null;
+  roles: Array<{ id: string; name: string }>;
 }
 
 export interface Tenant {
@@ -368,6 +393,20 @@ export const api = {
     request<T>(path, { method: 'PUT', body: JSON.stringify(body) }),
   delete: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'DELETE', ...(body !== undefined && { body: JSON.stringify(body) }) }),
+
+  getPlatformAccessCatalog: () => request<PlatformPermissionDefinition[]>('/api/platform/access/catalog'),
+  getPlatformRoles: () => request<PlatformRole[]>('/api/platform/access/roles'),
+  createPlatformRole: (data: { name: string; description: string; permissionKeys: string[] }) =>
+    request<PlatformRole>('/api/platform/access/roles', { method: 'POST', body: JSON.stringify(data) }),
+  updatePlatformRole: (id: string, data: { name: string; description: string; permissionKeys: string[] }) =>
+    request<PlatformRole>(`/api/platform/access/roles/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deletePlatformRole: (id: string) =>
+    request<{ deleted: boolean }>(`/api/platform/access/roles/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  getPlatformAdminsAccess: () => request<PlatformAdminAccess[]>('/api/platform/access/admins'),
+  updatePlatformAdminRoles: (id: string, roleIds: string[]) =>
+    request<{ adminId: string; roles: Array<{ id: string; name: string }> }>(`/api/platform/access/admins/${encodeURIComponent(id)}/roles`, { method: 'PUT', body: JSON.stringify({ roleIds }) }),
+  createPlatformAdmin: (data: { name: string; email: string; password: string; roleIds: string[] }) =>
+    request<PlatformAdmin>('/api/platform/admins', { method: 'POST', body: JSON.stringify(data) }),
 
   restoreCmsSiteSettings: (kind: 'theme' | 'site-chrome', version: number, expectedVersion: number) => request<{draftVersion:number}>(`/api/platform/cms/${kind}/revisions/${version}/restore`, {method:'POST',body:JSON.stringify({expectedVersion})}),
   getCmsPages: () => request<CmsPage[]>('/api/platform/cms/pages'),

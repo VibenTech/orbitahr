@@ -7,6 +7,7 @@ import {
   type MarketingLead,
   type MarketingCampaign,
 } from '@/lib/api';
+import { useHasPlatformPermission } from '@/lib/auth-store';
 import {
   Megaphone,
   Users,
@@ -104,6 +105,10 @@ const CURATED_TEMPLATES = [
 ];
 
 export default function MarketingPage() {
+  const canManageCampaigns = useHasPlatformPermission('marketing.manage_campaigns');
+  const canManageLeads = useHasPlatformPermission('marketing.manage_leads');
+  const canSendTest = useHasPlatformPermission('marketing.send_test');
+  const canBroadcast = useHasPlatformPermission('marketing.broadcast');
   const [activeTab, setActiveTab] = useState<'campaigns' | 'studio' | 'leads'>('campaigns');
   const [stats, setStats] = useState<MarketingStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -277,7 +282,7 @@ export default function MarketingPage() {
             </p>
           </div>
           <div className="admin-page-header-actions">
-            <button
+            {canManageCampaigns && <button
               onClick={() => {
                 handleSelectTemplate('feature_release_2026');
                 setActiveTab('studio');
@@ -285,7 +290,7 @@ export default function MarketingPage() {
               className="admin-btn admin-btn-primary"
             >
               <Plus size={16} /> New Campaign
-            </button>
+            </button>}
           </div>
         </div>
 
@@ -377,7 +382,7 @@ export default function MarketingPage() {
           >
             Campaigns ({campaigns.length})
           </button>
-          <button
+          {canManageCampaigns && <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'studio'}
@@ -385,7 +390,7 @@ export default function MarketingPage() {
             className={`marketing-tab${activeTab === 'studio' ? ' is-active' : ''}`}
           >
             Campaign Studio & Templates
-          </button>
+          </button>}
           <button
             type="button"
             role="tab"
@@ -416,12 +421,12 @@ export default function MarketingPage() {
                 <Megaphone size={36} style={{ margin: '0 auto 12px', opacity: 0.5 }} />
                 <p style={{ fontSize: 15, fontWeight: 500, margin: 0 }}>No campaigns created yet</p>
                 <p style={{ fontSize: 13, margin: '4px 0 16px' }}>Compose your first newsletter or feature release in Campaign Studio.</p>
-                <button
+                {canManageCampaigns && <button
                   onClick={() => setActiveTab('studio')}
                   className="admin-btn admin-btn-primary"
                 >
                   Open Campaign Studio
-                </button>
+                </button>}
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -475,14 +480,14 @@ export default function MarketingPage() {
                     </div>
 
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                      <button
+                      {canSendTest && <button
                         onClick={() => handleSendTest(camp.id)}
                         className="admin-btn admin-btn-ghost admin-btn-sm"
                       >
                         <Mail size={13} /> Send Test
-                      </button>
+                      </button>}
 
-                      {camp.status !== 'SENT' && (
+                      {canBroadcast && camp.status !== 'SENT' && (
                         <button
                           onClick={() => handleBroadcast(camp.id)}
                           disabled={broadcastingId === camp.id}
@@ -513,7 +518,7 @@ export default function MarketingPage() {
         )}
 
         {/* Tab 2: Campaign Studio & Live Preview */}
-        {activeTab === 'studio' && (
+        {activeTab === 'studio' && canManageCampaigns && (
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(380px, 1fr) minmax(400px, 1fr)', gap: 24 }}>
             {/* Left: Editor */}
             <div style={{ background: 'var(--card, #fff)', border: '1px solid var(--border, #e2e8f0)', borderRadius: 12, padding: 24 }}>
@@ -726,7 +731,7 @@ export default function MarketingPage() {
                   Directory of prospect inquiries, converted leads, and subscribers.
                 </p>
               </div>
-              <button
+          {canManageLeads && <button
                 onClick={() => setShowAddLeadModal(true)}
                 style={{
                   display: 'inline-flex',
@@ -743,7 +748,7 @@ export default function MarketingPage() {
                 }}
               >
                 <Plus size={14} /> Add Lead
-              </button>
+          </button>}
             </div>
 
             {/* Search & Filters */}
@@ -843,7 +848,7 @@ export default function MarketingPage() {
         )}
 
         {/* Add Lead Modal */}
-        {showAddLeadModal && (
+        {showAddLeadModal && canManageLeads && (
           <div
             style={{
               position: 'fixed',

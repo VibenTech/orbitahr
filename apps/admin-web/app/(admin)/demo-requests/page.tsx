@@ -3,6 +3,7 @@
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { api, type DemoRequest } from '@/lib/api';
+import { useHasPlatformPermission } from '@/lib/auth-store';
 import {
   Search,
   AlertTriangle,
@@ -53,6 +54,9 @@ function DemoCard({
 }) {
   const [updating, setUpdating] = useState(false);
   const [resending, setResending] = useState(false);
+  const canUpdate = useHasPlatformPermission('demo_requests.update');
+  const canResend = useHasPlatformPermission('demo_requests.resend_confirmation');
+  const canConvert = useHasPlatformPermission('demo_requests.convert');
 
   const handleStatus = async (status: string) => {
     setUpdating(true);
@@ -88,7 +92,7 @@ function DemoCard({
           </div>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-          <button
+          {canResend && <button
             onClick={handleResend}
             disabled={resending}
             className="admin-btn admin-btn-secondary admin-btn-sm"
@@ -97,8 +101,8 @@ function DemoCard({
           >
             {resending ? <Loader2 size={12} className="admin-spin" /> : <Mail size={12} />}
             Resend Email
-          </button>
-          {canAct && (
+          </button>}
+          {canAct && canConvert && (
             <button
               onClick={() => onConvert(req)}
               className="admin-btn admin-btn-success admin-btn-sm"
@@ -146,7 +150,7 @@ function DemoCard({
       )}
 
       {/* Pipeline actions */}
-      {canAct && (
+      {canAct && canUpdate && (
         <div className="admin-demo-actions">
           <span className="admin-demo-actions-label">Move to:</span>
           {(['CONTACTED', 'SCHEDULED', 'REJECTED'] as const)

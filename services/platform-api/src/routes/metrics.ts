@@ -1,11 +1,12 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { masterPrisma } from '../index';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
+import { requirePlatformAreaPermission } from '../middleware/requirePlatformPermission';
 import { getTenantDb } from '@orbitahr/shared-middleware';
 import { platformOk } from '../utils/platformJson';
 
 const router = Router();
-router.use(requirePlatformAuth);
+router.use(requirePlatformAuth, requirePlatformAreaPermission('dashboard'));
 
 // GET /api/platform/metrics
 router.get('/', async (_req: Request, res: Response, next: NextFunction) => {

@@ -6,11 +6,13 @@ import { governedHandler, requireCmsRead } from '../services/cmsGovernance';
 import { governance } from './cmsGovernance';
 import { normalizeSiteChromeAccessibility, type CmsNavigation, type CmsFooter } from '../../../../apps/admin-web/lib/site-chrome';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
+import { requirePlatformPermission } from '../middleware/requirePlatformPermission';
 import { platformFail, platformOk } from '../utils/platformJson';
 import { cmsMediaStorage } from '../services/cmsMediaStorage';
 
 const admin = Router();
 admin.use(requirePlatformAuth);
+admin.use(requirePlatformPermission('cms.access'));
 admin.use(requireCmsRead);
 admin.use('/governance', governance);
 
