@@ -11,6 +11,7 @@ import {
   InboxIcon,
   Megaphone,
   MailCheck,
+  PanelsTopLeft,
   LogOut,
   Menu,
   X,
@@ -22,6 +23,7 @@ const navItems = [
   { href: '/tenants', label: 'Tenants', icon: Building2 },
   { href: '/demo-requests', label: 'Demo Requests', icon: InboxIcon },
   { href: '/marketing', label: 'Marketing Hub', icon: Megaphone },
+  { href: '/website-cms', label: 'Website CMS', icon: PanelsTopLeft },
   { href: '/settings', label: 'SMTP & Mailing', icon: MailCheck },
 ];
 
@@ -37,7 +39,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    restore().then(() => setReady(true));
+    let mounted = true;
+    void restore().finally(() => { if (mounted) setReady(true); });
+    return () => { mounted = false; };
   }, [restore]);
 
   useEffect(() => {

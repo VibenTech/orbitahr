@@ -46,7 +46,9 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   restore: async () => {
     try {
-      const data = await api.get<{ admin: PlatformAdmin }>('/api/auth/me');
+      const data = await api.get<{ admin: PlatformAdmin }>('/api/auth/me', {
+        signal: AbortSignal.timeout(8_000),
+      });
       set({ admin: data.admin, isAuthenticated: true });
     } catch {
       set({ admin: null, isAuthenticated: false });

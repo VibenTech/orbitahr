@@ -23,7 +23,9 @@ const csp = [
   "img-src 'self' data: blob: https: https://www.facebook.com",
   "connect-src 'self' https://www.facebook.com https://connect.facebook.net",
   `frame-src 'self' ${showcaseOrigin}`,
-  "frame-ancestors 'none'",
+  // The CMS renders private drafts in a same-origin iframe. Keep framing
+  // limited to this site so external pages still cannot embed the app.
+  "frame-ancestors 'self'",
   "form-action 'self'",
   "base-uri 'self'",
   "object-src 'none'",
@@ -32,7 +34,7 @@ const csp = [
 
 const securityHeaders = [
   { key: 'Content-Security-Policy', value: csp },
-  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
@@ -43,6 +45,7 @@ const securityHeaders = [
 
 const nextConfig = {
   output: 'standalone',
+  ...(process.env.CMS_QA_DIST_DIR ? { distDir: process.env.CMS_QA_DIST_DIR } : {}),
   poweredByHeader: false,
   async headers() {
     return [

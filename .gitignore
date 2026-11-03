@@ -1,4 +1,5 @@
 # Dependencies
+AGENTS.md
 node_modules/
 .pnp
 .pnp.js
@@ -71,3 +72,6 @@ QA-TEST.md
 workflow-review.md
 graphify-out/
 apps/old-tenant-web/
+
+# Isolated CMS browser-testing build output
+.next-cms-qa/

@@ -76,7 +76,7 @@ router.get('/v1', docsLimit, ctl.getDocumentation);
 router.get('/v1/listings', readLimit, ctl.listPublished);
 router.get(
   '/v1/listings/:id',
-  [param('id').isUUID().withMessage('Valid job UUID required'), validateRequest],
+  [param('id').matches(/^[A-Za-z0-9_-]{1,64}$/).withMessage('Valid job id required'), validateRequest],
   readLimit,
   ctl.getPublishedById,
 );
@@ -86,7 +86,7 @@ router.post(
   applyLimit,
   maybeResumeUpload,
   [
-    body('jobId').isUUID().withMessage('Valid job UUID required'),
+    body('jobId').matches(/^[A-Za-z0-9_-]{1,64}$/).withMessage('Valid job id required'),
     body('candidateName').trim().isLength({ min: 1, max: 200 }).withMessage('Name is required'),
     body('candidateEmail').trim().isEmail().withMessage('Valid email required'),
     body('candidatePhone').optional().isString().isLength({ max: 40 }),

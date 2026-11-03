@@ -3,28 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ArrowLeft, ArrowRight, Pause, Play, Star } from "lucide-react"
 
-const testimonials = [
-  {
-    name: "Sarah Mitchell",
-    role: "HR Director · Nexa Solutions",
-    portrait: "/images/testimonials/sarah.jpg",
-    quote: "OrbitaHR brought our people information and daily requests into one clear place. Our team spends less time chasing updates and more time supporting employees.",
-  },
-  {
-    name: "James Carter",
-    role: "People Operations Lead · Northstar Group",
-    portrait: "/images/testimonials/james.jpg",
-    quote: "Attendance and leave are easier for our managers to follow. Everyone knows where a request stands, and our people have a clearer way to handle everyday tasks.",
-  },
-  {
-    name: "Priya Raman",
-    role: "Operations Manager · Meridian Works",
-    portrait: "/images/testimonials/priya.jpg",
-    quote: "Having employee records, schedules and payroll inputs together gives our team a much more consistent way to manage the work behind our people.",
-  },
-]
-
-export function HomeTestimonialsCarousel() {
+export function HomeTestimonialsCarousel({ items: cmsItems, eyebrow, heading, description, copy = {} }: { items?: { id: string; name: string; role: string; quote: string; portrait?: string; href?: string }[]; eyebrow?: string; heading?: string; description?: string; copy?: Record<string, string> }) {
+  const testimonials = (cmsItems ?? []).map((item) => ({ name: item.name, role: item.role, quote: item.quote, portrait: item.portrait ?? '', href: item.href }))
   const [active, setActive] = useState(0)
   const [paused, setPaused] = useState(false)
   const [hovered, setHovered] = useState(false)
@@ -32,7 +12,7 @@ export function HomeTestimonialsCarousel() {
   const [hasEntered, setHasEntered] = useState(false)
   const [introComplete, setIntroComplete] = useState(false)
   const stageRef = useRef<HTMLDivElement>(null)
-  const move = useCallback((step: number) => setActive((current) => (current + step + testimonials.length) % testimonials.length), [])
+  const move = useCallback((step: number) => { if (testimonials.length) setActive((current) => (current + step + testimonials.length) % testimonials.length) }, [testimonials.length])
 
   useEffect(() => {
     const stage = stageRef.current
@@ -68,15 +48,17 @@ export function HomeTestimonialsCarousel() {
     }
   }, [hovered, inView, introComplete, move, paused])
 
+  if (!testimonials.length) return null
+
   return (
     <section className="home-testimonials-section" aria-labelledby="home-testimonials-heading">
       <div className={`container home-testimonials-panel${introComplete ? " home-testimonials-ready" : ""}`} onFocus={() => setHovered(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setHovered(false) }}>
         <header className={`home-reference-heading home-section-intro home-testimonial-heading${hasEntered ? " home-testimonial-heading-seen" : ""}`}>
-          <p className="home-eyebrow">From the workday</p>
-          <h2 id="home-testimonials-heading">Words of Appreciation</h2>
-          <p>Teams use OrbitaHR to make everyday people operations clearer, from attendance and leave to payroll and onboarding.</p>
+          <p className="home-eyebrow">{eyebrow}</p>
+          <h2 id="home-testimonials-heading">{heading}</h2>
+          <p>{description}</p>
         </header>
-        <div ref={stageRef} className={`home-testimonial-stage${hasEntered ? " home-testimonial-stage-seen" : ""}${introComplete ? " home-testimonial-stage-ready" : ""}`} aria-roledescription="carousel" aria-label="Sample customer testimonials">
+        <div ref={stageRef} className={`home-testimonial-stage${hasEntered ? " home-testimonial-stage-seen" : ""}${introComplete ? " home-testimonial-stage-ready" : ""}`} aria-roledescription="carousel" aria-label={copy.testimonialsCarouselLabel}>
           <div className="home-testimonial-envelope-scene home-envelope-rear" aria-hidden="true">
             <svg viewBox="0 0 640 460" preserveAspectRatio="none">
               <path className="home-envelope-lining" d="M0 180 Q0 164 18 151 L298 8 Q320 -5 342 8 L622 151 Q640 164 640 180 V440 Q640 460 620 460 H20 Q0 460 0 440Z" />
@@ -95,10 +77,10 @@ export function HomeTestimonialsCarousel() {
             return (
               <article className={`home-testimonial-card home-testimonial-${position}`} key={testimonial.name} role="group" aria-roledescription="slide" aria-live={isActive ? "polite" : undefined} aria-hidden={!isActive} aria-label={isActive ? `${testimonial.name}, ${index + 1} of ${testimonials.length}` : undefined}>
                 <div className="home-testimonial-content">
-                  <div className="home-testimonial-avatar" aria-hidden="true"><img src={testimonial.portrait} alt="" width={64} height={64} /></div>
+                  {testimonial.portrait && <div className="home-testimonial-avatar" aria-hidden="true"><img src={testimonial.portrait} alt="" width={64} height={64} /></div>}
                   <h3>{testimonial.name}</h3>
                   <p className="home-testimonial-role">{testimonial.role}</p>
-                  <div className="home-testimonial-rating" aria-label="5 out of 5 stars"><span>{Array.from({ length: 5 }, (_, star) => <Star key={star} fill="currentColor" />)}</span><b>5.0</b></div>
+                  <div className="home-testimonial-rating" aria-label={copy.testimonialRatingLabel}><span>{Array.from({ length: 5 }, (_, star) => <Star key={star} fill="currentColor" />)}</span><b>{copy.testimonialRatingValue}</b></div>
                   <blockquote>“{testimonial.quote}”</blockquote>
                 </div>
               </article>
@@ -106,10 +88,10 @@ export function HomeTestimonialsCarousel() {
           })}
         </div>
         <div className="home-testimonial-controls" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
-          <button type="button" onClick={() => move(-1)} aria-label="Previous testimonial"><ArrowLeft size={18} /></button>
-          <button type="button" onClick={() => move(1)} aria-label="Next testimonial"><ArrowRight size={18} /></button>
+          <button type="button" onClick={() => move(-1)} aria-label={copy.previousTestimonialLabel}><ArrowLeft size={18} /></button>
+          <button type="button" onClick={() => move(1)} aria-label={copy.nextTestimonialLabel}><ArrowRight size={18} /></button>
         </div>
-        <div className="home-testimonial-disclaimer"><span>Illustrative testimonials · Demo content</span><button type="button" onClick={() => setPaused((value) => !value)} aria-label={paused ? "Play testimonials" : "Pause testimonials"}>{paused ? <Play size={13} /> : <Pause size={13} />}{paused ? "Play" : "Pause"}</button></div>
+        <div className="home-testimonial-disclaimer"><span>{copy.testimonialDisclaimer}</span><button type="button" onClick={() => setPaused((value) => !value)} aria-label={paused ? copy.playTestimonialsLabel : copy.pauseTestimonialsLabel}>{paused ? <Play size={13} /> : <Pause size={13} />}{paused ? copy.playLabel : copy.pauseLabel}</button></div>
       </div>
     </section>
   )

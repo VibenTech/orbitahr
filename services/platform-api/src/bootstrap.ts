@@ -20,6 +20,7 @@ export async function bootstrapPlatformAdmin(prisma: PrismaClient): Promise<void
       passwordHash,
       name: 'Platform Admin',
       isActive: true,
+      cmsRole: 'OWNER',
     },
   });
 
