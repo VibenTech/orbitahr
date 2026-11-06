@@ -100,9 +100,9 @@ export function ConfirmDialogRenderer({
             <Icon className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1 pt-0.5">
-            <h2 className="text-base font-semibold text-foreground">{options.title}</h2>
+            <h2 className="text-base font-semibold text-foreground [overflow-wrap:anywhere]">{options.title}</h2>
             {options.description && (
-              <p className="mt-1 text-sm text-muted-foreground">{options.description}</p>
+              <p className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">{options.description}</p>
             )}
           </div>
         </div>

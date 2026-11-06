@@ -79,6 +79,14 @@ export type DataTableProps<T> = {
   caption?: string;
 };
 
+function columnWidthStyle(width?: string): React.CSSProperties | undefined {
+  // Most columns use Tailwind utilities (for example `w-[120px]`); a few
+  // older columns provide a raw CSS length such as `60px`.
+  return width && /^(\d+(?:\.\d+)?)(px|rem|em|%)$/.test(width)
+    ? { width }
+    : undefined;
+}
+
 export function DataTable<T extends object>({
   columns,
   data,
@@ -282,7 +290,7 @@ export function DataTable<T extends object>({
       {/* Table */}
       <div className="relative overflow-hidden rounded-xl border border-border bg-card shadow-premium">
         <div className="overflow-x-auto scrollbar-thin">
-          <table className="w-full border-collapse text-sm">
+          <table className="w-full table-fixed border-collapse text-sm">
             {caption && <caption className="sr-only">{caption}</caption>}
             <thead>
               <tr className="border-b border-border bg-muted/40">
@@ -300,9 +308,10 @@ export function DataTable<T extends object>({
                   return (
                     <th
                       key={col.key}
-                      style={{ width: col.width }}
+                      style={columnWidthStyle(col.width)}
                       className={cn(
                         "px-4 py-2.5 text-left text-[12px] font-semibold uppercase tracking-wide text-muted-foreground whitespace-nowrap",
+                        col.width,
                         col.align === "right" && "text-right",
                         col.align === "center" && "text-center",
                         col.headerClassName,
@@ -415,8 +424,10 @@ export function DataTable<T extends object>({
                         return (
                           <td
                             key={col.key}
+                            style={columnWidthStyle(col.width)}
                             className={cn(
-                              "px-4 py-3 align-middle text-foreground",
+                              "px-4 py-3 align-middle text-foreground overflow-hidden",
+                              col.width,
                               col.align === "right" && "text-right",
                               col.align === "center" && "text-center",
                               col.className,

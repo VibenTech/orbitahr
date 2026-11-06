@@ -138,9 +138,9 @@ export function EmployeesModule() {
       cell: (r) => (
         <div className="flex items-center gap-3">
           <Avatar name={r.name} src={r.avatarUrl ?? undefined} size="sm" status={r.status === "active" ? "online" : r.status === "on-leave" ? "away" : r.status === "notice" ? "offline" : "busy"} />
-          <div className="min-w-0">
-            <p className="truncate text-[13px] font-medium text-foreground">{r.name}</p>
-            <p className="truncate text-[11px] text-muted-foreground">{r.email}</p>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-medium text-foreground" title={r.name}>{r.name}</p>
+            <p className="truncate text-[11px] text-muted-foreground" title={r.email}>{r.email}</p>
           </div>
         </div>
       ),
@@ -150,7 +150,7 @@ export function EmployeesModule() {
       header: "Department",
       sortValue: (r) => r.department,
       cell: (r) => (
-        <span className={cn("inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium", getDeptTone(r.department))}>
+        <span className={cn("inline-flex min-w-0 max-w-full truncate items-center rounded-md px-2 py-0.5 text-[11px] font-medium", getDeptTone(r.department))} title={r.department}>
           {r.department}
         </span>
       ),
