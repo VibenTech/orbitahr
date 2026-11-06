@@ -55,7 +55,7 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       PROVISIONING_URL: http://provisioning-engine:5000
       PROVISIONING_SECRET: ${PROVISIONING_SECRET}
-      REDIS_URL: redis://redis:6379
+      REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379
       CORS_ORIGIN: ${PLATFORM_WEB_URL:-http://localhost:3003}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@orbitahr.app}
@@ -86,7 +86,7 @@ services:
       MASTER_DATABASE_URL: postgresql://${MASTER_DB_USER:-orbitahr}:${MASTER_DB_PASSWORD}@master-db:5432/orbitahr_master
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
-      REDIS_URL: redis://redis:6379
+      REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@orbitahr.app}
