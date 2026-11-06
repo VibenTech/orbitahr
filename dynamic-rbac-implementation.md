@@ -182,6 +182,7 @@ Order at the end of every phase: **tsc → bun test → /security-review (if lis
       `GET /` `requireHR` → `requirePermission('attendance:view_all')`,
       `POST /` `requireHR` → `requirePermission('attendance:create')`,
       `POST /users/:userId/check-in` `requireHR` → `requirePermission('attendance:create')`,
+      > UPDATE 2026-11-07: these HR-on-behalf punch routes no longer exist. Self-service punching (`/api/attendance/check-in|check-out|break/*`) is now gated by the separate `time-clock:create` module, not `attendance:create` — see CLAUDE.md → RBAC.
       `POST /users/:userId/check-out` `requireHR` → `requirePermission('attendance:create')`,
       `PUT /:id` `requireHR` → `requirePermission('attendance:edit')`,
       `DELETE /:id` `requireHR` → `requirePermission('attendance:delete')`

@@ -249,6 +249,8 @@ docker compose exec provisioning-engine \
 | `MANAGER` | Own department — team, projects, tasks |
 | `EMPLOYEE` | Own profile, attendance, leave, assigned tasks |
 
+Fine-grained access is managed per tenant in **Settings → Roles & Permissions**. Clocking in/out is a separate **Time Clock** permission (`time-clock:create`), granted by default to the Employee, People Manager and HR Manager roles but not to Super Admin — workspace owners who punch enable it on their role.
+
 Platform super-admins log in at `/login` on the platform-web and use a separate JWT (`PLATFORM_JWT_SECRET`). They never touch tenant data directly.
 
 ---

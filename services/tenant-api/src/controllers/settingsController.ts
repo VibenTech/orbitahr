@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { masterPrisma } from '../app';
+import { masterPrisma } from '../lib/masterPrisma';
 import { invalidateTenantCache } from '@orbitahr/shared-middleware';
 import { workspaceService } from '../services/workspaceService';
 import { auditService } from '../services/auditService';

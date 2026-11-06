@@ -1,0 +1,77 @@
+# Projects & Tasks
+
+**RBAC module:** `projects` (covers spaces, projects and tasks) · **Feature flag:** `projects` · **UI:** Work → Projects (`/projects`)
+
+## Purpose
+Lightweight work management inside the HRMS: group work into **spaces**, track **projects** with members, status, budget and a configurable Kanban board, and break them into **tasks** with assignees, sub-tasks and comments.
+
+## Actors
+| Actor | What they do |
+|---|---|
+| **Employee** | Sees projects and tasks (`projects:view` at `own`). |
+| **People Manager** | Sees their team's projects (`projects:view` at `team`). |
+| **HR Manager / project lead** (`projects:create/edit`) | Creates spaces and projects, manages members, creates and moves tasks, comments. |
+| **Super Admin** | Everything, including deleting spaces and projects. |
+
+Creating, editing, moving and commenting on **tasks** all need `projects:edit`. By default only HR Manager and Super Admin have it.
+
+## Key concepts
+| Object | Fields |
+|---|---|
+| **Space** | Name, description, icon, colour. A folder for projects. |
+| **Project** | Space, name, client, owner, creator, **status** (`ON_TRACK`, `AT_RISK`, `DELAYED`, `DONE`), progress %, **priority** (`LOW`, `MEDIUM`, `HIGH`, `URGENT`), start/due date, budget, description, custom **Kanban columns** and task priorities (JSON). |
+| **Project member** | Employee + role in the project (e.g. `OWNER`, `MEMBER`). |
+| **Task** | Project, optional parent task (sub-tasks), title, description, status, priority, Kanban column + position, task number, **assignees** (several), tags, story points, time estimate/spent, start/due date, completion. |
+| **Task comment** | Author + content. |
+
+## Workflows
+- **Create a project** — the creator is automatically enrolled as a member so they can always see it. Invited members must belong to the workspace.
+- **Members** — `POST /api/projects/:id/members` adds someone (`Already a member` if they're on it). The added employee gets an in-app *"Added to project"* notification and, if enabled in [email settings](settings.md), an email. **The last owner can't be removed** (`Cannot remove the only project owner. Please transfer ownership to another member first.`).
+- **Kanban** — `PATCH /api/projects/:id/kanban-columns` saves the board's columns. Moving a task updates its `columnId` and `position`.
+- **Tasks** — creating a task with assignees emails each assignee (*task assigned*, if enabled). Comments can be deleted by their author (`Not permitted to delete this comment` otherwise).
+- **Isolation** — every project, task and space query is confined to the caller's workspace (covered by the `workspaceLeak` integration test).
+
+## Permissions
+<!-- BEGIN:defaults projects -->
+| Module | Super Admin | HR Manager | People Manager | Employee |
+|---|---|---|---|---|
+| `projects` | view, create, edit, delete, approve, export, import (all) | view, create, edit, approve, export (all) | view, approve (team) | view (own) |
+
+_Super Admin additionally bypasses every permission check on the API, except where a page deliberately checks for an explicit grant (see the Time Clock module)._
+<!-- END:defaults -->
+
+**Sensitive field:** Budget. Other catalog fields: Project Name, Client/Team, Owner, Status, Progress, Start Date, Due Date.
+
+## Endpoints
+<!-- BEGIN:endpoints projects,tasks,spaces -->
+| Method | Path | Required permission |
+|---|---|---|
+| GET | `/api/projects` | `projects:view` |
+| GET | `/api/projects/:id` | `projects:view` |
+| POST | `/api/projects` | `projects:create` |
+| PATCH | `/api/projects/:id` | `projects:edit` |
+| PUT | `/api/projects/:id` | `projects:edit` |
+| PATCH | `/api/projects/:id/kanban-columns` | `projects:edit` |
+| POST | `/api/projects/:id/members` | `projects:edit` |
+| DELETE | `/api/projects/:id/members/:employeeId` | `projects:edit` |
+| DELETE | `/api/projects/:id` | `projects:delete` |
+| GET | `/api/tasks` | `projects:view` |
+| GET | `/api/tasks/:id` | `projects:view` |
+| POST | `/api/tasks` | `projects:edit` |
+| PATCH | `/api/tasks/:id` | `projects:edit` |
+| PUT | `/api/tasks/:id` | `projects:edit` |
+| DELETE | `/api/tasks/:id` | `projects:edit` |
+| POST | `/api/tasks/:id/comments` | `projects:edit` |
+| DELETE | `/api/tasks/:id/comments/:commentId` | `projects:edit` |
+| GET | `/api/spaces` | `projects:view` |
+| GET | `/api/spaces/:id` | `projects:view` |
+| POST | `/api/spaces` | `projects:create` |
+| PATCH | `/api/spaces/:id` | `projects:edit` |
+| PUT | `/api/spaces/:id` | `projects:edit` |
+| DELETE | `/api/spaces/:id` | `projects:delete` |
+<!-- END:endpoints -->
+
+## Known gaps
+- **Row scope isn't applied to the project list.** Anyone with `projects:view` (the Employee role holds it at `own`) sees every project in the workspace, not just projects they're a member of.
+- Employees can't update their own tasks by default, because task changes need `projects:edit`.
+- Project `progress` is a stored number, not calculated from task completion.

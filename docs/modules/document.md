@@ -1,0 +1,91 @@
+# Documents
+
+**RBAC module:** `document` · **Feature flag:** `documents` · **UI:** Resources → Documents (`/documents`)
+
+## Purpose
+The company document repository: shared files in folders, documents that need an **e-signature**, documents **generated from templates** (offer letters, experience letters…), and each employee's personal **document dossier** (contract, ID, tax forms).
+
+## Actors
+| Actor | What they do |
+|---|---|
+| **Employee** | Uploads and sees their own documents (`document:view/create` at `own`). Signs or declines documents sent to them. Sees documents shared at team, workspace or organisation level. |
+| **People Manager** | Sees their team's documents. |
+| **HR Manager** | Manages everything: folders, templates, generation, signature requests, reminders, employee dossiers. |
+| **Super Admin** | Everything, including delete. |
+
+## Key concepts
+- **Document** — name, folder, owner, uploader, **visibility** (`PRIVATE`, `TEAM`, `WORKSPACE`, `ORGANIZATION`), file type and size, stored file, tags, upload date. If it needs a signature: signer, sent-at, expires-at, signed-at, and **signature status** (`NONE`, `AWAITING`, `SIGNED`, `DECLINED`, `EXPIRED`).
+- **Folder** — a named grouping; names are unique.
+- **Template** — name, category, a body with placeholders, usage count, active flag.
+- **Employee document** — the per-employee dossier: category, title, file, expiry date, verified flag, uploader.
+
+## Workflows
+
+### Upload
+Files are uploaded first with `POST /api/uploads` (category-specific allowed file types, **10 MB** limit, content sniffed to match the declared type). The returned `objectKey` is then attached to the document. Using another workspace's key is refused (`objectKey does not belong to this workspace`).
+
+### Who can see a document
+- Row scope uses the **owner**: own / team / department / all.
+- Documents shared beyond `PRIVATE` are visible to **anyone** with `document:view`, whatever their scope.
+
+### E-signature
+1. HR marks a document as requiring a signature and names the signer. Status becomes `AWAITING`.
+2. The signer (and only the signer) calls `POST /:id/sign` → `SIGNED` with timestamp, or `POST /:id/decline` → `DECLINED`. Anyone else gets `You are not the assigned signer`. Only `AWAITING` documents can be signed (`Document is not awaiting signature`).
+3. `POST /:id/remind` (`document:edit`) sends the pending signer an in-app reminder (`Document has no pending signer to remind` otherwise).
+
+### Generate from a template
+`POST /api/document-templates/:id/generate` fills the template for an employee (name and other fields) and produces a PDF document. The template's usage count goes up. `GET /:id/preview` shows the filled result first.
+
+### Employee dossier
+`/api/employee-documents`: an employee sees their own files, a manager their team's, HR everyone's (`You can only view your own documents`). Only HR/Admin can upload for someone else, or update or verify an entry.
+
+## Permissions
+<!-- BEGIN:defaults document -->
+| Module | Super Admin | HR Manager | People Manager | Employee |
+|---|---|---|---|---|
+| `document` | view, create, edit, delete, approve, export, import (all) | view, create, edit, approve, export (all) | view, approve (team) | view, create (own) |
+
+_Super Admin additionally bypasses every permission check on the API, except where a page deliberately checks for an explicit grant (see the Time Clock module)._
+<!-- END:defaults -->
+
+**Sensitive fields:** Content (file access), Category, Expiry Date, Verification Status. Other catalog fields: Name, Folder, Owner, Visibility, Tags, Uploaded Date, Signature Status.
+
+Signing and declining need only `document:view`, because the signer check is what protects them.
+
+## Endpoints
+<!-- BEGIN:endpoints documents,documentFolders,documentTemplates,employeeDocuments -->
+| Method | Path | Required permission |
+|---|---|---|
+| GET | `/api/documents` | `document:view` |
+| GET | `/api/documents/stats` | `document:view` |
+| GET | `/api/documents/:id` | `document:view` |
+| POST | `/api/documents` | `document:create` |
+| PATCH | `/api/documents/:id` | `document:edit` |
+| PUT | `/api/documents/:id` | `document:edit` |
+| POST | `/api/documents/:id/duplicate` | `document:create` |
+| POST | `/api/documents/:id/sign` | `document:view` |
+| POST | `/api/documents/:id/decline` | `document:view` |
+| POST | `/api/documents/:id/remind` | `document:edit` |
+| POST | `/api/documents/bulk` | `document:delete` |
+| DELETE | `/api/documents/:id` | `document:delete` |
+| GET | `/api/document-folders` | `document:view` |
+| POST | `/api/document-folders` | `document:create` |
+| PATCH | `/api/document-folders/:id` | `document:edit` |
+| DELETE | `/api/document-folders/:id` | `document:delete` |
+| GET | `/api/document-templates` | `document:view` |
+| GET | `/api/document-templates/:id` | `document:view` |
+| POST | `/api/document-templates` | `document:create` |
+| PATCH | `/api/document-templates/:id` | `document:edit` |
+| DELETE | `/api/document-templates/:id` | `document:delete` |
+| GET | `/api/document-templates/:id/preview` | `document:view` |
+| POST | `/api/document-templates/:id/generate` | `document:create` |
+| GET | `/api/employee-documents` | `document:view` |
+| GET | `/api/employee-documents/stats` | `document:view` |
+| POST | `/api/employee-documents` | `document:create` |
+| PATCH | `/api/employee-documents/:id` | `document:edit` |
+| DELETE | `/api/employee-documents/:id` | `document:delete` |
+<!-- END:endpoints -->
+
+## Known gaps
+- Signature `expiresAt` is stored, but nothing moves overdue requests to `EXPIRED`.
+- The signature is a recorded click (who and when), not a cryptographic or drawn signature.

@@ -21,7 +21,8 @@ describe("workspace owner controls", () => {
     const punchCard = read("features/attendance/live-punch-card.tsx");
 
     expect(punchCard).toContain("const user = useUser();");
-    expect(punchCard).toMatch(/enabled:\s*canPunch\s*&&\s*!!user\?\.employeeId/);
-    expect(punchCard).toContain("Attendance is unavailable until an employee profile is linked to your account.");
+    expect(punchCard).toContain("const canPunch = hasTimeClock && !!user?.employeeId;");
+    expect(punchCard).toMatch(/enabled:\s*canPunch\s*,/);
+    expect(punchCard).toContain("if (!canPunch) return null;");
   });
 });

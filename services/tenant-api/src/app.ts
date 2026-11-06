@@ -10,6 +10,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { redis } from './lib/redis';
 import { masterPrisma } from './lib/masterPrisma';
+export { masterPrisma };
 import morgan from 'morgan';
 import type { Request } from 'express';
 import { logApiError } from './lib/logger';

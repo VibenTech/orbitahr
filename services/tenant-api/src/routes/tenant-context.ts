@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authenticateToken, requirePermission } from '../middleware/auth';
 import type { Request, Response } from 'express';
-import { masterPrisma } from '../app';
+import { masterPrisma } from '../lib/masterPrisma';
 import { invalidateTenantCache } from '@orbitahr/shared-middleware';
 import { logApiError } from '../lib/logger';
 

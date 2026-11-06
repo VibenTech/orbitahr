@@ -1,0 +1,94 @@
+# OrbitaHR — Module Reference
+
+One document per functional module of the tenant HRMS (`apps/tenant-web` + `services/tenant-api`). Each covers **what the module is for, who uses it, what they can do, the business rules the system enforces, and the API surface**.
+
+> **How these docs are kept accurate.** The *Endpoints* table and the *Default access* table in each file are generated from the code — the route files, `app.ts` mounts and `buildSystemRoles()` — by `scripts/gen-module-docs.ts`. Everything else is hand-written from the services, validators and Prisma schema. After changing routes or default roles run:
+>
+> ```bash
+> bun run scripts/gen-module-docs.ts          # regenerate the tables
+> bun run scripts/gen-module-docs.ts --check  # fail if docs are stale (for CI)
+> ```
+>
+> **Reading the *Required permission* column:** `module:action` means `requirePermission`; *any of …* means `requireAnyPermission`. **Any signed-in user** means the route has no module gate; either it's intentionally open to everyone (master-data lists, own notifications, own profile) or the handler applies its own rule, which the module doc describes. **Public** needs no login. **Device** and **Machine** routes authenticate with a device key or shared secret instead of a user token.
+
+## Module index
+
+| Group | Module | Doc | RBAC module(s) |
+|---|---|---|---|
+| Platform | Authentication & sessions | [auth.md](auth.md) | — |
+| Platform | Workspaces | [workspace.md](workspace.md) | `workspace` |
+| Platform | Settings & master data | [settings.md](settings.md) | `settings` |
+| Platform | Roles & Permissions (RBAC) | [rbac.md](rbac.md) | `settings` |
+| Overview | Dashboard | [dashboard.md](dashboard.md) | `dashboard` |
+| Overview | Analytics | [analytics.md](analytics.md) | `analytics` |
+| People | Employees (+ 1:1 meetings) | [employee.md](employee.md) | `employee`, `team`, `org-chart` |
+| People | Onboarding | [onboarding.md](onboarding.md) | `onboarding` |
+| People | Offboarding | [offboarding.md](offboarding.md) | `offboarding` |
+| Time | Attendance | [attendance.md](attendance.md) | `attendance` |
+| Time | Time Clock (self punch) | [time-clock.md](time-clock.md) | `time-clock` |
+| Time | Biometric devices | [biometric.md](biometric.md) | `biometric` |
+| Time | Leave | [leave.md](leave.md) | `leave` |
+| Time | Overtime | [overtime.md](overtime.md) | `overtime` |
+| Time | Schedules & shifts | [schedules.md](schedules.md) | `schedules` |
+| Compensation | Payroll | [payroll.md](payroll.md) | `payroll` |
+| Compensation | Expenses | [expense.md](expense.md) | `expense` |
+| Compensation | Leave encashment | [leave-encashment.md](leave-encashment.md) | `leave-encashment` |
+| Compensation | Benefits & perks | [benefits.md](benefits.md) | `benefits` |
+| Talent | Performance | [performance.md](performance.md) | `performance` |
+| Talent | Succession planning | [succession.md](succession.md) | `succession` |
+| Talent | Workforce planning | [workforce.md](workforce.md) | `workforce` |
+| Talent | Team Pulse | [team-pulse.md](team-pulse.md) | `team-pulse` |
+| Talent | Recognition, awards & rewards | [recognition.md](recognition.md) | `recognition` |
+| Talent | Disciplinary | [disciplinary.md](disciplinary.md) | `disciplinary` |
+| Talent | Wellness | [wellness.md](wellness.md) | `wellness` |
+| Hiring | Jobs & recruitment (+ public Career API) | [job.md](job.md) | `job` |
+| Hiring | Interviews | [interviews.md](interviews.md) | `interviews` |
+| Work | Projects & tasks | [projects.md](projects.md) | `projects` |
+| Work | Communication | [communication.md](communication.md) | `communication` |
+| Work | Announcements | [announcements.md](announcements.md) | `announcements` |
+| Compliance | Compliance | [compliance.md](compliance.md) | `compliance` |
+| Compliance | Notifications | [notifications.md](notifications.md) | `notifications` |
+| Compliance | Audit logs | [audit-logs.md](audit-logs.md) | `audit-logs` |
+| Resources | Documents | [document.md](document.md) | `document` |
+| Resources | Assets | [asset.md](asset.md) | `asset` |
+
+---
+
+## Concepts shared by every module
+
+### Tenancy and workspaces
+- Each **tenant** (customer company) has its own PostgreSQL database. Nothing in tenant code carries a `companyId` — the database connection *is* the tenant boundary.
+- Inside a tenant there can be several **workspaces** (e.g. country entities or business units). Almost every record is scoped to a `workspaceId`. A signed-in session is always bound to **one** active workspace; users switch with `POST /api/auth/switch-workspace`.
+- A few catalogs are **tenant-global** (shared by all workspaces): leave types, expense categories, payroll components, positions, currencies.
+
+### Actors
+Every module doc lists its actors using these default roles, which are seeded into every new tenant (`packages/shared-types/src/rbacSeed.ts`):
+
+| Role | Typical person | Default reach |
+|---|---|---|
+| **Super Admin** | Workspace owner, founder, IT admin | Every module, every action, scope `all`. Bypasses permission checks on the API. |
+| **HR Manager** | HR team | View / create / edit / approve / export on every module (scope `all`) except `workspace`; no `delete`. |
+| **People Manager** | Line manager | View and approve for their **team** (direct reports + departments they head) on core people modules. |
+| **Employee** | Every staff member | Self-service: their **own** leave, attendance, expenses, documents, overtime, encashment, recognition. |
+
+Tenants can create **custom roles** and **positions** with any mix of grants. Docs refer to the default roles for readability; what actually matters is the permission held.
+
+### Permissions: module · action · scope
+A permission is `module:action` at a **scope**:
+- **Actions:** `view`, `create`, `edit`, `delete`, `approve`, `export`, `import`. Some modules support only a subset (e.g. `time-clock` is create-only).
+- **Scopes** (narrowest → widest): `own` (records about me) → `team` (my direct reports and departments I head) → `department` (my department subtree) → `all` (whole workspace).
+- Effective permissions = role grants + position grants. A `DENY` on a position removes an inherited grant.
+- Routes are gated by `requirePermission('module:action')`. Row-level scope is applied in the controller/service, so a `team`-scope manager calling a list endpoint only receives their team's rows.
+
+### Field-level visibility
+Modules with sensitive fields (salary, bank details, amounts, ratings, reasons…) let a role **include** or **exclude** specific fields. The API strips hidden fields from responses and rejects writes to fields the actor may not set (`Not permitted to edit: …`). Sensitive fields are listed in each module doc.
+
+### Feature flags (plan)
+Most modules also carry a **feature flag** tied to the tenant's subscription plan (e.g. `payroll`, `recruitment`, `wellness`). A module whose feature isn't enabled is hidden from navigation and blocked by the tenant-web route guard, regardless of RBAC. Core modules (Dashboard, Employees, Team, Org Chart, Settings) have no flag.
+
+### Common record behaviour
+- **Soft delete.** Deleting sets `deletedAt`; lists hide deleted rows. Settings → **Trash** can restore or permanently remove them for the record types it covers: employees, documents, expenses, assets, projects, disciplinary cases and policies, perks, announcements and benefit plans. Other soft-deleted records can only be recovered in the database.
+- **Archive.** Many lists support archive/restore via `POST /<resource>/bulk` with `action: archive | restore | delete`.
+- **Duplicate.** Many resources expose `POST /<resource>/:id/duplicate`.
+- **Response format.** `{ success: true, data, message? }` on success; `{ success: false, message, errors? }` with 400/403/404/409 on failure. Business-rule violations come back as 400 with a human-readable `message` — the rule tables in each doc quote those messages.
+- **Audit.** Mutations and permission denials are written to the audit log (see [audit-logs.md](audit-logs.md)).
