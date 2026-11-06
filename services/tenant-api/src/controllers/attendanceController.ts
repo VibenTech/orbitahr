@@ -185,6 +185,9 @@ export class AttendanceController {
           checkOut: body.checkOut,
           status: body.status,
           source: body.source,
+          // Validated by the route (breakMinutesRule) but was never forwarded,
+          // so manual entries over-counted hours by the whole break.
+          breakMinutes: body.breakMinutes === undefined ? undefined : Number(body.breakMinutes),
           isRemote: body.isRemote,
           notes: body.notes,
         },

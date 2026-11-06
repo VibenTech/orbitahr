@@ -25,11 +25,13 @@ Existing public design follows fetched `origin/main` commit `0c55b34`.
 - Main automatic worker delivered a verification outbox event on attempt one.
 
 The integration suite intentionally uses `.local/cms-qa/database-url` and refuses
-non-QA database names. Its credentials and session data are gitignored. Start
-`scripts/cms-qa-server.ts` with `CMS_QA_MANUAL_WORKER=1` during tests; the suite
-advances the real worker directly to make failure/recovery checks deterministic.
-The QA web server runs via `scripts/cms-qa-web.ts` on port 3313. A copied local
-QA database and generated session must exist before running this local suite.
+non-QA database names. Its credentials and session data are gitignored. Run
+`bun run test:platform-api:integration` (or `bun run test:integration`): the
+runner applies migrations to the isolated QA database, starts the API and web
+servers, runs the suite, and stops the servers. It requires the copied local QA
+database and generated session to exist. The runner refuses to use the default
+database or take over ports 4101 and 3313. The suite advances the real worker
+directly so failure/recovery checks remain deterministic.
 
 ## Chrome review
 

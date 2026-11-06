@@ -71,8 +71,9 @@ class PushService {
     });
   }
 
-  async unsubscribe(endpoint: string, db: PrismaClient): Promise<void> {
-    await db.pushSubscription.deleteMany({ where: { endpoint } }).catch(() => {});
+  /** Removes the caller's own subscription for this endpoint — never another user's. */
+  async unsubscribe(userId: string, endpoint: string, db: PrismaClient): Promise<void> {
+    await db.pushSubscription.deleteMany({ where: { endpoint, userId } }).catch(() => {});
   }
 }
 

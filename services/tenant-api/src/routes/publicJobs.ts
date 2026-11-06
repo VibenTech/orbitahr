@@ -84,6 +84,9 @@ router.get(
 router.post(
   '/v1/applications',
   applyLimit,
+  // Authenticate the integration BEFORE parsing a multipart upload or echoing
+  // validation details — an unauthenticated caller used to get both.
+  requireJobBoardApplySecret,
   maybeResumeUpload,
   [
     body('jobId').matches(/^[A-Za-z0-9_-]{1,64}$/).withMessage('Valid job id required'),
@@ -95,7 +98,6 @@ router.post(
     body('experience').optional().isString().isLength({ max: 20_000 }),
     validateRequest,
   ],
-  requireJobBoardApplySecret,
   ctl.submitApplication,
 );
 

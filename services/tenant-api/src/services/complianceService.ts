@@ -284,10 +284,18 @@ export type ComplianceEntity =
   | 'findings'
   | 'reports';
 
+/** A client-correctable input problem — routes answer it with 400, not 500. */
+export class ComplianceValidationError extends Error {
+  readonly statusCode = 400;
+}
+
 interface EntityCfg {
   model: string;
   transform: (r: any) => any;
   input: (b: any, isCreate: boolean) => any;
+  /** Columns that must be non-empty on create — checked before Prisma so a
+   *  missing field is a 400 with a readable message, not a 500. */
+  required: Array<{ field: string; label: string }>;
   orderBy: any;
   seed: (workspaceId: string) => any[];
 }
@@ -301,6 +309,7 @@ const daysFromNow = (n: number) => {
 const REGISTRY: Record<ComplianceEntity, EntityCfg> = {
   policies: {
     model: 'compliancePolicy',
+    required: [{ field: 'name', label: 'Policy name' }],
     transform: transformPolicy,
     input: policyInput,
     orderBy: { createdAt: 'desc' },
@@ -316,6 +325,7 @@ const REGISTRY: Record<ComplianceEntity, EntityCfg> = {
   },
   documents: {
     model: 'complianceDocument',
+    required: [{ field: 'name', label: 'Document name' }],
     transform: transformDocument,
     input: (b) => documentInput(b),
     orderBy: { createdAt: 'desc' },
@@ -332,6 +342,7 @@ const REGISTRY: Record<ComplianceEntity, EntityCfg> = {
   },
   trainings: {
     model: 'complianceTraining',
+    required: [{ field: 'name', label: 'Training name' }],
     transform: transformTraining,
     input: (b) => trainingInput(b),
     orderBy: { dueDate: 'asc' },
@@ -348,6 +359,7 @@ const REGISTRY: Record<ComplianceEntity, EntityCfg> = {
   },
   certifications: {
     model: 'employeeCertification',
+    required: [{ field: 'employeeName', label: 'Employee' }, { field: 'name', label: 'Certification name' }],
     transform: transformCertification,
     input: (b) => certificationInput(b),
     orderBy: { expiresAt: 'asc' },
@@ -365,6 +377,7 @@ const REGISTRY: Record<ComplianceEntity, EntityCfg> = {
   },
   findings: {
     model: 'auditFinding',
+    required: [{ field: 'title', label: 'Finding title' }],
     transform: transformFinding,
     input: (b) => findingInput(b),
     orderBy: { createdAt: 'desc' },
@@ -380,6 +393,7 @@ const REGISTRY: Record<ComplianceEntity, EntityCfg> = {
   },
   reports: {
     model: 'complianceReport',
+    required: [{ field: 'title', label: 'Report title' }],
     transform: transformReport,
     input: (b) => reportInput(b),
     orderBy: { generatedAt: 'desc' },
@@ -434,6 +448,12 @@ export class ComplianceService {
   async create(entity: ComplianceEntity, workspaceId: string, body: any, db: Db): Promise<any> {
     const cfg = this.cfg(entity);
     const data = { ...cfg.input(body, true), workspaceId };
+    for (const { field, label } of cfg.required) {
+      const v = (data as Record<string, unknown>)[field];
+      if (v === undefined || v === null || (typeof v === 'string' && v.trim() === '')) {
+        throw new ComplianceValidationError(`${label} is required`);
+      }
+    }
     const row = await (db as any)[cfg.model].create({ data });
     return cfg.transform(row);
   }

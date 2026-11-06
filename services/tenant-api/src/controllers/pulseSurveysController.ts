@@ -29,7 +29,7 @@ const TEAM_PULSE_READ_ALWAYS_KEEP = [
 export class PulseSurveysController {
   async list(req: Request, res: Response): Promise<void> {
     try {
-      const rows = await pulseSurveysService.list(getDb(req));
+      const rows = await pulseSurveysService.list(req.user!.workspaceId!, getDb(req));
       const rule = expandFieldRule(getFieldRule(req, 'team-pulse', 'view'), TEAM_PULSE_READ_MAP);
       res.json({ success: true, data: filterFields(rows, rule, TEAM_PULSE_READ_ALWAYS_KEEP) });
     } catch (error) {
@@ -40,7 +40,7 @@ export class PulseSurveysController {
 
   async getById(req: Request, res: Response): Promise<void> {
     try {
-      const row = await pulseSurveysService.getById(req.params.id as string, getDb(req));
+      const row = await pulseSurveysService.getById(req.params.id as string, req.user!.workspaceId!, getDb(req));
       if (!row) {
         res.status(404).json(errorResponse('Survey not found'));
         return;
@@ -64,7 +64,7 @@ export class PulseSurveysController {
 
   async update(req: Request, res: Response): Promise<void> {
     try {
-      const row = await pulseSurveysService.update(req.params.id as string, req.body ?? {}, getDb(req));
+      const row = await pulseSurveysService.update(req.params.id as string, req.user!.workspaceId!, req.body ?? {}, getDb(req));
       res.json({ success: true, message: 'Survey updated', data: row });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to update survey';
@@ -75,7 +75,7 @@ export class PulseSurveysController {
   async remove(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id as string;
-      await pulseSurveysService.softDelete(id, getDb(req));
+      await pulseSurveysService.softDelete(id, req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Survey deleted', data: { id } });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to delete survey';
@@ -105,7 +105,7 @@ export class PulseSurveysController {
         res.status(400).json(errorResponse('action must be delete, archive or restore'));
         return;
       }
-      const count = await pulseSurveysService.bulkAction(ids, action, getDb(req));
+      const count = await pulseSurveysService.bulkAction(ids, action, req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: `Bulk ${action} complete`, data: { count } });
     } catch (error) {
       logApiError(req, 'pulseSurveys.bulk', error);
@@ -115,7 +115,7 @@ export class PulseSurveysController {
 
   async getSummary(req: Request, res: Response): Promise<void> {
     try {
-      const data = await pulseSurveysService.getSummary(getDb(req));
+      const data = await pulseSurveysService.getSummary(req.user!.workspaceId!, getDb(req));
       res.json({ success: true, data });
     } catch (error) {
       logApiError(req, 'pulseSurveys.summary', error);

@@ -212,7 +212,14 @@ export class LeaveController {
         res.status(404).json(errorResponse('Leave request not found'));
         return;
       }
-      const guard = await assertWriteScope(req, 'edit', existing.employeeId);
+      // Self-service: the requester may cancel their own leave with the same
+      // `leave:create` grant they used to file it (the route already accepts
+      // create OR edit). Anyone else needs `leave:edit` covering the employee.
+      // Previously only `edit` was checked, so employees could never cancel.
+      const isOwn = !!req.user!.employeeId && existing.employeeId === req.user!.employeeId;
+      const guard = isOwn
+        ? await assertWriteScope(req, 'create', existing.employeeId)
+        : await assertWriteScope(req, 'edit', existing.employeeId);
       if (!guard.ok) {
         res.status(guard.status).json(errorResponse(guard.message));
         return;

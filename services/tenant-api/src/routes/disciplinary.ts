@@ -158,17 +158,17 @@ router.get(
       }
 
       const [open, resolved90, byType90, resolvedRows] = await Promise.all([
-        (db as any).disciplinaryCase.count({ where: { deletedAt: null, status: { not: 'RESOLVED' } } }),
+        (db as any).disciplinaryCase.count({ where: { workspaceId: req.user!.workspaceId!, deletedAt: null, status: { not: 'RESOLVED' } } }),
         (db as any).disciplinaryCase.count({
-          where: { deletedAt: null, status: 'RESOLVED', resolvedAt: { gte: since90 } },
+          where: { workspaceId: req.user!.workspaceId!, deletedAt: null, status: 'RESOLVED', resolvedAt: { gte: since90 } },
         }),
         (db as any).disciplinaryCase.groupBy({
           by: ['type'],
-          where: { deletedAt: null, reportedDate: { gte: since90 } },
+          where: { workspaceId: req.user!.workspaceId!, deletedAt: null, reportedDate: { gte: since90 } },
           _count: { id: true },
         }),
         (db as any).disciplinaryCase.findMany({
-          where: { deletedAt: null, status: 'RESOLVED', resolvedAt: { not: null } },
+          where: { workspaceId: req.user!.workspaceId!, deletedAt: null, status: 'RESOLVED', resolvedAt: { not: null } },
           select: { reportedDate: true, resolvedAt: true },
         }),
       ]);

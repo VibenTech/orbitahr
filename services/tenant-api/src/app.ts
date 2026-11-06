@@ -159,10 +159,12 @@ const tenantMainCorsOptions: Parameters<typeof cors>[0] = {
 
 app.use(tenantMainCorsWithPublicJobsBypass(tenantMainCorsOptions));
 
+// Request logging is skipped under NODE_ENV=test so the E2E suite's output stays readable.
+const skipRequestLog = { skip: () => process.env.NODE_ENV === 'test' };
 app.use(
   config.isDevelopment
-    ? morgan(':reqId :method :url :status :response-time ms - :res[content-length]')
-    : morgan(':reqId :remote-addr :method :url :status :res[content-length] :response-time ms'),
+    ? morgan(':reqId :method :url :status :response-time ms - :res[content-length]', skipRequestLog)
+    : morgan(':reqId :remote-addr :method :url :status :res[content-length] :response-time ms', skipRequestLog),
 );
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));

@@ -90,7 +90,7 @@ A type is only checked against a balance when its policy grants a standing entit
 <!-- BEGIN:defaults leave -->
 | Module | Super Admin | HR Manager | People Manager | Employee |
 |---|---|---|---|---|
-| `leave` | view, create, edit, delete, approve, export, import (all) | view, create, edit, approve, export (all) | view, approve (team) | view, create (own) |
+| `leave` | view, create, edit, delete, approve, export, import (all) | view, create, edit, approve, export (all) | view, approve (team); create (own) | view, create (own) |
 
 _Super Admin additionally bypasses every permission check on the API, except where a page deliberately checks for an explicit grant (see the Time Clock module)._
 <!-- END:defaults -->

@@ -80,8 +80,8 @@ export class TaxSchemeService {
     return rows.map(toRow);
   }
 
-  async getById(id: string, db: PrismaClient): Promise<TaxSchemeRow | null> {
-    const s = await db.taxScheme.findFirst({ where: { id, deletedAt: null }, include: SCHEME_INCLUDE });
+  async getById(id: string, workspaceId: string, db: PrismaClient): Promise<TaxSchemeRow | null> {
+    const s = await db.taxScheme.findFirst({ where: { id, deletedAt: null, OR: [{ workspaceId }, { workspaceId: null }] }, include: SCHEME_INCLUDE });
     return s ? toRow(s) : null;
   }
 
@@ -108,8 +108,8 @@ export class TaxSchemeService {
     return toRow(scheme);
   }
 
-  async update(id: string, patch: Record<string, unknown>, db: PrismaClient): Promise<TaxSchemeRow> {
-    const existing = await db.taxScheme.findFirst({ where: { id }, select: { id: true } });
+  async update(id: string, workspaceId: string, patch: Record<string, unknown>, db: PrismaClient): Promise<TaxSchemeRow> {
+    const existing = await db.taxScheme.findFirst({ where: { id, OR: [{ workspaceId }, { workspaceId: null }] }, select: { id: true } });
     if (!existing) throw new Error('Tax scheme not found');
 
     const data: Prisma.TaxSchemeUpdateInput = {};
@@ -133,8 +133,8 @@ export class TaxSchemeService {
   }
 
   /** Replace the full bracket set for a scheme. */
-  async setBrackets(schemeId: string, brackets: BracketInput[], db: PrismaClient): Promise<TaxSchemeRow> {
-    const existing = await db.taxScheme.findFirst({ where: { id: schemeId }, select: { id: true } });
+  async setBrackets(schemeId: string, workspaceId: string, brackets: BracketInput[], db: PrismaClient): Promise<TaxSchemeRow> {
+    const existing = await db.taxScheme.findFirst({ where: { id: schemeId, OR: [{ workspaceId }, { workspaceId: null }] }, select: { id: true } });
     if (!existing) throw new Error('Tax scheme not found');
     this.validateBrackets(brackets);
 
@@ -151,12 +151,12 @@ export class TaxSchemeService {
       }),
     ]);
 
-    const scheme = await db.taxScheme.findFirstOrThrow({ where: { id: schemeId }, include: SCHEME_INCLUDE });
+    const scheme = await db.taxScheme.findFirstOrThrow({ where: { id: schemeId, OR: [{ workspaceId }, { workspaceId: null }] }, include: SCHEME_INCLUDE });
     return toRow(scheme);
   }
 
-  async softDelete(id: string, db: PrismaClient): Promise<void> {
-    const existing = await db.taxScheme.findFirst({ where: { id, deletedAt: null }, select: { id: true } });
+  async softDelete(id: string, workspaceId: string, db: PrismaClient): Promise<void> {
+    const existing = await db.taxScheme.findFirst({ where: { id, deletedAt: null, OR: [{ workspaceId }, { workspaceId: null }] }, select: { id: true } });
     if (!existing) throw new Error('Tax scheme not found');
     await db.taxScheme.update({ where: { id }, data: { deletedAt: new Date() } });
   }

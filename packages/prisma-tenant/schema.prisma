@@ -2488,6 +2488,25 @@ model WellnessParticipation {
 // Hiring: Jobs, Interviews, Onboarding, Offboarding
 // ══════════════════════════════════════════════════════════
 
+/// Public Career API integration settings — one row per tenant DB (id "default").
+/// Restored: the model was dropped during the enterprise schema rewrite while
+/// jobBoardSettingsService still read it, so the Career API and
+/// Settings → Job board failed with a 500.
+model JobBoardSettings {
+  id                        String    @id @default("default")
+  /// bcrypt hash only — the plain secret is shown once on rotate.
+  applicationSecretHash     String?   @map("application_secret_hash")
+  applicationSecretIssuedAt DateTime? @map("application_secret_issued_at")
+  /// First characters of the last issued secret (UI identification only — not cryptographic).
+  applySecretPrefix         String?   @map("apply_secret_prefix")
+  /// Browser origins allowed to call `/api/public/jobs/*` (CORS). Managed in Jobs → Career API.
+  allowedCorsOrigins        String[]  @default([]) @map("allowed_cors_origins")
+  createdAt                 DateTime  @default(now()) @map("created_at")
+  updatedAt                 DateTime  @updatedAt @map("updated_at")
+
+  @@map("job_board_settings")
+}
+
 model Job {
   id              String         @id @default(cuid())
   workspaceId     String

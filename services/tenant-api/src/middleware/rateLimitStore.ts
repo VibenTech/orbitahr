@@ -21,10 +21,13 @@ class RedisRateLimitStore implements Store {
   // Shared backing store — hits from other instances count too
   localKeys = false;
   private windowMs = 15 * 60 * 1000;
-  private readonly keyPrefix: string;
+  // express-rate-limit uses `prefix` to distinguish independent shared stores
+  // during its double-count validation. Keep the same prefix in Redis and in
+  // that validation so separate limiter classes may safely use the same key.
+  readonly prefix: string;
 
   constructor(prefix: string, private readonly failClosed = false) {
-    this.keyPrefix = `rl:${prefix}:`;
+    this.prefix = `rl:${prefix}:`;
   }
 
   init(options: Options): void {
@@ -36,7 +39,7 @@ class RedisRateLimitStore implements Store {
       const result = (await redis!.eval(
         INCREMENT_SCRIPT,
         1,
-        this.keyPrefix + key,
+        this.prefix + key,
         String(this.windowMs),
       )) as [number, number];
       const [totalHits, pttl] = result;
@@ -53,7 +56,7 @@ class RedisRateLimitStore implements Store {
 
   async decrement(key: string): Promise<void> {
     try {
-      await redis!.decr(this.keyPrefix + key);
+      await redis!.decr(this.prefix + key);
     } catch {
       // Fail open
     }
@@ -61,7 +64,7 @@ class RedisRateLimitStore implements Store {
 
   async resetKey(key: string): Promise<void> {
     try {
-      await redis!.del(this.keyPrefix + key);
+      await redis!.del(this.prefix + key);
     } catch {
       // Fail open
     }

@@ -164,7 +164,7 @@ export class NotificationController {
     try {
       const userId = req.user?.userId;
       if (!userId) { sendResponse(res, 401, 'Unauthorized'); return; }
-      const { endpoint, p256dh, auth } = req.body as { endpoint?: string; p256dh?: string; auth?: string };
+      const { endpoint, p256dh, auth } = (req.body ?? {}) as { endpoint?: string; p256dh?: string; auth?: string };
       if (!endpoint || !p256dh || !auth) {
         sendResponse(res, 400, 'Missing endpoint, p256dh, or auth');
         return;
@@ -179,9 +179,9 @@ export class NotificationController {
   /** DELETE /api/notifications/subscribe — unregister a push subscription. */
   unsubscribe = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { endpoint } = req.body as { endpoint?: string };
+      const { endpoint } = (req.body ?? {}) as { endpoint?: string };
       if (!endpoint) { sendResponse(res, 400, 'Missing endpoint'); return; }
-      await pushService.unsubscribe(endpoint, getDb(req));
+      await pushService.unsubscribe(req.user!.userId, endpoint, getDb(req));
       sendResponse(res, 200, 'Push subscription removed');
     } catch (error) {
       sendResponse(res, 500, publicServerErrorMessage(error, 'Failed to remove push subscription'));

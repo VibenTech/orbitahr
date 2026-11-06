@@ -22,7 +22,7 @@ describe('pulseSurveysService', () => {
       },
     };
 
-    const res = await pulseSurveysService.list(db);
+    const res = await pulseSurveysService.list('ws1', db);
     expect(res.length).toBe(1);
     expect(res[0].id).toBe('s1');
     expect(res[0].title).toBe('Q1 Survey');
@@ -76,7 +76,7 @@ describe('pulseSurveysService', () => {
       },
     };
 
-    const summary = await pulseSurveysService.getSummary(db);
+    const summary = await pulseSurveysService.getSummary('ws1', db);
     expect(summary.engagementScore).toBe(75); // average of 10 and 5 is 7.5, * 10 is 75
     expect(summary.activeSurveys).toBe(1);
     expect(summary.comments.length).toBe(2);
@@ -89,6 +89,9 @@ describe('pulseSurveyResponsesService', () => {
     const db: any = {
       employee: {
         findFirst: mock(async () => ({ id: 'emp1' })),
+      },
+      teamPulseSurvey: {
+        findFirst: mock(async () => ({ id: 's1', status: 'ACTIVE', deadline: new Date(Date.now() + 86_400_000) })),
       },
       teamPulseResponse: {
         findFirst: mock(async () => null),
@@ -106,6 +109,7 @@ describe('pulseSurveyResponsesService', () => {
         score: 9,
         comment: 'Excellent place to work',
       },
+      'ws1',
       db,
     );
 

@@ -70,7 +70,7 @@ export class CommunicationController {
     try {
       const userId = req.user!.userId;
       const groupId = req.params['groupId'] as string;
-      const result = await communicationService.getGroupForUser(groupId, userId, getDb(req));
+      const result = await communicationService.getGroupForUser(groupId, userId, req.user!.workspaceId!, getDb(req));
       if (!result.success) return res.status(404).json(errorResponse(result.message));
       return res.status(200).json(successResponse(filterFields(result.data as object, commRule(req), COMMUNICATION_READ_ALWAYS_KEEP), result.message));
     } catch (error) {

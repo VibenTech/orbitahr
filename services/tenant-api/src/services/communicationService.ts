@@ -110,7 +110,10 @@ export class CommunicationService {
     return { success: true, message: 'Marked read', data: { updated: r.count } };
   }
 
-  async getGroupForUser(groupId: string, userId: string, db: PrismaClient): Promise<ApiResponse<any>> {
+  async getGroupForUser(groupId: string, userId: string, workspaceId: string, db: PrismaClient): Promise<ApiResponse<any>> {
+    // Group stores departmentId/projectId as plain columns — there are no Prisma
+    // relations to include. Including them (behind an `as any`) made Prisma
+    // reject the query, so opening ANY group or channel returned a 500.
     const membership = await db.groupMember.findUnique({
       where: { groupId_userId: { groupId, userId } },
       include: {
@@ -119,14 +122,23 @@ export class CommunicationService {
             members: {
               include: { user: { select: { id: true, name: true, avatarUrl: true } } },
             },
-            department: { select: { id: true, name: true } },
-            project: { select: { id: true, name: true } },
           },
         },
-      } as any,
+      },
     });
-    if (!membership) return { success: false, message: 'Group not found or access denied' };
-    return { success: true, message: 'Group', data: (membership as unknown as { group: unknown }).group };
+    if (!membership || membership.group.workspaceId !== workspaceId) {
+      return { success: false, message: 'Group not found or access denied' };
+    }
+    const { group } = membership;
+    const [department, project] = await Promise.all([
+      group.departmentId
+        ? db.department.findFirst({ where: { id: group.departmentId, workspaceId: group.workspaceId }, select: { id: true, name: true } })
+        : null,
+      group.projectId
+        ? db.project.findFirst({ where: { id: group.projectId, workspaceId: group.workspaceId }, select: { id: true, name: true } })
+        : null,
+    ]);
+    return { success: true, message: 'Group', data: { ...group, department, project } };
   }
 
   async getDirectMessages(

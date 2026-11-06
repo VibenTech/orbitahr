@@ -60,8 +60,7 @@ export class PositionController {
       const row = await positionService.update(req.params.id as string, patch, getDb(req));
       res.json({ success: true, message: 'Position updated', data: row });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to update position';
-      res.status(message === 'Position not found' ? 404 : 400).json(errorResponse(message));
+      sendCrudError(req, res, error, 'Failed to update position');
     }
   }
 
@@ -72,8 +71,7 @@ export class PositionController {
       await positionService.softDelete(id, getDb(req));
       res.json({ success: true, message: 'Position deleted', data: { id } });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to delete position';
-      res.status(message === 'Position not found' ? 404 : 400).json(errorResponse(message));
+      sendCrudError(req, res, error, 'Failed to delete position');
     }
   }
 
@@ -122,8 +120,7 @@ export class PositionController {
       const result = await positionService.setPermissions(req.params.id as string, permissions, getDb(req));
       res.json({ success: true, message: 'Position permissions updated', data: { permissions: result } });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to update position permissions';
-      res.status(message === 'Position not found' ? 404 : 400).json(errorResponse(message));
+      sendCrudError(req, res, error, 'Failed to update position permissions');
     }
   }
 }

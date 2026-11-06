@@ -123,6 +123,13 @@ async function loadScopedPayslip(req: Request, res: Response): Promise<PayslipDa
     res.status(404).json(errorResponse('Payslip not found'));
     return null;
   }
+  // Only workspace-wide payroll viewers (HR/finance) see slips of a run still
+  // being prepared. Employees and managers see a payslip once the run is
+  // approved — before this, a draft figure could reach an employee mid-review.
+  if (scope.employeeIds !== null && slip.runStatus !== 'approved' && slip.runStatus !== 'paid') {
+    res.status(404).json(errorResponse('Payslip not found'));
+    return null;
+  }
   return slip;
 }
 

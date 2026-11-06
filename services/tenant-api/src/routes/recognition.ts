@@ -123,14 +123,14 @@ router.get(
       const endOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
 
       const [thisMonth, lastMonth, totalPointsAgg, givers, allEmployees] = await Promise.all([
-        (db as any).recognition.count({ where: { deletedAt: null, createdAt: { gte: startOfMonth } } }),
-        (db as any).recognition.count({ where: { deletedAt: null, createdAt: { gte: startOfLastMonth, lte: endOfLastMonth } } }),
-        (db as any).recognition.aggregate({ where: { deletedAt: null, createdAt: { gte: startOfMonth } }, _sum: { points: true } }),
+        (db as any).recognition.count({ where: { workspaceId: req.user!.workspaceId!, deletedAt: null, createdAt: { gte: startOfMonth } } }),
+        (db as any).recognition.count({ where: { workspaceId: req.user!.workspaceId!, deletedAt: null, createdAt: { gte: startOfLastMonth, lte: endOfLastMonth } } }),
+        (db as any).recognition.aggregate({ where: { workspaceId: req.user!.workspaceId!, deletedAt: null, createdAt: { gte: startOfMonth } }, _sum: { points: true } }),
         (db as any).recognition.groupBy({
           by: ['giverEmployeeId'],
-          where: { deletedAt: null, createdAt: { gte: startOfMonth } },
+          where: { workspaceId: req.user!.workspaceId!, deletedAt: null, createdAt: { gte: startOfMonth } },
         }),
-        (db as any).employee.count({ where: { status: 'ACTIVE', deletedAt: null } }),
+        (db as any).employee.count({ where: { workspaceId: req.user!.workspaceId!, status: 'ACTIVE', deletedAt: null } }),
       ]);
 
       const participation = allEmployees > 0 ? Math.round((givers.length / allEmployees) * 100) : 0;
@@ -164,7 +164,7 @@ router.get(
 
       const grouped = await (db as any).recognition.groupBy({
         by: ['recipientEmployeeId'],
-        where: { deletedAt: null, createdAt: { gte: since } },
+        where: { workspaceId: req.user!.workspaceId!, deletedAt: null, createdAt: { gte: since } },
         _count: { id: true },
         _sum: { points: true },
         orderBy: { _count: { id: 'desc' } },
@@ -179,7 +179,7 @@ router.get(
         }),
         (db as any).recognition.groupBy({
           by: ['recipientEmployeeId', 'badge'],
-          where: { deletedAt: null, createdAt: { gte: since }, recipientEmployeeId: { in: employeeIds } },
+          where: { workspaceId: req.user!.workspaceId!, deletedAt: null, createdAt: { gte: since }, recipientEmployeeId: { in: employeeIds } },
           _count: { id: true },
         }),
       ]);
@@ -221,7 +221,7 @@ router.get(
       const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
       const recipients = await (db as any).recognition.findMany({
-        where: { deletedAt: null, createdAt: { gte: since } },
+        where: { workspaceId: req.user!.workspaceId!, deletedAt: null, createdAt: { gte: since } },
         select: { recipient: { select: { department: { select: { id: true, name: true } } } } },
       });
 
@@ -345,7 +345,7 @@ const updateRecognition = async (req: Request, res: Response): Promise<void> => 
     const db = getDb(req);
     const id = String(req.params['id']);
     const existing = await (db as any).recognition.findFirst({
-      where: { id, deletedAt: null },
+      where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null },
       select: { id: true, giverEmployeeId: true },
     });
     if (!existing) {
@@ -408,7 +408,7 @@ router.delete(
       const db = getDb(req);
       const id = String(req.params['id']);
       const row = await (db as any).recognition.findFirst({
-        where: { id, deletedAt: null },
+        where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null },
         select: { id: true, giverEmployeeId: true },
       });
       if (!row) {

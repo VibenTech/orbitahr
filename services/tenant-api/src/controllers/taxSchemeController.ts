@@ -30,7 +30,7 @@ export class TaxSchemeController {
   // GET /api/tax-schemes/:id
   async getById(req: Request, res: Response): Promise<void> {
     try {
-      const row = await taxSchemeService.getById(req.params.id as string, getDb(req));
+      const row = await taxSchemeService.getById(req.params.id as string, req.user!.workspaceId!, getDb(req));
       if (!row) {
         res.status(404).json(errorResponse('Tax scheme not found'));
         return;
@@ -60,7 +60,7 @@ export class TaxSchemeController {
   // PATCH/PUT /api/tax-schemes/:id
   async update(req: Request, res: Response): Promise<void> {
     try {
-      const row = await taxSchemeService.update(req.params.id as string, req.body ?? {}, getDb(req));
+      const row = await taxSchemeService.update(req.params.id as string, req.user!.workspaceId!, req.body ?? {}, getDb(req));
       res.json({ success: true, message: 'Tax scheme updated', data: row });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to update tax scheme';
@@ -76,7 +76,7 @@ export class TaxSchemeController {
         res.status(400).json(errorResponse('brackets must be an array'));
         return;
       }
-      const row = await taxSchemeService.setBrackets(req.params.id as string, brackets, getDb(req));
+      const row = await taxSchemeService.setBrackets(req.params.id as string, req.user!.workspaceId!, brackets, getDb(req));
       res.json({ success: true, message: 'Tax brackets updated', data: row });
     } catch (error) {
       sendCrudError(req, res, error, 'Failed to update tax brackets');
@@ -87,7 +87,7 @@ export class TaxSchemeController {
   async remove(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id as string;
-      await taxSchemeService.softDelete(id, getDb(req));
+      await taxSchemeService.softDelete(id, req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Tax scheme deleted', data: { id } });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to delete tax scheme';

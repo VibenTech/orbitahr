@@ -65,7 +65,8 @@ router.get(
       const db = getDb(req);
       const awardId = String(req.params['id']);
       const nominations = await (db as any).awardNomination.findMany({
-        where: { awardId },
+        // Only nominations for an award in the caller's workspace.
+        where: { awardId, award: { workspaceId: req.user!.workspaceId! } },
         orderBy: { createdAt: 'desc' },
         include: {
           nominee: { select: employeeSelect },
@@ -249,7 +250,7 @@ router.patch(
       const workspaceId = req.user!.workspaceId;
 
       const nomination = await (db as any).awardNomination.findFirst({
-        where: { id: nominationId },
+        where: { id: nominationId, award: { workspaceId: req.user!.workspaceId! } },
         include: { award: { select: { workspaceId: true } } },
       });
       if (!nomination || nomination.award.workspaceId !== workspaceId) {

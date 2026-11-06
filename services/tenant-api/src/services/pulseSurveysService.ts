@@ -28,9 +28,9 @@ export class PulseSurveysService {
     };
   }
 
-  async list(db: PrismaClient) {
+  async list(workspaceId: string, db: PrismaClient) {
     const surveys = await db.teamPulseSurvey.findMany({
-      where: { deletedAt: null },
+      where: { workspaceId, deletedAt: null },
       orderBy: { createdAt: 'desc' },
       include: {
         _count: {
@@ -41,9 +41,9 @@ export class PulseSurveysService {
     return surveys.map((s) => this.formatSurvey(s));
   }
 
-  async getById(id: string, db: PrismaClient) {
+  async getById(id: string, workspaceId: string, db: PrismaClient) {
     const s = await db.teamPulseSurvey.findFirst({
-      where: { id, deletedAt: null },
+      where: { id, workspaceId, deletedAt: null },
       include: {
         _count: {
           select: { responses: true },
@@ -72,8 +72,8 @@ export class PulseSurveysService {
     return this.formatSurvey(s);
   }
 
-  async update(id: string, patch: Record<string, any>, db: PrismaClient) {
-    const existing = await db.teamPulseSurvey.findFirst({ where: { id, deletedAt: null } });
+  async update(id: string, workspaceId: string, patch: Record<string, any>, db: PrismaClient) {
+    const existing = await db.teamPulseSurvey.findFirst({ where: { id, workspaceId, deletedAt: null } });
     if (!existing) throw new Error('Survey not found');
 
     const data: any = {};
@@ -95,8 +95,8 @@ export class PulseSurveysService {
     return this.formatSurvey(s);
   }
 
-  async softDelete(id: string, db: PrismaClient) {
-    const existing = await db.teamPulseSurvey.findFirst({ where: { id, deletedAt: null } });
+  async softDelete(id: string, workspaceId: string, db: PrismaClient) {
+    const existing = await db.teamPulseSurvey.findFirst({ where: { id, workspaceId, deletedAt: null } });
     if (!existing) throw new Error('Survey not found');
 
     await db.teamPulseSurvey.update({
@@ -107,7 +107,7 @@ export class PulseSurveysService {
   }
 
   async duplicate(id: string, workspaceId: string, db: PrismaClient) {
-    const existing = await db.teamPulseSurvey.findFirst({ where: { id, deletedAt: null } });
+    const existing = await db.teamPulseSurvey.findFirst({ where: { id, workspaceId, deletedAt: null } });
     if (!existing) throw new Error('Survey not found');
 
     const deadline = new Date();
@@ -127,17 +127,17 @@ export class PulseSurveysService {
     return this.formatSurvey(s);
   }
 
-  async bulkAction(ids: string[], action: 'delete' | 'archive' | 'restore', db: PrismaClient) {
+  async bulkAction(ids: string[], action: 'delete' | 'archive' | 'restore', workspaceId: string, db: PrismaClient) {
     if (action === 'restore') {
       const res = await db.teamPulseSurvey.updateMany({
-        where: { id: { in: ids } },
+        where: { id: { in: ids }, workspaceId },
         data: { deletedAt: null },
       });
       return res.count;
     }
     if (action === 'archive' || action === 'delete') {
       const res = await db.teamPulseSurvey.updateMany({
-        where: { id: { in: ids }, deletedAt: null },
+        where: { id: { in: ids }, workspaceId, deletedAt: null },
         data: { deletedAt: new Date() },
       });
       return res.count;
@@ -146,10 +146,10 @@ export class PulseSurveysService {
   }
 
   // --- Statistics and Summary Aggregations ---
-  async getSummary(db: PrismaClient) {
+  async getSummary(workspaceId: string, db: PrismaClient) {
     // 1. Fetch counts
     const surveys = await db.teamPulseSurvey.findMany({
-      where: { deletedAt: null },
+      where: { workspaceId, deletedAt: null },
       include: {
         responses: {
           include: {
@@ -270,7 +270,8 @@ export class PulseSurveysService {
       comments = responsesWithComments.slice(0, 10).map((r) => {
         const isAnon = r.survey.isAnonymous;
         const author = isAnon ? 'Anonymous' : (r.employee ? `${r.employee.firstName} ${r.employee.lastName}` : 'Anonymous');
-        const dept = r.employee?.department?.name || 'Undisclosed';
+        // A department can identify a respondent in a small team, so anonymous surveys hide it too.
+        const dept = isAnon ? 'Undisclosed' : (r.employee?.department?.name || 'Undisclosed');
         const tone = r.score >= 9 ? 'positive' : r.score >= 7 ? 'neutral' : 'negative';
 
         // Calculate a readable relative time

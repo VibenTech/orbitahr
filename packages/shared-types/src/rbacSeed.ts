@@ -177,6 +177,11 @@ export function buildSystemRoles(): SeedRole[] {
       canonicalRole: 'MANAGER',
       permissions: [
         ...perms(MANAGER_TEAM_MODULES, ['view', 'approve'], 'team'),
+        // A manager is an employee too: they file their own leave, expenses,
+        // overtime, documents, encashment and manual attendance like anyone else.
+        // Without this they could approve their team's leave but not request
+        // their own. (recognition is granted wider, just below.)
+        ...perms(SELF_SERVICE_MODULES.filter((m) => m !== 'recognition'), ['create'], 'own'),
         ...perms(['recognition'], ['view', 'create'], 'all'),
         // A manager's dashboard aggregates their direct reports, not just
         // themselves — dashboardService resolves row visibility from this grant.

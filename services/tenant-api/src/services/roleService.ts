@@ -193,9 +193,9 @@ export class RoleService {
       select: { id: true, isSystem: true, _count: { select: { assignments: true } } },
     });
     if (!existing) throw new Error('Role not found');
-    if (existing.isSystem) throw new Error('System roles cannot be deleted');
+    if (existing.isSystem) throw Object.assign(new Error('System roles cannot be deleted'), { statusCode: 403 });
     if (existing._count.assignments > 0) {
-      throw new Error('Cannot delete a role that is assigned to users — reassign them first');
+      throw Object.assign(new Error('Cannot delete a role that is assigned to users — reassign them first'), { statusCode: 409 });
     }
     await db.role.update({ where: { id }, data: { deletedAt: new Date() } });
     await invalidateEffectivePermissions(db);
@@ -239,7 +239,7 @@ export class RoleService {
     const role = await db.role.findFirst({ where: { id: input.roleId, deletedAt: null }, select: { id: true, name: true } });
     if (!role) throw new Error('Role not found');
     if (role.name === SUPER_ADMIN_ROLE_NAME && !actor.isSuperAdmin) {
-      throw new Error('Only a Super Admin can assign the Super Admin role');
+      throw Object.assign(new Error('Only a Super Admin can assign the Super Admin role'), { statusCode: 403 });
     }
     const user = await db.user.findFirst({ where: { id: input.userId, deletedAt: null }, select: { id: true } });
     if (!user) throw new Error('User not found');

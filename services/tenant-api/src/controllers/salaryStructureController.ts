@@ -30,7 +30,7 @@ export class SalaryStructureController {
   // GET /api/salary-structures/:id
   async getById(req: Request, res: Response): Promise<void> {
     try {
-      const row = await salaryStructureService.getById(req.params.id as string, getDb(req));
+      const row = await salaryStructureService.getById(req.params.id as string, req.user!.workspaceId!, getDb(req));
       if (!row) {
         res.status(404).json(errorResponse('Salary structure not found'));
         return;
@@ -60,7 +60,7 @@ export class SalaryStructureController {
   // PATCH/PUT /api/salary-structures/:id
   async update(req: Request, res: Response): Promise<void> {
     try {
-      const row = await salaryStructureService.update(req.params.id as string, req.body ?? {}, getDb(req));
+      const row = await salaryStructureService.update(req.params.id as string, req.user!.workspaceId!, req.body ?? {}, getDb(req));
       res.json({ success: true, message: 'Salary structure updated', data: applyStructureFieldRule(req, row) });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to update salary structure';
@@ -76,7 +76,7 @@ export class SalaryStructureController {
         res.status(400).json(errorResponse('components must be an array'));
         return;
       }
-      const row = await salaryStructureService.setComponents(req.params.id as string, components, getDb(req));
+      const row = await salaryStructureService.setComponents(req.params.id as string, req.user!.workspaceId!, components, getDb(req));
       res.json({ success: true, message: 'Structure components updated', data: applyStructureFieldRule(req, row) });
     } catch (error) {
       sendCrudError(req, res, error, 'Failed to update structure components');
@@ -87,7 +87,7 @@ export class SalaryStructureController {
   async remove(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id as string;
-      await salaryStructureService.softDelete(id, getDb(req));
+      await salaryStructureService.softDelete(id, req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Salary structure deleted', data: { id } });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to delete salary structure';

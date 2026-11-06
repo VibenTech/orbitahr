@@ -185,7 +185,7 @@ export class SuccessionService {
   }
 
   async getById(id: string, workspaceId: string, db: PrismaClient): Promise<SuccessionPlanRow | null> {
-    const row = await db.successionPlan.findFirst({ where: { id, workspaceId }, include: PLAN_INCLUDE });
+    const row = await db.successionPlan.findFirst({ where: { id, workspaceId, deletedAt: null }, include: PLAN_INCLUDE });
     return row ? toRow(row) : null;
   }
 

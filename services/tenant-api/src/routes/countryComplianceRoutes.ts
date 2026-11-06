@@ -123,6 +123,10 @@ router.get(
       const docs = await countryComplianceService.listEmployeeDocs(wsId(req), String(req.params['employeeId']), db);
       res.json(successResponse(docs, 'Employee compliance documents retrieved'));
     } catch (err) {
+      if (err instanceof Error && err.message === 'Employee not found') {
+        res.status(404).json(errorResponse('Employee not found'));
+        return;
+      }
       logApiError(req, 'compliance.employeeDocs.list', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
@@ -141,11 +145,16 @@ router.get(
     try {
       const db = getDb(req);
       const result = await countryComplianceService.getRequiredDocumentsForEmployee(
+        wsId(req),
         String(req.params['employeeId']),
         db,
       );
       res.json(successResponse(result, 'Required documents retrieved'));
     } catch (err) {
+      if (err instanceof Error && err.message === 'Employee not found') {
+        res.status(404).json(errorResponse('Employee not found'));
+        return;
+      }
       logApiError(req, 'compliance.employeeDocs.required', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
     }

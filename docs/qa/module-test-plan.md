@@ -38,23 +38,32 @@ Add browser tests for each visible action (create, edit, delete/archive, approve
 
 | Area | Actions to cover | Current starting coverage |
 | --- | --- | --- |
-| Authentication, workspaces, roles, permissions | login/logout/refresh/reset, workspace switch, role CRUD and assignment, permission denial, revoked membership | Auth service, refresh reuse, middleware, RBAC guardrails, workspace service, isolation tests |
-| People, departments, positions, documents | employee CRUD/duplicate/import, manager and department scope, document upload/access, field redaction | Employee service, department validation, document access, field enforcement integration |
-| Time and attendance | check in/out/break, manual corrections, schedules/rosters, device auth, overtime, permissions | Attendance calculations, device throttling, schedule/attendance UI checks |
-| Leave, expenses, benefits | request/decision/cancel, balances and encashment, reimbursement, enrollment and eligibility | Leave rules/service/balance edits, expense service, integration race tests |
-| Payroll and compensation | run/recalculate, payslip access, tax, salary revisions, rounding, effective dates, export | Payroll service/formulas/edge cases, tax scheme, compensation and salary revision integration |
-| Projects, tasks, assets, notifications | membership/assignment transitions, CRUD, lifecycle changes, filters, notification/email side effects | Existing project/task/asset route logic plus new email event preference service tests; route action tests still needed |
-| Compliance and people lifecycle | onboarding/offboarding tasks, expiry digests, training/documents, disciplinary/performance | Onboarding/offboarding and selected performance service tests; route action tests still needed |
+| Authentication, workspaces, roles, permissions | login/logout/refresh/reset, workspace switch, role CRUD and assignment, permission denial, revoked membership | Unit coverage plus real-app auth and RBAC E2E workflows |
+| People, departments, positions, documents | employee CRUD/duplicate/import, manager and department scope, document upload/access, field redaction | Department/position CRUD and all route gate checks; employee/document success workflows remain |
+| Time and attendance | check in/out/break, manual corrections, schedules/rosters, device auth, overtime, permissions | Real-app clock, manual entry, approval, schedule, and route gate E2E coverage |
+| Leave, expenses, benefits | request/decision/cancel, balances and encashment, reimbursement, enrollment and eligibility | Real-app leave approval stages, expense approval/reimbursement, benefit enrollment/cancel, plus endpoint gates; balance and encashment rules remain |
+| Payroll and compensation | run/recalculate, payslip access, tax, salary revisions, rounding, effective dates, export | Service tests, master-data CRUD, and endpoint gates; payroll run workflows remain |
+| Projects, tasks, assets, notifications | membership/assignment transitions, CRUD, lifecycle changes, filters, notification/email side effects | Project/task lifecycle, tenant email settings, resource CRUD, and all route gate checks |
+| Compliance and people lifecycle | onboarding/offboarding tasks, expiry digests, training/documents, disciplinary/performance | Compliance resource CRUD, route gates, and selected service tests; onboarding/offboarding workflows remain |
 | Platform administration and provisioning | tenant lifecycle, admin management, access/impersonation, CMS publication, provision/rollback | Tenant admin, provisioning, database URL, and CMS integration tests |
 | Tenant and admin web apps | forms, permission-gated actions, API payloads, error/loading/empty states, responsive interactions | Tenant route/security, query architecture, layout checks; admin CMS/layout checks |
 
-## Gaps to close
+## Current API E2E coverage
 
-- Most tenant API modules still lack request-level tests that mount the actual router with auth, permission, validation, and tenant DB middleware. Service unit coverage does not prove the endpoint wiring.
-- Route-level coverage is especially needed for settings, time clock, departments/positions, schedules/rosters, jobs/interviews, benefits, leave encashment, performance, compliance, documents, notifications, and bulk operations.
-- The tenant UI currently has a small source-level suite. Replace source-string checks with component/browser interaction tests as those modules are covered.
-- The platform API has only focused tenant-admin and CMS integration coverage. Auth, demos, tenant CRUD, access, metrics, settings, and marketing route actions need endpoint matrices.
-- The provisioning engine has provisioning and rollback coverage; add endpoint authorization, malformed payload, duplicate tenant, retry, and partial-failure cases.
+The tenant API integration command now applies migrations to a guarded local disposable database and runs the real Express app against PostgreSQL. Its E2E suites include:
+
+- A generated catalog of every mounted tenant API route. The gate matrix checks anonymous and no-permission responses, public/internal/device boundaries, and that junk requests do not cause 5xx responses.
+- Shared CRUD contracts for departments, positions, currencies, holidays, leave types/policies, expense categories, payroll components, tax and salary setup, shifts/rosters/devices, benefits/perks, performance and workforce records, hiring, announcements/spaces, document templates/folders, and compliance records.
+- Dedicated action flows for authentication/session rotation, workspace switching, roles and permission changes, attendance clock-in/break/checkout and manual approvals, leave approval stages, expense approval/reimbursement, benefit enrollment/cancellation, schedules, projects/tasks/comments, and tenant email preferences and SMTP credential masking.
+
+The route catalog is a broad gate and crash check. It does not prove successful behavior or side effects for every workflow endpoint; those still need module-specific action tests.
+
+## Remaining coverage gaps
+
+- Additional workflow tests are still needed for leave balance/encashment rules, expense rejection and side effects, benefit eligibility, payroll runs/payslips, onboarding/offboarding, documents/uploads, notification actions, and integrations.
+- Several shared master-data catalogs are deliberately tenant-wide and therefore skip the cross-workspace CRUD assertion; their ownership and expected visibility should be documented and covered at the service boundary.
+- Platform API and provisioning endpoint matrices remain separate work; current tenant E2E coverage does not establish those route actions.
+- Browser tests are still needed for the visible create/edit/delete, approval, import/export, filter/search, pagination, settings-toggle, and empty/error/loading interactions.
 
 ## Current CI boundary
 

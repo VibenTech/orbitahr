@@ -16,7 +16,9 @@ const validateAuditLogQuery = [
 ];
 
 /** Map a DB AuditLog row to the wire shape the audit-logs UI consumes.
- *  (The tenant DB is already isolated per workspace, so no workspaceId filter.) */
+ *  Workspaces share one tenant DB, so every query is filtered to the caller's
+ *  workspace — the previous comment assumed otherwise and leaked every
+ *  workspace's audit trail (IPs included) to any audit-logs viewer. */
 function transformAuditLog(row: any) {
   return {
     id: row.id,
@@ -47,7 +49,7 @@ router.get('/', authenticateToken, requirePermission('audit-logs:view') as any, 
     const limit = Math.min(100, parseInt(req.query.limit as string) || 50);
     const skip = (page - 1) * limit;
 
-    const where: Record<string, unknown> = {};
+    const where: Record<string, unknown> = { workspaceId: req.user!.workspaceId! };
     // Accept both the schema field names and the legacy UI aliases.
     const resource = req.query.resource ?? req.query.entity;
     const resourceId = req.query.resourceId ?? req.query.entityId;

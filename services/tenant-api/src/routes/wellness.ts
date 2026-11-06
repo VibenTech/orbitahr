@@ -102,7 +102,7 @@ router.get(
       const db = getDb(req);
       const { status, type } = req.query as Record<string, string | undefined>;
 
-      const where: any = { deletedAt: null };
+      const where: any = { workspaceId: req.user!.workspaceId!, deletedAt: null };
       if (status) where.status = status.toUpperCase();
       if (type) where.type = type;
 
@@ -134,10 +134,10 @@ router.get(
       const db = getDb(req);
 
       const [activeCount, totalParticipations, topStreakRow, avgScoreAgg] = await Promise.all([
-        (db as any).wellnessProgram.count({ where: { deletedAt: null, isActive: true } }),
-        (db as any).wellnessParticipation.count(),
-        (db as any).wellnessParticipation.findFirst({ orderBy: { streak: 'desc' }, select: { streak: true, employee: { select: { department: { select: { name: true } } } } } }),
-        (db as any).wellnessParticipation.aggregate({ _avg: { score: true } }),
+        (db as any).wellnessProgram.count({ where: { workspaceId: req.user!.workspaceId!, deletedAt: null, isActive: true } }),
+        (db as any).wellnessParticipation.count({ where: { wellnessProgram: { workspaceId: req.user!.workspaceId! } } }),
+        (db as any).wellnessParticipation.findFirst({ where: { wellnessProgram: { workspaceId: req.user!.workspaceId! } }, orderBy: { streak: 'desc' }, select: { streak: true, employee: { select: { department: { select: { name: true } } } } } }),
+        (db as any).wellnessParticipation.aggregate({ where: { wellnessProgram: { workspaceId: req.user!.workspaceId! } }, _avg: { score: true } }),
       ]);
 
       res.json(successResponse({
@@ -164,7 +164,7 @@ router.get(
       const db = getDb(req);
       const { programId } = req.query as Record<string, string | undefined>;
 
-      const where: any = {};
+      const where: any = { wellnessProgram: { workspaceId: req.user!.workspaceId! } };
       if (programId) where.wellnessProgramId = programId;
 
       const rows = await (db as any).wellnessParticipation.findMany({
@@ -197,7 +197,7 @@ router.get(
       const id = String(req.params['id']);
 
       const rows = await (db as any).wellnessParticipation.findMany({
-        where: { wellnessProgramId: id },
+        where: { wellnessProgramId: id, wellnessProgram: { workspaceId: req.user!.workspaceId! } },
         orderBy: { score: 'desc' },
         take: 10,
         include: { employee: { select: employeeSelect } },
@@ -232,7 +232,7 @@ router.get(
     try {
       const db = getDb(req);
       const row = await (db as any).wellnessProgram.findFirst({
-        where: { id: String(req.params['id']), deletedAt: null },
+        where: { id: String(req.params['id']), workspaceId: req.user!.workspaceId!, deletedAt: null },
         include: {
           participations: { select: { score: true } },
           _count: { select: { participations: true } },
@@ -307,7 +307,7 @@ router.put(
     try {
       const db = getDb(req);
       const id = String(req.params['id']);
-      const existing = await (db as any).wellnessProgram.findFirst({ where: { id, deletedAt: null } });
+      const existing = await (db as any).wellnessProgram.findFirst({ where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null } });
       if (!existing) {
         res.status(404).json(errorResponse('Program not found'));
         return;
@@ -352,7 +352,7 @@ router.delete(
     try {
       const db = getDb(req);
       const id = String(req.params['id']);
-      const existing = await (db as any).wellnessProgram.findFirst({ where: { id, deletedAt: null } });
+      const existing = await (db as any).wellnessProgram.findFirst({ where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null } });
       if (!existing) {
         res.status(404).json(errorResponse('Program not found'));
         return;
@@ -384,7 +384,7 @@ router.post(
       }
 
       const program = await (db as any).wellnessProgram.findFirst({
-        where: { id: programId, isActive: true, deletedAt: null },
+        where: { id: programId, workspaceId: req.user!.workspaceId!, isActive: true, deletedAt: null },
       });
       if (!program) {
         res.status(404).json(errorResponse('Program not found or inactive'));
@@ -425,7 +425,7 @@ router.put(
     try {
       const db = getDb(req);
       const id = String(req.params['participationId']);
-      const existing = await (db as any).wellnessParticipation.findFirst({ where: { id } });
+      const existing = await (db as any).wellnessParticipation.findFirst({ where: { id, wellnessProgram: { workspaceId: req.user!.workspaceId! } } });
       if (!existing) {
         res.status(404).json(errorResponse('Participation record not found'));
         return;

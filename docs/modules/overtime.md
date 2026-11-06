@@ -34,7 +34,7 @@ Records extra hours worked beyond the normal day and puts them through approval,
 <!-- BEGIN:defaults overtime -->
 | Module | Super Admin | HR Manager | People Manager | Employee |
 |---|---|---|---|---|
-| `overtime` | view, create, edit, delete, approve, export, import (all) | view, create, edit, approve, export (all) | view, approve (team) | view, create (own) |
+| `overtime` | view, create, edit, delete, approve, export, import (all) | view, create, edit, approve, export (all) | view, approve (team); create (own) | view, create (own) |
 
 _Super Admin additionally bypasses every permission check on the API, except where a page deliberately checks for an explicit grant (see the Time Clock module)._
 <!-- END:defaults -->

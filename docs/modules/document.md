@@ -43,7 +43,7 @@ Files are uploaded first with `POST /api/uploads` (category-specific allowed fil
 <!-- BEGIN:defaults document -->
 | Module | Super Admin | HR Manager | People Manager | Employee |
 |---|---|---|---|---|
-| `document` | view, create, edit, delete, approve, export, import (all) | view, create, edit, approve, export (all) | view, approve (team) | view, create (own) |
+| `document` | view, create, edit, delete, approve, export, import (all) | view, create, edit, approve, export (all) | view, approve (team); create (own) | view, create (own) |
 
 _Super Admin additionally bypasses every permission check on the API, except where a page deliberately checks for an explicit grant (see the Time Clock module)._
 <!-- END:defaults -->

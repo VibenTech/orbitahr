@@ -73,9 +73,8 @@ export class DepartmentController {
       await departmentService.softDelete(id, req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Department deleted', data: { id } });
     } catch (error) {
-      const isNotFound = error instanceof Error && error.message === 'Department not found';
-      const msg = isNotFound ? error.message : publicServerErrorMessage(error, 'Failed to delete department');
-      res.status(isNotFound ? 404 : 400).json(errorResponse(msg));
+      // 404 not found, 409 still has employees — with the service's own message.
+      sendCrudError(req, res, error, 'Failed to delete department');
     }
   }
 

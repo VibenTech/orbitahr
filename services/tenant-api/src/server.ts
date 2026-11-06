@@ -21,7 +21,7 @@ async function applyMigrationsIfDev() {
   }
 
   const result = Bun.spawnSync(
-    ['bun', 'x', 'prisma', 'migrate', 'deploy', `--schema=${schemaPath}`],
+    ['bunx', 'prisma@6.19.3', 'migrate', 'deploy', `--schema=${schemaPath}`],
     { stdout: 'inherit', stderr: 'inherit', env: { ...process.env, DATABASE_URL: databaseUrl } },
   );
 

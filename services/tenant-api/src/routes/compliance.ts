@@ -6,7 +6,7 @@ import { validateRequest } from '../middleware/validation';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
-import { complianceService, type ComplianceEntity } from '../services/complianceService';
+import { complianceService, ComplianceValidationError, type ComplianceEntity } from '../services/complianceService';
 import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
 
 const MODULE = 'compliance';
@@ -111,6 +111,10 @@ function crudRouter(entity: ComplianceEntity, label: string): Router {
         const row = await complianceService.create(entity, wsId(req), req.body, getDb(req));
         res.status(201).json(successResponse(row, `${label} created`));
       } catch (err) {
+        if (err instanceof ComplianceValidationError) {
+          res.status(400).json(errorResponse(err.message));
+          return;
+        }
         logApiError(req, `compliance.${entity}.create`, err);
         res.status(500).json(errorResponse('Internal server error', undefined, req));
       }

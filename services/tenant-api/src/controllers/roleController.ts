@@ -92,9 +92,7 @@ export class RoleController {
       );
       res.status(201).json({ success: true, message: 'Role created', data: row });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to create role';
-      const status = (error as { statusCode?: number })?.statusCode ?? 400;
-      res.status(status).json(errorResponse(message));
+      sendCrudError(req, res, error, 'Failed to create role');
     }
   }
 
@@ -117,9 +115,7 @@ export class RoleController {
       );
       res.json({ success: true, message: 'Role updated', data: row });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to update role';
-      const carried = (error as { statusCode?: number })?.statusCode;
-      res.status(carried ?? (message === 'Role not found' ? 404 : 400)).json(errorResponse(message));
+      sendCrudError(req, res, error, 'Failed to update role');
     }
   }
 
@@ -130,8 +126,7 @@ export class RoleController {
       await roleService.remove(id, getDb(req));
       res.json({ success: true, message: 'Role deleted', data: { id } });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to delete role';
-      res.status(message === 'Role not found' ? 404 : 400).json(errorResponse(message));
+      sendCrudError(req, res, error, 'Failed to delete role');
     }
   }
 
@@ -141,8 +136,7 @@ export class RoleController {
       const row = await roleService.duplicate(req.params.id as string, getDb(req));
       res.status(201).json({ success: true, message: 'Role duplicated', data: row });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to duplicate role';
-      res.status(message === 'Role not found' ? 404 : 400).json(errorResponse(message));
+      sendCrudError(req, res, error, 'Failed to duplicate role');
     }
   }
 

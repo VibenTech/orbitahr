@@ -160,7 +160,7 @@ export class DepartmentService {
     });
     if (!existing) throw new Error('Department not found');
     if (existing._count.employees > 0) {
-      throw new Error('Cannot delete a department with active employees — reassign them first');
+      throw Object.assign(new Error('Cannot delete a department with active employees — reassign them first'), { statusCode: 409 });
     }
     await db.department.update({ where: { id }, data: { deletedAt: new Date() } });
   }

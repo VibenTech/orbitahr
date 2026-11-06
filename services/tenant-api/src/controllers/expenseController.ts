@@ -4,6 +4,7 @@ import { expenseService, type ExpenseViewer } from '../services/expenseService';
 import { expenseCategoryService } from '../services/expenseCategoryService';
 import { auditService } from '../services/auditService';
 import { resolveWidestScope } from '../utils/permissionScope';
+import { isEmployeeInScope, resolveEmployeeScope } from '../utils/employeeScope';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
@@ -150,9 +151,25 @@ export class ExpenseController {
     try {
       const id = req.params.id as string;
       const db = getDb(req);
-      const existing = await db.expense.findFirst({ where: { id, workspaceId: req.user!.workspaceId! }, select: { status: true } });
+      const existing = await db.expense.findFirst({
+        where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null },
+        select: { status: true, employeeId: true },
+      });
       if (!existing) {
         res.status(404).json(errorResponse('Expense not found'));
+        return;
+      }
+      // Approve / reject / reimburse are decisions about someone's money: the
+      // decider must have the claim's owner inside their `expense:approve` scope
+      // (a team manager only decides for their team), and nobody but a Super
+      // Admin may decide their own claim. Both used to be unchecked.
+      const scope = await resolveEmployeeScope(req, 'expense', 'approve');
+      if (!scope || !isEmployeeInScope(scope, existing.employeeId)) {
+        res.status(404).json(errorResponse('Expense not found'));
+        return;
+      }
+      if (!req.user!.isSuperAdmin && existing.employeeId === req.user!.employeeId) {
+        res.status(403).json(errorResponse('You cannot approve, reject or reimburse your own expense'));
         return;
       }
       const row = await expenseService.transitionStatus(id, existing.status, next, db);

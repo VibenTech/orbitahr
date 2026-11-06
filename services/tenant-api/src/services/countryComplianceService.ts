@@ -431,11 +431,13 @@ export const countryComplianceService = {
    * Onboarding: resolve which documents/metadata fields an employee must submit,
    * based on their office's country and expat status, alongside anything already on file.
    */
-  async getRequiredDocumentsForEmployee(employeeId: string, db?: PrismaClient) {
+  async getRequiredDocumentsForEmployee(workspaceId: string, employeeId: string, db?: PrismaClient) {
     if (!db) throw new Error('DB connection required');
 
+    // Scoped to the caller's workspace — the lookup used to match an employee in
+    // ANY workspace and then generate a checklist inside that other workspace.
     const employee = await db.employee.findFirst({
-      where: { id: employeeId, deletedAt: null },
+      where: { id: employeeId, workspaceId, deletedAt: null },
       include: { office: true },
     });
     if (!employee) throw new Error('Employee not found');

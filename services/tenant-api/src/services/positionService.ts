@@ -114,7 +114,7 @@ export class PositionService {
     });
     if (!existing) throw new Error('Position not found');
     if (existing._count.employees > 0) {
-      throw new Error('Cannot delete a position with assigned employees — reassign them first');
+      throw Object.assign(new Error('Cannot delete a position with assigned employees — reassign them first'), { statusCode: 409 });
     }
     await db.position.update({ where: { id }, data: { deletedAt: new Date() } });
     // A position carries a permission baseline that stacks onto role grants, so

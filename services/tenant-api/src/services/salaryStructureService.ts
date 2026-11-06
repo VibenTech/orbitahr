@@ -90,8 +90,8 @@ export class SalaryStructureService {
     return rows.map(toRow);
   }
 
-  async getById(id: string, db: PrismaClient): Promise<SalaryStructureRow | null> {
-    const s = await db.salaryStructure.findFirst({ where: { id, deletedAt: null }, include: STRUCTURE_INCLUDE });
+  async getById(id: string, workspaceId: string, db: PrismaClient): Promise<SalaryStructureRow | null> {
+    const s = await db.salaryStructure.findFirst({ where: { id, deletedAt: null, OR: [{ workspaceId }, { workspaceId: null }] }, include: STRUCTURE_INCLUDE });
     return s ? toRow(s) : null;
   }
 
@@ -120,8 +120,8 @@ export class SalaryStructureService {
     return toRow(structure);
   }
 
-  async update(id: string, patch: Record<string, unknown>, db: PrismaClient): Promise<SalaryStructureRow> {
-    const existing = await db.salaryStructure.findFirst({ where: { id }, select: { id: true } });
+  async update(id: string, workspaceId: string, patch: Record<string, unknown>, db: PrismaClient): Promise<SalaryStructureRow> {
+    const existing = await db.salaryStructure.findFirst({ where: { id, OR: [{ workspaceId }, { workspaceId: null }] }, select: { id: true } });
     if (!existing) throw new Error('Salary structure not found');
 
     const data: Prisma.SalaryStructureUpdateInput = {};
@@ -135,15 +135,15 @@ export class SalaryStructureService {
     return toRow(structure);
   }
 
-  async softDelete(id: string, db: PrismaClient): Promise<void> {
-    const existing = await db.salaryStructure.findFirst({ where: { id, deletedAt: null }, select: { id: true } });
+  async softDelete(id: string, workspaceId: string, db: PrismaClient): Promise<void> {
+    const existing = await db.salaryStructure.findFirst({ where: { id, deletedAt: null, OR: [{ workspaceId }, { workspaceId: null }] }, select: { id: true } });
     if (!existing) throw new Error('Salary structure not found');
     await db.salaryStructure.update({ where: { id }, data: { deletedAt: new Date() } });
   }
 
   /** Replace the full component set for a structure. */
-  async setComponents(structureId: string, components: StructureComponentInput[], db: PrismaClient): Promise<SalaryStructureRow> {
-    const existing = await db.salaryStructure.findFirst({ where: { id: structureId }, select: { id: true } });
+  async setComponents(structureId: string, workspaceId: string, components: StructureComponentInput[], db: PrismaClient): Promise<SalaryStructureRow> {
+    const existing = await db.salaryStructure.findFirst({ where: { id: structureId, OR: [{ workspaceId }, { workspaceId: null }] }, select: { id: true } });
     if (!existing) throw new Error('Salary structure not found');
 
     await db.$transaction([
@@ -160,7 +160,7 @@ export class SalaryStructureService {
       }),
     ]);
 
-    const structure = await db.salaryStructure.findFirstOrThrow({ where: { id: structureId }, include: STRUCTURE_INCLUDE });
+    const structure = await db.salaryStructure.findFirstOrThrow({ where: { id: structureId, OR: [{ workspaceId }, { workspaceId: null }] }, include: STRUCTURE_INCLUDE });
     return toRow(structure);
   }
 }
