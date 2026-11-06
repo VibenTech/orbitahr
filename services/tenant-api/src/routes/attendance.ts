@@ -53,14 +53,18 @@ const validateUpdateAttendance = [
 
 const validatePunch = [...coordinateRules(), validateRequest];
 
-// Self-service — any authenticated employee with attendance:create can clock in/out.
-// The default Employee system role holds attendance:create at 'own' scope
-// (SELF_SERVICE_MODULES in rbacSeed.ts), so this is not an extra grant.
-router.post('/check-in', requirePermission('attendance:create'), validatePunch, controller.checkIn);
-router.post('/check-out', requirePermission('attendance:create'), validatePunch, controller.checkOut);
-router.post('/break/start', requirePermission('attendance:create'), controller.startBreak);
-router.post('/break/end', requirePermission('attendance:create'), controller.endBreak);
-router.get('/today', requirePermission('attendance:view'), controller.getToday);
+// Self-service punching — gated by time-clock:create, NOT attendance:create.
+// attendance:create also means "HR records attendance for anyone", so tying the
+// punch clock to it put a check-in widget in front of every admin. The default
+// Employee, People Manager and HR Manager roles hold time-clock:create
+// (rbacSeed.ts); Super Admin doesn't, and opts in from Roles & Permissions.
+// The controller always punches the actor's own linked employee record.
+router.post('/check-in', requirePermission('time-clock:create'), validatePunch, controller.checkIn);
+router.post('/check-out', requirePermission('time-clock:create'), validatePunch, controller.checkOut);
+router.post('/break/start', requirePermission('time-clock:create'), controller.startBreak);
+router.post('/break/end', requirePermission('time-clock:create'), controller.endBreak);
+// The punch card reads today's own record, so a time-clock grant alone is enough.
+router.get('/today', requireAnyPermission(['time-clock:create', 'attendance:view']), controller.getToday);
 
 // Clock-in rules (attendance policy) — read for viewers, write for editors.
 router.get('/policy', requirePermission('attendance:view'), controller.getPolicy);

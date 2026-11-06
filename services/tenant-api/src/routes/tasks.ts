@@ -8,6 +8,8 @@ import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { parseListPagination, listPaginationMeta, LIST_MAX_PAGE_SIZE } from '../utils/pagination';
 import { hasPermission } from '../utils/hasPermission';
+import { emailService } from '../services/emailService';
+import { isEmailNotificationEnabled } from '../services/emailPreferences';
 
 const router = Router();
 router.use(authenticateToken);
@@ -196,6 +198,18 @@ router.post(
         },
         include: taskInclude,
       });
+      if (Array.isArray(assigneeIds) && assigneeIds.length > 0) {
+        void (async () => {
+          if (!(await isEmailNotificationEnabled(db, 'task_assigned'))) return;
+          const [projectRow, assignees] = await Promise.all([
+            (db as any).project.findFirst({ where: { id: projectId, workspaceId }, select: { name: true } }),
+            (db as any).employee.findMany({ where: { id: { in: assigneeIds }, workspaceId, deletedAt: null }, select: { email: true, firstName: true } }),
+          ]);
+          await Promise.all(assignees.filter((person: any) => person.email).map((person: any) =>
+            emailService.sendTaskAssigned(person.email, person.firstName, title, projectRow?.name ?? 'Project', dueDate ? new Date(dueDate).toDateString() : undefined, db).catch(() => null),
+          ));
+        })().catch(() => null);
+      }
       res.status(201).json(successResponse(transformTask(row), 'Task created'));
     } catch (err) {
       logApiError(req, 'tasks.POST', err);
@@ -257,6 +271,22 @@ const updateTask = async (req: Request, res: Response): Promise<void> => {
     }
 
     const row = await (db as any).task.update({ where: { id }, data, include: taskInclude });
+    if (Array.isArray(data.assigneeIds)) {
+      const previousIds = new Set(Array.isArray(existing.assigneeIds) ? existing.assigneeIds : []);
+      const newlyAssignedIds = data.assigneeIds.filter((assigneeId: string) => !previousIds.has(assigneeId));
+      if (newlyAssignedIds.length > 0) {
+        void (async () => {
+          if (!(await isEmailNotificationEnabled(db, 'task_assigned'))) return;
+          const [projectRow, assignees] = await Promise.all([
+            (db as any).project.findFirst({ where: { id: existing.projectId, workspaceId: req.user!.workspaceId! }, select: { name: true } }),
+            (db as any).employee.findMany({ where: { id: { in: newlyAssignedIds }, workspaceId: req.user!.workspaceId!, deletedAt: null }, select: { email: true, firstName: true } }),
+          ]);
+          await Promise.all(assignees.filter((person: any) => person.email).map((person: any) =>
+            emailService.sendTaskAssigned(person.email, person.firstName, data.title ?? existing.title, projectRow?.name ?? 'Project', (data.dueDate ?? existing.dueDate)?.toString(), db).catch(() => null),
+          ));
+        })().catch(() => null);
+      }
+    }
     res.json(successResponse(transformTask(row), 'Task updated'));
   } catch (err) {
     logApiError(req, 'tasks.UPDATE', err);

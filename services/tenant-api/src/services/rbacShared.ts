@@ -1,5 +1,5 @@
 import type { FieldMode as PrismaFieldMode, PermissionAction, PermissionScope, RbacModule } from '@prisma/tenant-client';
-import { RBAC_ACTIONS, RBAC_MODULE_IDS, type RbacAction } from '@orbitahr/shared-types';
+import { RBAC_ACTIONS, RBAC_MODULE_IDS, rbacModuleSupportsAction, type RbacAction } from '@orbitahr/shared-types';
 
 /* ────────────────────────────────────────────────────────────────────
    Shared RBAC mapping — converts between the UI's lowercase Permission
@@ -113,6 +113,9 @@ export function validatePermissionInput(p: PermissionInput): void {
   }
   if (!(RBAC_ACTIONS as readonly string[]).includes(p.action)) {
     throw new Error(`Unknown action: ${p.action}`);
+  }
+  if (!rbacModuleSupportsAction(p.module, p.action)) {
+    throw new Error(`Action "${p.action}" is not available on module "${p.module}"`);
   }
   if (!['own', 'team', 'department', 'all'].includes(p.scope)) {
     throw new Error(`Invalid scope: ${p.scope}`);

@@ -2,6 +2,7 @@ import type { PrismaClient } from '@prisma/tenant-client';
 import type { ApiResponse, PaginatedResponse } from '../types';
 import { NotificationService } from './notificationService';
 import { emailService } from './emailService';
+import { isEmailNotificationEnabled } from './emailPreferences';
 
 const notificationService = new NotificationService();
 
@@ -340,9 +341,9 @@ export class ProjectService {
       notificationService
         .create(data.userId, 'Added to project', `You have been added to the project "${projectRecord.name}".`, db)
         .catch(() => {/* non-critical */});
-      emailService
-        .sendProjectAdded(user.email, user.firstName, projectRecord.name, data.role ?? 'MEMBER')
-        .catch(() => {/* non-critical */});
+      void isEmailNotificationEnabled(db, 'project_member_added').then((enabled) => enabled
+        ? emailService.sendProjectAdded(user.email, user.firstName, projectRecord.name, data.role ?? 'MEMBER', db).catch(() => null)
+        : null).catch(() => null);
     }
 
     const refreshed = await this.getProjectById(projectId, db);

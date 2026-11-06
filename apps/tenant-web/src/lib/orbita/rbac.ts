@@ -41,6 +41,9 @@ export type ModuleDef = {
   label: string;
   icon: string;
   fields: { id: string; label: string; sensitive?: boolean }[];
+  /** Actions this module supports; omitted = every action in ACTIONS.
+   *  Mirrors RBAC_MODULE_ACTIONS in packages/shared-types/src/rbacSeed.ts. */
+  actions?: ActionId[];
 };
 
 /* ------------------------------------------------------------------ */
@@ -163,6 +166,16 @@ export const MODULES: ModuleDef[] = [
       { id: "status", label: "Status" },
       { id: "overtime", label: "Overtime", sensitive: true },
     ],
+  },
+  {
+    // Self-service clock-in/out/breaks. Separate from attendance:create, which
+    // lets HR record attendance for anyone — so managing attendance doesn't
+    // put a punch clock on an admin's dashboard.
+    id: "time-clock",
+    label: "Time Clock",
+    icon: "Timer",
+    fields: [],
+    actions: ["create"],
   },
   {
     id: "performance",
@@ -539,6 +552,12 @@ export const MODULE_MAP: Record<string, ModuleDef> = Object.fromEntries(
   MODULES.map((m) => [m.id, m]),
 );
 
+/** Whether a module exposes an action at all (e.g. Time Clock is create-only). */
+export function moduleSupportsAction(moduleId: string, action: ActionId): boolean {
+  const allowed = MODULE_MAP[moduleId]?.actions;
+  return !allowed || allowed.includes(action);
+}
+
 export function getModuleFields(moduleId: string): string[] {
   return MODULE_MAP[moduleId]?.fields.map((f) => f.id) ?? [];
 }
@@ -655,7 +674,7 @@ export function resolvePermissions(
 
 export function allPermissions(): Permission[] {
   return MODULES.flatMap((m) =>
-    ACTIONS.map((a) => ({
+    ACTIONS.filter((a) => moduleSupportsAction(m.id, a.id)).map((a) => ({
       module: m.id,
       action: a.id,
       scope: "all" as Scope,
@@ -666,7 +685,7 @@ export function allPermissions(): Permission[] {
 
 export function viewAllPermissions(): Permission[] {
   return MODULES.flatMap((m) =>
-    ACTIONS.filter((a) => a.id === "view" || a.id === "export").map((a) => ({
+    ACTIONS.filter((a) => (a.id === "view" || a.id === "export") && moduleSupportsAction(m.id, a.id)).map((a) => ({
       module: m.id,
       action: a.id,
       scope: "all" as Scope,

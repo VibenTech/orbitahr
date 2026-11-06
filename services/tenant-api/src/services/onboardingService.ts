@@ -3,6 +3,8 @@ import { type ApiResponse, UserRole } from '../types';
 import { NotificationService } from './notificationService';
 import { hasPermission } from '../utils/hasPermission';
 import { logWarn, serializeErrorForLog } from '../lib/logger';
+import { emailService } from './emailService';
+import { isEmailNotificationEnabled } from './emailPreferences';
 
 const notificationService = new NotificationService();
 
@@ -105,6 +107,12 @@ export class OnboardingService {
         { type: 'info', category: 'onboarding', actionUrl: '/onboarding' },
       )
       .catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
+
+    if (employee.email) {
+      void isEmailNotificationEnabled(prisma, 'onboarding_started').then((enabled) => enabled
+        ? emailService.sendOnboardingStarted(employee.email, employee.firstName, undefined, prisma).catch(() => null)
+        : null).catch(() => null);
+    }
 
     return { success: true, message: 'Onboarding initiated', data: process };
   }

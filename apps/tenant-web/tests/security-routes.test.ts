@@ -18,7 +18,6 @@ const failingFetch = () => { globalThis.fetch = Object.assign(mock(async () => {
 const profile = (user: object) => { globalThis.fetch = Object.assign(mock(async () => Response.json({ success: true, data: user })), { preconnect: originalFetch.preconnect }); };
 
 const { proxy: guard } = await import('../src/proxy');
-const smtp = await import('../src/app/api/smtp/route');
 const campaigns = await import('../src/app/api/marketing/campaigns/route');
 const { requireSettingsPermission } = await import('../src/lib/server-settings-auth');
 const login = await import('../src/app/api/auth/login/route');
@@ -35,9 +34,33 @@ it('allows anonymous recovery pages while protecting the dashboard', () => {
 });
 
 describe('administrative mail route authorization', () => {
-  it('rejects anonymous SMTP reads, configuration writes, and marketing sends before doing work', async () => {
-    expect((await smtp.GET()).status).toBe(401);
-    expect((await smtp.POST(new Request('https://acme.orbitahr.app/api/smtp', { method: 'POST', body: '{}' }))).status).toBe(401);
+  it('forwards email settings reads, writes, and test sends to the tenant API', async () => {
+    const forwarded: Array<{ url: string; method: string }> = [];
+    globalThis.fetch = Object.assign(mock(async (input: RequestInfo | URL, init?: RequestInit) => {
+      forwarded.push({ url: String(input), method: init?.method ?? 'GET' });
+      return Response.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+    }), { preconnect: originalFetch.preconnect });
+    const requests = [
+      ['GET', ['settings', 'email-notifications']],
+      ['PUT', ['settings', 'email-notifications']],
+      ['GET', ['settings', 'email-delivery']],
+      ['PUT', ['settings', 'email-delivery']],
+      ['POST', ['settings', 'email-delivery', 'test']],
+    ] as const;
+    for (const [method, path] of requests) {
+      const response = await proxy[method](
+        new NextRequest(`https://acme.orbitahr.app/api/${path.join('/')}`, { method }),
+        { params: Promise.resolve({ path: [...path] }) },
+      );
+      expect(response.status).toBe(401);
+    }
+    expect(forwarded.map(({ url, method }) => `${method} ${new URL(url).pathname}`)).toEqual([
+      'GET /api/settings/email-notifications',
+      'PUT /api/settings/email-notifications',
+      'GET /api/settings/email-delivery',
+      'PUT /api/settings/email-delivery',
+      'POST /api/settings/email-delivery/test',
+    ]);
     expect((await campaigns.POST(new Request('https://acme.orbitahr.app/api/marketing/campaigns', { method: 'POST', body: '{"testRecipient":"victim@example.test"}' }))).status).toBe(401);
   });
 

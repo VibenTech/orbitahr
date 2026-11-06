@@ -41,12 +41,27 @@ export const RBAC_MODULE_IDS = [
   'audit-logs',
   'settings',
   'workspace',
+  'time-clock',
 ] as const;
 
 export type RbacModuleId = (typeof RBAC_MODULE_IDS)[number];
 
 export const RBAC_ACTIONS = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import'] as const;
 export type RbacAction = (typeof RBAC_ACTIONS)[number];
+
+/** Modules that only support a subset of RBAC_ACTIONS. Modules not listed
+ *  here accept every action. Mirrored by `actions` on MODULES in
+ *  apps/tenant-web/src/lib/orbita/rbac.ts. */
+export const RBAC_MODULE_ACTIONS: Partial<Record<RbacModuleId, readonly RbacAction[]>> = {
+  // A punch is always the actor's own; view/edit/approve of attendance
+  // records stay on the `attendance` module.
+  'time-clock': ['create'],
+};
+
+export function rbacModuleSupportsAction(module: string, action: string): boolean {
+  const allowed = RBAC_MODULE_ACTIONS[module as RbacModuleId];
+  return !allowed || (allowed as readonly string[]).includes(action);
+}
 
 export type RbacScope = 'own' | 'team' | 'department' | 'all';
 
@@ -80,7 +95,11 @@ function perms(
   actions: readonly RbacAction[],
   scope: RbacScope,
 ): SeedPermission[] {
-  return modules.flatMap((module) => actions.map((action) => ({ module, action, scope })));
+  return modules.flatMap((module) =>
+    actions
+      .filter((action) => rbacModuleSupportsAction(module, action))
+      .map((action) => ({ module, action, scope })),
+  );
 }
 
 // Tenant-wide structural modules excluded from the HR Manager's blanket
@@ -89,6 +108,13 @@ function perms(
 // Permissions, but the default seed shouldn't hand it to HR Manager for free
 // the moment the module becomes enforceable.
 const HR_MANAGER_EXCLUDED_MODULES = ['workspace'] as const;
+
+// Self-service clock-in/out/break. Separate from attendance:create (which also
+// means "record attendance for anyone") so managing attendance no longer
+// implies having a punch clock. Granted to every role whose holders are
+// employees who punch; Super Admin is left out — owners opt in from
+// Settings → Roles & Permissions if they clock in.
+const TIME_CLOCK_GRANT: SeedPermission = { module: 'time-clock', action: 'create', scope: 'own' };
 
 // Modules where an employee can create their own records (requests).
 // `employee` is intentionally NOT here — employees can view their own record
@@ -120,7 +146,11 @@ export function buildSystemRoles(): SeedRole[] {
       color: 'from-rose-500 to-red-600',
       isSystem: true,
       canonicalRole: 'ADMIN',
-      permissions: perms(RBAC_MODULE_IDS, RBAC_ACTIONS, 'all'),
+      permissions: perms(
+        RBAC_MODULE_IDS.filter((m) => m !== 'time-clock'),
+        RBAC_ACTIONS,
+        'all',
+      ),
     },
     {
       name: 'HR Manager',
@@ -128,11 +158,16 @@ export function buildSystemRoles(): SeedRole[] {
       color: 'from-violet-500 to-purple-600',
       isSystem: true,
       canonicalRole: 'HR',
-      permissions: perms(
-        RBAC_MODULE_IDS.filter((m) => !(HR_MANAGER_EXCLUDED_MODULES as readonly string[]).includes(m)),
-        ['view', 'create', 'edit', 'approve', 'export'],
-        'all',
-      ),
+      permissions: [
+        ...perms(
+          RBAC_MODULE_IDS.filter(
+            (m) => m !== 'time-clock' && !(HR_MANAGER_EXCLUDED_MODULES as readonly string[]).includes(m),
+          ),
+          ['view', 'create', 'edit', 'approve', 'export'],
+          'all',
+        ),
+        TIME_CLOCK_GRANT,
+      ],
     },
     {
       name: 'People Manager',
@@ -162,6 +197,7 @@ export function buildSystemRoles(): SeedRole[] {
         // Team-scope asset visibility (equipment assigned to the manager or
         // their direct reports) — full field detail, no default restriction.
         { module: 'asset', action: 'view', scope: 'team' },
+        TIME_CLOCK_GRANT,
       ],
     },
     {
@@ -183,6 +219,7 @@ export function buildSystemRoles(): SeedRole[] {
         // Own-scope asset visibility (equipment currently assigned to them),
         // with price/vendor/depreciation hidden by default.
         { module: 'asset', action: 'view', scope: 'own', fieldMode: 'exclude', fieldList: ASSET_SENSITIVE_FIELDS },
+        TIME_CLOCK_GRANT,
       ],
     },
   ];

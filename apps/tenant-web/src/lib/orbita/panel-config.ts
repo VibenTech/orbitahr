@@ -6,9 +6,10 @@
 
 export type CanonicalRole = "ADMIN" | "HR" | "MANAGER" | "EMPLOYEE" | "GUEST";
 
-// Every role gets the punch clock directly under the greeting — clocking in is a
-// self-service action an admin needs just as much as an employee, and the
-// dashboard is where people look for it.
+// Every role's layout includes the punch clock directly under the greeting. The
+// panel itself only renders for users holding time-clock:create with a linked
+// employee profile, so admins who don't punch (Super Admin by default) never
+// see it — the slot simply collapses.
 const ADMIN_PANELS = [
   "greeting",
   "punch-clock",

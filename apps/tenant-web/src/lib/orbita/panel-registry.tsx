@@ -677,7 +677,8 @@ function NoEmployeeNote({ what }: { what: string }) {
 }
 
 function PunchClockPanel() {
-  // Renders null for roles without attendance:create — the grid row collapses.
+  // Renders null without a time-clock:create grant or a linked employee
+  // profile (Super Admins included) — the grid row collapses.
   return <LivePunchCard className="" />;
 }
 

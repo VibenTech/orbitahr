@@ -9,6 +9,8 @@ import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+import { emailService } from '../services/emailService';
+import { isEmailNotificationEnabled } from '../services/emailPreferences';
 
 /* Read-side field-level policy for the expense module — maps the Role Builder's
    catalog field ids (rbac.ts) to the wire keys expenseService returns. The
@@ -154,6 +156,17 @@ export class ExpenseController {
         return;
       }
       const row = await expenseService.transitionStatus(id, existing.status, next, db);
+      if (next === 'APPROVED' || next === 'REJECTED') {
+        void (async () => {
+          if (!(await isEmailNotificationEnabled(db, 'expense_decision'))) return;
+          const claim = await db.expense.findFirst({
+            where: { id, workspaceId: req.user!.workspaceId! },
+            select: { employee: { select: { email: true, firstName: true } } },
+          });
+          const employee = claim?.employee;
+          if (employee?.email) await emailService.sendExpenseDecision(employee.email, employee.firstName, next === 'APPROVED' ? 'approved' : 'rejected', db).catch(() => null);
+        })().catch(() => null);
+      }
       auditService
         .log(db, auditService.fromReq(req), 'Update', 'Expense', id, `Expense ${next.toLowerCase()}`)
         .catch(() => null);

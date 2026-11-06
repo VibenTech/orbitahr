@@ -2,6 +2,7 @@ import type { PrismaClient } from '@prisma/tenant-client';
 import type { ApiResponse } from '../types';
 import { NotificationService } from './notificationService';
 import { hasPermission, type PermissionUser } from '../utils/hasPermission';
+import { isEmailNotificationEnabled } from './emailPreferences';
 
 const notificationService = new NotificationService();
 
@@ -159,13 +160,14 @@ export class TaskService {
     // Fire-and-forget task assignment emails
     if (data.assignedUserIds?.length) {
       import('../services/emailService').then(async ({ emailService }) => {
+        if (!(await isEmailNotificationEnabled(db, 'task_assigned'))) return;
         const assignees = await db.user.findMany({
           where: { id: { in: data.assignedUserIds! } },
           select: { email: true, firstName: true },
         });
         const dueDate = data.dueDate ? new Date(data.dueDate).toDateString() : undefined;
         for (const assignee of assignees) {
-          emailService.sendTaskAssigned(assignee.email, assignee.firstName, data.title, project.name, dueDate).catch(() => null);
+          emailService.sendTaskAssigned(assignee.email, assignee.firstName, data.title, project.name, dueDate, db).catch(() => null);
         }
       }).catch(() => null);
 

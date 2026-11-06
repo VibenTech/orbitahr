@@ -136,7 +136,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "System",
     items: [
       { id: "settings", href: "/settings", label: "Settings", icon: Settings, group: "System", description: "Workspace & system settings" },
-      { id: "smtp", href: "/settings/smtp", label: "SMTP Setup", icon: Mail, group: "System", description: "Dedicated mail server & SMTP configuration", permission: "settings:view", badge: "Admin" },
+      { id: "smtp", href: "/settings/email", label: "Email notifications", icon: Mail, group: "System", description: "Choose which HR and project emails your workspace sends", permission: "settings:view" },
       { id: "trash", href: "/trash", label: "Trash", icon: Trash2, group: "System", description: "Restore or permanently delete removed records", permission: "settings:view" },
     ],
   },

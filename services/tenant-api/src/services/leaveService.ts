@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient, LeaveStatus, LeavePolicy } from '@prisma/tenant-client';
 import type { PermissionScope } from '../utils/permissionScope';
 import { emailService } from './emailService';
+import { isEmailNotificationEnabled } from './emailPreferences';
 import { NotificationService } from './notificationService';
 import { serializableTransaction } from '../utils/serializableTransaction';
 import {
@@ -521,11 +522,12 @@ export class LeaveService {
     }
 
     if (employee.email) {
-      const send =
-        outcome === 'APPROVED'
-          ? emailService.sendLeaveApproved(employee.email, employee.firstName, leaveType.name, start, end)
-          : emailService.sendLeaveRejected(employee.email, employee.firstName, leaveType.name, start, end, request.reason ?? undefined);
-      send.catch(() => null);
+      void isEmailNotificationEnabled(db, 'leave_decision').then((enabled) => {
+        if (!enabled) return null;
+        return outcome === 'APPROVED'
+          ? emailService.sendLeaveApproved(employee.email, employee.firstName, leaveType.name, start, end, db)
+          : emailService.sendLeaveRejected(employee.email, employee.firstName, leaveType.name, start, end, request.reason ?? undefined, db);
+      }).catch(() => null);
     }
   }
 

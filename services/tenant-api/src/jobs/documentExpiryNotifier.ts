@@ -1,8 +1,6 @@
 import type { PrismaClient } from '@prisma/tenant-client';
-import { Resend } from 'resend';
-import { config } from '../config/server';
-import { ensureResendSuccess } from '../lib/resend-result';
-import { renderDocumentExpiryAlertEmail } from '../email-templates/document-expiry-alert';
+import { emailService } from '../services/emailService';
+import { isEmailNotificationEnabled } from '../services/emailPreferences';
 
 const NOTICE_WINDOWS_ASC = [30, 60, 90] as const;
 const NOTIFY_ROLE_NAMES = ['Super Admin', 'HR Manager'];
@@ -56,12 +54,6 @@ type EmployeeWithOffice = {
  * `/internal/document-expiry-scan` for the per-tenant trigger).
  */
 export class DocumentExpiryNotifier {
-  private resend: Resend;
-
-  constructor() {
-    this.resend = config.resendClient;
-  }
-
   async run(db: PrismaClient): Promise<DocumentExpiryScanResult> {
     const errors: string[] = [];
     const payload = await this.buildAlertPayload(db);
@@ -157,6 +149,7 @@ export class DocumentExpiryNotifier {
   }
 
   private async sendAlert(db: PrismaClient, payload: ExpiryAlertPayload): Promise<number> {
+    if (!(await isEmailNotificationEnabled(db, 'compliance_expiry_digest'))) return 0;
     const recipients = await db.user.findMany({
       where: {
         status: 'ACTIVE',
@@ -167,18 +160,10 @@ export class DocumentExpiryNotifier {
 
     if (!recipients.length) return 0;
 
-    const { subject, html } = renderDocumentExpiryAlertEmail(payload);
-
     let sent = 0;
     for (const recipient of recipients) {
       try {
-        const result = await this.resend.emails.send({
-          from: process.env['RESEND_FROM_EMAIL'] || 'noreply@orbitahr.app',
-          to: recipient.email,
-          subject,
-          html,
-        });
-        ensureResendSuccess(result, '[documentExpiryNotifier]');
+        await emailService.sendDocumentExpiryAlert(recipient.email, payload, db);
         sent++;
       } catch (error) {
         console.error(`[documentExpiryNotifier] Failed to send expiry alert to ${recipient.email}:`, error);

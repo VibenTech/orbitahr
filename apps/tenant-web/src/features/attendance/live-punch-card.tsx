@@ -9,8 +9,8 @@ import { Clock, LogIn, LogOut, Coffee, Play } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { attendanceApi, getPunchLocation, type TodayAttendance } from "@/lib/api/attendance";
-import { useCan } from "@/hooks/use-permission";
-import { useActiveWorkspaceId, useUser } from "@/lib/stores/auth-store";
+import { useActiveWorkspaceId, useAuthStore, useUser } from "@/lib/stores/auth-store";
+import { resolvePermissions, type Permission } from "@/lib/orbita/rbac";
 
 /**
  * Employee self-service punch widget.
@@ -34,18 +34,36 @@ function elapsedLabel(today: TodayAttendance | null, now: number): string {
   return `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m`;
 }
 
+/**
+ * Whether the signed-in user has an explicit time-clock:create grant.
+ *
+ * Deliberately NOT useCan(): that short-circuits to `true` for Super Admins,
+ * which is exactly how owners ended up with a punch clock they never asked for.
+ * A Super Admin who does clock in enables Time Clock on their role in
+ * Settings → Roles & Permissions, and it shows up here via permissionRules.
+ */
+function useHasTimeClock(): boolean {
+  const rules = useAuthStore((s) => s.user?.permissionRules) as Permission[] | undefined;
+  return React.useMemo(
+    () => resolvePermissions(rules ?? [], "time-clock", "create").allowed,
+    [rules],
+  );
+}
+
 export function LivePunchCard({ className = "mt-4" }: { className?: string } = {}) {
   const queryClient = useQueryClient();
   const workspaceId = useActiveWorkspaceId();
   const user = useUser();
-  const canPunch = useCan("attendance", "create");
+  const hasTimeClock = useHasTimeClock();
+  // Punching needs both the grant and an employee record to punch against.
+  const canPunch = hasTimeClock && !!user?.employeeId;
   const [busy, setBusy] = React.useState<string | null>(null);
   const [now, setNow] = React.useState(() => Date.now());
 
   const { data: today, isLoading } = useQuery({
     queryKey: ["attendance", workspaceId, "today"],
     queryFn: async () => (await attendanceApi.today()).data ?? null,
-    enabled: canPunch && !!user?.employeeId,
+    enabled: canPunch,
   });
 
   // Drives the live elapsed-time counter while the employee is clocked in.
@@ -55,25 +73,9 @@ export function LivePunchCard({ className = "mt-4" }: { className?: string } = {
     return () => clearInterval(t);
   }, [today?.checkIn, today?.checkOut]);
 
+  // No grant, or a login with no employee profile (e.g. a platform-created
+  // admin): render nothing rather than a card they can't act on.
   if (!canPunch) return null;
-
-  if (!user?.employeeId) {
-    return (
-      <Card className={className}>
-        <CardContent className="flex items-start gap-4 p-4">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-            <Clock className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-foreground">My attendance today</p>
-            <p className="text-[12px] text-muted-foreground">
-              Attendance is unavailable until an employee profile is linked to your account.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
 
   const checkedIn = !!today?.checkIn;
   const checkedOut = !!today?.checkOut;

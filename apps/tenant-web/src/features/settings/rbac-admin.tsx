@@ -16,7 +16,7 @@ import {
 import type { RoleRow, RoleWriteInput } from "@/lib/api/rbac";
 import type { Position } from "@/types";
 import {
-  MODULES, ACTIONS, ACTION_MAP, MODULE_MAP, getFieldLabel,
+  MODULES, ACTIONS, ACTION_MAP, MODULE_MAP, getFieldLabel, moduleSupportsAction,
   type Permission, type ActionId, type Scope, type FieldMode,
 } from "@/lib/orbita/rbac";
 import { cn } from "@/lib/utils";
@@ -309,7 +309,8 @@ function PermissionEditor({
     if (enabled) {
       const newPerm: Permission = {
         module, action,
-        scope: "all",
+        // A punch is always the actor's own, so Time Clock defaults to 'own'.
+        scope: module === "time-clock" ? "own" : "all",
         fields: { mode: "all", list: [] },
       };
       setPerms((p) => [...p.filter((x) => !(x.module === module && x.action === action)), newPerm]);
@@ -455,9 +456,18 @@ function PermissionEditor({
                     <tr key={m.id} className="border-b border-border/60 last:border-b-0 hover:bg-muted/20">
                       <td className="sticky left-0 z-10 bg-card px-4 py-2.5 font-medium text-foreground whitespace-nowrap">
                         {m.label}
-                        <span className="ml-1.5 text-[11px] text-muted-foreground">({m.fields.length} fields)</span>
+                        {m.fields.length > 0 && (
+                          <span className="ml-1.5 text-[11px] text-muted-foreground">({m.fields.length} fields)</span>
+                        )}
                       </td>
                       {ACTIONS.map((a) => {
+                        if (!moduleSupportsAction(m.id, a.id)) {
+                          return (
+                            <td key={a.id} className="px-2 py-2 text-center text-muted-foreground/40" title={`${m.label} has no ${a.label} action`}>
+                              —
+                            </td>
+                          );
+                        }
                         const perm = getPerm(m.id, a.id);
                         const enabled = !!perm;
                         return (
@@ -834,6 +844,11 @@ function PermissionMatrix() {
                   <tr key={m.id} className="border-b border-border/60 last:border-b-0 hover:bg-muted/20">
                     <td className="sticky left-0 z-10 bg-card px-4 py-2.5 font-medium text-foreground whitespace-nowrap">{m.label}</td>
                     {ACTIONS.map((a) => {
+                      if (!moduleSupportsAction(m.id, a.id)) {
+                        return (
+                          <td key={a.id} className="px-3 py-2 text-center text-muted-foreground/40">—</td>
+                        );
+                      }
                       const effective = allPerms.filter((p) => p.module === m.id && p.action === a.id);
                       const allowed = effective.length > 0;
                       const scope = effective.reduce<Scope>((acc, p) => (SCOPE_RANK[p.scope] > SCOPE_RANK[acc] ? p.scope : acc), "own");

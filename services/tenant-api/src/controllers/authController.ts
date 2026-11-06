@@ -233,13 +233,14 @@ export class AuthController {
       }
       const result = await authService.createPasswordResetToken(email, getDb(req));
       if (result) {
+        const db = getDb(req);
         const slug = getSlug(req);
         const resetUrl =
           `${config.frontendUrl}/reset-password?token=${encodeURIComponent(result.rawToken)}` +
           (slug ? `&slug=${encodeURIComponent(slug)}` : '');
         // Fire-and-forget: never block the response or reveal delivery status.
         emailService
-          .sendPasswordReset(result.email, result.firstName, resetUrl)
+          .sendPasswordReset(result.email, result.firstName, resetUrl, db)
           .catch((err) => logApiError(req, 'auth.forgotPassword.email', err));
       }
       res.json(successResponse(null, genericMessage));

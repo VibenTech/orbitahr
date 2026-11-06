@@ -9,6 +9,8 @@ import { successResponse, errorResponse } from '../utils/response';
 import { resolveWidestScope, type PermissionScope } from '../utils/permissionScope';
 import { getFieldRule, expandFieldRule, filterFields, disallowedWriteFields, canSeeField } from '../utils/fieldAccess';
 import { loadModulePolicy } from '../utils/fieldPolicyLoader';
+import { emailService } from '../services/emailService';
+import { isEmailNotificationEnabled } from '../services/emailPreferences';
 
 const router = Router();
 router.use(authenticateToken);
@@ -22,6 +24,7 @@ const CATEGORY_NAMES: Record<string, string> = {
 
 const employeeSelect = {
   id: true, firstName: true, lastName: true, avatarUrl: true,
+  email: true,
   department: { select: { name: true } },
 };
 
@@ -741,6 +744,18 @@ router.post(
         include: assetInclude,
       });
       await logHistory(db, workspaceId, id, 'ASSIGNED', { employeeId, byEmployeeId: req.user!.employeeId ?? null, previousStatus: existing.status, newStatus: 'ASSIGNED', condition: condition ?? null, notes: notes ?? null });
+      if (row.assignedTo?.email) {
+        void isEmailNotificationEnabled(db, 'asset_assigned').then((enabled) => enabled
+          ? emailService.sendAssetAssigned(row.assignedTo.email, row.assignedTo.firstName, row.name, row.tag, undefined, db).catch(() => null)
+          : null).catch(() => null);
+      }
+      if (existing.assignedToEmployeeId && existing.assignedToEmployeeId !== employeeId) {
+        void (async () => {
+          if (!(await isEmailNotificationEnabled(db, 'asset_returned'))) return;
+          const previousHolder = await (db as any).employee.findFirst({ where: { id: existing.assignedToEmployeeId, workspaceId }, select: { email: true, firstName: true } });
+          if (previousHolder?.email) await emailService.sendAssetReturned(previousHolder.email, previousHolder.firstName, existing.name, existing.tag, db).catch(() => null);
+        })().catch(() => null);
+      }
       res.json(successResponse(transformAsset(row), 'Asset assigned'));
     } catch (err) {
       logApiError(req, 'assets.assign', err);
@@ -773,6 +788,11 @@ router.post(
         include: assetInclude,
       });
       await logHistory(db, workspaceId, id, 'RETURNED', { employeeId: existing.assignedToEmployeeId, byEmployeeId: req.user!.employeeId ?? null, previousStatus: existing.status, newStatus: 'AVAILABLE', notes: req.body?.notes ?? null });
+      void (async () => {
+        if (!(await isEmailNotificationEnabled(db, 'asset_returned'))) return;
+        const previousHolder = await (db as any).employee.findFirst({ where: { id: existing.assignedToEmployeeId, workspaceId }, select: { email: true, firstName: true } });
+        if (previousHolder?.email) await emailService.sendAssetReturned(previousHolder.email, previousHolder.firstName, existing.name, existing.tag, db).catch(() => null);
+      })().catch(() => null);
       res.json(successResponse(transformAsset(row), 'Asset returned'));
     } catch (err) {
       logApiError(req, 'assets.unassign', err);

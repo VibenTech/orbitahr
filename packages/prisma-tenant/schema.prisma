@@ -180,6 +180,10 @@ enum RbacModule {
   /// gated by a raw isSuperAdmin check with no permission module to
   /// route through.
   workspace
+  /// Self-service clock-in/out/break. Split from attendance:create, which
+  /// also means "HR records attendance for anyone" — so admins no longer get
+  /// a punch clock as a side effect of managing attendance.
+  time_clock       @map("time-clock")
 }
 
 enum ApprovalStatus {

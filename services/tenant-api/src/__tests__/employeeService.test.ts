@@ -274,6 +274,7 @@ describe('EmployeeService.create — persistence', () => {
         jobType: 'REMOTE',
         city: 'San Francisco',
         country: 'US',
+        startDate: '2026-01-05',
         probationEndDate: '2026-04-05',
         contractEndDate: '2027-01-05',
         biometricId: '1001',

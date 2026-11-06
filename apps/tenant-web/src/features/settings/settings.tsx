@@ -62,7 +62,7 @@ import { RbacAdmin } from "@/features/settings/rbac-admin";
 import { DepartmentsManager } from "@/features/settings/departments-manager";
 import { CurrencyAdmin } from "@/features/settings/currency-admin";
 import { WorkspacesManager } from "@/features/settings/workspaces-manager";
-import { SmtpSettings } from "@/features/settings/smtp-settings";
+import { EmailNotificationSettings } from "@/features/settings/email-notification-settings";
 import { TIMEZONE_OPTIONS } from "@/features/settings/timezone-options";
 import { usePositions, useEmployees } from "@/hooks/use-entities";
 import { useTeamMembers, useRoles, useAssignRole, useUnassignRole } from "@/hooks/use-rbac";
@@ -117,9 +117,9 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     ],
   },
   {
-    title: "Connected & Mailing",
+    title: "Email & integrations",
     items: [
-      { id: "smtp", label: "SMTP & Mailing", icon: Mail },
+      { id: "smtp", label: "Email notifications", icon: Mail },
       { id: "integrations", label: "Integrations", icon: Plug },
       { id: "notifications", label: "Notifications", icon: Bell },
       { id: "appearance", label: "Appearance", icon: Palette },
@@ -147,7 +147,7 @@ const SECTION_META: Record<SectionId, { title: string; description: string }> = 
   currencies: { title: "Currencies", description: "Choose which currencies are available for salary and payroll" },
   team: { title: "Team & Roles", description: "Roles, permissions, and access matrix" },
   authentication: { title: "Authentication", description: "SSO, MFA, and session policies" },
-  smtp: { title: "SMTP & Mailing", description: "Outbound mail server, automated demo confirmations, and tenant credentials dispatch" },
+  smtp: { title: "Email notifications", description: "Choose which project, asset, approval, and people operations emails your workspace sends" },
   integrations: { title: "Integrations", description: "Connect OrbitaHR to your favorite tools" },
   notifications: { title: "Notifications", description: "Default notification preferences for your workspace" },
   appearance: { title: "Appearance", description: "Theme, accent color, density, and layout" },
@@ -371,7 +371,7 @@ export function SettingsModule() {
           {effectiveActive === "team" && <TeamSection onOpenRolesPermissions={() => setActive("rbac")} />}
           {effectiveActive === "rbac" && <RbacSection />}
           {effectiveActive === "authentication" && <AuthenticationSection />}
-          {effectiveActive === "smtp" && <SmtpSettings />}
+          {effectiveActive === "smtp" && <EmailNotificationSettings />}
           {effectiveActive === "integrations" && <IntegrationsSection />}
           {effectiveActive === "notifications" && <NotificationsSection />}
           {effectiveActive === "appearance" && <AppearanceSection />}

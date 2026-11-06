@@ -80,8 +80,32 @@ router.put('/general', authenticateToken, requirePermission('workspace:edit'), v
 router.get('/organization', authenticateToken, requirePermission('settings:view'), settingsController.getOrganizationSettings);
 router.put('/organization', authenticateToken, requirePermission('settings:edit'), validateOrganizationSettings, settingsController.updateOrganizationSettings);
 
-router.get('/smtp', authenticateToken, requirePermission('settings:view'), settingsController.getSmtpSettings);
-router.put('/smtp', authenticateToken, requirePermission('settings:edit'), settingsController.updateSmtpSettings);
+router.get('/email-notifications', authenticateToken, requirePermission('settings:view'), settingsController.getEmailNotificationSettings);
+router.put(
+  '/email-notifications',
+  authenticateToken,
+  requirePermission('settings:edit'),
+  body('preferences').isObject().withMessage('preferences must be an object'),
+  validateRequest,
+  settingsController.updateEmailNotificationSettings,
+);
+router.get('/email-delivery', authenticateToken, requirePermission('settings:view'), settingsController.getEmailDeliverySettings);
+router.put(
+  '/email-delivery',
+  authenticateToken,
+  requirePermission('settings:edit'),
+  body('settings').isObject().withMessage('settings must be an object'),
+  validateRequest,
+  settingsController.updateEmailDeliverySettings,
+);
+router.post(
+  '/email-delivery/test',
+  authenticateToken,
+  requirePermission('settings:edit'),
+  body('recipient').isEmail().withMessage('Enter a valid test recipient email'),
+  validateRequest,
+  settingsController.testEmailDeliverySettings,
+);
 
 router.get('/job-board', authenticateToken, requirePermission('settings:view'), jobBoardSettingsController.getStatus);
 router.put(

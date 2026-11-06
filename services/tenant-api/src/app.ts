@@ -1,4 +1,3 @@
-import { PrismaClient as MasterPrismaClient } from '@prisma/master-client';
 import {
     getTenantDbMiddleware,
     initTenantResolver,
@@ -10,6 +9,7 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import { redis } from './lib/redis';
+import { masterPrisma } from './lib/masterPrisma';
 import morgan from 'morgan';
 import type { Request } from 'express';
 import { logApiError } from './lib/logger';
@@ -116,9 +116,6 @@ import publicJobsRoutes from './routes/publicJobs';
 
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
-export const masterPrisma = new MasterPrismaClient({
-  datasources: { db: { url: process.env['MASTER_DATABASE_URL'] } },
-});
 initTenantResolver({ redisClient: redis ?? undefined, prismaClient: masterPrisma as any });
 
 // ── Express app ──────────────────────────────────────────────────────────────

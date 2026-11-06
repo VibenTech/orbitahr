@@ -1,4 +1,4 @@
-import { masterPrisma } from '../app';
+import { masterPrisma } from './masterPrisma';
 
 /**
  * Fetch enabled features from the master tenant record already available to tenant-api.

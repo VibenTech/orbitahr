@@ -8,6 +8,8 @@ import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
 import { parseListPagination, listPaginationMeta, LIST_MAX_PAGE_SIZE } from '../utils/pagination';
+import { emailService } from '../services/emailService';
+import { isEmailNotificationEnabled } from '../services/emailPreferences';
 
 const router = Router();
 router.use(authenticateToken);
@@ -205,6 +207,19 @@ router.post(
         },
         include: projectInclude,
       });
+      const invitedMemberIds = [...memberSet].filter((employeeId) => employeeId !== createdByEmployeeId);
+      if (invitedMemberIds.length > 0) {
+        void (async () => {
+          if (!(await isEmailNotificationEnabled(db, 'project_member_added'))) return;
+          const recipients = await (db as any).employee.findMany({
+            where: { id: { in: invitedMemberIds }, workspaceId, deletedAt: null },
+            select: { email: true, firstName: true },
+          });
+          await Promise.all(recipients.filter((person: any) => person.email).map((person: any) =>
+            emailService.sendProjectAdded(person.email, person.firstName, name, 'MEMBER', db).catch(() => null),
+          ));
+        })().catch(() => null);
+      }
       res.status(201).json(successResponse(transformProject(row), 'Project created'));
     } catch (err) {
       logApiError(req, 'projects.POST', err);
@@ -310,6 +325,14 @@ router.post(
       const row = await (db as any).project.findFirst({
         where: { id: projectId, workspaceId }, include: projectInclude,
       });
+      void (async () => {
+        if (!(await isEmailNotificationEnabled(db, 'project_member_added'))) return;
+        const recipient = await (db as any).employee.findFirst({
+          where: { id: employeeId, workspaceId, deletedAt: null },
+          select: { email: true, firstName: true },
+        });
+        if (recipient?.email) await emailService.sendProjectAdded(recipient.email, recipient.firstName, project.name, roleInProject, db).catch(() => null);
+      })().catch(() => null);
       res.status(201).json(successResponse(transformProject(row), 'Member added'));
     } catch (err) {
       logApiError(req, 'projects.addMember', err);
