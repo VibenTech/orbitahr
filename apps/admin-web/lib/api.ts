@@ -165,7 +165,7 @@ export interface MailLog {
   emailType: 'DEMO_CONFIRMATION' | 'DEMO_ADMIN_ALERT' | 'TENANT_CREDENTIALS' | 'CAMPAIGN' | 'TEST';
   status: 'SENT' | 'FAILED' | 'PENDING';
   error?: string | null;
-  metadata?: any;
+  metadata?: Record<string, unknown> | null;
   createdAt: string;
 }
 
@@ -461,6 +461,7 @@ export const api = {
       `/api/platform/settings/mail-logs?${q.toString()}`,
     );
   },
+  getMailLog: (id: string) => request<MailLog>(`/api/platform/settings/mail-logs/${encodeURIComponent(id)}`),
 
   // ── Marketing & Growth ─────────────────────────────────────────────────────
   getMarketingStats: () => request<MarketingStats>('/api/platform/marketing/stats'),

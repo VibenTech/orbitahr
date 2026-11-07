@@ -144,7 +144,10 @@ export async function apiRequest<T>(
       let errorBody: unknown = null;
       try {
         errorBody = await response.json();
-        errorMessage = (errorBody as { message?: string })?.message || errorMessage;
+        // Tenant-level refusals (suspended, trial expired) historically used `error`;
+        // never fall back to a bare status code when the server explained itself.
+        const body = errorBody as { message?: string; error?: string } | null;
+        errorMessage = body?.message || body?.error || errorMessage;
       } catch {
         errorMessage = response.statusText || errorMessage;
       }

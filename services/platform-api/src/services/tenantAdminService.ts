@@ -7,7 +7,7 @@ export async function findTenantAdministrator(db: PrismaClient, adminEmail: stri
   return db.user.findFirst({
     where: { email: adminEmail.trim(), status: 'ACTIVE', deletedAt: null },
     select: {
-      id: true, email: true, name: true,
+      id: true, email: true, name: true, passwordHash: true,
       memberships: {
         where: { status: 'ACTIVE', deletedAt: null, workspace: { deletedAt: null } },
         orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
@@ -45,7 +45,7 @@ export async function createTenantAdministrator(
   });
 }
 
-export async function resetTenantAdministratorPassword(db: PrismaClient, userId: string, passwordHash: string) {
+export async function resetTenantAdministratorPassword(db: PrismaClient, userId: string, passwordHash: string | null) {
   await db.$transaction([
     db.user.update({ where: { id: userId }, data: { passwordHash } }),
     db.session.deleteMany({ where: { userId } }),

@@ -41,14 +41,15 @@ export function requireActiveTenant(
   }
 
   if (!req.tenant.isActive) {
-    res.status(403).json({ error: 'This workspace has been suspended' });
+    res.status(403).json({ success: false, code: 'TENANT_SUSPENDED', message: 'Your workspace has been suspended. Please contact your administrator to reactivate it.' });
     return;
   }
 
   if (req.tenant.trialEndsAt && new Date() > new Date(req.tenant.trialEndsAt)) {
     res.status(402).json({
-      error: 'Trial period has expired',
-      message: 'Please contact your administrator to activate your subscription',
+      success: false,
+      code: 'TRIAL_EXPIRED',
+      message: 'Your trial period has expired. Please contact your administrator to activate your subscription.',
     });
     return;
   }

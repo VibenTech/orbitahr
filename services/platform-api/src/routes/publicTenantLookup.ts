@@ -33,7 +33,7 @@ router.get('/lookup', lookupLimiter, async (req, res) => {
   }
 
   if (!tenant.isActive) {
-    res.status(403).json({ error: 'This workspace has been suspended' });
+    res.status(403).json({ success: false, code: 'TENANT_SUSPENDED', message: 'Your workspace has been suspended. Please contact your administrator to reactivate it.' });
     return;
   }
 

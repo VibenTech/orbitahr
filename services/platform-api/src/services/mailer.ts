@@ -25,6 +25,8 @@ export interface SendMailOptions {
   text?: string;
   type: 'DEMO_CONFIRMATION' | 'DEMO_ADMIN_ALERT' | 'TENANT_CREDENTIALS' | 'CAMPAIGN' | 'TEST';
   metadata?: Record<string, unknown>;
+  logPreviewHtml?: string;
+  logPreviewText?: string;
 }
 
 // ── Default Platform Settings Singleton ─────────────────────────────────────
@@ -84,6 +86,13 @@ export function createTransporter(settings: SmtpSettings) {
 export async function sendPlatformMail(options: SendMailOptions): Promise<{ success: boolean; messageId?: string; error?: string }> {
   const settings = await getPlatformSettings();
   const from = `"${settings.fromName || 'OrbitaHR'}" <${settings.fromEmail || 'noreply@orbitahr.app'}>`;
+  const logMetadata = {
+    ...options.metadata,
+    previewHtml: options.logPreviewHtml ?? options.html,
+    ...(options.logPreviewText ?? options.text
+      ? { previewText: options.logPreviewText ?? options.text }
+      : {}),
+  };
 
   // 1. Try Resend if configured via env
   const resendApiKey = process.env['RESEND_API_KEY'];
@@ -105,7 +114,7 @@ export async function sendPlatformMail(options: SendMailOptions): Promise<{ succ
           subject: options.subject,
           emailType: options.type,
           status: 'SENT',
-          metadata: { ...options.metadata, provider: 'resend', messageId: data.data?.id } as any,
+          metadata: { ...logMetadata, provider: 'resend', messageId: data.data?.id } as any,
         },
       });
 
@@ -119,7 +128,7 @@ export async function sendPlatformMail(options: SendMailOptions): Promise<{ succ
           emailType: options.type,
           status: 'FAILED',
           error: err?.message || String(err),
-          metadata: options.metadata as any,
+          metadata: logMetadata as any,
         },
       });
       // Fall through to SMTP if configured
@@ -144,7 +153,7 @@ export async function sendPlatformMail(options: SendMailOptions): Promise<{ succ
         subject: options.subject,
         emailType: options.type,
         status: 'SENT',
-        metadata: { ...options.metadata, provider: settings.smtpHost ? 'smtp' : 'stream', messageId: info.messageId } as any,
+        metadata: { ...logMetadata, provider: settings.smtpHost ? 'smtp' : 'stream', messageId: info.messageId } as any,
       },
     });
 
@@ -158,7 +167,7 @@ export async function sendPlatformMail(options: SendMailOptions): Promise<{ succ
         emailType: options.type,
         status: 'FAILED',
         error: err?.message || String(err),
-        metadata: options.metadata as any,
+        metadata: logMetadata as any,
       },
     });
     return { success: false, error: err?.message || 'Failed to dispatch email' };
@@ -221,7 +230,12 @@ export async function testSmtpConnection(
         subject: 'OrbitaHR Mail Server Test — Connection Verified',
         emailType: 'TEST',
         status: 'SENT',
-        metadata: { host: settings.smtpHost, port: settings.smtpPort },
+        metadata: {
+          host: settings.smtpHost,
+          port: settings.smtpPort,
+          previewHtml: testHtml,
+          previewText: 'OrbitaHR Mail Server Test: Connection Verified. Your mail configuration is active and working.',
+        },
       },
     });
 
@@ -334,68 +348,58 @@ export function getTenantCredentialsTemplate(data: {
   tenantName: string;
   slug: string;
   adminEmail: string;
-  tempPassword?: string;
+  tempPassword: string;
   plan: string;
   features?: string[];
   loginUrl?: string;
 }): { subject: string; html: string; text: string } {
   const loginUrl = data.loginUrl || `https://${data.slug}.orbitahr.app/login`;
   const subject = `Welcome to OrbitaHR — Access Credentials for ${data.tenantName}`;
+  const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[char]!);
+  const tenantName = escapeHtml(data.tenantName);
+  const slug = escapeHtml(data.slug);
+  const adminEmail = escapeHtml(data.adminEmail);
+  const tempPassword = escapeHtml(data.tempPassword);
+  const safeLoginUrl = escapeHtml(loginUrl);
+  const plan = escapeHtml(data.plan);
   const html = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 36px; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; color: #1e293b;">
-      <div style="text-align: center; margin-bottom: 28px;">
-        <h1 style="color: #4338ca; font-size: 26px; margin: 0 0 6px; font-weight: 700;">OrbitaHR</h1>
-        <p style="color: #64748b; font-size: 14px; margin: 0;">Enterprise Human Resource Management Platform</p>
-      </div>
-
-      <h2 style="font-size: 18px; color: #0f172a; margin-bottom: 12px;">Your Organization Workspace is Ready</h2>
-      <p style="font-size: 14px; color: #475569; line-height: 1.6; margin-bottom: 24px;">
-        An enterprise workspace for <strong>${data.tenantName}</strong> has been provisioned on the <strong>${data.plan}</strong> tier. Below are your administrative access credentials.
-      </p>
-
-      <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 20px; margin-bottom: 24px;">
-        <table style="width: 100%; font-size: 14px; color: #334155; border-collapse: collapse;">
-          <tr>
-            <td style="padding: 8px 0; font-weight: 600; width: 140px; color: #64748b;">Workspace URL:</td>
-            <td><a href="${loginUrl}" style="color: #4f46e5; font-weight: 600; text-decoration: none;">${loginUrl}</a></td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 0; font-weight: 600; color: #64748b;">Workspace Slug:</td>
-            <td><code style="background: #e2e8f0; padding: 2px 8px; border-radius: 4px; font-weight: 600; font-family: monospace;">${data.slug}</code></td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 0; font-weight: 600; color: #64748b;">Admin Email:</td>
-            <td style="font-weight: 600;">${data.adminEmail}</td>
-          </tr>
-          ${data.tempPassword ? `
-          <tr>
-            <td style="padding: 8px 0; font-weight: 600; color: #64748b;">Initial Password:</td>
-            <td><code style="background: #fef08a; color: #854d0e; padding: 3px 8px; border-radius: 4px; font-weight: bold; font-family: monospace;">${data.tempPassword}</code></td>
-          </tr>` : ''}
-          <tr>
-            <td style="padding: 8px 0; font-weight: 600; color: #64748b;">Plan Tier:</td>
-            <td><span style="background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: bold;">${data.plan}</span></td>
-          </tr>
-        </table>
-      </div>
-
-      <div style="text-align: center; margin: 32px 0;">
-        <a href="${loginUrl}" style="display: inline-block; background: #4f46e5; color: #ffffff; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: 600; box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.2);">
-          Sign In to Your Workspace →
-        </a>
-      </div>
-
-      <div style="background: #fffbeb; border: 1px solid #fef3c7; border-radius: 8px; padding: 14px 16px; margin-bottom: 24px;">
-        <p style="margin: 0; color: #92400e; font-size: 12px; line-height: 1.5;">
-          🔒 <strong>Security Guidance:</strong> We recommend updating your administrative password immediately after logging in by visiting <strong>Settings → Account & Security</strong>.
-        </p>
-      </div>
-
-      <p style="font-size: 12px; color: #94a3b8; text-align: center; margin: 0;">
-        OrbitaHR Support Team · Need assistance? Reach us at <a href="mailto:support@orbitahr.app" style="color: #6366f1;">support@orbitahr.app</a>
-      </p>
+    <div style="margin:0;padding:32px 12px;background-color:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#040B32;">
+      <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:640px;margin:0 auto;background-color:#ffffff;border:1px solid #dbe4ea;border-radius:16px;overflow:hidden;">
+        <tr><td style="padding:28px 32px;background-color:#040B32;text-align:center;">
+          <div style="font-size:28px;line-height:1.2;font-weight:700;letter-spacing:-.5px;color:#ffffff;">Orbita<span style="color:#54c3d0;">HR</span></div>
+          <div style="margin-top:7px;font-size:13px;line-height:1.5;color:#d7e4ed;">People operations, all in one place</div>
+        </td></tr>
+        <tr><td style="padding:32px 36px 12px;">
+          <div style="display:inline-block;padding:6px 10px;border-radius:999px;background-color:#e6f5f6;color:#087889;font-size:12px;line-height:1.2;font-weight:700;">WORKSPACE READY</div>
+          <h1 style="margin:14px 0 10px;font-size:25px;line-height:1.25;color:#040B32;">Welcome to ${tenantName}</h1>
+          <p style="margin:0;color:#425466;font-size:15px;line-height:1.65;">Your OrbitaHR workspace is ready. Use the tenant-specific sign-in details below to access <strong>${tenantName}</strong>.</p>
+        </td></tr>
+        <tr><td style="padding:18px 36px 8px;">
+          <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid #dbe4ea;border-radius:12px;background-color:#f8fbfc;">
+            <tr><td style="padding:18px 20px 6px;color:#536678;font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;">Your sign-in credentials</td></tr>
+            <tr><td style="padding:10px 20px;border-top:1px solid #e4ebef;color:#536678;font-size:13px;">Tenant workspace</td></tr>
+            <tr><td style="padding:0 20px 12px;color:#040B32;font-size:15px;font-weight:700;">${tenantName} <span style="color:#64748b;font-weight:400;">(${slug})</span></td></tr>
+            <tr><td style="padding:10px 20px;border-top:1px solid #e4ebef;color:#536678;font-size:13px;">Workspace URL</td></tr>
+            <tr><td style="padding:0 20px 12px;font-size:15px;font-weight:700;word-break:break-word;"><a href="${safeLoginUrl}" style="color:#087889;text-decoration:underline;">${safeLoginUrl}</a></td></tr>
+            <tr><td style="padding:10px 20px;border-top:1px solid #e4ebef;color:#536678;font-size:13px;">Admin email</td></tr>
+            <tr><td style="padding:0 20px 12px;color:#040B32;font-size:15px;font-weight:700;word-break:break-word;">${adminEmail}</td></tr>
+            <tr><td style="padding:10px 20px;border-top:1px solid #e4ebef;color:#536678;font-size:13px;">Temporary password</td></tr>
+            <tr><td style="padding:0 20px 18px;"><code style="display:inline-block;padding:9px 12px;border:1px solid #9bd3d9;border-radius:7px;background-color:#e6f5f6;color:#045c68;font-family:Consolas,monospace;font-size:16px;font-weight:700;line-height:1.4;word-break:break-all;">${tempPassword}</code></td></tr>
+          </table>
+        </td></tr>
+        <tr><td style="padding:20px 36px;text-align:center;">
+          <a href="${safeLoginUrl}" style="display:inline-block;padding:14px 24px;border-radius:8px;background-color:#098A9E;color:#ffffff;font-size:15px;line-height:1.2;font-weight:700;text-decoration:none;">Sign in to ${tenantName}</a>
+          <p style="margin:12px 0 0;color:#64748b;font-size:13px;line-height:1.5;">Plan: <strong style="color:#040B32;">${plan}</strong></p>
+        </td></tr>
+        <tr><td style="padding:18px 36px;background-color:#fff8e8;border-top:1px solid #f3e4bd;">
+          <p style="margin:0;color:#674d19;font-size:13px;line-height:1.6;"><strong>Keep your account secure.</strong> This is a temporary password. Sign in and change it as soon as possible. If you did not expect this email, contact your OrbitaHR administrator.</p>
+        </td></tr>
+        <tr><td style="padding:20px 28px;text-align:center;color:#64748b;font-size:12px;line-height:1.6;">Sent by OrbitaHR for the <strong style="color:#040B32;">${tenantName}</strong> workspace.<br>Need help? <a href="mailto:support@orbitahr.app" style="color:#087889;">support@orbitahr.app</a></td></tr>
+      </table>
     </div>
   `;
-  const text = `Welcome to OrbitaHR!\n\nYour workspace for ${data.tenantName} is ready.\n\nLogin URL: ${loginUrl}\nWorkspace Slug: ${data.slug}\nAdmin Email: ${data.adminEmail}\n${data.tempPassword ? `Initial Password: ${data.tempPassword}\n` : ''}Plan: ${data.plan}\n\nPlease change your temporary password upon initial sign in.\n`;
+  const text = `Welcome to OrbitaHR, ${data.tenantName}.\n\nYour tenant workspace is ready.\n\nWorkspace: ${data.tenantName} (${data.slug})\nSign-in URL: ${loginUrl}\nAdmin email: ${data.adminEmail}\nTemporary password: ${data.tempPassword}\nPlan: ${data.plan}\n\nSign in and change this temporary password as soon as possible.\n\nOrbitaHR Support: support@orbitahr.app\n`;
   return { subject, html, text };
 }

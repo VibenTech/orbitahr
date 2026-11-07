@@ -1,4 +1,5 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
+import { randomBytes } from 'node:crypto';
 import axios from 'axios';
 import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
@@ -150,6 +151,14 @@ router.post('/', sensitiveMutationLimiter, async (req: Request, res: Response, n
         plan,
         features,
       });
+      const auditTmpl = getTenantCredentialsTemplate({
+        tenantName: name,
+        slug,
+        adminEmail,
+        tempPassword: '[Hidden for security]',
+        plan,
+        features,
+      });
 
       sendPlatformMail({
         to: adminEmail,
@@ -158,6 +167,8 @@ router.post('/', sensitiveMutationLimiter, async (req: Request, res: Response, n
         text: credTmpl.text,
         type: 'TENANT_CREDENTIALS',
         metadata: { tenantSlug: slug },
+        logPreviewHtml: auditTmpl.html,
+        logPreviewText: auditTmpl.text,
       }).catch((err) => console.error('[tenants.create] credentials dispatch error:', err));
     }
 
@@ -498,15 +509,40 @@ router.post('/:id/resend-credentials', sensitiveMutationLimiter, async (req: Req
   try {
     const tenant = await masterPrisma.tenant.findUnique({ where: { id: req.params['id'] } });
     if (!tenant) { platformFail(res, 404, 'Tenant not found'); return; }
+    if (!tenant.secretsPath) {
+      platformFail(res, 400, 'Tenant has no database configuration');
+      return;
+    }
+
+    const db = await getTenantDb(tenant.slug, tenant.secretsPath);
+    const adminUser = await findTenantAdministrator(db, tenant.adminEmail);
+    if (!adminUser) {
+      platformFail(res, 404, 'No active tenant administrator found');
+      return;
+    }
+
+    const tempPassword = randomBytes(24).toString('base64url');
+    const previousPasswordHash = adminUser.passwordHash;
+    const passwordHash = await bcrypt.hash(tempPassword, 12);
 
     const credTmpl = getTenantCredentialsTemplate({
       tenantName: tenant.name,
       slug: tenant.slug,
       adminEmail: tenant.adminEmail,
+      tempPassword,
+      plan: tenant.plan,
+      features: tenant.features,
+    });
+    const auditTmpl = getTenantCredentialsTemplate({
+      tenantName: tenant.name,
+      slug: tenant.slug,
+      adminEmail: tenant.adminEmail,
+      tempPassword: '[Hidden for security]',
       plan: tenant.plan,
       features: tenant.features,
     });
 
+    await resetTenantAdministratorPassword(db, adminUser.id, passwordHash);
     const result = await sendPlatformMail({
       to: tenant.adminEmail,
       subject: credTmpl.subject,
@@ -514,12 +550,15 @@ router.post('/:id/resend-credentials', sensitiveMutationLimiter, async (req: Req
       text: credTmpl.text,
       type: 'TENANT_CREDENTIALS',
       metadata: { tenantSlug: tenant.slug, isResend: true },
+      logPreviewHtml: auditTmpl.html,
+      logPreviewText: auditTmpl.text,
     });
 
     if (result.success) {
-      platformOk(res, { message: `Credentials email re-dispatched to ${tenant.adminEmail}` });
+      platformOk(res, { message: `New temporary sign-in credentials emailed to ${tenant.adminEmail}. The previous password is no longer valid.` });
     } else {
-      platformFail(res, 500, result.error || 'Failed to dispatch credentials email');
+      await resetTenantAdministratorPassword(db, adminUser.id, previousPasswordHash);
+      platformFail(res, 500, result.error || 'Failed to send credentials. The previous password remains active.');
     }
   } catch (err) {
     next(err);

@@ -16,7 +16,11 @@ import {
   Save,
   Check,
   Zap,
+  Eye,
+  X,
 } from 'lucide-react';
+
+type MailSettingsTab = 'settings' | 'test' | 'logs';
 
 const PRESETS = [
   { id: 'custom', name: 'Custom SMTP', host: '', port: 587, secure: false },
@@ -64,12 +68,38 @@ export default function SmtpSettingsPage() {
   const [logsLoading, setLogsLoading] = useState(false);
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [activeTab, setActiveTab] = useState<MailSettingsTab>('settings');
+  const [selectedLog, setSelectedLog] = useState<MailLog | null>(null);
+  const [logDetailLoading, setLogDetailLoading] = useState(false);
+  const [logDetailError, setLogDetailError] = useState<string | null>(null);
+  const [logPreviewMode, setLogPreviewMode] = useState<'preview' | 'text'>('preview');
+
+  const visibleTabs: { id: MailSettingsTab; label: string; icon: typeof Sliders }[] = [];
+  if (canViewSettings) visibleTabs.push({ id: 'settings', label: 'Settings', icon: Sliders });
+  if (canViewSettings && canTestConnection) visibleTabs.push({ id: 'test', label: 'Test', icon: Terminal });
+  if (canViewMailLogs) visibleTabs.push({ id: 'logs', label: 'Logs', icon: Clock });
 
   useEffect(() => {
     if (canViewSettings) loadSettings();
     else setLoading(false);
     if (canViewMailLogs) loadLogs();
   }, [canViewSettings, canViewMailLogs]);
+
+  useEffect(() => {
+    if (visibleTabs.length && !visibleTabs.some((tab) => tab.id === activeTab)) {
+      setActiveTab(visibleTabs[0]!.id);
+    }
+  }, [canViewSettings, canTestConnection, canViewMailLogs, activeTab]);
+
+  useEffect(() => {
+    if (!selectedLog) return;
+    document.getElementById('mail-log-close')?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectedLog(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedLog]);
 
   async function loadSettings() {
     setLoading(true);
@@ -86,19 +116,36 @@ export default function SmtpSettingsPage() {
     }
   }
 
-  async function loadLogs() {
+  async function loadLogs(filters: { type?: string; status?: string } = {
+    type: typeFilter || undefined,
+    status: statusFilter || undefined,
+  }) {
     setLogsLoading(true);
     try {
       const data = await api.getMailLogs({
         limit: 30,
-        type: typeFilter || undefined,
-        status: statusFilter || undefined,
+        type: filters.type,
+        status: filters.status,
       });
       setLogs(data.logs);
     } catch (err: any) {
       console.error('Failed to load mail logs:', err);
     } finally {
       setLogsLoading(false);
+    }
+  }
+
+  async function openLog(log: MailLog) {
+    setSelectedLog(log);
+    setLogDetailError(null);
+    setLogDetailLoading(true);
+    setLogPreviewMode('preview');
+    try {
+      setSelectedLog(await api.getMailLog(log.id));
+    } catch (err) {
+      setLogDetailError(err instanceof Error ? err.message : 'Could not load this message.');
+    } finally {
+      setLogDetailLoading(false);
     }
   }
 
@@ -114,8 +161,8 @@ export default function SmtpSettingsPage() {
     }));
   }
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSave(e?: React.FormEvent) {
+    e?.preventDefault();
     setSaving(true);
     setError(null);
     setSavedSuccess(false);
@@ -161,8 +208,15 @@ export default function SmtpSettingsPage() {
     }
   }
 
-  return (
+  const selectedPreviewHtml = typeof selectedLog?.metadata?.previewHtml === 'string'
+    ? selectedLog.metadata.previewHtml
+    : '';
+  const selectedPreviewText = typeof selectedLog?.metadata?.previewText === 'string'
+    ? selectedLog.metadata.previewText
+    : '';
 
+  return (
+    <>
       <div className="admin-page-container">
         {/* Header */}
         <div className="admin-page-header">
@@ -174,8 +228,9 @@ export default function SmtpSettingsPage() {
               Configure master mail delivery, live connection diagnostics, and automated platform event triggers.
             </p>
           </div>
-          {canManageSettings && <button
-            onClick={handleSave}
+          {canManageSettings && activeTab === 'settings' && <button
+            type="button"
+            onClick={() => void handleSave()}
             disabled={saving || loading}
             className={`admin-btn ${savedSuccess ? 'admin-btn-success' : 'admin-btn-primary'}`}
             style={{
@@ -221,7 +276,45 @@ export default function SmtpSettingsPage() {
           </div>
         )}
 
-        {canViewSettings && <fieldset disabled={!canManageSettings} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 24, marginBottom: 32, border: 0, padding: 0, minWidth: 0 }}>
+        <div className="mail-settings-tabs" role="tablist" aria-label="Mail server settings">
+          {visibleTabs.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`mail-tab-${id}`}
+              aria-selected={activeTab === id}
+              aria-controls={`mail-panel-${id}`}
+              tabIndex={activeTab === id ? 0 : -1}
+              className={`mail-settings-tab${activeTab === id ? ' is-active' : ''}`}
+              onKeyDown={(event) => {
+                const index = visibleTabs.findIndex((tab) => tab.id === id);
+                let nextIndex = index;
+                if (event.key === 'ArrowRight') nextIndex = (index + 1) % visibleTabs.length;
+                else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + visibleTabs.length) % visibleTabs.length;
+                else if (event.key === 'Home') nextIndex = 0;
+                else if (event.key === 'End') nextIndex = visibleTabs.length - 1;
+                else return;
+                event.preventDefault();
+                const nextTab = visibleTabs[nextIndex];
+                if (!nextTab) return;
+                setActiveTab(nextTab.id);
+                if (nextTab.id === 'logs') void loadLogs();
+                document.getElementById(`mail-tab-${nextTab.id}`)?.focus();
+              }}
+              onClick={() => {
+                setActiveTab(id);
+                if (id === 'logs') void loadLogs();
+              }}
+            >
+              <Icon size={16} aria-hidden="true" /> {label}
+            </button>
+          ))}
+        </div>
+
+        {visibleTabs.length === 0 && <div className="admin-empty">You don’t have permission to view mail settings, tests, or logs.</div>}
+
+        {canViewSettings && activeTab === 'settings' && <fieldset id="mail-panel-settings" role="tabpanel" aria-labelledby="mail-tab-settings" disabled={!canManageSettings} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 24, marginBottom: 32, border: 0, padding: 0, minWidth: 0 }}>
           {/* Column 1: Server Config & Presets */}
           <div style={{ background: 'var(--card, #fff)', border: '1px solid var(--border, #e2e8f0)', borderRadius: 12, padding: 24 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
@@ -499,7 +592,7 @@ export default function SmtpSettingsPage() {
         </fieldset>}
 
         {/* Section: Live Connection Diagnostics */}
-        {canTestConnection && canViewSettings && <div style={{ background: 'var(--card, #fff)', border: '1px solid var(--border, #e2e8f0)', borderRadius: 12, padding: 24, marginBottom: 32 }}>
+        {canTestConnection && canViewSettings && activeTab === 'test' && <div id="mail-panel-test" role="tabpanel" aria-labelledby="mail-tab-test" style={{ background: 'var(--card, #fff)', border: '1px solid var(--border, #e2e8f0)', borderRadius: 12, padding: 24, marginBottom: 32 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Terminal size={18} style={{ color: '#0284c7' }} />
@@ -575,7 +668,7 @@ export default function SmtpSettingsPage() {
         </div>}
 
         {/* Section: Live Transmission Audit / Mail Logs */}
-        {canViewMailLogs && <div style={{ background: 'var(--card, #fff)', border: '1px solid var(--border, #e2e8f0)', borderRadius: 12, padding: 24 }}>
+        {canViewMailLogs && activeTab === 'logs' && <div id="mail-panel-logs" role="tabpanel" aria-labelledby="mail-tab-logs" style={{ background: 'var(--card, #fff)', border: '1px solid var(--border, #e2e8f0)', borderRadius: 12, padding: 24 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Clock size={18} style={{ color: '#8b5cf6' }} />
@@ -585,8 +678,9 @@ export default function SmtpSettingsPage() {
               <select
                 value={typeFilter}
                 onChange={(e) => {
-                  setTypeFilter(e.target.value);
-                  setTimeout(loadLogs, 50);
+                  const type = e.target.value;
+                  setTypeFilter(type);
+                  void loadLogs({ type: type || undefined, status: statusFilter || undefined });
                 }}
                 style={{
                   padding: '6px 10px',
@@ -607,8 +701,9 @@ export default function SmtpSettingsPage() {
               <select
                 value={statusFilter}
                 onChange={(e) => {
-                  setStatusFilter(e.target.value);
-                  setTimeout(loadLogs, 50);
+                  const status = e.target.value;
+                  setStatusFilter(status);
+                  void loadLogs({ type: typeFilter || undefined, status: status || undefined });
                 }}
                 style={{
                   padding: '6px 10px',
@@ -652,12 +747,13 @@ export default function SmtpSettingsPage() {
                   <th style={{ padding: '10px 12px', fontWeight: 600 }}>Type</th>
                   <th style={{ padding: '10px 12px', fontWeight: 600 }}>Subject</th>
                   <th style={{ padding: '10px 12px', fontWeight: 600 }}>Status</th>
+                  <th style={{ padding: '10px 12px', fontWeight: 600, textAlign: 'right' }}>Message</th>
                 </tr>
               </thead>
               <tbody>
                 {logs.length === 0 ? (
                   <tr>
-                    <td colSpan={5} style={{ padding: '32px 0', textAlign: 'center', color: 'var(--muted-foreground)' }}>
+                    <td colSpan={6} style={{ padding: '32px 0', textAlign: 'center', color: 'var(--muted-foreground)' }}>
                       {logsLoading ? 'Loading transmission logs...' : 'No mail dispatches recorded yet.'}
                     </td>
                   </tr>
@@ -707,6 +803,11 @@ export default function SmtpSettingsPage() {
                           <div style={{ fontSize: 11, color: '#b91c1c', marginTop: 2 }}>{log.error}</div>
                         )}
                       </td>
+                      <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                        <button type="button" onClick={() => void openLog(log)} className="admin-btn admin-btn-ghost admin-btn-sm" aria-label={`View email to ${log.to}: ${log.subject}`}>
+                          <Eye size={14} /> View
+                        </button>
+                      </td>
                     </tr>
                   ))
                 )}
@@ -716,5 +817,49 @@ export default function SmtpSettingsPage() {
         </div>}
       </div>
 
+      {selectedLog && (
+        <div className="admin-modal-overlay mail-log-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedLog(null); }}>
+          <section className="admin-modal mail-log-modal" role="dialog" aria-modal="true" aria-labelledby="mail-log-title">
+            <div className="admin-modal-header">
+              <div>
+                <h2 id="mail-log-title" className="admin-modal-title">Sent email</h2>
+                <p className="admin-modal-subtitle">{selectedLog.subject}</p>
+              </div>
+              <button id="mail-log-close" type="button" onClick={() => setSelectedLog(null)} className="admin-modal-close" aria-label="Close message preview"><X size={18} /></button>
+            </div>
+            <div className="admin-modal-body mail-log-body">
+              <dl className="mail-log-details">
+                <div><dt>Recipient</dt><dd>{selectedLog.to}</dd></div>
+                <div><dt>Type</dt><dd>{selectedLog.emailType.replaceAll('_', ' ')}</dd></div>
+                <div><dt>Status</dt><dd>{selectedLog.status}</dd></div>
+                <div><dt>Sent at</dt><dd>{new Date(selectedLog.createdAt).toLocaleString()}</dd></div>
+              </dl>
+              {selectedLog.error && <div className="admin-alert-error"><AlertCircle size={16} />{selectedLog.error}</div>}
+              <div className="mail-log-preview-header">
+                <h3>Message content</h3>
+                <div className="mail-log-preview-switch" role="tablist" aria-label="Message format">
+                  <button type="button" role="tab" aria-selected={logPreviewMode === 'preview'} onClick={() => setLogPreviewMode('preview')}>Email preview</button>
+                  <button type="button" role="tab" aria-selected={logPreviewMode === 'text'} onClick={() => setLogPreviewMode('text')}>Plain text</button>
+                </div>
+              </div>
+              {logDetailLoading ? (
+                <div className="admin-empty"><RefreshCw size={16} className="admin-spin" /> Loading message…</div>
+              ) : logDetailError ? (
+                <div className="admin-alert-error"><AlertCircle size={16} />{logDetailError}</div>
+              ) : logPreviewMode === 'preview' && selectedPreviewHtml ? (
+                <iframe className="mail-log-iframe" title={`Email preview: ${selectedLog.subject}`} sandbox="" referrerPolicy="no-referrer" srcDoc={selectedPreviewHtml} />
+              ) : logPreviewMode === 'text' && selectedPreviewText ? (
+                <pre className="mail-log-plain-text">{selectedPreviewText}</pre>
+              ) : (
+                <div className="admin-empty">This older mail log does not include a saved message preview.</div>
+              )}
+            </div>
+            <div className="admin-modal-footer">
+              <button type="button" onClick={() => setSelectedLog(null)} className="admin-btn admin-btn-primary">Close</button>
+            </div>
+          </section>
+        </div>
+      )}
+    </>
   );
 }

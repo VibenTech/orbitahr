@@ -84,7 +84,7 @@ function permissionForRoute(area: PlatformArea, req: Request): PlatformPermissio
     if (method === 'GET' && path === '/smtp') return 'mail.view_settings';
     if (method === 'PUT' && path === '/smtp') return 'mail.manage_settings';
     if (method === 'POST' && path === '/smtp/test') return 'mail.test_connection';
-    if (method === 'GET' && path === '/mail-logs') return 'mail.view_logs';
+    if (method === 'GET' && (path === '/mail-logs' || path.startsWith('/mail-logs/'))) return 'mail.view_logs';
     return null;
   }
   return null;

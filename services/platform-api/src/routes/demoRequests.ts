@@ -138,6 +138,14 @@ router.post('/:id/convert', async (req: Request, res: Response, next: NextFuncti
         plan,
         features,
       });
+      const auditTmpl = getTenantCredentialsTemplate({
+        tenantName: demoReq.companyName,
+        slug,
+        adminEmail: demoReq.email,
+        tempPassword: '[Hidden for security]',
+        plan,
+        features,
+      });
 
       sendPlatformMail({
         to: demoReq.email,
@@ -146,6 +154,8 @@ router.post('/:id/convert', async (req: Request, res: Response, next: NextFuncti
         text: credTmpl.text,
         type: 'TENANT_CREDENTIALS',
         metadata: { tenantSlug: slug, demoRequestId: demoReq.id },
+        logPreviewHtml: auditTmpl.html,
+        logPreviewText: auditTmpl.text,
       }).catch((err) => console.error('[convert] credentials dispatch error:', err));
     }
 

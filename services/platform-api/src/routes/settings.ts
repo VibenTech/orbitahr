@@ -122,7 +122,7 @@ router.get('/mail-logs', async (req: Request, res: Response, next: NextFunction)
     if (type) where.emailType = type;
     if (status) where.status = status;
 
-    const [logs, total] = await Promise.all([
+    const [rows, total] = await Promise.all([
       masterPrisma.mailLog.findMany({
         where,
         orderBy: { createdAt: 'desc' },
@@ -131,6 +131,11 @@ router.get('/mail-logs', async (req: Request, res: Response, next: NextFunction)
       }),
       masterPrisma.mailLog.count({ where }),
     ]);
+    const logs = rows.map((log) => {
+      if (!log.metadata || typeof log.metadata !== 'object' || Array.isArray(log.metadata)) return log;
+      const { previewHtml: _html, previewText: _text, ...metadata } = log.metadata as Record<string, unknown>;
+      return { ...log, metadata };
+    });
 
     platformOk(res, {
       logs,
@@ -141,6 +146,20 @@ router.get('/mail-logs', async (req: Request, res: Response, next: NextFunction)
         totalPages: Math.ceil(total / limit),
       },
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ── GET /api/platform/settings/mail-logs/:id ─────────────────────────────────
+router.get('/mail-logs/:id', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const log = await masterPrisma.mailLog.findUnique({ where: { id: req.params['id'] } });
+    if (!log) {
+      platformFail(res, 404, 'Mail log not found');
+      return;
+    }
+    platformOk(res, log);
   } catch (err) {
     next(err);
   }

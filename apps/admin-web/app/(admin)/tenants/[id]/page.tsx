@@ -27,6 +27,7 @@ import {
   Database,
   LogIn,
   Zap,
+  X,
 } from 'lucide-react';
 
 function fmtBytes(b: number): string {
@@ -101,6 +102,7 @@ export default function TenantDetailPage() {
   const [showDelete, setShowDelete] = useState(false);
   const [toggling, setToggling] = useState(false);
   const [resendingCreds, setResendingCreds] = useState(false);
+  const [actionNotice, setActionNotice] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -144,18 +146,19 @@ export default function TenantDetailPage() {
       );
       window.open(`${result.tenantUrl}/api/auth/impersonate?token=${encodeURIComponent(result.token)}`, '_blank');
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Impersonation failed.');
+      setActionNotice({ tone: 'error', message: err instanceof Error ? err.message : 'Impersonation failed.' });
     }
   };
 
   const handleResendCredentials = async () => {
     if (!tenant) return;
     setResendingCreds(true);
+    setActionNotice(null);
     try {
       const result = await api.resendTenantCredentials(tenant.id);
-      alert(result.message || 'Credentials re-dispatched to admin email.');
+      setActionNotice({ tone: 'success', message: result.message || `New temporary sign-in credentials were emailed to ${tenant.adminEmail}.` });
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to send credentials.');
+      setActionNotice({ tone: 'error', message: err instanceof Error ? err.message : 'Failed to send credentials.' });
     } finally {
       setResendingCreds(false);
     }
@@ -195,6 +198,13 @@ export default function TenantDetailPage() {
   return (
     <>
       <div className="admin-page-container">
+        {actionNotice && (
+          <div className={`admin-action-notice admin-action-notice-${actionNotice.tone}`} role={actionNotice.tone === 'error' ? 'alert' : 'status'} aria-live={actionNotice.tone === 'error' ? 'assertive' : 'polite'}>
+            {actionNotice.tone === 'success' ? <CheckCircle2 size={18} aria-hidden="true" /> : <AlertTriangle size={18} aria-hidden="true" />}
+            <p>{actionNotice.message}</p>
+            <button type="button" onClick={() => setActionNotice(null)} aria-label="Dismiss notification"><X size={16} /></button>
+          </div>
+        )}
         {/* Breadcrumb */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.5rem' }}>
           <Link href="/tenants" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.8125rem', color: 'var(--text-muted)', textDecoration: 'none' }}
@@ -259,7 +269,7 @@ export default function TenantDetailPage() {
                   title="Re-send onboarding credentials email"
                 >
                   {resendingCreds ? <Loader2 size={13} className="admin-spin" /> : <Mail size={13} />}
-                  Resend Credentials
+                  {resendingCreds ? 'Sending…' : 'Resend Credentials'}
                 </button>}
                 {canImpersonate && <button onClick={handleImpersonate} className="admin-btn admin-btn-ghost">
                   <UserCog size={14} /> Impersonate

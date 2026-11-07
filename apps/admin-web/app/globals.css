@@ -1539,6 +1539,94 @@ body {
   color: #ef4444;
 }
 
+.admin-action-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.admin-action-notice p { flex: 1; margin: 0; }
+.admin-action-notice > button {
+  display: grid;
+  flex: 0 0 2rem;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  margin: -0.25rem -0.25rem 0 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.admin-action-notice > button:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.admin-action-notice > button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.admin-action-notice-success {
+  border-color: color-mix(in srgb, #098a9e 32%, var(--border));
+  background: color-mix(in srgb, #098a9e 8%, var(--surface));
+  color: var(--text-primary);
+}
+.admin-action-notice-success > svg { flex: 0 0 auto; margin-top: 0.1rem; color: #087889; }
+.admin-action-notice-error {
+  border-color: color-mix(in srgb, #dc2626 30%, var(--border));
+  background: color-mix(in srgb, #dc2626 7%, var(--surface));
+  color: var(--text-primary);
+}
+.admin-action-notice-error > svg { flex: 0 0 auto; margin-top: 0.1rem; color: #b91c1c; }
+
+.mail-settings-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0 0 1.25rem;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+.mail-settings-tab {
+  display: inline-flex;
+  min-height: 2.875rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mail-settings-tab:hover { color: var(--text-primary); background: color-mix(in srgb, var(--primary) 5%, transparent); }
+.mail-settings-tab.is-active { border-bottom-color: var(--primary); color: var(--primary); }
+.mail-settings-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: -3px; border-radius: 0.5rem 0.5rem 0 0; }
+.mail-log-overlay { z-index: 1200; }
+.mail-log-modal { width: min(56rem, calc(100vw - 2rem)); max-height: min(90vh, 54rem); display: flex; flex-direction: column; }
+.mail-log-body { min-height: 0; overflow: auto; }
+.mail-log-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem 1rem; margin: 0 0 1.5rem; }
+.mail-log-details > div { min-width: 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.625rem; background: var(--surface-raised); }
+.mail-log-details dt { margin-bottom: 0.3rem; color: var(--text-muted); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.mail-log-details dd { margin: 0; color: var(--text-primary); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.mail-log-preview-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.75rem; }
+.mail-log-preview-header h3 { margin: 0; color: var(--text-primary); font-size: 0.9rem; }
+.mail-log-preview-switch { display: inline-flex; gap: 0.2rem; padding: 0.2rem; border: 1px solid var(--border); border-radius: 0.625rem; background: var(--surface-raised); }
+.mail-log-preview-switch button { min-height: 2.25rem; padding: 0.4rem 0.75rem; border: 0; border-radius: 0.45rem; background: transparent; color: var(--text-muted); font: inherit; font-size: 0.75rem; font-weight: 600; cursor: pointer; }
+.mail-log-preview-switch button[aria-selected="true"] { background: var(--surface); color: var(--primary); box-shadow: 0 1px 3px rgb(4 11 50 / 10%); }
+.mail-log-preview-switch button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.mail-log-iframe { display: block; width: 100%; height: min(55vh, 38rem); border: 1px solid var(--border); border-radius: 0.75rem; background: #fff; }
+.mail-log-plain-text { min-height: 15rem; max-height: 55vh; overflow: auto; margin: 0; padding: 1rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--surface-raised); color: var(--text-primary); font: 0.8125rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .mail-log-details { grid-template-columns: 1fr; }
+  .mail-log-preview-header { align-items: flex-start; flex-direction: column; }
+  .mail-log-iframe { height: 50vh; }
+}
+
 /* ─── Progress bar ───────────────────────────────────────── */
 .admin-progress-track { width: 100%; height: 5px; background: var(--surface-raised); border-radius: 999px; overflow: hidden; }
 .admin-progress-fill { height: 100%; background: var(--primary); border-radius: 999px; transition: width 0.8s var(--ease-spring); }
@@ -3396,3 +3484,26 @@ body { transition: background 0.4s var(--ease-spring), color 0.4s var(--ease-spr
 
 /* CMS images fill the original audience illustration slot. */
 .home-audience-cms-image { width: 100%; height: 100%; min-height: 12rem; max-height: 20rem; object-fit: cover; border-radius: .6rem; }
+
+/* Keep every admin surface on the same Inter family used by the public site. */
+.admin-shell,
+.admin-shell :not(code):not(pre),
+.admin-login-page,
+.admin-login-page :not(code):not(pre) {
+  font-family: var(--font-sans, Inter, system-ui, sans-serif) !important;
+}
+.admin-shell code,
+.admin-shell code *,
+.admin-shell pre,
+.admin-shell pre *,
+.admin-login-page code,
+.admin-login-page code *,
+.admin-login-page pre,
+.admin-login-page pre * {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace) !important;
+}
+.admin-shell .admin-page-title,
+.admin-login-page .admin-login-logo-name {
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}

@@ -181,9 +181,9 @@ export async function resolveTenantMiddleware(
   } catch (err) {
     const error = err as NodeJS.ErrnoException;
     if (error.code === '404') {
-      res.status(404).json({ error: 'Workspace not found' });
+      res.status(404).json({ success: false, code: 'TENANT_NOT_FOUND', message: 'Workspace not found. Check the workspace address and try again.' });
     } else if (error.code === '403') {
-      res.status(403).json({ error: 'This workspace has been suspended' });
+      res.status(403).json({ success: false, code: 'TENANT_SUSPENDED', message: 'Your workspace has been suspended. Please contact your administrator to reactivate it.' });
     } else {
       next(err);
     }
