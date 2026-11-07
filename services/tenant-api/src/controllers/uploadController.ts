@@ -87,6 +87,12 @@ export class UploadController {
           return;
         }
         storedMime = detected as string;
+      } else if (file.mimetype === 'application/pdf' && detected !== 'application/pdf') {
+        // PDFs have a stable signature and are accepted for documents,
+        // payslips and resumes. Do not let a client-selected MIME type store
+        // arbitrary text or executable bytes as a PDF.
+        res.status(400).json({ success: false, message: 'File contents do not match an allowed type.' });
+        return;
       } else if (detected && !allowed.includes(detected)) {
         // Other categories: if the bytes ARE fingerprintable and contradict the
         // allowlist (e.g. an executable mislabeled as a PDF), reject.
