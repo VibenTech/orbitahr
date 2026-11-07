@@ -21,7 +21,7 @@ start ──► IN_PROGRESS ──complete──► COMPLETED   (employee TERMIN
 ```
 
 1. **Start** — `POST /api/offboarding` with the employee, **reason** (`RESIGNATION`, `TERMINATION`, `CONTRACT_END`, `RETIREMENT`), **last working date** (ISO date) and notes. Only one process per employee (`Offboarding process already exists for this employee`).
-2. The process is created as `IN_PROGRESS` with the **8 default tasks**, and the employee's status becomes `OFFBOARDING`. The employee is notified (`offboardingStarted`).
+2. The process is created as `IN_PROGRESS` with the **13 default tasks**, and the employee's status becomes `OFFBOARDING`. The employee is notified (`offboardingStarted`).
 3. **Tasks** are toggled with `PATCH /api/offboarding/tasks/:taskId/toggle`. Who may toggle:
    - HR (`offboarding:edit`) and Super Admin: any task.
    - The task's assignee: that task.
@@ -39,7 +39,9 @@ start ──► IN_PROGRESS ──complete──► COMPLETED   (employee TERMIN
 |---|---|
 | IT | Revoke system access and credentials · Collect company laptop and devices · Deactivate email and accounts |
 | HR | Complete exit interview · Return employee ID and access card · Update employment records |
-| Finance | Process final payroll and dues · Settle pending expense claims |
+| Finance | Process final payroll and dues · Settle pending expense claims · Return company credit cards |
+| Manager | Handover ongoing projects and responsibilities · Complete knowledge transfer documentation |
+| Legal | Sign exit NDA / non-compete if applicable · Return confidential documents |
 
 ### Final settlement
 `GET /api/offboarding/:id/settlement` returns a pro-rated final salary for the month of the last working day:

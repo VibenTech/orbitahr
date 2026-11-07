@@ -35,7 +35,7 @@ A role holds **one row per module + action**, so the same module/action can't ex
 |---|---|
 | **Super Admin** | Every module and action at `all`, except `time-clock`. **Bypasses permission checks** on the API. |
 | **HR Manager** | view/create/edit/approve/export at `all` on every module except `workspace`; plus `time-clock:create`. |
-| **People Manager** | view + approve at `team` on core people modules; recognition at `all`; own-scope reads; org chart; team assets; `time-clock:create`. |
+| **People Manager** | view + approve at `team` on core people modules; **create at `own`** on the self-service modules (a manager files their own leave, expenses, overtime, documents, encashment and manual attendance); recognition at `all`; own-scope reads; org chart; team assets; `time-clock:create`. Existing tenants get the self-service grants from migration `20261107000003_people_manager_self_service`. |
 | **Employee** | view + create at `own` on self-service modules (leave, attendance, expense, document, overtime, leave-encashment, recognition); own-scope reads; org chart; own assets without cost fields; `time-clock:create`. |
 
 The detailed default grants for each module are in each module's doc.

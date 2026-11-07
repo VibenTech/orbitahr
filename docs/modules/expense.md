@@ -8,7 +8,7 @@ Employees claim back money they spent on company business. Managers or finance a
 ## Actors
 | Actor | What they do |
 |---|---|
-| **Employee** | Submits claims for **themselves**, attaches receipts, edits or withdraws their own pending claims, sees their history. |
+| **Employee** | Submits claims for **themselves**, attaches receipts and sees their history. Editing a claim needs `expense:edit`, which the default Employee role does not hold. |
 | **People Manager** | Sees their team's claims and approves or rejects them (`expense:approve` at `team`). |
 | **HR Manager / Finance** | Sees all claims, approves, rejects, marks reimbursed, views spend analytics. |
 | **Settings admin** (`settings:edit`) | Maintains the expense category list. |
@@ -30,6 +30,8 @@ PENDING ──approve──► APPROVED ──reimburse──► REIMBURSED
 3. **Decide** — `POST /api/expenses/:id/approve` or `/reject` (`expense:approve`). Allowed transitions are listed above; anything else is refused (`Cannot transition expense from REJECTED to APPROVED`).
 4. **Notify** — on approve or reject, the employee gets an expense-decision email (subject to [email settings](settings.md)).
 5. **Reimburse** — `POST /api/expenses/:id/reimburse` (`expense:approve`) once the money is paid. `REJECTED` and `REIMBURSED` are final.
+
+**Who may decide.** Approve, reject and reimburse require the claim's owner to be inside the decider's `expense:approve` scope (a People Manager decides only for their team; a claim outside it answers 404), and nobody except a Super Admin may decide their own claim (403).
 
 ### Analytics
 `GET /api/expenses/analytics` returns totals by category and counts by status for the claims the caller can see.
@@ -77,7 +79,6 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 <!-- END:endpoints -->
 
 ## Known gaps
-- **Approval isn't scope-checked.** `approve`, `reject` and `reimburse` check only that the claim is in the workspace. A `team`-scope manager can decide claims outside their team, and nothing stops anyone from approving their own claim. Add a row-scope check and a self-approval block, as [Leave](leave.md) does.
 - No spending limits, per-category policy or multi-level approval.
 - No reason field on rejection.
 - Reimbursement isn't linked to [Payroll](payroll.md); it's a manual status.

@@ -467,6 +467,7 @@ router.post('/:id/decline', requirePermission('document:view'), param('id').notE
     const id = String(req.params['id']);
     const existing = await (db as any).document.findFirst({ where: { id, workspaceId, deletedAt: null } });
     if (!existing) { res.status(404).json(errorResponse('Document not found')); return; }
+    if (existing.signatureStatus !== 'AWAITING') { res.status(400).json(errorResponse('Document is not awaiting signature')); return; }
 
     const isSigner = existing.signerEmployeeId === req.user!.employeeId;
     const canManage = await scopeCoversOwner(req, 'edit', existing.ownerEmployeeId);

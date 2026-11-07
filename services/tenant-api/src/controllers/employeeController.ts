@@ -205,6 +205,9 @@ function toEmployeeInput(body: Record<string, any>): CreateEmployeeInput {
     emergencyContactPhone: body.emergencyContactPhone,
     emergencyContactRelation: body.emergencyContactRelation,
     password: body.password || undefined,
+    // Documented opt-out ("createLogin: false" → no User login) — it was
+    // whitelisted for field rules but never forwarded, so every employee got a login.
+    createLogin: body.createLogin === false || body.createLogin === 'false' ? false : undefined,
     ...(hasSalary ? { salary: Number(body.salary) } : {}),
     ...(hasWorkingHours ? { workingHours: Number(body.workingHours) } : {}),
   } as CreateEmployeeInput;

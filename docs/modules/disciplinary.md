@@ -55,6 +55,5 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 <!-- END:endpoints -->
 
 ## Known gaps
-- **Stats leak across workspaces.** The queries behind `GET /api/disciplinary/stats` (`routes/disciplinary.ts`) don't filter on `workspaceId`, so in a tenant with several workspaces the numbers include every workspace's cases. Add `workspaceId: req.user.workspaceId` to each `where`.
 - Policies are reference documents; their steps aren't linked to cases or enforced in order.
 - The employee can't see or acknowledge their own case in the app by default.

@@ -95,7 +95,7 @@ export class OffboardingService {
       return proc;
     });
 
-    notificationService.offboardingStarted(data.userId, prisma);
+    notificationService.offboardingStarted(employee.userId ?? data.userId, prisma);
 
     return { success: true, message: 'Offboarding initiated', data: process };
   }

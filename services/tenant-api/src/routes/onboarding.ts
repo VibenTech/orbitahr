@@ -44,8 +44,8 @@ router.get(
       const r = isHr
         ? await svc.list(getDb(req), req.user!.workspaceId!)
         : isManager
-          ? await svc.listForManager(req.user!.userId, getDb(req), req.user!.workspaceId!)
-          : await svc.listForEmployee(req.user!.userId, getDb(req), req.user!.workspaceId!);
+          ? await svc.listForManager(req.user!.employeeId ?? req.user!.userId, getDb(req), req.user!.workspaceId!)
+          : await svc.listForEmployee(req.user!.employeeId ?? req.user!.userId, getDb(req), req.user!.workspaceId!);
       res.json(successResponse(filterFields(r.data, onboardingReadRule(req), ONBOARDING_READ_ALWAYS_KEEP), r.message));
     } catch (err) {
       logApiError(req, 'onboarding.GET_list', err);
@@ -98,8 +98,8 @@ router.get(
       }
       const row = r.data as { userId: string; employee: { managerId: string | null } };
       const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'onboarding:edit') || hasPermission(req.user!, 'employee:edit');
-      const isSelf = row.userId === req.user!.userId;
-      const isManager = row.employee?.managerId === req.user!.userId;
+      const isSelf = row.userId === req.user!.employeeId;
+      const isManager = row.employee?.managerId === req.user!.employeeId;
       if (!isHr && !isSelf && !isManager) {
         res.status(403).json(errorResponse('Access denied'));
         return;
@@ -126,8 +126,8 @@ router.get(
       }
       const row = r.data as { userId: string; employee: { managerId: string | null } };
       const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'onboarding:edit') || hasPermission(req.user!, 'employee:edit');
-      const isSelf = row.userId === req.user!.userId;
-      const isManager = row.employee?.managerId === req.user!.userId;
+      const isSelf = row.userId === req.user!.employeeId;
+      const isManager = row.employee?.managerId === req.user!.employeeId;
       if (!isHr && !isSelf && !isManager) {
         res.status(403).json(errorResponse('Access denied'));
         return;
@@ -153,7 +153,7 @@ router.post(
       const r = await svc.initiate(
         {
           userId,
-          initiatedById: req.user!.userId,
+          initiatedById: req.user!.employeeId,
           startDate: new Date(startDate),
           targetDate: targetDate ? new Date(targetDate) : undefined,
           notes,
@@ -247,13 +247,15 @@ router.delete(
 
 router.patch(
   '/tasks/:taskId/toggle',
-  requirePermission('onboarding:edit'),
+  // Employees and managers can complete tasks in their own process; the
+  // service applies row ownership while `onboarding:edit` remains an HR path.
+  requirePermission('onboarding:view'),
   param('taskId').notEmpty(),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
       const r = await svc.toggleTask(req.params["taskId"] as string, getDb(req), req.user!.workspaceId!, {
-        userId: req.user!.userId,
+        userId: req.user!.employeeId ?? req.user!.userId,
         role: req.user!.role,
         permissions: req.userPermissions ?? req.user!.permissions,
         isSuperAdmin: req.user!.isSuperAdmin,

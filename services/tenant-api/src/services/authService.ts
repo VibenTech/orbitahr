@@ -668,12 +668,22 @@ export class AuthService {
 
   /** Admin/HR override — sets a user's password without knowing the current one. Revokes existing sessions, same as a self-service change. */
   async setPasswordForUser(targetUserId: string, newPassword: string, db: PrismaClient) {
-    const user = await db.user.findUnique({ where: { id: targetUserId }, select: { id: true, deletedAt: true } });
+    const user = await db.user.findUnique({ where: { id: targetUserId }, select: { id: true, deletedAt: true, status: true } });
     if (!user || user.deletedAt) throw new Error('User not found');
+    if (typeof newPassword !== 'string' || newPassword.length < 8) {
+      throw Object.assign(new Error('Password must be at least 8 characters'), { statusCode: 400 });
+    }
 
     await db.user.update({
       where: { id: targetUserId },
-      data: { passwordHash: await this.hashPassword(newPassword) },
+      data: {
+        passwordHash: await this.hashPassword(newPassword),
+        // An INVITED account (employee created without a password) becomes
+        // usable once an admin sets one — login only admits ACTIVE users, so
+        // without this the employee could never sign in. A SUSPENDED account
+        // stays suspended: setting a password is not a reactivation.
+        ...(user.status === 'INVITED' ? { status: 'ACTIVE' as const } : {}),
+      },
     });
     await this.revokeAllUserTokens(targetUserId, db);
     return { message: 'Password updated successfully' };

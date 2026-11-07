@@ -109,7 +109,9 @@ export interface CreateOvertimeInput {
   hourlyRate?: number;
 }
 
-const DEFAULT_HOURLY_RATE = 25; // used only when no compensation/hourlyRate is supplied
+const DEFAULT_HOURLY_RATE = 25; // used only when the employee has no compensation on file
+const STANDARD_HOURS_PER_YEAR = 2080; // 52 weeks × 40 h
+const PERIODS_PER_YEAR: Record<string, number> = { MONTHLY: 12, SEMI_MONTHLY: 24, BIWEEKLY: 26, WEEKLY: 52 };
 
 export interface OvertimePolicyRow {
   id: string;
@@ -128,6 +130,22 @@ export interface OvertimePolicyRow {
 }
 
 export class OvertimeService {
+  /**
+   * Hourly rate in major units from the employee's current compensation
+   * (annualised base ÷ 2,080 standard hours). Overtime used to be priced at a
+   * flat 25/hour for everyone, whatever they earn.
+   */
+  private async hourlyRateFor(employeeId: string, workspaceId: string, db: PrismaClient): Promise<number> {
+    const comp = await db.employeeCompensation.findFirst({
+      where: { employeeId, workspaceId, effectiveTo: null },
+      select: { baseSalary: true, payFrequency: true },
+      orderBy: { effectiveFrom: 'desc' },
+    });
+    if (!comp) return DEFAULT_HOURLY_RATE;
+    const annual = (comp.baseSalary / 100) * (PERIODS_PER_YEAR[comp.payFrequency] ?? 12);
+    return Math.round((annual / STANDARD_HOURS_PER_YEAR) * 100) / 100;
+  }
+
   async getPolicy(workspaceId: string, db: PrismaClient): Promise<OvertimePolicyRow | null> {
     const policy =
       (await db.overtimePolicy.findFirst({ where: { workspaceId, isActive: true, deletedAt: null } })) ??
@@ -182,7 +200,7 @@ export class OvertimeService {
     if (!input.hours || input.hours <= 0) throw new Error('Hours must be greater than zero');
 
     const rateMultiplier = parseRateMultiplier(input.rate);
-    const hourlyRate = input.hourlyRate ?? DEFAULT_HOURLY_RATE;
+    const hourlyRate = input.hourlyRate ?? (await this.hourlyRateFor(employeeId, workspaceId, db));
     const amountCents = Math.round(input.hours * hourlyRate * rateMultiplier * 100);
 
     const overtime = await db.overtime.create({

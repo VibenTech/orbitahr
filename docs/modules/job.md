@@ -100,5 +100,6 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 Job-board settings live under [Settings](settings.md) (`/api/settings/job-board…`).
 
 ## Known gaps
+- The Career API serves the tenant's **default workspace** only; jobs in other workspaces can't be published to a careers site.
 - Moving a candidate to `HIRED` doesn't create an employee record or start [Onboarding](onboarding.md); HR does that separately.
 - Candidates aren't emailed automatically when their stage changes.

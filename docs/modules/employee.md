@@ -27,7 +27,7 @@ The employee record is the centre of the HRMS. Every other module (leave, attend
 1. HR fills in the wizard (or calls `POST /api/employees`). Required: first and last name, email, phone, department, job title, location.
 2. **A login is created or linked by default.** If a user with that email already exists in the tenant, it's reused (email is unique per tenant) and a workspace membership is added. Otherwise a new user is created:
    - with an initial password → `ACTIVE`;
-   - without one → `INVITED`, until an admin sets one with `POST /api/employees/:id/set-password`.
+   - without one → `INVITED`, until an admin sets one with `POST /api/employees/:id/set-password` (body: `{ newPassword }`, at least 8 characters). Setting it activates an `INVITED` account; a `SUSPENDED` account stays suspended.
    - Pass `createLogin: false` to create a record with no login (e.g. someone who never signs in).
 3. **Role at creation.** A role can be picked in the wizard (`roleId`). This needs the actor to hold `settings:edit`, because assigning a role is a permissions action, not an employee edit.
 4. **Salary.** The annual salary on the record is synced into the employee's open [compensation](payroll.md) record (annual ÷ pay periods, default monthly). It's optional: an employee with no salary (e.g. an owner paid outside the system) is skipped by payroll.
@@ -50,7 +50,7 @@ The employee record is the centre of the HRMS. Every other module (leave, attend
 A manager (organizer) schedules a 1:1 with one attendee: date, `HH:mm` time, duration 1–1440 minutes, agenda and notes (≤ 5,000 characters each), and an optional meeting link (http/https only). Status: `SCHEDULED` → `COMPLETED` / `CANCELLED`.
 - Only the two parties see a meeting, unless the viewer has a broader scope.
 - Without a broad employee scope, a user can only schedule with their **direct reports or their own manager**. A department-scoped user can schedule within their department.
-- Only the organizer (or a broader-scoped admin) can modify or cancel.
+- Either party (organizer or attendee), or a broader-scoped admin, can modify or cancel it.
 
 ## Business rules
 | Rule | Message |

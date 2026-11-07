@@ -64,6 +64,8 @@ Further rules:
 ## Payslips
 - `GET /api/payroll/items/:itemId/payslip` returns the slip; `…/payslip.pdf` streams a one-page A4 PDF of exactly what was stored at generation time. Downloads are written to the audit log.
 - Row scope applies. An employee can open only their own slip; anyone else's returns **404** so its existence isn't revealed.
+- Employees and managers see a payslip only once its run is `APPROVED` or `PAID`; while the run is `DRAFT`/`PROCESSING` only workspace-wide payroll viewers (HR/finance) can open it.
+- Compensation is resolved **as of the run's `runDate`** (default: the day the run is created), so a raise effective later in the month only applies to runs dated on or after it.
 - Field rules apply. A role with hidden payroll fields gets them stripped, and may be refused the PDF (`Your field permissions do not allow downloading this payslip`).
 - `GET /api/payroll/:id/export` (`payroll:export`) is a CSV of every payslip in the run that the caller can see.
 
@@ -140,7 +142,6 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 <!-- END:endpoints -->
 
 ## Known gaps
-- **Payslips aren't gated on run status.** An employee can open their own payslip while the run is still `PROCESSING` (generated but not approved). Consider limiting own-scope access to `APPROVED`/`PAID` runs.
 - Payslips aren't emailed. A `payslipReady` notification template exists but nothing calls it.
 - Attendance, unpaid leave and overtime don't feed into payroll automatically. Add them as components or overrides.
 - Contract employees are always excluded from runs.

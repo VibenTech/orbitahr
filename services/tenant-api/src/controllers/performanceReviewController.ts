@@ -1,3 +1,4 @@
+import { canSeeReview, canSeeSubject, performanceViewer } from '../utils/performanceScope';
 import type { Request, Response } from 'express';
 import { sendCrudError } from '../utils/httpError';
 import { performanceReviewService } from '../services/performanceReviewService';
@@ -45,8 +46,10 @@ export class PerformanceReviewController {
         req.user!.workspaceId!,
         getDb(req),
       );
+      const viewer = await performanceViewer(req);
+      const visible = viewer ? rows.filter((r) => canSeeReview(viewer, r)) : [];
       const rule = expandFieldRule(getFieldRule(req, 'performance', 'view'), PERFORMANCE_READ_MAP);
-      res.json({ success: true, data: filterFields(rows, rule, PERFORMANCE_READ_ALWAYS_KEEP) });
+      res.json({ success: true, data: filterFields(visible, rule, PERFORMANCE_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'performanceReviews.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load reviews')));
@@ -92,7 +95,8 @@ export class PerformanceReviewController {
   async getById(req: Request, res: Response): Promise<void> {
     try {
       const row = await performanceReviewService.getById(req.params.id as string, req.user!.workspaceId!, getDb(req));
-      if (!row) {
+      const viewer = row ? await performanceViewer(req) : null;
+      if (!row || !viewer || !canSeeReview(viewer, row)) {
         res.status(404).json(errorResponse('Review not found'));
         return;
       }

@@ -1,3 +1,4 @@
+import { canSeeSubject, performanceViewer } from '../utils/performanceScope';
 import type { Request, Response } from 'express';
 import { performanceCalibrationService } from '../services/performanceCalibrationService';
 import { getDb } from '../utils/getDb';
@@ -15,7 +16,8 @@ export class PerformanceCalibrationController {
         return;
       }
       const board = await performanceCalibrationService.getBoard(cycleId, req.user!.workspaceId!, getDb(req));
-      res.json({ success: true, data: board });
+      const viewer = await performanceViewer(req);
+      res.json({ success: true, data: { ...board, entries: viewer ? board.entries.filter((e) => canSeeSubject(viewer, e.employeeId)) : [] } });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to load calibration board';
       if (message === 'Cycle not found') {

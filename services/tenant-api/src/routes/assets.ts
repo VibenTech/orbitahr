@@ -176,7 +176,7 @@ router.get(
       const db = getDb(req);
       const viewer = await viewerFor(req, 'view');
       const { status, category } = req.query as Record<string, string | undefined>;
-      const where: any = { deletedAt: null, ...scopeWhere(viewer) };
+      const where: any = { workspaceId: req.user!.workspaceId!, deletedAt: null, ...scopeWhere(viewer) };
       if (status) where.status = status.toUpperCase();
       if (category) where.category = { code: category.toLowerCase() };
       const rows = await (db as any).asset.findMany({ where, orderBy: { tag: 'asc' }, include: assetInclude });
@@ -198,7 +198,7 @@ router.get(
     try {
       const db = getDb(req);
       const viewer = await viewerFor(req, 'view');
-      const where = { deletedAt: null, ...scopeWhere(viewer) };
+      const where = { workspaceId: req.user!.workspaceId!, deletedAt: null, ...scopeWhere(viewer) };
       const [total, byStatus, valueAgg] = await Promise.all([
         (db as any).asset.count({ where }),
         (db as any).asset.groupBy({ by: ['status'], where, _count: { id: true } }),
@@ -252,7 +252,7 @@ router.get(
       const db = getDb(req);
       const viewer = await viewerFor(req, 'view');
       const rows = await (db as any).asset.findMany({
-        where: { deletedAt: null, status: 'ASSIGNED', assignedToEmployeeId: { not: null }, ...scopeWhere(viewer) },
+        where: { workspaceId: req.user!.workspaceId!, deletedAt: null, status: 'ASSIGNED', assignedToEmployeeId: { not: null }, ...scopeWhere(viewer) },
         orderBy: { assignedAt: 'desc' },
         include: assetInclude,
       });
@@ -313,7 +313,7 @@ router.post(
       const ids: string[] = req.body.ids;
       let count = 0;
       for (const id of ids) {
-        const existing = await (db as any).asset.findFirst({ where: { id, deletedAt: null } });
+        const existing = await (db as any).asset.findFirst({ where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null } });
         if (!existing) continue;
         const writeScope = await assertWriteScope(req, 'delete', existing.assignedToEmployeeId);
         if (!writeScope.ok) continue;
@@ -339,7 +339,7 @@ router.get(
       const viewer = await viewerFor(req, 'view');
       const assetScope = scopeWhere(viewer);
       const rows = await (db as any).assetMaintenance.findMany({
-        where: { deletedAt: null, ...(Object.keys(assetScope).length ? { asset: assetScope } : {}) },
+        where: { deletedAt: null, asset: { workspaceId: req.user!.workspaceId!, ...assetScope } },
         orderBy: { scheduledDate: 'asc' },
         include: { asset: { select: { name: true, tag: true } } },
       });
@@ -364,7 +364,7 @@ router.post(
       const workspaceId = req.user!.workspaceId!;
       const { assetId, type = 'Repair', status = 'Scheduled', scheduledDate, completedDate, cost = 0, vendor, notes } = req.body;
 
-      const asset = await (db as any).asset.findFirst({ where: { id: assetId, deletedAt: null }, select: { id: true, assignedToEmployeeId: true } });
+      const asset = await (db as any).asset.findFirst({ where: { id: assetId, workspaceId, deletedAt: null }, select: { id: true, assignedToEmployeeId: true } });
       if (!asset) { res.status(404).json(errorResponse('Asset not found')); return; }
 
       const writeScope = await assertWriteScope(req, 'edit', asset.assignedToEmployeeId);
@@ -399,7 +399,7 @@ const updateMaintenance = async (req: Request, res: Response): Promise<void> => 
     const db = getDb(req);
     const id = String(req.params['id']);
     const existing = await (db as any).assetMaintenance.findFirst({
-      where: { id, deletedAt: null },
+      where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null },
       include: { asset: { select: { assignedToEmployeeId: true } } },
     });
     if (!existing) { res.status(404).json(errorResponse('Maintenance not found')); return; }
@@ -419,7 +419,7 @@ const updateMaintenance = async (req: Request, res: Response): Promise<void> => 
     // Completing a repair returns the asset to AVAILABLE (if it was in repair)
     if (status === 'Completed') {
       data.completedDate = data.completedDate ?? new Date();
-      const asset = await (db as any).asset.findFirst({ where: { id: existing.assetId }, select: { status: true, assignedToEmployeeId: true } });
+      const asset = await (db as any).asset.findFirst({ where: { id: existing.assetId, workspaceId: req.user!.workspaceId! }, select: { status: true, assignedToEmployeeId: true } });
       if (asset?.status === 'IN_REPAIR') {
         const back = asset.assignedToEmployeeId ? 'ASSIGNED' : 'AVAILABLE';
         await (db as any).asset.update({ where: { id: existing.assetId }, data: { status: back } });
@@ -448,7 +448,7 @@ router.delete(
       const db = getDb(req);
       const id = String(req.params['id']);
       const existing = await (db as any).assetMaintenance.findFirst({
-        where: { id, deletedAt: null },
+        where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null },
         include: { asset: { select: { assignedToEmployeeId: true } } },
       });
       if (!existing) { res.status(404).json(errorResponse('Maintenance not found')); return; }
@@ -473,7 +473,7 @@ router.get(
     try {
       const db = getDb(req);
       const viewer = await viewerFor(req, 'view');
-      const row = await (db as any).asset.findFirst({ where: { id: String(req.params['id']), deletedAt: null, ...scopeWhere(viewer) }, include: assetInclude });
+      const row = await (db as any).asset.findFirst({ where: { id: String(req.params['id']), workspaceId: req.user!.workspaceId!, deletedAt: null, ...scopeWhere(viewer) }, include: assetInclude });
       if (!row) { res.status(404).json(errorResponse('Asset not found')); return; }
       const { read: readMap } = await loadModulePolicy(getTenantSlug(req), 'asset', db);
       const rule = expandFieldRule(getFieldRule(req, 'asset', 'view'), readMap);
@@ -496,7 +496,7 @@ router.get(
       const db = getDb(req);
       const viewer = await viewerFor(req, 'view');
       const assetId = String(req.params['id']);
-      const owned = await (db as any).asset.findFirst({ where: { id: assetId, deletedAt: null, ...scopeWhere(viewer) }, select: { id: true } });
+      const owned = await (db as any).asset.findFirst({ where: { id: assetId, workspaceId: req.user!.workspaceId!, deletedAt: null, ...scopeWhere(viewer) }, select: { id: true } });
       if (!owned) { res.status(404).json(errorResponse('Asset not found')); return; }
       const rows = await (db as any).assetHistory.findMany({ where: { assetId }, orderBy: { createdAt: 'desc' }, take: 100 });
       // Resolve employee names
@@ -530,7 +530,7 @@ router.post(
       const workspaceId = req.user!.workspaceId!;
       const id = String(req.params['id']);
       const viewer = await viewerFor(req, 'view');
-      const existing = await (db as any).asset.findFirst({ where: { id, deletedAt: null, ...scopeWhere(viewer) } });
+      const existing = await (db as any).asset.findFirst({ where: { id, workspaceId, deletedAt: null, ...scopeWhere(viewer) } });
       if (!existing) { res.status(404).json(errorResponse('Asset not found')); return; }
 
       const tag = await generateTag(db, workspaceId);
@@ -630,7 +630,7 @@ const updateAsset = async (req: Request, res: Response): Promise<void> => {
     const db = getDb(req);
     const workspaceId = req.user!.workspaceId!;
     const id = String(req.params['id']);
-    const existing = await (db as any).asset.findFirst({ where: { id, deletedAt: null } });
+    const existing = await (db as any).asset.findFirst({ where: { id, workspaceId, deletedAt: null } });
     if (!existing) { res.status(404).json(errorResponse('Asset not found')); return; }
 
     const writeScope = await assertWriteScope(req, 'edit', existing.assignedToEmployeeId);
@@ -706,7 +706,7 @@ router.post(
       const id = String(req.params['id']);
       const { employeeId, expectedReturn, condition, notes } = req.body;
 
-      const existing = await (db as any).asset.findFirst({ where: { id, deletedAt: null } });
+      const existing = await (db as any).asset.findFirst({ where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null } });
       if (!existing) { res.status(404).json(errorResponse('Asset not found')); return; }
       if (existing.status === 'RETIRED') { res.status(400).json(errorResponse('Cannot assign a retired asset')); return; }
       if (existing.status === 'IN_REPAIR') { res.status(400).json(errorResponse('Cannot assign an asset currently in repair')); return; }
@@ -775,7 +775,7 @@ router.post(
       const db = getDb(req);
       const workspaceId = req.user!.workspaceId!;
       const id = String(req.params['id']);
-      const existing = await (db as any).asset.findFirst({ where: { id, deletedAt: null } });
+      const existing = await (db as any).asset.findFirst({ where: { id, workspaceId, deletedAt: null } });
       if (!existing) { res.status(404).json(errorResponse('Asset not found')); return; }
       if (!existing.assignedToEmployeeId) { res.status(400).json(errorResponse('Asset is not assigned')); return; }
 
@@ -811,7 +811,7 @@ router.delete(
     try {
       const db = getDb(req);
       const id = String(req.params['id']);
-      const existing = await (db as any).asset.findFirst({ where: { id, deletedAt: null } });
+      const existing = await (db as any).asset.findFirst({ where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null } });
       if (!existing) { res.status(404).json(errorResponse('Asset not found')); return; }
       const writeScope = await assertWriteScope(req, 'delete', existing.assignedToEmployeeId);
       if (!writeScope.ok) { res.status(writeScope.status).json(errorResponse(writeScope.message)); return; }

@@ -25,7 +25,7 @@ The default Employee and People Manager roles have **no** `communication` grant.
 - **Teammates** — `GET /teammates` lists people you can message.
 - **Department channel** — `POST /groups/channel/department/:departmentId` opens (or creates) the department's channel. You must belong to that department (`You are not a member of this department`). Without this check anyone could join, or become admin of, another department's channel.
 - **Project channel** — the same for projects, for project members only (`You are not a member of this project`).
-- **Groups** — the creator becomes admin. Only admins add or remove members, edit or delete the group (`Only group admins can add members`, `Only channel admins can delete this channel`).
+- **Groups** — the creator becomes admin. Initial members are limited to users with an active membership in the workspace. Only admins add or remove members, edit or delete the group (`Only group admins can add members`, `Only channel admins can delete this channel`).
 - **Posting** — non-members can't post (`You are not a member of this channel`). In admin-only channels, members can't post (`Only admins can send messages to this channel.`).
 - **Isolation** — messages are confined to the caller's workspace (covered by the `messageWorkspaceIsolation` integration test).
 

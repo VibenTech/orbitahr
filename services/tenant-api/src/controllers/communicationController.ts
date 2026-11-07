@@ -147,7 +147,7 @@ export class CommunicationController {
       const { name, description, memberIds, departmentId, projectId, channelType } = req.body;
 
       const result = await communicationService.createGroup(
-        { name, description, createdById, memberIds, departmentId, projectId, channelType },
+        { name, description, createdById, memberIds, departmentId, projectId, channelType, workspaceId: req.user!.workspaceId! },
         getDb(req),
       );
 

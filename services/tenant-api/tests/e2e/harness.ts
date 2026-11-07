@@ -63,7 +63,9 @@ const { emailService } = await import('../../src/services/emailService');
 };
 /** Emails sent to `to` (optionally whose subject matches `subject`). Fire-and-forget senders may lag a tick. */
 export async function emailsTo(to: string, subject?: RegExp): Promise<SentEmail[]> {
-  await new Promise((r) => setTimeout(r, 50));
+  // Email dispatch is intentionally fire-and-forget in HTTP handlers; allow
+  // its preference lookup and recipient query to finish before asserting.
+  await new Promise((r) => setTimeout(r, 300));
   return sentEmails.filter((e) => e.to === to && (!subject || subject.test(e.subject)));
 }
 
@@ -270,7 +272,7 @@ export async function grant(roleId: string, perms: Array<{ module: string; actio
   for (const p of perms) {
     await db.permission.upsert({
       where: { roleId_module_action: { roleId, module: toModule(p.module), action: toUpper(p.action) } },
-      update: { scope: toUpper(p.scope ?? 'all') },
+      update: { scope: toUpper(p.scope ?? 'all'), effect: 'ALLOW' },
       create: { roleId, module: toModule(p.module), action: toUpper(p.action), scope: toUpper(p.scope ?? 'all') },
     });
   }

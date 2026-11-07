@@ -1,3 +1,4 @@
+import { canSeeSubject, performanceViewer } from '../utils/performanceScope';
 import type { Request, Response } from 'express';
 import { sendCrudError } from '../utils/httpError';
 import { performanceObjectiveService } from '../services/performanceObjectiveService';
@@ -20,7 +21,8 @@ export class PerformanceObjectiveController {
         req.user!.workspaceId!,
         getDb(req),
       );
-      res.json({ success: true, data: rows });
+      const viewer = await performanceViewer(req);
+      res.json({ success: true, data: viewer ? rows.filter((r) => canSeeSubject(viewer, r.ownerId)) : [] });
     } catch (error) {
       logApiError(req, 'performanceObjectives.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load objectives')));
@@ -30,7 +32,8 @@ export class PerformanceObjectiveController {
   async getById(req: Request, res: Response): Promise<void> {
     try {
       const row = await performanceObjectiveService.getById(req.params.id as string, req.user!.workspaceId!, getDb(req));
-      if (!row) {
+      const viewer = row ? await performanceViewer(req) : null;
+      if (!row || !viewer || !canSeeSubject(viewer, row.ownerId)) {
         res.status(404).json(errorResponse('Objective not found'));
         return;
       }

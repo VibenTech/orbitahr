@@ -83,11 +83,13 @@ function transformRow(row: any) {
 }
 
 /** Generate a sequential case ID like DISC-2026-042 */
-async function generateCaseId(db: any, workspaceId: string): Promise<string> {
+async function generateCaseId(db: any): Promise<string> {
   const year = new Date().getFullYear();
   const prefix = `DISC-${year}-`;
   const last = await db.disciplinaryCase.findFirst({
-    where: { workspaceId, caseId: { startsWith: prefix } },
+    // caseId is globally unique in the tenant DB; selecting the counter per
+    // workspace makes the first case in every workspace collide.
+    where: { caseId: { startsWith: prefix } },
     orderBy: { caseId: 'desc' },
     select: { caseId: true },
   });
@@ -291,7 +293,8 @@ router.post(
       }
 
       const issuedByEmployeeId = req.user!.employeeId ?? null;
-      const caseId = await generateCaseId(db, workspaceId!);
+      const caseId = await generateCaseId(db);
+
 
       const row = await (db as any).disciplinaryCase.create({
         data: {

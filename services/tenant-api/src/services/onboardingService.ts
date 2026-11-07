@@ -100,7 +100,7 @@ export class OnboardingService {
 
     notificationService
       .create(
-        data.userId,
+        employee.userId ?? data.userId,
         'Welcome! Your onboarding has started',
         'Your HR team has set up an onboarding checklist for you. Complete each task to get fully set up.',
         prisma,

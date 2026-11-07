@@ -21,7 +21,7 @@ Timestamp, actor (user ID and name), **action** (e.g. `Create`, `Update`, `Delet
 - Workspace deletion keeps audit entries (their workspace link is cleared).
 
 ## Searching
-`GET /api/audit-logs` filters by resource, resource ID, action, severity, actor, free text, and a `startDate`/`endDate` range (ISO 8601). Results are paginated (`page` ≥ 1, `limit` 1–100), newest first.
+`GET /api/audit-logs` returns entries for the caller's **current workspace only**, and filters by resource, resource ID, action, severity, actor, free text, and a `startDate`/`endDate` range (ISO 8601). Results are paginated (`page` ≥ 1, `limit` 1–100), newest first.
 
 ## Permissions
 <!-- BEGIN:defaults audit-logs -->
@@ -42,5 +42,4 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 <!-- END:endpoints -->
 
 ## Known gaps
-- **Not filtered by workspace.** `routes/audit-logs.ts` builds its query without `workspaceId`, on the stated assumption that "the tenant DB is already isolated per workspace". It isn't: workspaces share the tenant database. In a multi-workspace tenant, a viewer in one workspace sees every workspace's audit entries, including other workspaces' IP addresses and summaries. Add `workspaceId: req.user.workspaceId` to the query.
 - No export or retention policy; entries are kept indefinitely.

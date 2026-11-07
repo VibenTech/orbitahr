@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { body, param, query } from 'express-validator';
-import { authenticateToken, requirePermission } from '../middleware/auth';
+import { authenticateToken, requirePermission, requireAnyPermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import { hasPermission } from '../utils/hasPermission';
 import { getDb } from '../utils/getDb';
@@ -386,7 +386,10 @@ const updateRecognition = async (req: Request, res: Response): Promise<void> => 
 };
 
 const recognitionUpdateValidators = [
-  requirePermission('recognition:edit'),
+  // Senders edit their own kudos with the `create` grant they sent it with; the
+  // handler then enforces sender-or-`recognition:edit`. Gating on edit alone
+  // (as before) locked every sender out of their own kudos.
+  requireAnyPermission(['recognition:edit', 'recognition:create']),
   param('id').notEmpty(),
   body('badge').optional().isIn(VALID_BADGES).withMessage(`badge must be one of: ${VALID_BADGES.join(', ')}`),
   body('message').optional().trim().isLength({ min: 5, max: 500 }).withMessage('message must be 5–500 characters'),

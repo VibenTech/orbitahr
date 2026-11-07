@@ -72,7 +72,7 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | PATCH | `/api/onboarding/:id/status` | `onboarding:edit` |
 | PATCH | `/api/onboarding/:id` | `onboarding:edit` |
 | DELETE | `/api/onboarding/:id` | `onboarding:delete` |
-| PATCH | `/api/onboarding/tasks/:taskId/toggle` | `onboarding:edit` |
+| PATCH | `/api/onboarding/tasks/:taskId/toggle` | `onboarding:view` |
 | GET | `/api/onboarding-processes` | `onboarding:view` |
 | GET | `/api/onboarding-processes/templates` | `onboarding:view` |
 | GET | `/api/onboarding-processes/today-tasks` | `onboarding:view` |
@@ -83,7 +83,7 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | PATCH | `/api/onboarding-processes/:id/status` | `onboarding:edit` |
 | PATCH | `/api/onboarding-processes/:id` | `onboarding:edit` |
 | DELETE | `/api/onboarding-processes/:id` | `onboarding:delete` |
-| PATCH | `/api/onboarding-processes/tasks/:taskId/toggle` | `onboarding:edit` |
+| PATCH | `/api/onboarding-processes/tasks/:taskId/toggle` | `onboarding:view` |
 <!-- END:endpoints -->
 
 Mounted at both `/api/onboarding` and `/api/onboarding-processes`.

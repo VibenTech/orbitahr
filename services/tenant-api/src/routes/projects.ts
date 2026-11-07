@@ -10,6 +10,9 @@ import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAcces
 import { parseListPagination, listPaginationMeta, LIST_MAX_PAGE_SIZE } from '../utils/pagination';
 import { emailService } from '../services/emailService';
 import { isEmailNotificationEnabled } from '../services/emailPreferences';
+import { NotificationService } from '../services/notificationService';
+
+const notificationService = new NotificationService();
 
 const router = Router();
 router.use(authenticateToken);
@@ -326,11 +329,17 @@ router.post(
         where: { id: projectId, workspaceId }, include: projectInclude,
       });
       void (async () => {
-        if (!(await isEmailNotificationEnabled(db, 'project_member_added'))) return;
         const recipient = await (db as any).employee.findFirst({
           where: { id: employeeId, workspaceId, deletedAt: null },
-          select: { email: true, firstName: true },
+          select: { email: true, firstName: true, userId: true },
         });
+        // In-app notice always; email only when the workspace has it enabled.
+        if (recipient?.userId) {
+          await notificationService
+            .create(recipient.userId, 'Added to project', `You have been added to the project "${project.name}".`, db)
+            .catch(() => null);
+        }
+        if (!(await isEmailNotificationEnabled(db, 'project_member_added'))) return;
         if (recipient?.email) await emailService.sendProjectAdded(recipient.email, recipient.firstName, project.name, roleInProject, db).catch(() => null);
       })().catch(() => null);
       res.status(201).json(successResponse(transformProject(row), 'Member added'));
@@ -366,6 +375,17 @@ router.delete(
         where: { projectId_employeeId: { projectId, employeeId } },
       });
       if (!existing) { res.status(404).json(errorResponse('Member not found')); return; }
+      // A project must always keep an owner — the service had this rule, the
+      // live route did not, so the last owner could be removed.
+      if (String(existing.roleInProject).toLowerCase() === 'owner') {
+        const owners = await (db as any).projectMember.count({
+          where: { projectId, roleInProject: { equals: 'owner', mode: 'insensitive' } },
+        });
+        if (owners <= 1) {
+          res.status(400).json(errorResponse('Cannot remove the only project owner. Please transfer ownership to another member first.'));
+          return;
+        }
+      }
       await (db as any).projectMember.delete({
         where: { projectId_employeeId: { projectId, employeeId } },
       });

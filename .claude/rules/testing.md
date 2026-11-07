@@ -45,6 +45,12 @@ cd apps/tenant-web && bunx tsc --noEmit
 - `bunx tsc --noEmit` (and `bun test` where applicable) is the default verification step for a change — treat that as sufficient unless told otherwise.
 - If a change genuinely seems worth a live UI check, ask the user first instead of just doing it.
 
+## Tenant-api E2E suite
+`services/tenant-api/tests/e2e/` drives the real app over HTTP against the disposable `orbitahr_tenant_test` database (see `docs/modules/README.md#testing`).
+- Run it with `bun run test:tenant-api:e2e` — the runner applies migrations to the test DB first and refuses any non-`_test` database.
+- New route → nothing to do for the gate sweep (it reads `scripts/lib/routeCatalog.ts`). New plain resource → add a `crudContract(...)` entry in `modules/resources.e2e.test.ts`. New business rule or workflow → add a case to the module's suite.
+- Use `setupWorld()` for isolation; never assume rows from another test file. Change grants through the API, or call `resetPermissionCache()` after editing them in the DB.
+
 ## Running Tests
 ```bash
 cd backend && bun test

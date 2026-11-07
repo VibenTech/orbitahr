@@ -47,8 +47,8 @@ router.get(
       const r = isHr
         ? await svc.list(getDb(req), req.user!.workspaceId!, { take })
         : isManager
-          ? await svc.listForManager(req.user!.userId, getDb(req), req.user!.workspaceId!, { take })
-          : await svc.listForEmployee(req.user!.userId, getDb(req), req.user!.workspaceId!, { take });
+          ? await svc.listForManager(req.user!.employeeId ?? req.user!.userId, getDb(req), req.user!.workspaceId!, { take })
+          : await svc.listForEmployee(req.user!.employeeId ?? req.user!.userId, getDb(req), req.user!.workspaceId!, { take });
       
       // Restrict responses if not HR
       if (!isHr && Array.isArray(r.data)) {
@@ -135,8 +135,8 @@ router.get(
       }
       const row = r.data as { userId: string; employee: { managerId: string | null }; exitInterview?: any };
       const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'offboarding:edit');
-      const isSelf = row.userId === req.user!.userId;
-      const isManager = row.employee?.managerId === req.user!.userId;
+      const isSelf = row.userId === req.user!.employeeId;
+      const isManager = row.employee?.managerId === req.user!.employeeId;
       if (!isHr && !isSelf && !isManager) {
         res.status(403).json(errorResponse('Access denied'));
         return;
@@ -167,7 +167,7 @@ router.post(
     try {
       const { userId, reason, lastWorkingDate, notes } = req.body;
       const r = await svc.initiate(
-        { userId, initiatedById: req.user!.userId, reason, lastWorkingDate: new Date(lastWorkingDate), notes },
+        { userId, initiatedById: req.user!.employeeId, reason, lastWorkingDate: new Date(lastWorkingDate), notes },
         getDb(req),
         req.user!.workspaceId!,
       );
@@ -257,7 +257,7 @@ router.patch(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const r = await svc.completeTask(req.params["taskId"] as string, getDb(req), req.user!.workspaceId!, {
-        userId: req.user!.userId,
+        userId: req.user!.employeeId ?? req.user!.userId,
         permissions: req.userPermissions,
         isSuperAdmin: req.user!.isSuperAdmin,
       });
@@ -285,10 +285,10 @@ router.post(
       const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'offboarding:edit');
       const r = await svc.submitExitInterview(
         req.params['id'] as string,
-        { responses, rating, summary, conductedById: isHr ? req.user!.userId : undefined },
+        { responses, rating, summary, conductedById: isHr ? req.user!.employeeId : undefined },
         getDb(req),
         req.user!.workspaceId!,
-        { userId: req.user!.userId, permissions: req.userPermissions, isSuperAdmin: req.user!.isSuperAdmin },
+        { userId: req.user!.employeeId ?? req.user!.userId, permissions: req.userPermissions, isSuperAdmin: req.user!.isSuperAdmin },
       );
       if (!r.success) {
         const status = r.message === 'Access denied' ? 403 : r.message === 'Process not found' ? 404 : 400;

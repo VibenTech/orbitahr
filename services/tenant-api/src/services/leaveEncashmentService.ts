@@ -332,7 +332,7 @@ export class LeaveEncashmentService {
   async cancel(id: string, actingEmployeeId: string, workspaceId: string, db: PrismaClient): Promise<void> {
     const existing = await db.leaveEncashment.findFirst({ where: { id, workspaceId }, select: { employeeId: true, status: true } });
     if (!existing) throw new Error('Encashment request not found');
-    if (existing.employeeId !== actingEmployeeId) throw new Error('You can only cancel your own request');
+    if (existing.employeeId !== actingEmployeeId) throw Object.assign(new Error('You can only cancel your own request'), { statusCode: 403 });
     if (existing.status !== 'PENDING') throw new Error('Only pending requests can be cancelled');
     await db.leaveEncashment.update({ where: { id }, data: { deletedAt: new Date() } });
   }

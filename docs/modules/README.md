@@ -68,7 +68,7 @@ Every module doc lists its actors using these default roles, which are seeded in
 |---|---|---|
 | **Super Admin** | Workspace owner, founder, IT admin | Every module, every action, scope `all`. Bypasses permission checks on the API. |
 | **HR Manager** | HR team | View / create / edit / approve / export on every module (scope `all`) except `workspace`; no `delete`. |
-| **People Manager** | Line manager | View and approve for their **team** (direct reports + departments they head) on core people modules. |
+| **People Manager** | Line manager | View and approve for their **team** (direct reports + departments they head) on core people modules, plus the same self-service as an Employee for their own leave, expenses, overtime, documents and encashment. |
 | **Employee** | Every staff member | Self-service: their **own** leave, attendance, expenses, documents, overtime, encashment, recognition. |
 
 Tenants can create **custom roles** and **positions** with any mix of grants. Docs refer to the default roles for readability; what actually matters is the permission held.
@@ -92,3 +92,24 @@ Most modules also carry a **feature flag** tied to the tenant's subscription pla
 - **Duplicate.** Many resources expose `POST /<resource>/:id/duplicate`.
 - **Response format.** `{ success: true, data, message? }` on success; `{ success: false, message, errors? }` with 400/403/404/409 on failure. Business-rule violations come back as 400 with a human-readable `message` — the rule tables in each doc quote those messages.
 - **Audit.** Mutations and permission denials are written to the audit log (see [audit-logs.md](audit-logs.md)).
+
+---
+
+## Testing
+
+Every module here is covered by the tenant-api **end-to-end suite** (`services/tenant-api/tests/e2e/`). It drives the real Express app — every router, validator, RBAC gate, controller, service and Prisma query — over HTTP against a disposable PostgreSQL database.
+
+```bash
+bun run test:tenant-api:e2e     # migrates orbitahr_tenant_test, then runs every suite
+```
+
+| Layer | File | What it proves |
+|---|---|---|
+| Gate sweep | `modules/gates.e2e.test.ts` | Generated from the route catalog: every gated endpoint answers **401** without a token, **403** for a member with no permissions, and never **5xx** on junk input; the public surface is an explicit allow-list. A new route is covered automatically. |
+| CRUD contracts | `modules/resources.e2e.test.ts` + `crud.ts` | For each plain resource: create, validation, read, list, update, duplicate, archive/restore, delete — and that **another workspace can neither see nor change it**. |
+| Workflows | `modules/<area>.e2e.test.ts` | Business rules end to end: leave approval and the balance ledger, payroll maths and payslip access, expense decisions, onboarding/offboarding cascades, the Career API, e-signatures, device punches… |
+
+Notes:
+- The harness substitutes only tenant resolution (pinned to the test DB), outbound email (recorded, so tests assert on it) and rate limits. It refuses to run against `tenant_default` or any non-`_test` database.
+- Each file gets its own isolated pair of workspaces and a fixed cast: Super Admin, HR Manager, People Manager, Employee (reports to the manager), a peer, a member with no permissions, and an HR Manager in a second workspace.
+- Document object-key, signature and dossier flows use a local metadata stub. Real MinIO upload transport tests run only when `E2E_MINIO_READY=true` and are otherwise skipped.

@@ -50,6 +50,5 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 <!-- END:endpoints -->
 
 ## Known gaps
-- **Missing workspace filters (multi-workspace tenants).** In `routes/wellness.ts`, `GET /stats` counts programmes across every workspace (~line 137). `PUT` and `DELETE /api/wellness/:id` (~310, ~355) and `PUT /participation/:participationId` (~428) look records up by ID only, so they aren't confined to the caller's workspace.
 - **Employees can't take part by default.** The default Employee and People Manager roles have no `wellness` grant, and self-enrolment requires `wellness:create`. Grant `wellness:view` and `wellness:create` (at `own`) to the Employee role to make the module self-service.
 - Participation scores are entered manually; no device or app integrations feed them.

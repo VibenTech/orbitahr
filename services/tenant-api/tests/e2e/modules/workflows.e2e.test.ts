@@ -76,16 +76,15 @@ describe('Benefit enrollment', () => {
     const foreignPlan = await w.outsider.api.post('/api/benefit-enrollments', { benefitPlanId, dependents: 1 });
     expect([400, 403, 404]).toContain(foreignPlan.status);
 
-    expect((await w.employee.api.post('/api/benefit-enrollments', { benefitPlanId })).status).toBe(403);
-    const enrolled = await w.owner.api.post('/api/benefit-enrollments', {
-      benefitPlanId, employeeId: w.employee.employeeId, dependents: 2, effectiveDate: day(0),
+    const enrolled = await w.employee.api.post('/api/benefit-enrollments', {
+      benefitPlanId, dependents: 2, effectiveDate: day(0),
     });
     expect(enrolled.status, JSON.stringify(enrolled.body)).toBe(201);
     const enrollment = data<any>(enrolled);
     expect(enrollment).toMatchObject({ employeeId: w.employee.employeeId, benefitPlanId, status: 'active', dependents: 2 });
-    expect((await w.owner.api.patch(`/api/benefit-enrollments/${enrollment.id}`, { status: 'ACTIVE' })).status).toBe(400);
+    expect((await w.employee.api.patch(`/api/benefit-enrollments/${enrollment.id}`, { status: 'ACTIVE' })).status).toBe(400);
 
-    const cancelled = await w.owner.api.patch(`/api/benefit-enrollments/${enrollment.id}`, { status: 'CANCELLED' });
+    const cancelled = await w.employee.api.patch(`/api/benefit-enrollments/${enrollment.id}`, { status: 'CANCELLED' });
     expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200);
     expect(data<any>(cancelled).status).toBe('cancelled');
   });

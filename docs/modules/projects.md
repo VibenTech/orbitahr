@@ -26,7 +26,7 @@ Creating, editing, moving and commenting on **tasks** all need `projects:edit`. 
 
 ## Workflows
 - **Create a project** — the creator is automatically enrolled as a member so they can always see it. Invited members must belong to the workspace.
-- **Members** — `POST /api/projects/:id/members` adds someone (`Already a member` if they're on it). The added employee gets an in-app *"Added to project"* notification and, if enabled in [email settings](settings.md), an email. **The last owner can't be removed** (`Cannot remove the only project owner. Please transfer ownership to another member first.`).
+- **Members** — `POST /api/projects/:id/members` adds someone from the same workspace (`Already a member` if they're on it). The added employee always gets an in-app *"Added to project"* notification and, if enabled in [email settings](settings.md), an email. **The last owner can't be removed** (`Cannot remove the only project owner. Please transfer ownership to another member first.`).
 - **Kanban** — `PATCH /api/projects/:id/kanban-columns` saves the board's columns. Moving a task updates its `columnId` and `position`.
 - **Tasks** — creating a task with assignees emails each assignee (*task assigned*, if enabled). Comments can be deleted by their author (`Not permitted to delete this comment` otherwise).
 - **Isolation** — every project, task and space query is confined to the caller's workspace (covered by the `workspaceLeak` integration test).

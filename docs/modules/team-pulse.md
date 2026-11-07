@@ -30,6 +30,7 @@ Employees and People Managers can't *view* survey results by default.
 | Rule | Message |
 |---|---|
 | One response per employee per survey | `You have already submitted a response for this survey` |
+| Survey must be in the caller's workspace, `ACTIVE` and before its deadline | `Survey not found` / `This survey is not accepting responses` / `This survey has closed` |
 | Respondent must have an employee record | `Employee record not found for user` |
 | Score 1–10 | Database constraint `pulse_score_range` |
 
@@ -65,6 +66,8 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | DELETE | `/api/pulse-survey-responses/:id` | `team-pulse:delete` |
 <!-- END:endpoints -->
 
+## Anonymity
+Responses always store the respondent (that is how a second response is refused), but for an anonymous survey the API strips `employeeId`, `employee` and the department from every response it returns — list, single response and summary alike. Named surveys show the respondent.
+
 ## Known gaps
-- **Anonymity isn't enforced end to end.** Responses always store the employee, which is needed to block duplicates. The summary hides names on anonymous surveys, but `GET /api/pulse-survey-responses` (and `/:id`) return the respondent's employee record whatever the survey's `isAnonymous` setting, and the summary still shows the respondent's department. Anyone with `team-pulse:view` can therefore identify "anonymous" respondents.
-- Responses are accepted regardless of survey status or deadline.
+- None open.

@@ -30,3 +30,16 @@ process.env.RATE_LIMIT_SENSITIVE_MAX = '1000000';
 process.env.AUTH_RATE_LIMIT_MAX_PER_ACCOUNT = '1000000';
 process.env.AUTH_RATE_LIMIT_MAX_PER_IP = '1000000';
 process.env.MAX_UPLOAD_FILE_SIZE_BYTES ??= '10485760';
+// Uploads go to the local MinIO, into a dedicated bucket so the dev bucket stays
+// clean. Only the MINIO_* connection settings are read from the repo-root .env
+// (tenant-api's dotenv looks in its own directory, where there is none).
+import { readFileSync, existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+const rootEnv = resolve(import.meta.dir, '../../../../.env');
+if (existsSync(rootEnv)) {
+  for (const line of readFileSync(rootEnv, 'utf8').split('\n')) {
+    const m = /^(MINIO_[A-Z_]+)=(.*)$/.exec(line.trim());
+    if (m && m[2] && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+  }
+}
+process.env.MINIO_BUCKET = 'orbitahr-e2e';

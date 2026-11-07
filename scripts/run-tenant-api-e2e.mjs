@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
+import { readdirSync } from 'node:fs';
 
 const root = resolve(import.meta.dirname, '..');
 const databaseUrl = process.env.E2E_DATABASE_URL
@@ -28,16 +29,14 @@ const migration = spawnSync('bunx', ['prisma@6.19.3', 'migrate', 'deploy', '--sc
 if (migration.error) throw migration.error;
 if (migration.status !== 0) throw new Error('Tenant E2E database migrations failed.');
 
-const files = [
-  'services/tenant-api/tests/e2e/modules/_smoke.e2e.test.ts',
-  'services/tenant-api/tests/e2e/modules/auth.e2e.test.ts',
-  'services/tenant-api/tests/e2e/modules/rbac.e2e.test.ts',
-  'services/tenant-api/tests/e2e/modules/attendance.e2e.test.ts',
-  'services/tenant-api/tests/e2e/modules/resources.e2e.test.ts',
-  'services/tenant-api/tests/e2e/modules/workflows.e2e.test.ts',
-  'services/tenant-api/tests/e2e/modules/core-actions.e2e.test.ts',
-  'services/tenant-api/tests/e2e/modules/gates.e2e.test.ts',
-];
+// Every suite in tests/e2e/modules, discovered so a new file is never left out
+// (a hard-coded list silently skipped new suites and broke on deleted ones).
+// The gate sweep runs last: it is the slowest and touches every route.
+const modulesDir = resolve(root, 'services/tenant-api/tests/e2e/modules');
+const files = readdirSync(modulesDir)
+  .filter((f) => f.endsWith('.e2e.test.ts'))
+  .sort((a, b) => (a === 'gates.e2e.test.ts') - (b === 'gates.e2e.test.ts') || a.localeCompare(b))
+  .map((f) => `services/tenant-api/tests/e2e/modules/${f}`);
 for (const file of files) {
   console.log(`[tenant-e2e] ${file}`);
   await run('bun', ['test', file], { env });

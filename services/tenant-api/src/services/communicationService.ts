@@ -17,6 +17,7 @@ export interface SendMessageData {
 }
 
 export interface CreateGroupData {
+  workspaceId: string;
   name: string;
   description?: string;
   createdById: string;
@@ -442,8 +443,19 @@ export class CommunicationService {
   }
 
   async createGroup(data: CreateGroupData, db: PrismaClient): Promise<ApiResponse<any>> {
+    // Only users with an active membership in this workspace can be seeded in.
+    const requested = [...new Set((data.memberIds ?? []).filter((id) => id !== data.createdById))];
+    const allowed = requested.length
+      ? (await db.workspaceMembership.findMany({
+          where: { workspaceId: data.workspaceId, userId: { in: requested }, status: 'ACTIVE', deletedAt: null },
+          select: { userId: true },
+        })).map((m) => m.userId)
+      : [];
     const group = await db.group.create({
       data: {
+        // Group.workspaceId is required — it was never set, so every custom
+        // group creation failed with a 500 (hidden behind the `as Db` cast).
+        workspaceId: data.workspaceId,
         name: data.name,
         description: data.description,
         channelType: data.channelType ?? 'CUSTOM',
@@ -452,9 +464,7 @@ export class CommunicationService {
         members: {
           create: [
             { userId: data.createdById, role: 'admin' },
-            ...(data.memberIds ?? [])
-              .filter((id) => id !== data.createdById)
-              .map((id) => ({ userId: id, role: 'member' })),
+            ...allowed.map((id) => ({ userId: id, role: 'member' })),
           ],
         },
       } as Db,

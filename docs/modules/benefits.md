@@ -22,7 +22,7 @@ Publishes the benefit plans a workspace offers (health, dental, retirement…) a
 
 ## Workflows
 - **Publish a plan** — HR creates it with name, type, non-negative premium and coverage.
-- **Enroll** — `POST /api/benefit-enrollments`. Employees can enroll only themselves (`You can only enroll yourself`), and only into an active plan (`Benefit plan not found or inactive`). HR can enroll anyone.
+- **Enroll** — `POST /api/benefit-enrollments`. Any benefits viewer may enroll **themselves** (the route accepts `benefits:view` or `benefits:create`); enrolling someone else needs `benefits:create` at team scope or wider (`You can only enroll yourself`). Only active plans can be joined (`Benefit plan not found or inactive`).
 - **Cancel** — `PATCH /api/benefit-enrollments/:id` with `status: CANCELLED`. An employee can cancel only their own enrollment (`You can only cancel your own enrollment`). Status changes other than cancellation aren't supported through this route.
 - **Cost analytics** — `GET /api/benefits/analytics/cost` aggregates premium cost across active enrollments.
 
@@ -58,10 +58,10 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | PUT | `/api/benefits/:id` | `benefits:edit` |
 | DELETE | `/api/benefits/:id` | `benefits:delete` |
 | GET | `/api/benefit-enrollments` | `benefits:view` |
-| POST | `/api/benefit-enrollments` | `benefits:create` |
-| PATCH | `/api/benefit-enrollments/:id` | `benefits:edit` |
-| PUT | `/api/benefit-enrollments/:id` | `benefits:edit` |
-| DELETE | `/api/benefit-enrollments/:id` | `benefits:delete` |
+| POST | `/api/benefit-enrollments` | any of `benefits:create`, `benefits:view` |
+| PATCH | `/api/benefit-enrollments/:id` | any of `benefits:edit`, `benefits:view` |
+| PUT | `/api/benefit-enrollments/:id` | any of `benefits:edit`, `benefits:view` |
+| DELETE | `/api/benefit-enrollments/:id` | any of `benefits:delete`, `benefits:view` |
 | GET | `/api/perks` | `benefits:view` |
 | POST | `/api/perks` | `benefits:create` |
 | POST | `/api/perks/bulk` | `benefits:delete` |

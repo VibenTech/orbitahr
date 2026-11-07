@@ -19,7 +19,7 @@ Peer-to-peer appreciation. Employees send **kudos** that carry points; points ca
   - You can't recognise yourself (`You cannot give kudos to yourself`).
 - **Feed** — `GET /api/recognition` (public kudos), `GET /me` (kudos I received), `GET /stats`.
 - **Leaderboards** — top employees by kudos received over the last N days, and kudos by department over the last 30 days.
-- **Edit** — the sender, or anyone with `recognition:edit`. **Delete** needs `recognition:delete`.
+- **Edit** — the sender (with the `recognition:create` grant they sent it with), or anyone with `recognition:edit`. **Delete** needs `recognition:delete`.
 
 ## Points and the rewards store
 - **Earned points** = the sum of `points` on every kudos the employee has received.
@@ -55,8 +55,8 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | GET | `/api/recognition/leaderboard/departments` | `recognition:view` |
 | GET | `/api/recognition/me` | `recognition:view` |
 | POST | `/api/recognition` | `recognition:create` |
-| PATCH | `/api/recognition/:id` | Any signed-in user |
-| PUT | `/api/recognition/:id` | Any signed-in user |
+| PATCH | `/api/recognition/:id` | any of `recognition:edit`, `recognition:create` |
+| PUT | `/api/recognition/:id` | any of `recognition:edit`, `recognition:create` |
 | DELETE | `/api/recognition/:id` | `recognition:delete` |
 | GET | `/api/awards` | `recognition:view` |
 | GET | `/api/awards/:id/nominations` | `recognition:view` |
@@ -76,8 +76,4 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 <!-- END:endpoints -->
 
 ## Known gaps
-- **Missing workspace filters (multi-workspace tenants).** Several queries written inline in `routes/recognition.ts` and `routes/awards.ts` don't filter on `workspaceId`:
-  - `GET /stats` (lines ~126–133) and both leaderboards (`/leaderboard` ~165, `/leaderboard/departments` ~223) aggregate kudos from **every** workspace in the tenant.
-  - `PATCH/PUT/DELETE /api/recognition/:id` look the kudos up by ID only (~347, ~410), so an `edit`/`delete` holder in one workspace can change another workspace's kudos if they know its ID.
-  - `GET /api/awards/:id/nominations` doesn't check that the award belongs to the caller's workspace.
 - Givers choose how many points to attach (up to 5,000) and nothing caps a giver's budget, so points can be inflated between colleagues.

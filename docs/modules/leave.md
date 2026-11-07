@@ -8,8 +8,8 @@ Employees request time off. Managers and HR approve it through a two-stage flow.
 ## Actors
 | Actor | What they do |
 |---|---|
-| **Employee** | Submits requests for themselves, sees their own requests and balances, cancels their own requests. |
-| **People Manager** | Sees their team's requests and clears **stage 1** (manager approval) or rejects. Can't act once a request has moved to HR review. |
+| **Employee** | Submits requests for themselves, sees their own requests and balances, cancels their own requests (with the same `leave:create` grant they filed with). |
+| **People Manager** | Sees their team's requests and clears **stage 1** (manager approval) or rejects. Can't act once a request has moved to HR review. Requests their own leave like any employee. |
 | **HR Manager** | Sees everyone. Clears the **final stage**, can fast-track a request straight past the manager stage, rejects, and edits balances. Manages leave types and policies (`settings:edit`). |
 | **Super Admin** | Everything, including deleting requests and balances. |
 

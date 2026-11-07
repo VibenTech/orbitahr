@@ -19,7 +19,7 @@ Records extra hours worked beyond the normal day and puts them through approval,
 
 ## Workflow
 1. **Log** — `POST /api/overtime` with date, hours (> 0), rate (e.g. `1.5` or `"1.5x"`) and reason. The entry starts as `PENDING`.
-2. **Amount** = `hours × hourly rate × rate multiplier`. If no hourly rate is supplied, a flat **25 per hour** is used.
+2. **Amount** = `hours × hourly rate × rate multiplier`. The hourly rate is derived from the employee's current [compensation](payroll.md): annualised base salary ÷ 2,080 standard hours. A client-supplied rate is ignored. Only an employee with no compensation on file falls back to a flat **25 per hour**.
 3. **Decide** — approvers set the status through `PATCH /api/overtime/:id`, which accepts `overtime:edit` or `overtime:approve`.
 4. Row scope limits what each viewer sees: own / team / department / all.
 
@@ -56,7 +56,6 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 <!-- END:endpoints -->
 
 ## Known gaps
-- **The amount uses a flat default rate** (25/hour) unless the caller passes `hourlyRate`. It isn't derived from the employee's [compensation](payroll.md).
 - The policy is read-only: its thresholds, weekend/holiday multipliers and `requiresApproval` aren't applied when an entry is logged, and there's no endpoint to edit it.
 - Approved overtime doesn't flow into payroll or comp-time leave automatically (the schema supports `COMP_TIME_CREDIT` ledger entries, but nothing writes them).
 - Status changes have no transition rules, so an approved entry can be set back to pending.

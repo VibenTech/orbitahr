@@ -39,12 +39,12 @@ Add browser tests for each visible action (create, edit, delete/archive, approve
 | Area | Actions to cover | Current starting coverage |
 | --- | --- | --- |
 | Authentication, workspaces, roles, permissions | login/logout/refresh/reset, workspace switch, role CRUD and assignment, permission denial, revoked membership | Unit coverage plus real-app auth and RBAC E2E workflows |
-| People, departments, positions, documents | employee CRUD/duplicate/import, manager and department scope, document upload/access, field redaction | Department/position CRUD and all route gate checks; employee/document success workflows remain |
+| People, departments, positions, documents | employee CRUD/duplicate/import, manager and department scope, document upload/access, field redaction | Employee lifecycle/import/scope and document metadata/signature workflows; department/position CRUD and all route gates |
 | Time and attendance | check in/out/break, manual corrections, schedules/rosters, device auth, overtime, permissions | Real-app clock, manual entry, approval, schedule, and route gate E2E coverage |
-| Leave, expenses, benefits | request/decision/cancel, balances and encashment, reimbursement, enrollment and eligibility | Real-app leave approval stages, expense approval/reimbursement, benefit enrollment/cancel, plus endpoint gates; balance and encashment rules remain |
-| Payroll and compensation | run/recalculate, payslip access, tax, salary revisions, rounding, effective dates, export | Service tests, master-data CRUD, and endpoint gates; payroll run workflows remain |
-| Projects, tasks, assets, notifications | membership/assignment transitions, CRUD, lifecycle changes, filters, notification/email side effects | Project/task lifecycle, tenant email settings, resource CRUD, and all route gate checks |
-| Compliance and people lifecycle | onboarding/offboarding tasks, expiry digests, training/documents, disciplinary/performance | Compliance resource CRUD, route gates, and selected service tests; onboarding/offboarding workflows remain |
+| Leave, expenses, benefits | request/decision/cancel, balances and encashment, reimbursement, enrollment and eligibility | Real-app leave approval, balance/encashment, expense approval/reimbursement/email, benefit enrollment/cancel, plus endpoint gates |
+| Payroll and compensation | run/recalculate, payslip access, tax, salary revisions, rounding, effective dates, export | Real-app payroll lifecycle/calculation/export, salary revision, overtime, leave encashment, expenses and benefit enrollment; master-data CRUD and route gates |
+| Projects, tasks, assets, notifications | membership/assignment transitions, CRUD, lifecycle changes, filters, notification/email side effects | Project/task lifecycle, asset assignment/maintenance/history/isolation, notification side effects, tenant email settings, resource CRUD and route gates |
+| Compliance and people lifecycle | onboarding/offboarding tasks, expiry digests, training/documents, disciplinary/performance | Employee onboarding/offboarding task lifecycle, task-level authorization, exit interview/settlement/termination, disciplinary, performance, succession, recognition, pulse, compliance CRUD and route gates |
 | Platform administration and provisioning | tenant lifecycle, admin management, access/impersonation, CMS publication, provision/rollback | Tenant admin, provisioning, database URL, and CMS integration tests |
 | Tenant and admin web apps | forms, permission-gated actions, API payloads, error/loading/empty states, responsive interactions | Tenant route/security, query architecture, layout checks; admin CMS/layout checks |
 
@@ -53,6 +53,10 @@ Add browser tests for each visible action (create, edit, delete/archive, approve
 The tenant API integration command now applies migrations to a guarded local disposable database and runs the real Express app against PostgreSQL. Its E2E suites include:
 
 - A generated catalog of every mounted tenant API route. The gate matrix checks anonymous and no-permission responses, public/internal/device boundaries, and that junk requests do not cause 5xx responses.
+- Dedicated employee creation/import, login activation, employee and manager row scope, 1:1 meeting, onboarding/offboarding task, notification, exit interview, final settlement, and termination workflows.
+- Focused asset assignment/return, maintenance/history, and document signature request/reminder/signature workflows. Document object metadata is stubbed at the storage boundary; Postgres and API behavior remain real.
+- Hiring and work flows cover job-board secrets/CORS/applications, candidate stage changes, project membership/task/comment transitions, communication groups and direct messages, announcements and reactions.
+- Talent and platform flows cover performance reviews/calibration/OKRs, succession readiness, recognition/rewards/awards, anonymous pulse surveys, disciplinary cases, wellness/workforce views, compliance expiry scans, notifications, audit, dashboards, settings, workspaces, biometrics and schedules.
 - Shared CRUD contracts for departments, positions, currencies, holidays, leave types/policies, expense categories, payroll components, tax and salary setup, shifts/rosters/devices, benefits/perks, performance and workforce records, hiring, announcements/spaces, document templates/folders, and compliance records.
 - Dedicated action flows for authentication/session rotation, workspace switching, roles and permission changes, attendance clock-in/break/checkout and manual approvals, leave approval stages, expense approval/reimbursement, benefit enrollment/cancellation, schedules, projects/tasks/comments, and tenant email preferences and SMTP credential masking.
 
@@ -60,7 +64,7 @@ The route catalog is a broad gate and crash check. It does not prove successful 
 
 ## Remaining coverage gaps
 
-- Additional workflow tests are still needed for leave balance/encashment rules, expense rejection and side effects, benefit eligibility, payroll runs/payslips, onboarding/offboarding, documents/uploads, notification actions, and integrations.
+- Additional workflow tests are still needed for real MinIO upload transport and file serving, document archive/delete, expense rejection notification, deeper benefit eligibility rules, and external integrations.
 - Several shared master-data catalogs are deliberately tenant-wide and therefore skip the cross-workspace CRUD assertion; their ownership and expected visibility should be documented and covered at the service boundary.
 - Platform API and provisioning endpoint matrices remain separate work; current tenant E2E coverage does not establish those route actions.
 - Browser tests are still needed for the visible create/edit/delete, approval, import/export, filter/search, pagination, settings-toggle, and empty/error/loading interactions.

@@ -69,11 +69,18 @@ function parseRouteFile(file: string, prefix: string, fileGate: Gate | null): Ro
   if (mod) s = s.replaceAll('${MODULE}', mod[1]);
   s = s.replace(/requirePermission\(`([^`]+)`\)/g, "requirePermission('$1')");
   const starts = [...s.matchAll(/\b(?:router|\w+Router)\.(get|post|put|patch|delete)\(\s*['`]([^'`]*)['`]\s*,/g)];
+  // Middleware arrays spread into a route (`...updateValidators`) — inline their
+  // contents so a gate declared inside the array is seen.
+  const spreadArrays = new Map<string, string>();
+  // `[^;]` keeps each match inside one statement (a single-line array must not swallow the next one).
+  const codeOnly = s.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const m of codeOnly.matchAll(/const (\w+)\s*(?::[^=;]+)?=\s*\[([^;]*?)\];/g)) spreadArrays.set(m[1], m[2]);
+  const inlineSpreads = (src: string) => src.replace(/\.\.\.(\w+)/g, (all, name) => spreadArrays.get(name) ?? all);
   // A router-level `router.use(authenticateToken)` only covers routes declared after it.
   const useAuthAt = s.search(/router\.use\(\s*authenticateToken/);
   return starts.map((m, i) => {
     const end = i + 1 < starts.length ? starts[i + 1].index! : s.length;
-    const body = s.slice(m.index! + m[0].length, Math.min(end, m.index! + m[0].length + 1500));
+    const body = inlineSpreads(s.slice(m.index! + m[0].length, Math.min(end, m.index! + m[0].length + 1500)));
     const signedIn = /authenticateToken/.test(body) || (useAuthAt >= 0 && useAuthAt < m.index!);
     return {
       method: m[1].toUpperCase() as RouteEntry['method'],

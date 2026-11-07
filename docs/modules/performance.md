@@ -22,6 +22,9 @@ Runs the performance cycle: review periods, review forms, reviews themselves (se
 | **Objective (OKR)** | Owner, optional cycle, title, confidence (`LOW`/`MEDIUM`/`HIGH`), status (`ON_TRACK`, `AT_RISK`, `OFF_TRACK`, `COMPLETED`) and **key results** (target, current, unit). |
 | **Calibration entry** | Per (cycle, employee): performance rating and potential rating (`LOW`, `CORE`, `HIGH`), which place the employee on the 9-box grid, plus notes. |
 
+## Who sees what
+Every read is row-scoped by `performance:view`: an employee sees their own reviews, objectives and 9-box rating; a manager sees their team's; HR sees everyone. A reviewer also sees the reviews they are writing. (Before this was enforced, any `performance:view` holder — including every employee — could list the whole workspace's reviews and scores.)
+
 ## Workflows
 1. **Set up a cycle** with dates; end must be after start.
 2. **Create reviews** for employees in the cycle, optionally from a template. Duplicates are refused: one review per employee + cycle + type + reviewer.
