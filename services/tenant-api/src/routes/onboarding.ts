@@ -150,10 +150,15 @@ router.post(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const { userId, startDate, targetDate, notes } = req.body;
+      const initiatedById = req.user!.employeeId;
+      if (!initiatedById) {
+        res.status(400).json(errorResponse('An employee profile is required to initiate onboarding'));
+        return;
+      }
       const r = await svc.initiate(
         {
           userId,
-          initiatedById: req.user!.employeeId,
+          initiatedById,
           startDate: new Date(startDate),
           targetDate: targetDate ? new Date(targetDate) : undefined,
           notes,

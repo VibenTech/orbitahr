@@ -166,8 +166,13 @@ router.post(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const { userId, reason, lastWorkingDate, notes } = req.body;
+      const initiatedById = req.user!.employeeId;
+      if (!initiatedById) {
+        res.status(400).json(errorResponse('An employee profile is required to initiate offboarding'));
+        return;
+      }
       const r = await svc.initiate(
-        { userId, initiatedById: req.user!.employeeId, reason, lastWorkingDate: new Date(lastWorkingDate), notes },
+        { userId, initiatedById, reason, lastWorkingDate: new Date(lastWorkingDate), notes },
         getDb(req),
         req.user!.workspaceId!,
       );
@@ -285,7 +290,7 @@ router.post(
       const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'offboarding:edit');
       const r = await svc.submitExitInterview(
         req.params['id'] as string,
-        { responses, rating, summary, conductedById: isHr ? req.user!.employeeId : undefined },
+        { responses, rating, summary, conductedById: isHr ? req.user!.employeeId ?? undefined : undefined },
         getDb(req),
         req.user!.workspaceId!,
         { userId: req.user!.employeeId ?? req.user!.userId, permissions: req.userPermissions, isSuperAdmin: req.user!.isSuperAdmin },
