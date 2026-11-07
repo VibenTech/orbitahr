@@ -5,52 +5,17 @@ import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
 import { requirePlatformAreaPermission } from '../middleware/requirePlatformPermission';
 import { platformFail, platformOk } from '../utils/platformJson';
 import { sendPlatformMail } from '../services/mailer';
+import { escapeHtml, renderPlainVariables, renderTemplateHtml, sanitizeEmailHtml } from '../services/emailTemplateHtml';
+import { DEFAULT_EMAIL_LOGO_URL, EMAIL_LOGO_VARIABLE, isAllowedEmailImageUrl } from '@orbitahr/shared-types';
+import { getConfiguredEmailLogoUrl, getEmailLogoUrl, setEmailLogoUrl } from '../services/emailBranding';
+import { decodeImageDataUrl } from '../services/mediaUpload';
+import { cmsMediaStorage } from '../services/cmsMediaStorage';
+
+export { sanitizeEmailHtml };
 
 const router = Router();
 router.use(requirePlatformAuth, requirePlatformAreaPermission('templates'));
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!);
-
-/** Keep email markup intentionally constrained, including styles, to avoid scriptable content. */
-export function sanitizeEmailHtml(input: string): string {
-  let html = input
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<(script|iframe|object|embed|form|input|button|video|audio|svg|math)[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
-    .replace(/<(script|iframe|object|embed|form|input|button|video|audio|svg|math)\b[^>]*\/?>/gi, '');
-  const allowedTags = new Set(['a','b','blockquote','br','caption','div','em','h1','h2','h3','hr','i','img','li','ol','p','span','strong','table','tbody','td','th','thead','tr','u','ul']);
-  html = html.replace(/<\/?([a-z0-9-]+)\b([^>]*)>/gi, (whole, rawTag: string, rawAttrs: string) => {
-    const tag = rawTag.toLowerCase();
-    if (!allowedTags.has(tag)) return '';
-    const closing = whole.startsWith('</');
-    if (closing) return `</${tag}>`;
-    const attrs: string[] = [];
-    for (const match of rawAttrs.matchAll(/([a-zA-Z-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) {
-      const name = String(match[1]).toLowerCase();
-      const value = String(match[2] ?? match[3] ?? match[4] ?? '');
-      if (name.startsWith('on') || name === 'srcdoc') continue;
-      if (name === 'style') {
-        const safeStyles = value.split(';').map((item) => item.trim()).filter((item) => /^(color|background-color|font-family|font-size|font-weight|line-height|text-align|text-decoration|padding|margin|border|border-radius|width|max-width|height|display)\s*:\s*[-#(),.%\w\s]+$/i.test(item) && !/url\s*\(|expression|javascript/i.test(item));
-        if (safeStyles.length) attrs.push(`style="${escapeHtml(safeStyles.join('; '))}"`);
-      } else if (['href','src','alt','title','width','height','colspan','rowspan','align','target','rel'].includes(name)) {
-        const isUrl = name === 'href' || name === 'src';
-        if (isUrl && !/^(https:\/\/|mailto:|\/)/i.test(value)) continue;
-        attrs.push(`${name}="${escapeHtml(value)}"`);
-      }
-    }
-    if (tag === 'a' && attrs.some((attr) => attr.startsWith('target=')) && !attrs.some((attr) => attr.startsWith('rel='))) attrs.push('rel="noopener noreferrer"');
-    return `<${tag}${attrs.length ? ` ${attrs.join(' ')}` : ''}${['br','hr','img'].includes(tag) ? ' /' : ''}>`;
-  });
-  return html;
-}
-
-function renderVariables(value: string, variables: Record<string, string>): string {
-  return value.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (_match, key: string) => escapeHtml(variables[key] ?? ''));
-}
-
-function renderPlainVariables(value: string, variables: Record<string, string>): string {
-  return value.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (_match, key: string) => variables[key] ?? '');
-}
-
 function normalizeVariables(value: unknown): { variables: Array<{ key: string; label: string; required: boolean }> | null; error?: string } {
   if (!Array.isArray(value) || value.length > 40) return { variables: null, error: 'Variables must be a list of at most 40 fields' };
   const variables: Array<{ key: string; label: string; required: boolean }> = [];
@@ -63,6 +28,7 @@ function normalizeVariables(value: unknown): { variables: Array<{ key: string; l
     if (!/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(key) || !label || label.length > 100 || seen.has(key)) {
       return { variables: null, error: 'Variable keys must be unique letters/numbers/underscores and labels must be 1–100 characters' };
     }
+    if (SYSTEM_VARIABLES.includes(key)) return { variables: null, error: `“${key}” is filled in automatically — remove it from the variable list` };
     if (candidate['required'] !== undefined && typeof candidate['required'] !== 'boolean') return { variables: null, error: `The required setting for ${key} must be boolean` };
     seen.add(key);
     variables.push({ key, label, required: candidate['required'] === true });
@@ -70,8 +36,11 @@ function normalizeVariables(value: unknown): { variables: Array<{ key: string; l
   return { variables };
 }
 
+const SYSTEM_VARIABLES = [EMAIL_LOGO_VARIABLE];
+
 function checkVariableReferences(fields: string[], variables: Array<{ key: string }>): string | null {
-  const allowed = new Set(variables.map((item) => item.key));
+  // Built-in variables are filled automatically at send time and need no declaration.
+  const allowed = new Set([...variables.map((item) => item.key), ...SYSTEM_VARIABLES]);
   for (const field of fields) {
     for (const [, key] of field.matchAll(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g)) {
       if (!allowed.has(key!)) return `Add “${key}” to the template variable list or remove that placeholder`;
@@ -79,6 +48,65 @@ function checkVariableReferences(fields: string[], variables: Array<{ key: strin
   }
   return null;
 }
+
+// ── Brand logo (used by every branded email) ────────────────────────────────
+router.get('/branding', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const logoUrl = await getConfiguredEmailLogoUrl();
+    platformOk(res, { logoUrl, defaultLogoUrl: DEFAULT_EMAIL_LOGO_URL, effectiveLogoUrl: logoUrl ?? DEFAULT_EMAIL_LOGO_URL });
+  } catch (error) { next(error); }
+});
+
+router.put('/branding', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const raw = req.body?.logoUrl;
+    if (raw !== null && (typeof raw !== 'string' || !isAllowedEmailImageUrl(raw.trim()) || raw.length > 2000)) {
+      platformFail(res, 400, 'Choose an uploaded image or enter an https image URL'); return;
+    }
+    const logoUrl = await setEmailLogoUrl(raw === null ? null : raw.trim());
+    platformOk(res, { logoUrl, defaultLogoUrl: DEFAULT_EMAIL_LOGO_URL, effectiveLogoUrl: logoUrl ?? DEFAULT_EMAIL_LOGO_URL });
+  } catch (error) { next(error); }
+});
+
+// ── Images (stored in the shared media library, published so email clients can load them) ──
+const imageSelect = { id: true, filename: true, mimeType: true, sizeBytes: true, width: true, height: true, altText: true, createdAt: true } as const;
+const withImageUrl = <T extends { id: string }>(asset: T) => ({ ...asset, url: `/api/public/content/media/${asset.id}` });
+
+router.get('/images', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const q = typeof req.query['q'] === 'string' ? req.query['q'].trim().slice(0, 100) : '';
+    const assets = await masterPrisma.cmsMediaAsset.findMany({
+      where: { publishedAt: { not: null }, ...(q ? { OR: [{ filename: { contains: q, mode: 'insensitive' } }, { altText: { contains: q, mode: 'insensitive' } }] } : {}) },
+      orderBy: { createdAt: 'desc' }, take: 60, select: imageSelect,
+    });
+    platformOk(res, assets.map(withImageUrl));
+  } catch (error) { next(error); }
+});
+
+router.post('/images', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const filename = typeof body['filename'] === 'string' ? body['filename'].trim().replace(/[\\/\0]/g, '').slice(0, 180) : '';
+    if (!filename) { platformFail(res, 400, 'Choose a PNG, JPEG, WebP, or GIF image'); return; }
+    const decoded = decodeImageDataUrl(body['dataUrl']);
+    if (!decoded.ok) { platformFail(res, decoded.status, decoded.message); return; }
+    const altText = typeof body['altText'] === 'string' ? body['altText'].slice(0, 300) : '';
+    const adminId = (req as Request & { platformAdmin?: { adminId: string } }).platformAdmin?.adminId ?? null;
+    const id = randomUUID();
+    const storageKey = cmsMediaStorage.isConfigured() ? `email/${id}` : null;
+    if (storageKey) await cmsMediaStorage.put(storageKey, filename, decoded.mime, decoded.data);
+    try {
+      const asset = await masterPrisma.cmsMediaAsset.create({
+        data: { id, filename, mimeType: decoded.mime, sizeBytes: decoded.data.length, altText, data: storageKey ? null : decoded.data, storageKey, createdByAdminId: adminId, publishedAt: new Date() },
+        select: imageSelect,
+      });
+      platformOk(res, withImageUrl(asset), 201);
+    } catch (error) {
+      if (storageKey) await cmsMediaStorage.delete(storageKey).catch(() => null);
+      throw error;
+    }
+  } catch (error) { next(error); }
+});
 
 router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
   try { platformOk(res, await masterPrisma.emailTemplate.findMany({ orderBy: [{ category: 'asc' }, { updatedAt: 'desc' }] })); }
@@ -180,13 +208,14 @@ router.post('/:id/send', async (req: Request, res: Response, next: NextFunction)
       if (variable.required && !value.trim()) { platformFail(res, 400, `${variable.label || variable.key} is required`); return; }
       safeVars[variable.key] = value;
     }
+    safeVars[EMAIL_LOGO_VARIABLE] = await getEmailLogoUrl();
     const subject = renderPlainVariables(template.subject, safeVars).slice(0, 250);
     const preheader = template.previewText ? renderPlainVariables(template.previewText, safeVars).slice(0, 250) : '';
     const preheaderHtml = preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;mso-hide:all">${escapeHtml(preheader)}</div>` : '';
-    const html = preheaderHtml + renderVariables(sanitizeEmailHtml(template.htmlBody), safeVars);
+    const html = preheaderHtml + renderTemplateHtml(template.htmlBody, safeVars);
     const text = template.textBody ? renderPlainVariables(template.textBody, safeVars) : undefined;
-    const redactedValues = Object.fromEntries(Object.keys(safeVars).map((key) => [key, '[redacted]']));
-    const logPreviewHtml = preheaderHtml + renderVariables(sanitizeEmailHtml(template.htmlBody), redactedValues);
+    const redactedValues: Record<string, string> = { ...Object.fromEntries(Object.keys(safeVars).map((key) => [key, '[redacted]'])), [EMAIL_LOGO_VARIABLE]: safeVars[EMAIL_LOGO_VARIABLE]! };
+    const logPreviewHtml = preheaderHtml + renderTemplateHtml(template.htmlBody, redactedValues);
     const logPreviewText = template.textBody ? renderPlainVariables(template.textBody, redactedValues) : undefined;
     const result = await sendPlatformMail({ to: recipient, subject, html, text, type: 'TEMPLATE', metadata: { templateId: template.id, templateKey: template.key }, logPreviewHtml, logPreviewText });
     if (!result.success) { platformFail(res, 502, result.error ?? 'Email could not be sent'); return; }

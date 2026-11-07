@@ -1,16 +1,7 @@
 import { Router } from 'express';
-import { getPlatformSettings, sendPlatformMail } from '../services/mailer';
+import { getContactAcknowledgementTemplate, getContactAdminAlertTemplate, getPlatformSettings, sendPlatformMail } from '../services/mailer';
 
 const router = Router();
-
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -44,30 +35,22 @@ router.post('/', async (req, res) => {
   const notifyEmail = settings.adminNotificationEmail || process.env['PLATFORM_NOTIFY_EMAIL'];
 
   if (notifyEmail) {
+    const alert = getContactAdminAlertTemplate({ contactName, email: cleanEmail, company: company || null, subject, message });
     sendPlatformMail({
       to: notifyEmail,
-      subject: `Contact form: ${escapeHtml(subject)}`,
-      html: `
-        <h2>New Contact Form Submission</h2>
-        <p><strong>Name:</strong> ${escapeHtml(contactName)}</p>
-        <p><strong>Email:</strong> ${escapeHtml(cleanEmail)}</p>
-        ${company ? `<p><strong>Company:</strong> ${escapeHtml(company)}</p>` : ''}
-        <p><strong>Subject:</strong> ${escapeHtml(subject)}</p>
-        <p><strong>Message:</strong></p>
-        <p style="white-space:pre-wrap">${escapeHtml(message)}</p>
-      `,
+      subject: alert.subject,
+      html: alert.html,
+      text: alert.text,
       type: 'DEMO_ADMIN_ALERT',
     }).catch(() => null);
   }
 
+  const acknowledgement = getContactAcknowledgementTemplate(firstName.trim());
   sendPlatformMail({
     to: cleanEmail,
-    subject: `We received your message`,
-    html: `
-      <h2>Thanks, ${escapeHtml(firstName.trim())}!</h2>
-      <p>We've received your message and will get back to you within 1 business day.</p>
-      <p>&#8212; The OrbitaHR Team</p>
-    `,
+    subject: acknowledgement.subject,
+    html: acknowledgement.html,
+    text: acknowledgement.text,
     type: 'DEMO_CONFIRMATION',
   }).catch(() => null);
 

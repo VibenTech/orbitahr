@@ -9,6 +9,7 @@ import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
 import { requirePlatformPermission } from '../middleware/requirePlatformPermission';
 import { platformFail, platformOk } from '../utils/platformJson';
 import { cmsMediaStorage } from '../services/cmsMediaStorage';
+import { decodeImageDataUrl } from '../services/mediaUpload';
 
 const admin = Router();
 admin.use(requirePlatformAuth);
@@ -437,16 +438,10 @@ admin.post('/media', governedHandler(async (req: Request, res: Response, next: N
     const body = req.body as Record<string, unknown>;
     const filename = typeof body.filename === 'string' ? body.filename.trim().replace(/[\\/\0]/g, '').slice(0, 180) : '';
     const dataUrl = typeof body.dataUrl === 'string' ? body.dataUrl : '';
-    const match = dataUrl.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/);
-    if (!filename || !match) return platformFail(res, 400, 'Choose a PNG, JPEG, WebP, or GIF image');
-    const data = Buffer.from(match[2]!, 'base64');
-    if (!data.length || data.length > 8 * 1024 * 1024) return platformFail(res, 413, 'Images must be smaller than 8 MB');
-    const mime = match[1]!;
-    const validSignature = mime === 'image/png' ? data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-      : mime === 'image/jpeg' ? data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff
-      : mime === 'image/webp' ? data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WEBP'
-      : data.toString('ascii', 0, 6) === 'GIF87a' || data.toString('ascii', 0, 6) === 'GIF89a';
-    if (!validSignature) return platformFail(res, 400, 'The image contents do not match the selected image type');
+    const decoded = decodeImageDataUrl(dataUrl);
+    if (!filename) return platformFail(res, 400, 'Choose a PNG, JPEG, WebP, or GIF image');
+    if (!decoded.ok) return platformFail(res, decoded.status, decoded.message);
+    const { data, mime } = decoded;
     const altText = typeof body.altText === 'string' ? body.altText.slice(0, 300) : '';
     const adminId = (req as Request & { platformAdmin?: { adminId: string } }).platformAdmin?.adminId ?? null;
     const id = randomUUID();

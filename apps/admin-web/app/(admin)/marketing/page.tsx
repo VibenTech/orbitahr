@@ -33,25 +33,25 @@ const CURATED_TEMPLATES = [
     subject: 'Introducing OrbitaHR 2.0 — Next-Gen HRMS & Automated Payroll',
     previewText: 'Explore multi-currency payroll, automated shifts, and enhanced compliance matrices.',
     html: `
-<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0;">
+<div style="font-family: Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #D7DAE3;">
   <div style="background: #040B32; padding: 36px 24px; text-align: center; color: #ffffff;">
     <h1 style="margin: 0 0 8px; font-size: 26px; font-weight: 800; letter-spacing: -0.02em;">OrbitaHR 2.0 is Here</h1>
     <p style="margin: 0; font-size: 15px; opacity: 0.9;">Supercharge your team operations with intelligent automation</p>
   </div>
-  <div style="padding: 32px 24px; color: #1e293b; line-height: 1.6;">
-    <h2 style="font-size: 18px; margin-top: 0; color: #0f172a;">What's New in This Release</h2>
-    <ul style="padding-left: 20px; font-size: 14px; color: #334155;">
+  <div style="padding: 32px 24px; color: #040B32; line-height: 1.6;">
+    <h2 style="font-size: 18px; margin-top: 0; color: #040B32;">What's New in This Release</h2>
+    <ul style="padding-left: 20px; font-size: 14px; color: #3A4260;">
       <li style="margin-bottom: 10px;"><strong>Automated Multi-Jurisdiction Payroll:</strong> Run compliant salary distributions and deduction rollups in seconds.</li>
       <li style="margin-bottom: 10px;"><strong>Intelligent Shift Scheduling:</strong> Auto-detect overnight shift rollovers and overtime triggers.</li>
       <li style="margin-bottom: 10px;"><strong>Atomic Leave Concurrency:</strong> Zero risk of double-spend on annual leave balances.</li>
     </ul>
     <div style="text-align: center; margin: 32px 0 16px;">
-      <a href="https://orbitahr.app/demo" style="display: inline-block; background: #098A9E; color: #ffffff; padding: 12px 28px; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 14px;">
+      <a href="https://orbitahr.app/demo" style="display: inline-block; background: #098A9E; color: #ffffff; padding: 12px 28px; border-radius: 10px; font-weight: 600; text-decoration: none; font-size: 14px;">
         Schedule a Live Walkthrough →
       </a>
     </div>
   </div>
-  <div style="background: #f8fafc; padding: 16px; text-align: center; font-size: 12px; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+  <div style="background: #F6F8FB; padding: 16px; text-align: center; font-size: 12px; color: #59617B; border-top: 1px solid #D7DAE3;">
     OrbitaHR Platform · <a href="https://orbitahr.app" style="color: #098A9E;">orbitahr.app</a>
   </div>
 </div>`,
@@ -62,18 +62,18 @@ const CURATED_TEMPLATES = [
     subject: 'Exclusive Webinar: Building High-Performance Remote Teams in 2026',
     previewText: 'Join industry experts to discuss modern headcount planning and employee retention.',
     html: `
-<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0;">
-  <div style="background: #0f172a; padding: 32px 24px; text-align: center; color: #ffffff;">
-    <span style="background: #3b82f6; color: #ffffff; font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 3px 10px; border-radius: 20px; letter-spacing: 0.05em;">Live Workshop</span>
+<div style="font-family: Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #D7DAE3;">
+  <div style="background: #040B32; padding: 32px 24px; text-align: center; color: #ffffff;">
+    <span style="background: #098A9E; color: #ffffff; font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 3px 10px; border-radius: 20px; letter-spacing: 0.05em;">Live Workshop</span>
     <h1 style="margin: 12px 0 6px; font-size: 24px; font-weight: 700;">Modern Workforce Strategy</h1>
-    <p style="margin: 0; font-size: 14px; color: #94a3b8;">Thursday, 3:00 PM EST · Interactive Q&A Session</p>
+    <p style="margin: 0; font-size: 14px; color: #59617B;">Thursday, 3:00 PM EST · Interactive Q&A Session</p>
   </div>
-  <div style="padding: 28px 24px; color: #334155; font-size: 14px; line-height: 1.6;">
+  <div style="padding: 28px 24px; color: #3A4260; font-size: 14px; line-height: 1.6;">
     <p>Hi there,</p>
     <p>Managing distributed teams requires real-time visibility into attendance, morale, and performance metrics without micro-management.</p>
     <p>In this 45-minute masterclass, we will cover key techniques to streamline onboarding, reduce payroll processing times by 80%, and maintain airtight compliance.</p>
     <div style="text-align: center; margin: 28px 0;">
-      <a href="https://orbitahr.app" style="display: inline-block; background: #2563eb; color: #ffffff; padding: 12px 24px; border-radius: 6px; font-weight: 600; text-decoration: none;">
+      <a href="https://orbitahr.app" style="display: inline-block; background: #098A9E; color: #ffffff; padding: 12px 24px; border-radius: 10px; font-weight: 600; text-decoration: none;">
         Reserve Your Free Spot →
       </a>
     </div>
@@ -86,12 +86,12 @@ const CURATED_TEMPLATES = [
     subject: 'How to cut your monthly payroll run from days to minutes',
     previewText: 'A step-by-step guide to automated allowances, tax formulas, and direct deposit files.',
     html: `
-<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0;">
-  <div style="background: #059669; padding: 32px 24px; text-align: center; color: #ffffff;">
+<div style="font-family: Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #D7DAE3;">
+  <div style="background: #098A9E; padding: 32px 24px; text-align: center; color: #ffffff;">
     <h1 style="margin: 0 0 8px; font-size: 24px; font-weight: 700;">Payroll Made Effortless</h1>
     <p style="margin: 0; font-size: 14px; opacity: 0.9;">Best practices for zero-error payroll cycles</p>
   </div>
-  <div style="padding: 28px 24px; color: #334155; font-size: 14px; line-height: 1.6;">
+  <div style="padding: 28px 24px; color: #3A4260; font-size: 14px; line-height: 1.6;">
     <p>Manual payroll spreadsheets introduce errors, delay payouts, and frustrate employees.</p>
     <p>With OrbitaHR's automated payroll engine:</p>
     <ul style="padding-left: 20px;">

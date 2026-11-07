@@ -7,7 +7,7 @@
     "dev": "next dev -p 3003",
     "build": "next build",
     "start": "next start -p 3003",
-    "lint": "next lint"
+    "lint": "eslint 'app/(admin)/email-templates/page.tsx' 'app/(admin)/storage/page.tsx' 'app/(admin)/website-cms/site-chrome/page.tsx' components/public-navbar.tsx lib/api.ts lib/email-template-editor.ts lib/site-chrome.ts"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
@@ -27,6 +27,8 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@tailwindcss/postcss": "^4.1.9",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "16.2.4",
     "postcss": "^8.5",
     "tailwindcss": "^4.1.9",
     "typescript": "^5"

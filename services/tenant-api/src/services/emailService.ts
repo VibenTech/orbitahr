@@ -5,6 +5,8 @@ import { config } from '../config/server';
 import { logApiError, logWarn } from '../lib/logger';
 import { createTenantSmtpTransport, getRuntimeEmailDeliverySettings } from './emailDeliverySettings';
 import { escapeHtml } from '../email-templates/helpers';
+import { applyEmailLogo } from '@orbitahr/shared-types';
+import { getEmailLogoUrl } from './emailBranding';
 import {
   renderAssetAssignedEmail,
   renderAssetReturnedEmail,
@@ -34,7 +36,8 @@ class EmailService {
     const delivery = db ? await getRuntimeEmailDeliverySettings(db) : null;
     const companyName = db ? await this.getTenantName(db) : null;
     const brandedSubject = companyName && companyName !== 'OrbitaHR' ? `${companyName.replace(/[\r\n]+/g, ' ')}: ${subject}` : subject;
-    const brandedHtml = companyName ? this.brandTenantInEmail(html, companyName) : html;
+    const withLogo = applyEmailLogo(html, await getEmailLogoUrl());
+    const brandedHtml = companyName ? this.brandTenantInEmail(withLogo, companyName) : withLogo;
     /** Initial try + three retries ≈ 2s, 4s, 8s between attempts (API-010). */
     const MAX_ATTEMPTS = 4;
     const RETRY_DELAY_MS = [2_000, 4_000, 8_000] as const;

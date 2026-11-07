@@ -279,6 +279,8 @@ export interface EmailTemplate {
   createdAt: string; updatedAt: string;
 }
 
+export interface EmailBranding { logoUrl: string | null; defaultLogoUrl: string; effectiveLogoUrl: string }
+
 export interface StorageOverview {
   plans: Array<{ plan: string; limitBytes: string | null }>;
   tenants: Array<{ id: string; slug: string; name: string; plan: string; usedBytes: string; limitBytes: string | null; overrideLimitBytes: string | null; objectCount: number; inventorySource: 'minio' | 'ledger'; reconciledAt: string | null }>;
@@ -485,6 +487,10 @@ export const api = {
   updateEmailTemplate: (id: string, data: Partial<EmailTemplate>) => request<EmailTemplate>(`/api/platform/email-templates/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(data) }),
   publishEmailTemplate: (id: string) => request<EmailTemplate>(`/api/platform/email-templates/${encodeURIComponent(id)}/publish`, { method: 'POST' }),
   archiveEmailTemplate: (id: string) => request<EmailTemplate>(`/api/platform/email-templates/${encodeURIComponent(id)}/archive`, { method: 'POST' }),
+  getEmailBranding: () => request<EmailBranding>('/api/platform/email-templates/branding'),
+  updateEmailBranding: (logoUrl: string | null) => request<EmailBranding>('/api/platform/email-templates/branding', { method: 'PUT', body: JSON.stringify({ logoUrl }) }),
+  getEmailImages: (q = '') => request<CmsMediaAsset[]>(`/api/platform/email-templates/images${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+  uploadEmailImage: (data: { filename: string; dataUrl: string; altText?: string }) => request<CmsMediaAsset>('/api/platform/email-templates/images', { method: 'POST', body: JSON.stringify(data) }),
   sendEmailTemplate: (id: string, recipient: string, variables: Record<string, string>) => request<{ sent: boolean; messageId?: string }>(`/api/platform/email-templates/${encodeURIComponent(id)}/send`, { method: 'POST', body: JSON.stringify({ recipient, variables }) }),
 
   // ── Platform Storage ──────────────────────────────────────────────────────

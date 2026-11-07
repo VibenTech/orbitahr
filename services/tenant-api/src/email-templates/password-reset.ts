@@ -26,7 +26,7 @@ ${emailBody(`
   ${
     href
       ? emailPrimaryButton(href, 'Reset password')
-      : `<p style="margin:0;font-size:14px;">Copy and paste this link into your browser:</p><p style="margin:8px 0 0;word-break:break-all;font-family:ui-monospace,SFMono-Regular,monospace;font-size:13px;color:#52525b;">${safeUrlText}</p>`
+      : `<p style="margin:0;font-size:14px;">Copy and paste this link into your browser:</p><p style="margin:8px 0 0;word-break:break-all;font-family:ui-monospace,SFMono-Regular,monospace;font-size:13px;color:#59617B;">${safeUrlText}</p>`
   }
   ${emailMutedNote(`If you did not request this, you can safely ignore this email. Your password will not change.`)}
 `)}

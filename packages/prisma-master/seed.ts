@@ -2,6 +2,8 @@ import { PrismaClient } from './client';
 import bcrypt from 'bcryptjs';
 import { getWebsiteCmsSeed, WEBSITE_CMS_SEED_PAGES } from '../../apps/admin-web/lib/cms-seed';
 import { DEFAULT_SITE_FOOTER, DEFAULT_SITE_NAVIGATION } from '../../apps/admin-web/lib/site-chrome';
+import { emailThemeFromSiteColors } from '../shared-types/src/emailTheme';
+import { buildEmailTemplateSeeds, EMAIL_TEMPLATE_SEED_OWNER } from './email-template-seed';
 
 const prisma = new PrismaClient();
 
@@ -129,6 +131,43 @@ async function seedWebsiteCms() {
   console.log(`[seed] Website CMS pages ready: ${seeded} synchronized and published, ${skipped} unchanged or customized pages preserved`);
 }
 
+/**
+ * Seed the default email templates (all branded with the OrbitaHR logo) as published templates.
+ * A template the seed created is refreshed on later runs until someone edits it in Email Templates
+ * (an edit bumps its version); edited, archived or admin-created templates are never overwritten.
+ */
+async function seedEmailTemplates() {
+  let created = 0;
+  let refreshed = 0;
+  let preserved = 0;
+  // Match the website's published colour theme (Website → Theme); defaults apply if none is published.
+  const siteTheme = await prisma.cmsSiteTheme.findUnique({ where: { id: 'global' }, select: { publishedTheme: true } });
+  const siteColors = (siteTheme?.publishedTheme as { colors?: Record<string, unknown> } | null)?.colors;
+  for (const seed of buildEmailTemplateSeeds(emailThemeFromSiteColors(siteColors))) {
+    const existing = await prisma.emailTemplate.findUnique({ where: { key: seed.key } });
+    const content = {
+      name: seed.name, category: seed.category, description: seed.description, subject: seed.subject,
+      previewText: seed.previewText, htmlBody: seed.htmlBody, textBody: seed.textBody, blocks: [], variables: seed.variables as object[],
+    };
+    if (!existing) {
+      await prisma.emailTemplate.create({ data: { key: seed.key, ...content, status: 'PUBLISHED', version: 1, publishedAt: new Date(), createdById: EMAIL_TEMPLATE_SEED_OWNER } });
+      created += 1;
+      continue;
+    }
+    const seedOwned = existing.createdById === EMAIL_TEMPLATE_SEED_OWNER && existing.version === 1 && existing.status === 'PUBLISHED';
+    const changed = existing.name !== content.name || existing.category !== content.category || existing.description !== content.description
+      || existing.subject !== content.subject || existing.previewText !== content.previewText || existing.htmlBody !== content.htmlBody
+      || existing.textBody !== content.textBody || stableJson(existing.variables) !== stableJson(content.variables);
+    if (seedOwned && changed) {
+      await prisma.emailTemplate.update({ where: { id: existing.id }, data: content });
+      refreshed += 1;
+    } else if (!seedOwned) {
+      preserved += 1;
+    }
+  }
+  console.log(`[seed] Email templates ready: ${created} created, ${refreshed} refreshed, ${preserved} customized templates preserved`);
+}
+
 async function main() {
   if (process.env['CMS_SEED_ONLY'] !== '1') {
     const email = process.env['PLATFORM_ADMIN_EMAIL'];
@@ -152,6 +191,7 @@ async function main() {
   }
 
   await seedWebsiteCms();
+  await seedEmailTemplates();
 }
 
 main()

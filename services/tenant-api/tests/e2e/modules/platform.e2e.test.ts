@@ -7,8 +7,10 @@ import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
 import { setupWorld, db, request, day, type World } from '../harness';
 import { idOf, rowsOf } from '../crud';
 import { storageService } from '../../../src/services/storageService';
+import { masterPrisma } from '../../../src/lib/masterPrisma';
 
 let w: World;
+let uploadedObjectKey: string | null = null;
 const originalStat = storageService.statObject.bind(storageService);
 beforeAll(async () => {
   w = await setupWorld('plat');
@@ -92,7 +94,8 @@ describe('Documents — visibility, e-signature, dossier', () => {
 
 describe.if(STORAGE_READY)('Documents — real uploads (needs MinIO credentials)', () => {
   it('uploads a PDF and rejects a non-PDF disguised as one', async () => {
-    expect((await upload(w.hr.token)).startsWith('tenants/e2e/documents/')).toBe(true);
+    uploadedObjectKey = await upload(w.hr.token);
+    expect(uploadedObjectKey.startsWith('tenants/e2e/documents/')).toBe(true);
     const form = new FormData();
     form.append('category', 'documents');
     form.append('file', new Blob(['not really a pdf'], { type: 'application/pdf' }), 'fake.pdf');
@@ -103,6 +106,47 @@ describe.if(STORAGE_READY)('Documents — real uploads (needs MinIO credentials)
     expect((await w.hr.api.get(`/api/document-templates/${tpl}/preview`, undefined, { query: { employeeId: w.employee.employeeId } })).status).toBe(200);
     const gen = await w.hr.api.post(`/api/document-templates/${tpl}/generate`, { employeeId: w.employee.employeeId });
     expect(gen.status, JSON.stringify(gen.body)).toBeLessThan(300);
+  });
+
+  it('keeps existing tenant files readable after storage goes over its limit', async () => {
+    expect(uploadedObjectKey).not.toBeNull();
+    const objectKey = uploadedObjectKey!;
+    const tenant = await masterPrisma.tenant.findUniqueOrThrow({ where: { slug: 'e2e' }, select: { id: true } });
+    const usage = await masterPrisma.tenantStorageUsage.findUniqueOrThrow({ where: { tenantId: tenant.id } });
+    const oldLimit = usage.overrideLimitBytes;
+    expect(usage.usedBytes).toBeGreaterThan(0n);
+    await masterPrisma.tenantStorageUsage.update({ where: { tenantId: tenant.id }, data: { overrideLimitBytes: usage.usedBytes - 1n } });
+    try {
+      const access = await w.hr.api.get('/api/uploads/presign', undefined, { query: { key: objectKey } });
+      expect(access.status, JSON.stringify(access.body)).toBe(200);
+      expect(access.body.data.url).toContain(objectKey);
+    } finally {
+      await masterPrisma.tenantStorageUsage.update({ where: { tenantId: tenant.id }, data: { overrideLimitBytes: oldLimit } });
+    }
+  });
+
+  it('reserves plan quota atomically when uploads arrive concurrently', async () => {
+    const tenant = await masterPrisma.tenant.findUniqueOrThrow({ where: { slug: 'e2e' }, select: { id: true } });
+    const usage = await masterPrisma.tenantStorageUsage.findUniqueOrThrow({ where: { tenantId: tenant.id } });
+    const oldLimit = usage.overrideLimitBytes;
+    const limit = usage.usedBytes + BigInt(PDF.byteLength);
+    await masterPrisma.tenantStorageUsage.update({ where: { tenantId: tenant.id }, data: { overrideLimitBytes: limit } });
+    const submit = () => {
+      const form = new FormData();
+      form.append('category', 'documents');
+      form.append('file', new Blob([PDF], { type: 'application/pdf' }), 'parallel.pdf');
+      return request('POST', '/api/uploads', undefined, { token: w.hr.token, raw: form });
+    };
+    try {
+      const responses = await Promise.all([submit(), submit()]);
+      expect(responses.map((response) => response.status).sort((a, b) => a - b)).toEqual([201, 413]);
+      expect(responses.find((response) => response.status === 413)?.body.code).toBe('STORAGE_QUOTA_EXCEEDED');
+      const after = await masterPrisma.tenantStorageUsage.findUniqueOrThrow({ where: { tenantId: tenant.id } });
+      expect(after.usedBytes).toBe(limit);
+      expect(after.reservedBytes).toBe(0n);
+    } finally {
+      await masterPrisma.tenantStorageUsage.update({ where: { tenantId: tenant.id }, data: { overrideLimitBytes: oldLimit } });
+    }
   });
 });
 

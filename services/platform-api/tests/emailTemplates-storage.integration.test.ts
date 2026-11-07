@@ -4,6 +4,8 @@ import { Readable } from 'node:stream';
 import jwt from 'jsonwebtoken';
 
 const templateRows: any[] = [];
+let settingsRow: any = null;
+const createdAssets: any[] = [];
 let permissionKeys = ['templates.view', 'templates.manage', 'templates.publish', 'templates.send', 'storage.view', 'storage.view_tenant_media', 'storage.manage_limits'];
 const object = { objectKey: 'tenants/acme/documents/report.pdf', sizeBytes: 12, lastModified: new Date('2026-11-01T10:00:00Z') };
 const db: any = {
@@ -14,6 +16,10 @@ const db: any = {
     update: mock(async ({ where, data }: any) => { const row = templateRows.find((item) => item.id === where.id); Object.assign(row, data); return row; }),
   },
   emailTemplateRevision: { create: mock(async () => ({})) },
+  platformSettings: {
+    findUnique: mock(async () => settingsRow),
+    upsert: mock(async ({ update }: any) => { settingsRow = { ...(settingsRow ?? {}), ...update }; return settingsRow; }),
+  },
   platformAdmin: { findUnique: mock(async () => ({ id: 'admin-1', email: 'qa@example.test', name: 'QA', cmsRole: 'OWNER', isActive: true, platformRoles: [{ role: { id: 'qa-role', name: 'QA', description: null, isSystem: false, permissionKeys } }] })) },
   platformAccessEvent: { create: mock(async ({ data }: any) => data) },
   tenantStoragePolicy: {
@@ -32,11 +38,15 @@ const db: any = {
     aggregate: mock(async () => ({ _sum: { sizeBytes: 24 }, _count: { _all: 1 } })),
     findMany: mock(async () => [{ id: 'asset-1', filename: 'logo.png', mimeType: 'image/png', sizeBytes: 24, width: 20, height: 20, altText: 'Logo', createdAt: new Date() }]),
     findUnique: mock(async () => ({ storageKey: null, data: Buffer.from('image'), mimeType: 'image/png' })),
+    create: mock(async ({ data }: any) => { createdAssets.push(data); return { id: data.id, filename: data.filename, mimeType: data.mimeType, sizeBytes: data.sizeBytes, width: null, height: null, altText: data.altText, createdAt: new Date() }; }),
   },
   $transaction: mock(async (operation: any) => typeof operation === 'function' ? operation(db) : Promise.all(operation)),
 };
 const sent: any[] = [];
 const cmsStorage = {
+  isConfigured: () => false,
+  put: mock(async () => undefined),
+  delete: mock(async () => undefined),
   listTenantObjects: mock(async () => [object, { objectKey: 'tenants/acme/avatars/avatar.png', sizeBytes: 6, lastModified: null }]),
   get: mock(async () => Readable.from(Buffer.from('image'))),
   getTenantObject: mock(async () => ({ stream: Readable.from(Buffer.from('pdf')), size: 3, mimeType: 'application/pdf' })),
@@ -107,6 +117,48 @@ describe('platform email template endpoints', () => {
     expect(sent.at(-1).logPreviewHtml).not.toContain('<img src=x>');
     expect(JSON.stringify(sent.at(-1).metadata)).not.toContain('<img src=x>');
     expect((await call(`/api/platform/email-templates/${id}/archive`, 'POST')).status).toBe(200);
+  });
+});
+
+describe('email brand logo and images', () => {
+  const PNG = 'data:image/png;base64,' + Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13]).toString('base64');
+
+  it('uses the default logo until one is chosen, validates it, and can reset', async () => {
+    const initial = await call('/api/platform/email-templates/branding');
+    expect(initial.status).toBe(200);
+    expect(initial.body.data.logoUrl).toBeNull();
+    expect(initial.body.data.effectiveLogoUrl).toBe('https://orbitahr.app/brand/orbithr-email-logo-480x144.png');
+    expect((await call('/api/platform/email-templates/branding', 'PUT', { logoUrl: 'javascript:alert(1)' })).status).toBe(400);
+    expect((await call('/api/platform/email-templates/branding', 'PUT', { logoUrl: 'http://evil.example/logo.png' })).status).toBe(400);
+    const set = await call('/api/platform/email-templates/branding', 'PUT', { logoUrl: 'https://cdn.example.test/logo.png' });
+    expect(set.status).toBe(200);
+    expect(set.body.data.effectiveLogoUrl).toBe('https://cdn.example.test/logo.png');
+    const reset = await call('/api/platform/email-templates/branding', 'PUT', { logoUrl: null });
+    expect(reset.body.data.logoUrl).toBeNull();
+  });
+
+  it('uploads published images to the media library and rejects non-images', async () => {
+    const uploaded = await call('/api/platform/email-templates/images', 'POST', { filename: 'logo.png', dataUrl: PNG, altText: 'Logo' });
+    expect(uploaded.status).toBe(201);
+    expect(uploaded.body.data.url).toMatch(/^\/api\/public\/content\/media\//);
+    expect(createdAssets.at(-1).publishedAt).toBeInstanceOf(Date);
+    expect((await call('/api/platform/email-templates/images', 'POST', { filename: 'x.png', dataUrl: 'data:image/png;base64,' + Buffer.from('not a png').toString('base64') })).status).toBe(400);
+    expect((await call('/api/platform/email-templates/images', 'POST', { filename: 'x.svg', dataUrl: 'data:image/svg+xml;base64,PHN2Zz4=' })).status).toBe(400);
+    const listing = await call('/api/platform/email-templates/images');
+    expect(listing.status).toBe(200);
+    expect(listing.body.data[0].url).toMatch(/^\/api\/public\/content\/media\//);
+  });
+
+  it('fills {{brandLogoUrl}} with the chosen logo when sending, and reserves that variable name', async () => {
+    expect((await call('/api/platform/email-templates', 'POST', { name: 'Reserved', subject: 'Hi', htmlBody: '<p>x</p>', variables: [{ key: 'brandLogoUrl', label: 'Logo' }] })).status).toBe(400);
+    await call('/api/platform/email-templates/branding', 'PUT', { logoUrl: 'https://cdn.example.test/brand.png' });
+    const created = await call('/api/platform/email-templates', 'POST', { name: 'Logo mail', subject: 'Hi', htmlBody: '<p><img src="{{brandLogoUrl}}" alt="OrbitaHR" /></p><p>Hello</p>' });
+    expect(created.status).toBe(201);
+    await call(`/api/platform/email-templates/${created.body.data.id}/publish`, 'POST');
+    const sentResponse = await call(`/api/platform/email-templates/${created.body.data.id}/send`, 'POST', { recipient: 'logo@example.test', variables: {} });
+    expect(sentResponse.status).toBe(202);
+    expect(sent.at(-1).html).toContain('src="https://cdn.example.test/brand.png"');
+    await call('/api/platform/email-templates/branding', 'PUT', { logoUrl: null });
   });
 });
 

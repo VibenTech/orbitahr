@@ -10,9 +10,9 @@ function renderItemRows(items: ExpiringItem[]): string {
   return items
     .map(
       (item) => `<tr>
-        <td style="padding:6px 0;font-family:${FONT_STACK};font-size:13px;color:#18181b;">${escapeHtml(item.employeeName)}</td>
-        <td style="padding:6px 0;font-family:${FONT_STACK};font-size:13px;color:#3f3f46;">${escapeHtml(item.docName)}</td>
-        <td style="padding:6px 0;font-family:${FONT_STACK};font-size:13px;color:#71717a;text-align:right;white-space:nowrap;">${escapeHtml(formatDate(item.expiryDate))}</td>
+        <td style="padding:6px 0;font-family:${FONT_STACK};font-size:13px;color:#040B32;">${escapeHtml(item.employeeName)}</td>
+        <td style="padding:6px 0;font-family:${FONT_STACK};font-size:13px;color:#3A4260;">${escapeHtml(item.docName)}</td>
+        <td style="padding:6px 0;font-family:${FONT_STACK};font-size:13px;color:#59617B;text-align:right;white-space:nowrap;">${escapeHtml(formatDate(item.expiryDate))}</td>
       </tr>`,
     )
     .join('');
@@ -23,7 +23,7 @@ function renderSection(title: string, items: ExpiringItem[], variant: 'rose' | '
   return `
   ${emailPill(title, variant)}
   <tr><td style="padding:4px 28px 12px;">
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-top:1px solid #e4e4e7;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-top:1px solid #E8EBF1;">
       ${renderItemRows(items)}
     </table>
   </td></tr>`;

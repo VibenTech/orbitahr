@@ -49,6 +49,7 @@ app.use(
 );
 // Allow the dedicated CMS media upload endpoint to receive bounded inline images.
 app.use('/api/platform/cms/media', express.json({ limit: '12mb' }));
+app.use('/api/platform/email-templates/images', express.json({ limit: '12mb' }));
 app.use(express.json({ limit: '1mb' }));
 app.disable('x-powered-by');
 app.use((_req, res, next) => {

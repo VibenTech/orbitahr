@@ -157,6 +157,8 @@ model PlatformSettings {
   notifyAdminOnDemo      Boolean  @default(true)
   adminNotificationEmail String   @default("admin@orbitahr.app")
   sendCredentialsOnCreate Boolean @default(true)
+  /// Logo shown in every branded email; null uses the bundled OrbitaHR logo.
+  emailLogoUrl           String?
   updatedAt              DateTime @updatedAt
   createdAt              DateTime @default(now())
 }

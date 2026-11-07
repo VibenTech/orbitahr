@@ -38,7 +38,7 @@ ${emailBody(`
   ${
     href
       ? emailPrimaryButton(href, 'Log in to your account')
-      : `<p style="margin:0;font-size:14px;">Copy and paste this link into your browser to log in:</p><p style="margin:8px 0 0;word-break:break-all;font-family:ui-monospace,SFMono-Regular,monospace;font-size:13px;color:#52525b;">${safeUrlText}</p>`
+      : `<p style="margin:0;font-size:14px;">Copy and paste this link into your browser to log in:</p><p style="margin:8px 0 0;word-break:break-all;font-family:ui-monospace,SFMono-Regular,monospace;font-size:13px;color:#59617B;">${safeUrlText}</p>`
   }
   ${emailMutedNote(`If you have any questions, please contact your HR department.`)}
 `)}
