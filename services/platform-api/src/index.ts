@@ -19,6 +19,8 @@ import publicContactRoutes from './routes/publicContact';
 import settingsRoutes from './routes/settings';
 import marketingRoutes from './routes/marketing';
 import { adminCmsRoutes, publicCmsRoutes } from './routes/cms';
+import emailTemplateRoutes from './routes/emailTemplates';
+import storageRoutes from './routes/storage';
 
 const app = express();
 
@@ -75,6 +77,8 @@ app.use('/api/platform/access', platformAccessRoutes);
 app.use('/api/platform/metrics', metricsRoutes);
 app.use('/api/platform/settings', settingsRoutes);
 app.use('/api/platform/marketing', marketingRoutes);
+app.use('/api/platform/email-templates', emailTemplateRoutes);
+app.use('/api/platform/storage', storageRoutes);
 app.use('/api/platform/cms', adminCmsRoutes);
 
 // Public routes — strict rate limit, no auth

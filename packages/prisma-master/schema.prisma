@@ -50,6 +50,7 @@ model Tenant {
   updatedAt      DateTime      @updatedAt
   deletedAt      DateTime?
   demoRequests   DemoRequest[]
+  storageUsage   TenantStorageUsage?
 }
 
 model DemoRequest {
@@ -169,6 +170,80 @@ model MailLog {
   error     String?
   metadata  Json?
   createdAt DateTime @default(now())
+}
+
+enum EmailTemplateStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model EmailTemplate {
+  id             String              @id @default(cuid())
+  key            String              @unique
+  name           String
+  description    String?
+  category       String              @default("GENERAL")
+  subject        String
+  previewText    String?
+  htmlBody       String              @db.Text
+  textBody       String?             @db.Text
+  blocks         Json                @default("[]")
+  variables      Json                @default("[]")
+  status         EmailTemplateStatus @default(DRAFT)
+  version        Int                 @default(1)
+  createdById    String?
+  updatedById    String?
+  publishedAt    DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  revisions      EmailTemplateRevision[]
+
+  @@index([status, category, updatedAt])
+}
+
+model EmailTemplateRevision {
+  id          String        @id @default(cuid())
+  templateId  String
+  version     Int
+  snapshot    Json
+  createdById String?
+  createdAt   DateTime      @default(now())
+  template    EmailTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([templateId, version])
+  @@index([templateId, createdAt])
+}
+
+model TenantStoragePolicy {
+  plan      PlanType @id
+  limitBytes BigInt?
+  updatedAt DateTime @updatedAt
+}
+
+model TenantStorageUsage {
+  tenantId          String   @id
+  usedBytes         BigInt   @default(0)
+  reservedBytes     BigInt   @default(0)
+  objectCount       Int      @default(0)
+  overrideLimitBytes BigInt?
+  reconciledAt      DateTime?
+  updatedAt         DateTime @updatedAt
+  tenant            Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  objects           TenantStorageObject[]
+}
+
+model TenantStorageObject {
+  objectKey   String   @id
+  tenantId    String
+  category    String
+  originalName String
+  mimeType    String
+  sizeBytes   BigInt
+  createdAt   DateTime @default(now())
+  tenantUsage TenantStorageUsage @relation(fields: [tenantId], references: [tenantId], onDelete: Cascade)
+
+  @@index([tenantId, category, createdAt])
 }
 
 model MarketingCampaign {

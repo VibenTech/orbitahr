@@ -9,6 +9,7 @@ type StorageConfig = {
   secretKey: string;
   bucket: string;
 };
+type MinioClientWithStat = MinioClient & { statObject(bucketName: string, objectName: string): Promise<{ size: number; metaData?: Record<string, string> }> };
 
 function readConfig(): StorageConfig | null {
   const endpoint = process.env['MINIO_ENDPOINT']?.trim() ?? '';
@@ -86,6 +87,36 @@ class CmsMediaStorage {
     const client = this.getClient();
     if (!client) return;
     await client.removeObject(this.config!.bucket, key);
+  }
+
+  async listTenantObjects(prefix = 'tenants/'): Promise<Array<{ objectKey: string; sizeBytes: number; lastModified: Date | null }>> {
+    const client = this.getClient();
+    if (!client) throw new Error('CMS media MinIO is not configured');
+    if (!prefix.startsWith('tenants/')) throw new Error('Only tenant object prefixes can be listed');
+    await this.ensureBucket(client);
+    const stream = client.listObjectsV2(this.config!.bucket, prefix, true);
+    const objects: Array<{ objectKey: string; sizeBytes: number; lastModified: Date | null }> = [];
+    for await (const item of stream as AsyncIterable<{ name?: string; size?: number; lastModified?: Date }>) {
+      if (item.name && typeof item.size === 'number') objects.push({ objectKey: item.name, sizeBytes: item.size, lastModified: item.lastModified ?? null });
+    }
+    return objects;
+  }
+
+  async presignTenantObject(objectKey: string, expirySeconds = 300): Promise<string> {
+    const client = this.getClient();
+    if (!client) throw new Error('CMS media MinIO is not configured');
+    if (!objectKey.startsWith('tenants/')) throw new Error('Only tenant objects can be signed here');
+    await this.ensureBucket(client);
+    return client.presignedGetObject(this.config!.bucket, objectKey, expirySeconds);
+  }
+
+  async getTenantObject(objectKey: string): Promise<{ stream: Readable; size: number; mimeType: string }> {
+    const client = this.getClient();
+    if (!client) throw new Error('CMS media MinIO is not configured');
+    if (!objectKey.startsWith('tenants/')) throw new Error('Only tenant objects can be viewed here');
+    await this.ensureBucket(client);
+    const stat = await (client as MinioClientWithStat).statObject(this.config!.bucket, objectKey);
+    return { stream: await this.get(objectKey), size: stat.size, mimeType: stat.metaData?.['content-type'] ?? 'application/octet-stream' };
   }
 }
 

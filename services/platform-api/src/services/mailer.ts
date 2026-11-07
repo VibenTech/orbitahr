@@ -23,7 +23,7 @@ export interface SendMailOptions {
   subject: string;
   html: string;
   text?: string;
-  type: 'DEMO_CONFIRMATION' | 'DEMO_ADMIN_ALERT' | 'TENANT_CREDENTIALS' | 'CAMPAIGN' | 'TEST';
+  type: 'DEMO_CONFIRMATION' | 'DEMO_ADMIN_ALERT' | 'TENANT_CREDENTIALS' | 'CAMPAIGN' | 'TEST' | 'TEMPLATE';
   metadata?: Record<string, unknown>;
   logPreviewHtml?: string;
   logPreviewText?: string;
@@ -86,6 +86,9 @@ export function createTransporter(settings: SmtpSettings) {
 export async function sendPlatformMail(options: SendMailOptions): Promise<{ success: boolean; messageId?: string; error?: string }> {
   const settings = await getPlatformSettings();
   const from = `"${settings.fromName || 'OrbitaHR'}" <${settings.fromEmail || 'noreply@orbitahr.app'}>`;
+  const smtpConfigured = Boolean(settings.smtpHost && settings.smtpUser && settings.smtpPass);
+  const resendApiKey = process.env['RESEND_API_KEY'];
+  const resendConfigured = Boolean(resendApiKey?.startsWith('re_'));
   const logMetadata = {
     ...options.metadata,
     previewHtml: options.logPreviewHtml ?? options.html,
@@ -94,9 +97,26 @@ export async function sendPlatformMail(options: SendMailOptions): Promise<{ succ
       : {}),
   };
 
+  const safeError = (error: unknown) => {
+    let message = error instanceof Error ? error.message : String(error);
+    for (const secret of [settings.smtpPass, settings.smtpUser, resendApiKey]) {
+      if (secret && secret.length >= 4) message = message.split(secret).join('[redacted]');
+    }
+    return message.slice(0, 1000) || 'Mail delivery failed';
+  };
+
+  // Template sends are user initiated and must never report success through the
+  // development stream transport, which only captures a message locally.
+  if (options.type === 'TEMPLATE' && !smtpConfigured && !resendConfigured) {
+    const error = 'Configure a mail provider before sending email templates';
+    await masterPrisma.mailLog.create({
+      data: { to: options.to, subject: options.subject, emailType: options.type, status: 'FAILED', error, metadata: logMetadata as any },
+    });
+    return { success: false, error };
+  }
+
   // 1. Try Resend if configured via env
-  const resendApiKey = process.env['RESEND_API_KEY'];
-  if (resendApiKey && resendApiKey.startsWith('re_') && !settings.smtpHost) {
+  if (resendConfigured && !smtpConfigured) {
     try {
       const resend = new Resend(resendApiKey);
       const data = await resend.emails.send({
@@ -107,6 +127,8 @@ export async function sendPlatformMail(options: SendMailOptions): Promise<{ succ
         text: options.text,
         replyTo: settings.replyTo || undefined,
       });
+
+      if (data.error) throw new Error(data.error.message || 'Resend rejected the email');
 
       await masterPrisma.mailLog.create({
         data: {
@@ -120,17 +142,20 @@ export async function sendPlatformMail(options: SendMailOptions): Promise<{ succ
 
       return { success: true, messageId: data.data?.id };
     } catch (err: any) {
-      console.error('[mailer] Resend error:', err);
+      console.error('[mailer] Resend error:', safeError(err));
       await masterPrisma.mailLog.create({
         data: {
           to: options.to,
           subject: options.subject,
           emailType: options.type,
           status: 'FAILED',
-          error: err?.message || String(err),
+          error: safeError(err),
           metadata: logMetadata as any,
         },
       });
+      if (options.type === 'TEMPLATE' && !smtpConfigured) {
+        return { success: false, error: safeError(err) };
+      }
       // Fall through to SMTP if configured
     }
   }
@@ -159,18 +184,18 @@ export async function sendPlatformMail(options: SendMailOptions): Promise<{ succ
 
     return { success: true, messageId: info.messageId };
   } catch (err: any) {
-    console.error('[mailer] SMTP send error:', err);
+    console.error('[mailer] SMTP send error:', safeError(err));
     await masterPrisma.mailLog.create({
       data: {
         to: options.to,
         subject: options.subject,
         emailType: options.type,
         status: 'FAILED',
-        error: err?.message || String(err),
+        error: safeError(err),
         metadata: logMetadata as any,
       },
     });
-    return { success: false, error: err?.message || 'Failed to dispatch email' };
+    return { success: false, error: safeError(err) };
   }
 }
 

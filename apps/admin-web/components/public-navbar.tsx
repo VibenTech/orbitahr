@@ -102,7 +102,7 @@ export default function PublicNavbar({ siteNavigation }: { siteNavigation?: CmsN
       <nav ref={navRef} className="public-nav-shell" aria-label={navigation.mainNavigationLabel}>
         <div className="public-nav-row">
           <Link href="/" className="public-brand" aria-label={navigation.brandHomeLabel} onClick={closeMenus}>
-            <BrandLogo />
+            {navigation.brandLogoUrl ? <img className="public-brand-image" src={navigation.brandLogoUrl} alt={navigation.brandLogoAlt || 'OrbitaHR'} /> : <BrandLogo />}
           </Link>
 
           <div className="public-nav-desktop">
@@ -165,7 +165,7 @@ export default function PublicNavbar({ siteNavigation }: { siteNavigation?: CmsN
         <div id="public-mobile-overlay" className="public-mobile-overlay" role="dialog" aria-modal="true" aria-label={navigation.mobileMenuLabel}>
           <div className="public-mobile-topbar">
             <Link href="/" className="public-brand" aria-label={navigation.brandHomeLabel} onClick={closeMenus}>
-              <BrandLogo />
+              {navigation.brandLogoUrl ? <img className="public-brand-image" src={navigation.brandLogoUrl} alt={navigation.brandLogoAlt || 'OrbitaHR'} /> : <BrandLogo />}
             </Link>
             <button ref={mobileCloseRef} type="button" className="public-mobile-close" aria-label={navigation.mobileMenuCloseLabel} onClick={() => {
               closeMenus()

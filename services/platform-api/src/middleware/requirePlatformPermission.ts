@@ -47,9 +47,9 @@ export function requirePlatformPermission(permission: PlatformPermission) {
   };
 }
 
-type PlatformArea = 'dashboard' | 'tenants' | 'demo_requests' | 'marketing' | 'mail';
+type PlatformArea = 'dashboard' | 'tenants' | 'demo_requests' | 'marketing' | 'mail' | 'templates' | 'storage';
 
-function permissionForRoute(area: PlatformArea, req: Request): PlatformPermission | null {
+export function permissionForRoute(area: PlatformArea, req: Pick<Request, 'method' | 'path'>): PlatformPermission | null {
   const method = req.method.toUpperCase();
   const path = req.path.replace(/\/$/, '') || '/';
   if (area === 'dashboard') return method === 'GET' ? 'dashboard.view' : null;
@@ -85,6 +85,20 @@ function permissionForRoute(area: PlatformArea, req: Request): PlatformPermissio
     if (method === 'PUT' && path === '/smtp') return 'mail.manage_settings';
     if (method === 'POST' && path === '/smtp/test') return 'mail.test_connection';
     if (method === 'GET' && (path === '/mail-logs' || path.startsWith('/mail-logs/'))) return 'mail.view_logs';
+    return null;
+  }
+  if (area === 'templates') {
+    if (method === 'GET') return 'templates.view';
+    if (method === 'POST' && path.endsWith('/send')) return 'templates.send';
+    if (method === 'POST' && path.endsWith('/publish')) return 'templates.publish';
+    if (method === 'POST') return 'templates.manage';
+    if (method === 'PUT' || method === 'PATCH') return path.endsWith('/publish') ? 'templates.publish' : 'templates.manage';
+    return null;
+  }
+  if (area === 'storage') {
+    if (method === 'GET' && path.startsWith('/tenants/') && (path.endsWith('/objects') || path.endsWith('/object-file'))) return 'storage.view_tenant_media';
+    if (method === 'GET') return 'storage.view';
+    if (method === 'PUT' || method === 'PATCH') return 'storage.manage_limits';
     return null;
   }
   return null;

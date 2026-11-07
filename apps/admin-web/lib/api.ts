@@ -162,7 +162,7 @@ export interface MailLog {
   id: string;
   to: string;
   subject: string;
-  emailType: 'DEMO_CONFIRMATION' | 'DEMO_ADMIN_ALERT' | 'TENANT_CREDENTIALS' | 'CAMPAIGN' | 'TEST';
+  emailType: 'DEMO_CONFIRMATION' | 'DEMO_ADMIN_ALERT' | 'TENANT_CREDENTIALS' | 'CAMPAIGN' | 'TEST' | 'TEMPLATE';
   status: 'SENT' | 'FAILED' | 'PENDING';
   error?: string | null;
   metadata?: Record<string, unknown> | null;
@@ -268,6 +268,22 @@ export interface CmsMediaAsset {
   altText: string;
   createdAt: string;
   url: string;
+}
+
+export interface EmailTemplate {
+  id: string; key: string; name: string; description: string | null; category: string;
+  subject: string; previewText: string | null; htmlBody: string; textBody: string | null;
+  blocks: Array<{ type: 'heading' | 'paragraph' | 'button' | 'image' | 'divider'; text: string; href?: string }>;
+  variables: Array<{ key: string; label?: string; required?: boolean }>;
+  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'; version: number; publishedAt: string | null;
+  createdAt: string; updatedAt: string;
+}
+
+export interface StorageOverview {
+  plans: Array<{ plan: string; limitBytes: string | null }>;
+  tenants: Array<{ id: string; slug: string; name: string; plan: string; usedBytes: string; limitBytes: string | null; overrideLimitBytes: string | null; objectCount: number; inventorySource: 'minio' | 'ledger'; reconciledAt: string | null }>;
+  websiteMedia: { assetCount: number; usedBytes: string };
+  tenantMediaAvailable: boolean;
 }
 
 export interface CmsCrawlerSettings {
@@ -462,6 +478,22 @@ export const api = {
     );
   },
   getMailLog: (id: string) => request<MailLog>(`/api/platform/settings/mail-logs/${encodeURIComponent(id)}`),
+
+  // ── Platform Email Templates ──────────────────────────────────────────────
+  getEmailTemplates: () => request<EmailTemplate[]>('/api/platform/email-templates'),
+  createEmailTemplate: (data: Partial<EmailTemplate> & { name: string; subject: string; htmlBody: string }) => request<EmailTemplate>('/api/platform/email-templates', { method: 'POST', body: JSON.stringify(data) }),
+  updateEmailTemplate: (id: string, data: Partial<EmailTemplate>) => request<EmailTemplate>(`/api/platform/email-templates/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(data) }),
+  publishEmailTemplate: (id: string) => request<EmailTemplate>(`/api/platform/email-templates/${encodeURIComponent(id)}/publish`, { method: 'POST' }),
+  archiveEmailTemplate: (id: string) => request<EmailTemplate>(`/api/platform/email-templates/${encodeURIComponent(id)}/archive`, { method: 'POST' }),
+  sendEmailTemplate: (id: string, recipient: string, variables: Record<string, string>) => request<{ sent: boolean; messageId?: string }>(`/api/platform/email-templates/${encodeURIComponent(id)}/send`, { method: 'POST', body: JSON.stringify({ recipient, variables }) }),
+
+  // ── Platform Storage ──────────────────────────────────────────────────────
+  getStorageOverview: () => request<StorageOverview>('/api/platform/storage/overview'),
+  getStorageWebsiteMedia: (q = '') => request<CmsMediaAsset[]>(`/api/platform/storage/website-media${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+  getTenantStorageObjects: (tenantId: string) => request<{ tenant: { id: string; name: string; slug: string }; objects: Array<{ objectKey: string; category: string; filename: string; sizeBytes: number; lastModified: string | null }>; readOnly: true }>(`/api/platform/storage/tenants/${encodeURIComponent(tenantId)}/objects`),
+  getTenantStorageObjectUrl: (tenantId: string, objectKey: string) => `/api/platform/storage/tenants/${encodeURIComponent(tenantId)}/object-file?key=${encodeURIComponent(objectKey)}`,
+  updatePlanStorageLimit: (plan: string, limitBytes: string | null) => request<{ plan: string; limitBytes: string | null }>(`/api/platform/storage/limits/${encodeURIComponent(plan)}`, { method: 'PUT', body: JSON.stringify({ limitBytes }) }),
+  updateTenantStorageLimit: (tenantId: string, limitBytes: string | null) => request<{ tenantId: string; limitBytes: string | null }>(`/api/platform/storage/tenants/${encodeURIComponent(tenantId)}/limit`, { method: 'PUT', body: JSON.stringify({ limitBytes }) }),
 
   // ── Marketing & Growth ─────────────────────────────────────────────────────
   getMarketingStats: () => request<MarketingStats>('/api/platform/marketing/stats'),

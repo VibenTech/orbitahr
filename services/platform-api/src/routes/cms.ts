@@ -119,6 +119,9 @@ const DEFAULT_CMS_FOOTER = { navigationLabel: 'Footer', socialNavigationLabel: '
 function validSiteNavigation(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const nav = value as Record<string, any>;
+  const brandLogoUrl = nav.brandLogoUrl ?? '';
+  const brandLogoAlt = nav.brandLogoAlt ?? 'OrbitaHR';
+  if (!textField(brandLogoUrl, 500) || !safeImageUrl(brandLogoUrl) || !textField(brandLogoAlt, 300)) return false;
   if (!['mainNavigationLabel', 'brandHomeLabel', 'mobileMenuLabel', 'mobileNavigationLabel', 'mobileMenuOpenLabel', 'mobileMenuCloseLabel'].every((key) => textField(nav[key], 100) && nav[key].trim()) || !textField(nav.pricingLabel, 80) || !nav.pricingLabel.trim() || !safeInternalUrl(nav.pricingHref) || !textField(nav.ctaLabel, 100) || !nav.ctaLabel.trim() || !safeInternalUrl(nav.ctaHref) || !textField(nav.platformExploreLabel, 100) || !nav.platformExploreLabel.trim() || !safeInternalUrl(nav.platformExploreHref) || !Array.isArray(nav.menus) || nav.menus.length > 8) return false;
   const ids = new Set<string>();
   return nav.menus.every((menu: any) => {
@@ -491,14 +494,15 @@ admin.delete('/media/:id', governedHandler(async (req: Request, res: Response, n
   try {
     const id = req.params['id'];
     const references = [`/api/public/media/${id}`, `/api/public/content/media/${id}`];
-    const [pages, posts, pageRevisions, blogRevisions, chromeRevisions] = await Promise.all([
+    const [pages, posts, pageRevisions, blogRevisions, chromeRevisions, currentChrome] = await Promise.all([
       masterPrisma.cmsPage.findMany({ select: { draftContent: true, publishedContent: true, draftSeo: true, publishedSeo: true } }),
       masterPrisma.cmsBlogPost.findMany({ select: { draft: true, published: true } }),
       masterPrisma.cmsPageRevision.findMany({select:{content:true,seo:true}}),
       masterPrisma.cmsBlogRevision.findMany({select:{snapshot:true}}),
       masterPrisma.cmsSiteChromeRevision.findMany({select:{navigation:true,footer:true}}),
+      masterPrisma.cmsSiteChrome.findUnique({ where: { id: 'global' }, select: { draftNavigation: true, publishedNavigation: true, draftFooter: true, publishedFooter: true } }),
     ]);
-    if ([...pages.flatMap((page) => [page.draftContent, page.publishedContent, page.draftSeo, page.publishedSeo]), ...posts.flatMap((post) => [post.draft, post.published]), ...pageRevisions.flatMap(row=>[row.content,row.seo]), ...blogRevisions.map(row=>row.snapshot), ...chromeRevisions.flatMap(row=>[row.navigation,row.footer])].some((value) => value && references.some(reference=>JSON.stringify(value).includes(reference)))) return platformFail(res, 409, 'This image is used by page or post content and cannot be removed yet');
+    if ([...pages.flatMap((page) => [page.draftContent, page.publishedContent, page.draftSeo, page.publishedSeo]), ...posts.flatMap((post) => [post.draft, post.published]), ...pageRevisions.flatMap(row=>[row.content,row.seo]), ...blogRevisions.map(row=>row.snapshot), ...chromeRevisions.flatMap(row=>[row.navigation,row.footer]), ...(currentChrome ? [currentChrome.draftNavigation, currentChrome.publishedNavigation, currentChrome.draftFooter, currentChrome.publishedFooter] : [])].some((value) => value && references.some(reference=>JSON.stringify(value).includes(reference)))) return platformFail(res, 409, 'This image is used by page or post content and cannot be removed yet');
     const asset = await masterPrisma.cmsMediaAsset.findUnique({ where: { id }, select: { storageKey: true } });
     if (!asset) return platformFail(res, 404, 'Image not found');
     const removed = await masterPrisma.cmsMediaAsset.deleteMany({ where: { id } });

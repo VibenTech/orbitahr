@@ -19,6 +19,8 @@ export interface CmsNavMenu {
 export interface CmsNavigation {
   mainNavigationLabel: string;
   brandHomeLabel: string;
+  brandLogoUrl?: string;
+  brandLogoAlt?: string;
   mobileMenuLabel: string;
   mobileNavigationLabel: string;
   mobileMenuOpenLabel: string;
@@ -51,6 +53,8 @@ export interface CmsFooter {
 export const DEFAULT_SITE_NAVIGATION: CmsNavigation = {
   mainNavigationLabel: 'Main navigation',
   brandHomeLabel: 'OrbitaHR home',
+  brandLogoUrl: '',
+  brandLogoAlt: 'OrbitaHR',
   mobileMenuLabel: 'Main menu',
   mobileNavigationLabel: 'Mobile navigation',
   mobileMenuOpenLabel: 'Open navigation',

@@ -248,6 +248,10 @@ router.post(
       }, 'Document generated from template'));
     } catch (err) {
       logApiError(req, 'documentTemplates.generate', err);
+      if (err instanceof Error && 'code' in err && err.code === 'STORAGE_QUOTA_EXCEEDED') {
+        res.status(413).json({ success: false, code: 'STORAGE_QUOTA_EXCEEDED', message: err.message });
+        return;
+      }
       res.status(500).json(errorResponse('Internal server error'));
     }
   },

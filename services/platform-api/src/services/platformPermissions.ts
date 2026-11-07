@@ -23,6 +23,13 @@ export const PLATFORM_PERMISSION_CATALOG = [
   { key: 'mail.manage_settings', area: 'SMTP & Mail', label: 'Change SMTP settings' },
   { key: 'mail.test_connection', area: 'SMTP & Mail', label: 'Send SMTP test emails' },
   { key: 'mail.view_logs', area: 'SMTP & Mail', label: 'View mail logs' },
+  { key: 'templates.view', area: 'Email Templates', label: 'View email templates' },
+  { key: 'templates.manage', area: 'Email Templates', label: 'Create and edit email templates' },
+  { key: 'templates.publish', area: 'Email Templates', label: 'Publish email templates' },
+  { key: 'templates.send', area: 'Email Templates', label: 'Send a template to one recipient' },
+  { key: 'storage.view', area: 'Storage', label: 'View website media and tenant storage usage' },
+  { key: 'storage.view_tenant_media', area: 'Storage', label: 'View tenant media files' },
+  { key: 'storage.manage_limits', area: 'Storage', label: 'Change plan storage limits and tenant overrides' },
   { key: 'cms.access', area: 'Website CMS', label: 'Access CMS; CMS workflow role still applies' },
   { key: 'platform_access.manage', area: 'Platform Access', label: 'Manage platform roles and admin accounts (CMS Owner required)' },
 ] as const;

@@ -695,6 +695,7 @@ export default function SmtpSettingsPage() {
                 <option value="DEMO_ADMIN_ALERT">Demo Admin Alert</option>
                 <option value="TENANT_CREDENTIALS">Tenant Credentials</option>
                 <option value="CAMPAIGN">Campaign Broadcast</option>
+                <option value="TEMPLATE">Email Template</option>
                 <option value="TEST">Diagnostic Test</option>
               </select>
 

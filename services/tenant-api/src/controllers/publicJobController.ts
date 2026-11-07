@@ -195,7 +195,10 @@ export class PublicJobController {
           );
           resumeUrl = url;
         } catch (e) {
-          res.status(500).json(errorResponse(publicServerErrorMessage(e, 'Failed to store resume file')));
+          const quotaExceeded = e instanceof Error && 'code' in e && e.code === 'STORAGE_QUOTA_EXCEEDED';
+          res.status(quotaExceeded ? 413 : 500).json(quotaExceeded
+            ? { success: false, code: 'STORAGE_QUOTA_EXCEEDED', message: e.message }
+            : errorResponse(publicServerErrorMessage(e, 'Failed to store resume file')));
           return;
         }
         if (!resumeText) {

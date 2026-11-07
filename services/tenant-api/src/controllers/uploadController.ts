@@ -120,6 +120,10 @@ export class UploadController {
     } catch (error) {
       logApiError(req, 'upload_controller_error', error);
       const msg = error instanceof Error ? error.message : '';
+      if (error instanceof Error && 'code' in error && error.code === 'STORAGE_QUOTA_EXCEEDED') {
+        res.status(413).json({ success: false, code: 'STORAGE_QUOTA_EXCEEDED', message: msg });
+        return;
+      }
       if (msg.startsWith('FORBIDDEN')) {
         res.status(403).json({ success: false, message: 'Access denied' });
         return;

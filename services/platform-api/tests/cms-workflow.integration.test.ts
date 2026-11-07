@@ -150,6 +150,11 @@ test('media upload, metadata, public delivery, usage-protected removal', async (
     expect((await fetch(`${base}/api/platform/cms/media/${media.id}/file`, { headers: { Authorization: `Bearer ${token('EDITOR')}` } })).status).toBe(200);
     expect((await fetch(`${base}/api/public/content/media/${media.id}?preview_token=${previewToken}`)).status).toBe(404);
     expect((await api(`/media/${media.id}`, 'PUT', { altText: 'Changed QA alt' }, 'EDITOR')).status).toBe(200);
+    const chrome = (await api('/site-chrome')).data;
+    const logoNavigation = { ...chrome.navigation, brandLogoUrl: `/api/public/content/media/${media.id}`, brandLogoAlt: 'QA website logo' };
+    const savedChrome = await api('/site-chrome/draft', 'PUT', { expectedVersion: chrome.draftVersion, navigation: logoNavigation, footer: chrome.footer }, 'EDITOR');
+    expect(savedChrome.status).toBe(200);
+    expect((await api(`/media/${media.id}`, 'DELETE', undefined, 'EDITOR')).status).toBe(409);
     const content = draft('QA media page') as any;
     content.hero.imageUrl = `/api/public/content/media/${media.id}`;
     const saved = await api(`/pages/${page.slug}/draft`, 'PUT', { expectedVersion: page.draftVersion, title: page.title, content, seo }, 'EDITOR');
