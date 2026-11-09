@@ -40,6 +40,12 @@ describe('template email provider selection', () => {
     expect(transportSend).not.toHaveBeenCalled();
   });
 
+  it('rejects campaign sends without a real mail provider', async () => {
+    const result = await sendPlatformMail({ to: 'recipient@example.test', subject: 'Campaign', html: '<p>Campaign</p>', type: 'CAMPAIGN' });
+    expect(result.success).toBe(false);
+    expect(logRows.at(-1).status).toBe('FAILED');
+  });
+
   it('uses an unauthenticated SMTP host instead of the in-memory stream transport', async () => {
     smtpSettings = { smtpHost: '127.0.0.1', smtpPort: 1025, fromEmail: 'qa@example.test', fromName: 'QA' };
     const result = await sendPlatformMail({ to: 'recipient@example.test', subject: 'SMTP sink', html: '<p>SMTP sink</p>', type: 'TEMPLATE' });

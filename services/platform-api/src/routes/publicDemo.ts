@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { enrollAutomations } from '../services/marketingCore';
 import { masterPrisma } from '../index';
 import {
   getPlatformSettings,
@@ -47,21 +48,26 @@ router.post('/', async (req, res) => {
   });
 
   // 2. Automatically register / update as a Marketing Lead
-  await masterPrisma.marketingLead.upsert({
+  const marketingLead = await masterPrisma.marketingLead.upsert({
     where: { email: cleanEmail },
     update: {
       name: contactName.trim(),
       company: companyName.trim(),
-      status: 'SUBSCRIBED',
+      demoRequestId: demoRequest.id,
     },
     create: {
       email: cleanEmail,
       name: contactName.trim(),
       company: companyName.trim(),
       source: 'DEMO_REQUEST',
-      status: 'SUBSCRIBED',
+      demoRequestId: demoRequest.id,
+      phone: phone?.trim() || null,
+      companySize: companySize?.trim() || null,
+      status: 'NOT_SUBSCRIBED',
     },
   }).catch((err) => console.warn('[publicDemo] MarketingLead upsert skipped:', err));
+
+  if (marketingLead) await enrollAutomations(marketingLead.id, 'NEW_LEAD').catch((error) => console.error('[publicDemo] follow-up enrollment failed', error));
 
   // 3. Automated Notifications based on Settings
   const settings = await getPlatformSettings();

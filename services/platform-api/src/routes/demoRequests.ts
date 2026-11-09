@@ -1,3 +1,5 @@
+import { linkMarketingTenant } from '../services/marketingWorker';
+import type { Prisma, DemoRequestStatus } from '@prisma/master-client';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import axios from 'axios';
 import { masterPrisma } from '../index';
@@ -17,22 +19,17 @@ router.use(requirePlatformAuth, requirePlatformAreaPermission('demo_requests'));
 // GET /api/platform/demo-requests
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { status, page = '1', limit = '20' } = req.query as Record<string, string>;
-    const skip = (parseInt(page) - 1) * parseInt(limit);
-
+    const page = Math.max(1, parseInt(String(req.query['page'] || '1'), 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(String(req.query['limit'] || '20'), 10) || 20));
+    const status = req.query['status'] === 'SCHEDULED' ? 'APPROVED' : String(req.query['status'] || '');
+    if (status && !['NEW', 'CONTACTED', 'APPROVED', 'CONVERTED', 'REJECTED'].includes(status)) return platformFail(res, 400, 'Invalid demo request status');
+    const q = String(req.query['q'] || '').trim().slice(0, 120);
+    const where: Prisma.DemoRequestWhereInput = { ...(status ? { status: status as DemoRequestStatus } : {}), ...(q ? { OR: ['companyName', 'contactName', 'email'].map((field) => ({ [field]: { contains: q, mode: 'insensitive' } })) } : {}) };
     const [items, total] = await Promise.all([
-      masterPrisma.demoRequest.findMany({
-        where: status ? { status: status as never } : undefined,
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take: parseInt(limit),
-      }),
-      masterPrisma.demoRequest.count({
-        where: status ? { status: status as never } : undefined,
-      }),
+      masterPrisma.demoRequest.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * limit, take: limit }),
+      masterPrisma.demoRequest.count({ where }),
     ]);
-
-    platformOk(res, { data: items, pagination: { page: parseInt(page), limit: parseInt(limit), total } });
+    platformOk(res, { data: items, pagination: { page, limit, total } });
   } catch (err) {
     next(err);
   }
@@ -52,7 +49,9 @@ router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
 // PUT /api/platform/demo-requests/:id
 router.put('/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { status, notes } = req.body as { status?: string; notes?: string };
+    const { status: requestedStatus, notes } = req.body as { status?: string; notes?: string };
+    const status = requestedStatus === 'SCHEDULED' ? 'APPROVED' : requestedStatus;
+    if (status && !['NEW', 'CONTACTED', 'APPROVED', 'CONVERTED', 'REJECTED'].includes(status)) return platformFail(res, 400, 'Invalid demo request status');
     const updated = await masterPrisma.demoRequest.update({
       where: { id: req.params['id'] },
       data: { ...(status && { status: status as never }), ...(notes !== undefined && { notes }) },
@@ -121,11 +120,7 @@ router.post('/:id/convert', async (req: Request, res: Response, next: NextFuncti
       data: { status: 'CONVERTED', convertedTenantId: result.data.tenantId },
     });
 
-    // Update marketing lead status
-    await masterPrisma.marketingLead.updateMany({
-      where: { email: demoReq.email },
-      data: { status: 'CONVERTED' },
-    }).catch(() => null);
+    await linkMarketingTenant(demoReq.email, result.data.tenantId);
 
     // Dispatch credentials email
     const settings = await getPlatformSettings();

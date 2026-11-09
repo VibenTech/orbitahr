@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { masterPrisma } from '../db';
+import { enrollAutomations } from '../services/marketingCore';
 import { getContactAcknowledgementTemplate, getContactAdminAlertTemplate, getPlatformSettings, sendPlatformMail } from '../services/mailer';
 
 const router = Router();
@@ -31,6 +33,8 @@ router.post('/', async (req, res) => {
 
   const contactName = `${firstName.trim()} ${lastName.trim()}`;
   const cleanEmail = email.toLowerCase().trim();
+  const lead = await masterPrisma.marketingLead.upsert({ where: { email: cleanEmail }, update: { name: contactName, ...(company ? { company: company.trim() } : {}) }, create: { email: cleanEmail, name: contactName, company: company?.trim() || null, source: 'CONTACT', status: 'NOT_SUBSCRIBED' } });
+  await enrollAutomations(lead.id, 'NEW_LEAD');
   const settings = await getPlatformSettings();
   const notifyEmail = settings.adminNotificationEmail || process.env['PLATFORM_NOTIFY_EMAIL'];
 

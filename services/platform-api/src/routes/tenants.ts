@@ -1,3 +1,4 @@
+import { linkMarketingTenant } from '../services/marketingWorker';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { randomBytes } from 'node:crypto';
 import axios from 'axios';
@@ -136,6 +137,9 @@ router.post('/', sensitiveMutationLimiter, async (req: Request, res: Response, n
       platformFail(res, 500, result.data.error ?? 'Provision failed');
       return;
     }
+
+    const marketingTenant = await masterPrisma.tenant.findUnique({ where: { slug }, select: { id: true } });
+    if (marketingTenant) await linkMarketingTenant(adminEmail, marketingTenant.id);
 
     if (maxUsers) {
       await masterPrisma.tenant.update({ where: { slug }, data: { maxUsers } });

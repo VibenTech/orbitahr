@@ -15,8 +15,17 @@ export const PLATFORM_PERMISSION_CATALOG = [
   { key: 'demo_requests.resend_confirmation', area: 'Demo Requests', label: 'Resend confirmation emails' },
   { key: 'demo_requests.convert', area: 'Demo Requests', label: 'Convert demo requests into tenants' },
   { key: 'marketing.view', area: 'Marketing', label: 'View marketing leads and campaigns' },
-  { key: 'marketing.manage_leads', area: 'Marketing', label: 'Create marketing leads' },
+  { key: 'marketing.manage_leads', area: 'Marketing', label: 'All lead management actions (legacy)' },
   { key: 'marketing.manage_campaigns', area: 'Marketing', label: 'Create campaigns' },
+  { key: 'marketing.create_leads', area: 'Marketing', label: 'Create and import leads' },
+  { key: 'marketing.edit_leads', area: 'Marketing', label: 'Edit leads and add notes' },
+  { key: 'marketing.assign_leads', area: 'Marketing', label: 'Assign leads to team members' },
+  { key: 'marketing.view_all_leads', area: 'Marketing', label: 'View all leads (otherwise assigned leads only)' },
+  { key: 'marketing.manage_tasks', area: 'Marketing', label: 'Create and complete follow-up tasks' },
+  { key: 'marketing.export_leads', area: 'Marketing', label: 'Export accessible leads' },
+  { key: 'marketing.manage_audiences', area: 'Marketing', label: 'Manage saved audiences' },
+  { key: 'marketing.approve', area: 'Marketing', label: 'Approve campaigns for sending' },
+  { key: 'marketing.manage_automations', area: 'Marketing', label: 'Manage follow-up automations' },
   { key: 'marketing.send_test', area: 'Marketing', label: 'Send test campaigns' },
   { key: 'marketing.broadcast', area: 'Marketing', label: 'Send campaigns to audiences' },
   { key: 'mail.view_settings', area: 'SMTP & Mail', label: 'View SMTP settings' },
@@ -52,5 +61,11 @@ export function expandPlatformPermissions(keys: string[]): PlatformPermission[] 
   if (expanded.has('templates.manage')) {
     for (const key of ['templates.create', 'templates.edit', 'templates.archive', 'templates.manage_branding', 'templates.upload_images'] as const) expanded.add(key);
   }
+  if (expanded.has('marketing.manage_leads')) {
+    for (const key of ['marketing.create_leads', 'marketing.edit_leads', 'marketing.assign_leads', 'marketing.view_all_leads', 'marketing.manage_tasks', 'marketing.export_leads'] as const) expanded.add(key);
+  }
+  if (expanded.has('marketing.manage_campaigns')) expanded.add('marketing.manage_audiences');
+  if (expanded.has('marketing.broadcast')) expanded.add('marketing.approve');
+  if (keys.includes('platform_access.manage')) expanded.add('marketing.manage_automations');
   return [...expanded];
 }

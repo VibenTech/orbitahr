@@ -28,6 +28,8 @@ export interface SendMailOptions {
   text?: string;
   type: 'DEMO_CONFIRMATION' | 'DEMO_ADMIN_ALERT' | 'TENANT_CREDENTIALS' | 'CAMPAIGN' | 'TEST' | 'TEMPLATE';
   metadata?: Record<string, unknown>;
+  headers?: Record<string, string>;
+  idempotencyKey?: string;
   logPreviewHtml?: string;
   logPreviewText?: string;
 }
@@ -67,6 +69,9 @@ export function createTransporter(settings: SmtpSettings) {
       ? { user: settings.smtpUser, pass: settings.smtpPass }
       : undefined;
     return nodemailer.createTransport({
+      connectionTimeout: 15000,
+      greetingTimeout: 15000,
+      socketTimeout: 30000,
       host: settings.smtpHost,
       port: settings.smtpPort || 587,
       secure: settings.smtpSecure || settings.smtpPort === 465,
@@ -86,7 +91,7 @@ export function createTransporter(settings: SmtpSettings) {
 }
 
 // ── Central Send Mail Function ──────────────────────────────────────────────
-export async function sendPlatformMail(options: SendMailOptions): Promise<{ success: boolean; messageId?: string; error?: string }> {
+export async function sendPlatformMail(options: SendMailOptions): Promise<{ success: boolean; messageId?: string; error?: string; uncertain?: boolean }> {
   // Every branded email carries the {{brandLogoUrl}} placeholder; fill it with the current brand logo.
   const logoUrl = await getEmailLogoUrl();
   options = {
@@ -117,14 +122,16 @@ export async function sendPlatformMail(options: SendMailOptions): Promise<{ succ
 
   // Template sends are user initiated and must never report success through the
   // development stream transport, which only captures a message locally.
-  if (options.type === 'TEMPLATE' && !smtpConfigured && !resendConfigured) {
-    const error = 'Configure a mail provider before sending email templates';
+  if (['TEMPLATE', 'CAMPAIGN'].includes(options.type) && !smtpConfigured && !resendConfigured) {
+    const error = 'Configure a mail provider before sending emails';
     await masterPrisma.mailLog.create({
       data: { to: options.to, subject: options.subject, emailType: options.type, status: 'FAILED', error, metadata: logMetadata as any },
     });
     return { success: false, error };
   }
 
+  let providerAccepted = false;
+  let acceptedMessageId: string | undefined;
   // 1. Try Resend if configured via env
   if (resendConfigured && !smtpConfigured) {
     try {
@@ -136,9 +143,12 @@ export async function sendPlatformMail(options: SendMailOptions): Promise<{ succ
         html: options.html,
         text: options.text,
         replyTo: settings.replyTo || undefined,
-      });
+        headers: options.headers,
+      }, options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : undefined);
 
       if (data.error) throw new Error(data.error.message || 'Resend rejected the email');
+      providerAccepted = true;
+      acceptedMessageId = data.data?.id;
 
       await masterPrisma.mailLog.create({
         data: {
@@ -152,6 +162,7 @@ export async function sendPlatformMail(options: SendMailOptions): Promise<{ succ
 
       return { success: true, messageId: data.data?.id };
     } catch (err: any) {
+      if (providerAccepted) { console.error('[mailer] Accepted email audit failed:', safeError(err)); return { success: true, messageId: acceptedMessageId }; }
       console.error('[mailer] Resend error:', safeError(err));
       await masterPrisma.mailLog.create({
         data: {
@@ -163,7 +174,7 @@ export async function sendPlatformMail(options: SendMailOptions): Promise<{ succ
           metadata: logMetadata as any,
         },
       });
-      if (options.type === 'TEMPLATE' && !smtpConfigured) {
+      if (['TEMPLATE', 'CAMPAIGN'].includes(options.type) && !smtpConfigured) {
         return { success: false, error: safeError(err) };
       }
       // Fall through to SMTP if configured
@@ -180,7 +191,10 @@ export async function sendPlatformMail(options: SendMailOptions): Promise<{ succ
       subject: options.subject,
       html: options.html,
       text: options.text,
+      headers: options.headers,
     });
+    providerAccepted = true;
+    acceptedMessageId = info.messageId;
 
     await masterPrisma.mailLog.create({
       data: {
@@ -194,6 +208,7 @@ export async function sendPlatformMail(options: SendMailOptions): Promise<{ succ
 
     return { success: true, messageId: info.messageId };
   } catch (err: any) {
+    if (providerAccepted) { console.error('[mailer] Accepted email audit failed:', safeError(err)); return { success: true, messageId: acceptedMessageId }; }
     console.error('[mailer] SMTP send error:', safeError(err));
     await masterPrisma.mailLog.create({
       data: {
@@ -205,7 +220,7 @@ export async function sendPlatformMail(options: SendMailOptions): Promise<{ succ
         metadata: logMetadata as any,
       },
     });
-    return { success: false, error: safeError(err) };
+    return { success: false, error: safeError(err), uncertain: err?.command === 'DATA' && !err?.responseCode };
   }
 }
 

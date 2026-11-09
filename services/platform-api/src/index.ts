@@ -18,6 +18,8 @@ import publicTenantLookupRoutes from './routes/publicTenantLookup';
 import publicContactRoutes from './routes/publicContact';
 import settingsRoutes from './routes/settings';
 import marketingRoutes from './routes/marketing';
+import publicMarketingRoutes from './routes/publicMarketing';
+import { startMarketingWorker } from './services/marketingWorker';
 import { adminCmsRoutes, publicCmsRoutes } from './routes/cms';
 import emailTemplateRoutes from './routes/emailTemplates';
 import storageRoutes from './routes/storage';
@@ -89,6 +91,7 @@ const publicLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
+app.use('/api/public/marketing', publicLimiter, publicMarketingRoutes);
 app.use('/api/public/demo', publicLimiter, publicDemoRoutes);
 app.use('/api/public/tenant', publicLimiter, publicTenantLookupRoutes);
 app.use('/api/public/contact', publicLimiter, publicContactRoutes);
@@ -110,6 +113,7 @@ const PORT = process.env['PORT'] ?? 4001;
 async function start() {
   await bootstrapPlatformAdmin(masterPrisma);
   startCmsWorker();
+  startMarketingWorker();
   app.listen(PORT, () => {
     console.log(`[platform-api] Running on port ${PORT}`);
   });

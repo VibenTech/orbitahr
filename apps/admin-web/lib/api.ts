@@ -111,9 +111,9 @@ export interface DemoRequest {
   contactName: string;
   email: string;
   phone: string | null;
-  companySize: string;
+  companySize: string | null;
   message: string | null;
-  status: 'NEW' | 'CONTACTED' | 'SCHEDULED' | 'CONVERTED' | 'REJECTED';
+  status: 'NEW' | 'CONTACTED' | 'APPROVED' | 'CONVERTED' | 'REJECTED';
   notes: string | null;
   convertedTenantId: string | null;
   createdAt: string;

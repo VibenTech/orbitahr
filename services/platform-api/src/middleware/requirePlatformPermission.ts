@@ -71,11 +71,18 @@ export function permissionForRoute(area: PlatformArea, req: Pick<Request, 'metho
     return null;
   }
   if (area === 'marketing') {
+    if (method === 'GET' && path === '/leads/export') return 'marketing.export_leads';
     if (method === 'GET') return 'marketing.view';
-    if (method === 'POST' && path === '/leads') return 'marketing.manage_leads';
-    if (method === 'POST' && path === '/campaigns') return 'marketing.manage_campaigns';
+    if (method === 'POST' && (path === '/leads' || path === '/leads/import')) return 'marketing.create_leads';
+    if (method === 'POST' && path.endsWith('/notes')) return 'marketing.edit_leads';
+    if (method === 'PUT' && /^\/leads\/[^/]+$/.test(path)) return 'marketing.edit_leads';
+    if ((method === 'POST' && path.endsWith('/tasks')) || (method === 'PUT' && path.startsWith('/tasks/'))) return 'marketing.manage_tasks';
+    if ((method === 'POST' || method === 'PUT' || method === 'DELETE') && path.startsWith('/audiences')) return 'marketing.manage_audiences';
+    if ((method === 'POST' || method === 'PUT') && path.startsWith('/automations')) return 'marketing.manage_automations';
+    if (method === 'POST' && path.endsWith('/approve')) return 'marketing.approve';
     if (method === 'POST' && path.endsWith('/send-test')) return 'marketing.send_test';
-    if (method === 'POST' && path.endsWith('/broadcast')) return 'marketing.broadcast';
+    if (method === 'POST' && /\/(broadcast|pause|resume|cancel|retry)$/.test(path)) return 'marketing.broadcast';
+    if ((method === 'POST' && path === '/campaigns') || (method === 'PUT' && /^\/campaigns\/[^/]+$/.test(path))) return 'marketing.manage_campaigns';
     return null;
   }
   if (area === 'mail') {
