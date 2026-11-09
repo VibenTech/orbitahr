@@ -49,6 +49,21 @@ describe('template email provider selection', () => {
     expect(logRows.at(-1).metadata.provider).toBe('smtp');
   });
 
+  it('sends a plain-text diagnostic email and records its actual content', async () => {
+    const sendMail = mock(async () => ({ messageId: 'simple-test' }));
+    createTransport.mockImplementation(() => ({ verify: mock(async () => true), sendMail }));
+    const result = await testSmtpConnection({ smtpHost: 'smtp.example.test', smtpPort: 587 }, 'recipient@example.test', 'simple');
+    expect(result.success).toBe(true);
+    expect(sendMail.mock.calls[0]?.[0]).toMatchObject({
+      to: 'recipient@example.test',
+      subject: 'OrbitaHR simple email test',
+      text: 'This is a simple test email from OrbitaHR. Your SMTP connection is working.',
+    });
+    expect(sendMail.mock.calls[0]?.[0].html).toBeUndefined();
+    expect(logRows.at(-1).subject).toBe('OrbitaHR simple email test');
+    expect(logRows.at(-1).metadata.previewText).toContain('simple test email');
+  });
+
   it('redacts SMTP credentials from delivery errors and logs', async () => {
     smtpSettings = { smtpHost: 'smtp.example.test', smtpPort: 587, smtpUser: 'mailer-user', smtpPass: 'smtp-secret', fromEmail: 'noreply@example.test', fromName: 'QA' };
     createTransport.mockImplementation(() => ({ sendMail: mock(async () => { throw new Error('Authentication failed: smtp-secret for mailer-user'); }) }));

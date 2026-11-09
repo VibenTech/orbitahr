@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 export async function proxy(request: NextRequest) {
     const path = request.nextUrl.pathname;
-    if (path === '/' || path.includes('.') || /^\/(api|_next|website-cms|admin|dashboard|login|auth|settings|tenants|marketing|demo-requests)(\/|$)/.test(path))
+    if (path === '/' || path.includes('.') || /^\/(api|_next|website-cms|admin|dashboard|login|auth|settings|smtp-mailing|tenants|marketing|demo-requests)(\/|$)/.test(path))
         return NextResponse.next();
     try {
         const origin = process.env.PLATFORM_API_URL ?? 'http://localhost:4001';

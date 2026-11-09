@@ -423,7 +423,7 @@ export const api = {
   getPlatformAdminsAccess: () => request<PlatformAdminAccess[]>('/api/platform/access/admins'),
   updatePlatformAdminRoles: (id: string, roleIds: string[]) =>
     request<{ adminId: string; roles: Array<{ id: string; name: string }> }>(`/api/platform/access/admins/${encodeURIComponent(id)}/roles`, { method: 'PUT', body: JSON.stringify({ roleIds }) }),
-  createPlatformAdmin: (data: { name: string; email: string; password: string; roleIds: string[] }) =>
+  createPlatformAdmin: (data: { name: string; email: string; password: string; roleIds: string[]; cmsRole?: 'EDITOR' | 'PUBLISHER' | 'OWNER' }) =>
     request<PlatformAdmin>('/api/platform/admins', { method: 'POST', body: JSON.stringify(data) }),
 
   restoreCmsSiteSettings: (kind: 'theme' | 'site-chrome', version: number, expectedVersion: number) => request<{draftVersion:number}>(`/api/platform/cms/${kind}/revisions/${version}/restore`, {method:'POST',body:JSON.stringify({expectedVersion})}),
@@ -464,7 +464,7 @@ export const api = {
   getSmtpSettings: () => request<SmtpSettings>('/api/platform/settings/smtp'),
   updateSmtpSettings: (data: Partial<SmtpSettings>) =>
     request<SmtpSettings>('/api/platform/settings/smtp', { method: 'PUT', body: JSON.stringify(data) }),
-  testSmtpConnection: (data: Partial<SmtpSettings> & { recipientEmail: string }) =>
+  testSmtpConnection: (data: Partial<SmtpSettings> & { recipientEmail: string; testFormat?: 'styled' | 'simple' }) =>
     request<{ success: boolean; logs: string[]; message?: string }>('/api/platform/settings/smtp/test', {
       method: 'POST',
       body: JSON.stringify(data),

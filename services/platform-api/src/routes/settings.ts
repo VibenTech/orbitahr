@@ -82,7 +82,7 @@ router.put('/smtp', async (req: Request, res: Response, next: NextFunction) => {
 // ── POST /api/platform/settings/smtp/test ────────────────────────────────────
 router.post('/smtp/test', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { recipientEmail, ...candidateSettings } = req.body as Partial<SmtpSettings> & { recipientEmail?: string };
+    const { recipientEmail, testFormat, ...candidateSettings } = req.body as Partial<SmtpSettings> & { recipientEmail?: string; testFormat?: 'styled' | 'simple' };
     
     if (!recipientEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail)) {
       platformFail(res, 400, 'Valid recipient email address is required');
@@ -98,7 +98,7 @@ router.post('/smtp/test', async (req: Request, res: Response, next: NextFunction
         : current.smtpPass,
     };
 
-    const result = await testSmtpConnection(effectiveSettings, recipientEmail);
+    const result = await testSmtpConnection(effectiveSettings, recipientEmail, testFormat === 'simple' ? 'simple' : 'styled');
     if (result.success) {
       platformOk(res, { success: true, logs: result.logs, message: `Test email sent to ${recipientEmail}` });
     } else {

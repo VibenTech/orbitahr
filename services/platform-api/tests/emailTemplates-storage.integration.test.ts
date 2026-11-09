@@ -211,8 +211,8 @@ describe('platform storage endpoints', () => {
 describe('platform module permission mapping', () => {
   it('maps every template action and tenant media access to its dedicated grant', () => {
     expect(permissionForRoute('templates', { method: 'GET', path: '/' })).toBe('templates.view');
-    expect(permissionForRoute('templates', { method: 'POST', path: '/new' })).toBe('templates.manage');
-    expect(permissionForRoute('templates', { method: 'PUT', path: '/id' })).toBe('templates.manage');
+    expect(permissionForRoute('templates', { method: 'POST', path: '/' })).toBe('templates.create');
+    expect(permissionForRoute('templates', { method: 'PUT', path: '/id' })).toBe('templates.edit');
     expect(permissionForRoute('templates', { method: 'POST', path: '/id/publish' })).toBe('templates.publish');
     expect(permissionForRoute('templates', { method: 'POST', path: '/id/send' })).toBe('templates.send');
     expect(permissionForRoute('storage', { method: 'GET', path: '/website-media' })).toBe('storage.view');

@@ -29,7 +29,7 @@ const navItems = [
   { href: '/email-templates', label: 'Email Templates', icon: FileText, permission: 'templates.view' },
   { href: '/storage', label: 'Storage', icon: HardDrive, permission: 'storage.view' },
   { href: '/website-cms', label: 'Website CMS', icon: PanelsTopLeft, permission: 'cms.access' },
-  { href: '/settings', label: 'SMTP & Mailing', icon: MailCheck, permission: 'mail.view_settings' },
+  { href: '/smtp-mailing', label: 'SMTP & Mailing', icon: MailCheck, permission: 'mail.view_settings' },
   { href: '/platform-access', label: 'Platform Access', icon: ShieldCheck, permission: 'platform_access.manage' },
 ];
 

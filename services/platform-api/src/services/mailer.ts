@@ -213,6 +213,7 @@ export async function sendPlatformMail(options: SendMailOptions): Promise<{ succ
 export async function testSmtpConnection(
   settings: SmtpSettings,
   recipientEmail: string,
+  testFormat: 'styled' | 'simple' = 'styled',
 ): Promise<{ success: boolean; logs: string[]; error?: string }> {
   const logs: string[] = [];
   logs.push(`[${new Date().toISOString()}] Initializing test handshake for host: ${settings.smtpHost || '(mock/stream)'}:${settings.smtpPort}`);
@@ -228,7 +229,7 @@ export async function testSmtpConnection(
       logs.push(`[${new Date().toISOString()}] Using stream/mock transporter for verification.`);
     }
 
-    const testMail = getSmtpTestTemplate(settings);
+    const testMail = testFormat === 'simple' ? getSimpleSmtpTestTemplate() : getSmtpTestTemplate(settings);
 
     logs.push(`[${new Date().toISOString()}] Dispatching test email payload to ${recipientEmail}`);
     const from = `"${settings.fromName || 'OrbitaHR'}" <${settings.fromEmail || 'noreply@orbitahr.app'}>`;
@@ -245,14 +246,14 @@ export async function testSmtpConnection(
     await masterPrisma.mailLog.create({
       data: {
         to: recipientEmail,
-        subject: 'OrbitaHR Mail Server Test — Connection Verified',
+        subject: testMail.subject,
         emailType: 'TEST',
         status: 'SENT',
         metadata: {
           host: settings.smtpHost,
           port: settings.smtpPort,
           previewHtml: testMail.html,
-          previewText: 'OrbitaHR Mail Server Test: Connection Verified. Your mail configuration is active and working.',
+          previewText: testMail.text,
         },
       },
     });
@@ -295,6 +296,13 @@ type DemoRequestMail = {
   companySize?: string | null;
   message?: string | null;
 };
+
+export function getSimpleSmtpTestTemplate(): { subject: string; text: string; html?: undefined } {
+  return {
+    subject: 'OrbitaHR simple email test',
+    text: 'This is a simple test email from OrbitaHR. Your SMTP connection is working.',
+  };
+}
 
 export function getSmtpTestTemplate(settings: SmtpSettings): { subject: string; html: string; text: string } {
   const spec: EmailSpec = {

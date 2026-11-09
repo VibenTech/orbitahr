@@ -24,7 +24,12 @@ export const PLATFORM_PERMISSION_CATALOG = [
   { key: 'mail.test_connection', area: 'SMTP & Mail', label: 'Send SMTP test emails' },
   { key: 'mail.view_logs', area: 'SMTP & Mail', label: 'View mail logs' },
   { key: 'templates.view', area: 'Email Templates', label: 'View email templates' },
-  { key: 'templates.manage', area: 'Email Templates', label: 'Create and edit email templates' },
+  { key: 'templates.manage', area: 'Email Templates', label: 'All template management actions (legacy)' },
+  { key: 'templates.create', area: 'Email Templates', label: 'Create templates' },
+  { key: 'templates.edit', area: 'Email Templates', label: 'Edit templates' },
+  { key: 'templates.archive', area: 'Email Templates', label: 'Archive templates' },
+  { key: 'templates.manage_branding', area: 'Email Templates', label: 'Change the email brand logo' },
+  { key: 'templates.upload_images', area: 'Email Templates', label: 'Upload template images' },
   { key: 'templates.publish', area: 'Email Templates', label: 'Publish email templates' },
   { key: 'templates.send', area: 'Email Templates', label: 'Send a template to one recipient' },
   { key: 'storage.view', area: 'Storage', label: 'View website media and tenant storage usage' },
@@ -39,3 +44,13 @@ export const PLATFORM_PERMISSION_KEYS = PLATFORM_PERMISSION_CATALOG.map((permiss
 
 export const ALL_PLATFORM_PERMISSIONS = [...PLATFORM_PERMISSION_KEYS];
 export const STANDARD_PLATFORM_PERMISSIONS = PLATFORM_PERMISSION_KEYS.filter((key) => key !== 'platform_access.manage');
+
+/** Preserve existing roles while allowing new roles to grant each action separately. */
+export function expandPlatformPermissions(keys: string[]): PlatformPermission[] {
+  const known = new Set<string>(PLATFORM_PERMISSION_KEYS);
+  const expanded = new Set(keys.filter((key): key is PlatformPermission => known.has(key)));
+  if (expanded.has('templates.manage')) {
+    for (const key of ['templates.create', 'templates.edit', 'templates.archive', 'templates.manage_branding', 'templates.upload_images'] as const) expanded.add(key);
+  }
+  return [...expanded];
+}

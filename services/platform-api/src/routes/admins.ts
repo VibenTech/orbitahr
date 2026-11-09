@@ -1,6 +1,7 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import bcrypt from 'bcryptjs';
-import { masterPrisma } from '../index';
+import { masterPrisma } from '../db';
+import { recordPlatformAccessChange } from '../services/platformAccess';
 import { cmsActor, CmsError, governedHandler } from '../services/cmsGovernance';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
 import { requirePlatformPermission } from '../middleware/requirePlatformPermission';
@@ -39,10 +40,16 @@ router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
 // POST /api/platform/admins
 router.post('/', ownerMutation(async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { email, password, name, roleIds: requestedRoleIds } = req.body as { email: string; password: string; name: string; roleIds?: unknown };
-    if (!email || !password || !name) {
+    const { email: rawEmail, password, name: rawName, roleIds: requestedRoleIds, cmsRole = 'EDITOR' } = req.body as { email: string; password: string; name: string; roleIds?: unknown; cmsRole?: 'EDITOR' | 'PUBLISHER' | 'OWNER' };
+    const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
+    const name = typeof rawName === 'string' ? rawName.trim() : '';
+    if (!email || typeof password !== 'string' || !name) {
       platformFail(res, 400, 'email, password, and name are required');
       return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || name.length > 120 || password.length < 12 || password.length > 128) {
+      return platformFail(res, 400, 'Provide a valid email, a name up to 120 characters, and a password between 12 and 128 characters');
     }
 
     const existing = await masterPrisma.platformAdmin.findUnique({ where: { email } });
@@ -51,24 +58,29 @@ router.post('/', ownerMutation(async (req: Request, res: Response, next: NextFun
       return;
     }
 
+    if (!['EDITOR', 'PUBLISHER', 'OWNER'].includes(cmsRole)) return platformFail(res, 400, 'Invalid CMS workflow role');
     const passwordHash = await bcrypt.hash(password, 12);
     if (requestedRoleIds !== undefined && (!Array.isArray(requestedRoleIds) || requestedRoleIds.some((id) => typeof id !== 'string'))) {
       platformFail(res, 400, 'roleIds must be an array of platform role ids');
       return;
     }
-    const roleIds = requestedRoleIds === undefined ? ['platform-administrator'] : [...new Set(requestedRoleIds as string[])];
+    const roleIds = requestedRoleIds === undefined ? [] : [...new Set(requestedRoleIds as string[])];
     const roles = await masterPrisma.platformRole.findMany({ where: { id: { in: roleIds } }, select: { id: true, permissionKeys: true } });
     if (roles.length !== roleIds.length) { platformFail(res, 400, 'One or more platform roles do not exist'); return; }
-    if (roles.some((role) => role.permissionKeys.includes('platform_access.manage'))) {
-      platformFail(res, 400, 'New admins default to CMS Editor; assign platform access management after granting CMS Owner');
+    if (cmsRole !== 'OWNER' && roles.some((role) => role.permissionKeys.includes('platform_access.manage'))) {
+      platformFail(res, 400, 'Only CMS Owners can receive platform access management permission');
       return;
     }
-    const admin = await masterPrisma.platformAdmin.create({
-      data: { email, passwordHash, name, isActive: true },
-      select: { id: true, email: true, name: true, isActive: true, createdAt: true },
-    });
-    if (roleIds.length) await masterPrisma.platformRoleAssignment.createMany({
-      data: roleIds.map((roleId) => ({ adminId: admin.id, roleId, assignedById: req.platformAdmin?.adminId })),
+    const admin = await masterPrisma.$transaction(async (tx) => {
+      const created = await tx.platformAdmin.create({
+        data: { email, passwordHash, name, cmsRole, isActive: true },
+        select: { id: true, email: true, name: true, isActive: true, createdAt: true },
+      });
+      if (roleIds.length) await tx.platformRoleAssignment.createMany({
+        data: roleIds.map((roleId) => ({ adminId: created.id, roleId, assignedById: req.platformAdmin?.adminId })),
+      });
+      await recordPlatformAccessChange(tx, req.platformAdmin!.adminId, `admin:${created.id}`, 'admin.created', { roleIds, email, cmsRole }, created.id);
+      return created;
     });
 
     platformOk(res, admin, 201);

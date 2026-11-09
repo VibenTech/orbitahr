@@ -109,6 +109,8 @@ export default function PlatformAccessPage() {
   // Roles tab
   const [draft, setDraft] = useState<RoleDraft>(blankRole());
   const [roleQuery, setRoleQuery] = useState('');
+  const [permissionQuery, setPermissionQuery] = useState('');
+  const [inlineRole, setInlineRole] = useState<RoleDraft | null>(null);
 
   // Admins tab
   const [roleSelections, setRoleSelections] = useState<Record<string, string[]>>({});
@@ -116,7 +118,7 @@ export default function PlatformAccessPage() {
 
   // Add-admin modal
   const [addOpen, setAddOpen] = useState(false);
-  const [newAdmin, setNewAdmin] = useState({ name: '', email: '', password: '' });
+  const [newAdmin, setNewAdmin] = useState({ name: '', email: '', password: '', cmsRole: 'EDITOR' as 'EDITOR' | 'PUBLISHER' | 'OWNER' });
   const [newAdminRoleIds, setNewAdminRoleIds] = useState<string[]>([]);
 
   async function load() {
@@ -132,12 +134,17 @@ export default function PlatformAccessPage() {
 
   useEffect(() => {
     if (!canManage) return;
-    setLoading(true);
-    load()
-      .then((nextRoles) => { if (nextRoles[0]) selectRole(nextRoles[0]); })
-      .catch((reason) => setNotice({ tone: 'error', text: errText(reason, 'Could not load platform access.') }))
-      .finally(() => setLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let cancelled = false;
+    Promise.all([api.getPlatformRoles(), api.getPlatformAdminsAccess(), api.getPlatformAccessCatalog()])
+      .then(([nextRoles, nextAdmins, nextCatalog]) => {
+        if (cancelled) return;
+        setRoles(nextRoles); setAdmins(nextAdmins); setCatalog(nextCatalog);
+        setRoleSelections(Object.fromEntries(nextAdmins.map((item) => [item.id, item.roles.map((role) => role.id)])));
+        if (nextRoles[0]) selectRole(nextRoles[0]);
+      })
+      .catch((reason) => { if (!cancelled) setNotice({ tone: 'error', text: errText(reason, 'Could not load platform access.') }); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
   }, [canManage]);
 
   // Success notices fade on their own; errors stay until dismissed.
@@ -159,6 +166,7 @@ export default function PlatformAccessPage() {
     ? draft.name !== savedRole.name || draft.description !== (savedRole.description ?? '') || !sameSet(draft.permissionKeys, savedRole.permissionKeys)
     : Boolean(draft.name || draft.description || draft.permissionKeys.length);
 
+  const newUserPermissions = [...new Set(roles.filter((role) => newAdminRoleIds.includes(role.id)).flatMap((role) => role.permissionKeys))];
   const filteredRoles = roles.filter((r) => `${r.name} ${r.description ?? ''}`.toLowerCase().includes(roleQuery.trim().toLowerCase()));
   const filteredAdmins = admins.filter((a) => `${a.name} ${a.email}`.toLowerCase().includes(adminQuery.trim().toLowerCase()));
   const activeAdmins = admins.filter((a) => a.isActive).length;
@@ -252,7 +260,7 @@ export default function PlatformAccessPage() {
     setBusy(true); setNotice(null);
     try {
       await api.createPlatformAdmin({ ...newAdmin, roleIds: newAdminRoleIds });
-      setNewAdmin({ name: '', email: '', password: '' });
+      setNewAdmin({ name: '', email: '', password: '', cmsRole: 'EDITOR' as 'EDITOR' | 'PUBLISHER' | 'OWNER' });
       setNewAdminRoleIds([]);
       setAddOpen(false);
       await load();
@@ -261,6 +269,19 @@ export default function PlatformAccessPage() {
     } catch (reason) {
       setNotice({ tone: 'error', text: errText(reason, 'Could not create platform admin.') });
     } finally { setBusy(false); }
+  }
+
+  async function createInlineRole() {
+    if (!inlineRole || busy || inlineRole.name.trim().length < 2) return;
+    setBusy(true); setNotice(null);
+    try {
+      const role = await api.createPlatformRole({ name: inlineRole.name.trim(), description: inlineRole.description.trim(), permissionKeys: inlineRole.permissionKeys });
+      await load();
+      setNewAdminRoleIds((current) => [...current, role.id]);
+      setInlineRole(null);
+      setNotice({ tone: 'success', text: `Role “${role.name}” created and selected for the new user.` });
+    } catch (reason) { setNotice({ tone: 'error', text: errText(reason, 'Could not create role.') }); }
+    finally { setBusy(false); }
   }
 
   /* ── Guard ── */
@@ -283,11 +304,11 @@ export default function PlatformAccessPage() {
       <div className="admin-page-header">
         <div>
           <h1 className="admin-page-title">Platform Access</h1>
-          <p className="admin-page-sub">Define what each portal role can do, and decide which platform admins hold them.</p>
+          <p className="admin-page-sub">Create platform users, assign roles, and choose allowed actions for each module.</p>
         </div>
         <div className="admin-page-header-actions flex gap-2">
           <button className="admin-btn admin-btn-ghost" type="button" onClick={startNewRole}><Plus size={15} /> New role</button>
-          <button className="admin-btn admin-btn-primary" type="button" onClick={() => setAddOpen(true)}><UserPlus size={15} /> Add admin</button>
+          <button className="admin-btn admin-btn-primary" type="button" onClick={() => setAddOpen(true)}><UserPlus size={15} /> Add user</button>
         </div>
       </div>
 
@@ -303,7 +324,7 @@ export default function PlatformAccessPage() {
 
       {/* Tabs */}
       <div role="tablist" aria-label="Platform access sections" className="flex gap-1 border-b border-[var(--border)]">
-        {([['roles', 'Roles & permissions', roles.length], ['admins', 'Admins', admins.length]] as const).map(([key, label, count]) => (
+        {([['roles', 'Roles & permissions', roles.length], ['admins', 'Platform users', admins.length]] as const).map(([key, label, count]) => (
           <button
             key={key}
             role="tab"
@@ -404,7 +425,9 @@ export default function PlatformAccessPage() {
               </div>
 
               <div className="flex flex-col gap-3">
-                {Object.entries(permissionGroups).map(([area, permissions]) => {
+                <SearchBox value={permissionQuery} onChange={setPermissionQuery} placeholder="Search modules or actions" />
+                <p className="text-xs text-[var(--text-muted)]">Select actions within each module. Include view access when a user needs to open that module. Website CMS actions also follow the user’s CMS workflow role.</p>
+                {Object.entries(permissionGroups).filter(([area, permissions]) => `${area} ${permissions.map((permission) => `${permission.label} ${permission.key}`).join(' ')}`.toLowerCase().includes(permissionQuery.toLowerCase())).map(([area, permissions]) => {
                   const on = permissions.filter((p) => draft.permissionKeys.includes(p.key)).length;
                   const all = on === permissions.length;
                   return (
@@ -539,16 +562,17 @@ export default function PlatformAccessPage() {
       {/* ─────────────── Add-admin modal ─────────────── */}
       {addOpen && (
         <div className="admin-modal-overlay" onClick={() => !busy && setAddOpen(false)}>
-          <div className="admin-modal max-w-xl" role="dialog" aria-modal="true" aria-labelledby="add-admin-title" onClick={(e) => e.stopPropagation()}>
+          <div className="admin-modal platform-user-modal" role="dialog" aria-modal="true" aria-labelledby="add-admin-title" onClick={(e) => e.stopPropagation()}>
             <form onSubmit={(e) => void createAdmin(e)}>
               <div className="admin-modal-header">
                 <div>
-                  <div id="add-admin-title" className="admin-modal-title">Add platform admin</div>
-                  <p className="text-xs text-[var(--text-muted)]">New accounts start as CMS Editors.</p>
+                  <div id="add-admin-title" className="admin-modal-title">Add platform user</div>
+                  <p className="text-xs text-[var(--text-muted)]">Assign existing roles or create a role with specific module actions.</p>
                 </div>
-                <button type="button" className="admin-modal-close" aria-label="Close" onClick={() => setAddOpen(false)}><X size={16} /></button>
+                <button type="button" className="admin-modal-close" aria-label="Close" disabled={busy} onClick={() => setAddOpen(false)}><X size={16} /></button>
               </div>
               <div className="admin-modal-body flex flex-col gap-4">
+                {notice && <NoticeBanner notice={notice} onClose={() => setNotice(null)} />}
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="flex flex-col">
                     <span className="admin-label">Full name</span>
@@ -559,31 +583,39 @@ export default function PlatformAccessPage() {
                     <input className="admin-input" type="email" required value={newAdmin.email} onChange={(e) => setNewAdmin((c) => ({ ...c, email: e.target.value }))} />
                   </label>
                 </div>
+                <label className="template-field">Website CMS workflow role<select className="admin-input" disabled={busy} value={newAdmin.cmsRole} onChange={(event) => { const cmsRole = event.target.value as typeof newAdmin.cmsRole; setNewAdmin((current) => ({ ...current, cmsRole })); if (cmsRole !== 'OWNER') setNewAdminRoleIds((ids) => ids.filter((id) => !roles.find((role) => role.id === id)?.permissionKeys.includes(MANAGE_KEY))); }}><option value="EDITOR">Editor — edit content</option><option value="PUBLISHER">Publisher — review and publish</option><option value="OWNER">Owner — full CMS governance</option></select><span className="text-xs text-[var(--text-muted)]">CMS access still requires a selected role with Website CMS permission. Only Owners can manage platform access.</span></label>
                 <label className="flex flex-col">
                   <span className="admin-label">Temporary password</span>
                   <input className="admin-input" type="password" minLength={12} required autoComplete="new-password" value={newAdmin.password} onChange={(e) => setNewAdmin((c) => ({ ...c, password: e.target.value }))} />
                   <span className="text-xs text-[var(--text-faint)]">At least 12 characters. Share it securely; the admin should change it after signing in.</span>
                 </label>
                 <div className="flex flex-col gap-2">
-                  <span className="admin-label">Starting portal roles</span>
+                  <div className="flex items-center justify-between gap-2"><span className="admin-label">Assign roles</span><button type="button" className="admin-btn admin-btn-secondary admin-btn-sm" disabled={busy} onClick={() => setInlineRole(blankRole())}><Plus size={14}/> Create role</button></div>
                   <div className="flex flex-wrap gap-1.5">
                     {roles.map((role) => {
-                      const blocked = ownerOnly(role);
+                      const blocked = newAdmin.cmsRole !== 'OWNER' && ownerOnly(role);
                       return (
-                        <RoleChip key={role.id} selected={newAdminRoleIds.includes(role.id)} disabled={blocked}
-                          title={blocked ? 'Requires a CMS Owner — assign it after promoting the account' : undefined}
+                        <RoleChip key={role.id} selected={newAdminRoleIds.includes(role.id)} disabled={blocked || busy}
+                          title={blocked ? 'Choose CMS Owner to assign access-management roles' : undefined}
                           onClick={() => setNewAdminRoleIds((c) => (c.includes(role.id) ? c.filter((id) => id !== role.id) : [...c, role.id]))}>
                           {role.name}
                         </RoleChip>
                       );
                     })}
                   </div>
+                  {inlineRole && <section className="platform-inline-role">
+                    <label className="template-field">New role name<input className="admin-input" minLength={2} maxLength={80} disabled={busy} value={inlineRole.name} onChange={(event) => setInlineRole({ ...inlineRole, name: event.target.value })} placeholder="e.g. Email support"/></label>
+                    <label className="template-field">Description<input className="admin-input" maxLength={300} disabled={busy} value={inlineRole.description} onChange={(event) => setInlineRole({ ...inlineRole, description: event.target.value })}/></label>
+                    <div className="platform-inline-permissions">{Object.entries(permissionGroups).map(([area, permissions]) => <fieldset key={area}><legend>{area}</legend>{permissions.filter((permission) => permission.key !== MANAGE_KEY && permission.key !== 'templates.manage').map((permission) => <label key={permission.key}><input type="checkbox" disabled={busy} checked={inlineRole.permissionKeys.includes(permission.key)} onChange={() => setInlineRole((current) => current ? { ...current, permissionKeys: current.permissionKeys.includes(permission.key) ? current.permissionKeys.filter((key) => key !== permission.key) : [...current.permissionKeys, permission.key] } : null)}/><span>{permission.label}</span></label>)}</fieldset>)}</div>
+                    <div className="flex flex-wrap gap-2"><button type="button" className="admin-btn admin-btn-primary admin-btn-sm" disabled={busy || inlineRole.name.trim().length < 2} onClick={() => void createInlineRole()}>Create & assign role</button><button type="button" className="admin-btn admin-btn-ghost admin-btn-sm" disabled={busy} onClick={() => setInlineRole(null)}>Cancel role</button></div>
+                  </section>}
+                  <details className="platform-permission-summary"><summary>Assigned access · {newUserPermissions.length} permissions across {Object.values(permissionGroups).filter((permissions) => permissions.some((permission) => newUserPermissions.includes(permission.key))).length} modules</summary>{Object.entries(permissionGroups).filter(([, permissions]) => permissions.some((permission) => newUserPermissions.includes(permission.key))).map(([area, permissions]) => <div key={area}><strong>{area}</strong><p>{permissions.filter((permission) => newUserPermissions.includes(permission.key)).map((permission) => permission.label).join(' · ')}</p></div>)}{!newUserPermissions.length && <p>This user will have no module access until you assign a role.</p>}</details>
                   <span className="text-xs text-[var(--text-faint)]">Choose only what they need. Leave empty to create an account with no portal access.</span>
                 </div>
               </div>
               <div className="admin-modal-footer justify-end">
                 <button className="admin-btn admin-btn-ghost" type="button" disabled={busy} onClick={() => setAddOpen(false)}>Cancel</button>
-                <button className="admin-btn admin-btn-primary" type="submit" disabled={busy}><UserPlus size={14} /> {busy ? 'Creating…' : 'Create admin'}</button>
+                <button className="admin-btn admin-btn-primary" type="submit" disabled={busy || Boolean(inlineRole)}><UserPlus size={14} /> {busy ? 'Creating…' : 'Create user'}</button>
               </div>
             </form>
           </div>

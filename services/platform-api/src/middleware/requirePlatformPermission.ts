@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { masterPrisma } from '../db';
 import { platformFail } from '../utils/platformJson';
-import { PLATFORM_PERMISSION_KEYS, type PlatformPermission } from '../services/platformPermissions';
+import { expandPlatformPermissions, type PlatformPermission } from '../services/platformPermissions';
 
 export interface PlatformAccessProfile {
   admin: { id: string; email: string; name: string; cmsRole: 'OWNER' | 'EDITOR' | 'PUBLISHER' };
@@ -19,9 +19,7 @@ export async function loadPlatformAccessProfile(adminId: string): Promise<Platfo
   });
   if (!row?.isActive) return null;
 
-  const known = new Set<string>(PLATFORM_PERMISSION_KEYS);
-  const permissions = [...new Set(row.platformRoles.flatMap(({ role }) => role.permissionKeys))]
-    .filter((key): key is PlatformPermission => known.has(key));
+  const permissions = expandPlatformPermissions(row.platformRoles.flatMap(({ role }) => role.permissionKeys));
   return {
     admin: { id: row.id, email: row.email, name: row.name, cmsRole: row.cmsRole },
     roles: row.platformRoles.map(({ role }) => ({ id: role.id, name: role.name, description: role.description, isSystem: role.isSystem })),
@@ -89,10 +87,13 @@ export function permissionForRoute(area: PlatformArea, req: Pick<Request, 'metho
   }
   if (area === 'templates') {
     if (method === 'GET') return 'templates.view';
-    if (method === 'POST' && path.endsWith('/send')) return 'templates.send';
-    if (method === 'POST' && path.endsWith('/publish')) return 'templates.publish';
-    if (method === 'POST') return 'templates.manage';
-    if (method === 'PUT' || method === 'PATCH') return path.endsWith('/publish') ? 'templates.publish' : 'templates.manage';
+    if (method === 'POST' && /^\/[^/]+\/send$/.test(path)) return 'templates.send';
+    if (method === 'POST' && /^\/[^/]+\/publish$/.test(path)) return 'templates.publish';
+    if (method === 'POST' && /^\/[^/]+\/archive$/.test(path)) return 'templates.archive';
+    if (method === 'POST' && path === '/images') return 'templates.upload_images';
+    if (method === 'PUT' && path === '/branding') return 'templates.manage_branding';
+    if (method === 'POST' && path === '/') return 'templates.create';
+    if (method === 'PUT' && /^\/[^/]+$/.test(path)) return 'templates.edit';
     return null;
   }
   if (area === 'storage') {
