@@ -184,7 +184,7 @@ async function main() {
     const admin = await prisma.platformAdmin.upsert({
       where: { email },
       update: { passwordHash, name, isActive: true },
-      create: { email, passwordHash, name, isActive: true },
+      create: { email, passwordHash, name, isActive: true, cmsRole: 'OWNER' },
     });
 
     console.log(`[seed] Platform admin ready: ${admin.email} (id=${admin.id})`);
