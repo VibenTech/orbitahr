@@ -65,9 +65,9 @@ function NoticeBanner({ notice, onClose }: { notice: NonNullable<Notice>; onClos
 
 function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   return (
-    <div className="relative">
-      <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-faint)]" />
-      <input className="admin-input w-full pl-9" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
+    <div className="platform-access-search">
+      <Search size={16} aria-hidden="true" />
+      <input className="admin-input" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
     </div>
   );
 }
