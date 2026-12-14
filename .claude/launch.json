@@ -4,16 +4,66 @@
     {
       "name": "tenant-api",
       "runtimeExecutable": "bun",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "cwd": "services/tenant-api",
       "port": 4002
     },
     {
       "name": "tenant-web",
       "runtimeExecutable": "bun",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "cwd": "apps/tenant-web",
       "port": 3000
+    },
+    {
+      "name": "provisioning-engine",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "cwd": "services/provisioning-engine",
+      "port": 5005
+    },
+    {
+      "name": "platform-api",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "cwd": "services/platform-api",
+      "port": 4001
+    },
+    {
+      "name": "admin-web",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": [
+        "--env-file=../../.env",
+        "run",
+        "dev"
+      ],
+      "cwd": "apps/admin-web",
+      "port": 3003
+    },
+    {
+      "name": "tenant-web-3010",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": [
+        "--env-file=../../.env",
+        "run",
+        "dev",
+        "-p",
+        "3010"
+      ],
+      "cwd": "apps/tenant-web",
+      "port": 3010
     }
   ]
 }

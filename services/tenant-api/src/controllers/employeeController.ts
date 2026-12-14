@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { sendCrudError } from '../utils/httpError';
 import type { PrismaClient } from '@prisma/tenant-client';
-import { employeeService, type EmployeeViewer, type CreateEmployeeInput } from '../services/employeeService';
+import { employeeService, isWithinEmployeeScope, toDirectoryRow, type EmployeeViewer, type CreateEmployeeInput } from '../services/employeeService';
 import { AuthService } from '../services/authService';
 import { roleService } from '../services/roleService';
 import { auditService } from '../services/auditService';
@@ -10,7 +10,7 @@ import { getDb, getTenantSlug } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
-import { disallowedWriteFields, expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+import { disallowedWriteFields, expandFieldRule, filterFields, filterFieldsOne, getFieldRule } from '../utils/fieldAccess';
 import { loadModulePolicy } from '../utils/fieldPolicyLoader';
 
 const authService = new AuthService();
@@ -217,7 +217,10 @@ export class EmployeeController {
   // GET /api/employees
   async list(req: Request, res: Response): Promise<void> {
     try {
+      // org-chart:view can list colleagues beyond the viewer's employee:view
+      // scope; those rows are cut down to directory fields below.
       const viewer = await viewerFor(req, 'view', ['employee', 'org-chart']);
+      const recordViewer = await viewerFor(req, 'view');
       const { rows, pagination } = await employeeService.list(
         {
           search: firstString(req.query.search),
@@ -235,7 +238,11 @@ export class EmployeeController {
       );
       const { read } = await loadModulePolicy(getTenantSlug(req), 'employee', getDb(req));
       const rule = expandFieldRule(getFieldRule(req, 'employee', 'view'), read);
-      res.json({ success: true, data: filterFields(rows, rule, EMPLOYEE_READ_ALWAYS_KEEP), pagination });
+      const data = rows.map((row) => {
+        const visible = filterFieldsOne(row, rule, EMPLOYEE_READ_ALWAYS_KEEP);
+        return isWithinEmployeeScope(row, recordViewer) ? visible : toDirectoryRow(visible);
+      });
+      res.json({ success: true, data, pagination });
     } catch (error) {
       logApiError(req, 'employees.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load employees')));

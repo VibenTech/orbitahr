@@ -164,7 +164,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       data-theme="orbitahr"
     >
       <head>
-        {/* Google Analytics 4 */}
+        {/* Google Analytics 4: production only, so local testing is not counted */}
+        {process.env.NODE_ENV === 'production' && <>
         <script async src="https://www.googletagmanager.com/gtag/js?id=G-3726JBPQG0" />
         <script
           dangerouslySetInnerHTML={{
@@ -176,6 +177,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             `,
           }}
         />
+        </>}
 
         {/* Anti-flicker: applies saved theme before first paint */}
         <Script id="theme-init" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: themeInitScript }} />

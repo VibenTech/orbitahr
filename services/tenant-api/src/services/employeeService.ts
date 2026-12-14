@@ -405,6 +405,30 @@ const UPDATABLE_FIELDS = [
  *  used to derive it back out of the annual figure the form submits. */
 const DEFAULT_PAY_FREQUENCY = 'MONTHLY';
 
+/** Whether a record falls inside the viewer's own employee scope. */
+export function isWithinEmployeeScope(
+  e: { id: string; managerId: string | null; departmentId: string | null },
+  viewer: EmployeeViewer,
+): boolean {
+  if (viewer.scope === 'all') return true;
+  if (viewer.employeeId && e.id === viewer.employeeId) return true;
+  if (viewer.scope === 'team') return !!viewer.employeeId && e.managerId === viewer.employeeId;
+  if (viewer.scope === 'department') return !!viewer.departmentId && e.departmentId === viewer.departmentId;
+  return false;
+}
+
+/** All that org-chart access reveals about a colleague. An allowlist, so a new
+ *  field on EmployeeRow stays private until it is added here. */
+const DIRECTORY_FIELDS = [
+  'id', 'employeeNumber', 'name', 'firstName', 'lastName', 'email', 'avatarUrl',
+  'department', 'departmentId', 'position', 'positionId', 'role', 'jobTitle',
+  'status', 'manager', 'managerId', 'userId', 'membershipId',
+] as const satisfies readonly (keyof EmployeeRow)[];
+
+export function toDirectoryRow(row: Partial<EmployeeRow>): Partial<EmployeeRow> {
+  return Object.fromEntries(DIRECTORY_FIELDS.filter((key) => key in row).map((key) => [key, row[key]]));
+}
+
 export class EmployeeService {
   async list(
     filters: EmployeeListFilters,
@@ -481,15 +505,7 @@ export class EmployeeService {
       include: EMPLOYEE_INCLUDE,
     });
     if (!e) return null;
-    if (viewer.scope === 'own' && e.id !== viewer.employeeId) return null;
-    if (viewer.scope === 'team' && e.id !== viewer.employeeId && e.managerId !== viewer.employeeId) return null;
-    if (
-      viewer.scope === 'department' &&
-      e.id !== viewer.employeeId &&
-      (!viewer.departmentId || e.departmentId !== viewer.departmentId)
-    ) {
-      return null;
-    }
+    if (!isWithinEmployeeScope(e, viewer)) return null;
     return toEmployeeRow(e);
   }
 

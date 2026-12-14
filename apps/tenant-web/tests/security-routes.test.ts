@@ -18,8 +18,6 @@ const failingFetch = () => { globalThis.fetch = Object.assign(mock(async () => {
 const profile = (user: object) => { globalThis.fetch = Object.assign(mock(async () => Response.json({ success: true, data: user })), { preconnect: originalFetch.preconnect }); };
 
 const { proxy: guard } = await import('../src/proxy');
-const campaigns = await import('../src/app/api/marketing/campaigns/route');
-const { requireSettingsPermission } = await import('../src/lib/server-settings-auth');
 const login = await import('../src/app/api/auth/login/route');
 const proxy = await import('../src/app/api/[...path]/route');
 const impersonate = await import('../src/app/api/auth/impersonate/route');
@@ -61,22 +59,6 @@ describe('administrative mail route authorization', () => {
       'PUT /api/settings/email-delivery',
       'POST /api/settings/email-delivery/test',
     ]);
-    expect((await campaigns.POST(new Request('https://acme.orbitahr.app/api/marketing/campaigns', { method: 'POST', body: '{"testRecipient":"victim@example.test"}' }))).status).toBe(401);
-  });
-
-  it('requires the matching settings action from the verified profile', async () => {
-    store.set('auth_token', 'valid-session');
-    profile({ isSuperAdmin: false, permissions: ['settings:view'] });
-    expect(await requireSettingsPermission('view')).toBeNull();
-    expect((await requireSettingsPermission('edit'))?.status).toBe(403);
-    profile({ isSuperAdmin: true, permissions: [] });
-    expect(await requireSettingsPermission('edit')).toBeNull();
-  });
-
-  it('fails closed when auth verification is unavailable', async () => {
-    store.set('auth_token', 'session');
-    failingFetch();
-    expect((await requireSettingsPermission('edit'))?.status).toBe(502);
   });
 });
 

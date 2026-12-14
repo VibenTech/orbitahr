@@ -277,9 +277,6 @@ export default function TenantDetailPage() {
                 {canResetAdminPassword && <button onClick={() => setShowResetPw(true)} className="admin-btn admin-btn-ghost" style={{ gap: '0.375rem' }}>
                   <KeyRound size={14} /> Reset Password
                 </button>}
-                {canImpersonate && <button onClick={handleImpersonate} className="admin-btn admin-btn-ghost" style={{ gap: '0.375rem' }}>
-                  <UserCog size={14} /> Impersonate
-                </button>}
                 {canEdit && <button onClick={() => setShowEdit(true)} className="admin-btn admin-btn-ghost">
                   Edit
                 </button>}

@@ -66,7 +66,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { id: "employees", href: "/employees", label: "Employees", icon: Users, group: "People", description: "Employee directory & records" },
       { id: "team", href: "/team", label: "Team", icon: UsersRound, group: "People", description: "My team overview" },
       { id: "org-chart", href: "/org-chart", label: "Org Chart", icon: Network, group: "People", description: "Organizational structure" },
-      { id: "onboarding", href: "/onboarding", label: "Onboarding", icon: LogIn, group: "People", description: "New hire onboarding workflows", badge: "6", badgeTone: "info", feature: "onboarding" },
+      { id: "onboarding", href: "/onboarding", label: "Onboarding", icon: LogIn, group: "People", description: "New hire onboarding workflows", feature: "onboarding" },
       { id: "offboarding", href: "/offboarding", label: "Offboarding", icon: LogOut, group: "People", description: "Exit management", feature: "offboarding" },
     ],
   },
@@ -75,7 +75,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { id: "attendance", href: "/attendance", label: "Attendance", icon: Clock, group: "Time", description: "Daily attendance tracking", feature: "attendance" },
       { id: "biometric", href: "/biometric", label: "Biometric", icon: Fingerprint, group: "Time", description: "Device & biometric sync", feature: "biometric" },
-      { id: "leave", href: "/leave", label: "Leave", icon: CalendarDays, group: "Time", description: "Leave requests & policies", badge: "12", badgeTone: "warning", feature: "leave" },
+      { id: "leave", href: "/leave", label: "Leave", icon: CalendarDays, group: "Time", description: "Leave requests & policies", feature: "leave" },
       { id: "overtime", href: "/overtime-approval", label: "Overtime", icon: Timer, group: "Time", description: "Overtime requests & approvals", feature: "overtime" },
       { id: "schedules", href: "/shifts", label: "Schedules", icon: CalendarClock, group: "Time", description: "Shift & roster management", feature: "schedules" },
     ],
@@ -84,7 +84,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "Compensation",
     items: [
       { id: "payroll", href: "/payroll", label: "Payroll", icon: Wallet, group: "Compensation", description: "Payroll runs & salary", feature: "payroll" },
-      { id: "expenses", href: "/expenses", label: "Expenses", icon: Receipt, group: "Compensation", description: "Expense claims & approvals", badge: "8", badgeTone: "warning", feature: "expenses" },
+      { id: "expenses", href: "/expenses", label: "Expenses", icon: Receipt, group: "Compensation", description: "Expense claims & approvals", feature: "expenses" },
       { id: "leave-encashment", href: "/leave-encashment", label: "Leave Encashment", icon: Banknote, group: "Compensation", description: "Convert leave to payout", feature: "leave-encashment" },
       { id: "benefits", href: "/benefits", label: "Benefits", icon: HeartHandshake, group: "Compensation", description: "Benefits & perks administration", permission: "benefits:view", feature: "benefits" },
     ],
@@ -114,7 +114,6 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { id: "projects", href: "/projects", label: "Projects", icon: FolderKanban, group: "Work", description: "Project & task tracking", feature: "projects" },
       { id: "communication", href: "/communication", label: "Communication", icon: MessageSquare, group: "Work", description: "Internal messaging", feature: "communication" },
       { id: "announcements", href: "/announcements", label: "Announcements", icon: Megaphone, group: "Work", description: "Company-wide announcements", feature: "announcements" },
-      { id: "marketing", href: "/marketing", label: "Marketing", icon: Mail, group: "Work", description: "Email campaigns, audiences & mailing", feature: "marketing" },
     ],
   },
   {

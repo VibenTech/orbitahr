@@ -3,22 +3,17 @@ import fs from 'fs';
 import path from 'path';
 import { Client as PgClient } from 'pg';
 import { PrismaClient } from '@prisma/master-client';
+import { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
 import {
-  PrismaClient as TenantPrismaClient,
-  type RbacModule,
-  type PermissionAction,
-  type PermissionScope,
-} from '@prisma/tenant-client';
-import {
-  buildSystemRoles,
   SUPER_ADMIN_ROLE_NAME,
   seedCurrencies,
   COUNTRY_SEED,
   CITY_SEED,
-  type SeedRole,
 } from '@orbitahr/shared-types';
 import bcrypt from 'bcryptjs';
 import { buildTenantDatabaseUrl } from './databaseUrl';
+import { resolveSecretsDir, resolveTenantSchemaPath } from './paths';
+import { systemRoleRows } from './systemRoles';
 
 const masterPrisma = new PrismaClient({
   datasources: { db: { url: process.env['MASTER_DATABASE_URL'] } },
@@ -90,7 +85,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
 
   const dbName = `tenant_${slug}`;
   const dbUser = `${slug}_user`;
-  const secretsDir = process.env['SECRETS_DIR'] ?? '/run/secrets/tenants';
+  const secretsDir = resolveSecretsDir();
   const secretsPath = path.join(secretsDir, `${slug}.env`);
   const dbPassword = generateSecurePassword(32);
   const databaseUrl = buildTenantDatabaseUrl(dbUser, dbPassword, dbName);
@@ -143,14 +138,12 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
     }
 
     // ── STEP 4: Run Prisma migrations ────────────────────
-    const schemaPath =
-      process.env['PRISMA_TENANT_SCHEMA_PATH'] ??
-      '/app/packages/prisma-tenant/schema.prisma';
+    const schemaPath = resolveTenantSchemaPath();
     try {
       const prismaBin = fs.existsSync('/workspace/node_modules/.bin/prisma')
         ? '/workspace/node_modules/.bin/prisma'
         : 'bunx prisma';
-      execSync(`${prismaBin} migrate deploy --schema=${schemaPath}`, {
+      execSync(`${prismaBin} migrate deploy --schema="${schemaPath}"`, {
         env: { ...process.env, DATABASE_URL: databaseUrl },
         stdio: 'pipe',
       });
@@ -261,32 +254,6 @@ interface SeedTenantInput {
   adminPassword: string;
 }
 
-// Catalog → schema enum mapping (same rules as tenant-api utils/seed.ts):
-// the shared RBAC catalog uses lowercase/kebab-case ids, the Prisma enums
-// use UPPERCASE/underscored values.
-function toAction(action: string): PermissionAction {
-  return action.toUpperCase() as PermissionAction;
-}
-
-function toModule(module: string): RbacModule {
-  return module.replace(/-/g, '_') as RbacModule;
-}
-
-function toScope(scope: string): PermissionScope {
-  if (scope === 'own') return 'OWN';
-  if (scope === 'team') return 'TEAM';
-  // Only the Super Admin role is seeded here — org-wide grants are ALL.
-  return 'ALL';
-}
-
-function toFieldMode(
-  mode: SeedRole['permissions'][number]['fieldMode'],
-): 'ALL' | 'INCLUDE' | 'EXCLUDE' {
-  if (mode === 'include') return 'INCLUDE';
-  if (mode === 'exclude') return 'EXCLUDE';
-  return 'ALL';
-}
-
 async function seedTenant(
   prisma: TenantPrismaClient,
   input: SeedTenantInput,
@@ -310,33 +277,18 @@ async function seedTenant(
     data: { name: 'Main Workspace', slug: 'main', isDefault: true },
   });
 
-  // Super Admin role only, with the full permission grant. No other
-  // system roles are seeded — the owner creates their own roles from
-  // Settings → Roles & Permissions.
-  const superAdminDef = buildSystemRoles().find(
-    (r) => r.name === SUPER_ADMIN_ROLE_NAME,
-  );
-  if (!superAdminDef) throw new Error('Super Admin role definition missing');
-
-  const superAdminRole = await prisma.role.create({
-    data: {
-      name: superAdminDef.name,
-      kind: 'ORGANIZATION',
-      description: superAdminDef.description,
-      color: superAdminDef.color,
-      isSystem: true,
-    },
-  });
-  await prisma.permission.createMany({
-    data: superAdminDef.permissions.map((p) => ({
-      roleId: superAdminRole.id,
-      module: toModule(p.module),
-      action: toAction(p.action),
-      scope: toScope(p.scope),
-      fieldMode: toFieldMode(p.fieldMode),
-      fieldList: p.fieldList ?? [],
-    })),
-  });
+  // Default roles (Super Admin, HR Manager, People Manager, Employee). Owners can
+  // edit them or add their own in Settings → Roles & Permissions.
+  const roleIds = new Map<string, string>();
+  for (const { permissions, ...role } of systemRoleRows()) {
+    const created = await prisma.role.create({
+      data: { ...role, kind: 'ORGANIZATION', permissions: { create: permissions } },
+      select: { id: true },
+    });
+    roleIds.set(role.name, created.id);
+  }
+  const superAdminRoleId = roleIds.get(SUPER_ADMIN_ROLE_NAME);
+  if (!superAdminRoleId) throw new Error('Super Admin role definition missing');
 
   // Owner login + workspace membership + org-wide Super Admin grant
   // (workspaceId null = applies across all workspaces). The linked Employee
@@ -397,7 +349,7 @@ async function seedTenant(
     },
   });
   await prisma.roleAssignment.create({
-    data: { userId: adminUser.id, roleId: superAdminRole.id },
+    data: { userId: adminUser.id, roleId: superAdminRoleId },
   });
 
   // Reference data from the shared seed catalog (@orbitahr/shared-types):

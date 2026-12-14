@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import path from "node:path";
 
 const allowedHosts = [
   "localhost",
@@ -20,6 +21,9 @@ if (process.env.APP_URL) {
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // Dev only: without this, a stray lockfile above the repo makes Next.js pick
+  // the wrong root. Docker builds contain just this app, so they keep the default.
+  ...(process.env.NODE_ENV === "production" ? {} : { turbopack: { root: path.resolve(process.cwd(), "../..") } }),
   typescript: {
     ignoreBuildErrors: true,
   },

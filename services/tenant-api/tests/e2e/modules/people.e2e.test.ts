@@ -92,9 +92,14 @@ describe('Employees', () => {
   });
 
   it('sensitive fields are hidden from the default Employee role\'s view of others', async () => {
-    const r = await w.peer.api.get('/api/employees');
-    for (const e of rowsOf(r).filter((x) => x.id !== w.peer.employeeId)) {
-      expect(e.salary ?? null).toBeNull();
+    // Give the colleague real values: the check proves nothing on an empty record.
+    await db.employee.update({ where: { id: w.employee.employeeId }, data: { salary: 6_000_000, phone: '+14155550100' } });
+    const others = rowsOf(await w.peer.api.get('/api/employees')).filter((x) => x.id !== w.peer.employeeId);
+    expect(others.map((e) => e.id)).toContain(w.employee.employeeId);
+    for (const e of others) {
+      for (const field of ['salary', 'basicSalary', 'phone', 'address', 'bankAccountNumber', 'birthday', 'emergencyContactPhone']) {
+        expect(e).not.toHaveProperty(field);
+      }
     }
   });
 

@@ -31,7 +31,7 @@ export const ALL_FEATURES = [
   'analytics', 'onboarding', 'offboarding', 'attendance', 'biometric', 'leave', 'overtime', 'schedules',
   'payroll', 'expenses', 'leave-encashment', 'benefits', 'performance', 'succession', 'workforce',
   'team-pulse', 'recognition', 'disciplinary', 'wellness', 'recruitment', 'interviews', 'projects',
-  'communication', 'announcements', 'marketing', 'compliance', 'notifications', 'audit-logs', 'documents', 'assets',
+  'communication', 'announcements', 'compliance', 'notifications', 'audit-logs', 'documents', 'assets',
 ];
 
 export const db = new PrismaClient({ datasources: { db: { url: TEST_DATABASE_URL } } });

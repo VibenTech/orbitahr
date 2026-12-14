@@ -44,7 +44,7 @@ The employee record is the centre of the HRMS. Every other module (leave, attend
 
 ### Team and Org Chart
 - **Team** (`GET /api/team/members`, `team:view`) — roster for Settings → Team & Roles: each member with their position and assigned RBAC role.
-- **Org Chart** reads the employee list with `org-chart:view`. Every default role can see the full chart (name, title, department, manager, direct reports only, no sensitive fields).
+- **Org Chart** reads the employee list with `org-chart:view`. Every default role can see the full chart (name, title, department, manager, work email, direct reports only, no sensitive fields). The API enforces this: colleagues outside the viewer's `employee:view` scope come back with those directory fields only — no salary, phone, bank, address, birthday, contract or emergency details.
 
 ### 1:1 meetings
 A manager (organizer) schedules a 1:1 with one attendee: date, `HH:mm` time, duration 1–1440 minutes, agenda and notes (≤ 5,000 characters each), and an optional meeting link (http/https only). Status: `SCHEDULED` → `COMPLETED` / `CANCELLED`.

@@ -19,7 +19,7 @@
     "test:tenant-api:integration": "bun test services/tenant-api/src/__tests__/fieldEnforcementRealDB.test.ts services/tenant-api/src/__tests__/fieldPolicyLoader.test.ts services/tenant-api/src/__tests__/rowScopeIdor.test.ts services/tenant-api/src/__tests__/messageWorkspaceIsolation.test.ts services/tenant-api/src/__tests__/workspaceLeak.test.ts services/tenant-api/src/__tests__/workspaceService.test.ts services/tenant-api/src/__tests__/refreshTokenReuse.test.ts services/tenant-api/src/__tests__/reviewFixesIntegration.test.ts && bun run scripts/run-tenant-api-e2e.mjs",
     "test:platform-api": "bun test services/platform-api/tests/tenantAdminService.test.ts",
     "test:platform-api:integration": "bun run scripts/run-cms-integration.mjs",
-    "test:provisioning": "bun test services/provisioning-engine/src services/provisioning-engine/tests/databaseUrl.test.ts",
+    "test:provisioning": "bun test services/provisioning-engine/src services/provisioning-engine/tests/databaseUrl.test.ts services/provisioning-engine/tests/paths.test.ts services/provisioning-engine/tests/systemRoles.test.ts",
     "test:provisioning:integration": "bun test services/provisioning-engine/tests/provisionRollback.integration.test.ts",
     "test:tenant-web": "bun test apps/tenant-web/src apps/tenant-web/tests",
     "test:admin-web": "bun test apps/admin-web/tests",

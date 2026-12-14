@@ -52,7 +52,6 @@ const TENANT_FEATURE_OPTIONS_RAW = [
   { id: 'projects', label: 'Projects & task tracking', module: 'Work' },
   { id: 'communication', label: 'Internal messaging', module: 'Work' },
   { id: 'announcements', label: 'Company announcements', module: 'Work' },
-  { id: 'marketing', label: 'Email campaigns & mailing', module: 'Work' },
   
   // Compliance & audit
   { id: 'compliance', label: 'Compliance & policy tracking', module: 'Compliance' },
