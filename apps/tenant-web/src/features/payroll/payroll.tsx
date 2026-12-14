@@ -21,7 +21,7 @@ import { EntityRowActions } from "@/components/shared/row-actions";
 import { performStatusChange } from "@/services/crud-dispatcher";
 import { useCan } from "@/hooks/use-permission";
 import { toast } from "sonner";
-import { usePayroll, usePayrollComponents, useEmployeeCompensation, useTaxSchemes } from "@/hooks/use-entities";
+import { useDepartments, usePayroll, usePayrollComponents, useEmployeeCompensation, useTaxSchemes } from "@/hooks/use-entities";
 import { useBaseCurrency } from "@/hooks/use-base-currency";
 import { formatCurrency, formatCurrencyCompact } from "@/lib/format-currency";
 import { payrollApi } from "@/lib/api/payroll";
@@ -228,10 +228,7 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
       header: "Period",
       sortValue: (r) => r.period ?? "",
       cell: (r) => (
-        <div className="flex flex-col gap-0.5">
-          <span className="font-medium text-foreground">{r.period ?? "—"}</span>
-          <span className="text-[11px] tabular-nums text-muted-foreground">{r.id}</span>
-        </div>
+        <span className="font-medium text-foreground">{r.period ?? "—"}</span>
       ),
       width: "minmax(160px, 1fr)",
     },
@@ -328,8 +325,8 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
                     try {
                       await performStatusChange("payroll", r.id, "approved");
                       toast.success(`${r.period} approved ✓`);
-                    } catch {
-                      toast.error("Failed to approve");
+                    } catch (e) {
+                      toast.error(e instanceof Error ? e.message : "Failed to approve");
                     }
                   }}
                 >
@@ -352,8 +349,8 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
                         try {
                           await performStatusChange("payroll", r.id, "draft");
                           toast.success(`${r.period} reopened`);
-                        } catch {
-                          toast.error("Failed to reopen run");
+                        } catch (e) {
+                          toast.error(e instanceof Error ? e.message : "Failed to reopen run");
                         }
                       },
                     })
@@ -374,8 +371,8 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
                 try {
                   await performStatusChange("payroll", r.id, "paid");
                   toast.success(`${r.period} marked paid`);
-                } catch {
-                  toast.error("Failed to mark paid");
+                } catch (e) {
+                  toast.error(e instanceof Error ? e.message : "Failed to mark paid");
                 }
               }}
             >
@@ -462,6 +459,8 @@ function SalaryTable() {
     () => (items as EmployeeCompensation[]).filter((c) => !c.effectiveTo),
     [items],
   );
+  const { items: departments } = useDepartments();
+  const deptName = React.useMemo(() => new Map(departments.map((d) => [d.id, d.name])), [departments]);
   const [dept, setDept] = React.useState<string>("all");
 
   const depts = React.useMemo(() => {
@@ -546,7 +545,7 @@ function SalaryTable() {
             dept === d ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground hover:text-foreground",
           )}
         >
-          {d === "all" ? "All depts" : d}
+          {d === "all" ? "All depts" : deptName.get(d) ?? "Unknown"}
         </button>
       ))}
     </div>
@@ -859,7 +858,6 @@ function HistoryView({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boole
       cell: (r) => (
         <div className="flex flex-col gap-0.5">
           <span className="font-medium text-foreground">{r.period}</span>
-          <span className="font-mono text-[11px] text-muted-foreground">{r.id}</span>
         </div>
       ),
       width: "minmax(180px, 1fr)",

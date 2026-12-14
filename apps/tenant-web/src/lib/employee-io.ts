@@ -122,10 +122,27 @@ export interface ParsedSheet {
   rows: Record<string, string>[];
 }
 
+/** Calendar date of an Excel date cell. SheetJS places it at local midnight,
+ *  give or take some seconds, so aim for midday before reading the day. */
+function excelDateToIso(cell: Date): string {
+  const d = new Date(cell.getTime() + 12 * 60 * 60 * 1000);
+  return localDateToIso(d);
+}
+
+function localDateToIso(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 /** Read a CSV/Excel File into headers + row objects (first sheet only). */
 export async function parseSpreadsheet(file: File): Promise<ParsedSheet> {
   const buffer = await file.arrayBuffer();
-  const workbook = XLSX.read(buffer, { type: "array" });
+  const workbook = XLSX.read(buffer, {
+    type: "array",
+    // CSV text stays as typed: guessing types drops the "+" or leading zeros
+    // from phone and bank numbers and turns dates into serial numbers.
+    raw: true,
+    cellDates: true,
+  });
   const firstSheetName = workbook.SheetNames[0];
   if (!firstSheetName) return { headers: [], rows: [] };
   const worksheet = workbook.Sheets[firstSheetName];
@@ -147,7 +164,8 @@ export async function parseSpreadsheet(file: File): Promise<ParsedSheet> {
     let hasValue = false;
     headers.forEach((header, c) => {
       const cell = cells[c];
-      const value = cell === null || cell === undefined ? "" : String(cell).trim();
+      const value =
+        cell === null || cell === undefined ? "" : cell instanceof Date ? excelDateToIso(cell) : String(cell).trim();
       if (value) hasValue = true;
       obj[header] = value;
     });
@@ -217,7 +235,12 @@ export function coerceValue(field: ImportField, raw: string): unknown {
   const v = raw.trim();
   if (!v) return undefined;
   if (field.type === "number") return Number(v.replace(/[,$\s]/g, ""));
-  if (field.type === "date") return new Date(v).toISOString();
+  if (field.type === "date") {
+    // "01/15/2024" parses as local midnight, which is the day before in UTC for
+    // anyone east of Greenwich — keep the calendar date that was typed.
+    const iso = /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : localDateToIso(new Date(v));
+    return new Date(iso).toISOString();
+  }
   if (field.type === "enum") return v.toUpperCase().replace(/[\s-]/g, "_");
   return v;
 }

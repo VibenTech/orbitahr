@@ -61,7 +61,7 @@ const TYPE_LABEL: Record<string, string> = {
 
 export function BiometricDeviceSheet() {
   const { open, deviceId, close } = useDeviceSheetStore();
-  const { items: devices } = useBiometric();
+  const { items: devices } = useBiometric(undefined, { enabled: open });
   const device = (devices as BiometricDevice[]).find((d) => d.id === deviceId) ?? null;
 
   const [editing, setEditing] = React.useState(false);

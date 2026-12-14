@@ -292,11 +292,20 @@ export class OnboardingService {
     return { success: true, message: updated.completedAt ? 'Task completed' : 'Task reopened', data: updated };
   }
 
-  async getTodayTasks(prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any[]>> {
+  /** Checklist items the viewer may act on: everything for HR (`viewerId` null),
+   *  otherwise their own and their direct reports'. Open tasks come first so
+   *  finished ones can never push a new hire's checklist past the limit. */
+  async getTodayTasks(prisma: PrismaClient, workspaceId: string, viewerId: string | null): Promise<ApiResponse<any[]>> {
     const tasks = await prisma.onboardingTask.findMany({
-      where: { process: { deletedAt: null, employee: { workspaceId } } },
-      take: 20,
-      orderBy: { createdAt: 'asc' },
+      where: {
+        process: {
+          deletedAt: null,
+          status: { not: 'CANCELLED' },
+          employee: { workspaceId, ...(viewerId ? { OR: [{ id: viewerId }, { managerId: viewerId }] } : {}) },
+        },
+      },
+      take: 200,
+      orderBy: [{ completedAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'asc' }, { id: 'asc' }],
       include: {
         process: {
           select: {

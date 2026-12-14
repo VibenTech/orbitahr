@@ -59,6 +59,7 @@ import { formatCurrency } from "@/lib/format-currency";
 import { expensesApi, type ExpenseCategoryOption } from "@/lib/api/expenses";
 import { expenseCategoryService } from "@/services/crud";
 import { useActiveWorkspaceId, useAuthStore } from "@/lib/stores/auth-store";
+import { useCanDecide } from "@/hooks/use-can-decide";
 import type { Expense } from "@/types";
 
 /* ------------------------------------------------------------------ */
@@ -230,6 +231,7 @@ function ClaimsTable({ items, isLoading, isError, onRetry }: { items: Expense[];
   const queryClient = useQueryClient();
   const baseCurrency = useBaseCurrency();
   const canApproveExpense = useCan("expense", "approve");
+  const canDecide = useCanDecide();
   const canEditExpense = useCan("expense", "edit");
   const [selectedClaim, setSelectedClaim] = React.useState<Expense | null>(null);
 
@@ -244,7 +246,6 @@ function ClaimsTable({ items, isLoading, isError, onRetry }: { items: Expense[];
           <EmployeeAvatar name={r.employeeName} size="sm" />
           <div className="flex min-w-0 flex-col">
             <span className="truncate font-medium text-foreground">{r.employeeName}</span>
-            <span className="font-mono text-[11px] text-muted-foreground">{r.id}</span>
           </div>
         </div>
       ),
@@ -329,7 +330,7 @@ function ClaimsTable({ items, isLoading, isError, onRetry }: { items: Expense[];
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-          {r.status === "pending" && canApproveExpense && (
+          {r.status === "pending" && canApproveExpense && canDecide(r.employeeId) && (
             <>
               <Button
                 variant="ghost"
@@ -375,7 +376,7 @@ function ClaimsTable({ items, isLoading, isError, onRetry }: { items: Expense[];
               </Button>
             </>
           )}
-          {r.status === "approved" && canApproveExpense && (
+          {r.status === "approved" && canApproveExpense && canDecide(r.employeeId) && (
             <Button
               variant="ghost"
               size="icon-sm"
@@ -399,8 +400,6 @@ function ClaimsTable({ items, isLoading, isError, onRetry }: { items: Expense[];
             id={r.id}
             name={`${r.employeeName} ${r.category} claim`}
             editActionId="create-expense"
-            approveStatus="approved"
-            rejectStatus="rejected"
           />
         </div>
       ),

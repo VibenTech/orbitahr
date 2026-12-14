@@ -24,10 +24,10 @@ router.use(authenticateToken);
 const PHONE_RE = /^[+()\-.\s\d]{7,20}$/;
 
 const nameRule = (field: 'firstName' | 'lastName', label: string) =>
-  body(field).isString().bail().trim().notEmpty().withMessage(`${label} is required`);
+  body(field).isString().withMessage(`${label} is required`).bail().trim().notEmpty().withMessage(`${label} is required`);
 const emailRule = () => body('email').isEmail().withMessage('A valid email address is required');
 const phoneRule = () =>
-  body('phone').isString().bail().trim().matches(PHONE_RE)
+  body('phone').isString().withMessage('Phone number is required').bail().trim().matches(PHONE_RE)
     .withMessage('Phone must be 7–20 characters using digits, spaces, and + ( ) - .');
 // Salary is optional on both paths — an employee without one (e.g. an
 // owner/CEO paid outside the system) is simply skipped by payroll runs.

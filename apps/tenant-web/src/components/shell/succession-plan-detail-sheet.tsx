@@ -56,7 +56,7 @@ const RISK_VARIANT: Record<string, "success" | "warning" | "destructive"> = {
 
 export function SuccessionPlanDetailSheet() {
   const { open, plan, close } = useSuccessionPlanDetailStore();
-  const { items: candidates, isLoading, remove } = useSuccessionCandidates(plan ? { planId: plan.id } : undefined);
+  const { items: candidates, isLoading, remove } = useSuccessionCandidates(plan ? { planId: plan.id } : undefined, { enabled: !!plan });
 
   if (!plan) return null;
 

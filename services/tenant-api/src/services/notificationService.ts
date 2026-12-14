@@ -221,7 +221,7 @@ export class NotificationService {
     return this.create(
       userId,
       'Leave request approved',
-      `Your ${leaveTypeName} leave (${startDate} – ${endDate}) has been approved.`,
+      `Your ${leaveTypeName} (${startDate} – ${endDate}) has been approved.`,
       db,
       { type: 'success', category: 'leave', actionUrl: '/leave' },
     ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
@@ -231,7 +231,7 @@ export class NotificationService {
     return this.create(
       userId,
       'Leave request rejected',
-      `Your ${leaveTypeName} leave request was rejected. Reason: ${reason || 'Not specified'}.`,
+      `Your ${leaveTypeName} request was rejected. Reason: ${reason || 'Not specified'}.`,
       db,
       { type: 'error', category: 'leave', actionUrl: '/leave' },
     ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
@@ -241,7 +241,7 @@ export class NotificationService {
     return this.create(
       managerId,
       'Leave request pending your approval',
-      `${employeeName} has requested ${days} day(s) of ${leaveTypeName} leave.`,
+      `${employeeName} has requested ${days} day(s) of ${leaveTypeName}.`,
       db,
       { type: 'warning', category: 'leave', actionUrl: '/leave' },
     ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));

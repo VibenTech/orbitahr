@@ -78,6 +78,18 @@ export function isBalanceTracked(policy: LeavePolicy | null): boolean {
   return !!policy && policy.accrualBasis !== 'ON_REQUEST';
 }
 
+/** Allocated-days estimate for a balance that has never been touched — accrual-to-date if a policy exists. */
+export function estimateAllocation(policy: LeavePolicy | null, year: number): number {
+  if (!policy) return 0;
+  if (policy.accrualBasis === 'UPFRONT') return policy.maxBalance ? Number(policy.maxBalance) : 0;
+  if (policy.accrualBasis === 'MONTHLY' && policy.accrualRate) {
+    const now = new Date();
+    const monthsElapsed = now.getFullYear() === year ? now.getMonth() + 1 : 12;
+    return Math.round(Number(policy.accrualRate) * monthsElapsed * 100) / 100;
+  }
+  return 0;
+}
+
 /** Working-week for the workspace: AttendancePolicy → TenantConfig → Mon-Fri. */
 export async function resolveWorkingDays(workspaceId: string, db: PrismaClient | Prisma.TransactionClient): Promise<Set<string>> {
   const policy = await db.attendancePolicy.findFirst({

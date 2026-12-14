@@ -38,10 +38,12 @@ import { cn } from "@/lib/utils";
 import { openActionById, openEditSheet, quickExport } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
-import { performBulkDelete, performDelete, performStatusChange } from "@/services/crud-dispatcher";
+import { performBulkDelete, performDelete } from "@/services/crud-dispatcher";
+import { changeStatus } from "@/lib/orbita/change-status";
 import { toast } from "sonner";
 import { useLeave, useLeaveTypes, useLeavePolicies, useEmployeeLeaveBalances, usePublicHolidays } from "@/hooks/use-entities";
 import { useAuthStore } from "@/lib/stores/auth-store";
+import { useCanDecide } from "@/hooks/use-can-decide";
 import { useCan } from "@/hooks/use-permission";
 import type { LeaveRequest, LeaveType, LeavePolicy, EmployeeLeaveBalance, PublicHoliday } from "@/types";
 
@@ -522,6 +524,7 @@ function Row({ label, value }: { label: string; value: string }) {
 
 function RequestsTable({ items, isLoading, isError, onRetry }: { items: LeaveRequest[]; isLoading: boolean; isError?: boolean; onRetry?: () => void }) {
   const user = useAuthStore((s) => s.user);
+  const canDecide = useCanDecide();
   // The default HR Manager role holds no `delete` on any module — showing an
   // ungated bulk Delete guarantees a 403 on the first thing they try.
   const canDelete = useCan("leave", "delete");
@@ -601,7 +604,7 @@ function RequestsTable({ items, isLoading, isError, onRetry }: { items: LeaveReq
       align: "right",
       hideable: false,
       cell: (r) => {
-        const canAct = canActOnLeaveRow(r.status, user?.leaveApprovalScope);
+        const canAct = canDecide(r.employeeId) && canActOnLeaveRow(r.status, user?.leaveApprovalScope);
         return (
           <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
             {canAct && (
@@ -610,7 +613,7 @@ function RequestsTable({ items, isLoading, isError, onRetry }: { items: LeaveReq
                   size="icon-sm"
                   variant="outline"
                   className="text-success hover:bg-success/10 hover:text-success"
-                  onClick={() => performStatusChange("leave", r.id, "approved").then(() => toast.success("Approved ✓"))}
+                  onClick={() => changeStatus("leave", [r.id], "approved")}
                   title="Approve"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
@@ -622,9 +625,9 @@ function RequestsTable({ items, isLoading, isError, onRetry }: { items: LeaveReq
                   onClick={() =>
                     openConfirm({
                       title: "Reject this leave request?",
-                      description: `${r.employeeName} will be notified that their ${r.type} leave was rejected.`,
+                      description: `${r.employeeName} will be notified that their ${r.type} request was rejected.`,
                       tone: "destructive",
-                      onConfirm: () => { void performStatusChange("leave", r.id, "rejected"); },
+                      onConfirm: () => changeStatus("leave", [r.id], "rejected"),
                     })
                   }
                   title="Reject"
@@ -683,11 +686,10 @@ function RequestsTable({ items, isLoading, isError, onRetry }: { items: LeaveReq
           label: "Approve",
           icon: CheckCircle2,
           onClick: async (sel) => {
-            const eligible = sel.filter((r) => canActOnLeaveRow(r.status, user?.leaveApprovalScope));
+            const eligible = sel.filter((r) => canDecide(r.employeeId) && canActOnLeaveRow(r.status, user?.leaveApprovalScope));
             const skipped = sel.length - eligible.length;
-            await Promise.all(eligible.map((r) => performStatusChange("leave", r.id, "approved")));
-            if (eligible.length > 0) toast.success(`${eligible.length} approved`);
-            if (skipped > 0) toast.error(`${skipped} skipped (not in your approval stage)`);
+            await changeStatus("leave", eligible.map((r) => r.id), "approved");
+            if (skipped > 0) toast.error(`${skipped} skipped (your own, or not in your approval stage)`);
           },
         },
         {
@@ -700,11 +702,10 @@ function RequestsTable({ items, isLoading, isError, onRetry }: { items: LeaveReq
               description: "Employees will be notified.",
               tone: "destructive",
               onConfirm: async () => {
-                const eligible = sel.filter((r) => canActOnLeaveRow(r.status, user?.leaveApprovalScope));
+                const eligible = sel.filter((r) => canDecide(r.employeeId) && canActOnLeaveRow(r.status, user?.leaveApprovalScope));
                 const skipped = sel.length - eligible.length;
-                await Promise.all(eligible.map((r) => performStatusChange("leave", r.id, "rejected")));
-                if (eligible.length > 0) toast.success(`${eligible.length} rejected`);
-                if (skipped > 0) toast.error(`${skipped} skipped (not in your approval stage)`);
+                await changeStatus("leave", eligible.map((r) => r.id), "rejected");
+                if (skipped > 0) toast.error(`${skipped} skipped (your own, or not in your approval stage)`);
               },
             }),
         },

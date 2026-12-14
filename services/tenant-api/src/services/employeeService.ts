@@ -40,7 +40,7 @@ const EMPLOYEE_INCLUDE = {
  *  Its job is to stop "not-an-email" reaching the User login record. */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const PAY_PERIODS_PER_YEAR: Record<string, number> = {
+export const PAY_PERIODS_PER_YEAR: Record<string, number> = {
   MONTHLY: 12,
   SEMI_MONTHLY: 24,
   BIWEEKLY: 26,

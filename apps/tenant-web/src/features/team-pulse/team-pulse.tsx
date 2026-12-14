@@ -450,7 +450,6 @@ function SurveysTab({ surveys, isLoading, onExport }: { surveys: PulseSurvey[]; 
           </div>
           <div className="min-w-0">
             <p className="truncate text-[13px] font-medium text-foreground">{r.title || r.name}</p>
-            <p className="truncate text-[11px] text-muted-foreground">{r.id}</p>
           </div>
         </div>
       ),

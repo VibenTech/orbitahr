@@ -128,6 +128,17 @@ export function OnboardingModule() {
   const inProgress = processes.filter((p) => p.status === "IN_PROGRESS").length;
   const completed = processes.filter((p) => p.status === "COMPLETED").length;
   const pending = processes.filter((p) => p.status === "PENDING").length;
+  // Start date to the last ticked task, averaged over completed onboardings.
+  const avgDays = React.useMemo(() => {
+    const days = processes.flatMap((p) => {
+      const pTasks: Array<{ completedAt?: string | null }> = p.tasks ?? [];
+      const finished = pTasks.flatMap((t) => (t.completedAt ? [new Date(t.completedAt).getTime()] : []));
+      if (p.status !== "COMPLETED" || !p.startDate || finished.length === 0) return [];
+      return [Math.max(0, (Math.max(...finished) - new Date(p.startDate).getTime()) / 86_400_000)];
+    });
+    if (days.length === 0) return null;
+    return Math.round((days.reduce((sum, d) => sum + d, 0) / days.length) * 10) / 10;
+  }, [processes]);
   const tasksPending = React.useMemo(
     () =>
       processes.reduce((sum, p) => {
@@ -139,7 +150,7 @@ export function OnboardingModule() {
 
   // Compute display rows using embedded relations
   const hires = React.useMemo(() => {
-    return processes.map((p) => {
+    return processes.filter((p) => p.status === "IN_PROGRESS" || p.status === "PENDING").map((p) => {
       const emp = p.employee;
       const initBy = p.initiatedBy;
       const empName = emp ? `${emp.firstName || ""} ${emp.lastName || ""}`.trim() : `Employee ${p.userId?.slice(-4).toUpperCase() || "?"}`;
@@ -210,7 +221,7 @@ export function OnboardingModule() {
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="In Progress" value={isLoading ? "—" : inProgress + pending} change={0} changeLabel="Active new hires" icon={LogIn} tone="default" />
         <StatCard label="Completed" value={isLoading ? "—" : completed} change={0} changeLabel="Fully onboarded" icon={CheckCircle2} tone="success" />
-        <StatCard label="Avg Time" value="4.2 days" change={0} changeLabel="to productive" icon={Clock} tone="info" />
+        <StatCard label="Avg Time" value={isLoading || avgDays === null ? "—" : `${avgDays} ${avgDays === 1 ? "day" : "days"}`} change={0} changeLabel="start to completion" icon={Clock} tone="info" />
         <StatCard label="Tasks Pending" value={isLoading ? "—" : tasksPending} change={0} changeLabel={`across ${inProgress + pending} hires`} icon={ListTodo} tone="warning" />
       </div>
 

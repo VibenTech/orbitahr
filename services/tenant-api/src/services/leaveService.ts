@@ -8,6 +8,7 @@ import {
   assertLeavePolicy,
   assertNoOverlap,
   countLeaveDays,
+  estimateAllocation,
   isBalanceTracked,
   resolveLeavePolicy,
   startOfUtcDay,
@@ -156,19 +157,8 @@ export interface CreateLeaveInput {
   documentUrl?: string;
 }
 
-/** Allocated-days estimate for a balance that has never been touched — accrual-to-date if a policy exists. */
-async function estimateAllocation(policy: LeavePolicy | null, year: number): Promise<number> {
-  if (!policy) return 0;
-  if (policy.accrualBasis === 'UPFRONT') return policy.maxBalance ? Number(policy.maxBalance) : 0;
-  if (policy.accrualBasis === 'MONTHLY' && policy.accrualRate) {
-    const now = new Date();
-    const monthsElapsed = now.getFullYear() === year ? now.getMonth() + 1 : 12;
-    return Math.round(Number(policy.accrualRate) * monthsElapsed * 100) / 100;
-  }
-  return 0;
-}
-
-async function ensureBalance(
+/** The balance row for a year, created from the policy entitlement the first time it is needed. */
+export async function ensureBalance(
   employeeId: string,
   leaveTypeId: string,
   year: number,
@@ -178,7 +168,7 @@ async function ensureBalance(
 ) {
   const existing = await db.leaveBalance.findUnique({ where: { employeeId_leaveTypeId_year: { employeeId, leaveTypeId, year } } });
   if (existing) return existing;
-  const allocated = await estimateAllocation(policy, year);
+  const allocated = estimateAllocation(policy, year);
   return db.leaveBalance.upsert({
     where: { employeeId_leaveTypeId_year: { employeeId, leaveTypeId, year } },
     update: {},

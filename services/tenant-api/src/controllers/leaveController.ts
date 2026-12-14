@@ -3,6 +3,7 @@ import { sendCrudError } from '../utils/httpError';
 import { leaveService, type LeaveViewer } from '../services/leaveService';
 import { auditService } from '../services/auditService';
 import { resolveWidestScope, type PermissionScope } from '../utils/permissionScope';
+import { isDecidingOwnRequest } from '../utils/ownDecision';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
@@ -187,7 +188,12 @@ export class LeaveController {
       // scope (HR/Admin) may act. Block here so the client gets an explicit
       // 403 instead of the service's generic error.
       const targetStatus = body.status?.toLowerCase?.();
-      if (isStatusChange && guard.scope !== 'all' && existing.status === 'PENDING_HR' && (targetStatus === 'approved' || targetStatus === 'rejected')) {
+      const isDecision = targetStatus === 'approved' || targetStatus === 'rejected';
+      if (isDecision && isDecidingOwnRequest(req.user!, existing.employeeId)) {
+        res.status(403).json(errorResponse('You cannot approve or reject your own leave request'));
+        return;
+      }
+      if (isStatusChange && guard.scope !== 'all' && existing.status === 'PENDING_HR' && isDecision) {
         res.status(403).json(errorResponse('This request has already moved to HR review — only HR can act on it now'));
         return;
       }

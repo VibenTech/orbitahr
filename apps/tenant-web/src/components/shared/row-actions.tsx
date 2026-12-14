@@ -144,7 +144,22 @@ export type EntityRowActionsOptions = {
   /** Status field for approve/reject (e.g. "approved", "rejected") */
   approveStatus?: string;
   rejectStatus?: string;
+  /** Wording when the two decisions aren't literally "approve" and "reject" */
+  approveCopy?: DecisionCopy;
+  rejectCopy?: DecisionCopy;
 };
+
+export type DecisionCopy = {
+  /** Menu item and confirm button, e.g. "Complete exit" */
+  label: string;
+  /** Shown after the name once done, e.g. "has left the company" */
+  done: string;
+  /** Asks first when set; rejecting always asks */
+  confirm?: { title: string; description?: string };
+};
+
+const APPROVE_COPY: DecisionCopy = { label: "Approve", done: "approved" };
+const REJECT_COPY: DecisionCopy = { label: "Reject", done: "rejected" };
 
 /** Row actions that perform real CRUD via the service layer, gated per-item by the module's RBAC permissions */
 export function EntityRowActions({
@@ -156,6 +171,8 @@ export function EntityRowActions({
   onView,
   approveStatus,
   rejectStatus,
+  approveCopy = APPROVE_COPY,
+  rejectCopy = REJECT_COPY,
 }: EntityRowActionsOptions) {
   const [loading, setLoading] = React.useState(false);
   const perms = usePermissions([
@@ -178,8 +195,8 @@ export function EntityRowActions({
         try {
           await performDelete(entity, id);
           toast.success(`${name} deleted`);
-        } catch {
-          toast.error("Failed to delete");
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : "Failed to delete");
         } finally {
           setLoading(false);
         }
@@ -198,8 +215,8 @@ export function EntityRowActions({
         try {
           await performArchive(entity, id);
           toast.success(`${name} archived`);
-        } catch {
-          toast.error("Failed to archive");
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : "Failed to archive");
         } finally {
           setLoading(false);
         }
@@ -220,43 +237,44 @@ export function EntityRowActions({
       } else {
         toast.success(`${name} duplicated`);
       }
-    } catch {
-      toast.error("Failed to duplicate");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to duplicate");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleApprove = async () => {
-    if (!approveStatus) return;
+  const decide = async (status: string, copy: DecisionCopy) => {
     setLoading(true);
     try {
-      await performStatusChange(entity, id, approveStatus);
-      toast.success(`${name} approved ✓`);
-    } catch {
-      toast.error("Failed to approve");
+      await performStatusChange(entity, id, status);
+      toast.success(`${name} ${copy.done}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : `${copy.label} failed`);
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleApprove = () => {
+    if (!approveStatus) return;
+    if (!approveCopy.confirm) return void decide(approveStatus, approveCopy);
+    openConfirm({
+      ...approveCopy.confirm,
+      tone: "destructive",
+      confirmLabel: approveCopy.label,
+      onConfirm: () => decide(approveStatus, approveCopy),
+    });
   };
 
   const handleReject = () => {
     if (!rejectStatus) return;
     openConfirm({
-      title: `Reject ${name}?`,
+      title: rejectCopy.confirm?.title ?? `${rejectCopy.label} ${name}?`,
+      description: rejectCopy.confirm?.description,
       tone: "destructive",
-      confirmLabel: "Reject",
-      onConfirm: async () => {
-        setLoading(true);
-        try {
-          await performStatusChange(entity, id, rejectStatus!);
-          toast.success(`${name} rejected`);
-        } catch {
-          toast.error("Failed to reject");
-        } finally {
-          setLoading(false);
-        }
-      },
+      confirmLabel: rejectCopy.label,
+      onConfirm: () => decide(rejectStatus, rejectCopy),
     });
   };
 
@@ -270,8 +288,8 @@ export function EntityRowActions({
 
   const items: RowMenuItem[] = [];
   if (onView) items.push({ label: "View", icon: Eye, onClick: onView });
-  if (approveStatus && canApprove) items.push({ label: "Approve", icon: CheckCircle2, onClick: handleApprove });
-  if (rejectStatus && canApprove) items.push({ label: "Reject", icon: XCircle, tone: "destructive" as const, onClick: handleReject });
+  if (approveStatus && canApprove) items.push({ label: approveCopy.label, icon: CheckCircle2, onClick: handleApprove });
+  if (rejectStatus && canApprove) items.push({ label: rejectCopy.label, icon: XCircle, tone: "destructive" as const, onClick: handleReject });
   if ((approveStatus || rejectStatus) && canApprove) items.push({ divider: true, label: "" });
   if (canEdit) {
     items.push({ label: "Edit", icon: Pencil, onClick: handleEdit });

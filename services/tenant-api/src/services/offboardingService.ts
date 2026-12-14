@@ -2,6 +2,7 @@ import { PrismaClient, OffboardingStatus, OffboardingReason } from '@prisma/tena
 import { type ApiResponse, UserRole } from '../types';
 import { NotificationService } from './notificationService';
 import { hasPermission } from '../utils/hasPermission';
+import { PAY_PERIODS_PER_YEAR } from './employeeService';
 
 const notificationService = new NotificationService();
 
@@ -353,10 +354,18 @@ export class OffboardingService {
       return { success: false, message: 'Process not found' };
     }
 
-    const emp = process.employee as any;
-    const salaryVal = emp?.salary ?? emp?.basicSalary;
+    // The same pay record payroll reads. Employee.salary is only a legacy
+    // fallback, and holds the annual figure. Both are stored in cents.
+    const compensation = await prisma.employeeCompensation.findFirst({
+      where: { employeeId: process.employee.id, effectiveFrom: { lte: process.lastWorkingDate } },
+      orderBy: { effectiveFrom: 'desc' },
+      select: { baseSalary: true, payFrequency: true },
+    });
+    const annualCents = compensation
+      ? compensation.baseSalary * (PAY_PERIODS_PER_YEAR[compensation.payFrequency] ?? 12)
+      : process.employee.salary;
 
-    if (!emp || salaryVal === null || salaryVal === undefined) {
+    if (annualCents === null) {
       return { success: false, message: 'Employee has no base salary' };
     }
 
@@ -367,8 +376,8 @@ export class OffboardingService {
     const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
     const daysWorked = lastDate.getUTCDate();
 
-    const basicSalary = Number(salaryVal);
-    const finalSalary = (basicSalary / daysInMonth) * daysWorked;
+    const monthlySalary = annualCents / 100 / 12;
+    const finalSalary = Math.round((monthlySalary / daysInMonth) * daysWorked * 100) / 100;
 
     return {
       success: true,

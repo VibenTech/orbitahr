@@ -110,6 +110,8 @@ describe('Payroll — calculation, lifecycle and payslip access', () => {
     const run = (await w.hr.api.get(`/api/payroll/${runId}`)).body.data;
     const itemId = run.items.find((i: any) => i.employeeId === w.employee.employeeId).id;
     expect((await w.employee.api.get(`/api/payroll/items/${itemId}/payslip`)).status).toBe(404);
+    expect((await w.employee.api.get(`/api/payroll/${runId}`)).status).toBe(404);
+    expect(rowsOf(await w.employee.api.get('/api/payroll')).some((r) => r.id === runId)).toBe(false);
   });
 
   it('approves; the employee then sees only their own payslip (and its PDF)', async () => {
@@ -304,6 +306,15 @@ describe('Leave encashment', () => {
     expect(entry?.entryType).toBe('ENCASHMENT');
     const bal = await db.leaveBalance.findFirst({ where: { employeeId: w.employee.employeeId, leaveTypeId: encashable } });
     expect(Number(bal!.used)).toBe(6);
+  });
+  it('HR cannot decide their own request, nor a manager one outside their team', async () => {
+    await w.hr.api.post('/api/employee-leave-balances', { employeeId: w.hr.employeeId, leaveTypeId: encashable, allocated: 10 });
+    const id = idOf(await w.hr.api.post('/api/leave-encashment', { leaveTypeId: encashable, days: 1, ratePerDay: 100 }));
+    expect((await w.hr.api.post(`/api/leave-encashment/${id}/approve`)).status).toBe(403);
+    expect((await w.hr.api.patch(`/api/leave-encashment/${id}`, { status: 'approved' })).status).toBe(403);
+    expect((await w.hr.api.post('/api/leave-encashment/bulk', { ids: [id], action: 'approve' })).status).toBe(403);
+    expect((await w.manager.api.post(`/api/leave-encashment/${id}/approve`)).status).toBe(404);
+    expect((await w.owner.api.post(`/api/leave-encashment/${id}/approve`)).status).toBeLessThan(300);
   });
   it('the requester can cancel their own pending request, nobody else\'s', async () => {
     const id = idOf(await w.employee.api.post('/api/leave-encashment', { leaveTypeId: encashable, days: 1, ratePerDay: 100 }));

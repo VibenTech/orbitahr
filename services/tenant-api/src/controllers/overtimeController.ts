@@ -3,6 +3,7 @@ import { sendCrudError } from '../utils/httpError';
 import { overtimeService, type OvertimeViewer } from '../services/overtimeService';
 import { auditService } from '../services/auditService';
 import { resolveWidestScope } from '../utils/permissionScope';
+import { isDecidingOwnRequest } from '../utils/ownDecision';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
@@ -146,6 +147,10 @@ export class OvertimeController {
       const guard = await assertWriteScope(req, isApproval ? 'approve' : 'edit', existing.employeeId);
       if (!guard.ok) {
         res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
+      if (isApproval && isDecidingOwnRequest(req.user!, existing.employeeId)) {
+        res.status(403).json(errorResponse('You cannot approve or reject your own overtime'));
         return;
       }
 

@@ -185,6 +185,12 @@ export async function fetchEntityById(entity: string, id: string): Promise<Recor
 function invalidateEntityQueries(qc: QueryClient | undefined, entity: string, primaryQueryKey: string) {
   if (!qc) return;
   qc.invalidateQueries({ queryKey: [primaryQueryKey] });
+  if (entity === "onboardingProcesses") {
+    qc.invalidateQueries({ queryKey: ["onboarding"] });
+    qc.invalidateQueries({ queryKey: ["employees"] });
+  }
+  // Starting, completing or cancelling an exit also changes the employee's status.
+  if (entity === "offboardingProcesses") qc.invalidateQueries({ queryKey: ["employees"] });
   if (entity === "assets") {
     qc.invalidateQueries({ queryKey: ["asset-stats"] });
     qc.invalidateQueries({ queryKey: ["asset-assignments"] });
@@ -209,7 +215,11 @@ export async function performCrudAction(
   if (mode === "update" && editId) {
     result = await config.service.update(editId, mapped);
   } else {
-    result = await config.service.create(mapped);
+    // A blank optional field is "not given". Sent as "" it fails the API's
+    // date/number checks. On update "" still goes through: it clears the value.
+    result = await config.service.create(
+      Object.fromEntries(Object.entries(mapped).filter(([, value]) => value !== "")),
+    );
   }
 
   // Invalidate the query cache so all components refetch

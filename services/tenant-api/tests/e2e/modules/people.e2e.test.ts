@@ -169,6 +169,12 @@ describe('Onboarding', () => {
   it('refuses a second open process for the same employee', async () => {
     expect((await w.hr.api.post('/api/onboarding', { userId: hireId, startDate: day(14) })).status).toBe(400);
   });
+  it('the checklist shows a hire\'s tasks to HR but not to unrelated colleagues', async () => {
+    const taskIds = (await db.onboardingTask.findMany({ where: { processId } })).map((t) => t.id);
+    const visibleTo = async (who: typeof w.hr) => rowsOf(await who.api.get('/api/onboarding/today-tasks')).map((t) => t.id);
+    expect(await visibleTo(w.hr)).toEqual(expect.arrayContaining(taskIds));
+    expect((await visibleTo(w.peer)).filter((id) => taskIds.includes(id))).toEqual([]);
+  });
   it('ticking the last task completes it and activates the employee; unticking reopens', async () => {
     const tasks = await db.onboardingTask.findMany({ where: { processId } });
     for (const t of tasks) expect((await w.hr.api.patch(`/api/onboarding/tasks/${t.id}/toggle`)).status).toBeLessThan(300);
@@ -240,7 +246,8 @@ describe('Offboarding', () => {
     expect((await w.hr.api.patch(`/api/offboarding/tasks/${it_!.id}/toggle`)).status).toBeLessThan(300);
   });
   it('final settlement is pro-rated to the last working day', async () => {
-    await db.employee.update({ where: { id: leaverId }, data: { salary: 3000 } as any });
+    await db.employeeCompensation.deleteMany({ where: { employeeId: leaverId } });
+    await db.employee.update({ where: { id: leaverId }, data: { salary: 36_000_00 } }); // annual, in cents
     const r = await w.hr.api.get(`/api/offboarding/${processId}/settlement`);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     const { daysWorked, daysInMonth, finalSalary } = r.body.data;

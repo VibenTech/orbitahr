@@ -74,6 +74,15 @@ function round2(n: number): number {
 }
 
 /**
+ * Only workspace-wide payroll viewers (HR/finance) see a run still being
+ * prepared. Employees and managers see it once it is approved, so a draft
+ * figure can't reach anyone mid-review.
+ */
+function isRunVisible(status: string, ctx: EmployeeScopeContext): boolean {
+  return ctx.employeeIds === null || status === 'approved' || status === 'paid';
+}
+
+/**
  * Second RBAC layer. `requirePermission('payroll:view')` only proves the caller
  * may open the module; the row scope they hold it at (own/team/department/all)
  * still has to be applied, or a line manager with `payroll:view` reads every
@@ -83,8 +92,11 @@ function round2(n: number): number {
  * visible — but the per-employee items are narrowed, and the totals are
  * re-derived from what survives. Without that, an 'own'-scoped employee still
  * reads the company-wide payroll cost straight off the header.
+ *
+ * Returns null for a run the caller may not see yet.
  */
-function applyRowScope(run: PayrollRunRow, ctx: EmployeeScopeContext): PayrollRunRow {
+function applyRowScope(run: PayrollRunRow, ctx: EmployeeScopeContext): PayrollRunRow | null {
+  if (!isRunVisible(run.status, ctx)) return null;
   if (ctx.employeeIds === null) return run; // 'all' — nothing to narrow
   const items = run.items.filter((i) => isEmployeeInScope(ctx, i.employeeId));
   return {
@@ -123,10 +135,7 @@ async function loadScopedPayslip(req: Request, res: Response): Promise<PayslipDa
     res.status(404).json(errorResponse('Payslip not found'));
     return null;
   }
-  // Only workspace-wide payroll viewers (HR/finance) see slips of a run still
-  // being prepared. Employees and managers see a payslip once the run is
-  // approved — before this, a draft figure could reach an employee mid-review.
-  if (scope.employeeIds !== null && slip.runStatus !== 'approved' && slip.runStatus !== 'paid') {
+  if (!isRunVisible(slip.runStatus, scope)) {
     res.status(404).json(errorResponse('Payslip not found'));
     return null;
   }
@@ -145,7 +154,7 @@ export class PayrollController {
       }
       const { read } = await loadModulePolicy(getTenantSlug(req), 'payroll', getDb(req));
       const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
-      const scoped = rows.map((r) => applyRowScope(r, scope));
+      const scoped = rows.flatMap((r) => applyRowScope(r, scope) ?? []);
       res.json({ success: true, data: filterPayroll(scoped, rule) });
     } catch (error) {
       logApiError(req, 'payroll.list', error);
@@ -166,9 +175,14 @@ export class PayrollController {
         res.status(403).json(errorResponse('Insufficient permissions'));
         return;
       }
+      const visible = applyRowScope(row, scope);
+      if (!visible) {
+        res.status(404).json(errorResponse('Payroll run not found'));
+        return;
+      }
       const { read } = await loadModulePolicy(getTenantSlug(req), 'payroll', getDb(req));
       const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
-      res.json({ success: true, data: filterPayroll(applyRowScope(row, scope), rule) });
+      res.json({ success: true, data: filterPayroll(visible, rule) });
     } catch (error) {
       logApiError(req, 'payroll.get', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load payroll run')));
@@ -306,7 +320,7 @@ export class PayrollController {
       const db = getDb(req);
 
       const run = await payrollService.getById(id, workspaceId, db);
-      if (!run) {
+      if (!run || !isRunVisible(run.status, scope)) {
         res.status(404).json(errorResponse('Payroll run not found'));
         return;
       }

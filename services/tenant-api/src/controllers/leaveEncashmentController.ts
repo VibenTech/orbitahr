@@ -3,6 +3,7 @@ import { sendCrudError } from '../utils/httpError';
 import { leaveEncashmentService, type EncashmentViewer } from '../services/leaveEncashmentService';
 import { auditService } from '../services/auditService';
 import { resolveWidestScope } from '../utils/permissionScope';
+import { isDecidingOwnRequest } from '../utils/ownDecision';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
@@ -32,6 +33,27 @@ async function viewerFor(req: Request, action: string): Promise<EncashmentViewer
   if (user.isSuperAdmin) return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: 'all' };
   const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'leave-encashment', action, getDb(req));
   return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: scope ?? 'own' };
+}
+
+/**
+ * Approving or rejecting pays someone (or doesn't), so each request must be
+ * inside the actor's `leave-encashment:approve` scope and belong to someone else.
+ */
+async function decidableIds(req: Request, ids: string[]): Promise<{ inScope: string[]; decidable: string[] }> {
+  const db = getDb(req);
+  const workspaceId = req.user!.workspaceId!;
+  const inScope = await leaveEncashmentService.idsInScope(ids, await viewerFor(req, 'approve'), workspaceId, db);
+  const rows = await db.leaveEncashment.findMany({ where: { id: { in: inScope }, workspaceId }, select: { id: true, employeeId: true } });
+  return { inScope, decidable: rows.filter((r) => !isDecidingOwnRequest(req.user!, r.employeeId)).map((r) => r.id) };
+}
+
+/** Sends the refusal and returns false when the actor may not decide this request. */
+async function assertCanDecide(req: Request, res: Response, id: string): Promise<boolean> {
+  const { inScope, decidable } = await decidableIds(req, [id]);
+  if (decidable.length > 0) return true;
+  if (inScope.length > 0) res.status(403).json(errorResponse('You cannot approve or reject your own encashment request'));
+  else res.status(404).json(errorResponse('Encashment request not found'));
+  return false;
 }
 
 export class LeaveEncashmentController {
@@ -135,6 +157,7 @@ export class LeaveEncashmentController {
     try {
       const id = req.params.id as string;
       const db = getDb(req);
+      if (!(await assertCanDecide(req, res, id))) return;
       const row = await leaveEncashmentService.update(id, req.body ?? {}, req.user!.workspaceId!, db);
       auditService
         .log(db, auditService.fromReq(req), 'Update', 'LeaveEncashment', id, `Encashment set to ${row.status}`)
@@ -150,6 +173,7 @@ export class LeaveEncashmentController {
     try {
       const id = req.params.id as string;
       const db = getDb(req);
+      if (!(await assertCanDecide(req, res, id))) return;
       const row = await leaveEncashmentService.transitionStatus(id, next, req.user!.workspaceId!, db);
       auditService
         .log(db, auditService.fromReq(req), 'Update', 'LeaveEncashment', id, `Encashment ${next.toLowerCase()}`)
@@ -209,8 +233,9 @@ export class LeaveEncashmentController {
         : action === 'delete'
         ? 'delete'
         : 'edit';
-      const viewer = await viewerFor(req, requiredPermissionAction);
-      const permitted = await leaveEncashmentService.idsInScope(ids, viewer, req.user!.workspaceId!, getDb(req));
+      const permitted = requiredPermissionAction === 'approve'
+        ? (await decidableIds(req, ids)).decidable
+        : await leaveEncashmentService.idsInScope(ids, await viewerFor(req, requiredPermissionAction), req.user!.workspaceId!, getDb(req));
       if (permitted.length === 0) {
         res.status(403).json(errorResponse('Access denied: no selected records are in your scope'));
         return;

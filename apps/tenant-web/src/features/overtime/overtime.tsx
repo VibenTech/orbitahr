@@ -40,7 +40,9 @@ import { cn } from "@/lib/utils";
 import { openActionById, quickExport } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
-import { performBulkDelete, performStatusChange } from "@/services/crud-dispatcher";
+import { performBulkDelete } from "@/services/crud-dispatcher";
+import { useCanDecide } from "@/hooks/use-can-decide";
+import { changeStatus } from "@/lib/orbita/change-status";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { useOvertime } from "@/hooks/use-entities";
@@ -387,6 +389,7 @@ function RuleCard({
 
 function RequestsTable({ items, isLoading }: { items: Overtime[]; isLoading: boolean }) {
   const canApprove = useCan("overtime", "approve");
+  const canDecide = useCanDecide();
   const columns: Column<Overtime>[] = [
     {
       key: "employeeName",
@@ -455,12 +458,12 @@ function RequestsTable({ items, isLoading }: { items: Overtime[]; isLoading: boo
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-          {r.status === "pending" && canApprove && (
+          {r.status === "pending" && canApprove && canDecide(r.employeeId) && (
             <>
-              <Button size="icon-sm" variant="outline" className="text-success hover:bg-success/10 hover:text-success" onClick={() => performStatusChange("overtime", r.id, "approved").then(() => toast.success("Approved ✓"))} title="Approve">
+              <Button size="icon-sm" variant="outline" className="text-success hover:bg-success/10 hover:text-success" onClick={() => changeStatus("overtime", [r.id], "approved")} title="Approve">
                 <CheckCircle2 className="h-3.5 w-3.5" />
               </Button>
-              <Button size="icon-sm" variant="outline" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => openConfirm({ title: `Reject ${r.employeeName}'s overtime?`, tone: "destructive", onConfirm: () => performStatusChange("overtime", r.id, "rejected") })} title="Reject">
+              <Button size="icon-sm" variant="outline" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => openConfirm({ title: `Reject ${r.employeeName}'s overtime?`, tone: "destructive", onConfirm: () => changeStatus("overtime", [r.id], "rejected") })} title="Reject">
                 <XCircle className="h-3.5 w-3.5" />
               </Button>
             </>
@@ -470,8 +473,8 @@ function RequestsTable({ items, isLoading }: { items: Overtime[]; isLoading: boo
             id={r.id}
             name={`${r.employeeName} overtime`}
             editActionId="create-overtime"
-            approveStatus="approved"
-            rejectStatus="rejected"
+            approveStatus={r.status === "pending" && canDecide(r.employeeId) ? "approved" : undefined}
+            rejectStatus={r.status === "pending" && canDecide(r.employeeId) ? "rejected" : undefined}
           />
         </div>
       ),
@@ -512,16 +515,14 @@ function RequestsTable({ items, isLoading }: { items: Overtime[]; isLoading: boo
           label: "Approve",
           icon: CheckCircle2,
           onClick: async (sel) => {
-            await Promise.all(sel.map((r) => performStatusChange("overtime", r.id, "approved")));
-            toast.success(`${sel.length} approved`);
+            await changeStatus("overtime", sel.map((r) => r.id), "approved");
           },
         },
         {
           label: "Reject",
           icon: XCircle,
           onClick: (sel) => openConfirm({ title: `Reject ${sel.length} overtime request${sel.length > 1 ? "s" : ""}?`, tone: "destructive", onConfirm: async () => {
-            await Promise.all(sel.map((r) => performStatusChange("overtime", r.id, "rejected")));
-            toast.success("Rejected");
+            await changeStatus("overtime", sel.map((r) => r.id), "rejected");
           } }),
           variant: "destructive",
         },

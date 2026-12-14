@@ -42,7 +42,9 @@ import {
 import { openActionById, quickExport } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
-import { performBulkDelete, performStatusChange } from "@/services/crud-dispatcher";
+import { performBulkDelete } from "@/services/crud-dispatcher";
+import { useCanDecide } from "@/hooks/use-can-decide";
+import { changeStatus } from "@/lib/orbita/change-status";
 import { toast } from "sonner";
 import { useLeaveEncashment, useEmployeeLeaveBalances, useLeaveTypes } from "@/hooks/use-entities";
 import { useAuthStore } from "@/lib/stores/auth-store";
@@ -232,6 +234,7 @@ export function LeaveEncashmentModule() {
 
 function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoading: boolean }) {
   const canApprove = useCan("leave-encashment", "approve");
+  const canDecide = useCanDecide();
   const canDelete = useCan("leave-encashment", "delete");
   const viewPerm = usePermission("leave-encashment", "view");
   const canSeeRate = !viewPerm.hiddenFields.includes("rate");
@@ -248,7 +251,6 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
           <EmployeeAvatar name={r.employeeName} size="sm" />
           <div className="flex min-w-0 flex-col">
             <span className="truncate font-medium text-foreground">{r.employeeName}</span>
-            <span className="font-mono text-[11px] text-muted-foreground">{r.id}</span>
           </div>
         </div>
       ),
@@ -308,12 +310,12 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-          {r.status === "pending" && canApprove && (
+          {r.status === "pending" && canApprove && canDecide(r.employeeId) && (
             <>
-              <Button variant="ghost" size="icon-sm" aria-label="Approve" className="text-success hover:text-success hover:bg-success/10" onClick={() => performStatusChange("leave-encashment", r.id, "approved").then(() => toast.success("Approved ✓"))}>
+              <Button variant="ghost" size="icon-sm" aria-label="Approve" className="text-success hover:text-success hover:bg-success/10" onClick={() => changeStatus("leave-encashment", [r.id], "approved")}>
                 <Check className="h-4 w-4" />
               </Button>
-              <Button variant="ghost" size="icon-sm" aria-label="Reject" className="text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => openConfirm({ title: `Reject ${r.employeeName}'s encashment request?`, tone: "destructive", onConfirm: () => { void performStatusChange("leave-encashment", r.id, "rejected"); } })}>
+              <Button variant="ghost" size="icon-sm" aria-label="Reject" className="text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => openConfirm({ title: `Reject ${r.employeeName}'s encashment request?`, tone: "destructive", onConfirm: () => changeStatus("leave-encashment", [r.id], "rejected") })}>
                 <X className="h-4 w-4" />
               </Button>
             </>
@@ -323,8 +325,8 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
             id={r.id}
             name={`${r.employeeName} encashment`}
             editActionId="create-encashment"
-            approveStatus={canApprove ? "approved" : undefined}
-            rejectStatus={canApprove ? "rejected" : undefined}
+            approveStatus={r.status === "pending" && canApprove && canDecide(r.employeeId) ? "approved" : undefined}
+            rejectStatus={r.status === "pending" && canApprove && canDecide(r.employeeId) ? "rejected" : undefined}
           />
         </div>
       ),
@@ -438,7 +440,6 @@ function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadin
           <EmployeeAvatar name={r.employeeName} size="sm" />
           <div className="flex min-w-0 flex-col">
             <span className="truncate font-medium text-foreground">{r.employeeName}</span>
-            <span className="font-mono text-[11px] text-muted-foreground">{r.id}</span>
           </div>
         </div>
       ),

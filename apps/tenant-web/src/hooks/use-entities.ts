@@ -145,8 +145,8 @@ export function useComplianceReports(filters?: Record<string, unknown>): CrudHoo
 export function usePerformance(filters?: Record<string, unknown>): CrudHooks<PerformanceReview> {
   return useCrud("performanceReviews", performanceService, { filters });
 }
-export function useBiometric(filters?: Record<string, unknown>): CrudHooks<BiometricDevice> {
-  return useCrud("biometric", biometricService, { filters });
+export function useBiometric(filters?: Record<string, unknown>, options?: { enabled?: boolean }): CrudHooks<BiometricDevice> {
+  return useCrud("biometric", biometricService, { filters, enabled: options?.enabled });
 }
 export function useSchedules(filters?: Record<string, unknown>): CrudHooks<Schedule> {
   return useCrud("schedules", scheduleService, { filters });
@@ -275,7 +275,7 @@ export function useEmployeeDirectory() {
 }
 export function useMessages(filters?: Record<string, unknown>) { return useCrud("messages", messageService, { filters }); }
 export function useInAppNotifications(filters?: Record<string, unknown>) { return useCrud("inAppNotifications", inAppNotificationService, { filters }); }
-export function useSuccessionCandidates(filters?: Record<string, unknown>) { return useCrud("successionCandidates", successionCandidateService, { filters }); }
+export function useSuccessionCandidates(filters?: Record<string, unknown>, options?: { enabled?: boolean }) { return useCrud("successionCandidates", successionCandidateService, { filters, enabled: options?.enabled }); }
 export function usePulseSurveys(filters?: Record<string, unknown>) { return useCrud("pulseSurveys", pulseSurveyService, { filters }); }
 export function usePulseSurveyResponses(filters?: Record<string, unknown>) { return useCrud("pulseSurveyResponses", pulseSurveyResponseService, { filters }); }
 export function useSettings(filters?: Record<string, unknown>) { return useCrud("settings", settingService, { filters }); }

@@ -284,14 +284,7 @@ export function OffboardingModule() {
           >
             {selected?.id === r.id ? "Selected" : "View"}
           </Button>
-          <EntityRowActions
-            entity="offboardingProcesses" module="offboarding"
-            id={r.id}
-            name={r.name}
-            editActionId="create-offboarding"
-            approveStatus="COMPLETED"
-            rejectStatus="CANCELLED"
-          />
+          <ExitActions exit={r} />
         </div>
       ),
     },
@@ -607,6 +600,36 @@ export function OffboardingModule() {
   );
 }
 
+/* ---------------- Row menu for an open exit ---------------- */
+
+function ExitActions({ exit }: { exit: { id: string; name: string; checklist: { done: boolean }[] } }) {
+  const canEdit = useCan("offboarding", "edit");
+  const done = exit.checklist.filter((c) => c.done).length;
+  return (
+    <EntityRowActions
+      entity="offboardingProcesses" module="offboarding"
+      id={exit.id}
+      name={exit.name}
+      editActionId="create-offboarding"
+      approveStatus={canEdit ? "COMPLETED" : undefined}
+      rejectStatus={canEdit ? "CANCELLED" : undefined}
+      approveCopy={{
+        label: "Complete exit",
+        done: "has been offboarded",
+        confirm: {
+          title: `Complete ${exit.name}'s exit?`,
+          description: `${done} of ${exit.checklist.length} checklist tasks are done. They will be marked as terminated, their login suspended, and they will be signed out everywhere.`,
+        },
+      }}
+      rejectCopy={{
+        label: "Cancel exit",
+        done: "stays with the company",
+        confirm: { title: `Cancel ${exit.name}'s exit?`, description: "They go back to being an active employee." },
+      }}
+    />
+  );
+}
+
 /* ---------------- Scheduled list ---------------- */
 
 function ScheduledList({
@@ -641,7 +664,10 @@ function ScheduledList({
                   <p className="truncate text-[12px] text-muted-foreground">{e.role} · {e.department}</p>
                 </div>
               </div>
-              <Badge variant={REASON_TONE[e.reason]} size="sm">{REASON_LABEL[e.reason]}</Badge>
+              <div className="flex shrink-0 items-center gap-1">
+                <Badge variant={REASON_TONE[e.reason]} size="sm">{REASON_LABEL[e.reason]}</Badge>
+                <ExitActions exit={e} />
+              </div>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border/60 pt-3">
               <div>

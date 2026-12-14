@@ -1,6 +1,8 @@
 import type { Prisma, PrismaClient, ApprovalStatus } from '@prisma/tenant-client';
 import type { PermissionScope } from '../utils/permissionScope';
 import { NotificationService } from './notificationService';
+import { resolveLeavePolicy } from './leaveRules';
+import { ensureBalance } from './leaveService';
 
 const notificationService = new NotificationService();
 
@@ -157,10 +159,9 @@ export class LeaveEncashmentService {
     const reqDate = input.requestedDate ? new Date(input.requestedDate) : new Date();
     const year = reqDate.getUTCFullYear();
 
-    const balance = await db.leaveBalance.findUnique({
-      where: { employeeId_leaveTypeId_year: { employeeId, leaveTypeId: input.leaveTypeId, year } },
-    });
-    const remaining = balance ? Number(balance.remaining) : 0;
+    const policy = await resolveLeavePolicy(input.leaveTypeId, workspaceId, db);
+    const balance = await ensureBalance(employeeId, input.leaveTypeId, year, workspaceId, policy, db);
+    const remaining = Number(balance.remaining);
 
     // CRIT-03: Deduct pending unapproved encashment requests to prevent double spending
     const pendingAgg = await db.leaveEncashment.aggregate({
@@ -171,7 +172,10 @@ export class LeaveEncashmentService {
     const effectiveRemaining = remaining - pendingDays;
 
     if (effectiveRemaining < roundedDays) {
-      throw new Error(`Insufficient balance. You have ${remaining} day(s) total remaining, but ${pendingDays} day(s) are pending approval.`);
+      throw new Error(
+        `Insufficient balance: ${remaining} day(s) remaining` +
+          (pendingDays > 0 ? `, of which ${pendingDays} are already pending approval.` : '.'),
+      );
     }
 
     // Stored in cents; `input.ratePerDay` arrives in major currency units (dollars).

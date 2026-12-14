@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 import type { PermissionScope } from '../utils/permissionScope';
+import { leaveBalanceService } from './leaveBalanceService';
 
 /* ────────────────────────────────────────────────────────────────────
    Dashboard summary — one payload feeding every dashboard panel.
@@ -482,15 +483,7 @@ export class DashboardService {
         },
         select: { status: true, totalHours: true },
       }),
-      db.leaveBalance.findMany({
-        where: { workspaceId, employeeId, year: now.getFullYear() },
-        select: {
-          allocated: true,
-          used: true,
-          remaining: true,
-          leaveType: { select: { name: true, color: true, isActive: true } },
-        },
-      }),
+      leaveBalanceService.list({ employeeId }, { employeeId, departmentId: null, scope: 'own' }, workspaceId, db),
       db.leaveRequest.count({
         where: { workspaceId, employeeId, status: { in: [...PENDING_LEAVE_STATUSES] }, deletedAt: null },
       }),
@@ -510,7 +503,8 @@ export class DashboardService {
         select: { tasks: { where: { deletedAt: null }, select: { completedAt: true } } },
       }),
       db.payrollItem.findFirst({
-        where: { employeeId, payrollRun: { workspaceId, deletedAt: null } },
+        // A slip is the employee's to see only once its run is approved.
+        where: { employeeId, payrollRun: { workspaceId, deletedAt: null, status: { in: ['APPROVED', 'PAID'] } } },
         orderBy: { payrollRun: { runDate: 'desc' } },
         select: { netPay: true, payrollRun: { select: { period: true, status: true } } },
       }),
@@ -536,14 +530,7 @@ export class DashboardService {
         : null,
       month,
       leaveBalances: balances
-        .filter((b) => b.leaveType.isActive)
-        .map((b) => ({
-          type: b.leaveType.name,
-          color: b.leaveType.color,
-          allocated: decimal(b.allocated),
-          used: decimal(b.used),
-          remaining: decimal(b.remaining),
-        }))
+        .map((b) => ({ type: b.leaveTypeName, color: b.color, allocated: b.allocated, used: b.used, remaining: b.remaining }))
         .sort((a, b) => b.allocated - a.allocated)
         .slice(0, 4),
       requests: {

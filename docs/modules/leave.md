@@ -18,7 +18,7 @@ Employees request time off. Managers and HR approve it through a two-stage flow.
 |---|---|---|
 | **Leave type** | Tenant-wide | Code, name, colour, `isPaid`, `isEncashable` (may be cashed out via [Leave encashment](leave-encashment.md)), active flag, sort order. |
 | **Leave policy** | Per leave type; tenant-wide default (`workspaceId = null`) or workspace-specific override | The rule card. Only **one active policy** per (type, workspace) scope. Creating or activating a new one supersedes the previous active policy, which is kept as history. Rows outside their `effectiveFrom`/`effectiveTo` window are ignored. |
-| **Leave balance** | One row per employee × type × year | `allocated`, `used`, `carryOver`, `remaining = allocated + carryOver − used`. Created lazily the first time it's needed. HR can also create or adjust it by hand. |
+| **Leave balance** | One row per employee × type × year | `allocated`, `used`, `carryOver`, `remaining = allocated + carryOver − used`. The row is created the first time it's needed; until then lists show the entitlement the policy grants today. HR can also create or adjust it by hand. |
 | **Ledger entry** | Per balance movement | `ACCRUAL`, `CONSUMPTION`, `REVERSAL`, `CARRY_OVER`, `COMP_TIME_CREDIT`, `ENCASHMENT`, `ADJUSTMENT`, `EXPIRY`. Approved leave writes `CONSUMPTION`; cancelling or rejecting approved leave writes `REVERSAL`. |
 | **Leave request** | Per employee | Type, start/end date, `halfDay`, computed `days`, reason (≤ 500 chars), optional supporting document, status. |
 
@@ -56,6 +56,7 @@ submit ──► PENDING_MANAGER ──(manager approves)──► PENDING_HR �
    - The manager is notified (`leavePendingManagerApproval`).
 2. **Manager stage.** A `team`-scope approver moves it `PENDING_MANAGER → PENDING_HR` and records `managerApprovedBy/At`.
 3. **HR stage.** Only an `all`-scope approver (HR/Admin) can move it to `APPROVED`. HR can also approve straight from `PENDING_MANAGER`, skipping the manager. A manager acting on a `PENDING_HR` request is refused.
+   - **Nobody decides their own request**, at either stage. Only a Super Admin is exempt, so a workspace with one approver is never stuck.
 4. **Approval** checks the balance (balance-tracked types only), then deducts it and writes a `CONSUMPTION` ledger entry, in one transaction. This is the only place balance is checked or leaves an employee's pool, so an employee *can* submit more than they have; the request fails at final approval.
 5. **Reject / cancel.** If the request was already approved, a `REVERSAL` ledger entry refunds the days. Rejecting or cancelling twice can't double-refund, because the refund is driven by the ledger, not by the status.
 6. **Editing dates** recomputes `days` and re-runs every policy rule. Dates of an approved request can't be changed; cancel it first.

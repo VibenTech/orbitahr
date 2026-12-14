@@ -427,7 +427,6 @@ function OpenRolesTable({ jobs, isLoading }: { jobs: Job[]; isLoading: boolean }
           </div>
           <div className="min-w-0">
             <p className="truncate font-medium text-foreground">{r.title}</p>
-            <p className="font-mono text-[11px] text-muted-foreground">{r.id}</p>
           </div>
         </div>
       ),

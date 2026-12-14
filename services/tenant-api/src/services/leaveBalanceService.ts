@@ -1,12 +1,14 @@
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 import { serializableTransaction } from '../utils/serializableTransaction';
 import type { PermissionScope } from '../utils/permissionScope';
+import { estimateAllocation, isBalanceTracked, resolveLeavePolicy } from './leaveRules';
 
 /* ────────────────────────────────────────────────────────────────────
    LeaveBalance service — workspace-scoped, one row per
    (employee, leaveType, year). Rows are created lazily the first time
-   a balance is touched (see leaveService.ensureBalance); this service
-   additionally supports HR manually creating/adjusting a balance.
+   a balance is touched (see leaveService.ensureBalance), so list() fills
+   the gaps with the entitlement the policy grants today, without saving
+   it. HR can also create/adjust a balance manually.
 ──────────────────────────────────────────────────────────────────── */
 
 const BALANCE_INCLUDE = {
@@ -73,16 +75,18 @@ export interface UpsertLeaveBalanceInput {
   carryOver?: number;
 }
 
+/** The employees a viewer's scope covers. */
+function employeeScopeWhere(viewer: LeaveBalanceViewer): Prisma.EmployeeWhereInput {
+  const self = { id: viewer.employeeId ?? '__none__' };
+  if (viewer.scope === 'own') return self;
+  if (viewer.scope === 'team') return { OR: [self, { managerId: viewer.employeeId ?? '__none__' }] };
+  if (viewer.scope === 'department') return { OR: [self, { departmentId: viewer.departmentId ?? '__none__' }] };
+  return {};
+}
+
 /** Row-visibility filter for a viewer's scope — shared by list() and idsInScope(). */
 function scopeWhere(viewer: LeaveBalanceViewer): Prisma.LeaveBalanceWhereInput {
-  if (viewer.scope === 'own') return { employeeId: viewer.employeeId ?? '__none__' };
-  if (viewer.scope === 'team') {
-    return { employee: { OR: [{ id: viewer.employeeId ?? '__none__' }, { managerId: viewer.employeeId ?? '__none__' }] } };
-  }
-  if (viewer.scope === 'department') {
-    return { employee: { OR: [{ id: viewer.employeeId ?? '__none__' }, { departmentId: viewer.departmentId ?? '__none__' }] } };
-  }
-  return {};
+  return viewer.scope === 'all' ? {} : { employee: employeeScopeWhere(viewer) };
 }
 
 /** A balance is a count of days — none of its components may go negative. */
@@ -108,7 +112,67 @@ export class LeaveBalanceService {
     where.year = filters.year ?? new Date().getFullYear();
 
     const rows = await db.leaveBalance.findMany({ where, include: BALANCE_INCLUDE, orderBy: [{ employee: { firstName: 'asc' } }] });
-    return rows.map(toRow);
+    return [...rows.map(toRow), ...(await this.untouchedBalances(rows, filters, viewer, where.year as number, workspaceId, db))]
+      .sort((a, b) => a.employeeName.localeCompare(b.employeeName));
+  }
+
+  /**
+   * Entitlements nobody has drawn on yet: without these an employee sees "no
+   * balance" until their first approval. Only for the current year, where the
+   * policy in force is the one that will apply.
+   */
+  private async untouchedBalances(
+    saved: LeaveBalanceWithRelations[],
+    filters: LeaveBalanceListFilters,
+    viewer: LeaveBalanceViewer,
+    year: number,
+    workspaceId: string,
+    db: PrismaClient,
+  ): Promise<LeaveBalanceRow[]> {
+    if (year !== new Date().getFullYear()) return [];
+    const types = await db.leaveType.findMany({
+      where: { isActive: true, deletedAt: null, ...(filters.leaveTypeId ? { id: filters.leaveTypeId } : {}) },
+      select: { id: true, name: true, color: true },
+    });
+    const granted = (
+      await Promise.all(types.map(async (type) => ({ type, policy: await resolveLeavePolicy(type.id, workspaceId, db) })))
+    ).filter(({ policy }) => isBalanceTracked(policy));
+    if (granted.length === 0) return [];
+
+    const employees = await db.employee.findMany({
+      where: {
+        workspaceId,
+        deletedAt: null,
+        status: { not: 'TERMINATED' },
+        AND: [employeeScopeWhere(viewer), filters.employeeId ? { id: filters.employeeId } : {}],
+      },
+      select: { id: true, firstName: true, lastName: true, department: { select: { name: true } } },
+    });
+    const known = new Set(saved.map((b) => `${b.employeeId}:${b.leaveTypeId}`));
+    const now = new Date().toISOString();
+    return employees.flatMap((e) =>
+      granted
+        .filter(({ type }) => !known.has(`${e.id}:${type.id}`))
+        .map(({ type, policy }) => {
+          const allocated = estimateAllocation(policy, year);
+          return {
+            id: `entitlement:${e.id}:${type.id}`,
+            employeeId: e.id,
+            employeeName: `${e.firstName} ${e.lastName}`.trim(),
+            department: e.department?.name ?? 'Unassigned',
+            leaveTypeId: type.id,
+            leaveTypeName: type.name,
+            color: type.color,
+            year,
+            allocated,
+            used: 0,
+            carryOver: 0,
+            remaining: allocated,
+            createdAt: now,
+            updatedAt: now,
+          };
+        }),
+    );
   }
 
   async getById(id: string, workspaceId: string, db: PrismaClient): Promise<LeaveBalanceRow | null> {

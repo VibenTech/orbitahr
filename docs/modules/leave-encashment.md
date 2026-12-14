@@ -9,7 +9,7 @@ Lets an employee turn unused paid leave into money. An approved encashment takes
 | Actor | What they do |
 |---|---|
 | **Employee** | Requests encashment for **themselves**, cancels their own pending request. |
-| **People Manager** | Sees their team's requests. Approves only if granted `leave-encashment:approve` (not in the default manager role). |
+| **People Manager** | Sees their team's requests. Approves or rejects them. |
 | **HR Manager** | Sees all, approves or rejects. |
 | **Super Admin** | Everything, including delete. |
 
@@ -28,7 +28,7 @@ PENDING ──approve──► APPROVED   (ENCASHMENT ledger entry, balance redu
 1. **Request** — `POST /api/leave-encashment` with leave type, days (> 0) and rate per day (> 0).
    - An own-scope user can only request for themselves (`You can only create encashment requests for yourself`). A team/department-scope user can request only for employees in their team or department.
    - **Balance check at request time.** The days asked for must fit within what's left after subtracting the employee's other pending encashments: `Insufficient balance. You have 10 day(s) total remaining, but 4 day(s) are pending approval.`
-2. **Approve** — `POST /api/leave-encashment/:id/approve` (`leave-encashment:approve`). The balance is checked again. Then, in one transaction, an `ENCASHMENT` ledger entry with negative days is posted and the balance is reduced (`Insufficient balance to approve this encashment` if it no longer fits).
+2. **Approve** — `POST /api/leave-encashment/:id/approve` (`leave-encashment:approve`, for requests inside the approver's scope). Nobody decides their own request; only a Super Admin is exempt. The balance is checked again. Then, in one transaction, an `ENCASHMENT` ledger entry with negative days is posted and the balance is reduced (`Insufficient balance to approve this encashment` if it no longer fits).
 3. **Reject** — `POST /:id/reject` with an optional reason.
 4. **Cancel** — `POST /:id/cancel`. Only the requester, only while pending (`You can only cancel your own request`, `Only pending requests can be cancelled`). A cancelled request is soft-deleted, not given a status, so it simply disappears from lists. Encashments aren't in the [Trash](settings.md#trash) registry, so a cancellation can't be undone from the UI.
 

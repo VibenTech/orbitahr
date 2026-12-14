@@ -87,6 +87,12 @@ function columnWidthStyle(width?: string): React.CSSProperties | undefined {
     : undefined;
 }
 
+/** Pixels a column needs to stay readable, taken from its declared width. */
+function columnMinPx(width?: string): number {
+  const px = width?.match(/(\d+)px/);
+  return px ? Number(px[1]) : 140;
+}
+
 export function DataTable<T extends object>({
   columns,
   data,
@@ -290,7 +296,12 @@ export function DataTable<T extends object>({
       {/* Table */}
       <div className="relative overflow-hidden rounded-xl border border-border bg-card shadow-premium">
         <div className="overflow-x-auto scrollbar-thin">
-          <table className="w-full table-fixed border-collapse text-sm">
+          {/* A fixed-layout table ignores per-column min widths, so the total is
+              set here: narrow screens scroll instead of crushing columns. */}
+          <table
+            className="w-full table-fixed border-collapse text-sm"
+            style={{ minWidth: visibleColumns.reduce((sum, col) => sum + columnMinPx(col.width), hasSelection ? 40 : 0) }}
+          >
             {caption && <caption className="sr-only">{caption}</caption>}
             <thead>
               <tr className="border-b border-border bg-muted/40">

@@ -23,8 +23,9 @@ async function leaveType(code: string, name: string, policy: Record<string, unkn
   return t;
 }
 
-async function balance(employeeId: string, leaveTypeId: string): Promise<{ remaining: number; used: number } | undefined> {
-  const r = await w.hr.api.get('/api/employee-leave-balances', undefined, { query: { employeeId } });
+/** The balance for the year `on` falls in: leave booked in December can land in January. */
+async function balance(employeeId: string, leaveTypeId: string, on = monday(0)): Promise<{ remaining: number; used: number } | undefined> {
+  const r = await w.hr.api.get('/api/employee-leave-balances', undefined, { query: { employeeId, year: on.slice(0, 4) } });
   const row = rowsOf(r).find((b) => b.leaveTypeId === leaveTypeId);
   return row && { remaining: Number(row.remaining), used: Number(row.used) };
 }
@@ -53,7 +54,7 @@ describe('Two-stage approval and the balance ledger', () => {
     expect(notes.length).toBeGreaterThan(0);
   });
   it('the balance is not touched while pending', async () => {
-    const b = await balance(w.employee.employeeId, annual);
+    const b = await balance(w.employee.employeeId, annual, monday(1));
     expect(b?.used ?? 0).toBe(0);
   });
   it('a peer (no team relation) cannot see or approve it', async () => {
@@ -73,7 +74,7 @@ describe('Two-stage approval and the balance ledger', () => {
   it('HR approves → APPROVED, balance debited, employee emailed', async () => {
     const r = await w.hr.api.patch(`/api/leave/${reqId}`, { status: 'approved' });
     expect(status(r)).toBe('approved');
-    expect((await balance(w.employee.employeeId, annual))?.used).toBe(2);
+    expect((await balance(w.employee.employeeId, annual, monday(1)))?.used).toBe(2);
     expect((await emailsTo(w.employee.email)).length).toBeGreaterThan(0);
   });
   it('dates of an approved request are locked', async () => {
@@ -82,9 +83,9 @@ describe('Two-stage approval and the balance ledger', () => {
   });
   it('cancelling the approved request refunds the days exactly once', async () => {
     expect((await w.employee.api.post(`/api/leave/${reqId}/cancel`)).status).toBeLessThan(300);
-    expect((await balance(w.employee.employeeId, annual))?.used).toBe(0);
+    expect((await balance(w.employee.employeeId, annual, monday(1)))?.used).toBe(0);
     await w.employee.api.post(`/api/leave/${reqId}/cancel`);
-    expect((await balance(w.employee.employeeId, annual))?.used).toBe(0);
+    expect((await balance(w.employee.employeeId, annual, monday(1)))?.used).toBe(0);
     const ledger = await db.leaveLedgerEntry.findMany({ where: { leaveRequestId: reqId } });
     expect(ledger.map((l) => l.entryType).sort()).toEqual(['CONSUMPTION', 'REVERSAL']);
   });
@@ -100,17 +101,34 @@ describe('Routing shortcuts', () => {
     const r = await w.peer.api.post('/api/leave', { leaveTypeId: annual, startDate: monday(2), endDate: monday(2) });
     expect(status(r)).toBe('pending_hr');
   });
+  it('a manager and HR cannot decide their own request; another approver can', async () => {
+    const mine = idOf(await w.manager.api.post('/api/leave', { leaveTypeId: annual, startDate: monday(7), endDate: monday(7) }));
+    expect((await w.manager.api.patch(`/api/leave/${mine}`, { status: 'approved' })).status).toBe(403);
+    expect(status(await w.hr.api.patch(`/api/leave/${mine}`, { status: 'approved' }))).toBe('approved');
+
+    const hrs = idOf(await w.hr.api.post('/api/leave', { leaveTypeId: annual, startDate: monday(7), endDate: monday(7) }));
+    const own = await w.hr.api.patch(`/api/leave/${hrs}`, { status: 'approved' });
+    expect(own.status).toBe(403);
+    expect(own.body.message).toMatch(/your own/);
+    expect(status(await w.owner.api.patch(`/api/leave/${hrs}`, { status: 'approved' }))).toBe('approved');
+  });
+  it('lists show the entitlement before anything is approved', async () => {
+    const untouched = await balance(w.noperm.employeeId, annual, new Date().toISOString());
+    expect(untouched?.remaining).toBeGreaterThan(0);
+    expect(untouched?.used).toBe(0);
+    expect(await db.leaveBalance.count({ where: { employeeId: w.noperm.employeeId } })).toBe(0);
+  });
   it('a policy that does not require approval approves and debits on submission', async () => {
     const r = await w.employee.api.post('/api/leave', { leaveTypeId: instant, startDate: monday(3), endDate: monday(3) });
     expect(status(r)).toBe('approved');
-    expect((await balance(w.employee.employeeId, instant))?.used).toBe(1);
+    expect((await balance(w.employee.employeeId, instant, monday(3)))?.used).toBe(1);
   });
   it('rejecting an approved request refunds it', async () => {
     const id = idOf(await w.peer.api.post('/api/leave', { leaveTypeId: annual, startDate: monday(4), endDate: monday(4) }));
     await w.hr.api.patch(`/api/leave/${id}`, { status: 'approved' });
-    const before = (await balance(w.peer.employeeId, annual))!.used;
+    const before = (await balance(w.peer.employeeId, annual, monday(4)))!.used;
     await w.hr.api.patch(`/api/leave/${id}`, { status: 'rejected' });
-    expect((await balance(w.peer.employeeId, annual))!.used).toBe(before - 1);
+    expect((await balance(w.peer.employeeId, annual, monday(4)))!.used).toBe(before - 1);
   });
 });
 

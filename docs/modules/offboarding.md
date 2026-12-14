@@ -47,8 +47,10 @@ start ──► IN_PROGRESS ──complete──► COMPLETED   (employee TERMIN
 `GET /api/offboarding/:id/settlement` returns a pro-rated final salary for the month of the last working day:
 
 ```
-finalSalary = (salary ÷ days in that month) × day-of-month of the last working date
+finalSalary = (monthly base salary ÷ days in that month) × day-of-month of the last working date
 ```
+
+The monthly base comes from the employee's compensation in force on that date, the same record payroll reads. The settlement is available through the API only; no screen shows it yet.
 
 ## Access to a single process
 `GET /api/offboarding/:id` is open to HR, the leaving employee and their manager; anyone else gets `Access denied`.
