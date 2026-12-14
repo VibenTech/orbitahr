@@ -30,6 +30,8 @@ function makeDb(overrides: Record<string, any> = {}) {
       findFirst: mock(async () => null),
       upsert: mock(async ({ create }: any) => ({ id: 'att-1', ...create })),
     },
+    workspace: { findUnique: mock(async () => ({ timezone: null })) },
+    tenantConfig: { findFirst: mock(async () => ({ timezone: 'UTC' })) },
     attendancePolicy: { findFirst: mock(async () => null) },
     biometricDevice: { update: mock(async () => DEVICE) },
     deviceCommand: {

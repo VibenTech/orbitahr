@@ -858,9 +858,9 @@ function Categories({ categories, onRefresh }: { categories: ExpenseCategoryOpti
       </Card>
 
       {categories.length === 0 ? (
-        <div className="flex items-center justify-center py-16">
-          <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
-        </div>
+        <p className="py-16 text-center text-[13px] text-muted-foreground">
+          No categories yet. Employees need at least one to submit a claim.
+        </p>
       ) : (
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {categories.map((c) => {

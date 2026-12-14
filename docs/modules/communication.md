@@ -63,9 +63,9 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | PUT | `/api/communication/groups/:groupId` | `communication:edit` |
 | DELETE | `/api/communication/groups/:groupId` | `communication:delete` |
 | GET | `/api/communication/alerts` | `communication:view` |
-| POST | `/api/communication/alerts` | `communication:create` |
-| PUT | `/api/communication/alerts/:id` | `communication:edit` |
-| DELETE | `/api/communication/alerts/:id` | `communication:delete` |
+| POST | `/api/communication/alerts` | `announcements:create` |
+| PUT | `/api/communication/alerts/:id` | `announcements:edit` |
+| DELETE | `/api/communication/alerts/:id` | `announcements:delete` |
 <!-- END:endpoints -->
 
 ## Known gaps

@@ -33,7 +33,12 @@ function handlerFor(router: any, method: string, path: string) {
 function mockReqRes(db: PrismaClient, workspaceId: string, params: Record<string, string> = {}) {
   const req = {
     db,
-    user: { userId: 'u', workspaceId, employeeId: null, isSuperAdmin: false },
+    // The widest grant there is: only the workspace may keep these rows apart.
+    user: {
+      userId: 'u', workspaceId, employeeId: null, isSuperAdmin: false,
+      permissions: ['projects:view', 'projects:edit', 'projects:delete'],
+      detailedPermissions: ['view', 'edit', 'delete'].map((action) => ({ module: 'projects', action, scope: 'all' })),
+    },
     userPermissions: [],
     params,
     query: {},

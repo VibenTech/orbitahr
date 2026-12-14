@@ -1,5 +1,6 @@
 import type { PrismaClient, BiometricDevice, PunchType, PunchMethod } from '@prisma/tenant-client';
 import { recomputeMetrics } from './attendanceService';
+import { calendarDay, getWorkspaceTimezone } from '../utils/workspaceTime';
 
 /* ────────────────────────────────────────────────────────────────────
    iClock / ZKTeco ADMS ("Push SDK") protocol service.
@@ -100,10 +101,6 @@ export function parseAttlog(body: string): { punches: ParsedPunch[]; invalid: nu
   }
 
   return { punches, invalid };
-}
-
-function startOfUtcDay(d: Date): Date {
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 }
 
 export class IclockService {
@@ -223,7 +220,7 @@ export class IclockService {
     db: PrismaClient,
   ): Promise<void> {
     const workspaceId = device.workspaceId;
-    const date = startOfUtcDay(punch.punchTime);
+    const date = calendarDay(punch.punchTime, await getWorkspaceTimezone(workspaceId, db));
 
     await db.$transaction(async (tx) => {
       // Soft-deleted rows still occupy the [employeeId, date] slot, so revive

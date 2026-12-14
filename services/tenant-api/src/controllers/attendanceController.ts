@@ -4,6 +4,8 @@ import { attendanceService, attendanceRowsToCsv, type AttendanceViewer } from '.
 import { auditService } from '../services/auditService';
 import { resolveWidestScope } from '../utils/permissionScope';
 import { getDb } from '../utils/getDb';
+import { isDecidingOwnRequest } from '../utils/ownDecision';
+import { getWorkspaceTimezone } from '../utils/workspaceTime';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
@@ -117,7 +119,7 @@ export class AttendanceController {
         req.user!.workspaceId!,
         getDb(req),
       );
-      const csv = attendanceRowsToCsv(rows);
+      const csv = attendanceRowsToCsv(rows, await getWorkspaceTimezone(req.user!.workspaceId!, getDb(req)));
       const stamp = new Date().toISOString().slice(0, 10);
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', `attachment; filename="attendance-${stamp}.csv"`);
@@ -193,6 +195,7 @@ export class AttendanceController {
         },
         req.user!.workspaceId!,
         getDb(req),
+        { mayReplaceApproved: (await assertWriteScope(req, 'edit', targetEmployeeId)).ok },
       );
       auditService
         .log(getDb(req), auditService.fromReq(req), 'Create', 'Attendance', row.id, `Logged attendance for ${row.employeeName}`)
@@ -215,13 +218,19 @@ export class AttendanceController {
         res.status(404).json(errorResponse('Attendance record not found'));
         return;
       }
+      if (isApproval && isDecidingOwnRequest(req.user!, existing.employeeId)) {
+        res.status(403).json(errorResponse('You cannot approve or reject your own attendance'));
+        return;
+      }
       const guard = await assertWriteScope(req, isApproval ? 'approve' : 'edit', existing.employeeId);
       if (!guard.ok) {
         res.status(guard.status).json(errorResponse(guard.message));
         return;
       }
 
-      const row = await attendanceService.update(id, body, req.user!.workspaceId!, getDb(req));
+      // A decision carries only the decision: approve alone is not permission to change the times.
+      const patch = isApproval ? { approvalStatus: body.status ?? body.approvalStatus } : body;
+      const row = await attendanceService.update(id, patch, req.user!.workspaceId!, getDb(req));
       auditService
         .log(getDb(req), auditService.fromReq(req), 'Update', 'Attendance', id, `Updated attendance for ${row.employeeName}`)
         .catch(() => null);

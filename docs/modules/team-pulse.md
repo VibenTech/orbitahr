@@ -50,6 +50,7 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | Method | Path | Required permission |
 |---|---|---|
 | GET | `/api/pulse-surveys/summary` | `team-pulse:view` |
+| GET | `/api/pulse-surveys/mine` | Any signed-in user |
 | GET | `/api/pulse-surveys` | `team-pulse:view` |
 | GET | `/api/pulse-surveys/:id` | `team-pulse:view` |
 | POST | `/api/pulse-surveys` | `team-pulse:create` |

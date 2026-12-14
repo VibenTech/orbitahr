@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
+import { assertStillEmployed } from '../utils/activeEmployee';
 
 /* ────────────────────────────────────────────────────────────────────
    ScheduleAssignment service — assigns a Schedule (shift definition) to
@@ -62,6 +63,11 @@ export interface CreateScheduleAssignmentInput {
   endDate?: string;
 }
 
+/** An assignment that ends before it starts covers no day, so it would silently never apply. */
+function assertDateOrder(startDate: Date, endDate?: Date | null): void {
+  if (endDate && endDate < startDate) throw new Error('End date must be on or after the start date');
+}
+
 export class ScheduleAssignmentService {
   async list(filters: ScheduleAssignmentListFilters, workspaceId: string, db: PrismaClient): Promise<ScheduleAssignmentRow[]> {
     const where: Prisma.ScheduleAssignmentWhereInput = { schedule: { workspaceId } };
@@ -79,32 +85,32 @@ export class ScheduleAssignmentService {
   async create(input: CreateScheduleAssignmentInput, workspaceId: string, db: PrismaClient): Promise<ScheduleAssignmentRow> {
     if (!input.scheduleId) throw new Error('Shift is required');
     if (!input.employeeId) throw new Error('Employee is required');
-    const [schedule, employee] = await Promise.all([
-      db.schedule.findFirst({ where: { id: input.scheduleId, workspaceId, deletedAt: null }, select: { id: true } }),
-      db.employee.findFirst({ where: { id: input.employeeId, workspaceId, deletedAt: null }, select: { id: true } }),
-    ]);
+    const schedule = await db.schedule.findFirst({ where: { id: input.scheduleId, workspaceId, deletedAt: null }, select: { id: true } });
     if (!schedule) throw new Error('Shift not found');
-    if (!employee) throw new Error('Employee not found');
+    await assertStillEmployed(input.employeeId, workspaceId, db);
+
+    const startDate = startOfUtcDay(input.startDate ?? new Date());
+    const endDate = input.endDate ? startOfUtcDay(input.endDate) : undefined;
+    assertDateOrder(startDate, endDate);
 
     const assignment = await db.scheduleAssignment.create({
-      data: {
-        scheduleId: input.scheduleId,
-        employeeId: input.employeeId,
-        startDate: startOfUtcDay(input.startDate ?? new Date()),
-        endDate: input.endDate ? startOfUtcDay(input.endDate) : undefined,
-      },
+      data: { scheduleId: input.scheduleId, employeeId: input.employeeId, startDate, endDate },
       include: ASSIGNMENT_INCLUDE,
     });
     return toRow(assignment);
   }
 
   async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<ScheduleAssignmentRow> {
-    const existing = await db.scheduleAssignment.findFirst({ where: { id, schedule: { workspaceId } }, select: { id: true } });
+    const existing = await db.scheduleAssignment.findFirst({
+      where: { id, schedule: { workspaceId } },
+      select: { id: true, startDate: true, endDate: true },
+    });
     if (!existing) throw new Error('Assignment not found');
 
-    const data: Prisma.ScheduleAssignmentUpdateInput = {};
-    if (typeof patch.startDate === 'string') data.startDate = startOfUtcDay(patch.startDate);
-    if (patch.endDate !== undefined) data.endDate = patch.endDate ? startOfUtcDay(patch.endDate as string) : null;
+    const startDate = typeof patch.startDate === 'string' ? startOfUtcDay(patch.startDate) : existing.startDate;
+    const endDate = patch.endDate !== undefined ? (patch.endDate ? startOfUtcDay(patch.endDate as string) : null) : existing.endDate;
+    assertDateOrder(startDate, endDate);
+    const data: Prisma.ScheduleAssignmentUpdateInput = { startDate, endDate };
 
     const assignment = await db.scheduleAssignment.update({ where: { id }, data, include: ASSIGNMENT_INCLUDE });
     return toRow(assignment);

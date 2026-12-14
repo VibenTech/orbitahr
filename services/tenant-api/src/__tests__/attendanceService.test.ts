@@ -1,6 +1,6 @@
 // AttendanceService unit tests — each block pins a defect found in the
 // Attendance production audit, so a regression fails loudly.
-import { describe, it, expect, mock } from 'bun:test';
+import { afterEach, describe, it, expect, mock, setSystemTime } from 'bun:test';
 import { AttendanceService, recomputeMetrics } from '../services/attendanceService';
 
 const WORKSPACE = 'ws-1';
@@ -56,6 +56,8 @@ function makeDb(overrides: Record<string, any> = {}) {
       create: mock(async ({ data }: any) => data),
       findFirst: mock(async () => null),
     },
+    workspace: { findUnique: mock(async () => ({ timezone: null })) },
+    tenantConfig: { findFirst: mock(async () => ({ timezone: 'UTC' })) },
     attendancePolicy: { findFirst: mock(async () => null) },
     scheduleAssignment: { findFirst: mock(async () => null) },
     holiday: { findFirst: mock(async () => null) },
@@ -314,6 +316,45 @@ describe('AttendanceService.update', () => {
     await expect(service.update('att-1', { checkIn: 'lunchtime' }, WORKSPACE, db)).rejects.toThrow(
       /not a valid time/,
     );
+  });
+});
+
+describe('Workspace timezone — the day and lateness follow the office clock', () => {
+  afterEach(() => { setSystemTime(); });
+  const inKarachi = () => makeDb({ workspace: { findUnique: mock(async () => ({ timezone: 'Asia/Karachi' })) } });
+  const punchAt = async (iso: string, db = inKarachi()) => {
+    setSystemTime(new Date(iso));
+    await service.checkIn(EMPLOYEE, WORKSPACE, db);
+    return db.attendance.upsert.mock.calls[0]![0].create;
+  };
+
+  it('marks an 11:00 arrival for a 09:00 shift late, though it is only 06:00 UTC', async () => {
+    const row = await punchAt('2026-07-14T06:00:00Z');
+    expect(row).toMatchObject({ status: 'LATE', lateMinutes: 110, date: new Date('2026-07-14T00:00:00Z') });
+  });
+
+  it('treats a 09:05 arrival as on time', async () => {
+    expect(await punchAt('2026-07-14T04:05:00Z')).toMatchObject({ status: 'PRESENT', lateMinutes: 0 });
+  });
+
+  it('files an early-morning punch under the local day, not the UTC one', async () => {
+    // 02:00 on Wednesday the 15th in Karachi is still the 14th in UTC.
+    expect((await punchAt('2026-07-14T21:00:00Z')).date).toEqual(new Date('2026-07-15T00:00:00Z'));
+  });
+
+  it('falls back to the company timezone when the workspace has none', async () => {
+    const db = makeDb({ tenantConfig: { findFirst: mock(async () => ({ timezone: 'Asia/Karachi' })) } });
+    expect((await punchAt('2026-07-14T06:00:00Z', db)).lateMinutes).toBe(110);
+  });
+
+  it('reads a manual HH:mm entry as office time, through a clock change', async () => {
+    const db = makeDb({ workspace: { findUnique: mock(async () => ({ timezone: 'America/New_York' })) } });
+    await service.create({ employeeId: EMPLOYEE, date: '2026-07-14', checkIn: '09:00', checkOut: '17:00' }, WORKSPACE, db);
+    await service.create({ employeeId: EMPLOYEE, date: '2026-12-14', checkIn: '09:00', checkOut: '17:00' }, WORKSPACE, db);
+    const [summer, winter] = db.attendance.upsert.mock.calls.map((c: any) => c[0].create);
+    expect(summer.checkIn).toEqual(new Date('2026-07-14T13:00:00Z'));
+    expect(winter.checkIn).toEqual(new Date('2026-12-14T14:00:00Z'));
+    expect(summer.totalHours).toBe(8);
   });
 });
 

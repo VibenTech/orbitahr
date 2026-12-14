@@ -43,7 +43,6 @@ import { EntityRowActions } from "@/components/shared/row-actions";
 import { performBulkDelete } from "@/services/crud-dispatcher";
 import { useCanDecide } from "@/hooks/use-can-decide";
 import { changeStatus } from "@/lib/orbita/change-status";
-import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { useOvertime } from "@/hooks/use-entities";
 import { useCan } from "@/hooks/use-permission";
@@ -153,7 +152,7 @@ export function OvertimeModule() {
         breadcrumbs={[{ label: "Time" }, { label: "Overtime" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("overtime")}>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("overtime", overtime)}>
               <Download className="h-4 w-4" /> Export
             </Button>
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-overtime")}>
@@ -168,11 +167,8 @@ export function OvertimeModule() {
         <StatCard
           label="Pending"
           value={pendingCount}
-          change={2}
-          changeLabel="vs last week"
           icon={Clock}
           tone="warning"
-          trend={[2, 3, 3, 4, 3, 4, 4]}
           footer={
             <div className="flex items-center justify-between text-[13px]">
               <span className="text-muted-foreground">{money(overtime.filter((o) => o.status === "pending").reduce((s, o) => s + o.amount, 0))} awaiting</span>
@@ -183,29 +179,20 @@ export function OvertimeModule() {
         <StatCard
           label="Approved (mo)"
           value={`${approvedHours}h`}
-          change={12}
-          changeLabel="vs last month"
           icon={CheckCircle2}
           tone="success"
-          trend={[64, 70, 76, 80, 84, 87, 89]}
         />
         <StatCard
           label="Rejected"
           value={rejectedCount}
-          change={-1}
-          changeLabel="vs last month"
           icon={XCircle}
           tone="destructive"
-          trend={[5, 4, 3, 3, 2, 2, 2]}
         />
         <StatCard
           label="Total Cost"
           value={money(totalCost)}
-          change={8.4}
-          changeLabel="vs last month"
           icon={DollarSign}
           tone="primary"
-          trend={[3200, 3600, 3900, 4200, 4400, 4600, 4820]}
         />
       </div>
 
@@ -312,7 +299,7 @@ export function OvertimeModule() {
                     </div>
                   </div>
                 </div>
-                <Button variant="gradient" size="sm" className="w-full gap-1.5" onClick={() => quickExport("overtime-summary")}>
+                <Button variant="gradient" size="sm" className="w-full gap-1.5" onClick={() => quickExport("overtime-summary", summaryRows)}>
                   <Download className="h-4 w-4" /> Export summary
                 </Button>
               </CardContent>
@@ -526,7 +513,7 @@ function RequestsTable({ items, isLoading }: { items: Overtime[]; isLoading: boo
           } }),
           variant: "destructive",
         },
-        { label: "Export", icon: Download, onClick: () => quickExport("overtime-requests"), variant: "outline" },
+        { label: "Export", icon: Download, onClick: (sel) => quickExport("overtime-requests", sel), variant: "outline" },
         {
           label: "Delete",
           variant: "destructive",
@@ -616,7 +603,7 @@ function SummaryTable({ rows }: { rows: SummaryRow[] }) {
       defaultSort={{ key: "totalHours", dir: "desc" }}
       pageSize={8}
       bulkActions={[
-        { label: "Export", icon: Download, onClick: () => quickExport("overtime-summary"), variant: "outline" },
+        { label: "Export", icon: Download, onClick: (sel) => quickExport("overtime-summary", sel), variant: "outline" },
       ]}
     />
   );

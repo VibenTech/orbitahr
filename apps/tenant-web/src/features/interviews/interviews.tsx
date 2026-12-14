@@ -1,5 +1,6 @@
 "use client";
 
+import { toDateOnlyString } from "@/lib/date-only";
 import * as React from "react";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -132,7 +133,7 @@ function fmtTime(iso?: string, legacyTime?: string): string {
 }
 
 function todayIso(): string {
-  return new Date().toISOString().split("T")[0];
+  return toDateOnlyString(new Date())!;
 }
 
 function isThisWeek(iso?: string): boolean {
@@ -216,7 +217,7 @@ export function InterviewsModule() {
                 variant="outline"
                 size="sm"
                 className="gap-1.5"
-                onClick={() => quickExport("interviews")}
+                onClick={() => quickExport("interviews", interviews)}
               >
                 <Download className="h-4 w-4" /> Export
               </Button>
@@ -238,20 +239,16 @@ export function InterviewsModule() {
         <StatCard
           label="Today"
           value={isLoading ? "—" : todayCount}
-          change={todayCount > 0 ? 2 : 0}
           changeLabel="scheduled"
           icon={CalendarDays}
           tone="primary"
-          trend={[3, 4, 5, 4, 6, 6]}
         />
         <StatCard
           label="This Week"
           value={isLoading ? "—" : weekCount}
-          change={weekCount > 0 ? 3 : 0}
           changeLabel="total meetings"
           icon={VideoIcon}
           tone="info"
-          trend={[12, 14, 15, 16, 17, 18]}
         />
         <StatCard
           label="Pending Feedback"
@@ -273,11 +270,9 @@ export function InterviewsModule() {
         <StatCard
           label="Avg Rating"
           value={isLoading ? "—" : `${avgRating}/5`}
-          change={rated.length > 0 ? 0.2 : 0}
           changeLabel="overall satisfaction"
           icon={Star}
           tone="success"
-          trend={[3.7, 3.8, 3.9, 4.0, 4.0, 4.1]}
         />
       </div>
 
@@ -372,7 +367,7 @@ function ScheduleView({
       d.setDate(monday.getDate() + i);
       return {
         label: d.toLocaleDateString("en-US", { weekday: "short", day: "numeric" }),
-        isoDate: d.toISOString().split("T")[0],
+        isoDate: toDateOnlyString(d)!,
       };
     });
   }, [weekOffset]);
@@ -529,15 +524,6 @@ function ScheduleView({
                           onClick={() => window.open(iv.meetingUrl, "_blank")}
                         >
                           <Link2 className="h-3.5 w-3.5" /> Join
-                        </Button>
-                      ) : isScheduled ? (
-                        <Button
-                          size="sm"
-                          variant="subtle"
-                          className="gap-1.5"
-                          onClick={() => toast.info(`Meeting link not configured for ${candidateName}`)}
-                        >
-                          <Link2 className="h-3.5 w-3.5" /> Link
                         </Button>
                       ) : null}
 
@@ -907,11 +893,7 @@ function FeedbackTable({
       ]}
       defaultSort={{ key: "scheduledAt", dir: "desc" }}
       bulkActions={[
-        {
-          label: "Send reminder",
-          onClick: (sel) => toast.success(`Reminder notifications dispatched to interviewers for ${sel.length} item(s)`),
-        },
-        { label: "Export", onClick: () => quickExport("interviews") },
+        { label: "Export", onClick: (sel) => quickExport("interviews", sel) },
       ]}
     />
   );

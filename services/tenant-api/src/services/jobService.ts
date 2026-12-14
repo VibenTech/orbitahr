@@ -138,6 +138,10 @@ export interface CreateJobInput {
   hiringManagerId?: string;
 }
 
+function assertSalaryRange(min: unknown, max: unknown): void {
+  if (min != null && max != null && Number(min) > Number(max)) throw new Error('Minimum salary cannot be more than the maximum');
+}
+
 export class JobService {
   async list(filters: JobListFilters, workspaceId: string, db: PrismaClient): Promise<JobRow[]> {
     const where: Prisma.JobWhereInput = { workspaceId, deletedAt: null };
@@ -155,6 +159,7 @@ export class JobService {
 
   async create(input: CreateJobInput, workspaceId: string, db: PrismaClient): Promise<JobRow> {
     if (!input.title?.trim()) throw new Error('Job title is required');
+    assertSalaryRange(input.salaryMin, input.salaryMax);
 
     let hiringManagerId: string | undefined;
     if (input.hiringManagerId) {
@@ -191,8 +196,11 @@ export class JobService {
   }
 
   async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<JobRow> {
-    const existing = await db.job.findFirst({ where: { id, workspaceId }, select: { id: true } });
+    const existing = await db.job.findFirst({ where: { id, workspaceId }, select: { id: true, salaryMin: true, salaryMax: true } });
     if (!existing) throw new Error('Job not found');
+    if (patch.salaryMin !== undefined || patch.salaryMax !== undefined) {
+      assertSalaryRange(patch.salaryMin === undefined ? existing.salaryMin : patch.salaryMin, patch.salaryMax === undefined ? existing.salaryMax : patch.salaryMax);
+    }
 
     const data: Prisma.JobUpdateInput = {};
     if (typeof patch.title === 'string' && patch.title.trim()) data.title = patch.title.trim();

@@ -109,6 +109,14 @@ export class JobApplicationService {
     if (!input.candidateName?.trim()) throw new Error('Candidate name is required');
     const job = await db.job.findFirst({ where: { id: input.jobId, workspaceId, deletedAt: null }, select: { id: true } });
     if (!job) throw new Error('Job not found');
+    const email = input.candidateEmail?.trim();
+    if (email) {
+      const duplicate = await db.jobApplication.findFirst({
+        where: { jobId: input.jobId, workspaceId, deletedAt: null, candidateEmail: { equals: email, mode: 'insensitive' } },
+        select: { id: true },
+      });
+      if (duplicate) throw new Error('An application from this email already exists for this job');
+    }
 
     const application = await db.jobApplication.create({
       data: {
@@ -144,7 +152,9 @@ export class JobApplicationService {
     if (patch.rating !== undefined) data.rating = patch.rating === null ? null : Number(patch.rating);
     if (patch.rejectionReason !== undefined) data.rejectionReason = (patch.rejectionReason as string | null)?.toString().trim() || null;
 
-    const stage = normalizeStage(patch.stage ?? patch.status);
+    const requested = patch.stage ?? patch.status;
+    const stage = normalizeStage(requested);
+    if (requested !== undefined && !stage) throw new Error(`Stage must be one of: ${STAGES.join(', ')}`);
     if (stage) {
       data.stage = stage;
       if (stage === 'HIRED') data.hiredAt = new Date();

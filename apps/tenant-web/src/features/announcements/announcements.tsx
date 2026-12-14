@@ -59,6 +59,7 @@ import {
 } from "lucide-react";
 import { useAnnouncements } from "@/hooks/use-entities";
 import { useAnnouncementAnalytics, useAnnouncementEngagement, type AnnouncementAnalytics } from "@/hooks/use-announcement-analytics";
+import { audienceLabel } from "@/lib/orbita/audience";
 import { performStatusChange } from "@/services/crud-dispatcher";
 import { useCan } from "@/hooks/use-permission";
 import type { Announcement, AnnouncementCategory } from "@/types";
@@ -275,7 +276,7 @@ function AnnouncementDetailDialog({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" size="sm" className="gap-1">
-            <Users className="h-3 w-3" /> {a.audience}
+            <Users className="h-3 w-3" /> {audienceLabel(a.audience)}
           </Badge>
           <Badge variant="secondary" size="sm" className="gap-1">
             <Eye className="h-3 w-3" /> {a.views} views
@@ -366,7 +367,6 @@ export function AnnouncementsModule() {
           value={isLoading ? "—" : totals.published}
           icon={Megaphone}
           tone="primary"
-          trend={[4, 5, 6, 7, 7, 8]}
         />
         <StatCard
           label="Scheduled"
@@ -387,14 +387,12 @@ export function AnnouncementsModule() {
           value={isLoading ? "—" : totals.viewsAvg}
           icon={Eye}
           tone="success"
-          trend={[84, 86, 88, 89, 90, 92]}
         />
         <StatCard
           label="Reactions"
           value={isLoading ? "—" : totals.totalReactions}
           icon={Heart}
           tone="destructive"
-          trend={[280, 310, 340, 370, 395, 412]}
         />
       </div>
 
@@ -523,7 +521,7 @@ function FeaturedCard({ announcement: a, onOpen }: { announcement: Announcement;
         <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">{a.body}</p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <Badge variant="outline" size="sm" className="gap-1">
-            <Users className="h-3 w-3" /> {a.audience}
+            <Users className="h-3 w-3" /> {audienceLabel(a.audience)}
           </Badge>
           <Badge variant="secondary" size="sm" className="gap-1">
             <Eye className="h-3 w-3" /> {a.views} views
@@ -585,7 +583,7 @@ function FeedCard({ announcement: a, onOpen }: { announcement: Announcement; onO
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Badge variant="outline" size="sm" className="gap-1">
-            <Users className="h-3 w-3" /> {a.audience}
+            <Users className="h-3 w-3" /> {audienceLabel(a.audience)}
           </Badge>
           <Badge variant="secondary" size="sm" className="gap-1">
             <Eye className="h-3 w-3" /> {a.views} views
@@ -665,7 +663,7 @@ function ScheduledView({ items, isLoading }: { items: Announcement[]; isLoading:
                     <p className="mt-1 truncate text-[13px] font-medium text-foreground">{a.title}</p>
                     <p className="truncate text-[11px] text-muted-foreground">
                       <Users className="mr-1 inline h-3 w-3" />
-                      {a.audience} · by {a.author}
+                      {audienceLabel(a.audience)} · by {a.author}
                     </p>
                   </div>
                   {/* Actions */}
@@ -767,7 +765,7 @@ function DraftsView({ items, isLoading }: { items: Announcement[]; isLoading: bo
                       <Icon className="h-3 w-3" /> {CATEGORY_LABEL[catOf(d)]}
                     </Badge>
                     <Badge variant="outline" size="sm" className="gap-1">
-                      <Users className="h-3 w-3" /> {d.audience}
+                      <Users className="h-3 w-3" /> {audienceLabel(d.audience)}
                     </Badge>
                   </div>
                 </CardContent>

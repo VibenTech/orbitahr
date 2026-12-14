@@ -50,9 +50,14 @@ async function log(
   }
 }
 
+/** Requests whose handler writes its own entry; `auditMutations` skips them. */
+const recorded = new WeakSet<Request>();
+
 export const auditService = {
   log,
+  isRecorded: (req: Request): boolean => recorded.has(req),
   fromReq(req: Request): AuditContext {
+    recorded.add(req);
     return {
       actorId: req.user?.userId,
       actorName: req.user?.email,

@@ -15,6 +15,7 @@ const d = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
 function makeDb(overrides: Record<string, any> = {}) {
   const base = {
+    workspace: { findUnique: mock(async () => ({ timezone: null })) },
     attendancePolicy: { findFirst: mock(async () => ({ workingDays: 'mon,tue,wed,thu,fri' })) },
     tenantConfig: { findFirst: mock(async () => ({ workingDays: 'mon,tue,wed,thu,fri' })) },
     holiday: { findMany: mock(async () => []) },

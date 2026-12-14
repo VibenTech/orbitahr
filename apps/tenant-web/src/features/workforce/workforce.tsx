@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import type { Column } from "@/components/shared/data-table";
 import { cn } from "@/lib/utils";
@@ -772,7 +772,6 @@ function ForecastStat({ label, value, tone, delta }: { label: string; value: str
 
 function ScenariosTab({ scenarios, isLoading, currentHeadcount }: { scenarios: WorkforceScenario[]; isLoading: boolean; currentHeadcount: number }) {
   const { code } = useBaseCurrency();
-  const canApprove = useCan("workforce", "approve");
   const compactCurrency = React.useMemo(
     () => new Intl.NumberFormat("en-US", { style: "currency", currency: code, notation: "compact", maximumFractionDigits: 1 }),
     [code],
@@ -860,12 +859,6 @@ function ScenariosTab({ scenarios, isLoading, currentHeadcount }: { scenarios: W
                 </div>
                 <p className="text-[12px] leading-snug text-muted-foreground">{s.notes}</p>
               </CardContent>
-              <CardFooter className="gap-2 border-t border-border/60">
-                <Button variant="outline" size="sm" className="flex-1 text-[13px]" onClick={() => toast.success(`Comparing ${s.name}`)}>Compare</Button>
-                {canApprove && (
-                  <Button variant="subtle" size="sm" className="flex-1 text-[13px]" onClick={() => toast.success(`${s.name} set as active plan`)}>Set as plan</Button>
-                )}
-              </CardFooter>
             </Card>
           );
         })}

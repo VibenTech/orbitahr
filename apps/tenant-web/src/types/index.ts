@@ -738,6 +738,8 @@ export type PerformanceCalibrationBoard = {
 // ─── Projects & Tasks ───
 
 export type Project = BaseEntity & {
+  /** Whether the signed-in user may change this project and its tasks. */
+  canEdit?: boolean;
   name: string;
   description?: string;
   status: ProjectStatus;
@@ -1856,16 +1858,23 @@ export type OnboardingTemplate = { id: string; name: string; stagesCount: number
 export type ExitInterviewRow = { id: string; name: string; role: string; date: string; sentiment: string; score: number; summary: string };
 export type RetentionRiskRow = { id: string; name: string; role: string; tone: string; risk: number; reason: string };
 
+/** Every figure is measured; null means there are not enough answers to show one. */
 export type PulseSummary = {
-  engagementScore: number; activeSurveys: number; closedSurveys: number; trendingUp: string;
-  trends: { engagement: number[]; active: number[]; closed: number[] };
-  categories: { label: string; value: number; fill: string }[];
-  sentimentTimeline: { m: string; positive: number; neutral: number; negative: number }[];
+  engagementScore: number | null;
+  responseCount: number;
+  activeSurveys: number;
+  closedSurveys: number;
+  /** Points gained or lost: the last 30 days against the 30 before. */
+  scoreChange: number | null;
+  departments: { name: string; score: number; responses: number }[];
+  sentimentTimeline: { m: string; positive: number | null; neutral: number | null; negative: number | null }[];
   topThemes: { text: string; weight: number; tone: "success" | "primary" | "warning" }[];
   comments: { id: string; author: string; dept: string; tone: "positive" | "neutral" | "negative"; text: string; time: string; survey: string }[];
-  departmentTrends: { m: string; Engineering: number; Sales: number; Design: number; People: number }[];
-  biggestMovers: { dept: string; delta: number; tone: "success" | "warning" | "destructive" }[];
+  departmentTrends: { m: string; scores: Record<string, number | null> }[];
+  biggestMovers: { dept: string; delta: number }[];
 };
+/** A survey waiting for the signed-in employee's answer. */
+export type OpenSurvey = { id: string; name: string; deadline: string; isAnonymous: boolean };
 export type CountryRequirement = {
   id: string; name: string; countryCode: string; category: string; description: string | null;
   isCustomByAdmin: boolean; isMandatory: boolean; isExpatOnly: boolean; requiresExpiry: boolean; expiryNoticeDays: number;

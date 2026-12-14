@@ -34,7 +34,7 @@ function commRule(req: Request) {
 export class CommunicationController {
   async getTeammates(req: Request, res: Response) {
     try {
-      const result = await communicationService.getTeammates(getDb(req));
+      const result = await communicationService.getTeammates(req.user!.userId, req.user!.workspaceId!, getDb(req));
       return res.status(200).json(successResponse(result.data, result.message));
     } catch (error) {
       console.error('Error in getTeammates:', error);

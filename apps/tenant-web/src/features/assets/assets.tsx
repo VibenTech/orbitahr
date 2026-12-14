@@ -371,8 +371,7 @@ export function AssetsModule() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total Assets" value={stats?.total ?? assets.length} icon={Boxes} tone="primary" />
         <StatCard label="Assigned" value={assignedCount} icon={UserCheck} tone="success"
-          change={assets.length > 0 ? Math.round((assignedCount / Math.max(assets.length, 1)) * 100) : 0}
-          changeLabel="utilization" />
+          changeLabel={`${Math.round((assignedCount / Math.max(assets.length, 1)) * 100)}% of assets in use`} />
         <StatCard label="Available" value={availableCount} icon={Package} tone="info" />
         <StatCard label="In Repair" value={inRepairCount} icon={Wrench} tone="warning" />
       </div>

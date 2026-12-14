@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateOnly, toDateOnlyString } from "@/lib/date-only";
 import * as React from "react";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -46,11 +47,12 @@ import {
 import { cn } from "@/lib/utils";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
-import { performStatusChange } from "@/services/crud-dispatcher";
+import { changeStatus } from "@/lib/orbita/change-status";
 import { toast } from "sonner";
 import { useAttendanceFeed, useEmployees } from "@/hooks/use-entities";
 import { openAttendanceRulesSheet } from "@/components/shell/attendance-rules-sheet";
 import { useCan } from "@/hooks/use-permission";
+import { useCanDecide } from "@/hooks/use-can-decide";
 import {
   openAttendanceExport,
   exportAttendanceRowsCsv,
@@ -75,7 +77,7 @@ const fmtTime = (iso?: string | null) => {
 
 const fmtDate = (iso: string) => {
   try {
-    return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    return formatDateOnly(iso, "MMM d");
   } catch {
     return iso;
   }
@@ -118,17 +120,6 @@ const SOURCE_LABEL: Record<AttendanceSource, string> = {
   MANUAL: "Manual",
 };
 
-/** Approve/reject a selection of attendance rows via the real API, then toast the result. */
-async function bulkApproval(rows: Attendance[], status: "APPROVED" | "REJECTED") {
-  if (rows.length === 0) return;
-  const verb = status === "APPROVED" ? "approved" : "rejected";
-  const results = await Promise.allSettled(rows.map((r) => performStatusChange("attendance", r.id, status)));
-  const ok = results.filter((r) => r.status === "fulfilled").length;
-  const failed = results.length - ok;
-  if (ok > 0) toast.success(`${ok} record${ok === 1 ? "" : "s"} ${verb}`);
-  if (failed > 0) toast.error(`${failed} record${failed === 1 ? "" : "s"} failed`);
-}
-
 /* ----------------------------------------------------------------------------
  * Static reference data (chart series, not Attendance records)
  * -------------------------------------------------------------------------- */
@@ -170,7 +161,7 @@ export function AttendanceModule() {
   const displayDept = (userId: string) => nameMap.get(userId)?.department ?? "—";
 
   // ─── Today's rows (KPIs + radial + breakdown are all "today" scoped) ────
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = toDateOnlyString(new Date())!;
   const todayRows = React.useMemo(() => attendance.filter((a) => a.date.slice(0, 10) === todayKey), [attendance, todayKey]);
 
   // ─── KPI stats (computed from live data, today only) ────────────────
@@ -193,7 +184,7 @@ export function AttendanceModule() {
     for (let i = 6; i >= 0; i--) {
       const dt = new Date();
       dt.setDate(dt.getDate() - i);
-      days.push({ d: dt.toLocaleDateString("en-US", { weekday: "short" }), key: dt.toISOString().slice(0, 10), present: 0, late: 0, leave: 0, absent: 0 });
+      days.push({ d: dt.toLocaleDateString("en-US", { weekday: "short" }), key: toDateOnlyString(dt)!, present: 0, late: 0, leave: 0, absent: 0 });
     }
     const byKey = new Map(days.map((d) => [d.key, d]));
     for (const a of attendance) {
@@ -273,6 +264,7 @@ export function AttendanceModule() {
           label="Present Today"
           value={isLoading ? "—" : presentCount}
           change={dayOverDay("present")}
+          changeUnit=""
           changeLabel="vs yesterday"
           icon={UserCheck}
           tone="success"
@@ -282,6 +274,7 @@ export function AttendanceModule() {
           label="Late Arrivals"
           value={isLoading ? "—" : lateCount}
           change={dayOverDay("late")}
+          changeUnit=""
           changeLabel="vs yesterday"
           icon={Timer}
           tone="warning"
@@ -291,6 +284,7 @@ export function AttendanceModule() {
           label="On Leave"
           value={isLoading ? "—" : onLeaveCount}
           change={dayOverDay("leave")}
+          changeUnit=""
           changeLabel="vs yesterday"
           icon={Plane}
           tone="info"
@@ -807,7 +801,6 @@ function TodayCheckInsTable({
             toast.success(`Exported ${n} check-in${n === 1 ? "" : "s"}`);
           },
         },
-        { label: "Notify", icon: Clock, onClick: (sel) => toast.success(`Notified ${sel.length} employees`), variant: "outline" },
       ]}
     />
   );
@@ -824,6 +817,8 @@ function TimesheetsTable({
   displayName: (id: string) => string;
   displayDept: (id: string) => string;
 }) {
+  const canApprove = useCan("attendance", "approve");
+  const canDecide = useCanDecide();
   const columns: Column<Attendance>[] = [
     {
       key: "name",
@@ -899,8 +894,8 @@ function TimesheetsTable({
             id={r.id}
             name={displayName(r.userId)}
             editActionId="create-attendance"
-            approveStatus="APPROVED"
-            rejectStatus="REJECTED"
+            approveStatus={canDecide(r.userId) && r.approvalStatus !== "APPROVED" ? "approved" : undefined}
+            rejectStatus={canDecide(r.userId) && r.approvalStatus !== "REJECTED" ? "rejected" : undefined}
           />
         </div>
       ),
@@ -935,23 +930,23 @@ function TimesheetsTable({
       defaultSort={{ key: "total", dir: "desc" }}
       pageSize={8}
       bulkActions={[
-        {
-          label: "Approve",
-          icon: CheckCircle2,
-          onClick: (sel) => bulkApproval(sel, "APPROVED"),
-        },
-        {
-          label: "Reject",
-          icon: AlertTriangle,
-          onClick: (sel) =>
-            openConfirm({
-              title: `Reject ${sel.length} timesheet${sel.length > 1 ? "s" : ""}?`,
-              tone: "destructive",
-              confirmLabel: "Reject",
-              onConfirm: () => bulkApproval(sel, "REJECTED"),
-            }),
-          variant: "destructive",
-        },
+        ...(canApprove
+          ? [
+              { label: "Approve", icon: CheckCircle2, onClick: (sel: Attendance[]) => changeStatus("attendance", sel.map((r) => r.id), "approved") },
+              {
+                label: "Reject",
+                icon: AlertTriangle,
+                onClick: (sel: Attendance[]) =>
+                  openConfirm({
+                    title: `Reject ${sel.length} timesheet${sel.length > 1 ? "s" : ""}?`,
+                    tone: "destructive",
+                    confirmLabel: "Reject",
+                    onConfirm: () => changeStatus("attendance", sel.map((r) => r.id), "rejected"),
+                  }),
+                variant: "destructive" as const,
+              },
+            ]
+          : []),
         {
           label: "Export",
           icon: Download,
@@ -977,6 +972,8 @@ function ExceptionsTable({
   displayName: (id: string) => string;
   displayDept: (id: string) => string;
 }) {
+  const canApprove = useCan("attendance", "approve");
+  const canDecide = useCanDecide();
   // Derive "exceptions" from attendance: rows where isLate, isEarly, or no checkOut
   const exceptions = React.useMemo(
     () => attendance.filter((a) => a.isLate || a.isEarly || (!a.checkOut && !!a.checkIn)),
@@ -1047,8 +1044,8 @@ function ExceptionsTable({
             id={r.id}
             name={displayName(r.userId)}
             editActionId="create-attendance"
-            approveStatus="APPROVED"
-            rejectStatus="REJECTED"
+            approveStatus={canDecide(r.userId) && r.approvalStatus !== "APPROVED" ? "approved" : undefined}
+            rejectStatus={canDecide(r.userId) && r.approvalStatus !== "REJECTED" ? "rejected" : undefined}
           />
         </div>
       ),
@@ -1083,7 +1080,9 @@ function ExceptionsTable({
       defaultSort={{ key: "date", dir: "desc" }}
       pageSize={8}
       bulkActions={[
-        { label: "Resolve", icon: CheckCircle2, onClick: (sel) => bulkApproval(sel, "APPROVED") },
+        ...(canApprove
+          ? [{ label: "Approve", icon: CheckCircle2, onClick: (sel: Attendance[]) => changeStatus("attendance", sel.map((r) => r.id), "approved") }]
+          : []),
         {
           label: "Export",
           icon: Download,
@@ -1093,7 +1092,6 @@ function ExceptionsTable({
           },
           variant: "outline",
         },
-        { label: "Escalate", icon: AlertTriangle, onClick: (sel) => toast.success(`${sel.length} escalated`), variant: "outline" },
       ]}
     />
   );

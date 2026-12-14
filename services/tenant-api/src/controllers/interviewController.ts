@@ -70,9 +70,6 @@ export class InterviewController {
   async create(req: Request, res: Response): Promise<void> {
     try {
       const body = req.body ?? {};
-      const datePart = typeof body.date === 'string' ? body.date.slice(0, 10) : undefined;
-      const timePart = typeof body.time === 'string' && body.time.trim() ? body.time.trim() : '09:00';
-      const scheduledAt = body.scheduledAt ?? (datePart ? `${datePart}T${timePart}` : undefined);
       const row = await interviewService.create(
         {
           jobId: body.jobId,
@@ -81,7 +78,9 @@ export class InterviewController {
           candidateEmail: body.candidateEmail,
           role: body.role,
           type: body.type,
-          scheduledAt,
+          scheduledAt: body.scheduledAt,
+          date: body.date,
+          time: body.time,
           duration: body.duration !== undefined ? Number(body.duration) : undefined,
           location: body.location,
           meetingUrl: body.meetingUrl,

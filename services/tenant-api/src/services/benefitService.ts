@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
+import { assertStillEmployed } from '../utils/activeEmployee';
 import type { PermissionScope } from '../utils/permissionScope';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -254,6 +255,7 @@ export class BenefitService {
 
     const plan = await db.benefitPlan.findFirst({ where: { id: input.benefitPlanId, workspaceId, deletedAt: null, isActive: true } });
     if (!plan) throw new Error('Benefit plan not found or inactive');
+    await assertStillEmployed(employeeId, workspaceId, db);
 
     const effectiveDate = input.effectiveDate ? new Date(input.effectiveDate) : new Date();
 
@@ -303,9 +305,10 @@ export class BenefitService {
 
   // ── Analytics ────────────────────────────────────────────────────
 
-  async getCostAnalytics(workspaceId: string, db: PrismaClient) {
+  /** Premium cost of the enrollments this viewer can see, so own/team viewers don't get company totals. */
+  async getCostAnalytics(viewer: EnrollmentViewer, workspaceId: string, db: PrismaClient) {
     const enrollments = await db.benefitEnrollment.findMany({
-      where: { benefitPlan: { workspaceId, deletedAt: null }, status: 'ACTIVE' },
+      where: { benefitPlan: { workspaceId, deletedAt: null }, status: 'ACTIVE', ...scopeWhere(viewer) },
       include: {
         benefitPlan: { select: { type: true, premium: true } },
         employee: { select: { departmentId: true, department: { select: { name: true } } } },

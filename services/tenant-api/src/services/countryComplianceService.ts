@@ -1,4 +1,5 @@
 import { PrismaClient, ComplianceDocStatus } from '@prisma/tenant-client';
+import { ComplianceValidationError } from './complianceService';
 
 export interface RequiredDocumentField {
   key: 'documentNumber' | 'issueDate' | 'expiryDate' | 'hijriExpiryDate' | 'fileUrl' | 'fileUrlBack';
@@ -207,6 +208,27 @@ export const PRESET_REQUIREMENTS: DefaultRequirementPreset[] = [
   },
 ];
 
+/** Both dates, checked. */
+function documentDates(data: { issueDate?: string | null; expiryDate?: string | null }): { issueDate: Date | null; expiryDate: Date | null } {
+  const issueDate = data.issueDate ? new Date(data.issueDate) : null;
+  const expiryDate = data.expiryDate ? new Date(data.expiryDate) : null;
+  if ((issueDate && Number.isNaN(issueDate.getTime())) || (expiryDate && Number.isNaN(expiryDate.getTime()))) throw new ComplianceValidationError('Enter a valid date');
+  if (issueDate && expiryDate && expiryDate < issueDate) throw new ComplianceValidationError('The expiry date cannot be before the issue date');
+  return { issueDate, expiryDate };
+}
+
+/** The country whose rules apply: the employee's office, else the place they work from. */
+function employeeCountry(employee: { office?: { country?: string | null } | null; location?: string | null }): string {
+  const country = employee.office?.country?.trim();
+  // Offices hold either a code ("PK") or a name ("Pakistan").
+  if (country && country.length <= 3) return country.toUpperCase() === 'GB' ? 'UK' : country.toUpperCase();
+  const location = (country || employee.location || '').toLowerCase();
+  if (/dubai|abu dhabi|sharjah|\buae\b|emirates/.test(location)) return 'AE';
+  if (/saudi|riyadh|jeddah|dammam/.test(location)) return 'SA';
+  if (/pakistan|lahore|karachi|islamabad|rawalpindi|faisalabad/.test(location)) return 'PK';
+  return 'UK';
+}
+
 export const countryComplianceService = {
   /**
    * Seed default requirements for a specific country or all countries in a workspace if none exist.
@@ -352,20 +374,7 @@ export const countryComplianceService = {
     if (!employee) throw new Error('Employee not found');
 
     // Resolve target country code from assigned office or location
-    let targetCountryCode = employee.office?.country || 'UK';
-    if (!targetCountryCode && employee.location) {
-      if (employee.location.toLowerCase().includes('dubai') || employee.location.toLowerCase().includes('uae')) {
-        targetCountryCode = 'AE';
-      } else if (employee.location.toLowerCase().includes('saudi') || employee.location.toLowerCase().includes('riyadh')) {
-        targetCountryCode = 'SA';
-      } else if (employee.location.toLowerCase().includes('pakistan') || employee.location.toLowerCase().includes('lahore') || employee.location.toLowerCase().includes('karachi')) {
-        targetCountryCode = 'PK';
-      } else {
-        targetCountryCode = 'UK';
-      }
-    }
-
-    targetCountryCode = targetCountryCode.toUpperCase();
+    const targetCountryCode = employeeCountry(employee);
 
     // Get requirements for country & office
     const requirements = await this.getRequirements(
@@ -443,7 +452,7 @@ export const countryComplianceService = {
     if (!employee) throw new Error('Employee not found');
 
     const docs = await this.generateEmployeeChecklist(employee.workspaceId, employeeId, db);
-    const countryCode = (employee.office?.country || 'UK').toUpperCase();
+    const countryCode = employeeCountry(employee);
 
     const requirements = docs.map((doc: any) => {
       const requirement = doc.requirement;
@@ -516,12 +525,17 @@ export const countryComplianceService = {
   ) {
     if (!db) throw new Error('DB connection required');
 
-    const issueDate = data.issueDate ? new Date(data.issueDate) : null;
-    const expiryDate = data.expiryDate ? new Date(data.expiryDate) : null;
+    const { issueDate, expiryDate } = documentDates(data);
+
+    for (const link of [data.fileUrl, data.fileUrlBack]) {
+      if (link && !/^(https?:\/\/|\/)/i.test(link)) throw new ComplianceValidationError('File link must start with http:// or https://');
+    }
+    const employee = await db.employee.findFirst({ where: { id: employeeId, workspaceId, deletedAt: null }, select: { id: true } });
+    if (!employee) throw new ComplianceValidationError('Employee not found');
 
     if (data.id) {
       return db.employeeComplianceDoc.update({
-        where: { id: data.id },
+        where: { id: data.id, workspaceId },
         data: {
           documentNumber: data.documentNumber,
           issueDate,
@@ -566,13 +580,14 @@ export const countryComplianceService = {
   ) {
     if (!db) throw new Error('DB connection required');
 
-    return db.employeeComplianceDoc.updateMany({
-      where: { id: docId, workspaceId },
+    const result = await db.employeeComplianceDoc.updateMany({
+      where: { id: docId, workspaceId, deletedAt: null },
       data: {
         verificationStatus: status,
         ...(notes && { notes }),
       },
     });
+    return result.count > 0;
   },
 
   /**
@@ -608,12 +623,15 @@ export const countryComplianceService = {
   ) {
     if (!db) throw new Error('DB connection required');
 
-    const issueDate = data.issueDate ? new Date(data.issueDate) : null;
-    const expiryDate = data.expiryDate ? new Date(data.expiryDate) : null;
+    const { issueDate, expiryDate } = documentDates(data);
+
+    if (!data.visaType?.trim()) throw new ComplianceValidationError('Visa type is required');
+    const employee = await db.employee.findFirst({ where: { id: data.employeeId, workspaceId, deletedAt: null }, select: { id: true } });
+    if (!employee) throw new ComplianceValidationError('Employee not found');
 
     if (data.id) {
       return db.employeeVisaRecord.update({
-        where: { id: data.id },
+        where: { id: data.id, workspaceId },
         data: {
           visaType: data.visaType,
           visaNumber: data.visaNumber,
@@ -659,8 +677,7 @@ export const countryComplianceService = {
 
     const filteredEmployees = employees.filter((emp: { office?: { country?: string | null } | null; location: string }) => {
       if (!countryCode) return true;
-      const empCountry = emp.office?.country || emp.location;
-      return empCountry.toLowerCase().includes(countryCode.toLowerCase());
+      return employeeCountry(emp) === countryCode.toUpperCase();
     });
 
     const totalEmployees = filteredEmployees.length;

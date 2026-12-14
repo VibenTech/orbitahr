@@ -113,6 +113,17 @@ export class PulseSurveysController {
     }
   }
 
+  async listMine(req: Request, res: Response): Promise<void> {
+    try {
+      const reader = { employeeId: req.user!.employeeId ?? null, departmentId: req.user!.departmentId ?? null };
+      const rows = await pulseSurveysService.listOpenFor(reader, req.user!.workspaceId!, getDb(req));
+      res.json({ success: true, data: rows });
+    } catch (error) {
+      logApiError(req, 'pulseSurveys.mine', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load surveys')));
+    }
+  }
+
   async getSummary(req: Request, res: Response): Promise<void> {
     try {
       const data = await pulseSurveysService.getSummary(req.user!.workspaceId!, getDb(req));

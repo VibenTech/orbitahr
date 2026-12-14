@@ -22,10 +22,43 @@ const dateOnly = (d: any): string | null =>
   d ? new Date(d).toISOString().slice(0, 10) : null;
 const toNum = (d: any): number => (d == null ? 0 : Number(d));
 
+/** A client-correctable input problem — routes answer it with 400, not 500. */
+export class ComplianceValidationError extends Error {
+  readonly statusCode = 400;
+}
+
 function parseDate(v: any): Date | null {
   if (v === undefined || v === null || v === '') return null;
   const d = new Date(v);
-  return isNaN(d.getTime()) ? null : d;
+  if (isNaN(d.getTime())) throw new ComplianceValidationError('Enter a valid date');
+  return d;
+}
+
+/** A whole number of people, findings or similar. */
+function toCount(v: any, label: string): number {
+  const n = v === '' || v == null ? 0 : Number(v);
+  if (!Number.isInteger(n) || n < 0) throw new ComplianceValidationError(`${label} must be a whole number, zero or more`);
+  return n;
+}
+
+function toPercent(v: any): number {
+  const n = toNum(v);
+  if (!(n >= 0 && n <= 100)) throw new ComplianceValidationError('Acknowledged must be from 0 to 100%');
+  return n;
+}
+
+/** Matches a label whatever its letter case; anything else is refused. */
+function oneOf(v: any, allowed: readonly string[], label: string): string {
+  const match = allowed.find((option) => option.toLowerCase() === String(v).toLowerCase().replace(/_/g, ' '));
+  if (!match) throw new ComplianceValidationError(`${label} must be one of: ${allowed.join(', ')}`);
+  return match;
+}
+
+/** Links are opened by whoever clicks them, so only web addresses and our own uploads are accepted. */
+function toFileUrl(v: any): string | null {
+  if (!v) return null;
+  if (!/^(https?:\/\/|\/)/i.test(String(v).trim())) throw new ComplianceValidationError('File link must start with http:// or https://');
+  return String(v).trim();
 }
 
 /** Derive a Valid | Expiring | Expired label from an expiry date. */
@@ -81,7 +114,7 @@ export function transformDocument(r: any) {
     fileUrl: r.fileUrl ?? null,
     size: r.sizeLabel ?? '—',
     sizeLabel: r.sizeLabel ?? null,
-    status: r.status ?? 'Active',
+    status: docStatus(r.expiresAt),
     expires: dateOnly(r.expiresAt),
     expiresAt: iso(r.expiresAt),
     createdAt: iso(r.createdAt),
@@ -121,7 +154,7 @@ export function transformCertification(r: any) {
     issuedAt: iso(r.issuedAt),
     expiry: dateOnly(r.expiresAt),
     expiresAt: iso(r.expiresAt),
-    status: r.status ?? 'Valid',
+    status: expiryStatus(r.expiresAt),
     createdAt: iso(r.createdAt),
     updatedAt: iso(r.updatedAt),
     deletedAt: iso(r.deletedAt),
@@ -179,8 +212,8 @@ function policyInput(b: any, isCreate: boolean): any {
     const s = String(b.status).toUpperCase();
     data.status = POLICY_STATUSES.includes(s) ? s : 'ACTIVE';
   }
-  if (b.acknowledged !== undefined) data.acknowledgedPercent = toNum(b.acknowledged);
-  if (b.acknowledgedPercent !== undefined) data.acknowledgedPercent = toNum(b.acknowledgedPercent);
+  if (b.acknowledged !== undefined) data.acknowledgedPercent = toPercent(b.acknowledged);
+  if (b.acknowledgedPercent !== undefined) data.acknowledgedPercent = toPercent(b.acknowledgedPercent);
   if (b.ownerId !== undefined) data.ownerId = b.ownerId || null;
   if (b.body !== undefined) data.body = b.body || null;
   if (b.requireAck !== undefined) data.requireAck = Boolean(b.requireAck);
@@ -201,7 +234,7 @@ function documentInput(b: any): any {
   if (b.type !== undefined) data.docType = b.type;
   if (b.docType !== undefined) data.docType = b.docType;
   if (b.category !== undefined) data.category = b.category || null;
-  if (b.fileUrl !== undefined) data.fileUrl = b.fileUrl || null;
+  if (b.fileUrl !== undefined) data.fileUrl = toFileUrl(b.fileUrl);
   if (b.size !== undefined) data.sizeLabel = b.size || null;
   if (b.sizeLabel !== undefined) data.sizeLabel = b.sizeLabel || null;
   if (b.expires !== undefined || b.expiresAt !== undefined) {
@@ -218,10 +251,10 @@ function trainingInput(b: any): any {
   if (b.name !== undefined) data.name = b.name;
   if (b.category !== undefined) data.category = b.category || null;
   if (b.mandatory !== undefined) data.mandatory = Boolean(b.mandatory);
-  if (b.assigned !== undefined) data.assignedCount = toNum(b.assigned);
-  if (b.assignedCount !== undefined) data.assignedCount = toNum(b.assignedCount);
-  if (b.completed !== undefined) data.completedCount = toNum(b.completed);
-  if (b.completedCount !== undefined) data.completedCount = toNum(b.completedCount);
+  if (b.assigned !== undefined) data.assignedCount = toCount(b.assigned, 'Assigned');
+  if (b.assignedCount !== undefined) data.assignedCount = toCount(b.assignedCount, 'Assigned');
+  if (b.completed !== undefined) data.completedCount = toCount(b.completed, 'Completed');
+  if (b.completedCount !== undefined) data.completedCount = toCount(b.completedCount, 'Completed');
   if (b.due !== undefined || b.dueDate !== undefined) data.dueDate = parseDate(b.dueDate ?? b.due);
   return data;
 }
@@ -240,7 +273,6 @@ function certificationInput(b: any): any {
     data.expiresAt = exp;
     data.status = expiryStatus(exp);
   }
-  if (b.status !== undefined && data.status === undefined) data.status = b.status;
   return data;
 }
 
@@ -248,8 +280,8 @@ function findingInput(b: any): any {
   const data: any = {};
   if (b.title !== undefined) data.title = b.title;
   if (b.category !== undefined) data.category = b.category || null;
-  if (b.severity !== undefined) data.severity = b.severity;
-  if (b.status !== undefined) data.status = b.status;
+  if (b.severity !== undefined) data.severity = oneOf(b.severity, ['Low', 'Medium', 'High', 'Critical'], 'Severity');
+  if (b.status !== undefined) data.status = oneOf(b.status, ['Open', 'In Progress', 'Remediated'], 'Status');
   if (b.ownerId !== undefined) data.ownerId = b.ownerId || null;
   if (b.owner !== undefined) data.ownerName = b.owner || null;
   if (b.ownerName !== undefined) data.ownerName = b.ownerName || null;
@@ -261,10 +293,10 @@ function reportInput(b: any): any {
   const data: any = {};
   if (b.title !== undefined) data.title = b.title;
   if (b.period !== undefined) data.period = b.period || null;
-  if (b.findings !== undefined) data.findingsCount = toNum(b.findings);
-  if (b.findingsCount !== undefined) data.findingsCount = toNum(b.findingsCount);
+  if (b.findings !== undefined) data.findingsCount = toCount(b.findings, 'Findings');
+  if (b.findingsCount !== undefined) data.findingsCount = toCount(b.findingsCount, 'Findings');
   if (b.status !== undefined) data.status = b.status;
-  if (b.fileUrl !== undefined) data.fileUrl = b.fileUrl || null;
+  if (b.fileUrl !== undefined) data.fileUrl = toFileUrl(b.fileUrl);
   if (b.date !== undefined || b.generatedAt !== undefined) {
     const g = parseDate(b.generatedAt ?? b.date);
     if (g) data.generatedAt = g;
@@ -284,11 +316,6 @@ export type ComplianceEntity =
   | 'findings'
   | 'reports';
 
-/** A client-correctable input problem — routes answer it with 400, not 500. */
-export class ComplianceValidationError extends Error {
-  readonly statusCode = 400;
-}
-
 interface EntityCfg {
   model: string;
   transform: (r: any) => any;
@@ -297,14 +324,7 @@ interface EntityCfg {
    *  missing field is a 400 with a readable message, not a 500. */
   required: Array<{ field: string; label: string }>;
   orderBy: any;
-  seed: (workspaceId: string) => any[];
 }
-
-const daysFromNow = (n: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  return d;
-};
 
 const REGISTRY: Record<ComplianceEntity, EntityCfg> = {
   policies: {
@@ -313,15 +333,6 @@ const REGISTRY: Record<ComplianceEntity, EntityCfg> = {
     transform: transformPolicy,
     input: policyInput,
     orderBy: { createdAt: 'desc' },
-    seed: (workspaceId) => [
-      { workspaceId, name: 'Remote Work Policy', category: 'hr', version: '2.1', effectiveDate: daysFromNow(-120), status: 'ACTIVE', acknowledgedPercent: 96, requireAck: true, frequency: 'annual', description: 'Standards for remote and hybrid work arrangements.', requirements: 'Signed acknowledgement from all remote-eligible staff.', lastCheckedAt: daysFromNow(-30) },
-      { workspaceId, name: 'Information Security Policy', category: 'security', version: '3.0', effectiveDate: daysFromNow(-200), status: 'ACTIVE', acknowledgedPercent: 88, requireAck: true, frequency: 'quarterly', description: 'Baseline security controls and acceptable configurations.', requirements: 'MFA enforced, quarterly access review completed.', lastCheckedAt: daysFromNow(-14) },
-      { workspaceId, name: 'GDPR Data Protection', category: 'privacy', version: '1.4', effectiveDate: daysFromNow(-90), status: 'ACTIVE', acknowledgedPercent: 79, requireAck: true, frequency: 'annual', description: 'Handling of personal data under GDPR.', requirements: 'Records of processing kept; DPAs signed with subprocessors.', lastCheckedAt: daysFromNow(-45) },
-      { workspaceId, name: 'Expense & Reimbursement Policy', category: 'finance', version: '2.0', effectiveDate: daysFromNow(-150), status: 'ACTIVE', acknowledgedPercent: 92, requireAck: false, frequency: 'annual', description: 'Rules for business expenses and reimbursements.', requirements: 'Receipts retained for all claims over $25.', lastCheckedAt: daysFromNow(-60) },
-      { workspaceId, name: 'Workplace Health & Safety', category: 'safety', version: '1.2', effectiveDate: daysFromNow(-300), status: 'ACTIVE', acknowledgedPercent: 84, requireAck: true, frequency: 'semiannual', description: 'Health and safety obligations for all sites.', requirements: 'Fire drills logged; incident register maintained.', lastCheckedAt: daysFromNow(-20) },
-      { workspaceId, name: 'IT Acceptable Use Policy', category: 'it', version: '2.3', effectiveDate: daysFromNow(-60), status: 'ACTIVE', acknowledgedPercent: 94, requireAck: true, frequency: 'annual', description: 'Acceptable use of company systems and devices.', requirements: 'Signed on onboarding and annually thereafter.', lastCheckedAt: daysFromNow(-10) },
-      { workspaceId, name: 'Code of Conduct', category: 'hr', version: '1.0', effectiveDate: daysFromNow(-30), status: 'DRAFT', acknowledgedPercent: 0, requireAck: true, frequency: 'annual', description: 'Expected standards of professional behaviour.', requirements: 'Awaiting legal review before publication.', lastCheckedAt: null },
-    ],
   },
   documents: {
     model: 'complianceDocument',
@@ -329,16 +340,6 @@ const REGISTRY: Record<ComplianceEntity, EntityCfg> = {
     transform: transformDocument,
     input: (b) => documentInput(b),
     orderBy: { createdAt: 'desc' },
-    seed: (workspaceId) => [
-      { workspaceId, name: 'ISO 27001 Certificate', docType: 'PDF', category: 'security', sizeLabel: '412 KB', expiresAt: daysFromNow(180), status: 'Active' },
-      { workspaceId, name: 'SOC 2 Type II Report', docType: 'PDF', category: 'security', sizeLabel: '2.4 MB', expiresAt: daysFromNow(40), status: 'Active' },
-      { workspaceId, name: 'DPA — Vendor X', docType: 'DOCX', category: 'privacy', sizeLabel: '182 KB', expiresAt: daysFromNow(30), status: 'Expiring' },
-      { workspaceId, name: 'BAA — Cloud Provider', docType: 'PDF', category: 'privacy', sizeLabel: '320 KB', expiresAt: daysFromNow(120), status: 'Active' },
-      { workspaceId, name: 'Insurance Certificate', docType: 'PDF', category: 'finance', sizeLabel: '1.1 MB', expiresAt: daysFromNow(-20), status: 'Expired' },
-      { workspaceId, name: 'Penetration Test Report', docType: 'PDF', category: 'security', sizeLabel: '3.8 MB', expiresAt: daysFromNow(90), status: 'Active' },
-      { workspaceId, name: 'Business Continuity Plan', docType: 'DOCX', category: 'safety', sizeLabel: '640 KB', expiresAt: null, status: 'Active' },
-      { workspaceId, name: 'Incident Response Plan', docType: 'PDF', category: 'security', sizeLabel: '528 KB', expiresAt: null, status: 'Active' },
-    ],
   },
   trainings: {
     model: 'complianceTraining',
@@ -346,16 +347,6 @@ const REGISTRY: Record<ComplianceEntity, EntityCfg> = {
     transform: transformTraining,
     input: (b) => trainingInput(b),
     orderBy: { dueDate: 'asc' },
-    seed: (workspaceId) => [
-      { workspaceId, name: 'Anti-Harassment', category: 'HR', mandatory: true, assignedCount: 248, completedCount: 232, dueDate: daysFromNow(20) },
-      { workspaceId, name: 'Security Awareness', category: 'Security', mandatory: true, assignedCount: 248, completedCount: 211, dueDate: daysFromNow(35) },
-      { workspaceId, name: 'GDPR Fundamentals', category: 'Privacy', mandatory: true, assignedCount: 124, completedCount: 98, dueDate: daysFromNow(50) },
-      { workspaceId, name: 'First Aid & CPR', category: 'Safety', mandatory: false, assignedCount: 32, completedCount: 28, dueDate: daysFromNow(63) },
-      { workspaceId, name: 'Phishing Defense', category: 'Security', mandatory: true, assignedCount: 248, completedCount: 207, dueDate: daysFromNow(40) },
-      { workspaceId, name: 'Code of Conduct', category: 'HR', mandatory: true, assignedCount: 248, completedCount: 244, dueDate: daysFromNow(8) },
-      { workspaceId, name: 'Data Handling', category: 'Privacy', mandatory: true, assignedCount: 124, completedCount: 76, dueDate: daysFromNow(52) },
-      { workspaceId, name: 'Fire Safety', category: 'Safety', mandatory: false, assignedCount: 48, completedCount: 41, dueDate: daysFromNow(90) },
-    ],
   },
   certifications: {
     model: 'employeeCertification',
@@ -363,17 +354,6 @@ const REGISTRY: Record<ComplianceEntity, EntityCfg> = {
     transform: transformCertification,
     input: (b) => certificationInput(b),
     orderBy: { expiresAt: 'asc' },
-    seed: (workspaceId) => [
-      { workspaceId, employeeName: 'Sarah Chen', name: 'AWS Solutions Architect', issuer: 'Amazon', issuedAt: daysFromNow(-500), expiresAt: daysFromNow(220), status: 'Valid' },
-      { workspaceId, employeeName: 'Diego Torres', name: 'Certified Kubernetes Admin', issuer: 'CNCF', issuedAt: daysFromNow(-700), expiresAt: daysFromNow(22), status: 'Expiring' },
-      { workspaceId, employeeName: 'Priya Patel', name: 'SHRM-CP', issuer: 'SHRM', issuedAt: daysFromNow(-1000), expiresAt: daysFromNow(30), status: 'Expiring' },
-      { workspaceId, employeeName: 'Marcus Reid', name: 'PMP', issuer: 'PMI', issuedAt: daysFromNow(-1200), expiresAt: daysFromNow(-3), status: 'Expired' },
-      { workspaceId, employeeName: 'Aisha Khan', name: 'Certified Scrum Master', issuer: 'Scrum Alliance', issuedAt: daysFromNow(-400), expiresAt: daysFromNow(300), status: 'Valid' },
-      { workspaceId, employeeName: 'Felipe Costa', name: 'CPA', issuer: 'AICPA', issuedAt: daysFromNow(-200), expiresAt: daysFromNow(500), status: 'Valid' },
-      { workspaceId, employeeName: 'Hana Yamamoto', name: 'Adobe Certified Expert', issuer: 'Adobe', issuedAt: daysFromNow(-900), expiresAt: daysFromNow(48), status: 'Expiring' },
-      { workspaceId, employeeName: 'Tom Walsh', name: 'HubSpot Sales', issuer: 'HubSpot', issuedAt: daysFromNow(-150), expiresAt: daysFromNow(560), status: 'Valid' },
-      { workspaceId, employeeName: 'Omar Haddad', name: 'OSHA 30', issuer: 'OSHA', issuedAt: daysFromNow(-350), expiresAt: daysFromNow(1500), status: 'Valid' },
-    ],
   },
   findings: {
     model: 'auditFinding',
@@ -381,15 +361,6 @@ const REGISTRY: Record<ComplianceEntity, EntityCfg> = {
     transform: transformFinding,
     input: (b) => findingInput(b),
     orderBy: { createdAt: 'desc' },
-    seed: (workspaceId) => [
-      { workspaceId, title: 'Quarterly access review overdue', category: 'Access Control', severity: 'High', status: 'Open', ownerName: 'Diego Torres', dueDate: daysFromNow(10) },
-      { workspaceId, title: '3 PII access logs missing retention tag', category: 'Data Privacy', severity: 'Medium', status: 'In Progress', ownerName: 'Felipe Costa', dueDate: daysFromNow(20) },
-      { workspaceId, title: 'MFA not enforced for 4 admin accounts', category: 'Authentication', severity: 'Critical', status: 'Open', ownerName: 'Diego Torres', dueDate: daysFromNow(4) },
-      { workspaceId, title: 'Vendor BAA missing for new subprocessor', category: 'Vendor Mgmt', severity: 'High', status: 'In Progress', ownerName: 'Noah Bennett', dueDate: daysFromNow(13) },
-      { workspaceId, title: 'Security training completion < 85%', category: 'Training', severity: 'Medium', status: 'Open', ownerName: 'Noah Bennett', dueDate: daysFromNow(35) },
-      { workspaceId, title: 'Unencrypted backup snapshot found', category: 'Data Security', severity: 'Critical', status: 'Remediated', ownerName: 'Diego Torres', dueDate: daysFromNow(-5) },
-      { workspaceId, title: 'Outdated retention policy docs', category: 'Records', severity: 'Low', status: 'Remediated', ownerName: 'Felipe Costa', dueDate: daysFromNow(-8) },
-    ],
   },
   reports: {
     model: 'complianceReport',
@@ -397,20 +368,28 @@ const REGISTRY: Record<ComplianceEntity, EntityCfg> = {
     transform: transformReport,
     input: (b) => reportInput(b),
     orderBy: { generatedAt: 'desc' },
-    seed: (workspaceId) => [
-      { workspaceId, title: 'Q1 Compliance Snapshot', period: 'Jan – Mar 2025', findingsCount: 12, status: 'Final', generatedAt: daysFromNow(-95) },
-      { workspaceId, title: 'GDPR Readiness Audit', period: 'Q1 2025', findingsCount: 7, status: 'Final', generatedAt: daysFromNow(-110) },
-      { workspaceId, title: 'Security Posture Review', period: 'Mar 2025', findingsCount: 5, status: 'Final', generatedAt: daysFromNow(-120) },
-      { workspaceId, title: 'Annual Harassment Training', period: 'FY 2024', findingsCount: 0, status: 'Final', generatedAt: daysFromNow(-135) },
-      { workspaceId, title: 'Vendor Risk Assessment', period: 'Q1 2025', findingsCount: 9, status: 'Draft', generatedAt: daysFromNow(-100) },
-      { workspaceId, title: 'Data Retention Review', period: 'Q1 2025', findingsCount: 4, status: 'Final', generatedAt: daysFromNow(-98) },
-    ],
   },
 };
 
 /* ----------------------------------------------------------------------------
  * Generic, workspace-scoped CRUD
  * -------------------------------------------------------------------------- */
+
+/** A policy's name and version are unique together, including ones in the trash. */
+async function saved<T>(write: Promise<T>): Promise<T> {
+  try {
+    return await write;
+  } catch (err) {
+    if ((err as { code?: string })?.code === 'P2002') throw new ComplianceValidationError('A policy with this name and version already exists. Use a new version number, or restore it from Trash.');
+    throw err;
+  }
+}
+
+/** Checks that span two fields, on the record as it would be saved. */
+function assertConsistent(row: any): void {
+  if (row.completedCount != null && row.completedCount > (row.assignedCount ?? 0)) throw new ComplianceValidationError('Completed cannot be more than assigned');
+  if (row.issuedAt && row.expiresAt && new Date(row.expiresAt) < new Date(row.issuedAt)) throw new ComplianceValidationError('The expiry date cannot be before the issue date');
+}
 
 export class ComplianceService {
   private cfg(entity: ComplianceEntity): EntityCfg {
@@ -419,42 +398,52 @@ export class ComplianceService {
     return c;
   }
 
-  /** Seed demo rows the first time a workspace opens an empty tab. */
-  private async ensureSeeded(entity: ComplianceEntity, workspaceId: string, db: Db): Promise<void> {
-    const cfg = this.cfg(entity);
-    const count = await (db as any)[cfg.model].count({ where: { workspaceId } });
-    if (count > 0) return;
-    const rows = cfg.seed(workspaceId);
-    if (rows.length === 0) return;
-    await (db as any)[cfg.model].createMany({ data: rows });
-  }
-
   async list(entity: ComplianceEntity, workspaceId: string, db: Db): Promise<any[]> {
     const cfg = this.cfg(entity);
-    await this.ensureSeeded(entity, workspaceId, db);
     const rows = await (db as any)[cfg.model].findMany({
       where: { workspaceId, deletedAt: null },
       orderBy: cfg.orderBy,
     });
-    return rows.map(cfg.transform);
+    return this.present(entity, rows, workspaceId, db);
   }
 
   async getById(entity: ComplianceEntity, workspaceId: string, id: string, db: Db): Promise<any | null> {
     const cfg = this.cfg(entity);
     const row = await (db as any)[cfg.model].findFirst({ where: { id, workspaceId, deletedAt: null } });
-    return row ? cfg.transform(row) : null;
+    return row ? (await this.present(entity, [row], workspaceId, db))[0] : null;
+  }
+
+  /** Rows as the client sees them; certifications also say which employee they belong to, for the edit form. */
+  private async present(entity: ComplianceEntity, rows: any[], workspaceId: string, db: Db): Promise<any[]> {
+    const shaped = rows.map(this.cfg(entity).transform);
+    if (entity !== 'certifications' || shaped.length === 0) return shaped;
+    const people = await db.employee.findMany({ where: { workspaceId, deletedAt: null }, select: { id: true, userId: true, firstName: true, lastName: true } });
+    return shaped.map((row) => ({
+      ...row,
+      employeeId: people.find((p: any) => (row.userId ? p.userId === row.userId : `${p.firstName} ${p.lastName}` === row.employeeName))?.id ?? null,
+    }));
+  }
+
+  /** The employee's name and login for a certification, from the `employeeId` chosen in the form. */
+  private async withEmployee(entity: ComplianceEntity, body: any, workspaceId: string, db: Db): Promise<any> {
+    if (entity !== 'certifications' || !body.employeeId) return body;
+    const employee = await db.employee.findFirst({ where: { id: body.employeeId, workspaceId, deletedAt: null }, select: { userId: true, firstName: true, lastName: true } });
+    if (!employee) throw new ComplianceValidationError('Employee not found');
+    const { employee: _typed, ...rest } = body;
+    return { ...rest, employeeName: `${employee.firstName} ${employee.lastName}`, userId: employee.userId };
   }
 
   async create(entity: ComplianceEntity, workspaceId: string, body: any, db: Db): Promise<any> {
     const cfg = this.cfg(entity);
-    const data = { ...cfg.input(body, true), workspaceId };
+    const data = { ...cfg.input(await this.withEmployee(entity, body, workspaceId, db), true), workspaceId };
+    assertConsistent(data);
     for (const { field, label } of cfg.required) {
       const v = (data as Record<string, unknown>)[field];
       if (v === undefined || v === null || (typeof v === 'string' && v.trim() === '')) {
         throw new ComplianceValidationError(`${label} is required`);
       }
     }
-    const row = await (db as any)[cfg.model].create({ data });
+    const row = await saved((db as any)[cfg.model].create({ data }));
     return cfg.transform(row);
   }
 
@@ -463,7 +452,11 @@ export class ComplianceService {
     const existing = await (db as any)[cfg.model].findFirst({ where: { id, workspaceId } });
     if (!existing) return null;
 
-    const data = cfg.input(body, false);
+    const data = cfg.input(await this.withEmployee(entity, body, workspaceId, db), false);
+    for (const { field, label } of cfg.required) {
+      if (data[field] !== undefined && !String(data[field] ?? '').trim()) throw new ComplianceValidationError(`${label} is required`);
+    }
+    assertConsistent({ ...existing, ...data });
 
     // Generic archive/restore semantics from the shared frontend CRUD service.
     if (body.deletedAt !== undefined) data.deletedAt = parseDate(body.deletedAt);
@@ -477,7 +470,7 @@ export class ComplianceService {
       }
     }
 
-    const row = await (db as any)[cfg.model].update({ where: { id }, data });
+    const row = await saved((db as any)[cfg.model].update({ where: { id }, data }));
     return cfg.transform(row);
   }
 
@@ -499,7 +492,7 @@ export class ComplianceService {
     if ('title' in data && data.title) data.title = `${data.title} (Copy)`;
     if (entity === 'policies') data.version = `${existing.version || '1.0'}-copy`;
     data.deletedAt = null;
-    const row = await (db as any)[cfg.model].create({ data });
+    const row = await saved((db as any)[cfg.model].create({ data }));
     return cfg.transform(row);
   }
 
@@ -523,21 +516,19 @@ export class ComplianceService {
   /* ------------------------------------------------------------------ */
 
   async overview(workspaceId: string, db: Db): Promise<any> {
-    // Make sure every tab has data so the overview is meaningful on first load.
-    await Promise.all(
-      (Object.keys(REGISTRY) as ComplianceEntity[]).map((e) => this.ensureSeeded(e, workspaceId, db)),
-    );
-
-    const [policies, certs, findings, docs] = await Promise.all([
+    const [policies, certs, findings, docs, lastReport] = await Promise.all([
       (db as any).compliancePolicy.findMany({ where: { workspaceId, deletedAt: null } }),
       (db as any).employeeCertification.findMany({ where: { workspaceId, deletedAt: null } }),
       (db as any).auditFinding.findMany({ where: { workspaceId, deletedAt: null } }),
       (db as any).complianceDocument.findMany({ where: { workspaceId, deletedAt: null } }),
+      (db as any).complianceReport.findFirst({ where: { workspaceId, deletedAt: null, status: 'Final' }, orderBy: { generatedAt: 'desc' } }),
     ]);
+    // Only policies in force that people have to sign count towards the score.
+    const measured = policies.filter((p: any) => p.status === 'ACTIVE' && p.requireAck);
 
     // Category breakdown — average acknowledgement per policy category.
     const catMap = new Map<string, { sum: number; n: number }>();
-    for (const p of policies) {
+    for (const p of measured) {
       const key = (p.category ?? 'other').toLowerCase();
       const cur = catMap.get(key) ?? { sum: 0, n: 0 };
       cur.sum += toNum(p.acknowledgedPercent);
@@ -554,10 +545,10 @@ export class ComplianceService {
       score: Math.round(v.sum / Math.max(v.n, 1)),
     }));
 
-    // Weighted compliance score = avg of category scores (fallback 0).
+    // Average of the category scores; null until there is something to measure.
     const score = categoryBreakdown.length
       ? Math.round(categoryBreakdown.reduce((s, c) => s + c.score, 0) / categoryBreakdown.length)
-      : 0;
+      : null;
 
     // Expiring items: certs + docs (soon), overdue/critical findings, expiring policies-ish.
     const now = new Date();
@@ -584,15 +575,14 @@ export class ComplianceService {
     const overdue = findings.filter((f: any) => f.status !== 'Remediated' && f.dueDate && days(f.dueDate) < 0).length;
 
     const activePolicies = policies.filter((p: any) => p.status === 'ACTIVE').length;
-    const avgAck = policies.length
-      ? Math.round(policies.reduce((s: number, p: any) => s + toNum(p.acknowledgedPercent), 0) / policies.length)
+    const avgAck = measured.length
+      ? Math.round(measured.reduce((s: number, p: any) => s + toNum(p.acknowledgedPercent), 0) / measured.length)
       : 0;
 
     return {
       score,
-      scoreLabel: score >= 85 ? 'Healthy' : score >= 70 ? 'Fair' : 'At risk',
-      lastAudit: daysFromNow(-120).toISOString().slice(0, 10),
-      nextAudit: daysFromNow(60).toISOString().slice(0, 10),
+      scoreLabel: score === null ? 'No policies to measure yet' : score >= 85 ? 'Healthy' : score >= 70 ? 'Fair' : 'At risk',
+      lastReport: dateOnly(lastReport?.generatedAt),
       categoryBreakdown,
       expiringItems: expiring.slice(0, 9),
       stats: {

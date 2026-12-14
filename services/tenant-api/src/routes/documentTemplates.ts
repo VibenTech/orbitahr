@@ -8,9 +8,22 @@ import { getDb, getTenantSlug } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { storageService } from '../services/storageService';
+import { hasPermission } from '../utils/hasPermission';
+import { isEmployeeInScope, resolveEmployeeScope } from '../utils/employeeScope';
 
 const router = Router();
 router.use(authenticateToken);
+
+/**
+ * Letters carry the employee's salary and are issued in the company's name, so
+ * filling one in for a real person takes `document:edit` over that person —
+ * not the `view`/`create` everyone holds for their own files.
+ */
+async function canIssueLetterFor(req: Request, employeeId: string): Promise<boolean> {
+  if (!hasPermission(req.user!, 'document:edit')) return false;
+  const scope = await resolveEmployeeScope(req, 'document', 'edit');
+  return !!scope && isEmployeeInScope(scope, employeeId);
+}
 
 function transformTemplate(row: any) {
   return {
@@ -56,9 +69,9 @@ function generatePdfBuffer(title: string, renderedBody: string): Promise<Buffer>
   });
 }
 
-async function buildVariableMap(db: any, employeeId: string): Promise<Record<string, string> | null> {
-  const employee = await db.employee.findUnique({
-    where: { id: employeeId },
+async function buildVariableMap(db: any, employeeId: string, workspaceId: string): Promise<Record<string, string> | null> {
+  const employee = await db.employee.findFirst({
+    where: { id: employeeId, workspaceId, deletedAt: null },
     select: {
       firstName: true, lastName: true, email: true, startDate: true, salary: true,
       department: { select: { name: true } },
@@ -181,7 +194,12 @@ router.get('/:id/preview', requirePermission('document:view'), param('id').notEm
     if (!template) { res.status(404).json(errorResponse('Template not found')); return; }
 
     const employeeId = req.query.employeeId as string | undefined;
-    const vars = employeeId ? await buildVariableMap(db, employeeId) : null;
+    if (employeeId && !(await canIssueLetterFor(req, employeeId))) {
+      res.status(403).json(errorResponse('You do not have permission to prepare letters for this employee'));
+      return;
+    }
+    const vars = employeeId ? await buildVariableMap(db, employeeId, workspaceId) : null;
+    if (employeeId && !vars) { res.status(404).json(errorResponse('Employee not found')); return; }
     const sample: Record<string, string> = {
       employeeName: 'Jane Doe', firstName: 'Jane', lastName: 'Doe', email: 'jane.doe@example.com',
       position: 'Software Engineer', department: 'Engineering', salary: '85000',
@@ -217,7 +235,11 @@ router.post(
       const template = await (db as any).documentTemplate.findFirst({ where: { id, workspaceId, deletedAt: null } });
       if (!template) { res.status(404).json(errorResponse('Template not found')); return; }
 
-      const vars = await buildVariableMap(db, employeeId);
+      if (!(await canIssueLetterFor(req, employeeId))) {
+        res.status(403).json(errorResponse('You do not have permission to prepare letters for this employee'));
+        return;
+      }
+      const vars = await buildVariableMap(db, employeeId, workspaceId);
       if (!vars) { res.status(404).json(errorResponse('Employee not found')); return; }
 
       const renderedBody = resolveVariables(template.body, vars);

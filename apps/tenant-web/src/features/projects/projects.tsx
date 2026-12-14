@@ -27,6 +27,7 @@ import {
 } from "@/hooks/use-projects-data";
 import type { Project, Task, Space, Employee } from "@/types";
 import { useCan } from "@/hooks/use-permission";
+import { useUser } from "@/lib/stores/auth-store";
 import {
   DndContext, DragOverlay, useDraggable, useDroppable,
   PointerSensor, useSensor, useSensors, closestCorners,
@@ -98,19 +99,29 @@ function findTask(tasks: Task[], id: string): Task | null {
 // ─── Main Module ───
 
 export function ProjectsModule() {
-  const { items: spaces } = useSpaces();
+  const { items: allSpaces } = useSpaces();
   const { items: projects } = useProjects();
   const { items: tasks } = useTasks();
   const { items: employees } = useEmployees();
+  const canCreate = useCan("projects", "create");
+  // People who can't add projects only need the spaces that hold one of theirs.
+  const spaces = React.useMemo(
+    () => (canCreate ? allSpaces : allSpaces.filter((space) => projects.some((p) => p.spaceId === space.id))),
+    [allSpaces, projects, canCreate],
+  );
 
   const empMap = React.useMemo<EmpMap>(() => {
     const m: EmpMap = {};
+    // Project members come with their names; the directory only lists people the viewer may see.
+    for (const project of projects) {
+      for (const member of project.members ?? []) if (member.name) m[member.employeeId] = { name: member.name, avatarUrl: member.avatarUrl ?? undefined };
+    }
     (employees as Employee[]).forEach((e) => {
       const name = `${e.firstName ?? ""} ${e.lastName ?? ""}`.trim() || e.name || e.email || e.id;
       m[e.id] = { name, avatarUrl: e.avatarUrl ?? undefined };
     });
     return m;
-  }, [employees]);
+  }, [employees, projects]);
 
   const [selectedSpaceId, setSelectedSpaceId] = React.useState<string | null>(null);
   const [selectedProjectId, setSelectedProjectId] = React.useState<string | null>(null);
@@ -210,9 +221,9 @@ export function ProjectsModule() {
                 {projects.length === 0 ? "No projects yet" : "Select a project"}
               </p>
               <p className="text-[13px] text-muted-foreground">
-                {projects.length === 0 ? "Create a space, then a project to get started" : "Choose a project from the sidebar"}
+                {projects.length === 0 ? canCreate ? "Create a space, then a project to get started" : "You'll see a project here once you're added to it" : "Choose a project from the sidebar"}
               </p>
-              {spaces.length === 0 && (
+              {canCreate && spaces.length === 0 && (
                 <Button size="sm" className="mt-3 gap-1.5" onClick={() => setCreateSpaceOpen(true)}>
                   <Plus className="h-4 w-4" /> New space
                 </Button>
@@ -224,7 +235,7 @@ export function ProjectsModule() {
 
       {/* Task Detail Slide-over */}
       {selectedTask && (
-        <TaskDetail task={selectedTask} empMap={empMap} employees={employees as Employee[]} onClose={() => setSelectedTaskId(null)} />
+        <TaskDetail task={selectedTask} project={projects.find((p) => p.id === selectedTask.projectId)} empMap={empMap} employees={employees as Employee[]} onClose={() => setSelectedTaskId(null)} />
       )}
 
       {/* Create Task Sheet */}
@@ -275,6 +286,7 @@ function SpaceSidebar({
   onCreateProject: (spaceId: string) => void;
   mobile?: boolean;
 }) {
+  const canCreate = useCan("projects", "create");
   return (
     <aside className={cn(
       "w-60 shrink-0 border-r border-border bg-card flex-col",
@@ -283,13 +295,15 @@ function SpaceSidebar({
       <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4">
         <FolderKanban className="h-4 w-4 text-primary" />
         <span className="text-sm font-semibold">Projects</span>
-        <Button variant="ghost" size="icon-sm" className="ml-auto" onClick={onCreateSpace} title="New space">
-          <Plus className="h-4 w-4" />
-        </Button>
+        {canCreate && (
+          <Button variant="ghost" size="icon-sm" className="ml-auto" onClick={onCreateSpace} title="New space">
+            <Plus className="h-4 w-4" />
+          </Button>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto scrollbar-thin p-2">
-        {spaces.length === 0 && (
+        {canCreate && spaces.length === 0 && (
           <button onClick={onCreateSpace} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-muted-foreground hover:bg-muted/50">
             <Plus className="h-4 w-4" /> Create your first space
           </button>
@@ -326,9 +340,9 @@ function SpaceSidebar({
                       </button>
                     );
                   })}
-                  <button onClick={() => onCreateProject(space.id)} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] text-muted-foreground/60 transition-colors hover:bg-muted/50">
+                  {canCreate && <button onClick={() => onCreateProject(space.id)} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] text-muted-foreground/60 transition-colors hover:bg-muted/50">
                     <Plus className="h-3.5 w-3.5" /> New project
-                  </button>
+                  </button>}
                 </div>
               )}
             </div>
@@ -391,12 +405,16 @@ function ProjectView({
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" className="hidden sm:inline-flex" onClick={onEditProject} title="Project settings">
-              <Settings2 className="h-4 w-4" />
-            </Button>
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={onCreateTask}>
-              <Plus className="h-4 w-4" /> <span className="hidden sm:inline">New Task</span>
-            </Button>
+            {project.canEdit && (
+              <>
+                <Button variant="outline" size="sm" className="hidden sm:inline-flex" onClick={onEditProject} title="Project settings">
+                  <Settings2 className="h-4 w-4" />
+                </Button>
+                <Button variant="gradient" size="sm" className="gap-1.5" onClick={onCreateTask}>
+                  <Plus className="h-4 w-4" /> <span className="hidden sm:inline">New Task</span>
+                </Button>
+              </>
+            )}
           </div>
         </div>
 
@@ -460,6 +478,8 @@ function ProjectView({
 function BoardView({ tasks, project, empMap, onSelectTask, onCreateTask }: { tasks: Task[]; project: Project; empMap: EmpMap; onSelectTask: (t: Task) => void; onCreateTask: () => void }) {
   const columns = project.kanbanColumns ?? DEFAULT_COLUMNS;
   const { mutate: updateTask } = useUpdateTask();
+  const myEmployeeId = useUser()?.employeeId;
+  const canMove = (t: Task) => !!project.canEdit || (!!myEmployeeId && (t.assigneeIds ?? []).includes(myEmployeeId));
 
   const [activeId, setActiveId] = React.useState<string | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
@@ -481,7 +501,7 @@ function BoardView({ tasks, project, empMap, onSelectTask, onCreateTask }: { tas
     setLocalTasks((prev) => prev.map((t) => t.id === taskId ? { ...t, columnId: targetCol, status: newStatus } : t));
     updateTask(
       { id: taskId, patch: { columnId: targetCol, status: newStatus } },
-      { onSuccess: () => toast.success("Task moved"), onError: () => toast.error("Failed to move task") },
+      { onSuccess: () => toast.success("Task moved"), onError: (e) => { setLocalTasks(tasks); toast.error(e.message || "Failed to move task"); } },
     );
   };
 
@@ -492,7 +512,7 @@ function BoardView({ tasks, project, empMap, onSelectTask, onCreateTask }: { tas
       <div className="flex h-full gap-3 overflow-x-auto scrollbar-thin p-3 lg:gap-4 lg:p-4">
         {columns.map((col) => {
           const colTasks = localTasks.filter((t) => (t.columnId ?? "col-todo") === col.id);
-          return <KanbanColumn key={col.id} column={col} tasks={colTasks} empMap={empMap} onSelectTask={onSelectTask} onAddTask={onCreateTask} />;
+          return <KanbanColumn key={col.id} column={col} tasks={colTasks} empMap={empMap} onSelectTask={onSelectTask} canMove={canMove} onAddTask={project.canEdit ? onCreateTask : undefined} />;
         })}
       </div>
       <DragOverlay>
@@ -502,7 +522,7 @@ function BoardView({ tasks, project, empMap, onSelectTask, onCreateTask }: { tas
   );
 }
 
-function KanbanColumn({ column, tasks, empMap, onSelectTask, onAddTask }: { column: { id: string; label: string; color: string }; tasks: Task[]; empMap: EmpMap; onSelectTask: (t: Task) => void; onAddTask: () => void }) {
+function KanbanColumn({ column, tasks, empMap, onSelectTask, canMove, onAddTask }: { column: { id: string; label: string; color: string }; tasks: Task[]; empMap: EmpMap; onSelectTask: (t: Task) => void; canMove: (t: Task) => boolean; onAddTask?: () => void }) {
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
   const dotColor = column.color === "primary" ? "var(--primary)" : column.color === "success" ? "var(--success)" : column.color === "warning" ? "var(--warning)" : "var(--muted-foreground)";
   return (
@@ -513,13 +533,15 @@ function KanbanColumn({ column, tasks, empMap, onSelectTask, onAddTask }: { colu
           <span className="text-[13px] font-semibold text-foreground">{column.label}</span>
           <span className="text-[12px] text-muted-foreground">{tasks.length}</span>
         </div>
-        <Button variant="ghost" size="icon-sm" onClick={onAddTask}>
-          <Plus className="h-3.5 w-3.5" />
-        </Button>
+        {onAddTask && (
+          <Button variant="ghost" size="icon-sm" onClick={onAddTask} title="Add task">
+            <Plus className="h-3.5 w-3.5" />
+          </Button>
+        )}
       </div>
       <div ref={setNodeRef} className={cn("flex-1 space-y-2 rounded-xl border border-border p-2 transition-colors", isOver && "border-primary/40 bg-primary/5")}>
         <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-          {tasks.map((task) => <SortableTaskCard key={task.id} task={task} empMap={empMap} onClick={() => onSelectTask(task)} />)}
+          {tasks.map((task) => <SortableTaskCard key={task.id} task={task} empMap={empMap} canMove={canMove(task)} onClick={() => onSelectTask(task)} />)}
         </SortableContext>
         {tasks.length === 0 && <div className="flex items-center justify-center py-8 text-[12px] text-muted-foreground/50">Drop tasks here</div>}
       </div>
@@ -527,8 +549,8 @@ function KanbanColumn({ column, tasks, empMap, onSelectTask, onAddTask }: { colu
   );
 }
 
-function SortableTaskCard({ task, empMap, onClick }: { task: Task; empMap: EmpMap; onClick: () => void }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: task.id });
+function SortableTaskCard({ task, empMap, canMove, onClick }: { task: Task; empMap: EmpMap; canMove: boolean; onClick: () => void }) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: task.id, disabled: !canMove });
   const style = transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined;
   const [dragMoved, setDragMoved] = React.useState(false);
 
@@ -740,7 +762,6 @@ function WorkloadView({ tasks, empMap }: { tasks: Task[]; empMap: EmpMap }) {
 function TeamView({ project, tasks, employees, empMap }: { project: Project; tasks: Task[]; employees: Employee[]; empMap: EmpMap }) {
   const [inviteOpen, setInviteOpen] = React.useState(false);
   const { mutate: removeMember } = useRemoveProjectMember();
-  const canDelete = useCan("projects", "delete");
 
   const projMembers = project.members ?? [];
 
@@ -763,15 +784,17 @@ function TeamView({ project, tasks, employees, empMap }: { project: Project; tas
     <div className="h-full overflow-y-auto scrollbar-thin p-3 lg:p-4">
       <div className="mb-4 flex items-center justify-between">
         <h3 className="text-[15px] font-semibold">Team Members ({members.length})</h3>
-        <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setInviteOpen(true)}>
-          <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Invite</span>
-        </Button>
+        {project.canEdit && (
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setInviteOpen(true)}>
+            <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Add member</span>
+          </Button>
+        )}
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {members.map((m) => (
           <div key={m.employeeId} className="rounded-xl border border-border bg-card p-4">
             <div className="flex items-center gap-3">
-              <Avatar name={m.name} size="md" src={m.avatar} status="online" />
+              <Avatar name={m.name} size="md" src={m.avatar} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
                   <p className="truncate text-[14px] font-semibold text-foreground">{m.name}</p>
@@ -779,8 +802,8 @@ function TeamView({ project, tasks, employees, empMap }: { project: Project; tas
                 </div>
                 <p className="truncate text-[12px] text-muted-foreground">{m.role}</p>
               </div>
-              {!m.isOwner && canDelete && (
-                <Button variant="ghost" size="icon-sm" onClick={() => removeMember({ projectId: project.id, employeeId: m.employeeId }, { onSuccess: () => toast.success(`Removed ${m.name}`) })} title="Remove from project">
+              {!m.isOwner && project.canEdit && (
+                <Button variant="ghost" size="icon-sm" onClick={() => removeMember({ projectId: project.id, employeeId: m.employeeId }, { onSuccess: () => toast.success(`Removed ${m.name}`), onError: (e) => toast.error(e.message) })} title="Remove from project">
                   <X className="h-4 w-4 text-muted-foreground" />
                 </Button>
               )}
@@ -829,7 +852,7 @@ function TeamView({ project, tasks, employees, empMap }: { project: Project; tas
 
 /* ─── Task Detail Slide-over ─── */
 
-function TaskDetail({ task, empMap, employees, onClose, isSubtask: isSub }: { task: Task; empMap: EmpMap; employees: Employee[]; onClose: () => void; isSubtask?: boolean }) {
+function TaskDetail({ task, project, empMap, employees, onClose, isSubtask: isSub }: { task: Task; project?: Project; empMap: EmpMap; employees: Employee[]; onClose: () => void; isSubtask?: boolean }) {
   const prio = PRIORITY_CONFIG[task.priority] ?? PRIORITY_CONFIG.MEDIUM;
   const status = STATUS_CONFIG[task.status] ?? STATUS_CONFIG.TODO;
   const subtasks = task.subtasks ?? [];
@@ -843,9 +866,17 @@ function TaskDetail({ task, empMap, employees, onClose, isSubtask: isSub }: { ta
   const { mutate: createTask } = useCreateTask();
   const { mutate: updateTask } = useUpdateTask();
   const { mutate: deleteTask } = useDeleteTask();
-  const { mutate: addComment } = useAddComment();
+  const { mutate: addComment, isPending: posting } = useAddComment();
   const { mutate: deleteComment } = useDeleteComment();
-  const canDelete = useCan("projects", "delete");
+  const canModerate = useCan("projects", "delete");
+  const myEmployeeId = useUser()?.employeeId;
+  const onError = (e: Error) => toast.error(e.message);
+
+  // Whoever runs the project edits everything; assignees report progress; members comment.
+  const canEdit = !!project?.canEdit;
+  const assignedTo = (t: Task) => !!myEmployeeId && (t.assigneeIds ?? []).includes(myEmployeeId);
+  const canProgress = canEdit || assignedTo(task);
+  const canComment = canProgress || (!!myEmployeeId && (project?.memberIds ?? []).includes(myEmployeeId));
 
   const openSubtask = openSubtaskId ? subtasks.find((s) => s.id === openSubtaskId) ?? null : null;
 
@@ -853,29 +884,27 @@ function TaskDetail({ task, empMap, employees, onClose, isSubtask: isSub }: { ta
     if (!newSubtaskTitle.trim()) return;
     createTask(
       { projectId: task.projectId, parentTaskId: task.id, title: newSubtaskTitle.trim(), status: "TODO", priority: "LOW" },
-      { onSuccess: () => toast.success("Subtask added") },
+      { onSuccess: () => { toast.success("Subtask added"); setNewSubtaskTitle(""); }, onError },
     );
-    setNewSubtaskTitle("");
   };
 
   const toggleSubtask = (st: Task) => {
-    updateTask({ id: st.id, patch: { isComplete: !st.isComplete } });
+    updateTask({ id: st.id, patch: { isComplete: !st.isComplete } }, { onError });
   };
 
   const removeSubtask = (id: string) => {
-    deleteTask(id, { onSuccess: () => toast.success("Subtask removed") });
+    deleteTask(id, { onSuccess: () => toast.success("Subtask removed"), onError });
   };
 
   const postComment = () => {
-    if (!comment.trim()) return;
-    addComment({ taskId: task.id, content: comment.trim() }, { onSuccess: () => toast.success("Comment posted") });
-    setComment("");
+    if (!comment.trim() || posting) return;
+    addComment({ taskId: task.id, content: comment.trim() }, { onSuccess: () => { toast.success("Comment posted"); setComment(""); }, onError });
   };
 
   const toggleAssignee = (empId: string) => {
     const current = task.assigneeIds ?? [];
     const next = current.includes(empId) ? current.filter((x) => x !== empId) : [...current, empId];
-    updateTask({ id: task.id, patch: { assigneeIds: next } });
+    updateTask({ id: task.id, patch: { assigneeIds: next } }, { onError });
   };
 
   return (
@@ -901,13 +930,13 @@ function TaskDetail({ task, empMap, employees, onClose, isSubtask: isSub }: { ta
           <div className="mt-6 grid grid-cols-2 gap-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Priority</p>
-              <select value={task.priority} onChange={(e) => updateTask({ id: task.id, patch: { priority: e.target.value as Task["priority"] } }, { onSuccess: () => toast.success("Priority updated") })} className={cn("mt-1 h-7 rounded-md border-0 px-2 py-0 text-[12px] font-medium", prio.color)}>
+              <select value={task.priority} disabled={!canEdit} aria-label="Priority" onChange={(e) => updateTask({ id: task.id, patch: { priority: e.target.value as Task["priority"] } }, { onSuccess: () => toast.success("Priority updated"), onError })} className={cn("mt-1 h-7 rounded-md border-0 px-2 py-0 text-[12px] font-medium", prio.color)}>
                 <option value="URGENT">Urgent</option><option value="HIGH">High</option><option value="MEDIUM">Medium</option><option value="LOW">Low</option>
               </select>
             </div>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Status</p>
-              <select value={task.status} onChange={(e) => updateTask({ id: task.id, patch: { status: e.target.value as Task["status"] } }, { onSuccess: () => toast.success("Status updated") })} className="mt-1 h-7 rounded-md border border-border bg-card px-2 py-0 text-[12px] font-medium">
+              <select value={task.status} disabled={!canProgress} aria-label="Status" onChange={(e) => updateTask({ id: task.id, patch: { status: e.target.value as Task["status"] } }, { onSuccess: () => toast.success("Status updated"), onError })} className="mt-1 h-7 rounded-md border border-border bg-card px-2 py-0 text-[12px] font-medium">
                 <option value="TODO">To Do</option><option value="IN_PROGRESS">In Progress</option><option value="IN_REVIEW">In Review</option><option value="COMPLETED">Done</option><option value="CANCELLED">Cancelled</option>
               </select>
             </div>
@@ -922,12 +951,12 @@ function TaskDetail({ task, empMap, employees, onClose, isSubtask: isSub }: { ta
                 <div key={id} className="flex items-center gap-1.5 rounded-lg bg-muted px-2 py-1">
                   <Avatar name={empName(empMap, id)} src={empMap[id]?.avatarUrl} size="xs" />
                   <span className="text-[12px] font-medium">{empName(empMap, id)}</span>
-                  <button onClick={() => toggleAssignee(id)} className="text-muted-foreground hover:text-destructive"><X className="h-3 w-3" /></button>
+                  {canEdit && <button onClick={() => toggleAssignee(id)} aria-label="Unassign" className="text-muted-foreground hover:text-destructive"><X className="h-3 w-3" /></button>}
                 </div>
               ))}
               {(!task.assigneeIds || task.assigneeIds.length === 0) && <span className="text-[12px] text-muted-foreground">Unassigned</span>}
-              <div className="relative">
-                <Button variant="ghost" size="icon-sm" onClick={() => setAssignOpen((v) => !v)}><Plus className="h-3.5 w-3.5" /></Button>
+              {canEdit && <div className="relative">
+                <Button variant="ghost" size="icon-sm" aria-label="Assign" onClick={() => setAssignOpen((v) => !v)}><Plus className="h-3.5 w-3.5" /></Button>
                 {assignOpen && (
                   <div className="absolute left-0 top-8 z-50 max-h-64 w-56 overflow-y-auto rounded-lg border border-border bg-card p-1 shadow-premium-lg">
                     {employees.map((e) => {
@@ -944,7 +973,7 @@ function TaskDetail({ task, empMap, employees, onClose, isSubtask: isSub }: { ta
                     {employees.length === 0 && <p className="px-2 py-3 text-center text-[12px] text-muted-foreground">No employees</p>}
                   </div>
                 )}
-              </div>
+              </div>}
             </div>
           </div>
 
@@ -974,7 +1003,7 @@ function TaskDetail({ task, empMap, employees, onClose, isSubtask: isSub }: { ta
                   const stStatus = STATUS_CONFIG[st.status] ?? STATUS_CONFIG.TODO;
                   return (
                     <div key={st.id} className="group flex items-center gap-2 rounded-lg border border-border p-2 transition-colors hover:border-primary/30 hover:bg-muted/30">
-                      <button onClick={() => toggleSubtask(st)} className="shrink-0">{st.isComplete ? <CheckCircle2 className="h-4 w-4 text-success" /> : <Circle className="h-4 w-4 text-muted-foreground" />}</button>
+                      <button onClick={() => toggleSubtask(st)} disabled={!canEdit && !assignedTo(st)} aria-label="Toggle subtask" className="shrink-0">{st.isComplete ? <CheckCircle2 className="h-4 w-4 text-success" /> : <Circle className="h-4 w-4 text-muted-foreground" />}</button>
                       <div className="min-w-0 flex-1 cursor-pointer" onClick={() => setOpenSubtaskId(st.id)}>
                         <div className="flex items-center gap-2">
                           <span className={cn("text-[13px]", st.isComplete && "line-through text-muted-foreground")}>{st.title}</span>
@@ -988,15 +1017,15 @@ function TaskDetail({ task, empMap, employees, onClose, isSubtask: isSub }: { ta
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
                         <button onClick={() => setOpenSubtaskId(st.id)} className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100"><Pencil className="h-3 w-3" /></button>
-                        {canDelete && <button onClick={() => removeSubtask(st.id)} className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-destructive group-hover:opacity-100"><Trash2 className="h-3 w-3" /></button>}
+                        {canEdit && <button onClick={() => removeSubtask(st.id)} className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-destructive group-hover:opacity-100"><Trash2 className="h-3 w-3" /></button>}
                       </div>
                     </div>
                   );
                 })}
-                <div className="flex items-center gap-2">
+                {canEdit && <div className="flex items-center gap-2">
                   <input value={newSubtaskTitle} onChange={(e) => setNewSubtaskTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addSubtask()} placeholder="Add a subtask..." className="h-8 flex-1 rounded-lg border border-border bg-card px-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring" />
                   <Button size="sm" onClick={addSubtask}>Add</Button>
-                </div>
+                </div>}
               </div>
             </div>
           )}
@@ -1011,7 +1040,7 @@ function TaskDetail({ task, empMap, employees, onClose, isSubtask: isSub }: { ta
                     <div className="flex items-center gap-2">
                       <span className="text-[12px] font-medium text-foreground">{c.authorName ?? empName(empMap, c.userId)}</span>
                       <span className="text-[11px] text-muted-foreground">{c.createdAt ? new Date(c.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}</span>
-                      {canDelete && <button onClick={() => deleteComment({ taskId: task.id, commentId: c.id }, { onSuccess: () => toast.success("Comment deleted") })} className="ml-auto rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"><Trash2 className="h-3 w-3" /></button>}
+                      {(canModerate || (!!myEmployeeId && c.userId === myEmployeeId)) && <button onClick={() => deleteComment({ taskId: task.id, commentId: c.id }, { onSuccess: () => toast.success("Comment deleted"), onError })} className="ml-auto rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"><Trash2 className="h-3 w-3" /></button>}
                     </div>
                     <p className="text-[13px] text-muted-foreground">{c.content}</p>
                   </div>
@@ -1019,23 +1048,20 @@ function TaskDetail({ task, empMap, employees, onClose, isSubtask: isSub }: { ta
               ))}
               {comments.length === 0 && <div className="rounded-lg border border-dashed border-border p-4 text-center text-[12px] text-muted-foreground">No comments yet</div>}
             </div>
-            <div className="mt-3 flex items-center gap-2">
+            {canComment && <div className="mt-3 flex items-center gap-2">
               <input value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => e.key === "Enter" && postComment()} placeholder="Write a comment..." className="h-9 flex-1 rounded-lg border border-border bg-card px-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring" />
-              <Button size="sm" onClick={postComment}>Send</Button>
-            </div>
+              <Button size="sm" onClick={postComment} disabled={posting}>Send</Button>
+            </div>}
           </div>
         </div>
 
-        <div className="flex items-center justify-between border-t border-border bg-muted/30 px-5 py-3">
-          {canDelete ? (
-            <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => deleteTask(task.id, { onSuccess: () => { toast.success("Task deleted"); onClose(); } })}><Trash2 className="h-3.5 w-3.5" /> Delete</Button>
-          ) : <span />}
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast("Fields are editable inline above")}><Pencil className="h-3.5 w-3.5" /> Edit</Button>
-        </div>
+        {canEdit && <div className="flex items-center justify-between border-t border-border bg-muted/30 px-5 py-3">
+          <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => deleteTask(task.id, { onSuccess: () => { toast.success("Task deleted"); onClose(); }, onError })}><Trash2 className="h-3.5 w-3.5" /> Delete</Button>
+        </div>}
       </aside>
 
       {openSubtask && (
-        <TaskDetail task={openSubtask} empMap={empMap} employees={employees} onClose={() => setOpenSubtaskId(null)} isSubtask />
+        <TaskDetail task={openSubtask} project={project} empMap={empMap} employees={employees} onClose={() => setOpenSubtaskId(null)} isSubtask />
       )}
     </>
   );
@@ -1094,7 +1120,7 @@ function CreateTaskSheet({ project, employees, onClose }: { project: Project; em
       },
       {
         onSuccess: () => { toast.success(`Task "${values.title}" created`); setLoading(false); onClose(); },
-        onError: () => { toast.error("Failed to create task"); setLoading(false); },
+        onError: (e) => { toast.error(e.message || "Failed to create task"); setLoading(false); },
       },
     );
   };
@@ -1137,7 +1163,7 @@ function CreateSpaceSheet({ onClose, onCreated }: { onClose: () => void; onCreat
       toast.success(`Space "${name}" created`);
       if (created?.id) onCreated(created.id);
       onClose();
-    } catch { toast.error("Failed to create space"); }
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Failed to create space"); }
     finally { setLoading(false); }
   };
 
@@ -1218,7 +1244,7 @@ function CreateProjectSheet({ spaceId, spaces, employees, onClose, onCreated }: 
       toast.success(`Project "${values.name}" created`);
       if (created?.id) onCreated(created.id);
       onClose();
-    }).catch(() => toast.error("Failed to create project")).finally(() => setLoading(false));
+    }).catch((e: Error) => toast.error(e.message || "Failed to create project")).finally(() => setLoading(false));
   };
 
   return (
@@ -1271,12 +1297,12 @@ function EditProjectSheet({ project, spaces, onClose }: { project: Project; spac
       priority: values.priority,
       dueDate: values.dueDate || undefined,
     }).then(() => { toast.success("Project updated"); onClose(); })
-      .catch(() => toast.error("Failed to update project")).finally(() => setLoading(false));
+      .catch((e: Error) => toast.error(e.message || "Failed to update project")).finally(() => setLoading(false));
   };
 
   const del = () => {
     remove(project.id).then(() => { toast.success("Project deleted"); onClose(); })
-      .catch(() => toast.error("Failed to delete project"));
+      .catch((e: Error) => toast.error(e.message || "Failed to delete project"));
   };
 
   return (

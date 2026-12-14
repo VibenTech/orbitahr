@@ -34,7 +34,6 @@ import {
   Clock,
   CheckCircle2,
   Calendar,
-  UserCheck,
   ChevronRight,
   Lock,
   AlertOctagon,
@@ -159,11 +158,8 @@ export function DisciplinaryModule() {
         breadcrumbs={[{ label: "Compliance" }, { label: "Disciplinary" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success("Policies — opened")}>
-              <FileText className="h-4 w-4" /> Policies
-            </Button>
             {canExport && (
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("disciplinary")}>
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("disciplinary", cases)}>
                 <Download className="h-4 w-4" /> Export
               </Button>
             )}
@@ -420,8 +416,7 @@ function CasesTable({ data }: { data: DisciplinaryCase[] }) {
       defaultSort={{ key: "reportedDate", dir: "desc" }}
       pageSize={10}
       bulkActions={[
-        { label: "Assign", icon: UserCheck, onClick: (sel: DisciplinaryCase[]) => toast.success(`${sel.length} cases assigned`) },
-        ...(canExport ? [{ label: "Export", icon: Download, onClick: () => quickExport("disciplinary-cases") }] : []),
+        ...(canExport ? [{ label: "Export", icon: Download, onClick: (sel: DisciplinaryCase[]) => quickExport("disciplinary-cases", sel) }] : []),
         ...(canDelete ? [{
           label: "Delete",
           variant: "destructive" as const,

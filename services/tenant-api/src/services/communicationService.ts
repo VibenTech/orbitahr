@@ -28,9 +28,15 @@ export interface CreateGroupData {
 }
 
 export class CommunicationService {
-  async getTeammates(db: PrismaClient): Promise<ApiResponse<any[]>> {
+  /** Other active members of this workspace — the people the caller can message. */
+  async getTeammates(userId: string, workspaceId: string, db: PrismaClient): Promise<ApiResponse<any[]>> {
     const users = await (db as Db).user.findMany({
-      where: { status: 'ACTIVE', deletedAt: null },
+      where: {
+        id: { not: userId },
+        status: 'ACTIVE',
+        deletedAt: null,
+        memberships: { some: { workspaceId, status: 'ACTIVE', deletedAt: null } },
+      },
       select: {
         id: true,
         name: true,

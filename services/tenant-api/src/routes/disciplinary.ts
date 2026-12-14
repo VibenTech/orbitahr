@@ -5,6 +5,9 @@ import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import { getDb, getTenantSlug } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
+import { isEmployeeInScope, resolveEmployeeScope, type EmployeeScopeContext } from '../utils/employeeScope';
+import { isDecidingOwnRequest } from '../utils/ownDecision';
+import { calendarDay, getWorkspaceTimezone } from '../utils/workspaceTime';
 import { successResponse, errorResponse } from '../utils/response';
 import { NotificationService } from '../services/notificationService';
 import { disallowedWriteFields, expandFieldRule, filterFields, getFieldRule, canSeeField } from '../utils/fieldAccess';
@@ -101,12 +104,19 @@ async function generateCaseId(db: any): Promise<string> {
 
 router.use(authenticateToken);
 
+/** Cases about the employees the caller's scope covers; none without a grant. */
+function inScope(scope: EmployeeScopeContext | null): { employeeId?: { in: string[] } } {
+  if (!scope) return { employeeId: { in: [] } };
+  return scope.employeeIds ? { employeeId: { in: scope.employeeIds } } : {};
+}
+
 export async function listActions(req: Request, res: Response): Promise<void> {
   try {
     const db = getDb(req);
     const { status, type, employeeId } = req.query as Record<string, string | undefined>;
 
-    const where: any = { deletedAt: null };
+    const scope = await resolveEmployeeScope(req, 'disciplinary', 'view');
+    const where: any = { workspaceId: req.user!.workspaceId!, deletedAt: null, AND: [inScope(scope)] };
     if (status) where.status = status;
     if (type) where.type = type;
     if (employeeId) where.employeeId = employeeId;
@@ -143,6 +153,7 @@ router.get(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
+      const base = { workspaceId: req.user!.workspaceId!, deletedAt: null, ...inScope(await resolveEmployeeScope(req, 'disciplinary', 'view')) };
       const now = new Date();
       const since90 = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
       const since30 = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
@@ -160,17 +171,17 @@ router.get(
       }
 
       const [open, resolved90, byType90, resolvedRows] = await Promise.all([
-        (db as any).disciplinaryCase.count({ where: { workspaceId: req.user!.workspaceId!, deletedAt: null, status: { not: 'RESOLVED' } } }),
+        (db as any).disciplinaryCase.count({ where: { ...base, status: { in: ['ACTIVE', 'APPEALED'] } } }),
         (db as any).disciplinaryCase.count({
-          where: { workspaceId: req.user!.workspaceId!, deletedAt: null, status: 'RESOLVED', resolvedAt: { gte: since90 } },
+          where: { ...base, status: 'RESOLVED', resolvedAt: { gte: since90 } },
         }),
         (db as any).disciplinaryCase.groupBy({
           by: ['type'],
-          where: { workspaceId: req.user!.workspaceId!, deletedAt: null, reportedDate: { gte: since90 } },
+          where: { ...base, reportedDate: { gte: since90 } },
           _count: { id: true },
         }),
         (db as any).disciplinaryCase.findMany({
-          where: { workspaceId: req.user!.workspaceId!, deletedAt: null, status: 'RESOLVED', resolvedAt: { not: null } },
+          where: { ...base, status: 'RESOLVED', resolvedAt: { not: null } },
           select: { reportedDate: true, resolvedAt: true },
         }),
       ]);
@@ -189,7 +200,7 @@ router.get(
         months.map(async (m) => ({
           m: m.label,
           count: await (db as any).disciplinaryCase.count({
-            where: { deletedAt: null, reportedDate: { gte: m.start, lt: m.end } },
+            where: { ...base, reportedDate: { gte: m.start, lt: m.end } },
           }),
         })),
       );
@@ -227,7 +238,7 @@ router.get(
     try {
       const db = getDb(req);
       const row = await (db as any).disciplinaryCase.findFirst({
-        where: { id: String(req.params['id']), deletedAt: null },
+        where: { id: String(req.params['id']), workspaceId: req.user!.workspaceId!, deletedAt: null, ...inScope(await resolveEmployeeScope(req, 'disciplinary', 'view')) },
         include: {
           employee: { select: employeeSelect },
           issuedBy: { select: employeeSelect },
@@ -292,6 +303,30 @@ router.post(
         return;
       }
 
+      const scope = await resolveEmployeeScope(req, 'disciplinary', 'create');
+      if (!scope || !isEmployeeInScope(scope, employeeId)) {
+        res.status(403).json(errorResponse('You do not have permission to open a case for this employee'));
+        return;
+      }
+      if (isDecidingOwnRequest(req.user!, employeeId)) {
+        res.status(403).json(errorResponse('You cannot open a case about yourself'));
+        return;
+      }
+      const reported = new Date(reportedDate);
+      const today = calendarDay(new Date(), await getWorkspaceTimezone(workspaceId, db));
+      if (Number.isNaN(reported.getTime()) || (actionDate && Number.isNaN(new Date(actionDate).getTime()))) {
+        res.status(400).json(errorResponse('Enter a valid date'));
+        return;
+      }
+      if (reported > today) {
+        res.status(400).json(errorResponse('The reported date cannot be in the future'));
+        return;
+      }
+      if (investigatorId && investigatorId === employeeId) {
+        res.status(400).json(errorResponse('The employee cannot investigate their own case'));
+        return;
+      }
+
       const issuedByEmployeeId = req.user!.employeeId ?? null;
       const caseId = await generateCaseId(db);
 
@@ -324,7 +359,7 @@ router.post(
           `Disciplinary action — ${TYPE_LABEL[type] ?? type}`,
           `A disciplinary case (${caseId}) has been opened. Please contact HR for details.`,
           db,
-          { type: 'warning', category: 'system', actionUrl: '/disciplinary' },
+          { type: 'warning', category: 'system' },
         ).catch(() => {});
       }
 
@@ -341,10 +376,14 @@ export async function updateAction(req: Request, res: Response): Promise<void> {
     const db = getDb(req);
     const id = String(req.params['id']);
     const existing = await (db as any).disciplinaryCase.findFirst({
-      where: { id, deletedAt: null },
+      where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null, ...inScope(await resolveEmployeeScope(req, 'disciplinary', 'edit')) },
     });
     if (!existing) {
       res.status(404).json(errorResponse('Case not found'));
+      return;
+    }
+    if (isDecidingOwnRequest(req.user!, existing.employeeId)) {
+      res.status(403).json(errorResponse('Someone else has to handle a case about you'));
       return;
     }
 
@@ -362,6 +401,9 @@ export async function updateAction(req: Request, res: Response): Promise<void> {
       updateData.status = status;
       if (status === 'RESOLVED' && !existing.resolvedAt) {
         updateData.resolvedAt = new Date();
+      } else if (status !== 'RESOLVED') {
+        // Reopened or appealed: it no longer counts as resolved.
+        updateData.resolvedAt = null;
       }
     }
     if (type !== undefined) updateData.type = type;
@@ -418,7 +460,7 @@ router.post(
         return;
       }
       const result = await (db as any).disciplinaryCase.updateMany({
-        where: { id: { in: ids.filter((i) => typeof i === 'string') }, workspaceId, deletedAt: null },
+        where: { id: { in: ids.filter((i) => typeof i === 'string') }, workspaceId, deletedAt: null, ...inScope(await resolveEmployeeScope(req, 'disciplinary', 'delete')) },
         data: { deletedAt: new Date() },
       });
       res.json(successResponse({ count: result.count }, `Bulk ${action} complete`));
@@ -439,10 +481,14 @@ router.delete(
       const db = getDb(req);
       const id = String(req.params['id']);
       const existing = await (db as any).disciplinaryCase.findFirst({
-        where: { id, deletedAt: null },
+        where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null, ...inScope(await resolveEmployeeScope(req, 'disciplinary', 'delete')) },
       });
       if (!existing) {
         res.status(404).json(errorResponse('Case not found'));
+        return;
+      }
+      if (isDecidingOwnRequest(req.user!, existing.employeeId)) {
+        res.status(403).json(errorResponse('Someone else has to handle a case about you'));
         return;
       }
       await (db as any).disciplinaryCase.update({

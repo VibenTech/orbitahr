@@ -1,4 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
+import { NotificationService } from './notificationService';
+
+const notificationService = new NotificationService();
 
 /* ────────────────────────────────────────────────────────────────────
    Performance review service — one row per (subject, cycle, reviewer, type).
@@ -78,6 +81,16 @@ export interface CreatePerformanceReviewInput {
   comments?: string;
 }
 
+const REVIEW_TYPES = ['SELF', 'MANAGER', 'PEER', 'THREE_SIXTY'];
+const REVIEW_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'SUBMITTED', 'COMPLETED'];
+
+function assertReviewFields(input: { type?: unknown; status?: unknown; score?: unknown; dueDate?: unknown }): void {
+  if (input.type !== undefined && !REVIEW_TYPES.includes(String(input.type))) throw new Error(`Review type must be one of: ${REVIEW_TYPES.join(', ')}`);
+  if (input.status !== undefined && !REVIEW_STATUSES.includes(String(input.status))) throw new Error(`Status must be one of: ${REVIEW_STATUSES.join(', ')}`);
+  if (input.score != null && !(Number(input.score) >= 0 && Number(input.score) <= 5)) throw new Error('Score must be from 0 to 5');
+  if (input.dueDate !== undefined && Number.isNaN(new Date(String(input.dueDate)).getTime())) throw new Error('Due date is not a valid date');
+}
+
 export class PerformanceReviewService {
   async list(filters: PerformanceReviewListFilters, workspaceId: string, db: PrismaClient): Promise<PerformanceReviewRow[]> {
     const where: Prisma.PerformanceReviewWhereInput = { workspaceId, deletedAt: null };
@@ -111,17 +124,21 @@ export class PerformanceReviewService {
     if (!input.cycleId) throw new Error('Cycle is required');
     if (!input.type) throw new Error('Review type is required');
     if (!input.dueDate) throw new Error('Due date is required');
+    assertReviewFields(input);
 
     const [employee, cycle] = await Promise.all([
-      db.employee.findFirst({ where: { id: input.employeeId, workspaceId, deletedAt: null }, select: { id: true } }),
+      db.employee.findFirst({ where: { id: input.employeeId, workspaceId, deletedAt: null }, select: { id: true, managerId: true } }),
       db.performanceCycle.findFirst({ where: { id: input.cycleId, workspaceId, deletedAt: null }, select: { id: true } }),
     ]);
     if (!employee) throw new Error('Employee not found');
     if (!cycle) throw new Error('Cycle not found');
-    if (input.reviewerId) {
-      const reviewer = await db.employee.findFirst({ where: { id: input.reviewerId, workspaceId, deletedAt: null }, select: { id: true } });
-      if (!reviewer) throw new Error('Reviewer not found');
-    }
+    // A self-review is written by its subject; a manager review by their manager unless someone else is named.
+    const reviewerId = input.type === 'SELF' ? employee.id : input.reviewerId || (input.type === 'MANAGER' ? employee.managerId : null);
+    if (input.type !== 'SELF' && reviewerId === employee.id) throw new Error('Only a self-assessment can be written by the employee being reviewed');
+    const reviewer = reviewerId
+      ? await db.employee.findFirst({ where: { id: reviewerId, workspaceId, deletedAt: null }, select: { id: true, userId: true } })
+      : null;
+    if (input.reviewerId && !reviewer) throw new Error('Reviewer not found');
     if (input.templateId) {
       const template = await db.performanceReviewTemplate.findFirst({ where: { id: input.templateId, workspaceId, deletedAt: null }, select: { id: true } });
       if (!template) throw new Error('Template not found');
@@ -132,7 +149,7 @@ export class PerformanceReviewService {
         data: {
           workspaceId,
           employeeId: input.employeeId,
-          reviewerId: input.reviewerId ?? null,
+          reviewerId: reviewer?.id ?? null,
           cycleId: input.cycleId,
           templateId: input.templateId ?? null,
           type: input.type as Prisma.PerformanceReviewCreateInput['type'],
@@ -143,6 +160,7 @@ export class PerformanceReviewService {
         },
         include: REVIEW_INCLUDE,
       });
+      if (reviewer?.userId) void notificationService.performanceReviewAssigned(reviewer.userId, row.cycle.name, db);
       return toRow(row);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : '';
@@ -156,6 +174,8 @@ export class PerformanceReviewService {
   async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<PerformanceReviewRow> {
     const existing = await db.performanceReview.findFirst({ where: { id, workspaceId }, select: { id: true, status: true } });
     if (!existing) throw new Error('Review not found');
+    if (patch.score === '') patch = { ...patch, score: null };
+    assertReviewFields(patch);
 
     const data: Prisma.PerformanceReviewUpdateInput = {};
     if (patch.reviewerId !== undefined) data.reviewer = patch.reviewerId ? { connect: { id: patch.reviewerId as string } } : { disconnect: true };
@@ -164,7 +184,7 @@ export class PerformanceReviewService {
     if (patch.type !== undefined) data.type = patch.type as Prisma.PerformanceReviewUpdateInput['type'];
     if (patch.dueDate !== undefined) data.dueDate = new Date(patch.dueDate as string);
     if (patch.comments !== undefined) data.comments = patch.comments as string | null;
-    if (patch.score !== undefined) data.score = patch.score === null ? null : (patch.score as number);
+    if (patch.score !== undefined) data.score = patch.score === null ? null : Number(patch.score);
     if (patch.status !== undefined) {
       data.status = patch.status as Prisma.PerformanceReviewUpdateInput['status'];
       if ((patch.status === 'SUBMITTED' || patch.status === 'COMPLETED') && !patch.submittedAt) {
@@ -224,8 +244,7 @@ export class PerformanceReviewService {
     }
   }
 
-  async exportCsv(filters: PerformanceReviewListFilters, workspaceId: string, db: PrismaClient): Promise<string> {
-    const rows = await this.list(filters, workspaceId, db);
+  toCsv(rows: PerformanceReviewRow[]): string {
     const header = ['Employee', 'Reviewer', 'Cycle', 'Type', 'Status', 'Score', 'Due date', 'Submitted at', 'Comments'];
     const lines = rows.map((r) =>
       [r.employeeName, r.reviewerName ?? '', r.cycleName, r.type, r.status, r.score ?? '', r.dueDate, r.submittedAt ?? '', r.comments ?? '']
@@ -235,16 +254,17 @@ export class PerformanceReviewService {
     return [header.join(','), ...lines].join('\n');
   }
 
-  async stats(workspaceId: string, db: PrismaClient): Promise<{ activeCycles: number; dueCount: number; completedCount: number; avgScore: number | null }> {
-    const [activeCycles, dueCount, completedCount, scored] = await Promise.all([
-      db.performanceCycle.count({ where: { workspaceId, status: 'ACTIVE', deletedAt: null } }),
-      db.performanceReview.count({ where: { workspaceId, deletedAt: null, status: { not: 'COMPLETED' } } }),
-      db.performanceReview.count({ where: { workspaceId, deletedAt: null, status: 'COMPLETED' } }),
-      db.performanceReview.findMany({ where: { workspaceId, deletedAt: null, score: { not: null } }, select: { score: true } }),
-    ]);
-    const scores = scored.map((s) => Number(s.score));
-    const avgScore = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
-    return { activeCycles, dueCount, completedCount, avgScore };
+  /** Totals over the reviews the viewer can see. */
+  async stats(rows: PerformanceReviewRow[], workspaceId: string, db: PrismaClient): Promise<{ activeCycles: number; dueCount: number; completedCount: number; avgScore: number | null }> {
+    const activeCycles = await db.performanceCycle.count({ where: { workspaceId, status: 'ACTIVE', deletedAt: null } });
+    const completedCount = rows.filter((r) => r.status === 'COMPLETED').length;
+    const scores = rows.flatMap((r) => (r.score === null ? [] : [r.score]));
+    return {
+      activeCycles,
+      dueCount: rows.length - completedCount,
+      completedCount,
+      avgScore: scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null,
+    };
   }
 }
 

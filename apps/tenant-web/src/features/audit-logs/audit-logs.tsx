@@ -13,7 +13,6 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import {
   ScrollText,
   Download,
-  Settings2,
   Activity,
   Users,
   AlertTriangle,
@@ -21,7 +20,6 @@ import {
   Search,
   Server,
   Monitor,
-  Eye,
   Clipboard,
   ArrowRight,
 } from "lucide-react";
@@ -35,8 +33,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { quickExport } from "@/lib/orbita/action-registry";
-import { RowActions } from "@/components/shared/row-actions";
-import { toast } from "sonner";
 import { useAuditLogs } from "@/hooks/use-entities";
 import type { AuditLog } from "@/types";
 
@@ -207,17 +203,6 @@ const columns: Column<AuditEvent>[] = [
     ),
     headerClassName: "min-w-[260px]",
   },
-  {
-    key: "actions",
-    header: "Actions",
-    align: "right",
-    hideable: false,
-    cell: (r) => (
-      <div className="flex items-center justify-end">
-        <RowActions items={[{ label: "View details", icon: Eye, toastLabel: `Opening event ${r.id} details...` }]} />
-      </div>
-    ),
-  },
 ];
 
 /* ----------------------------------------------------------------------------
@@ -275,11 +260,8 @@ export function AuditLogsModule() {
         breadcrumbs={[{ label: "System" }, { label: "Audit Logs" }]}
         actions={
           <>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("audit-logs")}>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("audit-logs", filtered)}>
               <Download className="h-4 w-4" /> Export
-            </Button>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => toast.success("Retention settings — opened")}>
-              <Settings2 className="h-4 w-4" /> Retention settings
             </Button>
           </>
         }

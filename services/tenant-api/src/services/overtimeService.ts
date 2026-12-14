@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient, ApprovalStatus } from '@prisma/tenant-client';
+import { calendarDay, getWorkspaceTimezone } from '../utils/workspaceTime';
 import type { PermissionScope } from '../utils/permissionScope';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -60,16 +61,20 @@ function toRow(o: OvertimeWithRelations): OvertimeRow {
 
 function startOfUtcDay(input: Date | string): Date {
   const d = new Date(input);
-  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  if (Number.isNaN(d.getTime())) throw new Error('Date must be a valid date');
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 }
 
+const DEFAULT_RATE_MULTIPLIER = 1.5;
+const MAX_RATE_MULTIPLIER = 3;
+const HOURS_PER_DAY = 24;
+
+/** Accepts 1.5 or "1.5x". The range matters because the requester picks the rate and it prices the claim. */
 function parseRateMultiplier(input: unknown): number {
-  if (typeof input === 'number' && input > 0) return input;
-  if (typeof input === 'string') {
-    const n = Number(input.replace(/x$/i, ''));
-    if (!Number.isNaN(n) && n > 0) return n;
-  }
-  return 1.5;
+  if (input === undefined || input === null || input === '') return DEFAULT_RATE_MULTIPLIER;
+  const n = Number(String(input).replace(/x$/i, ''));
+  if (!(n >= 1 && n <= MAX_RATE_MULTIPLIER)) throw new Error(`Rate must be between 1x and ${MAX_RATE_MULTIPLIER}x`);
+  return n;
 }
 
 export interface OvertimeListFilters {
@@ -130,6 +135,24 @@ export interface OvertimePolicyRow {
 }
 
 export class OvertimeService {
+  /** Positive hours, and no more than a day's worth once the person's other live claims for that date are counted. */
+  private async assertHours(
+    hours: number,
+    { employeeId, date, excludeId }: { employeeId: string; date: Date; excludeId?: string },
+    workspaceId: string,
+    db: PrismaClient,
+  ): Promise<void> {
+    if (!(hours > 0)) throw new Error('Hours must be greater than zero');
+    const { _sum } = await db.overtime.aggregate({
+      where: { workspaceId, employeeId, date, deletedAt: null, status: { not: 'REJECTED' }, ...(excludeId ? { id: { not: excludeId } } : {}) },
+      _sum: { hours: true },
+    });
+    const logged = Number(_sum.hours ?? 0);
+    if (logged + hours > HOURS_PER_DAY) {
+      throw new Error(logged > 0 ? `Overtime for this day would exceed 24 hours (${logged}h already logged)` : 'Overtime cannot exceed 24 hours in a day');
+    }
+  }
+
   /**
    * Hourly rate in major units from the employee's current compensation
    * (annualised base ÷ 2,080 standard hours). Overtime used to be priced at a
@@ -197,7 +220,11 @@ export class OvertimeService {
     const employeeId = input.employeeId || actingEmployeeId;
     if (!employeeId) throw new Error('Employee is required');
     if (!input.date) throw new Error('Date is required');
-    if (!input.hours || input.hours <= 0) throw new Error('Hours must be greater than zero');
+    const date = startOfUtcDay(input.date);
+    if (date > calendarDay(new Date(), await getWorkspaceTimezone(workspaceId, db))) {
+      throw new Error('Overtime is logged after it is worked, so the date cannot be in the future');
+    }
+    await this.assertHours(input.hours, { employeeId, date }, workspaceId, db);
 
     const rateMultiplier = parseRateMultiplier(input.rate);
     const hourlyRate = input.hourlyRate ?? (await this.hourlyRateFor(employeeId, workspaceId, db));
@@ -207,7 +234,7 @@ export class OvertimeService {
       data: {
         workspaceId,
         employeeId,
-        date: startOfUtcDay(input.date),
+        date,
         hours: input.hours,
         rateMultiplier,
         amount: amountCents,
@@ -220,15 +247,25 @@ export class OvertimeService {
   }
 
   async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<OvertimeRow> {
-    const existing = await db.overtime.findFirst({ where: { id, workspaceId }, select: { id: true } });
+    const existing = await db.overtime.findFirst({
+      where: { id, workspaceId },
+      select: { id: true, employeeId: true, date: true, hours: true, rateMultiplier: true, amount: true },
+    });
     if (!existing) throw new Error('Overtime request not found');
 
     const data: Prisma.OvertimeUpdateInput = {};
     const status = normalizeStatus(patch.status);
     if (status) data.status = status;
     if (typeof patch.reason === 'string') data.reason = patch.reason;
-    if (typeof patch.hours === 'number') data.hours = patch.hours;
-    if (patch.rate !== undefined) data.rateMultiplier = parseRateMultiplier(patch.rate);
+    if (patch.hours !== undefined || patch.rate !== undefined) {
+      const hours = patch.hours !== undefined ? Number(patch.hours) : Number(existing.hours);
+      const rate = patch.rate !== undefined ? parseRateMultiplier(patch.rate) : Number(existing.rateMultiplier);
+      await this.assertHours(hours, { employeeId: existing.employeeId, date: existing.date, excludeId: id }, workspaceId, db);
+      data.hours = hours;
+      data.rateMultiplier = rate;
+      // Re-price at the hourly rate the entry was logged with, so a later raise doesn't change past overtime.
+      data.amount = Math.round((existing.amount / (Number(existing.hours) * Number(existing.rateMultiplier))) * hours * rate);
+    }
     if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null;
     if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date();
 

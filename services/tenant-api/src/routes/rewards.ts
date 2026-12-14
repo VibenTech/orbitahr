@@ -44,7 +44,8 @@ router.get(
 // POST /api/rewards/items
 router.post(
   '/items',
-  requirePermission('recognition:create'),
+  // `create` is what every employee holds to give kudos, so it can't also open the catalog.
+  requirePermission('recognition:edit'),
   body('name').trim().notEmpty().withMessage('name is required'),
   body('description').optional().trim(),
   body('pointsCost').isInt({ min: 1 }).withMessage('pointsCost must be a positive integer'),
@@ -150,7 +151,8 @@ router.get(
       const redemptions = await (db as any).rewardRedemption.findMany({
         where: {
           workspaceId,
-          ...(isHr ? {} : { employeeId: employeeId ?? undefined }),
+          // No employee profile means no redemptions of one's own, not everyone's.
+          ...(isHr ? {} : { employeeId: employeeId ?? '' }),
         },
         orderBy: { createdAt: 'desc' },
         take: 100,

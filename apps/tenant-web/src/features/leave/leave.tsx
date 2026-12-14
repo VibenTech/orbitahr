@@ -304,7 +304,7 @@ export function LeaveModule() {
                 <CardTitle>Leave Balances</CardTitle>
                 <CardDescription>All employees · allocated / used / carryover / remaining</CardDescription>
               </div>
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("leave-balances")}>
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("leave-balances", balances)}>
                 <Download className="h-4 w-4" /> Export
               </Button>
             </CardHeader>
@@ -709,7 +709,7 @@ function RequestsTable({ items, isLoading, isError, onRetry }: { items: LeaveReq
               },
             }),
         },
-        { label: "Export", icon: Download, onClick: () => quickExport("leave-requests"), variant: "outline" },
+        { label: "Export", icon: Download, onClick: (sel) => quickExport("leave-requests", sel), variant: "outline" },
         ...(canDelete
           ? [
               {

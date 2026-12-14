@@ -156,6 +156,12 @@ export interface ScenarioInput {
   notes?: string | null;
 }
 
+function assertScenario(input: ScenarioInput): void {
+  const { targetHc, budget } = input;
+  if (targetHc != null && targetHc !== '' && !(Number.isInteger(Number(targetHc)) && Number(targetHc) >= 0)) throw new Error('Target headcount must be a whole number, zero or more');
+  if (budget != null && budget !== '' && !(Number(budget) >= 0)) throw new Error('Budget must be zero or more');
+}
+
 export class WorkforceService {
   async listScenarios(workspaceId: string, db: PrismaClient): Promise<ScenarioRow[]> {
     const rows = await db.workforceScenario.findMany({
@@ -172,6 +178,7 @@ export class WorkforceService {
 
   async createScenario(input: ScenarioInput, workspaceId: string, db: PrismaClient): Promise<ScenarioRow> {
     if (!input.name?.trim()) throw new Error('Scenario name is required');
+    assertScenario(input);
     const row = await db.workforceScenario.create({
       data: {
         workspaceId,
@@ -194,6 +201,8 @@ export class WorkforceService {
   ): Promise<ScenarioRow> {
     const existing = await db.workforceScenario.findFirst({ where: { id, workspaceId }, select: { id: true } });
     if (!existing) throw new Error('Scenario not found');
+
+    assertScenario(patch);
 
     const data: Prisma.WorkforceScenarioUpdateInput = {};
     if (typeof patch.name === 'string' && patch.name.trim()) data.name = patch.name.trim();

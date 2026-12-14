@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { body, param, query } from 'express-validator';
 import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
+import { editableProjectIds, manageableProjects, visibleProjects } from '../utils/projectAccess';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
@@ -33,7 +34,7 @@ const PROJECTS_READ_MAP: Record<string, readonly string[]> = {
 const PROJECTS_READ_ALWAYS_KEEP = [
   'id', 'description', 'spaceId', 'priority', 'kanbanColumns', 'taskPriorities',
   'ownerEmployeeId', 'createdById', 'createdByEmployeeId', 'members', 'memberIds',
-  'taskCount', 'createdAt', 'updatedAt', 'deletedAt',
+  'taskCount', 'canEdit', 'createdAt', 'updatedAt', 'deletedAt',
 ] as const;
 
 const DEFAULT_KANBAN_COLUMNS = [
@@ -94,6 +95,17 @@ function transformProject(row: any) {
   };
 }
 
+/** What's wrong with the details entered, or null. */
+function projectProblem(input: any): string | null {
+  if (input.name !== undefined && !String(input.name ?? '').trim()) return 'name is required';
+  if (input.budget != null && !(Number(input.budget) >= 0)) return 'Budget must be zero or more';
+  const start = input.startDate ? new Date(input.startDate) : null;
+  const due = input.dueDate ? new Date(input.dueDate) : null;
+  if ((start && Number.isNaN(start.getTime())) || (due && Number.isNaN(due.getTime()))) return 'Enter a valid date';
+  if (start && due && due < start) return 'The due date cannot be before the start date';
+  return null;
+}
+
 const projectInclude = {
   owner: { select: employeeSelect },
   members: { include: { employee: { select: employeeSelect } } },
@@ -111,7 +123,7 @@ router.get(
     try {
       const db = getDb(req);
       const { spaceId } = req.query as Record<string, string | undefined>;
-      const where: any = { workspaceId: req.user!.workspaceId!, deletedAt: null };
+      const where: any = { workspaceId: req.user!.workspaceId!, deletedAt: null, ...(await visibleProjects(req)) };
       if (spaceId) where.spaceId = spaceId;
       const { page, limit, skip, take } = parseListPagination(req.query);
       const [total, rows] = await Promise.all([
@@ -126,10 +138,11 @@ router.get(
           take,
         }),
       ]);
+      const editable = await editableProjectIds(req, db, rows.map((row: any) => row.id));
       const rule = expandFieldRule(getFieldRule(req, 'projects', 'view'), PROJECTS_READ_MAP);
       res.json(
         successResponse(
-          filterFields(rows.map(transformProject), rule, PROJECTS_READ_ALWAYS_KEEP),
+          filterFields(rows.map((row: any) => ({ ...transformProject(row), canEdit: editable.has(row.id) })), rule, PROJECTS_READ_ALWAYS_KEEP),
           'Projects',
           listPaginationMeta(page, limit, total),
         ),
@@ -151,12 +164,12 @@ router.get(
     try {
       const db = getDb(req);
       const row = await (db as any).project.findFirst({
-        where: { id: String(req.params['id']), workspaceId: req.user!.workspaceId!, deletedAt: null },
+        where: { id: String(req.params['id']), workspaceId: req.user!.workspaceId!, deletedAt: null, ...(await visibleProjects(req)) },
         include: projectInclude,
       });
       if (!row) { res.status(404).json(errorResponse('Project not found')); return; }
       const rule = expandFieldRule(getFieldRule(req, 'projects', 'view'), PROJECTS_READ_MAP);
-      res.json(successResponse(filterFields(transformProject(row), rule, PROJECTS_READ_ALWAYS_KEEP), 'Project'));
+      res.json(successResponse(filterFields({ ...transformProject(row), canEdit: (await editableProjectIds(req, db, [row.id])).has(row.id) }, rule, PROJECTS_READ_ALWAYS_KEEP), 'Project'));
     } catch (err) {
       logApiError(req, 'projects.GET_one', err);
       res.status(500).json(errorResponse('Internal server error'));
@@ -182,9 +195,19 @@ router.post(
         startDate, dueDate, budget, memberIds = [], kanbanColumns,
       } = req.body;
 
+      const problem = projectProblem(req.body);
+      if (problem) { res.status(400).json(errorResponse(problem)); return; }
+
       // Build member set — always include creator
       const memberSet = new Set<string>(Array.isArray(memberIds) ? memberIds : []);
       if (createdByEmployeeId) memberSet.add(createdByEmployeeId);
+
+      const known = await (db as any).employee.count({ where: { id: { in: [...memberSet] }, workspaceId, deletedAt: null } });
+      if (known !== memberSet.size) { res.status(400).json(errorResponse('One of the chosen members is not an employee here')); return; }
+      if (spaceId && !(await (db as any).space.findFirst({ where: { id: spaceId, workspaceId, deletedAt: null }, select: { id: true } }))) {
+        res.status(404).json(errorResponse('Space not found'));
+        return;
+      }
 
       const row = await (db as any).project.create({
         data: {
@@ -213,6 +236,8 @@ router.post(
       const invitedMemberIds = [...memberSet].filter((employeeId) => employeeId !== createdByEmployeeId);
       if (invitedMemberIds.length > 0) {
         void (async () => {
+          const people = await (db as any).employee.findMany({ where: { id: { in: invitedMemberIds }, workspaceId, userId: { not: null } }, select: { userId: true } });
+          await Promise.all(people.map((person: any) => notificationService.create(person.userId, 'Added to project', `You have been added to the project "${name}".`, db).catch(() => null)));
           if (!(await isEmailNotificationEnabled(db, 'project_member_added'))) return;
           const recipients = await (db as any).employee.findMany({
             where: { id: { in: invitedMemberIds }, workspaceId, deletedAt: null },
@@ -239,11 +264,14 @@ const updateProject = async (req: Request, res: Response): Promise<void> => {
     // Workspace check lives on the existence guard; the update-by-id below is
     // safe only because this findFirst proves the row is in the caller's workspace.
     const existing = await (db as any).project.findFirst({
-      where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null },
+      where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null, ...(await manageableProjects(req, 'edit')) },
     });
     if (!existing) { res.status(404).json(errorResponse('Project not found')); return; }
 
     const { name, description, spaceId, client, status, priority, progress, budget, startDate, dueDate, kanbanColumns, taskPriorities } = req.body;
+    const problem = projectProblem({ startDate: existing.startDate, dueDate: existing.dueDate, ...req.body });
+    if (problem) { res.status(400).json(errorResponse(problem)); return; }
+
     const data: any = {};
     if (name !== undefined) data.name = name;
     if (description !== undefined) data.description = description;
@@ -280,7 +308,7 @@ router.patch(
       const db = getDb(req);
       const id = String(req.params['id']);
       const existing = await (db as any).project.findFirst({
-        where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null },
+        where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null, ...(await manageableProjects(req, 'edit')) },
       });
       if (!existing) { res.status(404).json(errorResponse('Project not found')); return; }
       const row = await (db as any).project.update({
@@ -309,7 +337,7 @@ router.post(
       const { employeeId, roleInProject = 'member' } = req.body;
 
       const project = await (db as any).project.findFirst({
-        where: { id: projectId, workspaceId, deletedAt: null },
+        where: { id: projectId, workspaceId, deletedAt: null, ...(await manageableProjects(req, 'edit')) },
       });
       if (!project) { res.status(404).json(errorResponse('Project not found')); return; }
 
@@ -367,7 +395,7 @@ router.delete(
       // ProjectMember is keyed by (projectId, employeeId) alone, so without this
       // guard a caller could remove members from another workspace's project.
       const project = await (db as any).project.findFirst({
-        where: { id: projectId, workspaceId, deletedAt: null }, select: { id: true },
+        where: { id: projectId, workspaceId, deletedAt: null, ...(await manageableProjects(req, 'edit')) }, select: { id: true },
       });
       if (!project) { res.status(404).json(errorResponse('Project not found')); return; }
 
@@ -411,7 +439,7 @@ router.delete(
       const db = getDb(req);
       const id = String(req.params['id']);
       const existing = await (db as any).project.findFirst({
-        where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null },
+        where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null, ...(await manageableProjects(req, 'delete')) },
       });
       if (!existing) { res.status(404).json(errorResponse('Project not found')); return; }
       await (db as any).project.update({ where: { id }, data: { deletedAt: new Date() } });

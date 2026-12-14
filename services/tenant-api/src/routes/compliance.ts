@@ -31,7 +31,7 @@ const COMPLIANCE_READ_ALWAYS_KEEP = [
   'requireAck', 'frequency', 'description', 'requirements', 'lastChecked',
   'lastCheckedAt', 'type', 'docType', 'fileUrl', 'size', 'sizeLabel', 'expires',
   'expiresAt', 'mandatory', 'assigned', 'completed', 'assignedCount',
-  'completedCount', 'due', 'dueDate', 'userId', 'employee', 'employeeName',
+  'completedCount', 'due', 'dueDate', 'userId', 'employeeId', 'employee', 'employeeName',
   'certification', 'issuer', 'issued', 'issuedAt', 'expiry', 'severity',
   'period', 'generatedAt', 'date', 'createdAt', 'updatedAt', 'deletedAt',
 ] as const;
@@ -135,6 +135,10 @@ function crudRouter(entity: ComplianceEntity, label: string): Router {
         }
         res.status(201).json(successResponse(row, `${label} duplicated`));
       } catch (err) {
+        if (err instanceof ComplianceValidationError) {
+          res.status(400).json(errorResponse(err.message));
+          return;
+        }
         logApiError(req, `compliance.${entity}.duplicate`, err);
         res.status(500).json(errorResponse('Internal server error', undefined, req));
       }
@@ -150,6 +154,10 @@ function crudRouter(entity: ComplianceEntity, label: string): Router {
       }
       res.json(successResponse(row, `${label} updated`));
     } catch (err) {
+      if (err instanceof ComplianceValidationError) {
+        res.status(400).json(errorResponse(err.message));
+        return;
+      }
       logApiError(req, `compliance.${entity}.update`, err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
@@ -214,6 +222,10 @@ overviewRouter.post(
       const row = await complianceService.createFinding(wsId(req), req.body, getDb(req));
       res.status(201).json(successResponse(row, 'Audit finding logged'));
     } catch (err) {
+      if (err instanceof ComplianceValidationError) {
+        res.status(400).json(errorResponse(err.message));
+        return;
+      }
       logApiError(req, 'compliance.audit', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
     }

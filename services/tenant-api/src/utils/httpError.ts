@@ -61,6 +61,8 @@ export function sendCrudError(
   if (status === undefined) {
     if (carried?.code === 'P2025') status = 404;
     else if (carried?.code === 'P2002') status = 409;
+    // Rejected arguments: the quoted query can contain any of the words matched below.
+    else if (carried instanceof Error && carried.name === 'PrismaClientValidationError') status = 400;
     else if (/not found|does not exist/i.test(message)) status = 404;
     else if (/already exists|duplicate|in use|conflict/i.test(message)) status = 409;
     else status = 400;

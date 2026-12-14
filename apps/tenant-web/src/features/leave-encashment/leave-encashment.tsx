@@ -177,7 +177,7 @@ export function LeaveEncashmentModule() {
         breadcrumbs={[{ label: "Compensation" }, { label: "Leave Encashment" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("leave-encashment")}>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("leave-encashment", encashments)}>
               <Download className="h-4 w-4" /> Export
             </Button>
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-encashment")}>
@@ -402,7 +402,7 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
               },
             ]
           : []),
-        { label: "Export", icon: Download, variant: "outline" as const, onClick: () => quickExport("encashment-requests") },
+        { label: "Export", icon: Download, variant: "outline" as const, onClick: (sel: LeaveEncashment[]) => quickExport("encashment-requests", sel) },
         ...(canDelete
           ? [
               {
@@ -656,9 +656,6 @@ function PolicyView({ balances }: { balances: EmployeeLeaveBalance[] }) {
               <p className="text-[13px] text-muted-foreground">The rules below are the ones the system enforces on every request</p>
             </div>
           </div>
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("leave-encashment")}>
-            <Download className="h-4 w-4" /> Export requests
-          </Button>
         </CardContent>
       </Card>
 

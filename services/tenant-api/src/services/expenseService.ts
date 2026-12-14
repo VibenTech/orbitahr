@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient, ExpenseStatus } from '@prisma/tenant-client';
+import { calendarDay, getWorkspaceTimezone } from '../utils/workspaceTime';
 import type { PermissionScope } from '../utils/permissionScope';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -123,6 +124,14 @@ function scopeWhere(viewer: ExpenseViewer): Prisma.ExpenseWhereInput {
   return {};
 }
 
+/** A claim is for money already spent. */
+async function assertNotFuture(date: string, workspaceId: string, db: PrismaClient): Promise<void> {
+  const spentOn = new Date(date);
+  if (Number.isNaN(spentOn.getTime())) throw new Error('Date must be a valid date');
+  const endOfToday = calendarDay(new Date(), await getWorkspaceTimezone(workspaceId, db)).getTime() + 86_400_000;
+  if (spentOn.getTime() >= endOfToday) throw new Error('Expense date cannot be in the future');
+}
+
 export class ExpenseService {
   async list(filters: ExpenseListFilters, viewer: ExpenseViewer, workspaceId: string, db: PrismaClient): Promise<ExpenseRow[]> {
     // Scope goes in AND, not spread onto `where` — spreading put it on the same
@@ -163,6 +172,7 @@ export class ExpenseService {
     const numAmount = Number(input.amount);
     if (isNaN(numAmount) || numAmount <= 0) throw new Error('Amount must be greater than zero');
     if (!input.date) throw new Error('Date is required');
+    await assertNotFuture(input.date, workspaceId, db);
 
     const category = await db.expenseCategory.findFirst({ where: { id: input.categoryId, deletedAt: null } });
     if (!category) throw new Error('Expense category not found');
@@ -237,7 +247,10 @@ export class ExpenseService {
         data.currency = { connect: { id: foundCurrency.id } };
       }
     }
-    if (typeof patch.date === 'string') data.date = new Date(patch.date);
+    if (typeof patch.date === 'string') {
+      await assertNotFuture(patch.date, workspaceId, db);
+      data.date = new Date(patch.date);
+    }
     if (typeof patch.merchant === 'string') data.merchant = patch.merchant;
     if (typeof patch.description === 'string') data.description = patch.description;
     if (typeof patch.hasReceipt === 'boolean') data.hasReceipt = patch.hasReceipt;

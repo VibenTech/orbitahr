@@ -14,9 +14,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   BarChart3,
-  Plus,
   Download,
-  CalendarClock,
   Users,
   TrendingDown,
   Clock,
@@ -43,7 +41,6 @@ import {
   YAxis,
 } from "recharts";
 import { cn } from "@/lib/utils";
-import { openActionById } from "@/lib/orbita/action-registry";
 import { RowActions } from "@/components/shared/row-actions";
 import { exportRowsToCsv } from "@/lib/csv-export";
 import { toast } from "sonner";
@@ -272,14 +269,8 @@ export function AnalyticsModule() {
         breadcrumbs={[{ label: "Insights" }, { label: "Analytics" }]}
         actions={
           <>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-report")}>
-              <Plus className="h-4 w-4" /> New report
-            </Button>
             <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExport} disabled={exporting}>
               {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export
-            </Button>
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-report")}>
-              <CalendarClock className="h-4 w-4" /> Schedule
             </Button>
           </>
         }

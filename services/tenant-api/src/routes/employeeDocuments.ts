@@ -10,6 +10,7 @@ import { successResponse, errorResponse } from '../utils/response';
 import { storageService } from '../services/storageService';
 import { employeeDocumentService } from '../services/hrExtendedService';
 import { resolveWidestScope } from '../utils/permissionScope';
+import { isEmployeeInScope, resolveEmployeeScope } from '../utils/employeeScope';
 
 const router = Router();
 router.use(authenticateToken);
@@ -22,6 +23,12 @@ async function hasAllScope(req: Request, action: string): Promise<boolean> {
   if (user.isSuperAdmin) return true;
   const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'document', action, getDb(req));
   return scope === 'all';
+}
+
+/** Whether the caller's `document:<action>` scope covers an employee. */
+async function scopeCheck(req: Request, action: string): Promise<(employeeId: string) => boolean> {
+  const scope = await resolveEmployeeScope(req, 'document', action);
+  return (employeeId) => !!scope && isEmployeeInScope(scope, employeeId);
 }
 
 function toIso(d: any) {
@@ -70,7 +77,7 @@ router.get('/', requirePermission('document:view'), async (req: Request, res: Re
       return;
     }
 
-    const result = await employeeDocumentService.list(req.user!.employeeId ?? null, req.user!.role as string, employeeId, workspaceId, db);
+    const result = await employeeDocumentService.list(req.user!.employeeId ?? null, employeeId, await scopeCheck(req, 'view'), workspaceId, db);
     res.status(result.success ? 200 : 403).json(
       result.success ? successResponse((result.data as any[]).map(transform), result.message) : errorResponse(result.message),
     );
@@ -145,7 +152,7 @@ router.post(
       const result = await employeeDocumentService.create(
         req.user!.userId,
         req.user!.employeeId ?? null,
-        req.user!.role as string,
+        await scopeCheck(req, 'create'),
         workspaceId,
         { employeeId: b.employeeId, category: b.category || 'OTHER', title: b.title, fileUrl, objectKey, mimeType: mimeType ?? undefined, sizeBytes, expiryDate: b.expiryDate },
         db,
@@ -166,7 +173,7 @@ router.patch('/:id', requirePermission('document:edit'), param('id').notEmpty(),
     const db = getDb(req);
     const workspaceId = req.user!.workspaceId!;
     const { category, title, expiryDate, isVerified } = req.body;
-    const result = await employeeDocumentService.update(req.user!.role as string, workspaceId, String(req.params['id']), { category, title, expiryDate, isVerified }, db);
+    const result = await employeeDocumentService.update(req.user!.employeeId ?? null, await scopeCheck(req, 'edit'), workspaceId, String(req.params['id']), { category, title, expiryDate, isVerified }, db);
     res.status(result.success ? 200 : 400).json(
       result.success ? successResponse(transform(result.data), result.message) : errorResponse(result.message),
     );
@@ -181,7 +188,7 @@ router.delete('/:id', requirePermission('document:delete'), param('id').notEmpty
   try {
     const db = getDb(req);
     const workspaceId = req.user!.workspaceId!;
-    const result = await employeeDocumentService.delete(req.user!.employeeId ?? null, req.user!.role as string, workspaceId, String(req.params['id']), db);
+    const result = await employeeDocumentService.delete(await scopeCheck(req, 'delete'), workspaceId, String(req.params['id']), db);
     res.status(result.success ? 200 : 400).json(
       result.success ? successResponse(null, result.message) : errorResponse(result.message),
     );

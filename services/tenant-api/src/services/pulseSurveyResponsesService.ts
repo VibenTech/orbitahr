@@ -1,5 +1,7 @@
 import { randomUUID } from 'crypto';
 import type { PrismaClient } from '@prisma/tenant-client';
+import { audiencesOf } from '../utils/audience';
+import { calendarDay, getWorkspaceTimezone } from '../utils/workspaceTime';
 
 /** A pulse response problem the caller can fix — answered with 400/404, not 500. */
 export class PulseResponseError extends Error {
@@ -64,11 +66,12 @@ export class PulseSurveyResponsesService {
 
     const survey = await db.teamPulseSurvey.findFirst({
       where: { id: input.surveyId, workspaceId, deletedAt: null },
-      select: { id: true, status: true, deadline: true },
+      select: { id: true, status: true, deadline: true, audience: true },
     });
     if (!survey) throw new PulseResponseError('Survey not found', 404);
     if (survey.status !== 'ACTIVE') throw new PulseResponseError('This survey is not accepting responses');
-    if (survey.deadline && survey.deadline.getTime() < Date.now()) {
+    // The deadline is a day, and people can answer until that day ends.
+    if (survey.deadline < calendarDay(new Date(), await getWorkspaceTimezone(workspaceId, db))) {
       throw new PulseResponseError('This survey has closed');
     }
 
@@ -76,9 +79,11 @@ export class PulseSurveyResponsesService {
     // employee in several workspaces).
     const employee = await db.employee.findFirst({
       where: { userId: input.userId, workspaceId, deletedAt: null },
-      select: { id: true },
+      select: { id: true, departmentId: true },
     });
     if (!employee) throw new PulseResponseError('Employee record not found for user');
+    const audiences = await audiencesOf({ employeeId: employee.id, departmentId: employee.departmentId }, workspaceId, db);
+    if (!audiences.includes(survey.audience.toLowerCase())) throw new PulseResponseError('Survey not found', 404);
 
     const existing = await db.teamPulseResponse.findFirst({
       where: { surveyId: survey.id, employeeId: employee.id },

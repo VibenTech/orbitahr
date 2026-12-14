@@ -10,8 +10,8 @@ import type { ApiResponse } from '../types';
 export class EmployeeDocumentService {
   async list(
     viewerEmployeeId: string | null,
-    viewerRole: string,
     queryEmployeeId: string | undefined,
+    inScope: (employeeId: string) => boolean,
     workspaceId: string,
     db: PrismaClient,
   ): Promise<ApiResponse<unknown[]>> {
@@ -19,20 +19,8 @@ export class EmployeeDocumentService {
     if (!employeeId) {
       return { success: false, message: 'employeeId is required' };
     }
-    if (employeeId !== viewerEmployeeId) {
-      if (viewerRole === 'ADMIN' || viewerRole === 'HR') {
-        // may list any employee's documents
-      } else if (viewerRole === 'MANAGER') {
-        const target = await (db as any).employee.findFirst({
-          where: { id: employeeId, workspaceId },
-          select: { managerId: true },
-        });
-        if (target?.managerId !== viewerEmployeeId) {
-          return { success: false, message: 'You can only view your own or your team documents' };
-        }
-      } else {
-        return { success: false, message: 'You can only view your own documents' };
-      }
+    if (employeeId !== viewerEmployeeId && !inScope(employeeId)) {
+      return { success: false, message: 'You can only view your own documents' };
     }
     const docs = await (db as any).employeeDocument.findMany({
       where: { employeeId, workspaceId, deletedAt: null },
@@ -58,7 +46,7 @@ export class EmployeeDocumentService {
   async create(
     viewerId: string,
     viewerEmployeeId: string | null,
-    viewerRole: string,
+    inScope: (employeeId: string) => boolean,
     workspaceId: string,
     data: {
       employeeId: string;
@@ -72,8 +60,8 @@ export class EmployeeDocumentService {
     },
     db: PrismaClient,
   ): Promise<ApiResponse<unknown>> {
-    if (data.employeeId !== viewerEmployeeId && viewerRole !== 'ADMIN' && viewerRole !== 'HR') {
-      return { success: false, message: 'Only HR/Admin can upload documents for other employees' };
+    if (data.employeeId !== viewerEmployeeId && !inScope(data.employeeId)) {
+      return { success: false, message: 'You can only upload your own documents' };
     }
     const employee = await (db as any).employee.findFirst({ where: { id: data.employeeId, workspaceId, deletedAt: null }, select: { id: true } });
     if (!employee) return { success: false, message: 'Employee not found' };
@@ -96,17 +84,18 @@ export class EmployeeDocumentService {
   }
 
   async update(
-    viewerRole: string,
+    viewerEmployeeId: string | null,
+    inScope: (employeeId: string) => boolean,
     workspaceId: string,
     id: string,
     data: { category?: string; title?: string; expiryDate?: string | null; isVerified?: boolean },
     db: PrismaClient,
   ): Promise<ApiResponse<unknown>> {
-    if (viewerRole !== 'ADMIN' && viewerRole !== 'HR') {
-      return { success: false, message: 'Only HR/Admin can update employee documents' };
-    }
     const doc = await (db as any).employeeDocument.findFirst({ where: { id, workspaceId, deletedAt: null } });
-    if (!doc) return { success: false, message: 'Document not found' };
+    if (!doc || !inScope(doc.employeeId)) return { success: false, message: 'Document not found' };
+    if (data.isVerified !== undefined && viewerEmployeeId && doc.employeeId === viewerEmployeeId) {
+      return { success: false, message: 'Someone else has to verify your own documents' };
+    }
 
     const update: any = {};
     if (data.category !== undefined) update.category = data.category;
@@ -119,15 +108,14 @@ export class EmployeeDocumentService {
   }
 
   async delete(
-    viewerEmployeeId: string | null,
-    viewerRole: string,
+    inScope: (employeeId: string) => boolean,
     workspaceId: string,
     id: string,
     db: PrismaClient,
   ): Promise<ApiResponse<null>> {
     const doc = await (db as any).employeeDocument.findFirst({ where: { id, workspaceId, deletedAt: null } });
     if (!doc) return { success: false, message: 'Document not found' };
-    if (doc.employeeId !== viewerEmployeeId && viewerRole !== 'ADMIN' && viewerRole !== 'HR') {
+    if (!inScope(doc.employeeId)) {
       return { success: false, message: 'Not allowed to delete this document' };
     }
     await (db as any).employeeDocument.update({ where: { id }, data: { deletedAt: new Date() } });

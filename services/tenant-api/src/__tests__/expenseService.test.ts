@@ -44,6 +44,8 @@ function makeMockDb(overrides: Record<string, any> = {}) {
     currency: {
       findFirst: mock(async () => ({ id: 'curr-1', code: 'USD', symbol: '$' })),
     },
+    workspace: { findUnique: mock(async () => ({ timezone: 'UTC' })) },
+    tenantConfig: { findFirst: mock(async () => null) },
   };
   return { ...base, ...overrides } as any;
 }

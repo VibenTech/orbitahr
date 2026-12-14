@@ -1,3 +1,4 @@
+import { auditMutations } from './middleware/auditMutations';
 import {
     getTenantDbMiddleware,
     initTenantResolver,
@@ -180,6 +181,7 @@ app.use('/api', getTenantDbMiddleware as unknown as express.RequestHandler);
 app.use('/api', publicJobsDynamicCors());
 app.use('/api', requireActiveTenant as unknown as express.RequestHandler);
 app.use('/api', usageCounter);
+app.use('/api', auditMutations);
 
 // ── Health (no tenant context needed) ────────────────────────────────────────
 app.get('/health', async (_req, res) => {

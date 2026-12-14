@@ -9,6 +9,7 @@ import { logApiError } from '../lib/logger';
 import { config } from '../config/server';
 import { hasPermission } from '../utils/hasPermission';
 import { resolveWidestScope } from '../utils/permissionScope';
+import { documentViewer, visibleDocuments } from '../utils/documentAccess';
 import type { PrismaClient } from '@prisma/tenant-client';
 
 function paramString(v: string | string[] | undefined): string | undefined {
@@ -139,9 +140,9 @@ export class UploadController {
    *  - avatars / logos: public (the route bypasses auth for them).
    *  - documents: must own the Document/EmployeeDocument, or hold a
    *    document:view scope that covers its owner (private docs excepted).
-   *  - payslips: payroll:view / payroll:export (employees read their own via
+   *  - payslips: payroll:view for the whole workspace (employees read their own via
    *    the separate generated-PDF route, which is row-scoped).
-   *  - resumes: jobs:view (recruitment).
+   *  - resumes: job:view (recruitment).
    */
   private async canServe(req: Request, category: FileCategory, objectKey: string): Promise<boolean> {
     if (category === 'avatars' || category === 'logos') return true;
@@ -154,27 +155,31 @@ export class UploadController {
     const workspaceId = user.workspaceId!;
 
     if (category === 'payslips') {
-      return hasPermission(user, 'payroll:view') || hasPermission(user, 'payroll:export');
+      // Everyone holds payroll:view for their own payslip; a stored file isn't tied to a person here.
+      return (await resolveWidestScope(user.userId, workspaceId, 'payroll', 'view', db)) === 'all';
     }
 
     if (category === 'resumes') {
-      return hasPermission(user, 'jobs:view');
+      return hasPermission(user, 'job:view');
     }
 
     if (category === 'documents') {
       // Company document (may have no owner) or an employee's legal document.
       const doc = await db.document.findFirst({
         where: { objectKey, workspaceId, deletedAt: null },
-        select: { ownerEmployeeId: true, visibility: true },
+        select: { id: true },
       });
       if (doc) {
-        // Non-private company docs are readable by anyone with document:view.
-        if (doc.visibility !== 'PRIVATE' && hasPermission(user, 'document:view')) return true;
-        return this.scopeCoversOwner(user, workspaceId, doc.ownerEmployeeId, db);
+        if (!hasPermission(user, 'document:view')) return false;
+        const readable = await db.document.findFirst({
+          where: { objectKey, workspaceId, deletedAt: null, ...visibleDocuments(await documentViewer(req, 'view')) },
+          select: { id: true },
+        });
+        return !!readable;
       }
 
       const empDoc = await db.employeeDocument.findFirst({
-        where: { objectKey, workspaceId },
+        where: { objectKey, workspaceId, deletedAt: null },
         select: { employeeId: true },
       });
       if (empDoc) {
@@ -306,6 +311,13 @@ export class UploadController {
         return;
       }
 
+      // Same check as the file proxy: a link is as good as the file.
+      const category = key.split('/')[2] as FileCategory;
+      if (!VALID_CATEGORIES.includes(category) || !(await this.canServe(req, category, key))) {
+        res.status(403).json({ success: false, message: 'Access denied' });
+        return;
+      }
+
       const url = await storageService.getPresignedUrl(key);
       res.json({ success: true, data: { url } });
     } catch (error) {
@@ -356,7 +368,7 @@ export class UploadController {
     }
 
     if (entityType === 'application' && category === 'resumes') {
-      if (!hasPermission(req.user!, 'jobs:edit')) {
+      if (!hasPermission(req.user!, 'job:edit')) {
         throw new Error('FORBIDDEN: Only HR or Admin can attach a resume to an application');
       }
       await db_.jobApplication.update({ where: { id: entityId }, data: { resumeUrl: url } });

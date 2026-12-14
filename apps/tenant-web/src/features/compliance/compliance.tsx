@@ -183,10 +183,10 @@ void tooltipStyle;
  * -------------------------------------------------------------------------- */
 
 type ComplianceOverview = {
-  score: number;
+  /** Null until an active policy needs acknowledging. */
+  score: number | null;
   scoreLabel: string;
-  lastAudit: string;
-  nextAudit: string;
+  lastReport: string | null;
   categoryBreakdown: { key: string; name: string; score: number }[];
   expiringItems: { id: string; name: string; type: string; days: number; severity: "warning" | "destructive" }[];
   stats: { policies: number; acknowledged: number; active: number; overdue: number; openCritical: number };
@@ -934,8 +934,8 @@ export function ComplianceModule() {
 
       {/* KPI row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Policies" value={policies.length} change={3} changeLabel="vs last qtr" icon={FileCheck2} tone="primary" />
-        <StatCard label="Acknowledged" value={`${avgAck}%`} change={2} changeLabel="vs last month" icon={CheckCircle2} tone="success" />
+        <StatCard label="Policies" value={policies.length} icon={FileCheck2} tone="primary" />
+        <StatCard label="Acknowledged" value={`${avgAck}%`} icon={CheckCircle2} tone="success" />
         <StatCard
           label="Active"
           value={activeCount}
@@ -987,7 +987,7 @@ export function ComplianceModule() {
             <Card className="min-w-0">
               <CardHeader>
                 <CardTitle>Compliance Score</CardTitle>
-                <CardDescription>Weighted across all categories</CardDescription>
+                <CardDescription>Average acknowledgement across policy categories</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="relative mx-auto h-[200px] w-[200px]">
@@ -1004,19 +1004,13 @@ export function ComplianceModule() {
                     </RadialBarChart>
                   </ResponsiveContainer>
                   <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-4xl font-semibold tabular-nums text-foreground">{score}</span>
-                    <span className="text-[12px] text-muted-foreground">/ 100 · {overview?.scoreLabel ?? "—"}</span>
+                    <span className="text-4xl font-semibold tabular-nums text-foreground">{overview?.score ?? "—"}</span>
+                    <span className="max-w-[110px] text-center text-[12px] text-muted-foreground">{overview?.score == null ? overview?.scoreLabel : `/ 100 · ${overview.scoreLabel}`}</span>
                   </div>
                 </div>
-                <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-4 text-center">
-                  <div>
-                    <p className="text-[12px] text-muted-foreground">Last audit</p>
-                    <p className="mt-0.5 text-sm font-semibold">{fmtDate(overview?.lastAudit)}</p>
-                  </div>
-                  <div>
-                    <p className="text-[12px] text-muted-foreground">Next audit</p>
-                    <p className="mt-0.5 text-sm font-semibold">{fmtDate(overview?.nextAudit)}</p>
-                  </div>
+                <div className="mt-4 border-t border-border pt-4 text-center">
+                  <p className="text-[12px] text-muted-foreground">Last final report</p>
+                  <p className="mt-0.5 text-sm font-semibold">{overview?.lastReport ? fmtDate(overview.lastReport) : "None yet"}</p>
                 </div>
               </CardContent>
             </Card>
@@ -1025,7 +1019,7 @@ export function ComplianceModule() {
             <Card className="lg:col-span-2 min-w-0">
               <CardHeader>
                 <CardTitle>Category Breakdown</CardTitle>
-                <CardDescription>Compliance score per category</CardDescription>
+                <CardDescription>Share of staff who acknowledged the policies in each category</CardDescription>
               </CardHeader>
               <CardContent>
                 {(overview?.categoryBreakdown?.length ?? 0) === 0 ? (
@@ -1123,7 +1117,6 @@ export function ComplianceModule() {
                   pageSize={10}
                   defaultSort={{ key: "name", dir: "asc" }}
                   bulkActions={[
-                    { label: "Request acknowledgement", onClick: (sel: CompliancePolicy[]) => toast.success(`Acknowledgement requested for ${sel.length} policies`) },
                     ...(canExport ? [{ label: "Export", onClick: (sel: CompliancePolicy[]) => exportPolicies(sel) }] : []),
                     ...(canDelete ? [{
                       label: "Archive",
@@ -1242,7 +1235,6 @@ export function ComplianceModule() {
                   pageSize={8}
                   defaultSort={{ key: "completed", dir: "asc" }}
                   bulkActions={[
-                    { label: "Send reminder", onClick: (sel: ComplianceTraining[]) => toast.success(`Reminders sent for ${sel.length} trainings`) },
                     ...(canExport ? [{ label: "Export", onClick: (sel: ComplianceTraining[]) => exportTrainings(sel) }] : []),
                   ]}
                 />
@@ -1282,7 +1274,6 @@ export function ComplianceModule() {
                   pageSize={10}
                   defaultSort={{ key: "expiry", dir: "asc" }}
                   bulkActions={[
-                    { label: "Notify employee", onClick: (sel: EmployeeCertification[]) => toast.success(`Notified ${sel.length} employees`) },
                     ...(canExport ? [{ label: "Export", onClick: (sel: EmployeeCertification[]) => exportCerts(sel) }] : []),
                   ]}
                 />

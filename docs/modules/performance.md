@@ -82,8 +82,8 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | POST | `/api/performance-reviews` | `performance:create` |
 | POST | `/api/performance-reviews/bulk` | `performance:delete` |
 | POST | `/api/performance-reviews/:id/duplicate` | `performance:create` |
-| PATCH | `/api/performance-reviews/:id` | `performance:edit` |
-| PUT | `/api/performance-reviews/:id` | `performance:edit` |
+| PATCH | `/api/performance-reviews/:id` | any of `performance:edit`, `performance:view` |
+| PUT | `/api/performance-reviews/:id` | any of `performance:edit`, `performance:view` |
 | DELETE | `/api/performance-reviews/:id` | `performance:delete` |
 | GET | `/api/performance-objectives` | `performance:view` |
 | GET | `/api/performance-objectives/:id` | `performance:view` |

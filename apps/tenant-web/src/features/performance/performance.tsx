@@ -27,11 +27,12 @@ import {
 } from "lucide-react";
 import { openActionById } from "@/lib/orbita/action-registry";
 import { EntityRowActions } from "@/components/shared/row-actions";
-import { openConfirm } from "@/lib/orbita/modal-store";
+import { openAction, openConfirm } from "@/lib/orbita/modal-store";
 import { toast } from "sonner";
 import { usePerformance, usePerformanceCycles, usePerformanceObjectives, usePerformanceTemplates, useOneOnOnes, useEmployees } from "@/hooks/use-entities";
 import { useCalibrationBoard, useSetCalibrationRating } from "@/hooks/use-calibration";
 import { useCan } from "@/hooks/use-permission";
+import { useUser } from "@/lib/stores/auth-store";
 import type {
   PerformanceReview, PerformanceCycle, PerformanceObjective, PerformanceKeyResult,
   PerformanceConfidence, PerformanceObjectiveStatus, ReviewType, PerformanceReviewTemplate, PerformanceReviewTemplateQuestion, OneOnOne, PerformanceBoxRating,
@@ -254,6 +255,27 @@ export function PerformanceModule() {
 function ReviewsTable({ reviews, isLoading }: { reviews: PerformanceReview[]; isLoading: boolean }) {
   const { bulkDelete } = usePerformance();
   const canCreate = useCan("performance", "create");
+  const myEmployeeId = useUser()?.employeeId;
+
+  const writeReview = (r: PerformanceReview) =>
+    openAction({
+      id: "write-review",
+      title: r.type === "SELF" ? "Your self-assessment" : `Review ${r.employeeName}`,
+      description: `${r.cycleName} · due ${fmtDate(r.dueDate)}`,
+      icon: TrendingUp,
+      submitLabel: "Save review",
+      crudEntity: "performanceReviews",
+      crudMode: "update",
+      editId: r.id,
+      fields: [
+        { name: "score", label: "Score (0–5)", type: "number", min: 0, max: 5, required: true },
+        { name: "status", label: "When you save", type: "select", required: true, options: [
+          { label: "Keep as a draft", value: "IN_PROGRESS" },
+          { label: "Submit to HR", value: "SUBMITTED" },
+        ] },
+        { name: "comments", label: "Feedback", type: "textarea", rows: 6, colSpan: 2, required: true, placeholder: "What went well, what to work on next" },
+      ],
+    });
 
   const columns: Column<PerformanceReview>[] = [
     {
@@ -315,10 +337,15 @@ function ReviewsTable({ reviews, isLoading }: { reviews: PerformanceReview[]; is
     {
       key: "actions",
       header: "",
-      width: "60px",
+      width: "150px",
       hideable: false,
       cell: (r) => (
-        <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+          {!!myEmployeeId && r.reviewerId === myEmployeeId && r.status !== "COMPLETED" && (
+            <Button size="sm" variant="outline" onClick={() => writeReview(r)}>
+              {r.status === "NOT_STARTED" ? "Write review" : "Edit review"}
+            </Button>
+          )}
           <EntityRowActions entity="performanceReviews" module="performance" id={r.id} name={r.employeeName ?? r.id} editActionId="create-review" />
         </div>
       ),

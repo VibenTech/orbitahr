@@ -6,6 +6,7 @@ import { validateRequest } from '../middleware/validation';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
+import { ComplianceValidationError } from '../services/complianceService';
 import { countryComplianceService } from '../services/countryComplianceService';
 
 const MODULE = 'compliance';
@@ -181,6 +182,10 @@ router.post(
       );
       res.json(successResponse(doc, 'Employee compliance document updated'));
     } catch (err) {
+      if (err instanceof ComplianceValidationError) {
+        res.status(400).json(errorResponse(err.message));
+        return;
+      }
       logApiError(req, 'compliance.employeeDocs.upsert', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
@@ -199,13 +204,17 @@ router.patch(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      await countryComplianceService.verifyEmployeeDoc(
+      const found = await countryComplianceService.verifyEmployeeDoc(
         wsId(req),
         String(req.params['docId']),
         req.body.status,
         req.body.notes,
         db,
       );
+      if (!found) {
+        res.status(404).json(errorResponse('Document not found'));
+        return;
+      }
       res.json(successResponse(null, `Document verification status set to ${req.body.status}`));
     } catch (err) {
       logApiError(req, 'compliance.employeeDocs.verify', err);
@@ -250,6 +259,10 @@ router.post(
       const visa = await countryComplianceService.upsertVisaRecord(wsId(req), req.body, db);
       res.status(201).json(successResponse(visa, 'Visa record updated'));
     } catch (err) {
+      if (err instanceof ComplianceValidationError) {
+        res.status(400).json(errorResponse(err.message));
+        return;
+      }
       logApiError(req, 'compliance.visas.upsert', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
     }

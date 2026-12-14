@@ -22,12 +22,15 @@ async function assertCanCancel(req: Request, enrollmentId: string): Promise<{ ok
   const db = getDb(req);
   const enrollment = await db.benefitEnrollment.findFirst({
     where: { id: enrollmentId, benefitPlan: { workspaceId: user.workspaceId! } },
-    select: { employeeId: true },
+    select: { employeeId: true, employee: { select: { managerId: true, departmentId: true } } },
   });
   if (!enrollment) return { ok: false, status: 404, message: 'Enrollment not found' };
   if (enrollment.employeeId === user.employeeId) return { ok: true };
   const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'benefits', 'edit', db);
-  if (scope === 'team' || scope === 'department' || scope === 'all') return { ok: true };
+  const { managerId, departmentId } = enrollment.employee;
+  if (scope === 'all') return { ok: true };
+  if (scope === 'team' && !!managerId && managerId === user.employeeId) return { ok: true };
+  if (scope === 'department' && !!departmentId && departmentId === user.departmentId) return { ok: true };
   return { ok: false, status: 403, message: 'You can only cancel your own enrollment' };
 }
 

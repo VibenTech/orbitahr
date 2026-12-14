@@ -15,6 +15,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import type { Column } from "@/components/shared/data-table";
 import { cn } from "@/lib/utils";
+import { audienceLabel } from "@/lib/orbita/audience";
 import {
   Area,
   AreaChart,
@@ -41,8 +42,6 @@ import {
   Heart,
   Sparkles,
   MessageCircle,
-  ChevronRight,
-  Send,
 } from "lucide-react";
 import { openActionById } from "@/lib/orbita/action-registry";
 import { EntityRowActions } from "@/components/shared/row-actions";
@@ -132,12 +131,9 @@ export function TeamPulseModule() {
   const draftSurveys = surveys.filter((s) => (s.status ?? "").toLowerCase() === "draft").length;
   const closedSurveys = surveys.filter((s) => (s.status ?? "").toLowerCase() === "closed").length;
 
-  const engagementScore = stats?.engagementScore ?? 84;
-  const trendingUp = stats?.trendingUp ?? "8%";
-  
-  const engagementTrend = stats?.trends?.engagement ?? [78, 80, 79, 81, 82, 84];
-  const activeTrend = stats?.trends?.active ?? [2, 3, 3, 4, 4, activeSurveys];
-  const closedTrend = stats?.trends?.closed ?? [1, 2, 2, 3, 3, closedSurveys];
+  const engagementScore = stats?.engagementScore ?? "—";
+  const scoreChange = stats?.scoreChange ?? null;
+  const changeLabel = scoreChange === null ? "—" : `${scoreChange > 0 ? "+" : ""}${scoreChange} pts`;
 
   // ─── Export Handlers ────────────────────────────────────────
   const handleExportDashboard = React.useCallback(() => {
@@ -151,18 +147,19 @@ export function TeamPulseModule() {
             { Metric: "Engagement Score", Value: engagementScore },
             { Metric: "Active Surveys", Value: activeSurveys },
             { Metric: "Closed Surveys", Value: closedSurveys },
-            { Metric: "Trending Up", Value: trendingUp },
+            { Metric: "Change vs previous 30 days", Value: changeLabel },
           ];
           const summarySheet = XLSX.utils.json_to_sheet(summaryData);
           XLSX.utils.book_append_sheet(workbook, summarySheet, "Summary Metrics");
 
-          // 2. Score by Category
-          const categoryData = (stats?.categories ?? []).map((c) => ({
-            Category: c.label,
-            Score: c.value,
+          // 2. Score by Department
+          const departmentData = (stats?.departments ?? []).map((d) => ({
+            Department: d.name,
+            Score: d.score,
+            Responses: d.responses,
           }));
-          const categorySheet = XLSX.utils.json_to_sheet(categoryData);
-          XLSX.utils.book_append_sheet(workbook, categorySheet, "Score by Category");
+          const departmentSheet = XLSX.utils.json_to_sheet(departmentData);
+          XLSX.utils.book_append_sheet(workbook, departmentSheet, "Score by Department");
 
           // 3. Sentiment Timeline
           const sentimentSheet = XLSX.utils.json_to_sheet(stats?.sentimentTimeline ?? []);
@@ -194,7 +191,7 @@ export function TeamPulseModule() {
         error: "Failed to export report",
       }
     );
-  }, [stats, surveys, engagementScore, activeSurveys, closedSurveys, trendingUp]);
+  }, [stats, surveys, engagementScore, activeSurveys, closedSurveys, changeLabel]);
 
   const handleExportSurveys = React.useCallback((surveysToExport: PulseSurvey[]) => {
     toast.promise(
@@ -249,20 +246,15 @@ export function TeamPulseModule() {
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Engagement Score" value={isStatsLoading ? "—" : engagementScore} icon={Activity} tone="primary" change={4} changeLabel="vs last qtr" trend={engagementTrend} />
-        <StatCard label="Active Surveys" value={isLoading ? "—" : activeSurveys} icon={MessageCircle} tone="success" change={6} changeLabel={`${draftSurveys} drafts ready`} trend={activeTrend} />
-        <StatCard label="Surveys Closed" value={isLoading ? "—" : closedSurveys} icon={ThumbsUp} tone="info" change={8} changeLabel="vs last qtr" trend={closedTrend} />
+        <StatCard label="Engagement Score" value={isStatsLoading ? "—" : engagementScore} icon={Activity} tone="primary" changeLabel={`${stats?.responseCount ?? 0} ${stats?.responseCount === 1 ? "response" : "responses"}`} />
+        <StatCard label="Active Surveys" value={isLoading ? "—" : activeSurveys} icon={MessageCircle} tone="success" changeLabel={`${draftSurveys} ${draftSurveys === 1 ? "draft" : "drafts"}`} />
+        <StatCard label="Surveys Closed" value={isLoading ? "—" : closedSurveys} icon={ThumbsUp} tone="info" />
         <StatCard
-          label="Trending Up"
-          value={isStatsLoading ? "—" : trendingUp}
+          label="Change"
+          value={isStatsLoading ? "—" : changeLabel}
           icon={TrendingUp}
           tone="warning"
-          footer={
-            <div className="flex items-center justify-between text-[13px]">
-              <span className="text-muted-foreground">vs last 30 days</span>
-              <Badge variant="success" dot>+2 teams</Badge>
-            </div>
-          }
+          changeLabel="last 30 days vs previous 30"
         />
       </div>
 
@@ -296,8 +288,8 @@ export function TeamPulseModule() {
 /* ------------------------------------------------------------------ */
 
 function OverviewTab({ stats }: { stats: PulseSummary | null }) {
-  const engagementScore = stats?.engagementScore ?? 84;
-  const categories = stats?.categories ?? [];
+  const engagementScore = stats?.engagementScore ?? null;
+  const departments = stats?.departments ?? [];
   const sentimentTimeline = stats?.sentimentTimeline ?? [];
 
   return (
@@ -306,7 +298,7 @@ function OverviewTab({ stats }: { stats: PulseSummary | null }) {
       <Card>
         <CardHeader>
           <CardTitle>Engagement score</CardTitle>
-          <CardDescription>Composite · Q1 2026</CardDescription>
+          <CardDescription>Average survey score, out of 100</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="relative mx-auto h-[200px] w-[200px]">
@@ -314,7 +306,7 @@ function OverviewTab({ stats }: { stats: PulseSummary | null }) {
               <RadialBarChart
                 innerRadius="68%"
                 outerRadius="100%"
-                data={[{ value: engagementScore, fill: "oklch(0.55 0.18 255)" }]}
+                data={[{ value: engagementScore ?? 0, fill: "oklch(0.55 0.18 255)" }]}
                 startAngle={90}
                 endAngle={-270}
               >
@@ -323,41 +315,29 @@ function OverviewTab({ stats }: { stats: PulseSummary | null }) {
               </RadialBarChart>
             </ResponsiveContainer>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-4xl font-semibold tabular-nums text-foreground">{engagementScore}</span>
-              <span className="text-[12px] text-muted-foreground">out of 100</span>
-              <span className="mt-1 inline-flex items-center gap-1 text-[12px] font-medium text-success">
-                <TrendingUp className="h-3 w-3" /> +4 vs last qtr
-              </span>
+              <span className="text-4xl font-semibold tabular-nums text-foreground">{engagementScore ?? "—"}</span>
+              <span className="text-[12px] text-muted-foreground">{engagementScore === null ? "No responses yet" : "out of 100"}</span>
             </div>
-          </div>
-          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-border pt-4">
-            <GaugeStat label="Target" value="85" tone="text-foreground" />
-            <GaugeStat label="Industry avg" value="72" tone="text-muted-foreground" />
-            <GaugeStat label="Delta" value="+12" tone="text-success" />
           </div>
         </CardContent>
       </Card>
 
-      {/* Category breakdown */}
+      {/* Department breakdown */}
       <Card className="lg:col-span-2">
-        <CardHeader className="flex-row items-start justify-between">
-          <div>
-            <CardTitle>Score by category</CardTitle>
-            <CardDescription>5 dimensions · weighted composite</CardDescription>
-          </div>
-          <Button variant="ghost" size="sm" className="gap-1 text-[13px]" onClick={() => toast.success("Category detail — opened")}>
-            View detail <ChevronRight className="h-3.5 w-3.5" />
-          </Button>
+        <CardHeader>
+          <CardTitle>Score by department</CardTitle>
+          <CardDescription>Shown once a department has 3 responses, so no one can be singled out</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {categories.map((c) => (
-            <div key={c.label} className="space-y-1.5">
+          {departments.length === 0 && <p className="py-8 text-center text-[13px] text-muted-foreground">Not enough responses yet.</p>}
+          {departments.map((d) => (
+            <div key={d.name} className="space-y-1.5">
               <div className="flex items-center justify-between text-[13px]">
-                <span className="font-medium text-foreground">{c.label}</span>
-                <span className="font-semibold tabular-nums text-foreground">{c.value}<span className="text-muted-foreground"> / 100</span></span>
+                <span className="font-medium text-foreground">{d.name}</span>
+                <span className="font-semibold tabular-nums text-foreground">{d.score}<span className="text-muted-foreground"> / 100</span></span>
               </div>
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
-                <div className="h-full rounded-full transition-all" style={{ width: `${c.value}%`, background: c.fill }} />
+                <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${d.score}%` }} />
               </div>
             </div>
           ))}
@@ -369,7 +349,7 @@ function OverviewTab({ stats }: { stats: PulseSummary | null }) {
         <CardHeader className="flex-row items-start justify-between">
           <div>
             <CardTitle>Sentiment timeline</CardTitle>
-            <CardDescription>Distribution of positive / neutral / negative mentions · 6 mo</CardDescription>
+            <CardDescription>Share of positive (9–10), neutral (7–8) and negative (1–6) scores by month</CardDescription>
           </div>
           <div className="flex gap-2">
             <LegendDot color="oklch(0.62 0.15 150)" label="Positive" />
@@ -401,23 +381,14 @@ function OverviewTab({ stats }: { stats: PulseSummary | null }) {
                 <Tooltip
                   contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 13 }}
                 />
-                <Area type="monotone" dataKey="positive" stroke="oklch(0.62 0.15 150)" strokeWidth={2.5} fill="url(#posG)" />
-                <Area type="monotone" dataKey="neutral" stroke="oklch(0.6 0.14 240)" strokeWidth={2} fill="url(#neuG)" />
-                <Area type="monotone" dataKey="negative" stroke="oklch(0.58 0.21 27)" strokeWidth={2} fill="url(#negG)" />
+                <Area type="monotone" connectNulls dot dataKey="positive" stroke="oklch(0.62 0.15 150)" strokeWidth={2.5} fill="url(#posG)" />
+                <Area type="monotone" connectNulls dot dataKey="neutral" stroke="oklch(0.6 0.14 240)" strokeWidth={2} fill="url(#neuG)" />
+                <Area type="monotone" connectNulls dot dataKey="negative" stroke="oklch(0.58 0.21 27)" strokeWidth={2} fill="url(#negG)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </CardContent>
       </Card>
-    </div>
-  );
-}
-
-function GaugeStat({ label, value, tone }: { label: string; value: string; tone: string }) {
-  return (
-    <div className="text-center">
-      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className={cn("mt-0.5 text-[15px] font-semibold tabular-nums", tone)}>{value}</p>
     </div>
   );
 }
@@ -484,7 +455,7 @@ function SurveysTab({ surveys, isLoading, onExport }: { surveys: PulseSurvey[]; 
       cell: (r) => (
         <span className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground">
           <Users className="h-3.5 w-3.5" />
-          {r.audience ?? "all"}
+          {audienceLabel(r.audience)}
         </span>
       ),
     },
@@ -515,6 +486,8 @@ function SurveysTab({ surveys, isLoading, onExport }: { surveys: PulseSurvey[]; 
             editActionId="create-survey"
             approveStatus="active"
             rejectStatus="closed"
+            approveCopy={{ label: "Launch", done: "launched" }}
+            rejectCopy={{ label: "Close", done: "closed" }}
           />
         </div>
       ),
@@ -551,7 +524,6 @@ function SurveysTab({ surveys, isLoading, onExport }: { surveys: PulseSurvey[]; 
       defaultSort={{ key: "status", dir: "asc" }}
       pageSize={10}
       bulkActions={[
-        { label: "Send reminder", icon: Send, onClick: (sel) => toast.success(`Reminders sent for ${sel.length} surveys`) },
         { label: "Export", icon: Download, onClick: (sel) => onExport(sel.length ? sel : surveys) },
       ]}
     />
@@ -568,7 +540,7 @@ function SentimentTab({ stats }: { stats: PulseSummary | null }) {
 
   // Extract counts for sentiment breakdown from timeline if available
   const timeline = stats?.sentimentTimeline ?? [];
-  const lastMonth = timeline[timeline.length - 1] ?? { positive: 78, neutral: 17, negative: 5 };
+  const lastMonth = timeline[timeline.length - 1];
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -578,9 +550,9 @@ function SentimentTab({ stats }: { stats: PulseSummary | null }) {
             <CardTitle>Top themes from comments</CardTitle>
             <CardDescription>Sized by mention frequency · colored by sentiment</CardDescription>
           </div>
-          <Badge variant="success" dot>Mostly positive</Badge>
         </CardHeader>
         <CardContent>
+          {words.length === 0 && <p className="py-6 text-center text-[13px] text-muted-foreground">Themes appear once people leave comments.</p>}
           <div className="flex flex-wrap items-center gap-2 py-2">
             {words.map((w, i) => (
               <span
@@ -603,13 +575,13 @@ function SentimentTab({ stats }: { stats: PulseSummary | null }) {
       <Card>
         <CardHeader>
           <CardTitle className="text-[15px]">Sentiment breakdown</CardTitle>
-          <CardDescription>Last 30 days · mentions overview</CardDescription>
+          <CardDescription>Scores given this month</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {[
-            { label: "Positive", pct: lastMonth.positive, tone: "bg-success", color: "text-success" },
-            { label: "Neutral", pct: lastMonth.neutral, tone: "bg-info", color: "text-info" },
-            { label: "Negative", pct: lastMonth.negative, tone: "bg-destructive", color: "text-destructive" },
+            { label: "Positive", pct: lastMonth?.positive ?? 0, tone: "bg-success", color: "text-success" },
+            { label: "Neutral", pct: lastMonth?.neutral ?? 0, tone: "bg-info", color: "text-info" },
+            { label: "Negative", pct: lastMonth?.negative ?? 0, tone: "bg-destructive", color: "text-destructive" },
           ].map((s) => (
             <div key={s.label}>
               <div className="flex items-center justify-between text-[13px]">
@@ -628,13 +600,11 @@ function SentimentTab({ stats }: { stats: PulseSummary | null }) {
         <CardHeader className="flex-row items-start justify-between">
           <div>
             <CardTitle>Recent comments</CardTitle>
-            <CardDescription>Anonymized feedback from active surveys</CardDescription>
+            <CardDescription>The 10 latest. Names are hidden for anonymous surveys.</CardDescription>
           </div>
-          <Button variant="ghost" size="sm" className="gap-1 text-[13px]" onClick={() => toast.success("Viewing all comments")}>
-            View all <ChevronRight className="h-3.5 w-3.5" />
-          </Button>
         </CardHeader>
         <CardContent className="space-y-3">
+          {comments.length === 0 && <p className="py-6 text-center text-[13px] text-muted-foreground">No comments yet.</p>}
           {comments.map((c) => {
             const toneRing =
               c.tone === "positive" ? "ring-success/20 bg-success/5" :
@@ -671,74 +641,68 @@ function SentimentTab({ stats }: { stats: PulseSummary | null }) {
 /*  Trends — multi-line                                                */
 /* ------------------------------------------------------------------ */
 
+const LINE_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
+
 function TrendsTab({ stats }: { stats: PulseSummary | null }) {
   const trends = stats?.departmentTrends ?? [];
-  const movers = stats?.biggestMovers ?? [
-    { dept: "Engineering", delta: 2, tone: "success" as const },
-    { dept: "Sales", delta: 1, tone: "success" as const },
-    { dept: "Design", delta: 1, tone: "success" as const },
-    { dept: "People", delta: 1, tone: "success" as const },
-  ];
+  const movers = stats?.biggestMovers ?? [];
+  const names = (stats?.departments ?? []).map((d) => d.name);
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <Card className="lg:col-span-2">
-        <CardHeader className="flex-row items-start justify-between">
-          <div>
-            <CardTitle>Engagement by department</CardTitle>
-            <CardDescription>6-month trend · 4 main departments</CardDescription>
-          </div>
+        <CardHeader>
+          <CardTitle>Engagement by department</CardTitle>
+          <CardDescription>Last 6 months, for departments with at least 3 responses in a month</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="h-[300px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={trends} margin={{ left: -20, right: 8, top: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="m" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                <YAxis domain={[60, 100]} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                <Tooltip
-                  contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 13 }}
-                />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Line type="monotone" dataKey="Engineering" stroke="oklch(0.55 0.18 255)" strokeWidth={2.5} dot={{ r: 3 }} />
-                <Line type="monotone" dataKey="Sales" stroke="oklch(0.62 0.15 150)" strokeWidth={2} dot={{ r: 3 }} />
-                <Line type="monotone" dataKey="Design" stroke="oklch(0.74 0.16 75)" strokeWidth={2} dot={{ r: 3 }} />
-                <Line type="monotone" dataKey="People" stroke="oklch(0.6 0.14 280)" strokeWidth={2} dot={{ r: 3 }} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+          {names.length === 0 ? (
+            <p className="flex h-[300px] items-center justify-center text-[13px] text-muted-foreground">Not enough responses yet.</p>
+          ) : (
+            <div className="h-[300px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={trends} margin={{ left: -20, right: 8, top: 8 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                  <XAxis dataKey="m" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                  <YAxis domain={[0, 100]} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                  <Tooltip
+                    contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 13 }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  {names.map((name, i) => (
+                    <Line
+                      key={name}
+                      type="monotone"
+                      name={name}
+                      dataKey={(row: PulseSummary["departmentTrends"][number]) => row.scores[name]}
+                      stroke={LINE_COLORS[i % LINE_COLORS.length]}
+                      strokeWidth={2}
+                      dot={{ r: 3 }}
+                      connectNulls
+                    />
+                  ))}
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </CardContent>
       </Card>
 
-      <div className="space-y-4">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-[15px]">Biggest movers</CardTitle>
-            <CardDescription>Change vs last month</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {movers.map((d) => (
-              <div key={d.dept} className="flex items-center justify-between rounded-lg border border-border p-3">
-                <span className="text-[13px] font-medium text-foreground">{d.dept}</span>
-                <Badge variant={d.tone} dot>+{d.delta} pts</Badge>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card className="border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card">
-          <CardHeader className="flex-row items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-indigo-600 text-white">
-              <Sparkles className="h-4 w-4" />
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-[15px]">Biggest movers</CardTitle>
+          <CardDescription>Change vs last month</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {movers.length === 0 && <p className="text-[13px] text-muted-foreground">Needs two months of responses.</p>}
+          {movers.map((d) => (
+            <div key={d.dept} className="flex items-center justify-between rounded-lg border border-border p-3">
+              <span className="text-[13px] font-medium text-foreground">{d.dept}</span>
+              <Badge variant={d.delta > 0 ? "success" : "destructive"} dot>{d.delta > 0 ? "+" : ""}{d.delta} pts</Badge>
             </div>
-            <CardTitle className="text-[14px]">AI insight</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 pt-0 text-[13px] text-muted-foreground">
-            <p><span className="font-medium text-foreground">Engineering</span> has improved 6 pts in 6 months — correlates with the flex-hours pilot launch.</p>
-            <p><span className="font-medium text-foreground">Sales</span> remains below org avg. Consider 1:1 cadence review with the Sales manager.</p>
-          </CardContent>
-        </Card>
-      </div>
+          ))}
+        </CardContent>
+      </Card>
     </div>
   );
 }

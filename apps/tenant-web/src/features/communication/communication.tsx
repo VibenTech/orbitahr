@@ -379,7 +379,6 @@ function ChatView({ chat, onBack }: { chat: ActiveChat; onBack: () => void }) {
 /* ─── Message bubble ─── */
 
 function MessageBubble({ msg, isMe, showAvatar, onReply }: { msg: ChatMessage; isMe: boolean; showAvatar: boolean; onReply: () => void }) {
-  const canDelete = useCan("communication", "delete");
   const senderName = msg.sender?.name ?? msg.senderId;
 
   return (
@@ -413,14 +412,6 @@ function MessageBubble({ msg, isMe, showAvatar, onReply }: { msg: ChatMessage; i
             <button onClick={onReply} className="rounded p-0.5 text-muted-foreground hover:text-foreground">
               <Reply className="h-3 w-3" />
             </button>
-            <button onClick={() => toast("React — coming soon")} className="rounded p-0.5 text-muted-foreground hover:text-foreground">
-              <Smile className="h-3 w-3" />
-            </button>
-            {isMe && canDelete && (
-              <button onClick={() => toast.success("Message deleted")} className="rounded p-0.5 text-muted-foreground hover:text-destructive">
-                <Trash2 className="h-3 w-3" />
-              </button>
-            )}
           </div>
         </div>
       </div>

@@ -84,7 +84,8 @@ router.get(
 // POST /api/awards — create an award (HR/Admin)
 router.post(
   '/',
-  requirePermission('recognition:create'),
+  // `create` is what every employee holds to give kudos, so it can't also open the award list.
+  requirePermission('recognition:edit'),
   body('name').trim().notEmpty().withMessage('name is required'),
   body('description').trim().notEmpty().withMessage('description is required'),
   body('criteria').optional().trim(),
@@ -212,8 +213,20 @@ router.post(
       const nominee = await (db as any).employee.findFirst({
         where: { id: req.body.nomineeId, workspaceId, deletedAt: null },
       });
-      if (!nominee) {
+      if (!nominee || nominee.status === 'TERMINATED') {
         res.status(404).json(errorResponse('Nominee not found'));
+        return;
+      }
+      if (nominee.id === giverEmployeeId) {
+        res.status(400).json(errorResponse('You cannot nominate yourself'));
+        return;
+      }
+      const pending = await (db as any).awardNomination.findFirst({
+        where: { awardId: award.id, nomineeId: nominee.id, nominatedById: giverEmployeeId, status: 'PENDING' },
+        select: { id: true },
+      });
+      if (pending) {
+        res.status(409).json(errorResponse('You have already nominated this person for this award'));
         return;
       }
       const nomination = await (db as any).awardNomination.create({

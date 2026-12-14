@@ -380,10 +380,10 @@ export function OffboardingModule() {
 
       {/* KPI row */}
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="In Progress" value={isLoading ? "—" : inProgress.length} change={0} changeLabel="Active exits within 14 days" icon={LogOut} tone="primary" />
-        <StatCard label="Scheduled" value={isLoading ? "—" : scheduled.length} change={0} changeLabel="Exits > 14 days out" icon={CalendarClock} tone="info" />
-        <StatCard label="Completed" value={isLoading ? "—" : completed.length} change={0} changeLabel="Fully offboarded" icon={CheckCircle2} tone="success" />
-        <StatCard label="Cancelled" value={isLoading ? "—" : cancelled.length} change={0} changeLabel="Cancelled processes" icon={XCircle} tone="warning" />
+        <StatCard label="In Progress" value={isLoading ? "—" : inProgress.length} changeLabel="Active exits within 14 days" icon={LogOut} tone="primary" />
+        <StatCard label="Scheduled" value={isLoading ? "—" : scheduled.length} changeLabel="Exits > 14 days out" icon={CalendarClock} tone="info" />
+        <StatCard label="Completed" value={isLoading ? "—" : completed.length} changeLabel="Fully offboarded" icon={CheckCircle2} tone="success" />
+        <StatCard label="Cancelled" value={isLoading ? "—" : cancelled.length} changeLabel="Cancelled processes" icon={XCircle} tone="warning" />
       </div>
 
       {/* Main: tabs + right rail */}

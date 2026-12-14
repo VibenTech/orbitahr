@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
+import { calendarDay, clockTime, getWorkspaceTimezone, instantAt } from '../utils/workspaceTime';
 
 /* ────────────────────────────────────────────────────────────────────
    Interview service — scheduled interviews, panels, and rubric templates.
@@ -13,6 +14,8 @@ export interface InterviewRow {
   role: string;
   type: string;
   scheduledAt: string;
+  date: string;
+  time: string;
   duration: number;
   location: string | null;
   meetingUrl: string | null;
@@ -53,7 +56,7 @@ export interface InterviewTemplateRow {
   updatedAt: string;
 }
 
-function toRow(i: Prisma.InterviewGetPayload<Record<string, never>>): InterviewRow {
+function toRow(i: Prisma.InterviewGetPayload<Record<string, never>>, timezone: string): InterviewRow {
   return {
     id: i.id,
     jobId: i.jobId,
@@ -63,6 +66,9 @@ function toRow(i: Prisma.InterviewGetPayload<Record<string, never>>): InterviewR
     role: i.role,
     type: i.type,
     scheduledAt: i.scheduledDate.toISOString(),
+    // What the form edits: the day and time on this workspace's clock.
+    date: calendarDay(i.scheduledDate, timezone).toISOString().slice(0, 10),
+    time: clockTime(i.scheduledDate, timezone),
     duration: i.durationMinutes,
     location: i.location,
     meetingUrl: i.meetingUrl,
@@ -163,7 +169,10 @@ export interface CreateInterviewInput {
   candidateEmail?: string;
   role: string;
   type?: string;
-  scheduledAt: string;
+  /** An exact instant, or else `date` and `time` on the workspace's clock. */
+  scheduledAt?: string;
+  date?: string;
+  time?: string;
   duration?: number;
   location?: string;
   meetingUrl?: string;
@@ -175,23 +184,35 @@ export interface CreateInterviewInput {
   notes?: string;
 }
 
-const DEFAULT_PANELS = [
-  { name: 'Engineering — Final', stage: 'Onsite · Final', members: ['Diego Torres', 'Sarah Chen', 'Tom Walsh'], rubric: 'Tech + System Design + Cultural', tone: 'primary', scheduledCount: 4 },
-  { name: 'Design — Portfolio', stage: 'Onsite · Round 2', members: ['Emma Wilson', 'Sophie Laurent'], rubric: 'Portfolio review + Design crit', tone: 'info', scheduledCount: 2 },
-  { name: 'Sales — Mock Pitch', stage: 'Onsite · Final', members: ['James Okafor', 'Alex Morgan'], rubric: 'Discovery + Demo + Close', tone: 'success', scheduledCount: 3 },
-  { name: 'Data — Technical', stage: 'Virtual · Round 3', members: ['Raj Sharma'], rubric: 'ML fundamentals + Case study', tone: 'warning', scheduledCount: 2 },
-  { name: 'Leadership — Executive', stage: 'Onsite · Final', members: ['Priya Patel', 'Alex Morgan', 'Sarah Chen'], rubric: 'Strategy + Leadership + Cultural', tone: 'destructive', scheduledCount: 1 },
-  { name: 'People — Cultural', stage: 'Virtual · Round 1', members: ['Priya Patel'], rubric: 'Values alignment + Behavioral', tone: 'primary', scheduledCount: 5 },
+const DEFAULT_TEMPLATES = [
+  { name: 'Backend System Design', type: 'SYSTEM_DESIGN' as const, stages: 3, tone: 'primary', criteria: ['Scoping & requirements', 'API design', 'Data modeling', 'Scalability & trade-offs'] },
+  { name: 'Frontend Live Coding', type: 'TECHNICAL' as const, stages: 2, tone: 'info', criteria: ['Code quality', 'React patterns', 'Accessibility', 'Testing mindset'] },
+  { name: 'Cultural & Values', type: 'CULTURAL' as const, stages: 1, tone: 'success', criteria: ['Collaboration', 'Ownership', 'Growth mindset', 'Customer empathy'] },
+  { name: 'Sales Mock Pitch', type: 'PANEL' as const, stages: 2, tone: 'warning', criteria: ['Discovery', 'Demo fluency', 'Objection handling', 'Close technique'] },
+  { name: 'Data Science Case', type: 'TECHNICAL' as const, stages: 3, tone: 'destructive', criteria: ['Problem framing', 'Feature engineering', 'Model selection', 'Business impact'] },
+  { name: 'Leadership Behavioral', type: 'CULTURAL' as const, stages: 1, tone: 'primary', criteria: ['Vision', 'People leadership', 'Conflict resolution', 'Stakeholder mgmt'] },
 ];
 
-const DEFAULT_TEMPLATES = [
-  { name: 'Backend System Design', type: 'SYSTEM_DESIGN' as const, stages: 3, tone: 'primary', usesCount: 14, criteria: ['Scoping & requirements', 'API design', 'Data modeling', 'Scalability & trade-offs'] },
-  { name: 'Frontend Live Coding', type: 'TECHNICAL' as const, stages: 2, tone: 'info', usesCount: 11, criteria: ['Code quality', 'React patterns', 'Accessibility', 'Testing mindset'] },
-  { name: 'Cultural & Values', type: 'CULTURAL' as const, stages: 1, tone: 'success', usesCount: 22, criteria: ['Collaboration', 'Ownership', 'Growth mindset', 'Customer empathy'] },
-  { name: 'Sales Mock Pitch', type: 'PANEL' as const, stages: 2, tone: 'warning', usesCount: 8, criteria: ['Discovery', 'Demo fluency', 'Objection handling', 'Close technique'] },
-  { name: 'Data Science Case', type: 'TECHNICAL' as const, stages: 3, tone: 'destructive', usesCount: 6, criteria: ['Problem framing', 'Feature engineering', 'Model selection', 'Business impact'] },
-  { name: 'Leadership Behavioral', type: 'CULTURAL' as const, stages: 1, tone: 'primary', usesCount: 9, criteria: ['Vision', 'People leadership', 'Conflict resolution', 'Stakeholder mgmt'] },
-];
+/** The instant meant by an exact timestamp, or by a day and 24-hour time on the workspace's clock. */
+function scheduledInstant(when: { scheduledAt?: string; date?: string; time?: string }, timezone: string): Date {
+  if (when.scheduledAt) {
+    const instant = new Date(when.scheduledAt);
+    if (Number.isNaN(instant.getTime())) throw new Error('Scheduled date/time is not a valid date');
+    return instant;
+  }
+  const day = new Date(`${String(when.date).slice(0, 10)}T00:00:00.000Z`);
+  if (Number.isNaN(day.getTime())) throw new Error('Choose a valid interview date');
+  const time = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(when.time?.trim() || '09:00');
+  if (!time) throw new Error('Time must be 24-hour, like 14:30');
+  return instantAt(day, Number(time[1]) * 60 + Number(time[2]), timezone);
+}
+
+/** Ratings are stars, 1 to 5. The meeting link is opened by whoever clicks Join, so only web addresses are accepted. */
+function assertRatingAndLink(input: { rating?: unknown; meetingUrl?: unknown }): void {
+  const { rating, meetingUrl } = input;
+  if (rating != null && rating !== '' && !(Number(rating) >= 1 && Number(rating) <= 5)) throw new Error('Rating must be from 1 to 5');
+  if (meetingUrl && !/^https?:\/\//i.test(String(meetingUrl).trim())) throw new Error('Meeting link must start with http:// or https://');
+}
 
 export class InterviewService {
   async list(filters: InterviewListFilters, workspaceId: string, db: PrismaClient): Promise<InterviewRow[]> {
@@ -199,18 +220,21 @@ export class InterviewService {
     if (filters.jobId) where.jobId = filters.jobId;
     if (filters.applicationId) where.applicationId = filters.applicationId;
     const rows = await db.interview.findMany({ where, orderBy: { scheduledDate: 'desc' } });
-    return rows.map(toRow);
+    const timezone = await getWorkspaceTimezone(workspaceId, db);
+    return rows.map((row) => toRow(row, timezone));
   }
 
   async getById(id: string, workspaceId: string, db: PrismaClient): Promise<InterviewRow | null> {
     const i = await db.interview.findFirst({ where: { id, workspaceId, deletedAt: null } });
-    return i ? toRow(i) : null;
+    return i ? toRow(i, await getWorkspaceTimezone(workspaceId, db)) : null;
   }
 
   async create(input: CreateInterviewInput, workspaceId: string, db: PrismaClient): Promise<InterviewRow> {
     if (!input.candidateName?.trim()) throw new Error('Candidate name is required');
     if (!input.role?.trim()) throw new Error('Role is required');
-    if (!input.scheduledAt) throw new Error('Scheduled date/time is required');
+    if (!input.scheduledAt && !input.date) throw new Error('Scheduled date/time is required');
+    assertRatingAndLink(input);
+    const timezone = await getWorkspaceTimezone(workspaceId, db);
 
     let jobId: string | undefined;
     if (input.jobId) {
@@ -232,7 +256,7 @@ export class InterviewService {
         candidateEmail: input.candidateEmail?.trim() || null,
         role: input.role.trim(),
         type: normalizeType(input.type) ?? 'SCREENING',
-        scheduledDate: new Date(input.scheduledAt),
+        scheduledDate: scheduledInstant(input, timezone),
         durationMinutes: input.duration && input.duration > 0 ? Math.trunc(input.duration) : 60,
         location: input.location?.trim() || null,
         meetingUrl: input.meetingUrl?.trim() || null,
@@ -244,12 +268,14 @@ export class InterviewService {
         notes: input.notes?.trim() || null,
       },
     });
-    return toRow(interview);
+    return toRow(interview, timezone);
   }
 
   async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<InterviewRow> {
-    const existing = await db.interview.findFirst({ where: { id, workspaceId }, select: { id: true } });
+    const existing = await db.interview.findFirst({ where: { id, workspaceId }, select: { id: true, scheduledDate: true } });
     if (!existing) throw new Error('Interview not found');
+    assertRatingAndLink(patch);
+    const timezone = await getWorkspaceTimezone(workspaceId, db);
 
     const data: Prisma.InterviewUpdateInput = {};
     if (typeof patch.candidateName === 'string' && patch.candidateName.trim()) data.candidateName = patch.candidateName.trim();
@@ -257,7 +283,16 @@ export class InterviewService {
     if (typeof patch.role === 'string' && patch.role.trim()) data.role = patch.role.trim();
     const type = normalizeType(patch.type);
     if (type) data.type = type;
-    if (patch.scheduledAt !== undefined) data.scheduledDate = new Date(patch.scheduledAt as string);
+    if (patch.scheduledAt || patch.date || patch.time) {
+      data.scheduledDate = scheduledInstant(
+        {
+          scheduledAt: patch.scheduledAt as string | undefined,
+          date: (patch.date as string | undefined) || calendarDay(existing.scheduledDate, timezone).toISOString().slice(0, 10),
+          time: (patch.time as string | undefined) || clockTime(existing.scheduledDate, timezone),
+        },
+        timezone,
+      );
+    }
     if (patch.duration !== undefined) data.durationMinutes = Math.max(15, Math.trunc(Number(patch.duration)));
     const status = normalizeStatus(patch.status);
     if (status) data.status = status;
@@ -274,7 +309,7 @@ export class InterviewService {
     if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date();
 
     const interview = await db.interview.update({ where: { id }, data });
-    return toRow(interview);
+    return toRow(interview, timezone);
   }
 
   async remove(id: string, workspaceId: string, db: PrismaClient): Promise<void> {
@@ -295,13 +330,7 @@ export class InterviewService {
   /* ─── Panels Methods ─────────────────────────────────────────────── */
 
   async listPanels(workspaceId: string, db: PrismaClient): Promise<InterviewPanelRow[]> {
-    let panels = await db.interviewPanel.findMany({ where: { workspaceId, deletedAt: null }, orderBy: { createdAt: 'asc' } });
-    if (panels.length === 0) {
-      await db.interviewPanel.createMany({
-        data: DEFAULT_PANELS.map((p) => ({ ...p, workspaceId })),
-      });
-      panels = await db.interviewPanel.findMany({ where: { workspaceId, deletedAt: null }, orderBy: { createdAt: 'asc' } });
-    }
+    const panels = await db.interviewPanel.findMany({ where: { workspaceId, deletedAt: null }, orderBy: { createdAt: 'asc' } });
     return panels.map(toPanelRow);
   }
 

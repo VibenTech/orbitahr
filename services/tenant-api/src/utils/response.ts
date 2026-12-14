@@ -77,10 +77,21 @@ export function successResponse<T>(data: T, message: string = 'Success', paginat
   return response;
 }
 
+/**
+ * A raw Prisma error quotes the query, its values and the server's file paths.
+ * Controllers pass thrown messages straight through as 4xx text, so anything
+ * that looks like one is replaced here, where every controller passes.
+ */
+function readerMessage(message: string): string {
+  if (!/Invalid `[^`]*` invocation/.test(message)) return message;
+  if (message.includes('Unique constraint')) return 'This already exists';
+  return 'Some of the details entered are not valid';
+}
+
 export function errorResponse(message: string = 'Error', error?: string, req?: Pick<Request, 'requestId'>) {
   const response: ApiResponse = {
     success: false,
-    message,
+    message: readerMessage(message),
     error,
   };
   if (req?.requestId) {

@@ -10,7 +10,9 @@ import { successResponse, errorResponse } from '../utils/response';
 import { parseListPagination, listPaginationMeta, LIST_MAX_PAGE_SIZE } from '../utils/pagination';
 import { storageService } from '../services/storageService';
 import { NotificationService } from '../services/notificationService';
-import { resolveWidestScope, type PermissionScope } from '../utils/permissionScope';
+import { resolveWidestScope } from '../utils/permissionScope';
+import { documentViewer, documentsInScope, visibleDocuments } from '../utils/documentAccess';
+import { hasPermission } from '../utils/hasPermission';
 import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
 
 const router = Router();
@@ -104,44 +106,17 @@ function transformDocument(row: any) {
   };
 }
 
-/* ────────────────────────────────────────────────────────────────────
-   Row-scope enforcement via the configurable RBAC scope system
-   (resolveWidestScope) — mirrors assets.ts / leave-encashment.ts instead
-   of hardcoding role === 'ADMIN' | 'HR'. A document's owner (ownerEmployeeId)
-   is the scope subject; documents shared beyond PRIVATE visibility stay
-   visible to anyone holding document:view regardless of scope.
-──────────────────────────────────────────────────────────────────── */
-interface DocViewer {
-  employeeId: string | null;
-  departmentId: string | null;
-  scope: PermissionScope;
-}
-
-/** Resolve the viewer's widest `document:<action>` row-scope. Super admins
- *  short-circuit to 'all'; anything else falls back to 'own'. */
-async function viewerFor(req: Request, action: string): Promise<DocViewer> {
-  const user = req.user!;
-  if (user.isSuperAdmin) {
-    return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: 'all' };
+/** Tells whoever asked for a signature what the signer decided. */
+async function notifyUploader(row: any, actorEmployeeId: string | null | undefined, title: string, verb: string, db: any): Promise<void> {
+  if (!row.uploadedByEmployeeId || row.uploadedByEmployeeId === actorEmployeeId) return;
+  try {
+    const uploader = await db.employee.findUnique({ where: { id: row.uploadedByEmployeeId }, select: { userId: true } });
+    if (uploader?.userId) {
+      await notificationService.create(uploader.userId, title, `${row.signerName ?? employeeName(row.signer) ?? 'The signer'} ${verb} ${row.name}.`, db, { type: 'info', category: 'general' });
+    }
+  } catch {
+    // The decision is saved; a missed notice is not worth an error.
   }
-  const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'document', action, getDb(req));
-  return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: scope ?? 'own' };
-}
-
-/** Prisma `where` fragment narrowing a document query to what `viewer`'s
- *  scope may see. Non-private documents are always included (visibility is a
- *  separate sharing axis from RBAC scope). */
-function scopeWhere(viewer: DocViewer): Record<string, any> {
-  if (viewer.scope === 'all') return {};
-  const self = viewer.employeeId ?? '__none__';
-  const shared = { visibility: { not: 'PRIVATE' } };
-  if (viewer.scope === 'department') {
-    return { OR: [{ ownerEmployeeId: self }, { owner: { departmentId: viewer.departmentId ?? '__none__' } }, shared] };
-  }
-  if (viewer.scope === 'team') {
-    return { OR: [{ ownerEmployeeId: self }, { owner: { managerId: self } }, shared] };
-  }
-  return { OR: [{ ownerEmployeeId: self }, shared] };
 }
 
 /** Whether the caller's `document:<action>` scope covers a document owned by
@@ -182,8 +157,8 @@ router.get(
       const workspaceId = req.user!.workspaceId!;
       const { folder, ownerEmployeeId, requireSignature } = req.query as Record<string, string | undefined>;
 
-      const viewer = await viewerFor(req, 'view');
-      const where: any = { workspaceId, deletedAt: null, ...scopeWhere(viewer) };
+      const viewer = await documentViewer(req, 'view');
+      const where: any = { workspaceId, deletedAt: null, ...visibleDocuments(viewer) };
       if (folder) where.folder = folder;
       if (ownerEmployeeId) where.ownerEmployeeId = ownerEmployeeId;
       if (requireSignature !== undefined) where.requireSignature = requireSignature === 'true';
@@ -221,8 +196,8 @@ router.get('/stats', requirePermission('document:view'), async (req: Request, re
   try {
     const db = getDb(req);
     const workspaceId = req.user!.workspaceId!;
-    const viewer = await viewerFor(req, 'view');
-    const where: any = { workspaceId, deletedAt: null, ...scopeWhere(viewer) };
+    const viewer = await documentViewer(req, 'view');
+    const where: any = { workspaceId, deletedAt: null, ...visibleDocuments(viewer) };
 
     const [total, shared, pendingReview, sizeAgg] = await Promise.all([
       (db as any).document.count({ where }),
@@ -247,8 +222,8 @@ router.get('/:id', requirePermission('document:view'), param('id').notEmpty(), v
   try {
     const db = getDb(req);
     const workspaceId = req.user!.workspaceId!;
-    const viewer = await viewerFor(req, 'view');
-    const row = await (db as any).document.findFirst({ where: { id: String(req.params['id']), workspaceId, deletedAt: null, ...scopeWhere(viewer) }, include: docInclude });
+    const viewer = await documentViewer(req, 'view');
+    const row = await (db as any).document.findFirst({ where: { id: String(req.params['id']), workspaceId, deletedAt: null, ...visibleDocuments(viewer) }, include: docInclude });
     if (!row) { res.status(404).json(errorResponse('Document not found')); return; }
     const rule = expandFieldRule(getFieldRule(req, 'document', 'view'), DOCUMENT_READ_MAP);
     res.json(successResponse(filterFields(transformDocument(row), rule, DOCUMENT_READ_ALWAYS_KEEP), 'Document'));
@@ -296,6 +271,12 @@ router.post(
 
       const requireSignature = !!b.requireSignature;
       const signerEmployeeId = b.signerEmployeeId || null;
+      if (requireSignature && !signerEmployeeId && !b.signerName) {
+        res.status(400).json(errorResponse('Choose who has to sign this document')); return;
+      }
+      if (signerEmployeeId && !(await db.employee.findFirst({ where: { id: signerEmployeeId, workspaceId, deletedAt: null }, select: { id: true } }))) {
+        res.status(404).json(errorResponse('Signer not found')); return;
+      }
       const data: any = {
         workspaceId,
         name: b.name,
@@ -360,6 +341,9 @@ const updateDocument = async (req: Request, res: Response): Promise<void> => {
     if (b.visibility !== undefined) data.visibility = VISIBILITY_TO_DB[String(b.visibility).toLowerCase()] ?? existing.visibility;
     if (b.tags !== undefined) data.tags = Array.isArray(b.tags) ? b.tags : existing.tags;
     if (b.requireSignature !== undefined) data.requireSignature = !!b.requireSignature;
+    if (existing.signatureStatus === 'SIGNED' && b.objectKey !== undefined && b.objectKey !== existing.objectKey) {
+      res.status(400).json(errorResponse('This document is signed, so its file can no longer be replaced')); return;
+    }
     if (b.ownerEmployeeId !== undefined && canManage) data.ownerEmployeeId = b.ownerEmployeeId;
 
     // A re-upload sends a new objectKey — re-derive size/type from storage, don't trust the client.
@@ -404,7 +388,7 @@ router.post('/:id/duplicate', requirePermission('document:create'), param('id').
     const db = getDb(req);
     const workspaceId = req.user!.workspaceId!;
     const id = String(req.params['id']);
-    const existing = await (db as any).document.findFirst({ where: { id, workspaceId, deletedAt: null } });
+    const existing = await (db as any).document.findFirst({ where: { id, workspaceId, deletedAt: null, ...visibleDocuments(await documentViewer(req, 'view')) } });
     if (!existing) { res.status(404).json(errorResponse('Document not found')); return; }
 
     const row = await (db as any).document.create({
@@ -412,9 +396,10 @@ router.post('/:id/duplicate', requirePermission('document:create'), param('id').
         workspaceId,
         name: `${existing.name} (copy)`,
         folder: existing.folder,
-        ownerEmployeeId: existing.ownerEmployeeId,
+        // The copy belongs to whoever made it, so it starts out private to them.
+        ownerEmployeeId: req.user!.employeeId ?? existing.ownerEmployeeId,
         uploadedByEmployeeId: req.user!.employeeId ?? null,
-        visibility: existing.visibility,
+        visibility: 'PRIVATE',
         fileType: existing.fileType,
         fileSize: existing.fileSize,
         fileUrl: existing.fileUrl,
@@ -443,15 +428,18 @@ router.post('/:id/sign', requirePermission('document:view'), param('id').notEmpt
     if (!existing) { res.status(404).json(errorResponse('Document not found')); return; }
     if (existing.signatureStatus !== 'AWAITING') { res.status(400).json(errorResponse('Document is not awaiting signature')); return; }
 
-    const isSigner = existing.signerEmployeeId === req.user!.employeeId;
-    const canManage = await scopeCoversOwner(req, 'edit', existing.ownerEmployeeId);
-    if (!isSigner && !canManage) { res.status(403).json(errorResponse('You are not the assigned signer')); return; }
+    // Nobody signs for a colleague. A signer without an account here (name only) is recorded by whoever manages the document.
+    const maySign = existing.signerEmployeeId
+      ? existing.signerEmployeeId === req.user!.employeeId
+      : hasPermission(req.user!, 'document:edit') && (await scopeCoversOwner(req, 'edit', existing.ownerEmployeeId));
+    if (!maySign) { res.status(403).json(errorResponse('You are not the assigned signer')); return; }
 
     const row = await (db as any).document.update({
       where: { id },
       data: { signatureStatus: 'SIGNED', signedAt: new Date() },
       include: docInclude,
     });
+    void notifyUploader(row, req.user!.employeeId, 'Document signed', 'signed', db);
     res.json(successResponse(transformDocument(row), 'Document signed'));
   } catch (err) {
     logApiError(req, 'documents.sign', err);
@@ -469,11 +457,14 @@ router.post('/:id/decline', requirePermission('document:view'), param('id').notE
     if (!existing) { res.status(404).json(errorResponse('Document not found')); return; }
     if (existing.signatureStatus !== 'AWAITING') { res.status(400).json(errorResponse('Document is not awaiting signature')); return; }
 
-    const isSigner = existing.signerEmployeeId === req.user!.employeeId;
-    const canManage = await scopeCoversOwner(req, 'edit', existing.ownerEmployeeId);
-    if (!isSigner && !canManage) { res.status(403).json(errorResponse('You are not the assigned signer')); return; }
+    // Nobody signs for a colleague. A signer without an account here (name only) is recorded by whoever manages the document.
+    const maySign = existing.signerEmployeeId
+      ? existing.signerEmployeeId === req.user!.employeeId
+      : hasPermission(req.user!, 'document:edit') && (await scopeCoversOwner(req, 'edit', existing.ownerEmployeeId));
+    if (!maySign) { res.status(403).json(errorResponse('You are not the assigned signer')); return; }
 
     const row = await (db as any).document.update({ where: { id }, data: { signatureStatus: 'DECLINED' }, include: docInclude });
+    void notifyUploader(row, req.user!.employeeId, 'Signature declined', 'declined to sign', db);
     res.json(successResponse(transformDocument(row), 'Signature declined'));
   } catch (err) {
     logApiError(req, 'documents.decline', err);
@@ -529,8 +520,8 @@ router.post(
 
       // Constrain the bulk mutation to documents within the caller's row-scope
       // so a narrow-scope holder can't delete/archive documents they can't see.
-      const viewer = await viewerFor(req, action === 'delete' ? 'delete' : 'edit');
-      const result = await (db as any).document.updateMany({ where: { id: { in: ids }, workspaceId, ...scopeWhere(viewer) }, data });
+      const viewer = await documentViewer(req, action === 'delete' ? 'delete' : 'edit');
+      const result = await (db as any).document.updateMany({ where: { id: { in: ids }, workspaceId, ...documentsInScope(viewer) }, data });
       res.json(successResponse({ count: result.count }, `${result.count} document(s) updated`));
     } catch (err) {
       logApiError(req, 'documents.bulk', err);

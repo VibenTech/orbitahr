@@ -1,5 +1,13 @@
 import { randomUUID } from 'crypto';
 import type { PrismaClient } from '@prisma/tenant-client';
+import { NotificationService } from './notificationService';
+import { audiencesOf, membersOfAudience } from '../utils/audience';
+import { calendarDay, getWorkspaceTimezone } from '../utils/workspaceTime';
+
+const notificationService = new NotificationService();
+
+/** Fewest responses a department needs before its score is shown. */
+const MIN_GROUP_RESPONSES = 3;
 
 export interface SurveyInput {
   name?: string;
@@ -9,6 +17,20 @@ export interface SurveyInput {
   isAnonymous?: boolean;
   anonymous?: boolean;
   status?: 'DRAFT' | 'ACTIVE' | 'CLOSED';
+}
+
+const SURVEY_STATUSES = ['DRAFT', 'ACTIVE', 'CLOSED'] as const;
+
+function parseStatus(value: unknown): (typeof SURVEY_STATUSES)[number] {
+  const status = SURVEY_STATUSES.find((s) => s === String(value).toUpperCase());
+  if (!status) throw new Error(`Status must be one of: ${SURVEY_STATUSES.join(', ')}`);
+  return status;
+}
+
+function parseDeadline(value: unknown): Date {
+  const deadline = value ? new Date(value as string) : new Date(NaN);
+  if (Number.isNaN(deadline.getTime())) throw new Error('Choose a response deadline');
+  return deadline;
 }
 
 export class PulseSurveysService {
@@ -56,7 +78,7 @@ export class PulseSurveysService {
   async create(input: SurveyInput, workspaceId: string, db: PrismaClient) {
     const surveyName = input.name || input.title || 'New Pulse Survey';
     const isAnon = input.isAnonymous !== undefined ? input.isAnonymous : (input.anonymous !== undefined ? input.anonymous : true);
-    const deadlineDate = new Date(input.deadline);
+    const deadlineDate = parseDeadline(input.deadline);
 
     const s = await db.teamPulseSurvey.create({
       data: {
@@ -66,9 +88,10 @@ export class PulseSurveysService {
         audience: input.audience || 'all',
         deadline: deadlineDate,
         isAnonymous: isAnon,
-        status: input.status || 'ACTIVE',
+        status: parseStatus(input.status ?? 'ACTIVE'),
       },
     });
+    if (s.status === 'ACTIVE') this.inviteAudience(s, db);
     return this.formatSurvey(s);
   }
 
@@ -81,18 +104,46 @@ export class PulseSurveysService {
       data.name = patch.name || patch.title;
     }
     if (patch.audience !== undefined) data.audience = patch.audience;
-    if (patch.deadline !== undefined) data.deadline = new Date(patch.deadline);
-    if (patch.endsAt !== undefined) data.deadline = new Date(patch.endsAt);
+    if (patch.deadline !== undefined) data.deadline = parseDeadline(patch.deadline);
+    if (patch.endsAt !== undefined) data.deadline = parseDeadline(patch.endsAt);
     if (patch.isAnonymous !== undefined) data.isAnonymous = patch.isAnonymous;
     if (patch.anonymous !== undefined) data.isAnonymous = patch.anonymous;
-    if (patch.status !== undefined) data.status = patch.status;
+    if (patch.status !== undefined) data.status = parseStatus(patch.status);
     if (patch.deletedAt !== undefined) data.deletedAt = patch.deletedAt;
 
     const s = await db.teamPulseSurvey.update({
       where: { id },
       data,
     });
+    if (s.status === 'ACTIVE' && existing.status === 'DRAFT') this.inviteAudience(s, db);
     return this.formatSurvey(s);
+  }
+
+  /** Surveys this employee can still answer: open, addressed to them, not answered yet. */
+  async listOpenFor(reader: { employeeId: string | null; departmentId: string | null }, workspaceId: string, db: PrismaClient) {
+    if (!reader.employeeId) return [];
+    const [audiences, timezone] = await Promise.all([audiencesOf(reader, workspaceId, db), getWorkspaceTimezone(workspaceId, db)]);
+    const surveys = await db.teamPulseSurvey.findMany({
+      where: {
+        workspaceId,
+        deletedAt: null,
+        status: 'ACTIVE',
+        deadline: { gte: calendarDay(new Date(), timezone) },
+        OR: audiences.map((audience) => ({ audience: { equals: audience, mode: 'insensitive' as const } })),
+        responses: { none: { employeeId: reader.employeeId } },
+      },
+      select: { id: true, name: true, deadline: true, isAnonymous: true },
+      orderBy: { deadline: 'asc' },
+    });
+    return surveys.map((s) => ({ ...s, deadline: s.deadline.toISOString() }));
+  }
+
+  /** Ask the survey's audience to answer it. Fire-and-forget. */
+  private inviteAudience(survey: { name: string; audience: string; workspaceId: string }, db: PrismaClient): void {
+    db.user
+      .findMany({ where: membersOfAudience(survey.audience, survey.workspaceId), select: { id: true } })
+      .then((users) => notificationService.surveyLaunched(users.map((u) => u.id), survey.name, db))
+      .catch(() => {});
   }
 
   async softDelete(id: string, workspaceId: string, db: PrismaClient) {
@@ -165,141 +216,81 @@ export class PulseSurveysService {
     });
 
     const activeSurveys = surveys.filter((s) => s.status === 'ACTIVE').length;
-    const draftSurveys = surveys.filter((s) => s.status === 'DRAFT').length;
     const closedSurveys = surveys.filter((s) => s.status === 'CLOSED').length;
+    const allResponses = surveys
+      .flatMap((s) => s.responses)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
-    // Get all responses
-    const allResponses = surveys.flatMap((s) => s.responses);
+    // Average score scaled to 100, or null when nobody has answered: every
+    // figure here is measured, never estimated, so "no data" must stay visible.
+    const scoreOf = (rows: { score: number }[]) =>
+      rows.length ? Math.round((rows.reduce((sum, r) => sum + r.score, 0) / rows.length) * 10) : null;
+    // A group average identifies the people in it when there are only one or two.
+    const groupScore = (rows: { score: number }[]) => (rows.length >= MIN_GROUP_RESPONSES ? scoreOf(rows) : null);
 
-    // 2. Compute Engagement Score (average score scaled to 100)
-    let engagementScore = 84; // mock baseline fallback
-    if (allResponses.length > 0) {
-      const avg = allResponses.reduce((sum, r) => sum + r.score, 0) / allResponses.length;
-      engagementScore = Math.round(avg * 10);
-    }
+    const engagementScore = scoreOf(allResponses);
 
-    // 3. Compute Trending Up (last 30 days vs previous 30 days)
-    let trendingUp = '8%';
+    // Points gained or lost: the last 30 days against the 30 before them.
     const now = new Date();
-    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-    const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
+    const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+    const recentScore = scoreOf(allResponses.filter((r) => r.createdAt >= daysAgo(30)));
+    const previousScore = scoreOf(allResponses.filter((r) => r.createdAt >= daysAgo(60) && r.createdAt < daysAgo(30)));
+    const scoreChange = recentScore !== null && previousScore !== null ? recentScore - previousScore : null;
 
-    const recentResponses = allResponses.filter((r) => r.createdAt >= thirtyDaysAgo);
-    const prevResponses = allResponses.filter((r) => r.createdAt >= sixtyDaysAgo && r.createdAt < thirtyDaysAgo);
-
-    if (recentResponses.length > 0 && prevResponses.length > 0) {
-      const recentAvg = recentResponses.reduce((sum, r) => sum + r.score, 0) / recentResponses.length;
-      const prevAvg = prevResponses.reduce((sum, r) => sum + r.score, 0) / prevResponses.length;
-      const diffPct = Math.round(((recentAvg - prevAvg) / (prevAvg || 1)) * 100);
-      trendingUp = diffPct >= 0 ? `+${diffPct}%` : `${diffPct}%`;
-    }
-
-    // 4. Compute Categories Breakdown
-    const categories = [
-      { label: 'Leadership', value: Math.min(100, Math.max(0, engagementScore + 2)), fill: 'oklch(0.55 0.18 255)' },
-      { label: 'Growth', value: Math.min(100, Math.max(0, engagementScore - 5)), fill: 'oklch(0.62 0.15 150)' },
-      { label: 'Wellbeing', value: Math.min(100, Math.max(0, engagementScore - 2)), fill: 'oklch(0.6 0.14 240)' },
-      { label: 'Recognition', value: Math.min(100, Math.max(0, engagementScore + 4)), fill: 'oklch(0.74 0.16 75)' },
-      { label: 'Work-life', value: Math.min(100, Math.max(0, engagementScore + 7)), fill: 'oklch(0.6 0.14 280)' },
-    ];
-
-    // 5. Compute Sentiment Timeline (6 months)
-    const months = ['Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'];
-    const currentMonthIdx = now.getMonth();
-    const last6MonthsNames = Array.from({ length: 6 }, (_, i) => {
-      const idx = (currentMonthIdx - 5 + i + 12) % 12;
-      return months[idx];
+    const months = Array.from({ length: 6 }, (_, i) => {
+      const start = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
+      const end = new Date(now.getFullYear(), now.getMonth() - 4 + i, 1);
+      return {
+        m: start.toLocaleDateString('en-US', { month: 'short' }),
+        responses: allResponses.filter((r) => r.createdAt >= start && r.createdAt < end),
+      };
     });
 
-    let sentimentTimeline = [
-      { m: last6MonthsNames[0], positive: 68, neutral: 24, negative: 8 },
-      { m: last6MonthsNames[1], positive: 71, neutral: 22, negative: 7 },
-      { m: last6MonthsNames[2], positive: 73, neutral: 21, negative: 6 },
-      { m: last6MonthsNames[3], positive: 76, neutral: 19, negative: 5 },
-      { m: last6MonthsNames[4], positive: 78, neutral: 17, negative: 5 },
-      { m: last6MonthsNames[5], positive: 81, neutral: 15, negative: 4 },
-    ];
-
-    if (allResponses.length > 0) {
-      // Build dynamic timeline if data exists
-      sentimentTimeline = last6MonthsNames.map((mName, i) => {
-        const monthOffset = 5 - i;
-        const targetDateStart = new Date(now.getFullYear(), now.getMonth() - monthOffset, 1);
-        const targetDateEnd = new Date(now.getFullYear(), now.getMonth() - monthOffset + 1, 0, 23, 59, 59);
-
-        const monthResponses = allResponses.filter(
-          (r) => r.createdAt >= targetDateStart && r.createdAt <= targetDateEnd
-        );
-
-        if (monthResponses.length === 0) {
-          // Fallback to trend matching the engagement score
-          return {
-            m: mName,
-            positive: Math.round(engagementScore * 0.8),
-            neutral: Math.round(engagementScore * 0.15),
-            negative: Math.max(0, 100 - Math.round(engagementScore * 0.8) - Math.round(engagementScore * 0.15)),
-          };
-        }
-
-        const promoters = monthResponses.filter((r) => r.score >= 9).length;
-        const passives = monthResponses.filter((r) => r.score >= 7 && r.score <= 8).length;
-        const detractors = monthResponses.filter((r) => r.score <= 6).length;
-        const total = monthResponses.length;
-
-        return {
-          m: mName,
-          positive: Math.round((promoters / total) * 100),
-          neutral: Math.round((passives / total) * 100),
-          negative: Math.round((detractors / total) * 100),
-        };
-      });
-    }
+    const sentimentTimeline = months.map(({ m, responses }) => {
+      const share = (matches: (score: number) => boolean) =>
+        responses.length ? Math.round((responses.filter((r) => matches(r.score)).length / responses.length) * 100) : null;
+      return {
+        m,
+        positive: share((score) => score >= 9),
+        neutral: share((score) => score >= 7 && score <= 8),
+        negative: share((score) => score <= 6),
+      };
+    });
 
     // 6. Comments feed
-    let comments = [
-      { id: 'C-1', author: 'Sarah Chen', dept: 'Engineering', tone: 'positive' as const, text: "The flex-hours pilot has been a game changer for my team. We've seen a noticeable lift in focus and a drop in after-hours messages.", time: '2 hr ago', survey: 'Q1 Engagement Pulse' },
-      { id: 'C-2', author: 'Marcus Reid', dept: 'Sales', tone: 'neutral' as const, text: "I'd love to see a clearer career progression for senior AEs. The comp band is opaque right now.", time: '5 hr ago', survey: 'Manager Effectiveness' },
-      { id: 'C-3', author: 'Aisha Khan', dept: 'Design', tone: 'positive' as const, text: "Loving the new design system v2 — it's saving me hours every week. Kudos to the design systems team.", time: 'Yesterday', survey: 'Q1 Engagement Pulse' },
-      { id: 'C-4', author: 'Tom Walsh', dept: 'Engineering', tone: 'negative' as const, text: 'Workload on the api-gateway team has been very high for 6 weeks. Need more headcount or rebalancing.', time: 'Yesterday', survey: 'Q1 Engagement Pulse' },
-      { id: 'C-5', author: 'Lena Müller', dept: 'Finance', tone: 'neutral' as const, text: 'Monthly close process is much smoother now. Would still like better tooling for forecasting.', time: '2 days ago', survey: 'Remote Work Satisfaction' },
-      { id: 'C-6', author: 'James Okafor', dept: 'Sales', tone: 'positive' as const, text: 'New onboarding program for SDRs is excellent. Up to speed in 3 weeks vs 6 before.', time: '3 days ago', survey: 'Onboarding Experience' },
-    ];
-
     const responsesWithComments = allResponses.filter((r) => r.comments?.trim());
-    if (responsesWithComments.length > 0) {
-      comments = responsesWithComments.slice(0, 10).map((r) => {
-        const isAnon = r.survey.isAnonymous;
-        const author = isAnon ? 'Anonymous' : (r.employee ? `${r.employee.firstName} ${r.employee.lastName}` : 'Anonymous');
-        // A department can identify a respondent in a small team, so anonymous surveys hide it too.
-        const dept = isAnon ? 'Undisclosed' : (r.employee?.department?.name || 'Undisclosed');
-        const tone = r.score >= 9 ? 'positive' : r.score >= 7 ? 'neutral' : 'negative';
+    const comments = responsesWithComments.slice(0, 10).map((r) => {
+      const isAnon = r.survey.isAnonymous;
+      const author = isAnon ? 'Anonymous' : (r.employee ? `${r.employee.firstName} ${r.employee.lastName}` : 'Anonymous');
+      // A department can identify a respondent in a small team, so anonymous surveys hide it too.
+      const dept = isAnon ? 'Undisclosed' : (r.employee?.department?.name || 'Undisclosed');
+      const tone = r.score >= 9 ? 'positive' : r.score >= 7 ? 'neutral' : 'negative';
 
-        // Calculate a readable relative time
-        const diffMs = now.getTime() - r.createdAt.getTime();
-        const diffHrs = Math.floor(diffMs / (1000 * 60 * 60));
-        let timeLabel = 'Just now';
-        if (diffHrs >= 48) {
-          timeLabel = `${Math.floor(diffHrs / 24)} days ago`;
-        } else if (diffHrs >= 24) {
-          timeLabel = 'Yesterday';
-        } else if (diffHrs >= 1) {
-          timeLabel = `${diffHrs} hr ago`;
-        } else {
-          const diffMins = Math.floor(diffMs / (1000 * 60));
-          if (diffMins >= 1) timeLabel = `${diffMins} min ago`;
-        }
+      // Calculate a readable relative time
+      const diffMs = now.getTime() - r.createdAt.getTime();
+      const diffHrs = Math.floor(diffMs / (1000 * 60 * 60));
+      let timeLabel = 'Just now';
+      if (diffHrs >= 48) {
+        timeLabel = `${Math.floor(diffHrs / 24)} days ago`;
+      } else if (diffHrs >= 24) {
+        timeLabel = 'Yesterday';
+      } else if (diffHrs >= 1) {
+        timeLabel = `${diffHrs} hr ago`;
+      } else {
+        const diffMins = Math.floor(diffMs / (1000 * 60));
+        if (diffMins >= 1) timeLabel = `${diffMins} min ago`;
+      }
 
-        return {
-          id: r.id,
-          author,
-          dept,
-          tone,
-          text: r.comments!,
-          time: timeLabel,
-          survey: r.survey.name,
-        };
-      });
-    }
+      return {
+        id: r.id,
+        author,
+        dept,
+        tone,
+        text: r.comments!,
+        time: timeLabel,
+        survey: r.survey.name,
+      };
+    });
 
     // 7. Word Cloud / Top Themes from comments
     let topThemes: { text: string; weight: number; tone: 'success' | 'primary' | 'warning' | 'info' }[] = [];
@@ -335,61 +326,35 @@ export class PulseSurveysService {
       });
     }
 
-    // 8. Trends by Department
-    let departmentTrends: any[] = [];
+    // Departments large enough to report on without singling anyone out.
+    const inDepartment = (name: string, rows: typeof allResponses) => rows.filter((r) => r.employee?.department?.name === name);
+    const departments = [...new Set(allResponses.flatMap((r) => r.employee?.department?.name ?? []))]
+      .map((name) => ({ name, score: groupScore(inDepartment(name, allResponses)), responses: inDepartment(name, allResponses).length }))
+      .flatMap((d) => (d.score === null ? [] : [{ ...d, score: d.score }]))
+      .sort((a, b) => b.score - a.score);
 
-    if (allResponses.length > 0) {
-      departmentTrends = last6MonthsNames.map((mName, i) => {
-        const monthOffset = 5 - i;
-        const targetDateStart = new Date(now.getFullYear(), now.getMonth() - monthOffset, 1);
-        const targetDateEnd = new Date(now.getFullYear(), now.getMonth() - monthOffset + 1, 0, 23, 59, 59);
+    const departmentTrends = months.map(({ m, responses }) => ({
+      m,
+      scores: Object.fromEntries(departments.map((d) => [d.name, groupScore(inDepartment(d.name, responses))])),
+    }));
 
-        const monthResponses = allResponses.filter(
-          (r) => r.createdAt >= targetDateStart && r.createdAt <= targetDateEnd
-        );
+    const [lastMonth, thisMonth] = departmentTrends.slice(-2);
+    const biggestMovers = departments
+      .flatMap(({ name }) => {
+        const before = lastMonth!.scores[name];
+        const after = thisMonth!.scores[name];
+        return before == null || after == null || before === after ? [] : [{ dept: name, delta: after - before }];
+      })
+      .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
+      .slice(0, 5);
 
-        const result: any = { m: mName };
-        const depts = ['Engineering', 'Sales', 'Design', 'People'];
-        
-        depts.forEach((dName) => {
-          const deptResponses = monthResponses.filter((r) => r.employee?.department?.name === dName);
-          if (deptResponses.length > 0) {
-            const avg = deptResponses.reduce((sum, r) => sum + r.score, 0) / deptResponses.length;
-            result[dName] = Math.round(avg * 10);
-          } else {
-            result[dName] = 0;
-          }
-        });
-
-        return result;
-      });
-    } else {
-      departmentTrends = last6MonthsNames.map((mName) => ({
-        m: mName,
-        Engineering: 0,
-        Sales: 0,
-        Design: 0,
-        People: 0,
-      }));
-    }
-
-    // 9. Biggest Movers
-    const biggestMovers: any[] = [];
-
-    // 10. Statcard trends
-    const engagementTrend = sentimentTimeline.map((t) => Math.round(t.positive * 0.8 + t.neutral * 0.2 + 20));
-    
     return {
       engagementScore,
+      responseCount: allResponses.length,
       activeSurveys,
       closedSurveys,
-      trendingUp,
-      trends: {
-        engagement: engagementTrend,
-        active: [0, 0, 0, 0, 0, activeSurveys],
-        closed: [0, 0, 0, 0, 0, closedSurveys],
-      },
-      categories,
+      scoreChange,
+      departments,
       sentimentTimeline,
       topThemes,
       comments,

@@ -45,10 +45,34 @@ export function useNominateAward() {
         method: "POST",
         body: JSON.stringify({ nomineeId, note }),
       });
+      if (!res.success) throw new Error(res.error || res.message || "Could not send the nomination");
       return res.data;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["awards"] });
+    },
+  });
+}
+
+/** Points the signed-in employee has earned, spent and can still use. */
+export function useRewardBalance(enabled: boolean) {
+  return useQuery({
+    queryKey: ["rewards/balance"],
+    queryFn: async () => (await apiRequest<{ earned: number; spent: number; available: number }>("/api/rewards/balance")).data ?? null,
+    enabled,
+  });
+}
+
+export function useRedeemReward() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (rewardItemId: string) => {
+      const res = await apiRequest<unknown>("/api/rewards/redemptions", { method: "POST", body: JSON.stringify({ rewardItemId }) });
+      if (!res.success) throw new Error(res.error || res.message || "Could not request this reward");
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["rewards/redemptions"] });
+      qc.invalidateQueries({ queryKey: ["rewards/balance"] });
     },
   });
 }

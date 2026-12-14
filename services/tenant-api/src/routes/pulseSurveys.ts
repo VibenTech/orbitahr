@@ -8,6 +8,9 @@ router.use(authenticateToken);
 // Summary statistics endpoint (must be declared before :id parameter)
 router.get('/summary', requirePermission('team-pulse:view'), controller.getSummary);
 
+// Surveys waiting for the caller's own answer. Anyone can answer, so no grant.
+router.get('/mine', controller.listMine);
+
 // Standard CRUD routes
 router.get('/', requirePermission('team-pulse:view'), controller.list);
 router.get('/:id', requirePermission('team-pulse:view'), controller.getById);

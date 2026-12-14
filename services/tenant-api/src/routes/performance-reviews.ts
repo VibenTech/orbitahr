@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import performanceReviewController from '../controllers/performanceReviewController';
-import { authenticateToken, requirePermission } from '../middleware/auth';
+import { authenticateToken, requireAnyPermission, requirePermission } from '../middleware/auth';
 
 const router = Router();
 const controller = performanceReviewController;
@@ -15,8 +15,9 @@ router.get('/:id', requirePermission('performance:view'), controller.getById.bin
 router.post('/', requirePermission('performance:create'), controller.create.bind(controller));
 router.post('/bulk', requirePermission('performance:delete'), controller.bulk.bind(controller));
 router.post('/:id/duplicate', requirePermission('performance:create'), controller.duplicate.bind(controller));
-router.patch('/:id', requirePermission('performance:edit'), controller.update.bind(controller));
-router.put('/:id', requirePermission('performance:edit'), controller.update.bind(controller));
+// Reviewers fill in the reviews assigned to them without `edit`; the controller limits them to that.
+router.patch('/:id', requireAnyPermission(['performance:edit', 'performance:view']), controller.update.bind(controller));
+router.put('/:id', requireAnyPermission(['performance:edit', 'performance:view']), controller.update.bind(controller));
 router.delete('/:id', requirePermission('performance:delete'), controller.remove.bind(controller));
 
 export default router;

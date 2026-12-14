@@ -174,6 +174,11 @@ const QUADRANT_LABEL: Record<string, string> = {
   'LOW-LOW': 'Underperformers',
 };
 
+function assertRiskScore(value: unknown): void {
+  if (value === undefined || value === null || value === '') return;
+  if (!(Number(value) >= 0 && Number(value) <= 100)) throw new Error('Risk score must be from 0 to 100');
+}
+
 export class SuccessionService {
   async list(workspaceId: string, db: PrismaClient): Promise<SuccessionPlanRow[]> {
     const rows = await db.successionPlan.findMany({
@@ -192,6 +197,7 @@ export class SuccessionService {
   async create(input: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<SuccessionPlanRow> {
     const role = typeof input.role === 'string' ? input.role.trim() : '';
     if (!role) throw new Error('Key role is required');
+    assertRiskScore(input.riskScore);
 
     const count = await db.successionPlan.count({ where: { workspaceId } });
     const code = `KR-${String(count + 1).padStart(2, '0')}`;
@@ -224,6 +230,8 @@ export class SuccessionService {
   async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<SuccessionPlanRow> {
     const existing = await db.successionPlan.findFirst({ where: { id, workspaceId }, select: { id: true } });
     if (!existing) throw new Error('Succession plan not found');
+
+    assertRiskScore(patch.riskScore);
 
     const data: Prisma.SuccessionPlanUncheckedUpdateInput = {};
     if (typeof patch.role === 'string' && patch.role.trim()) data.role = patch.role.trim();

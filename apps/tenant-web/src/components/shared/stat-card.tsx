@@ -10,6 +10,9 @@ export interface StatCardProps {
   value: React.ReactNode;
   icon?: LucideIcon;
   change?: number;
+  /** What `change` counts in. A difference between two counts is not a percentage. */
+  changeUnit?: string;
+  /** Explains `change`, or stands alone as a short note. */
   changeLabel?: string;
   trend?: number[];
   tone?: "default" | "primary" | "success" | "warning" | "destructive" | "info";
@@ -31,6 +34,7 @@ export function StatCard({
   value,
   icon: Icon,
   change,
+  changeUnit = "%",
   changeLabel,
   trend,
   tone = "default",
@@ -63,7 +67,7 @@ export function StatCard({
         )}
       </div>
 
-      {(change !== undefined || trend) && (
+      {(change !== undefined || changeLabel || trend) && (
         <div className="mt-3 flex items-end justify-between gap-2">
           <div className="flex items-center gap-1.5">
             {change !== undefined && (
@@ -78,7 +82,7 @@ export function StatCard({
                 ) : (
                   <ArrowDownRight className="h-3.5 w-3.5" />
                 )}
-                {Math.abs(change)}%
+                {Math.abs(change)}{changeUnit}
               </span>
             )}
             {changeLabel && (

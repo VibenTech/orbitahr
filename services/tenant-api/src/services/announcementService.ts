@@ -1,4 +1,5 @@
-import type { PrismaClient } from '@prisma/tenant-client';
+import type { Prisma, PrismaClient } from '@prisma/tenant-client';
+import { audiencesOf } from '../utils/audience';
 
 /* ────────────────────────────────────────────────────────────────────
    Announcements — company-wide news feed. Backs the tenant-web
@@ -22,6 +23,33 @@ export interface AnnouncementActor {
   userId: string;
   departmentId?: string | null;
   workspaceId: string;
+}
+
+/** Who is reading. `canManage` (create, edit or approve announcements) sees drafts and every audience. */
+export interface AnnouncementReader {
+  employeeId: string | null;
+  departmentId: string | null;
+  canManage: boolean;
+}
+
+/**
+ * What a reader may see: live posts addressed to them. A scheduled post goes
+ * live when its date arrives, by being read as published from then on — there
+ * is no background job to flip it.
+ */
+export async function visibleAnnouncements(
+  reader: AnnouncementReader,
+  workspaceId: string,
+  db: PrismaClient,
+): Promise<Prisma.AnnouncementWhereInput> {
+  if (reader.canManage) return {};
+  const audiences = await audiencesOf(reader, workspaceId, db);
+  return {
+    AND: [
+      { OR: [{ status: 'PUBLISHED' }, { status: 'SCHEDULED', publishDate: { lte: new Date() } }] },
+      { OR: audiences.map((audience) => ({ audience: { equals: audience, mode: 'insensitive' as const } })) },
+    ],
+  };
 }
 
 export interface AnnouncementRow {
@@ -84,7 +112,7 @@ function serialize(row: any, authorName: string): AnnouncementRow {
     category: row.category,
     audience: row.audience,
     pinToTop: row.pinToTop,
-    status: String(row.status).toLowerCase(),
+    status: row.status === 'SCHEDULED' && new Date(row.publishDate) <= new Date() ? 'published' : String(row.status).toLowerCase(),
     author: authorName || 'Unknown',
     authorId: row.authorId ?? null,
     publishDate: (row.publishDate instanceof Date ? row.publishDate : new Date(row.publishDate)).toISOString(),
@@ -102,8 +130,8 @@ export interface AnnouncementFilters {
 }
 
 export const announcementService = {
-  async list(filters: AnnouncementFilters, workspaceId: string, db: PrismaClient): Promise<AnnouncementRow[]> {
-    const where: any = { workspaceId, deletedAt: null };
+  async list(filters: AnnouncementFilters, reader: AnnouncementReader, workspaceId: string, db: PrismaClient): Promise<AnnouncementRow[]> {
+    const where: any = { workspaceId, deletedAt: null, ...(await visibleAnnouncements(reader, workspaceId, db)) };
     const status = toStatusEnum(filters.status);
     if (status) where.status = status;
     const category = toCategory(filters.category);
@@ -124,8 +152,8 @@ export const announcementService = {
     return rows.map((r: any) => serialize(r, authors.get(r.authorId) ?? ''));
   },
 
-  async getById(id: string, workspaceId: string, db: PrismaClient): Promise<AnnouncementRow | null> {
-    const row = await db.announcement.findFirst({ where: { id, workspaceId, deletedAt: null } });
+  async getById(id: string, reader: AnnouncementReader, workspaceId: string, db: PrismaClient): Promise<AnnouncementRow | null> {
+    const row = await db.announcement.findFirst({ where: { id, workspaceId, deletedAt: null, ...(await visibleAnnouncements(reader, workspaceId, db)) } });
     if (!row) return null;
     const authors = await resolveAuthors([(row as any).authorId].filter(Boolean), db);
     return serialize(row, authors.get((row as any).authorId) ?? '');
@@ -250,9 +278,9 @@ export const announcementService = {
   },
 
   /** Record a unique view for the actor, keeping the aggregate counter in sync. */
-  async recordView(id: string, actor: AnnouncementActor, db: PrismaClient): Promise<number | null> {
+  async recordView(id: string, actor: AnnouncementActor, reader: AnnouncementReader, db: PrismaClient): Promise<number | null> {
     const existing = await db.announcement.findFirst({
-      where: { id, workspaceId: actor.workspaceId, deletedAt: null },
+      where: { id, workspaceId: actor.workspaceId, deletedAt: null, ...(await visibleAnnouncements(reader, actor.workspaceId, db)) },
     });
     if (!existing) return null;
     try {
@@ -282,10 +310,11 @@ export const announcementService = {
     id: string,
     emoji: string,
     actor: AnnouncementActor,
+    reader: AnnouncementReader,
     db: PrismaClient,
   ): Promise<{ reactions: number; reacted: boolean } | null> {
     const existing = await db.announcement.findFirst({
-      where: { id, workspaceId: actor.workspaceId, deletedAt: null },
+      where: { id, workspaceId: actor.workspaceId, deletedAt: null, ...(await visibleAnnouncements(reader, actor.workspaceId, db)) },
     });
     if (!existing) return null;
     const safeEmoji = (REACTION_EMOJIS as readonly string[]).includes(emoji) ? emoji : '❤️';

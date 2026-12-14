@@ -68,11 +68,12 @@ export class SuccessionCandidateService {
     if (!employeeId) throw new Error('An employee is required');
 
     const [plan, employee] = await Promise.all([
-      db.successionPlan.findFirst({ where: { id: planId, workspaceId, deletedAt: null }, select: { id: true } }),
+      db.successionPlan.findFirst({ where: { id: planId, workspaceId, deletedAt: null }, select: { id: true, holderEmployeeId: true } }),
       db.employee.findFirst({ where: { id: employeeId, workspaceId, deletedAt: null }, select: { id: true } }),
     ]);
     if (!plan) throw new Error('Key role not found');
     if (!employee) throw new Error('Employee not found');
+    if (plan.holderEmployeeId === employeeId) throw new Error('This employee already holds the role, so they cannot be its successor');
 
     const existing = await db.successionCandidate.findUnique({ where: { planId_employeeId: { planId, employeeId } } });
     if (existing) throw new Error('This employee is already a successor for this role');

@@ -33,11 +33,13 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { openActionById, quickExport } from "@/lib/orbita/action-registry";
-import { EntityRowActions, RowActions, RowActionPresets } from "@/components/shared/row-actions";
+import { EntityRowActions, RowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
-import { useRecognition, useAwards, useRewardRedemptions } from "@/hooks/use-entities";
-import { useRecognitionStats, useRecognitionLeaderboard, useDeptLeaderboard, useNominateAward, useUpdateRedemption } from "@/hooks/use-recognition-data";
+import { useRecognition, useAwards, useRewardItems, useRewardRedemptions } from "@/hooks/use-entities";
+import { useRecognitionStats, useRecognitionLeaderboard, useDeptLeaderboard, useNominateAward, useRedeemReward, useRewardBalance, useUpdateRedemption } from "@/hooks/use-recognition-data";
 import { useCan } from "@/hooks/use-permission";
+import { openAction, openConfirm } from "@/lib/orbita/modal-store";
+import { useUser } from "@/lib/stores/auth-store";
 import type { Recognition, Award as AwardType, RewardRedemption, LeaderboardEntry, DeptLeaderboardEntry } from "@/types";
 
 /* ------------------------------------------------------------------ */
@@ -120,6 +122,7 @@ export function RecognitionModule() {
   const { items: kudos, isLoading: feedLoading } = useRecognition();
   const { data: stats, isLoading: statsLoading } = useRecognitionStats();
   const canExport = useCan("recognition", "export");
+  const canManage = useCan("recognition", "edit");
 
   const totalPoints = stats?.pointsThisMonth ?? kudos.reduce((s, k) => s + (k.points ?? 0), 0);
 
@@ -133,13 +136,15 @@ export function RecognitionModule() {
         actions={
           <React.Fragment>
             {canExport && (
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("recognition")}>
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("recognition", kudos)}>
                 <Download className="h-4 w-4" /> Export
               </Button>
             )}
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-award")}>
-              <Plus className="h-4 w-4" /> New award
-            </Button>
+            {canManage && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-award")}>
+                <Plus className="h-4 w-4" /> New award
+              </Button>
+            )}
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-kudos")}>
               <Heart className="h-4 w-4" /> Give kudos
             </Button>
@@ -155,7 +160,6 @@ export function RecognitionModule() {
           tone="primary"
           change={stats?.monthChange}
           changeLabel="vs last mo"
-          trend={[120, 138, 152, 168, 176, 184]}
         />
         <StatCard
           label="Top Contributors"
@@ -173,15 +177,12 @@ export function RecognitionModule() {
           value={statsLoading ? "—" : totalPoints.toLocaleString()}
           icon={Gift}
           tone="success"
-          trend={[1800, 1950, 2050, 2200, 2300, 2400]}
         />
         <StatCard
           label="Participation"
           value={statsLoading ? "—" : `${stats?.participationPct ?? 0}%`}
           icon={Users}
           tone="info"
-          changeLabel="vs last qtr"
-          trend={[68, 71, 73, 75, 76, 78]}
         />
       </div>
 
@@ -582,8 +583,27 @@ function LeaderboardTab() {
 /* ------------------------------------------------------------------ */
 
 function AwardsTab() {
-  const { items: awards, isLoading, remove } = useAwards();
-  const nominate = useNominateAward();
+  const { items: awards, isLoading } = useAwards();
+  const canManage = useCan("recognition", "edit");
+  const { mutateAsync: nominate } = useNominateAward();
+
+  const openNomination = (award: AwardType) =>
+    openAction({
+      id: "nominate-award",
+      title: `Nominate for ${award.name}`,
+      description: award.criteria || award.description || undefined,
+      icon: Medal,
+      iconTone: "warning",
+      submitLabel: "Send nomination",
+      fields: [
+        { name: "nomineeId", label: "Who", type: "select", optionsSource: "employees", required: true, colSpan: 2 },
+        { name: "note", label: "Why they deserve it", type: "textarea", colSpan: 2 },
+      ],
+      onSubmit: async (values) => {
+        await nominate({ awardId: award.id, nomineeId: String(values.nomineeId), note: String(values.note ?? "") });
+        return "Nomination sent.";
+      },
+    });
 
   if (isLoading) {
     return (
@@ -599,8 +619,8 @@ function AwardsTab() {
         icon={Medal}
         title="No awards yet"
         description="Create your first award program to start recognizing outstanding contributions."
-        primaryLabel="Create award"
-        primaryAction={() => toast.info("Award creation form — coming soon")}
+        primaryLabel={canManage ? "Create award" : undefined}
+        primaryAction={canManage ? () => openActionById("create-award") : undefined}
       />
     );
   }
@@ -630,21 +650,18 @@ function AwardsTab() {
                   <p className="mt-0.5 text-[12px] text-foreground">{a.criteria}</p>
                 </div>
               )}
+              {!!a.nominations?.length && (
+                <p className="text-[12px] text-muted-foreground">
+                  Latest: {a.nominations.map((n) => `${n.nominee?.firstName ?? ""} ${n.nominee?.lastName ?? ""}`).join(", ")}
+                </p>
+              )}
             </CardContent>
             <CardFooter className="gap-2 border-t border-border/60">
-              <Button
-                variant="outline"
-                size="sm"
-                className="flex-1 text-[13px]"
-                onClick={() => toast.info(`Viewing ${a.name} nominations`)}
-              >
-                Recipients
-              </Button>
               <Button
                 variant="subtle"
                 size="sm"
                 className="flex-1 text-[13px]"
-                onClick={() => toast.info("Nomination form — coming soon")}
+                onClick={() => openNomination(a)}
               >
                 Nominate
               </Button>
@@ -752,22 +769,14 @@ function RewardsTab() {
     );
   }
 
-  if (redemptions.length === 0) {
-    return (
-      <EmptyState
-        icon={Gift}
-        title="No reward redemptions yet"
-        description="When employees redeem their points for rewards, they'll appear here."
-        primaryLabel="Add reward item"
-        primaryAction={() => toast.info("Reward catalog — coming soon")}
-      />
-    );
-  }
-
   return (
-    <DataTable
+    <div className="space-y-6">
+      <RewardStore />
+      <DataTable
       columns={columns}
       data={redemptions}
+      emptyTitle="No requests yet"
+      emptyDescription="Rewards people ask for with their points appear here."
       getRowId={(r) => r.id}
       searchKeys={["employee", "reward", "status"]}
       searchPlaceholder="Search rewards..."
@@ -782,8 +791,70 @@ function RewardsTab() {
             toast.success(`${sel.length} rewards approved`);
           },
         }] : []),
-        ...(canExport ? [{ label: "Export", icon: Download, onClick: () => quickExport("rewards") }] : []),
+        ...(canExport ? [{ label: "Export", icon: Download, onClick: (sel: RewardRedemption[]) => quickExport("rewards", sel) }] : []),
       ]}
-    />
+      />
+    </div>
+  );
+}
+
+/** What points can buy, and how many the signed-in employee has. */
+function RewardStore() {
+  const { items: rewards, isLoading } = useRewardItems();
+  const canManage = useCan("recognition", "edit");
+  const hasProfile = !!useUser()?.employeeId;
+  const { data: balance } = useRewardBalance(hasProfile);
+  const { mutate: redeem, isPending } = useRedeemReward();
+
+  return (
+    <Card>
+      <CardHeader className="flex-row items-start justify-between gap-2">
+        <div>
+          <CardTitle className="text-[15px]">Rewards you can get</CardTitle>
+          <CardDescription>
+            {hasProfile ? `You have ${(balance?.available ?? 0).toLocaleString()} points to spend.` : "Employees spend the points they earn from kudos here."}
+          </CardDescription>
+        </div>
+        {canManage && (
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-reward-item")}>
+            <Plus className="h-4 w-4" /> Add reward
+          </Button>
+        )}
+      </CardHeader>
+      <CardContent>
+        {!isLoading && rewards.length === 0 && <p className="text-[13px] text-muted-foreground">No rewards have been added yet.</p>}
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {rewards.map((item) => (
+            <div key={item.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
+              <div className="min-w-0">
+                <p className="truncate text-[13px] font-medium text-foreground">{item.name}</p>
+                <p className="text-[12px] tabular-nums text-muted-foreground">{item.pointsCost.toLocaleString()} points</p>
+              </div>
+              {hasProfile && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={isPending || (balance?.available ?? 0) < item.pointsCost}
+                  onClick={() =>
+                    openConfirm({
+                      title: `Request ${item.name}?`,
+                      description: `${item.pointsCost.toLocaleString()} points are set aside until HR decides.`,
+                      confirmLabel: "Request",
+                      onConfirm: () =>
+                        redeem(item.id, {
+                          onSuccess: () => toast.success("Request sent to HR."),
+                          onError: (err) => toast.error(err.message),
+                        }),
+                    })
+                  }
+                >
+                  Request
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
   );
 }

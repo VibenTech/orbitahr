@@ -10,6 +10,7 @@ import { defaultPanelsForRole } from "@/lib/orbita/panel-config";
 import { dashboardApi } from "@/lib/api/dashboard";
 import { DashboardDataProvider } from "@/features/dashboard/dashboard-data";
 import { useUser } from "@/lib/stores/auth-store";
+import { OpenSurveysCard } from "@/features/team-pulse/open-surveys-card";
 import { useCan } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
 import { LayoutDashboard, SlidersHorizontal } from "lucide-react";
@@ -56,6 +57,8 @@ export function DynamicDashboard() {
         }
         breadcrumbs={[{ label: "Overview" }, { label: "Dashboard" }]}
       />
+
+      <OpenSurveysCard />
 
       <DashboardDataProvider>
         <DynamicPanelLayout panels={panels} />

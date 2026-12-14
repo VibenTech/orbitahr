@@ -141,7 +141,7 @@ export class BenefitController {
   // GET /api/benefits/analytics/cost
   async costAnalytics(req: Request, res: Response): Promise<void> {
     try {
-      const data = await benefitService.getCostAnalytics(req.user!.workspaceId!, getDb(req));
+      const data = await benefitService.getCostAnalytics(await viewerFor(req, 'view'), req.user!.workspaceId!, getDb(req));
       res.json({ success: true, data });
     } catch (error) {
       logApiError(req, 'benefits.analytics', error);

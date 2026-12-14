@@ -58,11 +58,11 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | GET | `/api/tasks` | `projects:view` |
 | GET | `/api/tasks/:id` | `projects:view` |
 | POST | `/api/tasks` | `projects:edit` |
-| PATCH | `/api/tasks/:id` | `projects:edit` |
-| PUT | `/api/tasks/:id` | `projects:edit` |
+| PATCH | `/api/tasks/:id` | any of `projects:edit`, `projects:view` |
+| PUT | `/api/tasks/:id` | any of `projects:edit`, `projects:view` |
 | DELETE | `/api/tasks/:id` | `projects:edit` |
-| POST | `/api/tasks/:id/comments` | `projects:edit` |
-| DELETE | `/api/tasks/:id/comments/:commentId` | `projects:edit` |
+| POST | `/api/tasks/:id/comments` | any of `projects:edit`, `projects:view` |
+| DELETE | `/api/tasks/:id/comments/:commentId` | any of `projects:edit`, `projects:view` |
 | GET | `/api/spaces` | `projects:view` |
 | GET | `/api/spaces/:id` | `projects:view` |
 | POST | `/api/spaces` | `projects:create` |

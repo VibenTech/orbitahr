@@ -572,6 +572,10 @@ router.post(
   },
 );
 
+const moneyRules = ['currentValue', 'value', 'purchasePrice', 'purchaseCost'].map((field) =>
+  body(field).optional({ values: 'falsy' }).isFloat({ min: 0 }).withMessage('Cost and value must be zero or more'),
+);
+
 // ── POST /api/assets ─────────────────────────────────────────────────────────
 router.post(
   '/',
@@ -579,6 +583,7 @@ router.post(
   body('name').notEmpty().withMessage('name is required'),
   body('category').optional().isString(),
   body('condition').optional().isIn(VALID_CONDITION),
+  ...moneyRules,
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
@@ -646,6 +651,21 @@ const updateAsset = async (req: Request, res: Response): Promise<void> => {
       }
     }
 
+    // Who holds an asset changes only through assign/return, which keep the
+    // history and emails. An edit must not leave a holder on a free or retired asset.
+    const nextStatus = b.status !== undefined ? String(b.status).toUpperCase() : existing.status;
+    if (nextStatus !== existing.status) {
+      const held = !!existing.assignedToEmployeeId;
+      if (held && (nextStatus === 'AVAILABLE' || nextStatus === 'RETIRED')) {
+        res.status(400).json(errorResponse('This asset is still with an employee. Return it first.'));
+        return;
+      }
+      if (!held && nextStatus === 'ASSIGNED') {
+        res.status(400).json(errorResponse('Assign the asset to an employee instead of setting its status'));
+        return;
+      }
+    }
+
     if (b.condition !== undefined) {
       const condUpperStr = String(b.condition).toUpperCase();
       if (!VALID_CONDITION.includes(condUpperStr)) {
@@ -689,8 +709,8 @@ const updateAsset = async (req: Request, res: Response): Promise<void> => {
     res.status(500).json(errorResponse('Internal server error'));
   }
 };
-router.patch('/:id', requirePermission('asset:edit'), param('id').notEmpty(), validateRequest, updateAsset);
-router.put('/:id', requirePermission('asset:edit'), param('id').notEmpty(), validateRequest, updateAsset);
+router.patch('/:id', requirePermission('asset:edit'), param('id').notEmpty(), ...moneyRules, validateRequest, updateAsset);
+router.put('/:id', requirePermission('asset:edit'), param('id').notEmpty(), ...moneyRules, validateRequest, updateAsset);
 
 // ── POST /api/assets/:id/assign ──────────────────────────────────────────────
 router.post(
@@ -711,8 +731,9 @@ router.post(
       if (existing.status === 'RETIRED') { res.status(400).json(errorResponse('Cannot assign a retired asset')); return; }
       if (existing.status === 'IN_REPAIR') { res.status(400).json(errorResponse('Cannot assign an asset currently in repair')); return; }
 
-      const employee = await (db as any).employee.findFirst({ where: { id: employeeId, workspaceId, deletedAt: null }, select: { id: true } });
+      const employee = await (db as any).employee.findFirst({ where: { id: employeeId, workspaceId, deletedAt: null }, select: { status: true } });
       if (!employee) { res.status(404).json(errorResponse('Employee not found')); return; }
+      if (employee.status === 'TERMINATED') { res.status(400).json(errorResponse('This employee has left the company')); return; }
 
       // Scope check runs against the assignment target, not the asset's
       // current (possibly unassigned) holder — an own/team-scope holder may

@@ -63,7 +63,7 @@ const fmtTime = (iso: string) => {
 };
 
 function isToday(iso: string): boolean {
-  return iso.slice(0, 10) === new Date().toISOString().slice(0, 10);
+  return new Date(iso).toDateString() === new Date().toDateString();
 }
 
 /* ------------------------------------------------------------------ */
@@ -325,7 +325,7 @@ function SyncLogsTable({ logs, isLoading }: { logs: BiometricSyncLog[]; isLoadin
       defaultSort={{ key: "punchTime", dir: "desc" }}
       pageSize={10}
       bulkActions={[
-        { label: "Export", icon: Download, onClick: () => quickExport("sync-logs"), variant: "outline" },
+        { label: "Export", icon: Download, onClick: (sel) => quickExport("sync-logs", sel), variant: "outline" },
       ]}
     />
   );

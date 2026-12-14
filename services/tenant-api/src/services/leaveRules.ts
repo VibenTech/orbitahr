@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient, LeavePolicy, EmploymentType, LeaveStatus } from '@prisma/tenant-client';
+import { calendarDay, getWorkspaceTimezone } from '../utils/workspaceTime';
 
 /* ────────────────────────────────────────────────────────────────────
    Leave rules engine — the single place LeavePolicy stops being a
@@ -181,7 +182,7 @@ export async function assertLeavePolicy(
 ): Promise<void> {
   if (!policy) return;
 
-  const today = startOfUtcDay(new Date());
+  const today = calendarDay(new Date(), await getWorkspaceTimezone(workspaceId, db));
   const hiredOn = startOfUtcDay(employee.startDate);
 
   // ─── Eligibility audience ───

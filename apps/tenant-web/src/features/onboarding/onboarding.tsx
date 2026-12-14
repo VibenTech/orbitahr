@@ -1,5 +1,6 @@
 "use client";
 
+import { toDateOnlyString } from "@/lib/date-only";
 import * as React from "react";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -76,7 +77,7 @@ const daysBetween = (a: string, b: string) => {
   }
 };
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => toDateOnlyString(new Date())!;
 
 function deriveStage(p: OnboardingProcess): Stage {
   const today = todayIso();
@@ -219,10 +220,10 @@ export function OnboardingModule() {
 
       {/* KPI row */}
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="In Progress" value={isLoading ? "—" : inProgress + pending} change={0} changeLabel="Active new hires" icon={LogIn} tone="default" />
-        <StatCard label="Completed" value={isLoading ? "—" : completed} change={0} changeLabel="Fully onboarded" icon={CheckCircle2} tone="success" />
-        <StatCard label="Avg Time" value={isLoading || avgDays === null ? "—" : `${avgDays} ${avgDays === 1 ? "day" : "days"}`} change={0} changeLabel="start to completion" icon={Clock} tone="info" />
-        <StatCard label="Tasks Pending" value={isLoading ? "—" : tasksPending} change={0} changeLabel={`across ${inProgress + pending} hires`} icon={ListTodo} tone="warning" />
+        <StatCard label="In Progress" value={isLoading ? "—" : inProgress + pending} changeLabel="Active new hires" icon={LogIn} tone="default" />
+        <StatCard label="Completed" value={isLoading ? "—" : completed} changeLabel="Fully onboarded" icon={CheckCircle2} tone="success" />
+        <StatCard label="Avg Time" value={isLoading || avgDays === null ? "—" : `${avgDays} ${avgDays === 1 ? "day" : "days"}`} changeLabel="start to completion" icon={Clock} tone="info" />
+        <StatCard label="Tasks Pending" value={isLoading ? "—" : tasksPending} changeLabel={`across ${inProgress + pending} hires`} icon={ListTodo} tone="warning" />
       </div>
 
       {/* Two-column: pipeline + right rail */}

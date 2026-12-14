@@ -1,6 +1,8 @@
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 import type { PermissionScope } from '../utils/permissionScope';
 import { leaveBalanceService } from './leaveBalanceService';
+import { visibleAnnouncements } from './announcementService';
+import { calendarDay, getWorkspaceTimezone } from '../utils/workspaceTime';
 
 /* ────────────────────────────────────────────────────────────────────
    Dashboard summary — one payload feeding every dashboard panel.
@@ -166,13 +168,15 @@ export class DashboardService {
     const ownedByScope = orgWide ? {} : { employee: empWhere };
 
     const now = new Date();
-    const todayStart = startOfDay(now);
     // Attendance.date / LeaveRequest dates are DATE columns (calendar days,
     // stored as UTC midnight). Compare with a date-truncated value — a
     // timestamp range would be cast to dates and silently shift the window.
-    const todayDate = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-    const monthStartDate = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1));
+    // "Today" is the workspace's calendar day, the same one punches are filed under.
+    const todayDate = calendarDay(now, await getWorkspaceTimezone(workspaceId, db));
+    const monthStartDate = new Date(Date.UTC(todayDate.getUTCFullYear(), todayDate.getUTCMonth(), 1));
+    const todayStart = new Date(todayDate.getUTCFullYear(), todayDate.getUTCMonth(), todayDate.getUTCDate());
 
+    const announcementWhere = await visibleAnnouncements({ employeeId: viewer.employeeId, departmentId: viewer.departmentId, canManage: false }, workspaceId, db);
     const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
     const [
@@ -256,7 +260,7 @@ export class DashboardService {
         },
       }),
       db.announcement.findFirst({
-        where: { workspaceId, status: 'PUBLISHED', deletedAt: null },
+        where: { workspaceId, deletedAt: null, ...announcementWhere },
         orderBy: [{ pinToTop: 'desc' }, { publishDate: 'desc' }],
         select: { title: true, body: true, category: true, publishDate: true },
       }),

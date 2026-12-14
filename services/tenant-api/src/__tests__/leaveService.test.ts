@@ -69,6 +69,7 @@ function makeDb(opts: {
   const updated: Record<string, any> = { ...request };
 
   const db = {
+    workspace: { findUnique: mock(async () => ({ timezone: null })) },
     attendancePolicy: { findFirst: mock(async () => ({ workingDays: 'mon,tue,wed,thu,fri' })) },
     tenantConfig: { findFirst: mock(async () => ({ workingDays: 'mon,tue,wed,thu,fri' })) },
     holiday: { findMany: mock(async () => []) },

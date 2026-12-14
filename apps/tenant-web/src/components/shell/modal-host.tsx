@@ -90,7 +90,7 @@ export function ModalHost() {
   // real records from the tenant DB. Each source query only runs once the
   // open modal actually has a field asking for it.
   const wants = (source: FieldDef["optionsSource"]) => open && allFields.some((f) => f.optionsSource === source);
-  const { items: departments } = useCrud("departments", departmentService, { enabled: wants("departments") });
+  const { items: departments } = useCrud("departments", departmentService, { enabled: wants("departments") || wants("audiences") });
   const { items: positions } = useCrud("positions", positionService, { enabled: wants("positions") });
   const { items: currencies } = useCrud("currencies", currencyService, { enabled: wants("currencies") });
   const { items: employeeCandidates } = useCrud("employees", employeeService, { enabled: wants("managers") || wants("employees") });
@@ -114,6 +114,8 @@ export function ModalHost() {
       .map((e) => ({ label: e.name, value: e.id }));
     return {
       departments: departments.map((d) => ({ label: d.name, value: d.id })),
+      // Audiences are matched by department name on the API (utils/audience.ts).
+      audiences: [{ label: "Everyone", value: "all" }, { label: "Managers only", value: "managers" }, ...departments.map((d) => ({ label: d.name, value: d.name }))],
       positions: [...positions.map((p) => ({ label: p.name, value: p.id })), NONE_OPTION],
       managers: [...employees, NONE_OPTION],
       employees,

@@ -9,21 +9,40 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  MoreHorizontal, Eye, Pencil, Trash2, Archive, Download, Copy,
-  CheckCircle2, XCircle, Send, RotateCcw, type LucideIcon,
+  MoreHorizontal, Eye, Pencil, Trash2, Archive, Copy,
+  CheckCircle2, XCircle, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { openActionById, openEditSheet, quickExport } from "@/lib/orbita/action-registry";
+import { openActionById, openEditSheet } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { toast } from "sonner";
 import {
-  performDelete, performArchive, performRestore, performDuplicate,
-  performStatusChange, performBulkDelete,
+  performDelete, performArchive, performDuplicate,
+  performStatusChange,
 } from "@/services/crud-dispatcher";
 import { usePermissions } from "@/hooks/use-permission";
 import type { ActionId } from "@/lib/orbita/rbac";
-import type { RowMenuItem } from "@/components/shared/action-button";
-export type { RowMenuItem } from "@/components/shared/action-button";
+
+export type RowMenuItem = {
+  label: string;
+  icon?: LucideIcon;
+  tone?: "default" | "destructive";
+  // one of:
+  actionId?: string;
+  confirm?: {
+    title: string;
+    description?: string;
+    onConfirm: () => void;
+    tone?: "destructive" | "primary" | "success";
+    confirmLabel?: string;
+  };
+  onClick?: () => void;
+  divider?: boolean;
+  /** RBAC module id gating this item (falls back to the RowActions `module` prop) */
+  module?: string;
+  /** Action to check against `module` — item is hidden unless the user is permitted */
+  permissionAction?: ActionId;
+};
 
 /**
  * Filters out menu items the signed-in user's role/position isn't permitted
@@ -71,14 +90,6 @@ export function RowActions({
         tone: item.confirm.tone,
         confirmLabel: item.confirm.confirmLabel ?? "Confirm",
       });
-      return;
-    }
-    if (item.exportLabel) {
-      quickExport(item.exportLabel);
-      return;
-    }
-    if (item.toastLabel) {
-      toast.success(item.toastLabel);
       return;
     }
     if (item.actionId) {
@@ -279,11 +290,7 @@ export function EntityRowActions({
   };
 
   const handleEdit = () => {
-    if (editActionId) {
-      openEditSheet(editActionId, id, entity, { title: `Edit ${name}` });
-    } else {
-      toast(`Editing ${name}...`);
-    }
+    if (editActionId) openEditSheet(editActionId, id, entity, { title: `Edit ${name}` });
   };
 
   const items: RowMenuItem[] = [];
@@ -292,7 +299,7 @@ export function EntityRowActions({
   if (rejectStatus && canApprove) items.push({ label: rejectCopy.label, icon: XCircle, tone: "destructive" as const, onClick: handleReject });
   if ((approveStatus || rejectStatus) && canApprove) items.push({ divider: true, label: "" });
   if (canEdit) {
-    items.push({ label: "Edit", icon: Pencil, onClick: handleEdit });
+    if (editActionId) items.push({ label: "Edit", icon: Pencil, onClick: handleEdit });
     items.push({ label: "Duplicate", icon: Copy, onClick: handleDuplicate });
   }
   if (canEdit && canDelete) items.push({ divider: true, label: "" });
@@ -315,45 +322,3 @@ export function EntityRowActions({
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Legacy presets (still available for backward compatibility)         */
-/* ------------------------------------------------------------------ */
-
-export const RowActionPresets = {
-  // The employee module uses <EntityRowActions entity="employees" …>, which
-  // computes its own permission-aware menu — there is no employee preset here.
-  leave: (): RowMenuItem[] => [
-    { label: "Approve", icon: CheckCircle2, toastLabel: "Leave approved ✓" },
-    { label: "Reject", icon: XCircle, tone: "destructive", confirm: { title: "Reject this leave request?", description: "The employee will be notified.", onConfirm: () => {}, tone: "destructive", confirmLabel: "Reject" } },
-    { divider: true, label: "" },
-    { label: "View details", icon: Eye, toastLabel: "Opening leave details..." },
-  ],
-  expense: (): RowMenuItem[] => [
-    { label: "Approve", icon: CheckCircle2, toastLabel: "Expense approved ✓" },
-    { label: "Reject", icon: XCircle, tone: "destructive", confirm: { title: "Reject this expense?", onConfirm: () => {}, tone: "destructive", confirmLabel: "Reject" } },
-    { divider: true, label: "" },
-    { label: "View receipt", icon: Eye, toastLabel: "Opening receipt..." },
-    { label: "Download", icon: Download, exportLabel: "receipt" },
-  ],
-  generic: (name = "item"): RowMenuItem[] => [
-    { label: "View", icon: Eye, toastLabel: `Opening ${name}...` },
-    { label: "Edit", icon: Pencil, toastLabel: `Editing ${name}...` },
-    { label: "Duplicate", icon: Copy, toastLabel: "Duplicated" },
-    { divider: true, label: "" },
-    { label: "Archive", icon: Archive, confirm: { title: `Archive ${name}?`, onConfirm: () => {}, tone: "primary" } },
-    { label: "Delete", icon: Trash2, tone: "destructive", confirm: { title: `Delete ${name}?`, description: "This action cannot be undone.", onConfirm: () => {}, tone: "destructive", confirmLabel: "Delete" } },
-  ],
-  approveReject: (): RowMenuItem[] => [
-    { label: "Approve", icon: CheckCircle2, toastLabel: "Approved ✓" },
-    { label: "Reject", icon: XCircle, tone: "destructive", confirm: { title: "Reject this request?", onConfirm: () => {}, tone: "destructive", confirmLabel: "Reject" } },
-    { divider: true, label: "" },
-    { label: "View details", icon: Eye, toastLabel: "Opening details..." },
-  ],
-  send: (): RowMenuItem[] => [
-    { label: "Send now", icon: Send, toastLabel: "Sent ✓" },
-    { label: "Edit", icon: Pencil },
-    { divider: true, label: "" },
-    { label: "Duplicate", icon: Copy, toastLabel: "Duplicated" },
-    { label: "Archive", icon: Archive, confirm: { title: "Archive this?", onConfirm: () => {}, tone: "primary" } },
-  ],
-};

@@ -31,6 +31,8 @@ const RECOGNITION_READ_ALWAYS_KEEP = [
   'id', 'fromUserId', 'toUserId', 'isPublic', 'createdAt', 'updatedAt',
 ] as const;
 
+/** Same ceiling as the give-kudos form; points are spendable in the rewards store. */
+const MAX_POINTS = 500;
 const VALID_BADGES = ['ABOVE_AND_BEYOND', 'GREAT_IDEA', 'TEAM_PLAYER', 'GOAL_CRUSHER', 'HELPING_HAND'];
 
 const BADGE_LABEL: Record<string, string> = {
@@ -277,7 +279,7 @@ router.post(
   body('badge').isIn(VALID_BADGES).withMessage(`badge must be one of: ${VALID_BADGES.join(', ')}`),
   body('message').trim().isLength({ min: 5, max: 500 }).withMessage('message must be 5–500 characters'),
   body('isPublic').optional().isBoolean(),
-  body('points').optional().isInt({ min: 0, max: 5000 }),
+  body('points').optional().isInt({ min: 0, max: MAX_POINTS }).withMessage(`points must be 0–${MAX_POINTS}`),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
@@ -295,7 +297,7 @@ router.post(
       const db = getDb(req);
       const workspaceId = req.user!.workspaceId;
       const recipient = await (db as any).employee.findFirst({
-        where: { id: toUserId, workspaceId, deletedAt: null },
+        where: { id: toUserId, workspaceId, deletedAt: null, status: { not: 'TERMINATED' } },
         select: { id: true, firstName: true, userId: true },
       });
       if (!recipient) {
@@ -311,7 +313,7 @@ router.post(
           badge,
           message: message.trim(),
           isPublic,
-          points: Number(points) || 50,
+          points: Number(points),
         },
         include: {
           giver: { select: employeeSelect },
@@ -394,7 +396,7 @@ const recognitionUpdateValidators = [
   body('badge').optional().isIn(VALID_BADGES).withMessage(`badge must be one of: ${VALID_BADGES.join(', ')}`),
   body('message').optional().trim().isLength({ min: 5, max: 500 }).withMessage('message must be 5–500 characters'),
   body('isPublic').optional().isBoolean(),
-  body('points').optional().isInt({ min: 0, max: 5000 }),
+  body('points').optional().isInt({ min: 0, max: MAX_POINTS }).withMessage(`points must be 0–${MAX_POINTS}`),
   validateRequest,
 ];
 router.patch('/:id', ...recognitionUpdateValidators, updateRecognition);

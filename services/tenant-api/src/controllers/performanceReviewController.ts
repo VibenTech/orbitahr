@@ -1,7 +1,9 @@
 import { canSeeReview, canSeeSubject, performanceViewer } from '../utils/performanceScope';
 import type { Request, Response } from 'express';
 import { sendCrudError } from '../utils/httpError';
-import { performanceReviewService } from '../services/performanceReviewService';
+import { performanceReviewService, type PerformanceReviewRow } from '../services/performanceReviewService';
+import { hasPermission } from '../utils/hasPermission';
+import { isDecidingOwnRequest } from '../utils/ownDecision';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
@@ -31,23 +33,32 @@ function firstString(v: unknown): string | undefined {
   return undefined;
 }
 
+/** What the person writing a review fills in; everything else is set by whoever runs the cycle. */
+const REVIEWER_FIELDS = ['score', 'comments', 'status'];
+
 export class PerformanceReviewController {
+  /** Reviews matching the query that the caller may see. */
+  private async visibleReviews(req: Request): Promise<PerformanceReviewRow[]> {
+    const viewer = await performanceViewer(req);
+    if (!viewer) return [];
+    const rows = await performanceReviewService.list(
+      {
+        search: firstString(req.query.search),
+        status: firstString(req.query.status),
+        type: firstString(req.query.type),
+        cycleId: firstString(req.query.cycleId),
+        employeeId: firstString(req.query.employeeId),
+      },
+      req.user!.workspaceId!,
+      getDb(req),
+    );
+    return rows.filter((row) => canSeeReview(viewer, row));
+  }
+
   // GET /api/performance-reviews
   async list(req: Request, res: Response): Promise<void> {
     try {
-      const rows = await performanceReviewService.list(
-        {
-          search: firstString(req.query.search),
-          status: firstString(req.query.status),
-          type: firstString(req.query.type),
-          cycleId: firstString(req.query.cycleId),
-          employeeId: firstString(req.query.employeeId),
-        },
-        req.user!.workspaceId!,
-        getDb(req),
-      );
-      const viewer = await performanceViewer(req);
-      const visible = viewer ? rows.filter((r) => canSeeReview(viewer, r)) : [];
+      const visible = await this.visibleReviews(req);
       const rule = expandFieldRule(getFieldRule(req, 'performance', 'view'), PERFORMANCE_READ_MAP);
       res.json({ success: true, data: filterFields(visible, rule, PERFORMANCE_READ_ALWAYS_KEEP) });
     } catch (error) {
@@ -59,7 +70,7 @@ export class PerformanceReviewController {
   // GET /api/performance-reviews/stats
   async stats(req: Request, res: Response): Promise<void> {
     try {
-      const data = await performanceReviewService.stats(req.user!.workspaceId!, getDb(req));
+      const data = await performanceReviewService.stats(await this.visibleReviews(req), req.user!.workspaceId!, getDb(req));
       res.json({ success: true, data });
     } catch (error) {
       logApiError(req, 'performanceReviews.stats', error);
@@ -70,17 +81,7 @@ export class PerformanceReviewController {
   // GET /api/performance-reviews/export
   async exportCsv(req: Request, res: Response): Promise<void> {
     try {
-      const csv = await performanceReviewService.exportCsv(
-        {
-          search: firstString(req.query.search),
-          status: firstString(req.query.status),
-          type: firstString(req.query.type),
-          cycleId: firstString(req.query.cycleId),
-          employeeId: firstString(req.query.employeeId),
-        },
-        req.user!.workspaceId!,
-        getDb(req),
-      );
+      const csv = performanceReviewService.toCsv(await this.visibleReviews(req));
       const stamp = new Date().toISOString().slice(0, 10);
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', `attachment; filename="performance-reviews-${stamp}.csv"`);
@@ -136,7 +137,31 @@ export class PerformanceReviewController {
   // PATCH/PUT /api/performance-reviews/:id
   async update(req: Request, res: Response): Promise<void> {
     try {
-      const row = await performanceReviewService.update(req.params.id as string, req.body ?? {}, req.user!.workspaceId!, getDb(req));
+      const id = req.params.id as string;
+      const user = req.user!;
+      let patch: Record<string, unknown> = req.body ?? {};
+      const review = await performanceReviewService.getById(id, user.workspaceId!, getDb(req));
+      const isReviewer = !!review?.reviewerId && review.reviewerId === user.employeeId;
+      const canEdit = user.isSuperAdmin || hasPermission(user, 'performance:edit');
+      if (!canEdit) {
+        if (!review || !isReviewer) {
+          res.status(403).json(errorResponse('Only the reviewer can fill in this review'));
+          return;
+        }
+        if (review.status === 'COMPLETED') {
+          res.status(400).json(errorResponse('This review is completed and can no longer be changed'));
+          return;
+        }
+        patch = Object.fromEntries(Object.entries(patch).filter(([field]) => REVIEWER_FIELDS.includes(field)));
+        if (patch.status === 'COMPLETED') {
+          res.status(403).json(errorResponse('HR completes a review after you submit it'));
+          return;
+        }
+      } else if (review && !isReviewer && isDecidingOwnRequest(user, review.employeeId)) {
+        res.status(403).json(errorResponse('Someone else has to write your review'));
+        return;
+      }
+      const row = await performanceReviewService.update(id, patch, user.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Review updated', data: row });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to update review';

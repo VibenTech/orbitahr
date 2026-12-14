@@ -35,7 +35,6 @@ import {
   Gavel,
   LogOut,
   LogIn,
-  BarChart3,
   MessageSquare,
   Tag,
   BookOpen,
@@ -370,12 +369,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Benefit", value: "benefit" },
         { label: "Alert", value: "alert" },
       ], required: true },
-      { name: "audience", label: "Audience", type: "select", options: [
-        { label: "Everyone", value: "all" },
-        { label: "Engineering", value: "eng" },
-        { label: "Sales", value: "sales" },
-        { label: "Managers only", value: "managers" },
-      ]},
+      { name: "audience", label: "Audience", type: "select", optionsSource: "audiences", default: "all" },
       { name: "status", label: "Publish action", type: "select", default: "published", options: [
         { label: "Publish now", value: "published" },
         { label: "Schedule for later", value: "scheduled" },
@@ -889,7 +883,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
       { name: "startDate", label: "Start date", type: "date" },
       { name: "description", label: "Description", type: "textarea", colSpan: 2 },
     ],
-    onSubmit: () => `Wellness program launched. Invitations sent to all employees.`,
+    onSubmit: () => `Wellness program launched.`,
   },
 
   "create-policy": {
@@ -928,6 +922,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Ad hoc", value: "adhoc" },
       ], default: "annual" },
       { name: "requireAck", label: "Require acknowledgment", type: "toggle", default: true },
+      { name: "acknowledged", label: "Acknowledged so far (%)", type: "number", default: 0, min: 0, max: 100 },
       { name: "description", label: "Description", type: "textarea", placeholder: "Short summary of what this policy covers…", colSpan: 2, rows: 2 },
       { name: "requirements", label: "Requirements", type: "textarea", placeholder: "Controls that must be met to be compliant…", colSpan: 2, rows: 2 },
       { name: "body", label: "Policy content", type: "textarea", placeholder: "Full policy text...", colSpan: 2, rows: 5 },
@@ -967,7 +962,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     iconTone: "primary",
     submitLabel: "Add certification",
     fields: [
-      { name: "employee", label: "Employee", type: "text", placeholder: "Sarah Chen", required: true, colSpan: 2 },
+      { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", required: true, colSpan: 2 },
       { name: "certification", label: "Certification", type: "text", placeholder: "AWS Solutions Architect", required: true, colSpan: 2 },
       { name: "issuer", label: "Issuer", type: "text", placeholder: "Amazon" },
       { name: "issued", label: "Issued", type: "date" },
@@ -1040,7 +1035,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Peer review", value: "PEER" },
         { label: "360° feedback", value: "THREE_SIXTY" },
       ], default: "MANAGER", required: true },
-      { name: "reviewerId", label: "Reviewer", type: "select", optionsSource: "employees" },
+      { name: "reviewerId", label: "Reviewer", type: "select", optionsSource: "employees", helper: "Leave empty to use their manager. Self-assessments go to the employee." },
       { name: "templateId", label: "Template", type: "select", optionsSource: "performanceTemplates" },
       { name: "dueDate", label: "Due date", type: "date", required: true },
       { name: "status", label: "Status", type: "select", options: [
@@ -1080,25 +1075,6 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     ],
   },
 
-  "create-announcement-quick": {
-    id: "create-announcement-quick",
-    module: "announcements",
-    title: "Send Quick Update",
-    description: "Post a short update to your team.",
-    icon: Bell,
-    iconTone: "emerald",
-    submitLabel: "Send",
-    fields: [
-      { name: "message", label: "Message", type: "textarea", placeholder: "What's the update?", required: true, colSpan: 2, rows: 3 },
-      { name: "channel", label: "Post to", type: "select", options: [
-        { label: "#general", value: "general" },
-        { label: "#engineering", value: "eng" },
-        { label: "#announcements", value: "announce" },
-      ]},
-    ],
-    onSubmit: () => `Update posted to your channel.`,
-  },
-
   "create-award": {
     id: "create-award",
     module: "recognition",
@@ -1129,6 +1105,21 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
       ], default: "primary" },
     ],
     onSubmit: (v) => `Award "${v.name}" created!`,
+  },
+
+  "create-reward-item": {
+    id: "create-reward-item",
+    module: "recognition",
+    title: "Add Reward",
+    description: "Something employees can spend their recognition points on.",
+    icon: Gift,
+    iconTone: "success",
+    submitLabel: "Add reward",
+    fields: [
+      { name: "name", label: "Reward name", type: "text", placeholder: "e.g. $25 gift card", required: true },
+      { name: "pointsCost", label: "Cost in points", type: "number", min: 1, required: true },
+      { name: "description", label: "Description", type: "textarea", colSpan: 2 },
+    ],
   },
 
   "create-kudos": {
@@ -1180,50 +1171,6 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     onSubmit: () => `1:1 scheduled.`,
   },
 
-  "import-data": {
-    id: "import-data",
-    title: "Import Data",
-    description: "Bulk import via CSV file.",
-    icon: Upload,
-    iconTone: "info",
-    submitLabel: "Start import",
-    fields: [
-      { name: "entity", label: "What to import", type: "select", options: [
-        { label: "Employees", value: "employees" },
-        { label: "Assets", value: "assets" },
-        { label: "Leave balances", value: "leave" },
-        { label: "Salary components", value: "salary" },
-      ], required: true },
-      { name: "file", label: "CSV file", type: "text", placeholder: "Click to upload or drag CSV", required: true, colSpan: 2 },
-      { name: "updateExisting", label: "Update existing records", type: "toggle" },
-      { name: "dryRun", label: "Dry run first (preview only)", type: "toggle", default: true },
-    ],
-    onSubmit: (v) => `Import queued for ${v.entity}. You'll get an email when it's done.`,
-  },
-
-  "export-data": {
-    id: "export-data",
-    title: "Export Data",
-    description: "Download data as CSV or Excel.",
-    icon: FileText,
-    iconTone: "info",
-    submitLabel: "Generate export",
-    fields: [
-      { name: "format", label: "Format", type: "select", options: [
-        { label: "CSV", value: "csv" },
-        { label: "Excel (.xlsx)", value: "xlsx" },
-        { label: "PDF report", value: "pdf" },
-      ], required: true },
-      { name: "range", label: "Date range", type: "select", options: [
-        { label: "This month", value: "month" },
-        { label: "Last 3 months", value: "quarter" },
-        { label: "This year", value: "year" },
-        { label: "All time", value: "all" },
-      ]},
-      { name: "include", label: "Include", type: "tags", placeholder: "fields to include", colSpan: 2 },
-    ],
-    onSubmit: () => `Export generating. We'll email the download link shortly.`,
-  },
   "create-biometric-device": {
     id: "create-biometric-device",
     module: "biometric",
@@ -1413,22 +1360,17 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     id: "create-survey",
     module: "team-pulse",
     title: "New Pulse Survey",
-    description: "Launch an engagement survey.",
+    description: "People rate how work is going from 1 to 10 and can add a comment.",
     icon: Activity,
     iconTone: "info",
     submitLabel: "Launch survey",
     fields: [
       { name: "name", label: "Survey name", type: "text", placeholder: "Q2 Engagement Pulse", required: true, colSpan: 2 },
-      { name: "audience", label: "Audience", type: "select", options: [
-        { label: "All employees", value: "all" },
-        { label: "Engineering", value: "eng" },
-        { label: "Managers only", value: "managers" },
-      ], required: true },
+      { name: "audience", label: "Audience", type: "select", optionsSource: "audiences", default: "all", required: true },
       { name: "deadline", label: "Response deadline", type: "date", required: true },
       { name: "anonymous", label: "Anonymous responses", type: "toggle", default: true },
-      { name: "questions", label: "Questions (one per line)", type: "textarea", placeholder: "How satisfied are you?\\nDo you feel valued?", colSpan: 2, rows: 4 },
     ],
-    onSubmit: () => `Survey launched. Invitations sent to selected audience.`,
+    onSubmit: () => `Survey launched.`,
   },
 
   "create-incident": {
@@ -1503,64 +1445,6 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     onSubmit: () => `Onboarding process initiated.`,
   },
 
-  "create-onboarding-task": {
-    id: "create-onboarding-task",
-    module: "onboarding",
-    title: "Add Onboarding Task",
-    description: "Create a task in the onboarding checklist.",
-    icon: LogIn,
-    iconTone: "primary",
-    submitLabel: "Add task",
-    fields: [
-      { name: "task", label: "Task name", type: "text", placeholder: "Set up laptop & accounts", required: true, colSpan: 2 },
-      { name: "assignee", label: "Assign to", type: "select", options: [
-        { label: "IT Team", value: "it" },
-        { label: "HR Team", value: "hr" },
-        { label: "Hiring Manager", value: "manager" },
-        { label: "New hire", value: "newhire" },
-      ], required: true },
-      { name: "dueOffset", label: "Due (days after start)", type: "number", default: 1, min: 0 },
-      { name: "priority", label: "Priority", type: "select", options: [
-        { label: "Low", value: "low" },
-        { label: "Medium", value: "medium" },
-        { label: "High", value: "high" },
-      ]},
-    ],
-    onSubmit: () => `Task added to onboarding template.`,
-  },
-
-  "create-report": {
-    id: "create-report",
-    title: "New Analytics Report",
-    description: "Create a custom analytics report.",
-    icon: BarChart3,
-    iconTone: "info",
-    submitLabel: "Generate report",
-    fields: [
-      { name: "name", label: "Report name", type: "text", placeholder: "Q2 Attrition Analysis", required: true, colSpan: 2 },
-      { name: "type", label: "Report type", type: "select", options: [
-        { label: "Headcount", value: "headcount" },
-        { label: "Attrition", value: "attrition" },
-        { label: "Compensation", value: "comp" },
-        { label: "Diversity", value: "diversity" },
-        { label: "Custom", value: "custom" },
-      ], required: true },
-      { name: "range", label: "Date range", type: "select", options: [
-        { label: "Last 30 days", value: "30d" },
-        { label: "Last quarter", value: "quarter" },
-        { label: "Last year", value: "year" },
-        { label: "All time", value: "all" },
-      ]},
-      { name: "format", label: "Output format", type: "select", options: [
-        { label: "PDF", value: "pdf" },
-        { label: "Excel", value: "xlsx" },
-        { label: "Dashboard", value: "dashboard" },
-      ]},
-      { name: "schedule", label: "Schedule recurring", type: "toggle" },
-    ],
-    onSubmit: () => `Report generating. You'll be notified when it's ready.`,
-  },
-
   "create-channel": {
     id: "create-channel",
     module: "communication",
@@ -1582,28 +1466,6 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     onSubmit: (v) => `Channel #${v.name} created.`,
   },
 
-  "create-disciplinary-action": {
-    id: "create-disciplinary-action",
-    module: "disciplinary",
-    title: "Record Disciplinary Action",
-    description: "Log an action taken on a disciplinary case.",
-    icon: Gavel,
-    iconTone: "destructive",
-    submitLabel: "Record action",
-    fields: [
-      { name: "caseId", label: "Case ID", type: "text", placeholder: "DISC-2025-004", required: true },
-      { name: "action", label: "Action taken", type: "select", options: [
-        { label: "Verbal warning", value: "verbal" },
-        { label: "Written warning", value: "written" },
-        { label: "Suspension", value: "suspension" },
-        { label: "Termination", value: "termination" },
-        { label: "Cleared", value: "cleared" },
-      ], required: true },
-      { name: "date", label: "Action date", type: "date", required: true },
-      { name: "notes", label: "Notes", type: "textarea", colSpan: 2 },
-    ],
-    onSubmit: () => `Action recorded on case. Employee and manager notified.`,
-  },
 };
 
 export type ActionId = keyof typeof ACTION_REGISTRY;
@@ -1659,6 +1521,9 @@ const ACTION_ENTITY_MAP: Record<string, { entity: string; mode: "create" | "upda
   "initiate-onboarding": { entity: "onboardingProcesses", mode: "create" },
   "create-channel": { entity: "channels", mode: "create" },
   "create-kudos": { entity: "recognition", mode: "create" },
+  "create-award": { entity: "awards", mode: "create" },
+  "create-reward-item": { entity: "rewards/items", mode: "create" },
+  "create-expense-category": { entity: "expenseCategories", mode: "create" },
   "create-one-on-one": { entity: "oneOnOnes", mode: "create" },
   "create-survey": { entity: "pulseSurveys", mode: "create" },
 };
@@ -1703,44 +1568,44 @@ export function openEditSheet(
   });
 }
 
-/**
- * Export helper. When given rows it produces a REAL CSV download (via
- * exportRowsToCsv); when the caller passes no data it tells the truth — export
- * isn't wired up for that view yet — instead of faking a success toast for a
- * file that was never created.
- *
- * @param rows  the records to export. If omitted/empty, no file is produced.
- * @param columns optional explicit columns; when omitted, inferred from the
- *   first row's own enumerable keys.
- */
-export function quickExport<T extends Record<string, unknown>>(
-  label = "data",
-  rows?: T[],
-  columns?: CsvColumn<T>[],
-): void {
+/** Export the records on screen to CSV, or say there are none. Columns are inferred unless given. */
+export function quickExport<T extends object>(label: string, rows: T[], columns?: CsvColumn<T>[]): void {
   void (async () => {
     const { toast } = await import("sonner");
-
-    if (!rows || rows.length === 0) {
-      toast.info(`Export isn't available for ${label} yet.`);
+    if (rows.length === 0) {
+      toast.info("There is nothing to export yet.");
       return;
     }
-
     try {
-      const cols: CsvColumn<T>[] =
-        columns ??
-        Object.keys(rows[0]).map((key) => ({
-          header: key,
-          value: (row: T) => {
-            const v = row[key];
-            return v == null || typeof v === "object" ? "" : (v as string | number);
-          },
-        }));
       const stamp = new Date().toISOString().slice(0, 10);
-      exportRowsToCsv(`${label}-${stamp}.csv`, cols, rows);
-      toast.success(`Exported ${rows.length} ${label} row${rows.length === 1 ? "" : "s"}`);
+      exportRowsToCsv(`${label}-${stamp}.csv`, columns ?? inferColumns(rows), rows);
+      toast.success(`Exported ${rows.length} ${rows.length === 1 ? "row" : "rows"}`);
     } catch {
       toast.error("Export failed");
     }
   })();
+}
+
+/** One column per readable field: database ids and bookkeeping fields mean nothing in a spreadsheet. */
+function inferColumns<T extends object>(rows: T[]): CsvColumn<T>[] {
+  const read = (row: T, key: string) => readableValue((row as Record<string, unknown>)[key]);
+  return [...new Set(rows.flatMap((row) => Object.keys(row)))]
+    .filter((key) => !/^id$|Id$|^(deletedAt|updatedAt|avatar|avatarUrl)$/.test(key))
+    .filter((key) => rows.some((row) => read(row, key) !== ""))
+    .map((key) => ({
+      header: key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/^./, (ch) => ch.toUpperCase()),
+      value: (row: T) => read(row, key),
+    }));
+}
+
+function readableValue(value: unknown): string | number {
+  if (typeof value === "number" || typeof value === "string") return value;
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const { firstName, lastName, name, code } = value as Record<string, unknown>;
+    if (typeof firstName === "string") return [firstName, lastName].filter(Boolean).join(" ");
+    if (typeof name === "string") return name;
+    if (typeof code === "string") return code;
+  }
+  return "";
 }

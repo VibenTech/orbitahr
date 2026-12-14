@@ -31,6 +31,15 @@ const TRASH_ENTITIES: TrashEntity[] = [
   { key: 'perks', model: 'perk', label: 'Perk', name: (r) => r.name ?? r.id },
   { key: 'announcements', model: 'announcement', label: 'Announcement', name: (r) => r.title ?? r.id },
   { key: 'benefits', model: 'benefitPlan', label: 'Benefit plan', name: (r) => r.name ?? r.id },
+  { key: 'jobs', model: 'job', label: 'Job', name: (r) => r.title ?? r.id },
+  { key: 'compliancePolicies', model: 'compliancePolicy', label: 'Compliance policy', name: (r) => `${r.name} v${r.version}` },
+  { key: 'complianceDocuments', model: 'complianceDocument', label: 'Compliance document', name: (r) => r.name ?? r.id },
+  { key: 'complianceTrainings', model: 'complianceTraining', label: 'Compliance training', name: (r) => r.name ?? r.id },
+  { key: 'certifications', model: 'employeeCertification', label: 'Certification', name: (r) => `${r.employeeName} — ${r.name}` },
+  { key: 'auditFindings', model: 'auditFinding', label: 'Audit finding', name: (r) => r.title ?? r.id },
+  { key: 'complianceReports', model: 'complianceReport', label: 'Compliance report', name: (r) => r.title ?? r.id },
+  { key: 'successionPlans', model: 'successionPlan', label: 'Succession plan', name: (r) => r.role ?? r.id },
+  { key: 'workforceScenarios', model: 'workforceScenario', label: 'Workforce scenario', name: (r) => r.name ?? r.id },
 ];
 
 const findEntity = (key: string): TrashEntity | undefined => TRASH_ENTITIES.find((e) => e.key === key);

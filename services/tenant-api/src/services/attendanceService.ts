@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient, AttendanceStatus, AttendanceSource, ApprovalStatus } from '@prisma/tenant-client';
 import type { PermissionScope } from '../utils/permissionScope';
+import { calendarDay, clockTime, getWorkspaceTimezone, instantAt, minutesOfDay } from '../utils/workspaceTime';
 
 /* ────────────────────────────────────────────────────────────────────
    Attendance service — enterprise (workspace-scoped) schema.
@@ -213,22 +214,15 @@ function parseHHMM(hhmm: string): number {
   return (h ?? 0) * 60 + (m ?? 0);
 }
 
-/** Minutes past midnight UTC — the same frame `date` and the HH:mm shift times
- *  live in. Using local getHours() here (as this module used to) made every
- *  late/early calculation wrong on any server not running in UTC. */
-function utcMinutesOfDay(d: Date): number {
-  return d.getUTCHours() * 60 + d.getUTCMinutes();
-}
-
 /**
- * Accepts a bare "HH:mm" (combined onto `date`) or a full ISO datetime string.
+ * Accepts a bare "HH:mm" (on `date`, in the workspace's timezone) or a full ISO datetime string.
  * Rejects anything else rather than handing `Invalid Date` to Prisma, which
  * surfaces as an opaque 500.
  */
-function resolveDateTime(date: Date, value: string, field: string): Date {
+function resolveDateTime(date: Date, value: string, field: string, tz: string): Date {
   const raw = value.trim();
   if (/^([01]?\d|2[0-3]):[0-5]\d$/.test(raw)) {
-    return new Date(date.getTime() + parseHHMM(raw) * 60_000);
+    return instantAt(date, parseHHMM(raw), tz);
   }
   const parsed = new Date(raw);
   if (Number.isNaN(parsed.getTime())) throw new Error(`${field} is not a valid time — use HH:mm or an ISO timestamp`);
@@ -351,6 +345,31 @@ async function getExpectedShift(
   };
 }
 
+/**
+ * Lateness and early leave for a record whose times were typed in rather than
+ * punched. Measured from the shift's own start and end on `date`, so a night
+ * shift ending the next morning needs no special case.
+ */
+function punctuality(
+  checkIn: Date | null | undefined,
+  checkOut: Date | null | undefined,
+  date: Date,
+  shift: { start: string; end: string },
+  policy: { graceLateMinutes?: number | null; graceEarlyLeaveMinutes?: number | null } | null,
+  tz: string,
+): { isLate: boolean; lateMinutes: number; isEarly: boolean; earlyMinutes: number } {
+  const start = parseHHMM(shift.start);
+  const end = parseHHMM(shift.end) + (parseHHMM(shift.end) < start ? 1440 : 0);
+  const minutesPast = (a: Date, b: Date) => Math.floor((a.getTime() - b.getTime()) / 60_000);
+  const lateMinutes = checkIn
+    ? Math.max(0, minutesPast(checkIn, instantAt(date, start, tz)) - (policy?.graceLateMinutes ?? DEFAULT_GRACE_MINUTES))
+    : 0;
+  const earlyMinutes = checkOut
+    ? Math.max(0, minutesPast(instantAt(date, end, tz), checkOut) - (policy?.graceEarlyLeaveMinutes ?? DEFAULT_GRACE_MINUTES))
+    : 0;
+  return { isLate: lateMinutes > 0, lateMinutes, isEarly: earlyMinutes > 0, earlyMinutes };
+}
+
 export interface AttendanceListFilters {
   employeeId?: string;
   status?: string;
@@ -420,7 +439,7 @@ const isNonNegNum = (v: unknown): v is number => typeof v === 'number' && Number
 const isPosNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
 /** Serialize attendance rows to a CSV document (RFC-4180 quoting). */
-export function attendanceRowsToCsv(rows: AttendanceRow[]): string {
+export function attendanceRowsToCsv(rows: AttendanceRow[], tz = 'UTC'): string {
   const headers = [
     'Date', 'Employee', 'Department', 'Check In', 'Check Out', 'Status',
     'Total Hours', 'Regular Hours', 'Overtime Hours', 'Break (min)',
@@ -431,7 +450,7 @@ export function attendanceRowsToCsv(rows: AttendanceRow[]): string {
     const s = v === null || v === undefined ? '' : String(v);
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const fmtTime = (iso: string | null) => (iso ? new Date(iso).toISOString().slice(11, 16) : '');
+  const fmtTime = (iso: string | null) => (iso ? clockTime(new Date(iso), tz) : '');
   const yn = (b: boolean) => (b ? 'Yes' : '');
   const lines = [headers.join(',')];
   for (const r of rows) {
@@ -513,14 +532,33 @@ export class AttendanceService {
     return toAttendanceRow(a);
   }
 
-  async create(input: CreateAttendanceInput, workspaceId: string, db: PrismaClient): Promise<AttendanceRow> {
+  /**
+   * Manual entry. Replaces whatever is recorded for that day and sends it back
+   * for approval; a day already approved is only replaceable by someone who can
+   * edit attendance (`mayReplaceApproved`), or self-service entry could rewrite
+   * approved hours.
+   */
+  async create(
+    input: CreateAttendanceInput,
+    workspaceId: string,
+    db: PrismaClient,
+    { mayReplaceApproved = false }: { mayReplaceApproved?: boolean } = {},
+  ): Promise<AttendanceRow> {
     if (!input.employeeId) throw new Error('Employee is required');
     const employee = await db.employee.findFirst({ where: { id: input.employeeId, workspaceId, deletedAt: null }, select: { id: true } });
     if (!employee) throw new Error('Employee not found');
 
-    const date = startOfUtcDay(input.date ?? new Date());
-    const checkIn = input.checkIn ? resolveDateTime(date, input.checkIn, 'Check-in') : undefined;
-    const rawCheckOut = input.checkOut ? resolveDateTime(date, input.checkOut, 'Check-out') : undefined;
+    const tz = await getWorkspaceTimezone(workspaceId, db);
+    const date = input.date ? startOfUtcDay(input.date) : calendarDay(new Date(), tz);
+    if (date > calendarDay(new Date(), tz)) throw new Error('Attendance cannot be recorded for a future date');
+    if (!mayReplaceApproved) {
+      const recorded = await this.findLiveDay(input.employeeId, date, db);
+      if (recorded?.approvalStatus === 'APPROVED') {
+        throw new Error('This day is already approved. Ask HR to correct it.');
+      }
+    }
+    const checkIn = input.checkIn ? resolveDateTime(date, input.checkIn, 'Check-in', tz) : undefined;
+    const rawCheckOut = input.checkOut ? resolveDateTime(date, input.checkOut, 'Check-out', tz) : undefined;
     // A check-out before the check-in is an overnight shift, not a negative day.
     const checkOut = checkIn && rawCheckOut ? adjustForOvernight(checkIn, rawCheckOut) : rawCheckOut;
 
@@ -529,16 +567,25 @@ export class AttendanceService {
 
     const policy = await getActivePolicy(workspaceId, db);
     const metrics = recomputeMetrics(checkIn, checkOut, breakMinutes, policy);
+    const [shift, holiday] = await Promise.all([
+      getExpectedShift(input.employeeId, date, db, { start: policy?.standardCheckIn, end: policy?.standardCheckOut }),
+      db.holiday.findFirst({ where: { workspaceId, date, deletedAt: null } }),
+    ]);
+    const timing = punctuality(checkIn, checkOut, date, shift, policy, tz);
 
     const fields = {
       checkIn,
       checkOut,
       ...metrics,
-      status: normalizeStatus(input.status) ?? (metrics.isHalfDay ? 'HALF_DAY' : 'PRESENT'),
+      ...timing,
+      isWeekend: (policy?.weekendDays ?? DEFAULT_WEEKEND_DAYS).split(',').includes(DAY_NAMES[date.getUTCDay()] ?? ''),
+      isHoliday: !!holiday,
+      status: normalizeStatus(input.status) ?? (metrics.isHalfDay ? 'HALF_DAY' : timing.isLate ? 'LATE' : 'PRESENT'),
       source: normalizeSource(input.source),
       breakMinutes,
       isRemote: input.isRemote ?? false,
       notes: input.notes,
+      approvalStatus: 'PENDING' as ApprovalStatus,
       // A manual entry for a day whose record was soft-deleted must revive it,
       // not resurrect a hidden row (the unique key is [employeeId, date]).
       deletedAt: null,
@@ -561,7 +608,7 @@ export class AttendanceService {
   async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<AttendanceRow> {
     const existing = await db.attendance.findFirst({
       where: { id, workspaceId },
-      select: { id: true, date: true, checkIn: true, checkOut: true, breakMinutes: true },
+      select: { id: true, employeeId: true, date: true, checkIn: true, checkOut: true, breakMinutes: true, status: true },
     });
     if (!existing) throw new Error('Attendance record not found');
 
@@ -593,12 +640,14 @@ export class AttendanceService {
 
     let checkIn: Date | undefined;
     let checkOut: Date | undefined;
+    const timesChanged = typeof patch.checkIn === 'string' || typeof patch.checkOut === 'string';
+    const tz = timesChanged ? await getWorkspaceTimezone(workspaceId, db) : 'UTC';
     if (typeof patch.checkIn === 'string') {
-      checkIn = resolveDateTime(existing.date, patch.checkIn, 'Check-in');
+      checkIn = resolveDateTime(existing.date, patch.checkIn, 'Check-in', tz);
       data.checkIn = checkIn;
     }
     if (typeof patch.checkOut === 'string') {
-      checkOut = resolveDateTime(existing.date, patch.checkOut, 'Check-out');
+      checkOut = resolveDateTime(existing.date, patch.checkOut, 'Check-out', tz);
     }
 
     // Any change to a punch time OR to break minutes invalidates the derived
@@ -617,6 +666,16 @@ export class AttendanceService {
       data.overtimeHours = metrics.overtimeHours;
       data.isHalfDay = metrics.isHalfDay;
       data.isOvertime = metrics.isOvertime;
+
+      // A corrected time has to clear (or set) the late flag it was corrected for.
+      if (timesChanged) {
+        const shift = await getExpectedShift(existing.employeeId, existing.date, db, { start: policy?.standardCheckIn, end: policy?.standardCheckOut });
+        const timing = punctuality(effIn, effOut, existing.date, shift, policy, tz);
+        Object.assign(data, timing);
+        if (data.status === undefined && existing.status !== 'ON_LEAVE') {
+          data.status = metrics.isHalfDay ? 'HALF_DAY' : timing.isLate ? 'LATE' : 'PRESENT';
+        }
+      }
     }
 
     if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null;
@@ -664,7 +723,8 @@ export class AttendanceService {
     opts: { source?: string; isRemote?: boolean; latitude?: number; longitude?: number } = {},
   ): Promise<AttendanceRow> {
     const now = new Date();
-    const date = startOfUtcDay(now);
+    const tz = await getWorkspaceTimezone(workspaceId, db);
+    const date = calendarDay(now, tz);
 
     const policy = await getActivePolicy(workspaceId, db);
     const [shift, holiday] = await Promise.all([
@@ -692,7 +752,7 @@ export class AttendanceService {
     }
 
     const grace = policy?.graceLateMinutes ?? DEFAULT_GRACE_MINUTES;
-    const nowMinutes = utcMinutesOfDay(now);
+    const nowMinutes = minutesOfDay(now, tz);
     const shiftStartMinutes = parseHHMM(shift.start);
     const shiftEndMinutes = parseHHMM(shift.end);
     const isOvernightShift = shiftStartMinutes > shiftEndMinutes;
@@ -705,7 +765,7 @@ export class AttendanceService {
     const lateMinutes = Math.max(0, diffMinutes - grace);
     const isLate = lateMinutes > 0;
     const weekendDays = (policy?.weekendDays ?? DEFAULT_WEEKEND_DAYS).split(',');
-    const isWeekend = weekendDays.includes(DAY_NAMES[now.getUTCDay()] ?? '');
+    const isWeekend = weekendDays.includes(DAY_NAMES[date.getUTCDay()] ?? '');
 
     // The read and both writes run in one transaction so a double-click or a
     // retried request can't produce two CHECK_IN punch events for one punch.
@@ -742,7 +802,8 @@ export class AttendanceService {
 
   async checkOut(employeeId: string, workspaceId: string, db: PrismaClient, opts: { latitude?: number; longitude?: number } = {}): Promise<AttendanceRow> {
     const now = new Date();
-    const today = startOfUtcDay(now);
+    const tz = await getWorkspaceTimezone(workspaceId, db);
+    const today = calendarDay(now, tz);
 
     // A night-shift worker who clocked in at 22:00 checks out the *next*
     // calendar day. Looking only at today's row told them "Check in before
@@ -770,10 +831,10 @@ export class AttendanceService {
 
     // Only meaningful for a same-day shift; leaving "early" is not a coherent
     // notion once the clock has wrapped past midnight into the next day.
-    const isOvernight = now.getTime() - existing.checkIn.getTime() > 0 && startOfUtcDay(now).getTime() !== existing.date.getTime();
+    const isOvernight = now.getTime() - existing.checkIn.getTime() > 0 && today.getTime() !== existing.date.getTime();
     const earlyMinutes = isOvernight
       ? 0
-      : Math.max(0, parseHHMM(shift.end) - grace - utcMinutesOfDay(now));
+      : Math.max(0, parseHHMM(shift.end) - grace - minutesOfDay(now, tz));
     const isEarly = earlyMinutes > 0;
 
     const metrics = recomputeMetrics(existing.checkIn, now, existing.breakMinutes, policy);
@@ -803,7 +864,7 @@ export class AttendanceService {
   }
 
   async startBreak(employeeId: string, workspaceId: string, db: PrismaClient): Promise<AttendanceRow> {
-    const date = startOfUtcDay(new Date());
+    const date = calendarDay(new Date(), await getWorkspaceTimezone(workspaceId, db));
     const existing = await this.findLiveDay(employeeId, date, db);
     if (!existing?.checkIn) throw new Error('Check in before starting a break');
     if (existing.checkOut) throw new Error('You have already checked out today');
@@ -820,7 +881,7 @@ export class AttendanceService {
   }
 
   async endBreak(employeeId: string, workspaceId: string, db: PrismaClient): Promise<AttendanceRow> {
-    const date = startOfUtcDay(new Date());
+    const date = calendarDay(new Date(), await getWorkspaceTimezone(workspaceId, db));
     const existing = await this.findLiveDay(employeeId, date, db);
     if (!existing) throw new Error('No attendance record for today');
 
@@ -950,7 +1011,7 @@ export class AttendanceService {
     workspaceId: string,
     db: PrismaClient,
   ): Promise<(AttendanceRow & { onBreak: boolean }) | null> {
-    const date = startOfUtcDay(new Date());
+    const date = calendarDay(new Date(), await getWorkspaceTimezone(workspaceId, db));
     const a = await db.attendance.findFirst({
       where: { employeeId, date, workspaceId, deletedAt: null },
       include: ATTENDANCE_INCLUDE,

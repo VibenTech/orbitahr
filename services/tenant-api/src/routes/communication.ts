@@ -4,6 +4,8 @@ import { body, param, query } from 'express-validator';
 import { CommunicationController } from '../controllers/communicationController';
 import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
+import { visibleAnnouncements } from '../services/announcementService';
+import { announcementReader } from '../utils/announcementReader';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
@@ -158,6 +160,8 @@ router.delete(
   communicationController.deleteGroup.bind(communicationController),
 );
 
+// Alerts are announcements, so writing one needs the announcements permission:
+// being allowed to chat must not allow broadcasting to the company.
 // ── Alerts (Announcements) ───────────────────────────────────────────────────
 
 // GET /api/communication/alerts
@@ -168,7 +172,8 @@ router.get(
     try {
       const db = getDb(req);
       const { status, category } = req.query as Record<string, string | undefined>;
-      const where: any = { workspaceId: req.user!.workspaceId!, deletedAt: null };
+      const workspaceId = req.user!.workspaceId!;
+      const where: any = { workspaceId, deletedAt: null, ...(await visibleAnnouncements(await announcementReader(req), workspaceId, db)) };
       if (status) where.status = status.toUpperCase();
       if (category) where.category = category;
 
@@ -188,7 +193,7 @@ router.get(
 // POST /api/communication/alerts
 router.post(
   '/alerts',
-  requirePermission('communication:create'),
+  requirePermission('announcements:create'),
   body('title').notEmpty().withMessage('title is required'),
   body('body').notEmpty().withMessage('body is required'),
   body('category').optional().isString(),
@@ -225,7 +230,7 @@ router.post(
 // PUT /api/communication/alerts/:id
 router.put(
   '/alerts/:id',
-  requirePermission('communication:edit'),
+  requirePermission('announcements:edit'),
   param('id').notEmpty(),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
@@ -258,7 +263,7 @@ router.put(
 // DELETE /api/communication/alerts/:id
 router.delete(
   '/alerts/:id',
-  requirePermission('communication:delete'),
+  requirePermission('announcements:delete'),
   param('id').notEmpty(),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {

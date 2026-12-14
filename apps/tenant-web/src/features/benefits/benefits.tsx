@@ -154,7 +154,7 @@ export function BenefitsModule() {
         breadcrumbs={[{ label: "Compensation" }, { label: "Benefits" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("benefits")}>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("benefits", plans)}>
               <Download className="h-4 w-4" /> Export
             </Button>
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("enroll-benefit")}>
@@ -754,7 +754,7 @@ function EnrollmentsTable() {
       searchKeys={["employeeName", "planName", "status"]}
       defaultSort={{ key: "effectiveDate", dir: "desc" }}
       pageSize={12}
-      bulkActions={[{ label: "Export", icon: Download, variant: "outline", onClick: () => quickExport("benefit-enrollments") }]}
+      bulkActions={[{ label: "Export", icon: Download, variant: "outline", onClick: (sel) => quickExport("benefit-enrollments", sel) }]}
       caption="Benefit enrollments"
     />
   );

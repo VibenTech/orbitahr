@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { body, param, query } from 'express-validator';
-import { authenticateToken, requirePermission } from '../middleware/auth';
+import { authenticateToken, requireAnyPermission, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
@@ -10,6 +10,10 @@ import { parseListPagination, listPaginationMeta, LIST_MAX_PAGE_SIZE } from '../
 import { hasPermission } from '../utils/hasPermission';
 import { emailService } from '../services/emailService';
 import { isEmailNotificationEnabled } from '../services/emailPreferences';
+import { NotificationService } from '../services/notificationService';
+import { editableProjectIds, manageableProjects, visibleProjects } from '../utils/projectAccess';
+
+const notificationService = new NotificationService();
 
 const router = Router();
 router.use(authenticateToken);
@@ -82,6 +86,45 @@ const taskInclude = {
   comments: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' as const }, include: commentInclude },
 };
 
+const TASK_STATUSES = Object.keys(STATUS_TO_COLUMN);
+
+/** What someone assigned to a task may change without `projects:edit`. */
+const ASSIGNEE_FIELDS = ['status', 'columnId', 'position', 'isComplete', 'timeSpent'];
+
+function isAssignee(req: Request, task: { assigneeIds?: string[] }): boolean {
+  return !!req.user!.employeeId && (task.assigneeIds ?? []).includes(req.user!.employeeId);
+}
+
+/** What's wrong with the details entered, or null. */
+async function taskProblem(input: any, workspaceId: string, db: any): Promise<string | null> {
+  if (input.title !== undefined && !String(input.title ?? '').trim()) return 'title is required';
+  if (input.status !== undefined && !TASK_STATUSES.includes(input.status)) return `Status must be one of: ${TASK_STATUSES.join(', ')}`;
+  for (const [field, label] of [['storyPoints', 'Story points'], ['timeEstimate', 'Estimate'], ['timeSpent', 'Time spent']]) {
+    if (input[field!] != null && !(Number(input[field!]) >= 0)) return `${label} must be zero or more`;
+  }
+  const start = input.startDate ? new Date(input.startDate) : null;
+  const due = input.dueDate ? new Date(input.dueDate) : null;
+  if ((start && Number.isNaN(start.getTime())) || (due && Number.isNaN(due.getTime()))) return 'Enter a valid date';
+  if (start && due && due < start) return 'The due date cannot be before the start date';
+  if (Array.isArray(input.assigneeIds) && input.assigneeIds.length) {
+    const ids = [...new Set(input.assigneeIds)];
+    if ((await db.employee.count({ where: { id: { in: ids }, workspaceId, deletedAt: null } })) !== ids.length) return 'One of the chosen assignees is not an employee here';
+  }
+  return null;
+}
+
+/** In-app notice to the employees who have a login; never fails the request. */
+async function notifyPeople(employeeIds: (string | null)[], title: string, message: string, workspaceId: string, db: any): Promise<void> {
+  try {
+    const ids = [...new Set(employeeIds.filter((id): id is string => !!id))];
+    if (!ids.length) return;
+    const people = await db.employee.findMany({ where: { id: { in: ids }, workspaceId, deletedAt: null, userId: { not: null } }, select: { userId: true } });
+    await Promise.all(people.map((person: any) => notificationService.create(person.userId, title, message, db)));
+  } catch {
+    // The task itself is saved; a missed notice is not worth an error.
+  }
+}
+
 /** Generate a per-project task number like PR-12. */
 async function generateTaskNumber(db: any, workspaceId: string, projectId: string): Promise<string> {
   const project = await db.project.findFirst({ where: { id: projectId, workspaceId }, select: { name: true } });
@@ -101,7 +144,7 @@ router.get(
     try {
       const db = getDb(req);
       const { projectId, status } = req.query as Record<string, string | undefined>;
-      const where: any = { workspaceId: req.user!.workspaceId!, deletedAt: null, parentTaskId: null };
+      const where: any = { workspaceId: req.user!.workspaceId!, deletedAt: null, parentTaskId: null, project: { deletedAt: null, ...(await visibleProjects(req)) } };
       if (projectId) where.projectId = projectId;
       if (status) where.status = status;
       const { page, limit, skip, take } = parseListPagination(req.query);
@@ -135,7 +178,7 @@ router.get(
     try {
       const db = getDb(req);
       const row = await (db as any).task.findFirst({
-        where: { id: String(req.params['id']), workspaceId: req.user!.workspaceId!, deletedAt: null },
+        where: { id: String(req.params['id']), workspaceId: req.user!.workspaceId!, deletedAt: null, project: { deletedAt: null, ...(await visibleProjects(req)) } },
         include: taskInclude,
       });
       if (!row) { res.status(404).json(errorResponse('Task not found')); return; }
@@ -167,8 +210,14 @@ router.post(
         timeSpent, startDate, dueDate, taskNumber,
       } = req.body;
 
-      const project = await (db as any).project.findFirst({ where: { id: projectId, workspaceId, deletedAt: null }, select: { id: true } });
+      const project = await (db as any).project.findFirst({ where: { id: projectId, workspaceId, deletedAt: null, ...(await manageableProjects(req, 'edit')) }, select: { id: true } });
       if (!project) { res.status(404).json(errorResponse('Project not found')); return; }
+      if (parentTaskId && !(await (db as any).task.findFirst({ where: { id: parentTaskId, projectId, workspaceId, deletedAt: null }, select: { id: true } }))) {
+        res.status(404).json(errorResponse('Parent task not found'));
+        return;
+      }
+      const problem = await taskProblem(req.body, workspaceId, db);
+      if (problem) { res.status(400).json(errorResponse(problem)); return; }
 
       const resolvedColumn = columnId ?? STATUS_TO_COLUMN[status] ?? 'col-todo';
       const num = taskNumber ?? await generateTaskNumber(db, workspaceId, projectId);
@@ -199,6 +248,7 @@ router.post(
         include: taskInclude,
       });
       if (Array.isArray(assigneeIds) && assigneeIds.length > 0) {
+        void notifyPeople(assigneeIds.filter((id: string) => id !== createdByEmployeeId), 'Task assigned', `You have been assigned "${title}".`, workspaceId, db);
         void (async () => {
           if (!(await isEmailNotificationEnabled(db, 'task_assigned'))) return;
           const [projectRow, assignees] = await Promise.all([
@@ -226,9 +276,24 @@ const updateTask = async (req: Request, res: Response): Promise<void> => {
     // Workspace check lives on the existence guard; the update-by-id below is
     // safe only because this findFirst proves the row is in the caller's workspace.
     const existing = await (db as any).task.findFirst({
-      where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null },
+      where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null, project: { deletedAt: null, ...(await visibleProjects(req)) } },
     });
     if (!existing) { res.status(404).json(errorResponse('Task not found')); return; }
+
+    // Whoever runs the project changes anything; the people doing the task only report progress on it.
+    const runsProject = (await editableProjectIds(req, db, [existing.projectId])).has(existing.projectId);
+    if (!runsProject) {
+      if (!isAssignee(req, existing)) {
+        res.status(403).json(errorResponse('Only the people assigned to this task can update it'));
+        return;
+      }
+      if (Object.keys(req.body ?? {}).some((field) => !ASSIGNEE_FIELDS.includes(field))) {
+        res.status(403).json(errorResponse('You can update the progress of this task, not its details'));
+        return;
+      }
+    }
+    const problem = await taskProblem({ startDate: existing.startDate, dueDate: existing.dueDate, ...req.body }, req.user!.workspaceId!, db);
+    if (problem) { res.status(400).json(errorResponse(problem)); return; }
 
     const {
       title, description, status, priority, columnId, position, assigneeIds, tags,
@@ -275,6 +340,7 @@ const updateTask = async (req: Request, res: Response): Promise<void> => {
       const previousIds = new Set(Array.isArray(existing.assigneeIds) ? existing.assigneeIds : []);
       const newlyAssignedIds = data.assigneeIds.filter((assigneeId: string) => !previousIds.has(assigneeId));
       if (newlyAssignedIds.length > 0) {
+        void notifyPeople(newlyAssignedIds.filter((assigneeId: string) => assigneeId !== req.user!.employeeId), 'Task assigned', `You have been assigned "${row.title}".`, req.user!.workspaceId!, db);
         void (async () => {
           if (!(await isEmailNotificationEnabled(db, 'task_assigned'))) return;
           const [projectRow, assignees] = await Promise.all([
@@ -293,8 +359,8 @@ const updateTask = async (req: Request, res: Response): Promise<void> => {
     res.status(500).json(errorResponse('Internal server error'));
   }
 };
-router.patch('/:id', requirePermission('projects:edit'), param('id').notEmpty(), validateRequest, updateTask);
-router.put('/:id', requirePermission('projects:edit'), param('id').notEmpty(), validateRequest, updateTask);
+router.patch('/:id', requireAnyPermission(['projects:edit', 'projects:view']), param('id').notEmpty(), validateRequest, updateTask);
+router.put('/:id', requireAnyPermission(['projects:edit', 'projects:view']), param('id').notEmpty(), validateRequest, updateTask);
 
 // DELETE /api/tasks/:id — soft delete (cascade subtasks)
 router.delete(
@@ -308,7 +374,7 @@ router.delete(
       const id = String(req.params['id']);
       const workspaceId = req.user!.workspaceId!;
       const existing = await (db as any).task.findFirst({
-        where: { id, workspaceId, deletedAt: null },
+        where: { id, workspaceId, deletedAt: null, project: await manageableProjects(req, 'edit') },
       });
       if (!existing) { res.status(404).json(errorResponse('Task not found')); return; }
       const now = new Date();
@@ -327,9 +393,9 @@ router.delete(
 // POST /api/tasks/:id/comments
 router.post(
   '/:id/comments',
-  requirePermission('projects:edit'),
+  requireAnyPermission(['projects:edit', 'projects:view']),
   param('id').notEmpty(),
-  body('content').notEmpty().withMessage('content is required'),
+  body('content').isString().trim().notEmpty().withMessage('content is required'),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
@@ -337,14 +403,20 @@ router.post(
       const taskId = String(req.params['id']);
       const authorEmployeeId = req.user!.employeeId ?? null;
       const task = await (db as any).task.findFirst({
-        where: { id: taskId, workspaceId: req.user!.workspaceId!, deletedAt: null },
-        select: { id: true },
+        where: { id: taskId, workspaceId: req.user!.workspaceId!, deletedAt: null, project: { deletedAt: null, ...(await visibleProjects(req)) } },
+        select: { id: true, title: true, projectId: true, assigneeIds: true, createdByEmployeeId: true, project: { select: { members: { select: { employeeId: true } } } } },
       });
       if (!task) { res.status(404).json(errorResponse('Task not found')); return; }
+      const onProject = isAssignee(req, task) || task.project.members.some((member: any) => member.employeeId === req.user!.employeeId);
+      if (!onProject && !(await editableProjectIds(req, db, [task.projectId])).has(task.projectId)) {
+        res.status(403).json(errorResponse('Only people on this project can comment'));
+        return;
+      }
       const c = await (db as any).taskComment.create({
         data: { taskId, authorEmployeeId, content: req.body.content },
         include: commentInclude,
       });
+      void notifyPeople([...task.assigneeIds, task.createdByEmployeeId].filter((id) => id !== authorEmployeeId), 'New comment', `${commentShape(c).authorName ?? 'Someone'} commented on "${task.title}".`, req.user!.workspaceId!, db);
       res.status(201).json(successResponse(commentShape(c), 'Comment added'));
     } catch (err) {
       logApiError(req, 'tasks.addComment', err);
@@ -356,7 +428,7 @@ router.post(
 // DELETE /api/tasks/:id/comments/:commentId
 router.delete(
   '/:id/comments/:commentId',
-  requirePermission('projects:edit'),
+  requireAnyPermission(['projects:edit', 'projects:view']),
   param('commentId').notEmpty(),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
@@ -368,7 +440,8 @@ router.delete(
         where: {
           id: commentId,
           deletedAt: null,
-          task: { workspaceId: req.user!.workspaceId! },
+          taskId: String(req.params['id']),
+          task: { workspaceId: req.user!.workspaceId!, project: await visibleProjects(req) },
         },
       });
       if (!existing) { res.status(404).json(errorResponse('Comment not found')); return; }

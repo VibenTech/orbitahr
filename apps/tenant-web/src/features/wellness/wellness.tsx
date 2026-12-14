@@ -9,7 +9,7 @@ import { StatCard } from "@/components/shared/stat-card";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import type { Column } from "@/components/shared/data-table";
 import { cn } from "@/lib/utils";
@@ -22,13 +22,9 @@ import {
   Moon,
   Trophy,
   Flame,
-  BookOpen,
-  Video,
-  Phone,
   Activity,
   Users,
   Star,
-  Sparkles,
   ChevronRight,
   Footprints,
   Dumbbell,
@@ -118,25 +114,6 @@ const fmtActivity = (iso: string | null | undefined) => {
 /*  Static resources (no DB backing — curated links)                   */
 /* ------------------------------------------------------------------ */
 
-interface Resource {
-  id: string;
-  title: string;
-  description: string;
-  type: "Article" | "Video" | "Hotline" | "Toolkit";
-  icon: LucideIcon;
-  tone: keyof typeof TONE_MAP;
-  readTime: string;
-}
-
-const RESOURCES: Resource[] = [
-  { id: "WR-01", title: "Managing Workplace Burnout", description: "A practical guide to recognizing and preventing burnout on your team.", type: "Article", icon: BookOpen, tone: "primary", readTime: "8 min read" },
-  { id: "WR-02", title: "5-Minute Breathing Exercises", description: "Video series of guided breathing techniques you can do at your desk.", type: "Video", icon: Video, tone: "info", readTime: "5 min" },
-  { id: "WR-03", title: "Mental Health Crisis Line", description: "24/7 confidential support. Available in 12 languages, free of charge.", type: "Hotline", icon: Phone, tone: "destructive", readTime: "24/7" },
-  { id: "WR-04", title: "Manager Wellness Toolkit", description: "Templates for check-ins, workload reviews, and team wellbeing rituals.", type: "Toolkit", icon: BookOpen, tone: "success", readTime: "12 templates" },
-  { id: "WR-05", title: "Better Sleep, Better Work", description: "Evidence-based sleep hygiene practices with a 4-week improvement plan.", type: "Article", icon: Moon, tone: "warning", readTime: "10 min read" },
-  { id: "WR-06", title: "Mindful Movement Library", description: "30 guided stretch and movement videos for desk-bound professionals.", type: "Video", icon: Activity, tone: "primary", readTime: "5–20 min" },
-];
-
 /* ------------------------------------------------------------------ */
 /*  Module                                                             */
 /* ------------------------------------------------------------------ */
@@ -162,7 +139,7 @@ export function WellnessModule() {
         actions={
           <React.Fragment>
 {canExport && (
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("wellness")}>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("wellness", programs)}>
               <Download className="h-4 w-4" /> Export
             </Button>
             )}
@@ -174,8 +151,8 @@ export function WellnessModule() {
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Active Programs" value={activeCount} icon={Activity} tone="primary" change={2} changeLabel="vs last qtr" />
-        <StatCard label="Participants" value={totalParticipants.toLocaleString()} icon={Users} tone="success" change={8} changeLabel="vs last qtr" />
+        <StatCard label="Active Programs" value={activeCount} icon={Activity} tone="primary" />
+        <StatCard label="Participants" value={totalParticipants.toLocaleString()} icon={Users} tone="success" />
         <StatCard label="Avg Score" value={`${avgScore.toFixed(1)} / 10`} icon={Star} tone="info" />
         <StatCard
           label="Org Streak"
@@ -197,7 +174,6 @@ export function WellnessModule() {
         <TabsList scrollable>
           <TabsTrigger value="programs" className="gap-1.5"><HeartPulse className="h-4 w-4" /> Programs</TabsTrigger>
           <TabsTrigger value="challenges" className="gap-1.5"><Trophy className="h-4 w-4" /> Challenges</TabsTrigger>
-          <TabsTrigger value="resources" className="gap-1.5"><BookOpen className="h-4 w-4" /> Resources</TabsTrigger>
           <TabsTrigger value="participation" className="gap-1.5"><Users className="h-4 w-4" /> Participation</TabsTrigger>
         </TabsList>
 
@@ -223,9 +199,6 @@ export function WellnessModule() {
           <ChallengesTab programs={programs} isLoading={isLoading} />
         </TabsContent>
 
-        <TabsContent value="resources">
-          <ResourcesTab />
-        </TabsContent>
 
         <TabsContent value="participation">
           <ParticipationTab />
@@ -510,53 +483,6 @@ function ProgramLeaderboard({ programId }: { programId: string }) {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Resources grid (static curated links)                              */
-/* ------------------------------------------------------------------ */
-
-function ResourcesTab() {
-  return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {RESOURCES.map((r) => {
-        const t = TONE_MAP[r.tone];
-        const Icon = r.icon;
-        const typeVariant: Record<Resource["type"], "default" | "info" | "destructive" | "success"> = {
-          Article: "default",
-          Video: "info",
-          Hotline: "destructive",
-          Toolkit: "success",
-        };
-        return (
-          <Card key={r.id} interactive>
-            <CardHeader className="flex-row items-start justify-between gap-2">
-              <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1", t.bg, t.text, t.ring)}>
-                <Icon className="h-5 w-5" />
-              </div>
-              <Badge variant={typeVariant[r.type]} size="sm">{r.type}</Badge>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <div>
-                <CardTitle className="text-[15px] leading-snug">{r.title}</CardTitle>
-                <CardDescription className="mt-1 text-[12px] leading-snug">{r.description}</CardDescription>
-              </div>
-              <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
-                <Activity className="h-3 w-3" />
-                <span>{r.readTime}</span>
-              </div>
-            </CardContent>
-            <CardFooter className="border-t border-border/60">
-              <Button variant="ghost" size="sm" className="w-full gap-1 text-[13px]" onClick={() => toast.success(r.type === "Hotline" ? "Connecting…" : `Opening ${r.title}`)}>
-                {r.type === "Hotline" ? "Call now" : r.type === "Toolkit" ? "Open toolkit" : r.type === "Video" ? "Watch" : "Read"}
-                <ChevronRight className="h-3.5 w-3.5" />
-              </Button>
-            </CardFooter>
-          </Card>
-        );
-      })}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
 /*  Participation DataTable — real data                                */
 /* ------------------------------------------------------------------ */
 
@@ -682,8 +608,7 @@ function ParticipationTab() {
       defaultSort={{ key: "streak", dir: "desc" }}
       pageSize={10}
       bulkActions={[
-        { label: "Send nudge", icon: Sparkles, onClick: (sel) => toast.success(`Nudged ${sel.length} participants`) },
-        { label: "Export", icon: Download, onClick: () => quickExport("wellness-participation") },
+        { label: "Export", icon: Download, onClick: (sel) => quickExport("wellness-participation", sel) },
       ]}
     />
   );

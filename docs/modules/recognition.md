@@ -60,13 +60,13 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | DELETE | `/api/recognition/:id` | `recognition:delete` |
 | GET | `/api/awards` | `recognition:view` |
 | GET | `/api/awards/:id/nominations` | `recognition:view` |
-| POST | `/api/awards` | `recognition:create` |
+| POST | `/api/awards` | `recognition:edit` |
 | PUT | `/api/awards/:id` | `recognition:edit` |
 | DELETE | `/api/awards/:id` | `recognition:delete` |
 | POST | `/api/awards/:id/nominate` | `recognition:create` |
 | PATCH | `/api/awards/nominations/:nominationId` | `recognition:approve` |
 | GET | `/api/rewards/items` | `recognition:view` |
-| POST | `/api/rewards/items` | `recognition:create` |
+| POST | `/api/rewards/items` | `recognition:edit` |
 | PUT | `/api/rewards/items/:id` | `recognition:edit` |
 | DELETE | `/api/rewards/items/:id` | `recognition:delete` |
 | GET | `/api/rewards/redemptions` | `recognition:view` |

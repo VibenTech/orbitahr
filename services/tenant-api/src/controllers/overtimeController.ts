@@ -154,7 +154,8 @@ export class OvertimeController {
         return;
       }
 
-      const row = await overtimeService.update(id, body, req.user!.workspaceId!, getDb(req));
+      // A decision carries only the decision: approve alone is not permission to change the hours.
+      const row = await overtimeService.update(id, isApproval ? { status: body.status } : body, req.user!.workspaceId!, getDb(req));
       auditService
         .log(getDb(req), auditService.fromReq(req), 'Update', 'Overtime', id, `${row.employeeName}'s overtime request → ${row.status}`)
         .catch(() => null);
