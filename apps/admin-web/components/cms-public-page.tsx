@@ -18,7 +18,7 @@ import Link from 'next/link';
 import { FEATURES_DATA } from '@/lib/features-data';
 import type { PublishedCmsPage } from '@/lib/cms-public';
 import { PricingCalculator } from '@/components/pricing-calculator';
-import { SITE_NAME, SITE_URL } from '@/lib/site-config';
+import { SITE_NAME, SITE_URL, resolveCanonicalUrl } from '@/lib/site-config';
 
 const originalPages = {
   '/about': OriginalAboutPage,
@@ -54,10 +54,10 @@ export function CmsPublicPage({ page }: { page: PublishedCmsPage }) {
     maxSeats: plan.maxSeats, currency: plan.currency, billingBasis: plan.billingBasis,
     features: plan.features, cta: plan.cta, href: plan.href, featured: plan.featured,
   }));
-  const canonicalUrl = page.seo.canonicalUrl || `${SITE_URL}${page.route}`;
+  const canonicalUrl = resolveCanonicalUrl(page.route, page.seo.canonicalUrl);
   const pageDescription = page.seo.description || hero.description;
   const structuredData: Record<string, unknown>[] = [];
-  if (page.route === '/pricing' && calculatorPlans.length > 0) {
+  if (page.route === '/pricing' && calculatorPlans.some((plan) => plan.perMo !== null)) {
     structuredData.push({
       '@context': 'https://schema.org',
       '@type': 'Product',
@@ -66,25 +66,22 @@ export function CmsPublicPage({ page }: { page: PublishedCmsPage }) {
       description: pageDescription,
       url: canonicalUrl,
       brand: { '@type': 'Brand', name: SITE_NAME },
-      offers: calculatorPlans.map((plan) => ({
+      // An Offer needs a price, so "contact us" plans are left out.
+      offers: calculatorPlans.flatMap((plan) => plan.perMo === null ? [] : [{
         '@type': 'Offer',
         name: plan.name,
-        ...(plan.perMo === null
-          ? { priceSpecification: { '@type': 'PriceSpecification', description: plan.tag } }
-          : {
-              price: plan.perMo.toFixed(2),
-              priceCurrency: plan.currency,
-              priceSpecification: {
-                '@type': 'UnitPriceSpecification',
-                price: plan.perMo.toFixed(2),
-                priceCurrency: plan.currency,
-                unitText: plan.billingBasis === 'PER_EMPLOYEE' ? copy('pricePerEmployeeUnit') : copy('pricePerMonthUnit'),
-              },
-            }),
+        price: plan.perMo.toFixed(2),
+        priceCurrency: plan.currency,
+        priceSpecification: {
+          '@type': 'UnitPriceSpecification',
+          price: plan.perMo.toFixed(2),
+          priceCurrency: plan.currency,
+          unitText: plan.billingBasis === 'PER_EMPLOYEE' ? copy('pricePerEmployeeUnit') : copy('pricePerMonthUnit'),
+        },
         description: plan.features.join(', '),
         url: plan.href.startsWith('/') ? `${SITE_URL}${plan.href}` : canonicalUrl,
         availability: 'https://schema.org/InStock',
-      })),
+      }]),
     });
   }
   if (page.route === '/about') {

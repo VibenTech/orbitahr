@@ -65,7 +65,7 @@ export const metadata: Metadata = {
   authors: [{ name: 'OrbitaHR', url: SITE_URL }],
   creator: 'OrbitaHR',
   publisher: 'OrbitaHR, Inc.',
-  alternates: { canonical: SITE_URL },
+  /* No canonical here: child routes would inherit it and point at the homepage. */
 
   openGraph: {
     type: 'website',
@@ -103,7 +103,7 @@ export const metadata: Metadata = {
     shortcut: '/favicon.ico',
     apple: { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
   },
-  verification: { google: GOOGLE_VERIFICATION },
+  ...(GOOGLE_VERIFICATION ? { verification: { google: GOOGLE_VERIFICATION } } : {}),
 }
 
 /* ── Viewport (themeColor, dimensions) ─────────────────────── */
@@ -141,7 +141,6 @@ const ORGANIZATION_SCHEMA = {
     { '@type': 'ContactPoint', contactType: 'sales', email: 'hello@orbitahr.app', areaServed: 'Worldwide' },
   ],
   sameAs: Object.values(SOCIAL_PROFILES),
-  aggregateRating: { '@type': 'AggregateRating', ratingValue: '4.8', reviewCount: '1247', bestRating: '5', worstRating: '1' },
 }
 
 const WEBSITE_SCHEMA = {
@@ -152,11 +151,6 @@ const WEBSITE_SCHEMA = {
   name: 'OrbitaHR',
   description: 'All-in-one HR platform for modern teams',
   publisher: { '@id': `${SITE_URL}/#organization` },
-  potentialAction: {
-    '@type': 'SearchAction',
-    target: { '@type': 'EntryPoint', urlTemplate: `${SITE_URL}/products?q={search_term_string}` },
-    'query-input': 'required name=search_term_string',
-  },
   inLanguage: 'en-US',
 }
 
@@ -186,19 +180,22 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Anti-flicker: applies saved theme before first paint */}
         <Script id="theme-init" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: themeInitScript }} />
 
+        {/* Points AI agents at the site summary (llmstxt.org) */}
+        <link rel="describedby" type="text/plain" href="/llms.txt" />
+
         {/* JSON-LD — server-rendered, zero runtime cost */}
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ORGANIZATION_SCHEMA) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(WEBSITE_SCHEMA) }} />
 
         {/* FB Pixel noscript fallback */}
-        <noscript>
+        {FB_PIXEL_ID && <noscript>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img height="1" width="1" style={{ display: 'none' }} src={`https://www.facebook.com/tr?id=${FB_PIXEL_ID}&ev=PageView&noscript=1`} alt="" />
-        </noscript>
+        </noscript>}
       </head>
       <body className="antialiased">
         {/* FB Pixel — lazyOnload fires after page is fully idle (lower TBT than afterInteractive) */}
-        <Script id="fb-pixel" strategy="lazyOnload">
+        {FB_PIXEL_ID && <Script id="fb-pixel" strategy="lazyOnload">
           {`
             !function(f,b,e,v,n,t,s)
             {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
@@ -211,7 +208,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             fbq('init', '${FB_PIXEL_ID}');
             fbq('track', 'PageView');
           `}
-        </Script>
+        </Script>}
 
         <ThemeProvider>
           {children}

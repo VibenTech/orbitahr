@@ -69,7 +69,7 @@ const safeImageUrl = (value: string) => {
 
 const DEFAULT_CRAWLER_SETTINGS = {
   robotsGroups: [
-    { userAgent: '*', allow: ['/'], disallow: ['/api/', '/_next/', '/dashboard/', '/admin/', '/tenant/', '/auth/', '/*.json$', '/*/settings'] },
+    { userAgent: '*', allow: ['/', '/api/public/content/media/'], disallow: ['/api/'] },
     { userAgent: 'GPTBot', allow: [], disallow: ['/'] },
     { userAgent: 'CCBot', allow: [], disallow: ['/'] },
     { userAgent: 'Google-Extended', allow: ['/'], disallow: [] },

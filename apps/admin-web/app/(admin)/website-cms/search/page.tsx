@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CmsWorkspaceNav } from '@/components/cms-workspace-nav';
 import { api, type CmsCrawlerSettings } from '@/lib/api';
-import { SITE_URL } from '@/lib/site-config';
+import { renderLlmsTxt, renderRobotsTxt, type CrawlablePage, type CrawlablePost } from '@/lib/crawler-files';
 import { Eye, Globe2, Plus, Save, Trash2 } from 'lucide-react';
 
 export default function CmsSearchAdminPage() {
   const [settings, setSettings] = useState<CmsCrawlerSettings | null>(null);
-  const [publishedLinks, setPublishedLinks] = useState<string[]>([]);
+  const [pages, setPages] = useState<CrawlablePage[]>([]);
+  const [posts, setPosts] = useState<CrawlablePost[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -16,17 +17,15 @@ export default function CmsSearchAdminPage() {
   useEffect(() => {
     void api.getCmsCrawlerSettings().then(setSettings).catch((e: Error) => setError(e.message));
     void Promise.allSettled([
-      api.get<Array<{ route: string; seo: { title?: string; description?: string; canonicalUrl?: string; noIndex?: boolean } }>>('/api/public/content'),
-      api.get<Array<{ slug: string; title: string; excerpt: string; noIndex?: boolean }>>('/api/public/content/blog-posts'),
+      api.get<CrawlablePage[]>('/api/public/content'),
+      api.get<CrawlablePost[]>('/api/public/content/blog-posts'),
     ]).then(([pagesResult, postsResult]) => {
-      const links: string[] = [];
-      if (pagesResult.status === 'fulfilled') for (const page of pagesResult.value) if (!page.seo.noIndex) links.push(`- [${page.seo.title || page.route || 'Home'}](${page.seo.canonicalUrl || `${SITE_URL}${page.route}`})${page.seo.description ? `: ${page.seo.description}` : ''}`);
-      if (postsResult.status === 'fulfilled') for (const post of postsResult.value) if (!post.noIndex) links.push(`- [${post.title}](${SITE_URL}/blog/${post.slug}): ${post.excerpt}`);
-      setPublishedLinks(links);
+      if (pagesResult.status === 'fulfilled') setPages(pagesResult.value);
+      if (postsResult.status === 'fulfilled') setPosts(postsResult.value);
     });
   }, []);
-  const robotsPreview = useMemo(() => settings ? `${settings.robotsGroups.flatMap((group) => [`User-agent: ${group.userAgent}`, ...group.allow.map((path) => `Allow: ${path}`), ...group.disallow.map((path) => `Disallow: ${path}`), '']).join('\n')}Sitemap: ${SITE_URL}/sitemap.xml\n` : '', [settings]);
-  const llmsPreview = useMemo(() => settings ? [`# ${settings.llmsTitle}`, '', settings.llmsDescription, '', '## Key pages', ...settings.llmsLinks.map((link) => `- [${link.label}](${SITE_URL}${link.href}): ${link.description}`), ...(settings.includePublishedPages && publishedLinks.length ? ['', '## Published pages', ...publishedLinks] : [])].join('\n') : '', [settings, publishedLinks]);
+  const robotsPreview = useMemo(() => settings ? renderRobotsTxt(settings.robotsGroups) : '', [settings]);
+  const llmsPreview = useMemo(() => settings ? renderLlmsTxt(settings, pages, posts) : '', [settings, pages, posts]);
 
   async function save() {
     if (!settings || busy) return;

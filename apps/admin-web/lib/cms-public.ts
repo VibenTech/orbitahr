@@ -2,7 +2,7 @@ import type { CmsContent, CmsSeo } from '@/lib/api';
 import type { CmsFooter, CmsNavigation } from '@/lib/site-chrome';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
-import { SITE_URL } from '@/lib/site-config';
+import { DEFAULT_OG_IMAGE, brandedTitle, resolveCanonicalUrl } from '@/lib/site-config';
 import type { CmsTheme } from '@/lib/cms-theme';
 import { normalizeSiteChromeAccessibility } from '@/lib/site-chrome';
 
@@ -103,39 +103,31 @@ async function getDraftPreview(selector: { slug?: string; route?: string }): Pro
   } catch { return null; }
 }
 
+/**
+ * Returns null only when the CMS says the content does not exist. An outage
+ * throws instead, so the page answers 500 rather than a 404 that would tell
+ * search engines to drop a live URL.
+ */
+async function fetchPublished<T>(path: string): Promise<T | null> {
+  const apiUrl = process.env.PLATFORM_API_URL || 'http://localhost:4001';
+  const response = await fetch(`${apiUrl}/api/public/content/${path}`, { headers: { accept: 'application/json' }, cache: 'no-store' });
+  if (response.status === 400 || response.status === 404) return null;
+  if (!response.ok) throw new Error(`CMS request failed with status ${response.status}`);
+  const result = await response.json() as { success?: boolean; data?: T };
+  return result.success && result.data ? result.data : null;
+}
+
 /** Read only the public, published snapshot. Pages must handle missing CMS data explicitly. */
 export async function getPublishedCmsPage(slug: string): Promise<PublishedCmsPage | null> {
   const preview = await getDraftPreview({ slug });
   if (preview) return preview;
-  const apiUrl = process.env.PLATFORM_API_URL || 'http://localhost:4001';
-  try {
-    const response = await fetch(`${apiUrl}/api/public/content/${encodeURIComponent(slug)}`, {
-      headers: { accept: 'application/json' },
-      cache: 'no-store',
-    });
-    if (!response.ok) return null;
-    const result = await response.json() as { success?: boolean; data?: PublishedCmsPage };
-    return result.success && result.data ? result.data : null;
-  } catch {
-    return null;
-  }
+  return fetchPublished<PublishedCmsPage>(encodeURIComponent(slug));
 }
 
 export async function getPublishedCmsPageByRoute(route: string): Promise<PublishedCmsPage | null> {
   const preview = await getDraftPreview({ route });
   if (preview) return preview;
-  const apiUrl = process.env.PLATFORM_API_URL || 'http://localhost:4001';
-  try {
-    const response = await fetch(`${apiUrl}/api/public/content/by-route?route=${encodeURIComponent(route)}`, {
-      headers: { accept: 'application/json' },
-      cache: 'no-store',
-    });
-    if (!response.ok) return null;
-    const result = await response.json() as { success?: boolean; data?: PublishedCmsPage };
-    return result.success && result.data ? result.data : null;
-  } catch {
-    return null;
-  }
+  return fetchPublished<PublishedCmsPage>(`by-route?route=${encodeURIComponent(route)}`);
 }
 
 export async function getPublishedCmsBlogPosts(): Promise<PublishedCmsBlogPost[]> {
@@ -149,13 +141,7 @@ export async function getPublishedCmsBlogPosts(): Promise<PublishedCmsBlogPost[]
 }
 
 export async function getPublishedCmsBlogPost(slug: string): Promise<PublishedCmsBlogPost | null> {
-  const apiUrl = process.env.PLATFORM_API_URL || 'http://localhost:4001';
-  try {
-    const response = await fetch(`${apiUrl}/api/public/content/blog-posts/${encodeURIComponent(slug)}`, { headers: { accept: 'application/json' }, cache: 'no-store' });
-    if (!response.ok) return null;
-    const result = await response.json() as { success?: boolean; data?: PublishedCmsBlogPost };
-    return result.success && result.data ? result.data : null;
-  } catch { return null; }
+  return fetchPublished<PublishedCmsBlogPost>(`blog-posts/${encodeURIComponent(slug)}`);
 }
 
 export async function getPublishedCmsMetadata(slug: string): Promise<Metadata | null> {
@@ -165,12 +151,12 @@ export async function getPublishedCmsMetadata(slug: string): Promise<Metadata | 
 }
 
 export function getCmsMetadata(page: PublishedCmsPage): Metadata {
-  const canonical = page.seo.canonicalUrl || `${SITE_URL}${page.route}`;
+  const canonical = resolveCanonicalUrl(page.route, page.seo.canonicalUrl);
   const title = page.seo.title || page.title;
-  const documentTitle = title.replace(/\s*(?:\||–|—|-)\s*OrbitaHR$/i, '').trim() || title;
+  const defaultImage = { url: DEFAULT_OG_IMAGE, width: 1200, height: 630, alt: 'OrbitaHR' };
   const description = page.seo.description || page.content.hero.description;
   return {
-    title: documentTitle,
+    title: brandedTitle(title),
     description: description || undefined,
     alternates: { canonical },
     openGraph: {
@@ -179,13 +165,13 @@ export function getCmsMetadata(page: PublishedCmsPage): Metadata {
       url: canonical,
       siteName: 'OrbitaHR',
       type: 'website',
-      images: page.seo.openGraphImageUrl ? [{ url: page.seo.openGraphImageUrl, alt: page.seo.openGraphImageAlt || title }] : undefined,
+      images: page.seo.openGraphImageUrl ? [{ url: page.seo.openGraphImageUrl, alt: page.seo.openGraphImageAlt || title }] : [defaultImage],
     },
     twitter: {
       card: page.seo.twitterCard || 'summary_large_image',
       title: page.seo.twitterTitle || page.seo.openGraphTitle || title,
       description: page.seo.twitterDescription || page.seo.openGraphDescription || description,
-      images: page.seo.twitterImageUrl ? [page.seo.twitterImageUrl] : page.seo.openGraphImageUrl ? [page.seo.openGraphImageUrl] : undefined,
+      images: page.seo.twitterImageUrl ? [page.seo.twitterImageUrl] : page.seo.openGraphImageUrl ? [page.seo.openGraphImageUrl] : [DEFAULT_OG_IMAGE],
     },
     robots: { index: !page.seo.noIndex, follow: !page.seo.noFollow },
   };

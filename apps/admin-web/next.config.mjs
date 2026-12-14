@@ -47,9 +47,25 @@ const nextConfig = {
   output: 'standalone',
   ...(process.env.CMS_QA_DIST_DIR ? { distDir: process.env.CMS_QA_DIST_DIR } : {}),
   poweredByHeader: false,
+  // orbitahr.app is the only public host. 301 keeps the path and query string.
+  async redirects() {
+    return [
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'www\\.orbitahr\\.app' }],
+        destination: 'https://orbitahr.app/:path*',
+        statusCode: 301,
+      },
+    ];
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
+      // Platform admin screens share this host with the marketing site.
+      {
+        source: '/:section(login|dashboard|demo-requests|dev-test|email-templates|marketing|platform-access|settings|smtp-mailing|storage|tenants|website-cms)/:path*',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
     ];
   },
 };

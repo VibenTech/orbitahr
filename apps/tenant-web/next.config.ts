@@ -25,6 +25,18 @@ const nextConfig: NextConfig = {
   },
   reactStrictMode: false,
   allowedDevOrigins: allowedHosts,
+  // "www" is not a workspace. If the *.orbitahr.app wildcard sends it here,
+  // forward it to the public site instead of showing a tenant login.
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www\\.orbitahr\\.app" }],
+        destination: "https://orbitahr.app/:path*",
+        statusCode: 301,
+      },
+    ];
+  },
 };
 
 export default nextConfig;
