@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient, ApprovalStatus } from '@prisma/tenant-client';
 import { calendarDay, getWorkspaceTimezone } from '../utils/workspaceTime';
+import { resolveWorkingDays } from './leaveRules';
 import type { PermissionScope } from '../utils/permissionScope';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -169,6 +170,24 @@ export class OvertimeService {
     return Math.round((annual / STANDARD_HOURS_PER_YEAR) * 100) / 100;
   }
 
+  /**
+   * The multiplier a date earns under the workspace's overtime policy: the
+   * holiday rate on a holiday, the weekend rate on a non-working day, the base
+   * rate otherwise. Falls back to 1.5× / 2× / 2.5× when no policy sets one.
+   */
+  async rateForDate(date: Date, workspaceId: string, db: PrismaClient): Promise<number> {
+    const [policy, holiday, workingDays] = await Promise.all([
+      this.getPolicy(workspaceId, db),
+      db.holiday.findFirst({ where: { workspaceId, deletedAt: null, date }, select: { id: true } }),
+      resolveWorkingDays(workspaceId, db),
+    ]);
+    const base = policy?.baseMultiplier || DEFAULT_RATE_MULTIPLIER;
+    if (holiday) return policy?.holidayMultiplier ?? 2.5;
+    const weekday = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][date.getUTCDay()]!;
+    if (!workingDays.has(weekday)) return policy?.weekendMultiplier ?? 2;
+    return base;
+  }
+
   async getPolicy(workspaceId: string, db: PrismaClient): Promise<OvertimePolicyRow | null> {
     const policy =
       (await db.overtimePolicy.findFirst({ where: { workspaceId, isActive: true, deletedAt: null } })) ??
@@ -226,7 +245,11 @@ export class OvertimeService {
     }
     await this.assertHours(input.hours, { employeeId, date }, workspaceId, db);
 
-    const rateMultiplier = parseRateMultiplier(input.rate);
+    // The rate comes from the date and the policy. Only someone pricing another
+    // person's overtime (the controller decides) may set it by hand.
+    const rateMultiplier = input.rate !== undefined && input.rate !== null && input.rate !== ''
+      ? parseRateMultiplier(input.rate)
+      : await this.rateForDate(date, workspaceId, db);
     const hourlyRate = input.hourlyRate ?? (await this.hourlyRateFor(employeeId, workspaceId, db));
     const amountCents = Math.round(input.hours * hourlyRate * rateMultiplier * 100);
 

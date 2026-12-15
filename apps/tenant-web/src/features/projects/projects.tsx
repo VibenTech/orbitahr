@@ -931,7 +931,7 @@ function TaskDetail({ task, project, empMap, employees, onClose, isSubtask: isSu
           <div className="mt-6 grid grid-cols-2 gap-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Priority</p>
-              <select value={task.priority} disabled={!canEdit} aria-label="Priority" onChange={(e) => updateTask({ id: task.id, patch: { priority: e.target.value as Task["priority"] } }, { onSuccess: () => toast.success("Priority updated"), onError })} className={cn("mt-1 h-7 rounded-md border-0 px-2 py-0 text-[12px] font-medium", prio.color)}>
+              <select value={task.priority} disabled={!canEdit} aria-label="Priority" onChange={(e) => updateTask({ id: task.id, patch: { priority: e.target.value as Task["priority"] } }, { onSuccess: () => toast.success("Priority updated"), onError })} className={cn("mt-1 h-7 rounded-md border-0 px-2 py-0 text-[12px] font-medium disabled:cursor-default disabled:appearance-none disabled:opacity-100", prio.color)}>
                 <option value="URGENT">Urgent</option><option value="HIGH">High</option><option value="MEDIUM">Medium</option><option value="LOW">Low</option>
               </select>
             </div>

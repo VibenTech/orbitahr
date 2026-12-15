@@ -596,7 +596,7 @@ function AwardsTab() {
       iconTone: "warning",
       submitLabel: "Send nomination",
       fields: [
-        { name: "nomineeId", label: "Who", type: "select", optionsSource: "employees", required: true, colSpan: 2 },
+        { name: "nomineeId", label: "Who", type: "select", optionsSource: "colleagues", required: true, colSpan: 2 },
         { name: "note", label: "Why they deserve it", type: "textarea", colSpan: 2 },
       ],
       onSubmit: async (values) => {

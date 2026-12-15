@@ -29,6 +29,7 @@ import {
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
 
 export type Column<T> = {
   key: string;
@@ -42,6 +43,8 @@ export type Column<T> = {
   align?: "left" | "right" | "center";
   hideable?: boolean;
   defaultHidden?: boolean;
+  /** Text for this column in the built-in CSV export. Falls back to the row field, then sortValue. */
+  exportValue?: (row: T) => string | number | null | undefined;
 };
 
 export type DataTableProps<T> = {
@@ -72,8 +75,11 @@ export type DataTableProps<T> = {
   onPrimaryAction?: () => void;
   primaryActionLabel?: string;
   exportable?: boolean;
-  /** Called when the toolbar "Export" button is clicked (exports all filtered rows, not just selected). */
+  /** Called when the toolbar "Export" button is clicked (exports all filtered rows, not just selected).
+   *  Without it, the table downloads the rows it is showing (after search) as a CSV of the visible columns. */
   onExport?: () => void;
+  /** File name (without extension) for the built-in CSV export. */
+  exportFileName?: string;
   stickyFirstColumn?: boolean;
   defaultSort?: { key: string; dir: "asc" | "desc" };
   caption?: string;
@@ -113,6 +119,7 @@ export function DataTable<T extends object>({
   primaryActionLabel,
   exportable = true,
   onExport,
+  exportFileName,
   stickyFirstColumn = true,
   defaultSort,
   caption,
@@ -201,6 +208,42 @@ export function DataTable<T extends object>({
     });
   };
 
+  // Built-in export: what the user sees (search + sort applied, every page), visible columns only.
+  const exportVisibleRows = () => {
+    if (sorted.length === 0) {
+      toast.error("Nothing to export");
+      return;
+    }
+    const cols = visibleColumns.filter((c) => c.key !== "actions" && c.header.trim() !== "");
+    const text = (row: T, col: Column<T>): string => {
+      let v: unknown = col.exportValue
+        ? col.exportValue(row)
+        : (row as Record<string, unknown>)[col.key];
+      if (v === undefined || v === null || typeof v === "object") v = col.sortValue ? col.sortValue(row) : "";
+      // sortValue sometimes hands back a timestamp in ms
+      if (typeof v === "number" && v > 1e11 && v < 1e14) return new Date(v).toISOString().slice(0, 10);
+      // ISO timestamps read better as plain dates in a spreadsheet
+      if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z?$/.test(v)) return v.slice(0, 10);
+      return v === undefined || v === null ? "" : String(v);
+    };
+    const esc = (v: string) => (/[",\n\r]/.test(v) || /^[=+\-@]/.test(v) ? `"${(/^[=+\-@]/.test(v) ? "'" : "") + v.replace(/"/g, '""')}"` : v);
+    const lines = [cols.map((c) => esc(c.header)).join(","), ...sorted.map((r) => cols.map((c) => esc(text(r, c))).join(","))];
+    const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    const fallbackName = (caption || window.location.pathname.split("/").filter(Boolean).join("-") || "export")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    a.download = `${exportFileName ?? fallbackName}-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${sorted.length} row${sorted.length === 1 ? "" : "s"}`);
+  };
+
   const selectedRows = sorted.filter((r) => selected.has(getRowId(r)));
   const hasSelection = bulkActions && bulkActions.length > 0;
 
@@ -222,7 +265,7 @@ export function DataTable<T extends object>({
         </div>
         <div className="flex items-center gap-2">
           {exportable && (
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={onExport}>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={onExport ?? exportVisibleRows}>
               <Download className="h-4 w-4" />
               Export
             </Button>

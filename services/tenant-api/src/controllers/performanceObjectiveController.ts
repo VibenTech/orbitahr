@@ -6,6 +6,7 @@ import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { hasPermission } from '../utils/hasPermission';
 
 function firstString(v: unknown): string | undefined {
   if (typeof v === 'string' && v.trim()) return v;
@@ -71,6 +72,36 @@ export class PerformanceObjectiveController {
       res.json({ success: true, message: 'Objective updated', data: row });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to update objective';
+      res.status(message === 'Objective not found' ? 404 : 400).json(errorResponse(message));
+    }
+  }
+
+  // POST /api/performance-objectives/:id/progress — the owner checks in on their own OKR.
+  async updateProgress(req: Request, res: Response): Promise<void> {
+    try {
+      const db = getDb(req);
+      const id = req.params.id as string;
+      const existing = await performanceObjectiveService.getById(id, req.user!.workspaceId!, db);
+      const viewer = existing ? await performanceViewer(req) : null;
+      if (!existing || !viewer || !canSeeSubject(viewer, existing.ownerId)) {
+        res.status(404).json(errorResponse('Objective not found'));
+        return;
+      }
+      const isOwner = !!req.user!.employeeId && existing.ownerId === req.user!.employeeId;
+      if (!isOwner && !req.user!.isSuperAdmin && !hasPermission(req.user!, 'performance:edit')) {
+        res.status(403).json(errorResponse('Only the owner of this objective can update its progress'));
+        return;
+      }
+      const body = req.body ?? {};
+      const row = await performanceObjectiveService.updateProgress(
+        id,
+        { keyResults: body.keyResults, status: body.status, confidence: body.confidence },
+        req.user!.workspaceId!,
+        db,
+      );
+      res.json({ success: true, message: 'Progress updated', data: row });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to update progress';
       res.status(message === 'Objective not found' ? 404 : 400).json(errorResponse(message));
     }
   }

@@ -136,6 +136,11 @@ const tooltipStyle = {
  * Module
  * -------------------------------------------------------------------------- */
 
+/** Turned up that day: on time, late, or a half day. */
+function cameIn(a: { status: string; checkIn?: string | null }): boolean {
+  return a.status === "PRESENT" || a.status === "LATE" || a.status === "HALF_DAY" || !!a.checkIn;
+}
+
 export function AttendanceModule() {
   // ─── TanStack Query data ────────────────────────────────────
   const { items: attendance, total, truncated, isLoading, isError: attError, refetch: refetchAtt } = useAttendanceFeed();
@@ -165,14 +170,15 @@ export function AttendanceModule() {
   const todayRows = React.useMemo(() => attendance.filter((a) => a.date.slice(0, 10) === todayKey), [attendance, todayKey]);
 
   // ─── KPI stats (computed from live data, today only) ────────────────
-  const presentCount = todayRows.filter((a) => a.status === "PRESENT").length;
+  // "Present" means turned up: on time, late, or a short (half) day all count.
+  const presentCount = todayRows.filter(cameIn).length;
   const lateCount = todayRows.filter((a) => a.status === "LATE" || a.isLate).length;
   const onLeaveCount = todayRows.filter((a) => a.status === "ON_LEAVE").length;
   const absentCount = todayRows.filter((a) => a.status === "ABSENT").length;
-  const onTimePct = todayRows.length > 0 ? Math.round(((presentCount + lateCount) / todayRows.length) * 1000) / 10 : 0;
+  const onTimePct = todayRows.length > 0 ? Math.round((presentCount / todayRows.length) * 1000) / 10 : 0;
 
   const breakdown = [
-    { name: "Present", value: presentCount, fill: "oklch(0.62 0.15 150)" },
+    { name: "Present", value: Math.max(presentCount - lateCount, 0), fill: "oklch(0.62 0.15 150)" },
     { name: "Late", value: lateCount, fill: "oklch(0.74 0.16 75)" },
     { name: "On leave", value: onLeaveCount, fill: "oklch(0.6 0.14 240)" },
     { name: "Absent", value: absentCount, fill: "oklch(0.58 0.21 27)" },
@@ -190,9 +196,10 @@ export function AttendanceModule() {
     for (const a of attendance) {
       const bucket = byKey.get(a.date.slice(0, 10));
       if (!bucket) continue;
-      if (a.status === "PRESENT") bucket.present += 1;
-      else if (a.status === "LATE") bucket.late += 1;
-      else if (a.status === "ON_LEAVE") bucket.leave += 1;
+      if (cameIn(a)) {
+        bucket.present += 1;
+        if (a.status === "LATE" || a.isLate) bucket.late += 1;
+      } else if (a.status === "ON_LEAVE") bucket.leave += 1;
       else if (a.status === "ABSENT") bucket.absent += 1;
     }
     return days;

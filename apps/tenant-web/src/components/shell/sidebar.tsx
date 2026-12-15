@@ -243,7 +243,7 @@ export function Sidebar() {
           {!sidebarCollapsed && (
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-semibold text-foreground">Ask Orbita AI</p>
-              <p className="truncate text-[11px] text-muted-foreground">Policy search, reports...</p>
+              <p className="truncate text-[11px] text-muted-foreground">Coming soon</p>
             </div>
           )}
         </button>

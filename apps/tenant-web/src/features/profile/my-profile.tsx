@@ -388,9 +388,13 @@ function Field({
   className?: string;
   children: React.ReactNode;
 }) {
+  // Tie the label to its input so clicking it focuses the field and screen readers name it.
+  const autoId = React.useId();
+  const child = React.isValidElement<{ id?: string }>(children) ? children : null;
+  const inputId = child?.props.id ?? autoId;
   return (
     <div className={className}>
-      <Label className="mb-1.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+      <Label htmlFor={child ? inputId : undefined} className="mb-1.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
         {Icon && <Icon className="h-3.5 w-3.5" />}
         {label}
         {locked && (
@@ -399,7 +403,7 @@ function Field({
           </span>
         )}
       </Label>
-      {children}
+      {child && !child.props.id ? React.cloneElement(child, { id: inputId }) : children}
     </div>
   );
 }

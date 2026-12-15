@@ -13,6 +13,7 @@ router.get('/:id', requirePermission('performance:view'), controller.getById.bin
 router.post('/', requirePermission('performance:create'), controller.create.bind(controller));
 router.post('/bulk', requirePermission('performance:delete'), controller.bulk.bind(controller));
 router.post('/:id/duplicate', requirePermission('performance:create'), controller.duplicate.bind(controller));
+router.post('/:id/progress', requirePermission('performance:view'), controller.updateProgress.bind(controller));
 router.patch('/:id', requirePermission('performance:edit'), controller.update.bind(controller));
 router.put('/:id', requirePermission('performance:edit'), controller.update.bind(controller));
 router.delete('/:id', requirePermission('performance:delete'), controller.remove.bind(controller));

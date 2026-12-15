@@ -416,7 +416,18 @@ router.post(
         data: { taskId, authorEmployeeId, content: req.body.content },
         include: commentInclude,
       });
-      void notifyPeople([...task.assigneeIds, task.createdByEmployeeId].filter((id) => id !== authorEmployeeId), 'New comment', `${commentShape(c).authorName ?? 'Someone'} commented on "${task.title}".`, req.user!.workspaceId!, db);
+      // Everyone in the conversation hears about a reply: assignees, the creator and earlier commenters.
+      const earlier = await (db as any).taskComment.findMany({
+        where: { taskId, deletedAt: null, authorEmployeeId: { not: null } },
+        select: { authorEmployeeId: true },
+        distinct: ['authorEmployeeId'],
+      });
+      const audience = [...new Set<string>([
+        ...task.assigneeIds,
+        task.createdByEmployeeId,
+        ...earlier.map((e: { authorEmployeeId: string }) => e.authorEmployeeId),
+      ].filter((id): id is string => !!id && id !== authorEmployeeId))];
+      void notifyPeople(audience, 'New comment', `${commentShape(c).authorName ?? 'Someone'} commented on "${task.title}".`, req.user!.workspaceId!, db);
       res.status(201).json(successResponse(commentShape(c), 'Comment added'));
     } catch (err) {
       logApiError(req, 'tasks.addComment', err);

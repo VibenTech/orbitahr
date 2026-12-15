@@ -175,6 +175,45 @@ export class PerformanceObjectiveService {
     return toRow(row);
   }
 
+  /**
+   * Progress check-in: current values of existing key results, plus status and
+   * confidence. Nothing else changes — titles, targets and owner stay as set.
+   */
+  async updateProgress(
+    id: string,
+    input: { keyResults?: Array<{ id?: unknown; currentValue?: unknown }>; status?: unknown; confidence?: unknown },
+    workspaceId: string,
+    db: PrismaClient,
+  ): Promise<PerformanceObjectiveRow> {
+    const existing = await db.performanceObjective.findFirst({ where: { id, workspaceId, deletedAt: null }, select: { id: true } });
+    if (!existing) throw new Error('Objective not found');
+
+    const STATUSES = ['ON_TRACK', 'AT_RISK', 'OFF_TRACK', 'COMPLETED'];
+    const CONFIDENCE = ['LOW', 'MEDIUM', 'HIGH'];
+    const data: Prisma.PerformanceObjectiveUpdateInput = {};
+    if (input.status !== undefined) {
+      if (!STATUSES.includes(String(input.status))) throw new Error('Status must be on track, at risk, off track or completed');
+      data.status = input.status as Prisma.PerformanceObjectiveUpdateInput['status'];
+    }
+    if (input.confidence !== undefined) {
+      if (!CONFIDENCE.includes(String(input.confidence))) throw new Error('Confidence must be low, medium or high');
+      data.confidence = input.confidence as Prisma.PerformanceObjectiveUpdateInput['confidence'];
+    }
+
+    const updates: Prisma.PrismaPromise<unknown>[] = [];
+    for (const kr of Array.isArray(input.keyResults) ? input.keyResults : []) {
+      if (typeof kr?.id !== 'string') continue;
+      const value = Number(kr.currentValue);
+      if (!Number.isFinite(value) || value < 0) throw new Error('Progress must be a number of 0 or more');
+      // Scoped to this objective so an id from someone else's objective does nothing.
+      updates.push(db.performanceKeyResult.updateMany({ where: { id: kr.id, objectiveId: id }, data: { currentValue: value } }));
+    }
+    await db.$transaction([...updates, db.performanceObjective.update({ where: { id }, data })]);
+
+    const row = await db.performanceObjective.findFirst({ where: { id }, include: OBJECTIVE_INCLUDE });
+    return toRow(row!);
+  }
+
   async softDelete(id: string, workspaceId: string, db: PrismaClient): Promise<void> {
     const existing = await db.performanceObjective.findFirst({ where: { id, workspaceId, deletedAt: null }, select: { id: true } });
     if (!existing) throw new Error('Objective not found');

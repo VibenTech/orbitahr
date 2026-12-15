@@ -600,6 +600,7 @@ export type OneOnOneStatus = "SCHEDULED" | "COMPLETED" | "CANCELLED";
 export type OneOnOne = BaseEntity & {
   organizerId: string;
   organizerName: string;
+  organizerRole?: string | null;
   attendeeId: string;
   attendeeName: string;
   attendeeRole: string | null;
@@ -1165,6 +1166,10 @@ export type Announcement = BaseEntity & {
   publishDate?: string;
   views?: number;
   reactions?: number;
+  /** Count per emoji. */
+  reactionCounts?: Record<string, number>;
+  /** Emojis the viewer reacted with. */
+  myReactions?: string[];
 };
 
 export type InAppNotification = BaseEntity & {

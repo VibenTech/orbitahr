@@ -609,8 +609,11 @@ function ActivityTab({ employeeId, open }: { employeeId: string; open: boolean }
 
 /* ---------- helpers ---------- */
 
-function calcTenure(iso: string): string {
+function calcTenure(iso: string | null | undefined): string {
+  // The start date is hidden from people who can't see employment details.
+  if (!iso) return "—";
   const start = new Date(iso);
+  if (Number.isNaN(start.getTime())) return "—";
   const now = new Date();
   const years = now.getFullYear() - start.getFullYear();
   const months = now.getMonth() - start.getMonth();

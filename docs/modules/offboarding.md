@@ -27,7 +27,7 @@ start ──► IN_PROGRESS ──complete──► COMPLETED   (employee TERMIN
    - The task's assignee: that task.
    - The leaver's manager: any task.
    - The leaving employee: tasks that aren't **IT, Finance or Legal** (those categories are sensitive), unless assigned to them.
-4. **Exit interview** — `POST /api/offboarding/:id/exit-interview` stores responses, a rating and a summary. HR submissions record who conducted it. **Only HR can read the responses**; for everyone else, `responses` is stripped from list and detail views.
+4. **Exit interview** — `POST /api/offboarding/:id/exit-interview` stores responses, a rating and a summary. HR submissions record who conducted it. **Only HR can read the responses**; for everyone else, `responses` is stripped from list and detail views. The exit-interview list (`GET /exit-interviews`) and retention-risk list are for people who see offboarding across the **whole workspace** (`offboarding:view` at `all` scope, or Super Admin); team managers and employees get an empty list, since the feedback is often about them.
 5. **Complete** (`PATCH /:id/status` → `COMPLETED`), in one transaction:
    - Employee → `TERMINATED`, `endDate` = last working date.
    - Their user account → `SUSPENDED`.

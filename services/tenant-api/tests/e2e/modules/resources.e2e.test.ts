@@ -3,7 +3,7 @@
  * simple records behind each module. Workflow-heavy modules (leave, payroll,
  * expenses, onboarding…) have their own suites.
  */
-import { beforeAll, describe } from 'bun:test';
+import { beforeAll, describe, expect, it } from 'bun:test';
 import { setupWorld, db, day, type World } from '../harness';
 import { crudContract } from '../crud';
 
@@ -222,6 +222,11 @@ describe('Resources & compliance', () => {
     name: 'Document template', base: '/api/document-templates',
     create: (w) => ({ name: w.uniq('Offer letter'), category: 'HR', body: 'Dear {{firstName}} {{lastName}}' }),
     update: () => ({ isActive: false }),
+  });
+  it('folders and letter templates are company-wide: an employee cannot create them', async () => {
+    const w = await W();
+    expect((await w.employee.api.post('/api/document-folders', { name: w.uniq('Mine') })).status).toBe(403);
+    expect((await w.employee.api.post('/api/document-templates', { name: w.uniq('Mine'), body: 'Hi' })).status).toBe(403);
   });
   for (const [name, base, create] of [
     ['Compliance policy', '/api/compliance', (w: World) => ({ name: w.uniq('Data protection'), category: 'Privacy' })],

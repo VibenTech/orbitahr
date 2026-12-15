@@ -278,32 +278,20 @@ function NotifList({
  * -------------------------------------------------------------------------- */
 
 function PreferencesCard() {
+  // Only browser push is a real per-person switch today. The category and digest
+  // toggles that used to sit here only wrote to localStorage and changed nothing.
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-[15px]">Preferences</CardTitle>
         <CardDescription>Control how and when you receive alerts</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-6 pt-0">
-        <div className="space-y-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Delivery channels</p>
-          <div className="space-y-1">
-            <PushToggle />
-            <PrefToggle label="In-app" description="Show notifications in the bell dropdown" defaultOn storageKey="channel-inapp" />
-            <PrefToggle label="Email digest" description="Daily summary at 9:00 local time" defaultOn storageKey="channel-email" />
-          </div>
-        </div>
-        <div className="space-y-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Categories</p>
-          <div className="space-y-1">
-            <PrefToggle label="Approvals" description="Leave, expense, and document approvals" defaultOn storageKey="cat-approvals" />
-            <PrefToggle label="Mentions" description="When someone @mentions you" defaultOn storageKey="cat-mentions" />
-            <PrefToggle label="Payroll" description="Pay runs, corrections, and tax updates" defaultOn storageKey="cat-payroll" />
-            <PrefToggle label="Calendar" description="Meetings and reminders" defaultOn={false} storageKey="cat-calendar" />
-            <PrefToggle label="System" description="Maintenance and security alerts" defaultOn storageKey="cat-system" />
-            <PrefToggle label="Recognition" description="Kudos and achievements" defaultOn={false} storageKey="cat-recognition" />
-          </div>
-        </div>
+      <CardContent className="space-y-4 pt-0">
+        <PushToggle />
+        <p className="px-2 text-[12px] leading-relaxed text-muted-foreground">
+          In-app notifications always show in the bell. Which emails go out is set for the whole workspace by your
+          admin. Choosing categories for yourself isn&apos;t available yet.
+        </p>
       </CardContent>
     </Card>
   );
@@ -352,27 +340,3 @@ function PushToggle() {
   );
 }
 
-function PrefToggle({ label, description, defaultOn, storageKey }: { label: string; description: string; defaultOn: boolean; storageKey: string }) {
-  const key = `orbitahr-notif-${storageKey}`;
-  const [on, setOn] = React.useState(() => {
-    if (typeof window === "undefined") return defaultOn;
-    const stored = localStorage.getItem(key);
-    return stored !== null ? stored === "true" : defaultOn;
-  });
-
-  const handleToggle = (checked: boolean) => {
-    setOn(checked);
-    if (typeof window !== "undefined") localStorage.setItem(key, String(checked));
-    toast.success(`${label} ${checked ? "enabled" : "disabled"}`);
-  };
-
-  return (
-    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg p-2 transition-colors hover:bg-muted/40">
-      <div className="min-w-0">
-        <p className="text-[13px] font-medium text-foreground">{label}</p>
-        <p className="text-[11px] text-muted-foreground">{description}</p>
-      </div>
-      <Switch checked={on} onCheckedChange={handleToggle} aria-label={label} />
-    </label>
-  );
-}

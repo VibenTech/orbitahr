@@ -4,6 +4,7 @@ import { overtimeService, type OvertimeViewer } from '../services/overtimeServic
 import { auditService } from '../services/auditService';
 import { resolveWidestScope } from '../utils/permissionScope';
 import { isDecidingOwnRequest } from '../utils/ownDecision';
+import { hasPermission } from '../utils/hasPermission';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
@@ -117,8 +118,13 @@ export class OvertimeController {
         res.status(guard.status).json(errorResponse(guard.message));
         return;
       }
+      // Nobody prices their own overtime: the rate follows the date (working day,
+      // weekend, holiday). Someone with overtime:edit logging it for another
+      // person may still set it by hand.
+      const forSelf = !body.employeeId || body.employeeId === req.user!.employeeId;
+      const mayPrice = !forSelf && hasPermission(req.user!, 'overtime:edit');
       const row = await overtimeService.create(
-        { employeeId: body.employeeId, date: body.date, hours: Number(body.hours), rate: body.rate, reason: body.reason },
+        { employeeId: body.employeeId, date: body.date, hours: Number(body.hours), rate: mayPrice ? body.rate : undefined, reason: body.reason },
         req.user!.employeeId ?? '',
         req.user!.workspaceId!,
         getDb(req),

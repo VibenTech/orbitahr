@@ -47,6 +47,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { openActionById } from "@/lib/orbita/action-registry";
+import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
 import { useDocuments, useDocumentFolders, useDocumentTemplates, useEmployeeDocuments, useEmployees } from "@/hooks/use-entities";
@@ -143,7 +144,11 @@ function exportDocuments(docs: Document[]) {
 export function DocumentsModule() {
   const [view, setView] = React.useState<"grid" | "list">("grid");
   const [selectedFolder, setSelectedFolder] = React.useState<string | null>(null);
+  // A signature notice links to ?tab=esign, so the signer lands on what they need to sign.
   const [activeTab, setActiveTab] = React.useState("all");
+  React.useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "esign") setActiveTab("esign");
+  }, []);
 
   const user = useUser();
   const { scope: employeeDocScope } = usePermission("document", "view");
@@ -679,6 +684,7 @@ function ESignTab({ docs, currentEmployeeId, isError, onRetry }: { docs: Documen
       header: "Actions",
       align: "right",
       hideable: false,
+      width: "260px",
       cell: (r) => {
         const isSigner = r.signerEmployeeId === currentEmployeeId;
         return (
@@ -690,7 +696,14 @@ function ESignTab({ docs, currentEmployeeId, isError, onRetry }: { docs: Documen
                   size="sm"
                   className="gap-1.5"
                   disabled={sign.isPending}
-                  onClick={() => sign.mutateAsync(r.id).then(() => toast.success(`${r.name} signed`)).catch((e) => toast.error(e.message))}
+                  onClick={() =>
+                    openConfirm({
+                      title: `Sign "${r.name}"?`,
+                      description: "Your signature is recorded with today's date and the sender is notified. Open the document first if you haven't read it.",
+                      confirmLabel: "Sign",
+                      onConfirm: () => sign.mutateAsync(r.id).then(() => { toast.success(`${r.name} signed`); }).catch((e) => { toast.error(e.message); }),
+                    })
+                  }
                 >
                   <FileText className="h-3.5 w-3.5" /> Sign
                 </Button>
@@ -699,13 +712,21 @@ function ESignTab({ docs, currentEmployeeId, isError, onRetry }: { docs: Documen
                   size="sm"
                   className="text-destructive"
                   disabled={decline.isPending}
-                  onClick={() => decline.mutateAsync(r.id).then(() => toast.success("Signature declined")).catch((e) => toast.error(e.message))}
+                  onClick={() =>
+                    openConfirm({
+                      title: `Decline to sign "${r.name}"?`,
+                      description: "The sender is told you declined. They will need to send it again.",
+                      tone: "destructive",
+                      confirmLabel: "Decline",
+                      onConfirm: () => decline.mutateAsync(r.id).then(() => { toast.success("Signature declined"); }).catch((e) => { toast.error(e.message); }),
+                    })
+                  }
                 >
                   Decline
                 </Button>
               </>
             )}
-            <Button variant="ghost" size="icon-sm" aria-label="View" onClick={() => window.open(r.fileUrl ?? "#", "_blank")}>
+            <Button variant="ghost" size="icon-sm" aria-label="View" disabled={!r.fileUrl} onClick={() => r.fileUrl && window.open(r.fileUrl, "_blank")}>
               <Eye className="h-4 w-4" />
             </Button>
             <EntityRowActions entity="documents" module="document" id={r.id} name={r.name} editActionId="upload-document" />

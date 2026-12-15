@@ -191,19 +191,29 @@ function ReactionBar({ announcement: a, size = "default" }: { announcement: Anno
 
   return (
     <div className="flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-      {(a.reactions ?? 0) > 0 && (
-        <button
-          onClick={() => doReact("❤️")}
-          disabled={react.isPending}
-          className={cn(
-            "inline-flex items-center gap-1 rounded-md border border-border bg-card text-[12px] transition-colors hover:border-primary/30 hover:bg-primary/5 disabled:opacity-60",
-            pad,
-          )}
-        >
-          <span>❤️</span>
-          <span className="tabular-nums text-muted-foreground">{a.reactions}</span>
-        </button>
-      )}
+      {/* One chip per emoji; yours is highlighted and clicking it takes your reaction back. */}
+      {Object.entries(a.reactionCounts ?? {})
+        .filter(([, n]) => n > 0)
+        .map(([emoji, n]) => {
+          const mine = (a.myReactions ?? []).includes(emoji);
+          return (
+            <button
+              key={emoji}
+              onClick={() => doReact(emoji)}
+              disabled={react.isPending}
+              aria-pressed={mine}
+              title={mine ? `Remove your ${emoji}` : `React ${emoji}`}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-md border text-[12px] transition-colors hover:border-primary/30 hover:bg-primary/5 disabled:opacity-60",
+                mine ? "border-primary/40 bg-primary/10" : "border-border bg-card",
+                pad,
+              )}
+            >
+              <span>{emoji}</span>
+              <span className="tabular-nums text-muted-foreground">{n}</span>
+            </button>
+          );
+        })}
       <Popover>
         <PopoverTrigger asChild>
           <button
@@ -279,13 +289,13 @@ function AnnouncementDetailDialog({
             <Users className="h-3 w-3" /> {audienceLabel(a.audience)}
           </Badge>
           <Badge variant="secondary" size="sm" className="gap-1">
-            <Eye className="h-3 w-3" /> {a.views} views
+            <Eye className="h-3 w-3" /> {a.views} {a.views === 1 ? "view" : "views"}
           </Badge>
           <Badge variant="secondary" size="sm" className="gap-1">
-            <Heart className="h-3 w-3" /> {a.reactions} reactions
+            <Heart className="h-3 w-3" /> {a.reactions} {a.reactions === 1 ? "reaction" : "reactions"}
           </Badge>
         </div>
-        <DialogFooter className="sm:justify-between">
+        <DialogFooter className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <ReactionBar announcement={a} />
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
             Close
@@ -306,6 +316,10 @@ export function AnnouncementsModule() {
   const { recordView } = useAnnouncementEngagement();
   const canExport = useCan("announcements", "export");
   const canPost = useCan("announcements", "create");
+  const canEdit = useCan("announcements", "edit");
+  const canApprove = useCan("announcements", "approve");
+  // Scheduled, drafts, archive and analytics are for people who run announcements; readers get the feed.
+  const canManage = canPost || canEdit || canApprove;
 
   const [tab, setTab] = React.useState("feed");
   const [detail, setDetail] = React.useState<Announcement | null>(null);
@@ -331,9 +345,11 @@ export function AnnouncementsModule() {
         breadcrumbs={[{ label: "Work" }, { label: "Announcements" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setTab("archived")}>
-              <Archive className="h-4 w-4" /> Archive
-            </Button>
+            {canManage && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setTab("archived")}>
+                <Archive className="h-4 w-4" /> Archive
+              </Button>
+            )}
             {canExport && (
               <Button
                 variant="outline"
@@ -373,20 +389,22 @@ export function AnnouncementsModule() {
           icon={Megaphone}
           tone="primary"
         />
-        <StatCard
-          label="Scheduled"
-          value={isLoading ? "—" : totals.scheduled}
-          icon={Calendar}
-          tone="info"
-          footer={
-            <div className="flex items-center justify-between text-[13px]">
-              <span className="text-muted-foreground">{totals.drafts} drafts</span>
-              <button className="font-medium text-primary hover:underline" onClick={() => setTab("drafts")}>
-                View →
-              </button>
-            </div>
-          }
-        />
+        {canManage && (
+          <StatCard
+            label="Scheduled"
+            value={isLoading ? "—" : totals.scheduled}
+            icon={Calendar}
+            tone="info"
+            footer={
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="text-muted-foreground">{totals.drafts} drafts</span>
+                <button className="font-medium text-primary hover:underline" onClick={() => setTab("drafts")}>
+                  View →
+                </button>
+              </div>
+            }
+          />
+        )}
         <StatCard
           label="Views Avg"
           value={isLoading ? "—" : totals.viewsAvg}
@@ -406,18 +424,22 @@ export function AnnouncementsModule() {
           <TabsTrigger value="feed" className="gap-1.5">
             <Megaphone className="h-4 w-4" /> Feed
           </TabsTrigger>
-          <TabsTrigger value="scheduled" className="gap-1.5">
-            <Calendar className="h-4 w-4" /> Scheduled
-          </TabsTrigger>
-          <TabsTrigger value="drafts" className="gap-1.5">
-            <FileEdit className="h-4 w-4" /> Drafts
-          </TabsTrigger>
-          <TabsTrigger value="archived" className="gap-1.5">
-            <Archive className="h-4 w-4" /> Archived
-          </TabsTrigger>
-          <TabsTrigger value="analytics" className="gap-1.5">
-            <TrendingUp className="h-4 w-4" /> Analytics
-          </TabsTrigger>
+          {canManage && (
+            <>
+              <TabsTrigger value="scheduled" className="gap-1.5">
+                <Calendar className="h-4 w-4" /> Scheduled
+              </TabsTrigger>
+              <TabsTrigger value="drafts" className="gap-1.5">
+                <FileEdit className="h-4 w-4" /> Drafts
+              </TabsTrigger>
+              <TabsTrigger value="archived" className="gap-1.5">
+                <Archive className="h-4 w-4" /> Archived
+              </TabsTrigger>
+              <TabsTrigger value="analytics" className="gap-1.5">
+                <TrendingUp className="h-4 w-4" /> Analytics
+              </TabsTrigger>
+            </>
+          )}
         </TabsList>
 
         <TabsContent value="feed">
@@ -437,7 +459,12 @@ export function AnnouncementsModule() {
         </TabsContent>
       </Tabs>
 
-      <AnnouncementDetailDialog announcement={detail} open={!!detail} onOpenChange={(v) => !v && setDetail(null)} />
+      {/* Read the live row so views and reactions update while it's open. */}
+      <AnnouncementDetailDialog
+        announcement={detail ? (announcements.find((x) => x.id === detail.id) ?? detail) : null}
+        open={!!detail}
+        onOpenChange={(v) => !v && setDetail(null)}
+      />
     </ModuleScaffold>
   );
 }
@@ -529,7 +556,7 @@ function FeaturedCard({ announcement: a, onOpen }: { announcement: Announcement;
             <Users className="h-3 w-3" /> {audienceLabel(a.audience)}
           </Badge>
           <Badge variant="secondary" size="sm" className="gap-1">
-            <Eye className="h-3 w-3" /> {a.views} views
+            <Eye className="h-3 w-3" /> {a.views} {a.views === 1 ? "view" : "views"}
           </Badge>
         </div>
       </CardContent>
@@ -591,7 +618,7 @@ function FeedCard({ announcement: a, onOpen }: { announcement: Announcement; onO
             <Users className="h-3 w-3" /> {audienceLabel(a.audience)}
           </Badge>
           <Badge variant="secondary" size="sm" className="gap-1">
-            <Eye className="h-3 w-3" /> {a.views} views
+            <Eye className="h-3 w-3" /> {a.views} {a.views === 1 ? "view" : "views"}
           </Badge>
         </div>
       </CardContent>

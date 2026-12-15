@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { Check, ChevronLeft, ChevronRight, ShieldCheck } from "lucide-react";
 import type { FieldDef } from "@/components/shared/form-field";
 import { useCrud } from "@/hooks/use-crud";
+import { useAuthStore } from "@/lib/stores/auth-store";
 import { departmentService, positionService, employeeService, currencyService, leaveTypeService, scheduleService, roleService, performanceCycleService, performanceTemplateService, countryService, cityService, jobService, documentFolderService, benefitService, expenseCategoryService, salaryStructureService, taxSchemeService } from "@/services/crud";
 import { usePermission } from "@/hooks/use-permission";
 import { isFieldSensitive } from "@/lib/orbita/rbac";
@@ -33,6 +34,11 @@ const TONE_BG: Record<string, string> = {
   info: "bg-info/10 text-info ring-info/20",
   emerald: "bg-accent text-accent-foreground ring-accent/30",
 };
+
+/** Terminated employees stay on record but are no longer pickable for new work. */
+function hasLeft(e: { status?: string | null }): boolean {
+  return String(e.status ?? "").toUpperCase() === "TERMINATED";
+}
 
 export function ModalHost() {
   const { open, action, closeAction, confirmOpen, confirm, closeConfirm } = useModalStore();
@@ -100,7 +106,8 @@ export function ModalHost() {
   const { items: departments } = useCrud("departments", departmentService, { enabled: wants("departments") || wants("audiences") });
   const { items: positions } = useCrud("positions", positionService, { enabled: wants("positions") });
   const { items: currencies } = useCrud("currencies", currencyService, { enabled: wants("currencies") });
-  const { items: employeeCandidates } = useCrud("employees", employeeService, { enabled: wants("managers") || wants("employees") });
+  const { items: employeeCandidates } = useCrud("employees", employeeService, { enabled: wants("managers") || wants("employees") || wants("colleagues") });
+  const myEmployeeId = useAuthStore((s) => s.user?.employeeId);
   const { items: leaveTypeCandidates } = useCrud("leaveTypes", leaveTypeService, { enabled: wants("leaveTypes") || wants("leaveTypesEncashable") });
   const { items: scheduleCandidates } = useCrud("schedules", scheduleService, { enabled: wants("schedules") });
   const { items: roleCandidates } = useCrud("roles", roleService, { enabled: wants("roles") });
@@ -124,8 +131,11 @@ export function ModalHost() {
       // Audiences are matched by department name on the API (utils/audience.ts).
       audiences: [{ label: "Everyone", value: "all" }, { label: "Managers only", value: "managers" }, ...departments.map((d) => ({ label: d.name, value: d.name }))],
       positions: [...positions.map((p) => ({ label: p.name, value: p.id })), NONE_OPTION],
-      managers: [...employees, NONE_OPTION],
+      // Someone who has left can't manage anyone.
+      managers: [...employeeCandidates.filter((e) => e.id !== action?.editId && !hasLeft(e)).map((e) => ({ label: e.name, value: e.id })), NONE_OPTION],
       employees,
+      // People you can recognise or nominate: current staff other than yourself.
+      colleagues: employeeCandidates.filter((e) => e.id !== myEmployeeId && !hasLeft(e)).map((e) => ({ label: e.name, value: e.id })),
       benefits: benefitCandidates.map((b) => ({ label: b.name, value: b.id })),
       expenseCategories: expenseCategoryCandidates.filter((c) => c.isActive !== false).map((c) => ({ label: c.name, value: c.id })),
       // Only admin-enabled currencies (Settings -> Currencies) are offered here.
@@ -140,12 +150,13 @@ export function ModalHost() {
       // Cities are cascade-filtered by the form's currently selected country below.
       cities: cityCandidates.map((c) => ({ label: c.name, value: c.name, countryCode: c.countryCode })),
       jobs: jobCandidates.map((j) => ({ label: j.title, value: j.id })),
-      documentFolders: folderCandidates.map((f) => ({ label: f.name, value: f.name })),
+      // "General" is where the API files anything without a folder, so it is always offered.
+      documentFolders: ["General", ...folderCandidates.map((f) => f.name).filter((n) => n !== "General")].map((n) => ({ label: n, value: n })),
       // Both are optional on their forms, so each offers an explicit "none".
       salaryStructures: [NONE_OPTION, ...salaryStructureCandidates.filter((s) => s.isActive !== false).map((s) => ({ label: s.name, value: s.id }))],
       taxSchemes: [NONE_OPTION, ...taxSchemeCandidates.filter((t) => t.isActive !== false).map((t) => ({ label: t.name, value: t.id }))],
     };
-  }, [departments, positions, currencies, employeeCandidates, leaveTypeCandidates, scheduleCandidates, roleCandidates, cycleCandidates, templateCandidates, countryCandidates, cityCandidates, jobCandidates, folderCandidates, benefitCandidates, expenseCategoryCandidates, salaryStructureCandidates, taxSchemeCandidates, action?.editId]);
+  }, [departments, positions, currencies, employeeCandidates, myEmployeeId, leaveTypeCandidates, scheduleCandidates, roleCandidates, cycleCandidates, templateCandidates, countryCandidates, cityCandidates, jobCandidates, folderCandidates, benefitCandidates, expenseCategoryCandidates, salaryStructureCandidates, taxSchemeCandidates, action?.editId]);
 
   const withLiveOptions = React.useCallback(
     (fields: FieldDef[]): FieldDef[] =>

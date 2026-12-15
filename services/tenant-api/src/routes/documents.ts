@@ -56,6 +56,45 @@ const VISIBILITY_TO_DB: Record<string, string> = { private: 'PRIVATE', team: 'TE
 const VISIBILITY_FROM_DB: Record<string, string> = { PRIVATE: 'private', TEAM: 'team', WORKSPACE: 'company', ORGANIZATION: 'organization' };
 const SIG_FROM_DB: Record<string, string> = { NONE: 'none', AWAITING: 'awaiting', SIGNED: 'signed', DECLINED: 'declined', EXPIRED: 'expired' };
 
+/**
+ * Sharing with everyone is a company publication, not self-service: an
+ * employee's `document:create` covers their own files (private or team).
+ */
+function mayPublishCompanyWide(req: Request, dbVisibility: string): boolean {
+  if (dbVisibility !== 'WORKSPACE' && dbVisibility !== 'ORGANIZATION') return true;
+  return !!req.user!.isSuperAdmin || hasPermission(req.user!, 'document:edit');
+}
+const COMPANY_WIDE_DENIED = 'Only HR can share a document with the whole company. Choose Private or Team.';
+
+/** Where a signature notice takes the signer: the E-Signatures tab. */
+function signLink(documentId: string): string {
+  return `/documents?tab=esign&doc=${documentId}`;
+}
+
+/**
+ * Once the signer has answered, their "Signature requested" / "reminder"
+ * notices for that document are done with. Older notices carry no link, so
+ * they are matched on their text.
+ */
+async function clearSignatureNotices(userId: string, doc: { id: string; name: string }, db: any): Promise<void> {
+  try {
+    await db.notification.updateMany({
+      where: {
+        userId,
+        isRead: false,
+        OR: [
+          { actionUrl: signLink(doc.id) },
+          { title: 'Signature requested', message: `${doc.name} is awaiting your signature.` },
+          { title: 'Signature reminder', message: `Reminder: ${doc.name} is still awaiting your signature.` },
+        ],
+      },
+      data: { isRead: true },
+    });
+  } catch {
+    // A notice that can't be cleared mustn't undo the signature.
+  }
+}
+
 function employeeName(e: { firstName: string; lastName: string } | null | undefined): string | null {
   return e ? `${e.firstName} ${e.lastName}` : null;
 }
@@ -89,7 +128,8 @@ function transformDocument(row: any) {
     fileType: row.fileType,
     fileSize: row.fileSize,
     size: formatSize(row.fileSize),
-    fileUrl: row.fileUrl,
+    // Stored files are served through the authenticated proxy (same checks as the document).
+    fileUrl: row.fileUrl ?? (row.objectKey ? `/api/uploads/${row.objectKey}` : null),
     objectKey: row.objectKey,
     mimeType: row.mimeType,
     tags: Array.isArray(row.tags) ? row.tags : [],
@@ -269,6 +309,9 @@ router.post(
         res.status(403).json(errorResponse('You do not have permission to upload a document for this employee')); return;
       }
 
+      const visibility = VISIBILITY_TO_DB[String(b.visibility ?? 'private').toLowerCase()] ?? 'PRIVATE';
+      if (!mayPublishCompanyWide(req, visibility)) { res.status(403).json(errorResponse(COMPANY_WIDE_DENIED)); return; }
+
       const requireSignature = !!b.requireSignature;
       const signerEmployeeId = b.signerEmployeeId || null;
       if (requireSignature && !signerEmployeeId && !b.signerName) {
@@ -283,7 +326,7 @@ router.post(
         folder: b.folder || 'General',
         ownerEmployeeId,
         uploadedByEmployeeId: req.user!.employeeId ?? null,
-        visibility: VISIBILITY_TO_DB[String(b.visibility ?? 'private').toLowerCase()] ?? 'PRIVATE',
+        visibility,
         fileType,
         fileSize,
         fileUrl: b.fileUrl ?? null,
@@ -308,7 +351,7 @@ router.post(
             'Signature requested',
             `${row.name} is awaiting your signature.`,
             db,
-            { type: 'info', category: 'general' },
+            { type: 'info', category: 'general', actionUrl: signLink(row.id) },
           );
         }
       }
@@ -338,7 +381,12 @@ const updateDocument = async (req: Request, res: Response): Promise<void> => {
     const data: any = {};
     if (b.name !== undefined) data.name = b.name;
     if (b.folder !== undefined) data.folder = b.folder;
-    if (b.visibility !== undefined) data.visibility = VISIBILITY_TO_DB[String(b.visibility).toLowerCase()] ?? existing.visibility;
+    if (b.visibility !== undefined) {
+      data.visibility = VISIBILITY_TO_DB[String(b.visibility).toLowerCase()] ?? existing.visibility;
+      if (data.visibility !== existing.visibility && !mayPublishCompanyWide(req, data.visibility)) {
+        res.status(403).json(errorResponse(COMPANY_WIDE_DENIED)); return;
+      }
+    }
     if (b.tags !== undefined) data.tags = Array.isArray(b.tags) ? b.tags : existing.tags;
     if (b.requireSignature !== undefined) data.requireSignature = !!b.requireSignature;
     if (existing.signatureStatus === 'SIGNED' && b.objectKey !== undefined && b.objectKey !== existing.objectKey) {
@@ -440,6 +488,7 @@ router.post('/:id/sign', requirePermission('document:view'), param('id').notEmpt
       include: docInclude,
     });
     void notifyUploader(row, req.user!.employeeId, 'Document signed', 'signed', db);
+    await clearSignatureNotices(req.user!.userId, existing, db);
     res.json(successResponse(transformDocument(row), 'Document signed'));
   } catch (err) {
     logApiError(req, 'documents.sign', err);
@@ -465,6 +514,7 @@ router.post('/:id/decline', requirePermission('document:view'), param('id').notE
 
     const row = await (db as any).document.update({ where: { id }, data: { signatureStatus: 'DECLINED' }, include: docInclude });
     void notifyUploader(row, req.user!.employeeId, 'Signature declined', 'declined to sign', db);
+    await clearSignatureNotices(req.user!.userId, existing, db);
     res.json(successResponse(transformDocument(row), 'Signature declined'));
   } catch (err) {
     logApiError(req, 'documents.decline', err);
@@ -490,7 +540,7 @@ router.post('/:id/remind', requirePermission('document:edit'), param('id').notEm
         'Signature reminder',
         `Reminder: ${existing.name} is still awaiting your signature.`,
         db,
-        { type: 'warning', category: 'general' },
+        { type: 'warning', category: 'general', actionUrl: signLink(existing.id) },
       );
     }
     res.json(successResponse(null, 'Reminder sent'));

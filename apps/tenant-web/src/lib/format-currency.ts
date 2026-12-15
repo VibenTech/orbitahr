@@ -6,6 +6,8 @@
 export function formatCurrency(amount: number | null | undefined, symbol: string = "$"): string {
   if (amount === null || amount === undefined || Number.isNaN(amount)) return "—";
   const formatted = amount.toLocaleString("en-US", {
+    // Whole amounts stay whole ($1,200); anything with cents shows both digits ($45.50, not $45.5).
+    minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
     maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
   });
   return `${symbol}${formatted}`;

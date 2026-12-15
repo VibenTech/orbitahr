@@ -186,6 +186,16 @@ export class UploadController {
         return this.scopeCoversOwner(user, workspaceId, empDoc.employeeId, db);
       }
 
+      // An expense receipt: readable by whoever can see that claim (the
+      // claimant, their approvers, finance).
+      const claim = await db.expense.findFirst({
+        where: { receiptUrl: objectKey, workspaceId, deletedAt: null },
+        select: { employeeId: true },
+      });
+      if (claim) {
+        return this.scopeCoversOwner(user, workspaceId, claim.employeeId, db, 'expense');
+      }
+
       // No row references this key — it is orphaned/unknown; deny.
       return false;
     }
@@ -193,14 +203,15 @@ export class UploadController {
     return false;
   }
 
-  /** Whether the caller's document:view scope covers a doc owned by ownerEmployeeId. */
+  /** Whether the caller's `<module>:view` scope covers a record owned by ownerEmployeeId. */
   private async scopeCoversOwner(
     user: NonNullable<Request['user']>,
     workspaceId: string,
     ownerEmployeeId: string | null | undefined,
     db: PrismaClient,
+    module: 'document' | 'expense' = 'document',
   ): Promise<boolean> {
-    const scope = await resolveWidestScope(user.userId, workspaceId, 'document', 'view', db);
+    const scope = await resolveWidestScope(user.userId, workspaceId, module, 'view', db);
     if (!scope) return false;
     if (scope === 'all') return true;
     if (ownerEmployeeId && ownerEmployeeId === user.employeeId) return true;

@@ -1,4 +1,8 @@
 import type { Prisma, PrismaClient, OneOnOneStatus } from '@prisma/tenant-client';
+import { NotificationService } from './notificationService';
+import { getWorkspaceTimezone } from '../utils/workspaceTime';
+
+const notificationService = new NotificationService();
 
 /* ────────────────────────────────────────────────────────────────────
    One-on-one meeting service — a 1:1 between a manager (organizer) and one
@@ -22,6 +26,7 @@ export interface OneOnOneRow {
   id: string;
   organizerId: string;
   organizerName: string;
+  organizerRole: string | null;
   attendeeId: string;
   attendeeName: string;
   attendeeRole: string | null;
@@ -42,6 +47,7 @@ function toRow(m: OneOnOneWithRelations): OneOnOneRow {
     id: m.id,
     organizerId: m.organizerId,
     organizerName: fullName(m.organizer),
+    organizerRole: m.organizer?.jobTitle ?? null,
     attendeeId: m.attendeeId,
     attendeeName: fullName(m.attendee),
     attendeeRole: m.attendee.jobTitle ?? null,
@@ -191,18 +197,20 @@ export class OneOnOneService {
         select: { id: true, managerId: true, departmentId: true },
       });
 
+      // Anyone may book a 1:1 with their own manager or a direct report; wider scopes reach further.
+      const isReport = attendee.managerId === organizerId;
+      const isManager = organizer?.managerId === attendee.id;
       if (scope === 'own') {
-        throw new Error('You do not have permission to schedule 1:1 meetings with other employees');
+        if (!isReport && !isManager) {
+          throw new Error('You can schedule a 1:1 with your manager or your direct reports');
+        }
       } else if (scope === 'team') {
-        const isReport = attendee.managerId === organizerId;
-        const isManager = organizer?.managerId === attendee.id;
         if (!isReport && !isManager) {
           throw new Error('You may only schedule 1:1 meetings with your direct reports or manager');
         }
       } else if (scope === 'department') {
         const inDept = organizer?.departmentId && attendee.departmentId === organizer.departmentId;
-        const isReport = attendee.managerId === organizerId;
-        if (!inDept && !isReport) {
+        if (!inDept && !isReport && !isManager) {
           throw new Error('Attendee is outside your department scope');
         }
       }
@@ -225,6 +233,26 @@ export class OneOnOneService {
       },
       include: ONE_ON_ONE_INCLUDE,
     });
+
+    // Tell the other person. A failed notice mustn't undo the booking.
+    const invitee = await db.employee.findFirst({ where: { id: m.attendeeId, workspaceId }, select: { userId: true } });
+    if (invitee?.userId) {
+      const tz = await getWorkspaceTimezone(workspaceId, db).catch(() => 'UTC');
+      const when = new Intl.DateTimeFormat('en-US', {
+        timeZone: tz, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+      }).format(scheduledAt);
+      await Promise.resolve()
+        .then(() =>
+          notificationService.create(
+            invitee.userId!,
+            '1:1 scheduled',
+            `${fullName(m.organizer)} booked a 1:1 with you for ${when} (${m.durationMinutes} min).`,
+            db,
+            { type: 'info', category: 'general', actionUrl: '/performance-reviews?tab=11s' },
+          ),
+        )
+        .catch(() => null);
+    }
     return toRow(m);
   }
 
@@ -238,7 +266,7 @@ export class OneOnOneService {
   ): Promise<OneOnOneRow> {
     const existing = await db.oneOnOneMeeting.findFirst({
       where: { id, workspaceId },
-      select: { id: true, organizerId: true, attendeeId: true },
+      select: { id: true, organizerId: true, attendeeId: true, scheduledAt: true },
     });
     if (!existing) throw new Error('Meeting not found');
     if (!canSeeAll && existing.organizerId !== viewerEmployeeId && existing.attendeeId !== viewerEmployeeId) {
@@ -260,6 +288,9 @@ export class OneOnOneService {
     if (patch.agenda !== undefined) data.agenda = (patch.agenda as string) || null;
     if (patch.notes !== undefined) data.notes = (patch.notes as string) || null;
     const status = normalizeStatus(patch.status);
+    if (status === 'COMPLETED' && (scheduledAt ?? existing.scheduledAt).getTime() > Date.now()) {
+      throw new Error("This 1:1 hasn't happened yet. Mark it complete after the meeting.");
+    }
     if (status) data.status = status;
 
     const m = await db.oneOnOneMeeting.update({ where: { id }, data, include: ONE_ON_ONE_INCLUDE });

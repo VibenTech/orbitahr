@@ -30,6 +30,8 @@ export interface AnnouncementReader {
   employeeId: string | null;
   departmentId: string | null;
   canManage: boolean;
+  /** The viewer's login, so each row can say which reactions are theirs. */
+  userId?: string;
 }
 
 /**
@@ -65,6 +67,10 @@ export interface AnnouncementRow {
   publishDate: string;
   views: number;
   reactions: number;
+  /** Count per emoji, e.g. { "👍": 3, "🎉": 1 }. */
+  reactionCounts: Record<string, number>;
+  /** The emojis the viewer has reacted with. */
+  myReactions: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -104,7 +110,26 @@ async function resolveAuthors(authorIds: string[], db: PrismaClient): Promise<Ma
   return map;
 }
 
-function serialize(row: any, authorName: string): AnnouncementRow {
+type ReactionInfo = { counts: Map<string, Record<string, number>>; mine: Map<string, string[]> };
+
+async function loadReactions(ids: string[], userId: string | undefined, db: PrismaClient): Promise<ReactionInfo> {
+  const counts = new Map<string, Record<string, number>>();
+  const mine = new Map<string, string[]>();
+  if (ids.length === 0) return { counts, mine };
+  const rows = await db.announcementReaction.findMany({
+    where: { announcementId: { in: ids } },
+    select: { announcementId: true, emoji: true, userId: true },
+  });
+  for (const r of rows) {
+    const c = counts.get(r.announcementId) ?? {};
+    c[r.emoji] = (c[r.emoji] ?? 0) + 1;
+    counts.set(r.announcementId, c);
+    if (userId && r.userId === userId) mine.set(r.announcementId, [...(mine.get(r.announcementId) ?? []), r.emoji]);
+  }
+  return { counts, mine };
+}
+
+function serialize(row: any, authorName: string, reactions?: ReactionInfo): AnnouncementRow {
   return {
     id: row.id,
     title: row.title,
@@ -118,6 +143,8 @@ function serialize(row: any, authorName: string): AnnouncementRow {
     publishDate: (row.publishDate instanceof Date ? row.publishDate : new Date(row.publishDate)).toISOString(),
     views: row.viewsCount ?? 0,
     reactions: row.reactionsCount ?? 0,
+    reactionCounts: reactions?.counts.get(row.id) ?? {},
+    myReactions: reactions?.mine.get(row.id) ?? [],
     createdAt: (row.createdAt instanceof Date ? row.createdAt : new Date(row.createdAt)).toISOString(),
     updatedAt: (row.updatedAt instanceof Date ? row.updatedAt : new Date(row.updatedAt)).toISOString(),
   };
@@ -148,15 +175,21 @@ export const announcementService = {
       orderBy: [{ pinToTop: 'desc' }, { publishDate: 'desc' }],
       take: 200,
     });
-    const authors = await resolveAuthors(rows.map((r: any) => r.authorId).filter(Boolean), db);
-    return rows.map((r: any) => serialize(r, authors.get(r.authorId) ?? ''));
+    const [authors, reactions] = await Promise.all([
+      resolveAuthors(rows.map((r: any) => r.authorId).filter(Boolean), db),
+      loadReactions(rows.map((r: any) => r.id), reader.userId, db),
+    ]);
+    return rows.map((r: any) => serialize(r, authors.get(r.authorId) ?? '', reactions));
   },
 
   async getById(id: string, reader: AnnouncementReader, workspaceId: string, db: PrismaClient): Promise<AnnouncementRow | null> {
     const row = await db.announcement.findFirst({ where: { id, workspaceId, deletedAt: null, ...(await visibleAnnouncements(reader, workspaceId, db)) } });
     if (!row) return null;
-    const authors = await resolveAuthors([(row as any).authorId].filter(Boolean), db);
-    return serialize(row, authors.get((row as any).authorId) ?? '');
+    const [authors, reactions] = await Promise.all([
+      resolveAuthors([(row as any).authorId].filter(Boolean), db),
+      loadReactions([row.id], reader.userId, db),
+    ]);
+    return serialize(row, authors.get((row as any).authorId) ?? '', reactions);
   },
 
   async create(input: any, actor: AnnouncementActor, db: PrismaClient): Promise<AnnouncementRow> {

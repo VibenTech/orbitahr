@@ -40,11 +40,12 @@ Files are uploaded first with `POST /api/uploads` (category-specific allowed fil
 `/api/employee-documents`: an employee sees their own files, a manager their team's, HR everyone's (`You can only view your own documents`). Only HR/Admin can upload for someone else, or update or verify an entry.
 
 ## Access rules
-- A document's **visibility** decides who sees it: private (owner), **team** (the owner's department and direct reports), **workspace/organisation** (everyone). The person asked to sign always sees it.
+- A document's **visibility** decides who sees it: private (the owner, plus anyone whose `document:view` scope covers the owner — by default their manager at `team` and HR at `all`), **team** (the owner's department and direct reports), **workspace/organisation** (everyone — only people with `document:edit` may share a document this widely; an employee's own uploads are private or team). The person asked to sign always sees it.
 - Only the **assigned signer** can sign or decline. A manager can record the signature of a signer who has no login (name only). A document needing a signature must name a signer. Once signed, its file can't be replaced. The uploader is notified when it's signed or declined.
 - **Duplicate** needs sight of the original and makes a private copy. Bulk actions only apply to documents in the caller's scope.
 - File links (presign and proxy) apply the same checks as the document. Payslip files need `payroll:view` at `all`, résumés need `job:view`.
 - Filling a **letter template** for a real employee needs `document:edit` over that person, so nobody can preview a colleague's salary through a letter.
+- **Folders and letter templates are company-wide**, so creating one needs `document:edit`; the self-service `document:create` every employee holds only covers uploading their own files.
 - Employee documents: HR verifies within their scope, and nobody can verify their own.
 
 ## Permissions
@@ -77,12 +78,12 @@ Signing and declining need only `document:view`, because the signer check is wha
 | POST | `/api/documents/bulk` | `document:delete` |
 | DELETE | `/api/documents/:id` | `document:delete` |
 | GET | `/api/document-folders` | `document:view` |
-| POST | `/api/document-folders` | `document:create` |
+| POST | `/api/document-folders` | `document:edit` |
 | PATCH | `/api/document-folders/:id` | `document:edit` |
 | DELETE | `/api/document-folders/:id` | `document:delete` |
 | GET | `/api/document-templates` | `document:view` |
 | GET | `/api/document-templates/:id` | `document:view` |
-| POST | `/api/document-templates` | `document:create` |
+| POST | `/api/document-templates` | `document:edit` |
 | PATCH | `/api/document-templates/:id` | `document:edit` |
 | DELETE | `/api/document-templates/:id` | `document:delete` |
 | GET | `/api/document-templates/:id/preview` | `document:view` |

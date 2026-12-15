@@ -79,7 +79,15 @@ describe('Offboarding', () => {
     });
     expect(interview.status, JSON.stringify(interview.body)).toBe(200);
     expect(data<any>(interview).rating).toBe(4);
-    expect((await w.hr.api.get('/api/offboarding/exit-interviews')).status).toBe(200);
+    const hrInterviews = await w.hr.api.get('/api/offboarding/exit-interviews');
+    expect(hrInterviews.status).toBe(200);
+    expect((data<any[]>(hrInterviews)).length).toBeGreaterThan(0);
+    // Exit feedback is confidential: the leaver's colleagues and manager get an empty list.
+    for (const who of [w.employee, w.manager]) {
+      const r = await who.api.get('/api/offboarding/exit-interviews');
+      if (r.status === 200) expect(data<any[]>(r)).toEqual([]);
+      else expect(r.status).toBe(403);
+    }
     expect((await w.hr.api.get('/api/offboarding/retention-risk')).status).toBe(200);
 
     expect((await w.hr.api.patch(`/api/offboarding/${processId}/status`, { status: 'COMPLETED' })).status).toBe(200);

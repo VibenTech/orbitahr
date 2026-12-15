@@ -29,6 +29,8 @@ import { openActionById } from "@/lib/orbita/action-registry";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { openAction, openConfirm } from "@/lib/orbita/modal-store";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/api/client";
 import { usePerformance, usePerformanceCycles, usePerformanceObjectives, usePerformanceTemplates, useOneOnOnes, useEmployees } from "@/hooks/use-entities";
 import { useCalibrationBoard, useSetCalibrationRating } from "@/hooks/use-calibration";
 import { useCan } from "@/hooks/use-permission";
@@ -172,6 +174,12 @@ async function exportReviewsCsv() {
 /* ------------------------------------------------------------------ */
 
 export function PerformanceModule() {
+  // Notices link here with ?tab=… (e.g. a new 1:1 opens the 1:1s tab).
+  const [tab, setTab] = React.useState("reviews");
+  React.useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (t && ["reviews", "okrs", "11s", "calibration", "cycles"].includes(t)) setTab(t);
+  }, []);
   const { items: reviews, isLoading } = usePerformance();
   const { items: cycles } = usePerformanceCycles();
   const canCreate = useCan("performance", "create");
@@ -220,7 +228,7 @@ export function PerformanceModule() {
         <StatCard label="Avg Score" value={avgScore > 0 ? `${avgScore.toFixed(1)} / 5` : "—"} icon={Star} tone="info" />
       </div>
 
-      <Tabs defaultValue="reviews" className="mt-6">
+      <Tabs value={tab} onValueChange={setTab} className="mt-6">
         <TabsList scrollable>
           <TabsTrigger value="reviews" className="gap-1.5"><Users className="h-4 w-4" /> Reviews</TabsTrigger>
           <TabsTrigger value="okrs" className="gap-1.5"><Target className="h-4 w-4" /> OKRs</TabsTrigger>
@@ -492,6 +500,8 @@ function OkrsGrid() {
   const canDeleteObjectives = useCan("performance", "delete");
   const [editing, setEditing] = React.useState<PerformanceObjective | null>(null);
   const [creating, setCreating] = React.useState(false);
+  const [checkingIn, setCheckingIn] = React.useState<PerformanceObjective | null>(null);
+  const myEmployeeId = useUser()?.employeeId;
 
   if (isLoading) {
     return (
@@ -573,6 +583,10 @@ function OkrsGrid() {
                         <Button variant="ghost" size="sm" className="gap-1 text-[13px]" onClick={() => setEditing(o)}>
                           <Pencil className="h-3.5 w-3.5" /> Edit
                         </Button>
+                      ) : !!myEmployeeId && o.ownerId === myEmployeeId && o.keyResults.length > 0 ? (
+                        <Button variant="ghost" size="sm" className="gap-1 text-[13px]" onClick={() => setCheckingIn(o)}>
+                          <TrendingUp className="h-3.5 w-3.5" /> Update progress
+                        </Button>
                       ) : <span />}
                       {canDeleteObjectives && (
                         <Button
@@ -604,7 +618,97 @@ function OkrsGrid() {
       {(editing || creating) && (
         <ObjectiveEditor objective={editing} isNew={creating} onClose={() => { setEditing(null); setCreating(false); }} />
       )}
+      {checkingIn && <ProgressCheckIn objective={checkingIn} onClose={() => setCheckingIn(null)} />}
     </div>
+  );
+}
+
+/** The owner's check-in: how far each key result has got, and how the objective is going. */
+function ProgressCheckIn({ objective, onClose }: { objective: PerformanceObjective; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [values, setValues] = React.useState<Record<string, string>>(
+    () => Object.fromEntries(objective.keyResults.map((kr) => [kr.id, String(kr.currentValue ?? 0)])),
+  );
+  const [status, setStatus] = React.useState(objective.status);
+  const [confidence, setConfidence] = React.useState(objective.confidence);
+  const [saving, setSaving] = React.useState(false);
+
+  const handleSave = async () => {
+    const bad = objective.keyResults.find((kr) => {
+      const v = Number(values[kr.id]);
+      return values[kr.id] === "" || !Number.isFinite(v) || v < 0;
+    });
+    if (bad) return toast.error(`Enter a number of 0 or more for "${bad.title}"`);
+    setSaving(true);
+    try {
+      await apiRequest(`/api/performance-objectives/${objective.id}/progress`, {
+        method: "POST",
+        body: JSON.stringify({
+          status,
+          confidence,
+          keyResults: objective.keyResults.map((kr) => ({ id: kr.id, currentValue: Number(values[kr.id]) })),
+        }),
+      });
+      await queryClient.invalidateQueries({ queryKey: ["performanceObjectives"] });
+      toast.success("Progress updated");
+      onClose();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't update progress");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <OrbitaDialog open onOpenChange={(v) => !v && onClose()}>
+      <OrbitaDialogContent>
+        <OrbitaDialogHeader title="Update progress" description={objective.title} icon={<TrendingUp className="h-5 w-5" />} />
+        <OrbitaDialogBody>
+          <div className="grid grid-cols-1 gap-4">
+            {objective.keyResults.map((kr) => (
+              <div key={kr.id} className="flex flex-col gap-1.5">
+                <label htmlFor={`kr-${kr.id}`} className="text-[13px] font-medium">{kr.title}</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id={`kr-${kr.id}`}
+                    type="number"
+                    min={0}
+                    inputMode="decimal"
+                    value={values[kr.id] ?? ""}
+                    onChange={(e) => setValues((prev) => ({ ...prev, [kr.id]: e.target.value }))}
+                    className={cn(inputClass, "w-32")}
+                  />
+                  <span className="text-[13px] text-muted-foreground">of {kr.targetValue}{kr.unit ? ` ${kr.unit}` : ""}</span>
+                </div>
+              </div>
+            ))}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="okr-status" className="text-[13px] font-medium">Status</label>
+                <select id="okr-status" value={status} onChange={(e) => setStatus(e.target.value as PerformanceObjectiveStatus)} className={cn(inputClass, "w-full")}>
+                  <option value="ON_TRACK">On track</option>
+                  <option value="AT_RISK">At risk</option>
+                  <option value="OFF_TRACK">Off track</option>
+                  <option value="COMPLETED">Completed</option>
+                </select>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="okr-confidence" className="text-[13px] font-medium">Confidence</label>
+                <select id="okr-confidence" value={confidence} onChange={(e) => setConfidence(e.target.value as PerformanceConfidence)} className={cn(inputClass, "w-full")}>
+                  <option value="LOW">Low</option>
+                  <option value="MEDIUM">Medium</option>
+                  <option value="HIGH">High</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </OrbitaDialogBody>
+        <OrbitaDialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={handleSave} disabled={saving} className="gap-1.5"><Check className="h-4 w-4" /> Save progress</Button>
+        </OrbitaDialogFooter>
+      </OrbitaDialogContent>
+    </OrbitaDialog>
   );
 }
 
@@ -759,6 +863,12 @@ function ObjectiveEditor({ objective, isNew, onClose }: { objective: Performance
 
 function OneOnOnesList() {
   const { items: meetings, isLoading, update } = useOneOnOnes();
+  const myEmployeeId = useUser()?.employeeId;
+  // On your own screen a 1:1 is about the other person, whichever side booked it.
+  const other = (m: OneOnOne) =>
+    myEmployeeId && m.attendeeId === myEmployeeId
+      ? { name: m.organizerName, role: m.organizerRole ?? "Manager" }
+      : { name: m.attendeeName, role: m.attendeeRole ?? "Team member" };
 
   if (isLoading) {
     return (
@@ -804,10 +914,10 @@ function OneOnOnesList() {
                 <Card key={m.id}>
                   <CardHeader className="flex-row items-start justify-between gap-3">
                     <div className="flex items-start gap-3">
-                      <EmployeeAvatar name={m.attendeeName} size="md" />
+                      <EmployeeAvatar name={other(m).name} size="md" />
                       <div>
-                        <CardTitle className="text-[15px]">{m.attendeeName}</CardTitle>
-                        <CardDescription className="text-[12px]">{m.attendeeRole ?? "Team member"} · {m.durationMinutes} min</CardDescription>
+                        <CardTitle className="text-[15px]">{other(m).name}</CardTitle>
+                        <CardDescription className="text-[12px]">{other(m).role} · {m.durationMinutes} min</CardDescription>
                       </div>
                     </div>
                     <div className="text-right">
@@ -833,12 +943,16 @@ function OneOnOnesList() {
                     )}
                   </CardContent>
                   <CardFooter className="justify-end border-t border-border/60">
-                    {m.status === "SCHEDULED" && (
+                    {m.status === "SCHEDULED" && new Date(m.scheduledAt).getTime() > now && (
+                      <span className="text-[12px] text-muted-foreground">You can mark it complete after the meeting.</span>
+                    )}
+                    {m.status === "SCHEDULED" && new Date(m.scheduledAt).getTime() <= now && (
                       <Button
                         variant="outline"
                         size="sm"
                         className="gap-1.5 text-[13px]"
-                        onClick={() => update(m.id, { status: "COMPLETED" }).then(() => toast.success("Marked complete"))}
+                        // useCrud shows the success and error toasts.
+                        onClick={() => update(m.id, { status: "COMPLETED" }).catch(() => null)}
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" /> Mark complete
                       </Button>
@@ -860,10 +974,10 @@ function OneOnOnesList() {
                 ) : (
                   thisWeek.map((m) => (
                     <div key={m.id} className="flex items-center gap-3 rounded-lg border border-border p-2.5">
-                      <EmployeeAvatar name={m.attendeeName} size="sm" />
+                      <EmployeeAvatar name={other(m).name} size="sm" />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13px] font-medium text-foreground">{m.attendeeName}</p>
-                        <p className="truncate text-[12px] text-muted-foreground">{m.attendeeRole ?? "Team member"}</p>
+                        <p className="truncate text-[13px] font-medium text-foreground">{other(m).name}</p>
+                        <p className="truncate text-[12px] text-muted-foreground">{other(m).role}</p>
                       </div>
                       <span className="text-[12px] tabular-nums text-muted-foreground">{fmtDateTime(m.scheduledAt)}</span>
                     </div>
@@ -881,9 +995,9 @@ function OneOnOnesList() {
                 <CardContent className="space-y-3">
                   {overdue.map((m) => (
                     <div key={m.id} className="flex items-center gap-3 rounded-lg border border-warning/30 bg-warning/5 p-2.5">
-                      <EmployeeAvatar name={m.attendeeName} size="sm" />
+                      <EmployeeAvatar name={other(m).name} size="sm" />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13px] font-medium text-foreground">{m.attendeeName}</p>
+                        <p className="truncate text-[13px] font-medium text-foreground">{other(m).name}</p>
                         <p className="truncate text-[12px] text-muted-foreground">Was {fmtDateTime(m.scheduledAt)}</p>
                       </div>
                     </div>

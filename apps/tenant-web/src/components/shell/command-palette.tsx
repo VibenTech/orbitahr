@@ -24,15 +24,10 @@ import { useEmployees } from "@/hooks/use-entities";
 import { openEmployeeProfile, type EmployeeProfile } from "@/components/shell/employee-profile-sheet";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { isFeatureEnabled } from "@/lib/orbita/feature-gate";
+import { usePermissions } from "@/hooks/use-permission";
+import { getModuleForNavItem } from "@/lib/orbita/nav-access";
 
 const EMPTY_FEATURES: string[] = [];
-
-const QUICK_AI = [
-  "Summarize today's attendance",
-  "Who is on leave this week?",
-  "Generate payroll report for March",
-  "Show employees with pending reviews",
-];
 
 export function CommandPalette() {
   const router = useRouter();
@@ -51,6 +46,33 @@ export function CommandPalette() {
       .filter((e) => `${e.name ?? ""} ${e.email ?? ""}`.toLowerCase().includes(q))
       .slice(0, 6);
   }, [employees, debouncedQuery]);
+
+  // Same rule as the sidebar: a page shows up only if its feature is on and the user can view its module.
+  const featureItems = React.useMemo(
+    () => NAV_GROUPS.flatMap((g) => g.items).filter((item) => !item.feature || isFeatureEnabled(item, enabledFeatures)),
+    [enabledFeatures],
+  );
+  const permissionsMap = usePermissions(
+    React.useMemo(() => featureItems.map((item) => ({ module: getModuleForNavItem(item.id), action: "view" as const })), [featureItems]),
+  );
+  const mayOpen = React.useCallback(
+    (id: string) => !!permissionsMap[`${getModuleForNavItem(id)}:view`]?.allowed,
+    [permissionsMap],
+  );
+
+  const q = debouncedQuery.trim().toLowerCase();
+  const navResults = featureItems.filter((i) => mayOpen(i.id) && i.label.toLowerCase().includes(q));
+  const shortcutIds = q
+    ? []
+    : [...favorites, ...recent.filter((r) => !favorites.includes(r))].filter((id) => NAV_ITEM_MAP[id] && mayOpen(id)).slice(0, 6);
+
+  // cmdk doesn't pick a first row when it isn't doing the filtering, so Enter had nothing to act on.
+  // Keep the highlight on the best match: a person, then a page.
+  const firstValue = q
+    ? (peopleResults[0] ? `person-${peopleResults[0].id}` : navResults[0] ? `nav-${navResults[0].id}` : "")
+    : (shortcutIds[0] ? `fav-${shortcutIds[0]}` : "");
+  const [selected, setSelected] = React.useState("");
+  React.useEffect(() => setSelected(firstValue), [firstValue]);
 
   React.useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -88,6 +110,8 @@ export function CommandPalette() {
           className="flex flex-col"
           loop
           shouldFilter={false}
+          value={selected}
+          onValueChange={setSelected}
         >
           <div className="flex items-center gap-3 border-b border-border px-4">
             <Search className="h-4 w-4 text-muted-foreground" />
@@ -95,7 +119,7 @@ export function CommandPalette() {
               value={query}
               onValueChange={setQuery}
               autoFocus
-              placeholder="Search modules, people, or ask AI..."
+              placeholder="Search people and pages..."
               className="h-14 flex-1 bg-transparent text-[15px] text-foreground placeholder:text-muted-foreground focus:outline-none"
             />
             <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
@@ -110,45 +134,15 @@ export function CommandPalette() {
                   <Search className="h-5 w-5" />
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  No results for "{debouncedQuery}". Try asking Orbita AI instead.
+                  {debouncedQuery ? `No people or pages match "${debouncedQuery}".` : "Type a name or a page."}
                 </p>
-                <button
-                  onClick={() => {
-                    useUiStore.getState().setAiOpen(true);
-                    setCommandOpen(false);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-[13px] font-medium text-primary-foreground"
-                >
-                  <Sparkles className="h-3.5 w-3.5" /> Ask Orbita AI
-                </button>
               </div>
             </CommandPrimitive.Empty>
 
-            {/* AI suggestions */}
-            <CommandGroup heading="Ask Orbita AI" icon={Sparkles}>
-              {QUICK_AI.filter((q) => q.toLowerCase().includes(debouncedQuery.toLowerCase())).map((q) => (
-                <CommandPrimitive.Item
-                  key={q}
-                  onSelect={() => {
-                    useUiStore.getState().setAiOpen(true);
-                    setCommandOpen(false);
-                  }}
-                  className="group flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm aria-selected:bg-primary/10"
-                >
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <Sparkles className="h-3.5 w-3.5" />
-                  </span>
-                  <span className="flex-1 text-foreground">{q}</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-muted-foreground opacity-0 group-aria-selected:opacity-100" />
-                </CommandPrimitive.Item>
-              ))}
-            </CommandGroup>
-
             {/* Favorites & recent */}
-            {(favorites.length > 0 || recent.length > 0) && !debouncedQuery && (
+            {shortcutIds.length > 0 && (
               <CommandGroup heading="Favorites & Recent" icon={Star}>
-                {[...favorites, ...recent.filter((r) => !favorites.includes(r))]
-                  .slice(0, 6)
+                {shortcutIds
                   .map((id) => {
                     const item = ALL_NAV_ITEMS.find((i) => i.id === id);
                     if (!item) return null;
@@ -156,6 +150,7 @@ export function CommandPalette() {
                     return (
                       <CommandPrimitive.Item
                         key={id}
+                        value={`fav-${id}`}
                         onSelect={() => go(id)}
                         className="group flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm aria-selected:bg-primary/10"
                       >
@@ -168,38 +163,13 @@ export function CommandPalette() {
               </CommandGroup>
             )}
 
-            {/* Navigation */}
-                        <CommandGroup heading="Navigate" icon={ArrowRight}>
-                          {NAV_GROUPS.map((group) =>
-                            group.items
-                              .filter((i) => i.label.toLowerCase().includes(debouncedQuery.toLowerCase()))
-                              .filter((item) => !item.feature || isFeatureEnabled(item, enabledFeatures))
-                              .map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <CommandPrimitive.Item
-                        key={item.id}
-                        onSelect={() => go(item.id)}
-                        className="group flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm aria-selected:bg-primary/10"
-                      >
-                        <Icon className="h-4 w-4 text-muted-foreground group-aria-selected:text-primary" />
-                        <span className="flex-1 text-foreground">{item.label}</span>
-                        <span className="text-[11px] text-muted-foreground">{item.group}</span>
-                        {favorites.includes(item.id) && (
-                          <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                        )}
-                      </CommandPrimitive.Item>
-                    );
-                  }),
-              )}
-            </CommandGroup>
-
             {/* People */}
             {debouncedQuery && peopleResults.length > 0 && (
               <CommandGroup heading="People" icon={Users}>
                 {peopleResults.map((p) => (
                   <CommandPrimitive.Item
                     key={p.id}
+                    value={`person-${p.id}`}
                     onSelect={() => {
                       openEmployeeProfile(p as unknown as EmployeeProfile);
                       setCommandOpen(false);
@@ -217,6 +187,30 @@ export function CommandPalette() {
                 ))}
               </CommandGroup>
             )}
+            {/* Navigation */}
+            {q && navResults.length > 0 && (
+            <CommandGroup heading="Navigate" icon={ArrowRight}>
+              {navResults.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <CommandPrimitive.Item
+                        key={item.id}
+                        value={`nav-${item.id}`}
+                        onSelect={() => go(item.id)}
+                        className="group flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm aria-selected:bg-primary/10"
+                      >
+                        <Icon className="h-4 w-4 text-muted-foreground group-aria-selected:text-primary" />
+                        <span className="flex-1 text-foreground">{item.label}</span>
+                        <span className="text-[11px] text-muted-foreground">{item.group}</span>
+                        {favorites.includes(item.id) && (
+                          <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                        )}
+                      </CommandPrimitive.Item>
+                    );
+                  })}
+            </CommandGroup>
+            )}
+
           </CommandPrimitive.List>
 
           <div className="flex items-center justify-between border-t border-border px-4 py-2.5 text-[11px] text-muted-foreground">
@@ -230,10 +224,7 @@ export function CommandPalette() {
                 select
               </span>
             </div>
-            <span className="flex items-center gap-1">
-              <Sparkles className="h-3 w-3 text-primary" />
-              OrbitaHR Command
-            </span>
+            <span>OrbitaHR search</span>
           </div>
         </CommandPrimitive>
       </div>

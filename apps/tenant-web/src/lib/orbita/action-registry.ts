@@ -562,15 +562,15 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     fields: [
       { name: "objectKey", label: "File", type: "file", required: true, colSpan: 2, uploadCategory: "documents", accept: ".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp" },
       { name: "name", label: "Document name", type: "text", placeholder: "Q1 2025 Board Deck.pdf", required: true, colSpan: 2 },
-      { name: "folder", label: "Folder", type: "select", optionsSource: "documentFolders", required: true },
+      { name: "folder", label: "Folder", type: "select", optionsSource: "documentFolders", required: true, default: "General" },
       { name: "visibility", label: "Visibility", type: "select", options: [
         { label: "Private", value: "private" },
         { label: "Team", value: "team" },
         { label: "Company", value: "company" },
       ]},
-      { name: "ownerEmployeeId", label: "On behalf of", type: "select", optionsSource: "employees", helper: "HR/Admin only — leave blank for yourself" },
+      { name: "ownerEmployeeId", label: "On behalf of", type: "select", optionsSource: "employees", forOthers: true, helper: "Leave blank for yourself" },
       { name: "requireSignature", label: "Require e-signature", type: "toggle" },
-      { name: "signerEmployeeId", label: "Signer", type: "select", optionsSource: "employees", helper: "Required if e-signature is enabled" },
+      { name: "signerEmployeeId", label: "Signer", type: "select", optionsSource: "colleagues", helper: "Required if e-signature is enabled" },
       { name: "tags", label: "Tags", type: "tags", placeholder: "Add tag + Enter", colSpan: 2 },
     ],
   },
@@ -758,7 +758,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     id: "create-overtime",
     module: "overtime",
     title: "Overtime Request",
-    description: "Log overtime hours for approval.",
+    description: "Log overtime hours for approval. The rate follows the date: standard, weekend or holiday.",
     icon: Clock,
     iconTone: "warning",
     submitLabel: "Submit",
@@ -766,14 +766,14 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
       { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", forOthers: true, helper: "Leave blank to log for yourself" },
       { name: "date", label: "Date", type: "date", required: true },
       { name: "hours", label: "Hours", type: "number", placeholder: "2.5", required: true, min: 0.5, max: 12 },
-      { name: "rate", label: "Rate", type: "select", options: [
+      { name: "rate", label: "Rate", type: "select", forOthers: true, helper: "Only when logging for someone else. Leave blank to use the date's rate.", options: [
         { label: "1.5× (standard)", value: "1.5" },
         { label: "2.0× (weekend)", value: "2.0" },
         { label: "2.5× (holiday)", value: "2.5" },
       ]},
       { name: "reason", label: "Reason", type: "textarea", placeholder: "What did you work on?", colSpan: 2 },
     ],
-    onSubmit: (v) => `Overtime logged: ${v.hours}h at ${v.rate}× rate. Submitted for approval.`,
+    onSubmit: (v) => `Overtime logged: ${v.hours}h. Submitted for approval.`,
   },
 
   "create-project": {
@@ -1130,7 +1130,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     iconTone: "emerald",
     submitLabel: "Send kudos",
     fields: [
-      { name: "toUserId", label: "Recipient", type: "select", optionsSource: "employees", required: true },
+      { name: "toUserId", label: "Recipient", type: "select", optionsSource: "colleagues", required: true },
       { name: "badge", label: "Badge", type: "select", options: [
         { label: "⭐ Above & Beyond", value: "ABOVE_AND_BEYOND" },
         { label: "💡 Great Idea", value: "GREAT_IDEA" },
@@ -1149,12 +1149,12 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     id: "create-one-on-one",
     module: "team",
     title: "Schedule 1:1",
-    description: "Book a one-on-one with a team member.",
+    description: "Book a one-on-one. You can always book your manager or your direct reports.",
     icon: CalendarDays,
     iconTone: "primary",
     submitLabel: "Schedule 1:1",
     fields: [
-      { name: "attendeeId", label: "Team member", type: "select", optionsSource: "employees", required: true, colSpan: 2 },
+      { name: "attendeeId", label: "With", type: "select", optionsSource: "colleagues", required: true, colSpan: 2 },
       { name: "date", label: "Date", type: "date", required: true },
       { name: "time", label: "Time", type: "text", placeholder: "10:30", helper: "24h HH:mm — defaults to 09:00" },
       { name: "durationMinutes", label: "Duration", type: "select", options: [

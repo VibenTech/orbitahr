@@ -68,6 +68,31 @@ import type { Expense } from "@/types";
 
 const money = (n: number, symbol = "$") => formatCurrency(n, symbol);
 
+/**
+ * Claims can be in different currencies and the workspace keeps no live
+ * exchange rates, so totals are kept per currency ("$2,495.50 + ₨4,500")
+ * rather than added up as if every amount were in the base currency.
+ */
+/** A stored receipt is kept as an object key; it is served through the authenticated file proxy. */
+function receiptHref(key: string): string {
+  return /^(https?:)?\/\//.test(key) || key.startsWith("/") ? key : `/api/uploads/${key}`;
+}
+
+function moneyByCurrency(rows: Expense[], base: { symbol: string; code: string }): string {
+  const byCode = new Map<string, { symbol: string; sum: number }>();
+  for (const r of rows) {
+    const code = r.currency || base.code;
+    const entry = byCode.get(code) ?? { symbol: r.currencySymbol || (code === base.code ? base.symbol : `${code} `), sum: 0 };
+    entry.sum += r.amount ?? 0;
+    byCode.set(code, entry);
+  }
+  if (byCode.size === 0) return money(0, base.symbol);
+  return [...byCode.entries()]
+    .sort(([a], [b]) => (a === base.code ? -1 : b === base.code ? 1 : a.localeCompare(b)))
+    .map(([, v]) => money(v.sum, v.symbol))
+    .join(" + ");
+}
+
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const fmtDate = (iso: string) => {
@@ -131,7 +156,6 @@ export function ExpensesModule() {
   const pendingCount = expenses.filter((e) => e.status === "pending").length;
   const approvedCount = expenses.filter((e) => e.status === "approved" || e.status === "reimbursed").length;
   const rejectedCount = expenses.filter((e) => e.status === "rejected").length;
-  const totalAmount = expenses.reduce((s, e) => s + (e.amount ?? 0), 0);
 
   // ─── Derived: category distribution from live data ───────────
   const categoryDist = React.useMemo(() => {
@@ -192,7 +216,7 @@ export function ExpensesModule() {
         />
         <StatCard label="Approved" value={approvedCount} icon={CheckCircle2} tone="success" />
         <StatCard label="Rejected" value={rejectedCount} icon={XCircle} tone="destructive" />
-        <StatCard label="Total spend" value={money(totalAmount, baseCurrency.symbol)} icon={Wallet} tone="primary" />
+        <StatCard label="Total spend" value={moneyByCurrency(expenses as Expense[], baseCurrency)} icon={Wallet} tone="primary" />
       </div>
 
       <Tabs defaultValue="claims" className="mt-6">
@@ -212,7 +236,7 @@ export function ExpensesModule() {
         </TabsContent>
 
         <TabsContent value="reports" className="space-y-4">
-          <Reports categoryDist={categoryDist} />
+          <Reports categoryDist={categoryDist} totalLabel={moneyByCurrency(expenses as Expense[], baseCurrency)} />
         </TabsContent>
 
         <TabsContent value="policies" className="space-y-4">
@@ -496,9 +520,6 @@ function MyExpenses({ items, isLoading }: { items: Expense[]; isLoading: boolean
   const baseCurrency = useBaseCurrency();
   const [selectedClaim, setSelectedClaim] = React.useState<Expense | null>(null);
 
-  const total = items.reduce((s, c) => s + (c.amount ?? 0), 0);
-  const approved = items.filter((c) => c.status === "approved" || c.status === "reimbursed").reduce((s, c) => s + (c.amount ?? 0), 0);
-  const pending = items.filter((c) => c.status === "pending").reduce((s, c) => s + (c.amount ?? 0), 0);
 
   if (isLoading) {
     return (
@@ -532,9 +553,9 @@ function MyExpenses({ items, isLoading }: { items: Expense[]; isLoading: boolean
               <p className="text-sm font-semibold text-foreground">My claims · {items.length} total</p>
               <p className="text-[13px] text-muted-foreground">
                 Approved{" "}
-                <span className="tabular-nums font-medium text-success">{money(approved, baseCurrency.symbol)}</span> · Pending{" "}
-                <span className="tabular-nums font-medium text-warning">{money(pending, baseCurrency.symbol)}</span> · Total{" "}
-                <span className="tabular-nums font-medium text-foreground">{money(total, baseCurrency.symbol)}</span>
+                <span className="tabular-nums font-medium text-success">{moneyByCurrency(items.filter((c) => c.status === "approved" || c.status === "reimbursed"), baseCurrency)}</span> · Pending{" "}
+                <span className="tabular-nums font-medium text-warning">{moneyByCurrency(items.filter((c) => c.status === "pending"), baseCurrency)}</span> · Total{" "}
+                <span className="tabular-nums font-medium text-foreground">{moneyByCurrency(items, baseCurrency)}</span>
               </p>
             </div>
           </div>
@@ -671,7 +692,7 @@ function ExpenseDetailModal({ claim, onClose }: { claim: Expense | null; onClose
               </div>
               {claim.receiptUrl ? (
                 <Button variant="outline" size="sm" className="gap-1 text-xs" asChild>
-                  <a href={claim.receiptUrl} target="_blank" rel="noopener noreferrer">
+                  <a href={receiptHref(claim.receiptUrl)} target="_blank" rel="noopener noreferrer">
                     <ExternalLink className="h-3.5 w-3.5" /> View Receipt
                   </a>
                 </Button>
@@ -690,7 +711,7 @@ function ExpenseDetailModal({ claim, onClose }: { claim: Expense | null; onClose
 /*  Reports                                                             */
 /* ------------------------------------------------------------------ */
 
-function Reports({ categoryDist }: { categoryDist: { name: string; value: number; fill: string }[] }) {
+function Reports({ categoryDist, totalLabel }: { categoryDist: { name: string; value: number; fill: string }[]; totalLabel: string }) {
   const baseCurrency = useBaseCurrency();
   const breakdownColumns: Column<{ name: string; value: number; fill: string }>[] = [
     {
@@ -734,7 +755,6 @@ function Reports({ categoryDist }: { categoryDist: { name: string; value: number
     },
   ];
 
-  const totalSpend = categoryDist.reduce((s, d) => s + d.value, 0);
 
   if (categoryDist.length === 0) {
     return <EmptyState icon={Receipt} title="No spend data yet" description="Submit expense claims to see category breakdowns here." />;
@@ -748,7 +768,7 @@ function Reports({ categoryDist }: { categoryDist: { name: string; value: number
             <CardTitle>Spend by Category</CardTitle>
             <CardDescription>Live data · all employees</CardDescription>
           </div>
-          <Badge variant="info" dot>{money(totalSpend, baseCurrency.symbol)} total</Badge>
+          <Badge variant="info" dot>{totalLabel} total</Badge>
         </CardHeader>
         <CardContent>
           <div className="h-[280px] w-full">
