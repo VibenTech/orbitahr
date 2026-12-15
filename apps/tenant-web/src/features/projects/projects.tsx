@@ -17,6 +17,7 @@ import {
   Folder, Code, Palette, Rocket, Users, Clock,
   ChevronRight, Trash2, Pencil, type LucideIcon,
 } from "lucide-react";
+import { SIDE_PANEL_RIGHT } from "@/lib/side-panel";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useProjects, useTasks, useSpaces, useEmployees } from "@/hooks/use-entities";
@@ -911,7 +912,7 @@ function TaskDetail({ task, project, empMap, employees, onClose, isSubtask: isSu
     <>
       <div className="fixed inset-0 z-[90] bg-black/30 backdrop-blur-sm animate-fade-in" onClick={onClose} />
       <aside className={cn(
-        "fixed top-0 right-0 z-[95] flex h-full w-full flex-col border-l border-border bg-card shadow-premium-lg animate-slide-in",
+        `fixed top-0 right-0 z-[95] flex h-full w-full flex-col ${SIDE_PANEL_RIGHT} animate-slide-in`,
         isSub ? "max-w-sm" : "max-w-md",
       )}>
         <div className="flex items-center justify-between border-b border-border px-5 py-3">

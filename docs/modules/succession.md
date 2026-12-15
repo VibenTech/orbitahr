@@ -27,6 +27,7 @@ Employees and People Managers have no `succession` access by default. Succession
 | Bench | `GET /api/succession/bench` | Bench strength, using the 9-box ratings from [Performance → Calibration](performance.md). |
 
 ## Business rules
+- Risk score is 0–100. The current holder of a key role can't be added as its own successor, and a successor can't be added twice.
 | Rule | Message |
 |---|---|
 | A key role needs a role title | `Key role is required` |

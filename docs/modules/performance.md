@@ -36,6 +36,7 @@ Every read is row-scoped by `performance:view`: an employee sees their own revie
 Cycles, templates, objectives and reviews can all be duplicated (`POST …/:id/duplicate`).
 
 ## Business rules
+- The assigned **reviewer** can fill in a review (score, comments, status short of `COMPLETED`) without `performance:edit`; HR completes it. A `SELF` review's reviewer is the subject; a `MANAGER` review defaults to the subject's manager. Nobody writes a non-self review about themselves. Score 0–5. The reviewer is notified. Stats and CSV export only count reviews the caller can see.
 | Rule | Message |
 |---|---|
 | Cycle name and dates required; end after start | `End date must be after start date` |

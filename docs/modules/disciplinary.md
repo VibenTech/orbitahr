@@ -17,6 +17,7 @@ Records workplace incidents and the formal actions taken (warnings, suspensions�
 - **Policy** — name, category, version, summary and an ordered list of **steps** (e.g. verbal → written → final warning → termination).
 
 ## Workflow
+- Every route is limited to the caller's workspace and `disciplinary` scope. Nobody can open or handle a case about themselves, the investigator can't be the subject, the reported date can't be in the future, and reopening or appealing clears the resolution date.
 1. **Open a case** — `POST /api/disciplinary`. The case number is generated, and the employee is notified (`disciplinaryActionIssued`).
 2. **Investigate and act** — update status, action date, investigator, notes.
 3. **Close** — set `RESOLVED` with a resolution, `WITHDRAWN`, or `APPEALED` when contested.

@@ -15,7 +15,7 @@ A read-only trail of who did what: record changes, payslip downloads, permission
 Timestamp, actor (user ID and name), **action** (e.g. `Create`, `Update`, `Delete`, `Export`, `PermissionDenied`), **resource** and resource ID, IP address, user agent, **severity** (`INFO`, `WARNING`, `CRITICAL`), a human-readable summary, and extra metadata.
 
 ### What gets logged
-- Create, update and delete actions across modules.
+- **Every successful change** (POST, PUT, PATCH, DELETE) is recorded automatically by the `auditMutations` middleware: who, which record, and the **names** of the fields sent, never their values. Handlers that write their own, more specific entry (leave, payroll, benefits, attendance, expenses, sign-in) are not logged twice. Personal or high-volume traffic is skipped: sign-in, notifications, chat, uploads, dashboard layout and the biometric device feed. Deletes and changes to payroll, compensation, roles, positions, settings, workspaces and trash are `WARNING`.
 - **Permission denials**: every time `requirePermission` refuses a request, a `WARNING` entry records the missing permission and the method/URL.
 - Exports and downloads, such as payslip PDFs.
 - Workspace deletion keeps audit entries (their workspace link is cleared).

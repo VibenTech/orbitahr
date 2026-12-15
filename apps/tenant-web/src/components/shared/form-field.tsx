@@ -55,6 +55,8 @@ export type FieldDef = {
   helper?: string;
   /** Marks fields containing sensitive data (e.g. compensation) for RBAC-aware rendering */
   sensitive?: boolean;
+  /** Picks someone other than the signed-in user: hidden when they can only act for themselves (`own` scope). */
+  forOthers?: boolean;
   /**
    * RBAC field-catalog id (from lib/orbita/rbac.ts MODULES[module].fields) this
    * form field corresponds to, when it differs from `name` — e.g. the

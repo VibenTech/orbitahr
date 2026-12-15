@@ -53,6 +53,7 @@ export function ModalHost() {
     (fields: FieldDef[]): FieldDef[] => {
       if (!action?.module) return fields;
       return fields.filter((f) => {
+        if (f.forOthers && modulePerm.scope === "own") return false;
         const catalogId = f.catalogField ?? f.name;
         const gated = f.sensitive || isFieldSensitive(action.module!, catalogId);
         if (!gated) return true;
@@ -73,10 +74,11 @@ export function ModalHost() {
 
   const hiddenFieldCount = React.useMemo(() => {
     if (!action) return 0;
-    const raw = action.steps ? action.steps.flatMap((s) => s.fields) : action.fields ?? [];
+    // A colleague picker hidden for own-scope users isn't worth a notice.
+    const raw = (action.steps ? action.steps.flatMap((s) => s.fields) : action.fields ?? []).filter((f) => !(f.forOthers && modulePerm.scope === "own"));
     const visible = steps ? steps.flatMap((s) => s.fields) : filterFields(action.fields ?? []);
     return raw.length - visible.length;
-  }, [action, steps, filterFields]);
+  }, [action, steps, filterFields, modulePerm.scope]);
 
   // Determine all fields (from steps or flat fields)
   const allFields: FieldDef[] = React.useMemo(() => {

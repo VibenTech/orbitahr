@@ -103,6 +103,20 @@ function assertWithinCeiling(actor: RoleActor, permissions: PermissionInput[]): 
   }
 }
 
+/** Refuse a change that would take the Super Admin role from its last holder. */
+async function assertNotLastSuperAdmin(userId: string, keepRoleId: string | null, db: PrismaClient): Promise<void> {
+  const superAdmin = await db.role.findFirst({ where: { name: SUPER_ADMIN_ROLE_NAME, deletedAt: null }, select: { id: true } });
+  if (!superAdmin || keepRoleId === superAdmin.id) return;
+  const holders = await db.roleAssignment.findMany({
+    where: { roleId: superAdmin.id, user: { deletedAt: null } },
+    select: { userId: true },
+  });
+  const ids = new Set(holders.map((h) => h.userId));
+  if (ids.has(userId) && ids.size === 1) {
+    throw Object.assign(new Error('This is the only Super Admin. Make someone else Super Admin first.'), { statusCode: 409 });
+  }
+}
+
 export class RoleService {
   async list(db: PrismaClient): Promise<RoleRow[]> {
     const roles = await db.role.findMany({
@@ -190,14 +204,16 @@ export class RoleService {
   async remove(id: string, db: PrismaClient): Promise<void> {
     const existing = await db.role.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true, isSystem: true, _count: { select: { assignments: true } } },
+      select: { id: true, name: true, isSystem: true, _count: { select: { assignments: true } } },
     });
     if (!existing) throw new Error('Role not found');
     if (existing.isSystem) throw Object.assign(new Error('System roles cannot be deleted'), { statusCode: 403 });
     if (existing._count.assignments > 0) {
       throw Object.assign(new Error('Cannot delete a role that is assigned to users — reassign them first'), { statusCode: 409 });
     }
-    await db.role.update({ where: { id }, data: { deletedAt: new Date() } });
+    // Role names are unique per workspace, deleted roles included: rename on the
+    // way out so the name can be used again.
+    await db.role.update({ where: { id }, data: { deletedAt: new Date(), name: `${existing.name} (deleted ${id.slice(-6)})` } });
     await invalidateEffectivePermissions(db);
   }
 
@@ -245,6 +261,7 @@ export class RoleService {
     if (!user) throw new Error('User not found');
 
     const workspaceId = input.workspaceId !== undefined ? input.workspaceId : actor.workspaceId;
+    await assertNotLastSuperAdmin(input.userId, input.roleId, db);
 
     // Single active role per user — replace any existing assignment, whether
     // it's scoped to this workspace or org-wide (workspaceId null, e.g. from
@@ -266,6 +283,7 @@ export class RoleService {
   }
 
   async unassign(input: { userId: string; roleId: string }, workspaceId: string, db: PrismaClient): Promise<void> {
+    await assertNotLastSuperAdmin(input.userId, null, db);
     await db.roleAssignment.deleteMany({
       where: { userId: input.userId, roleId: input.roleId, OR: [{ workspaceId: null }, { workspaceId }] },
     });

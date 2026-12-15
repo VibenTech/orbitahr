@@ -169,7 +169,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     submitLabel: "Submit request",
     fields: [
       { name: "leaveTypeId", label: "Leave type", type: "select", optionsSource: "leaveTypes", required: true },
-      { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", helper: "Leave blank to request for yourself" },
+      { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", forOthers: true, helper: "Leave blank to request for yourself" },
       { name: "startDate", label: "Start date", type: "date", required: true },
       { name: "endDate", label: "End date", type: "date", required: true },
       { name: "halfDay", label: "Half day", type: "toggle" },
@@ -646,7 +646,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     submitLabel: "Submit request",
     fields: [
       { name: "leaveTypeId", label: "Leave type", type: "select", optionsSource: "leaveTypesEncashable", required: true, helper: "Only leave types marked encashable are shown" },
-      { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", helper: "Leave blank to request for yourself" },
+      { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", forOthers: true, helper: "Leave blank to request for yourself" },
       { name: "days", label: "Days to encash", type: "number", placeholder: "5", required: true, min: 1 },
       { name: "ratePerDay", label: "Rate per day ($)", type: "number", placeholder: "150", required: true, min: 1, catalogField: "rate" },
     ],
@@ -764,7 +764,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     iconTone: "warning",
     submitLabel: "Submit",
     fields: [
-      { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", helper: "Leave blank to log for yourself" },
+      { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", forOthers: true, helper: "Leave blank to log for yourself" },
       { name: "date", label: "Date", type: "date", required: true },
       { name: "hours", label: "Hours", type: "number", placeholder: "2.5", required: true, min: 0.5, max: 12 },
       { name: "rate", label: "Rate", type: "select", options: [

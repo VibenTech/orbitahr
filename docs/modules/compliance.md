@@ -29,7 +29,9 @@ One generic CRUD API serves six record types, each scoped to the workspace and s
 | Audit findings | `/api/audit-findings` |
 | Reports | `/api/compliance-reports` |
 
-Every record type supports list, get, create, duplicate, edit, bulk actions and delete. `GET /api/compliance/overview` aggregates all of them for the dashboard. `POST /api/compliance/audit` records an audit finding.
+Every record type supports list, get, create, duplicate, edit, bulk actions and delete.
+
+A new workspace starts **empty**: no sample policies, people, trainings or scores are created. The compliance **score** is empty until there's an active policy that requires acknowledgement; last/next audit dates come from real findings and reports. Input is checked (`400` with a readable message): names required, dates valid and in order, percentages 0–100, certifications linked to a real employee (`employeeId`), and a policy name + version can't repeat, deleted ones included. Certification status follows its dates. `GET /api/compliance/overview` aggregates all of them for the dashboard. `POST /api/compliance/audit` records an audit finding.
 
 ## Country compliance
 | Step | Endpoint | Permission |
@@ -48,6 +50,9 @@ Every record type supports list, get, create, duplicate, edit, bulk actions and 
 1. finds employee compliance documents and visa records expiring within **90 days** or already expired;
 2. groups them into **90 / 60 / 30-day** windows plus *expired*;
 3. emails one digest to the workspace's **Super Admins and HR Managers** (if document-expiry emails are enabled in [email settings](settings.md)).
+
+### Country compliance checks
+The country whose rules apply comes from the employee's office (a code like `PK` or a country name), else their work location. Visa and document records must belong to an employee in the workspace, expiry can't be before issue, file links must be `http(s)` or a path, and updates by ID stay inside the workspace. Verifying an unknown document returns `404`.
 
 ## Permissions
 <!-- BEGIN:defaults compliance -->

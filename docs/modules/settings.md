@@ -54,10 +54,16 @@ All writes require `settings:edit`.
 `GET /api/settings/job-board`; `PUT /job-board/cors-origins` (allowed website origins for the public [Career API](job.md#public-career-api)); `POST /job-board/rotate-apply-secret` (issues a new apply secret, shown once).
 
 ### Trash
-`GET /api/trash` (`settings:view`) lists soft-deleted records. `POST /api/trash/:entity/:id/restore` brings one back and `DELETE /api/trash/:entity/:id` removes it permanently (`settings:edit`). It covers **employees, documents, expenses, assets, projects, disciplinary cases, disciplinary policies, perks, announcements and benefit plans**. Other soft-deleted records aren't listed here.
+`GET /api/trash` (`settings:view`) lists soft-deleted records. `POST /api/trash/:entity/:id/restore` brings one back and `DELETE /api/trash/:entity/:id` removes it permanently (`settings:edit`). It covers **employees, documents, expenses, assets, projects, disciplinary cases, disciplinary policies, perks, announcements, benefit plans, jobs, compliance policies, compliance documents, trainings, certifications, audit findings, compliance reports, succession plans and workforce scenarios**. Other soft-deleted records aren't listed here.
 
 ### Tenant settings & features
 `GET /api/tenant/settings`, `PUT /api/tenant/settings` (`settings:edit`) and `GET /api/tenant/features` (the plan's enabled modules).
+
+### Roles
+Each person holds **one role**: assigning a role replaces the one they had, and choosing **No role** leaves them with only what their position grants. A change applies on the person's next request, with no need to sign in again. The workspace's **last Super Admin** can't be removed or given another role (`409`). A deleted custom role's name can be used again. Nobody can grant a permission they don't hold themselves.
+
+### Not available yet
+These sections say so on screen instead of offering controls that do nothing: **Authentication** (SSO, MFA, IP rules), **Data & Privacy** (region, retention, payroll export), **Integrations**, **Notifications** (workspace defaults; in-app notifications are always on and emails are set under Email notifications), **Billing** (handled by the OrbitaHR team), and in **Danger Zone** the full data export and ownership transfer. Deleting a workspace is done from **Workspaces**. **Appearance** has a working light/dark/system theme (the same as the top-bar switch); accent colour and density are planned.
 
 ## Permissions
 <!-- BEGIN:defaults settings -->

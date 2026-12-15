@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useUiStore } from "@/lib/stores/ui-store";
+import { SIDE_PANEL_RIGHT } from "@/lib/side-panel";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -88,7 +89,7 @@ export function AIAssistant() {
       {/* Panel */}
       <aside
         className={cn(
-          "fixed right-0 top-0 z-[95] flex h-full w-full max-w-[440px] flex-col border-l border-border bg-card shadow-premium-lg transition-transform duration-300 ease-out",
+          `fixed right-0 top-0 z-[95] flex h-full w-full max-w-[440px] flex-col ${SIDE_PANEL_RIGHT} transition-transform duration-300 ease-out`,
           aiOpen ? "translate-x-0" : "translate-x-full",
         )}
       >

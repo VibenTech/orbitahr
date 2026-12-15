@@ -26,6 +26,9 @@ Only **scenarios** are stored. Every other view is **computed live** from employ
 
 **Scenario** — name (required), type, target headcount, budget (cents), timeframe, notes. Scenarios can be created, edited, duplicated and bulk-deleted.
 
+## Validation
+Scenario target headcount must be a whole number, zero or more; budget zero or more.
+
 ## Permissions
 <!-- BEGIN:defaults workforce -->
 | Module | Super Admin | HR Manager | People Manager | Employee |

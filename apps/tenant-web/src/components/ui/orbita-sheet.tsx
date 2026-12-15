@@ -3,6 +3,7 @@
 import * as React from "react";
 import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
+import { SIDE_PANEL_LEFT, SIDE_PANEL_RIGHT, SIDE_PANEL_SURFACE } from "@/lib/side-panel";
 import { cn } from "@/lib/utils";
 
 const OrbitaSheet = SheetPrimitive.Root;
@@ -25,7 +26,7 @@ const OrbitaSheetOverlay = React.forwardRef<
 OrbitaSheetOverlay.displayName = "OrbitaSheetOverlay";
 
 const sheetVariants =
-  "fixed z-[101] gap-0 bg-card shadow-premium-lg transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:duration-300 border-border";
+  "fixed z-[101] gap-0 transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:duration-300";
 
 const OrbitaSheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
@@ -42,10 +43,12 @@ const OrbitaSheetContent = React.forwardRef<
         sheetVariants,
         "flex flex-col",
         side === "right" &&
-          "inset-y-0 right-0 h-full w-full border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
+          `inset-y-0 right-0 h-full w-full ${SIDE_PANEL_RIGHT} data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right`,
         side === "left" &&
-          "inset-y-0 left-0 h-full w-full border-r data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left",
+          `inset-y-0 left-0 h-full w-full ${SIDE_PANEL_LEFT} data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left`,
+        side === "top" && SIDE_PANEL_SURFACE,
         side === "top" && "inset-x-0 top-0 border-b data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top",
+        side === "bottom" && SIDE_PANEL_SURFACE,
         side === "bottom" &&
           "inset-x-0 bottom-0 border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
         size === "default" && (side === "right" || side === "left") && "max-w-md",

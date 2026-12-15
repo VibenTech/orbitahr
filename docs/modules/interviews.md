@@ -25,6 +25,7 @@ Employees and People Managers have no `interviews` access by default. Grant it t
 3. **Decide** — the recruiter moves the candidate's [application stage](job.md#hiring-pipeline) based on the recommendations.
 
 ## Business rules
+- Rows carry `date` and `time` on the workspace clock; rescheduling by date/time moves the interview. Ratings are 1–5 and meeting links must be `http(s)`. No sample interview panels are created.
 | Rule | Message |
 |---|---|
 | Candidate name, role and scheduled date/time required | `Candidate name is required` / `Role is required` / `Scheduled date/time is required` |

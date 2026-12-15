@@ -39,6 +39,14 @@ Files are uploaded first with `POST /api/uploads` (category-specific allowed fil
 ### Employee dossier
 `/api/employee-documents`: an employee sees their own files, a manager their team's, HR everyone's (`You can only view your own documents`). Only HR/Admin can upload for someone else, or update or verify an entry.
 
+## Access rules
+- A document's **visibility** decides who sees it: private (owner), **team** (the owner's department and direct reports), **workspace/organisation** (everyone). The person asked to sign always sees it.
+- Only the **assigned signer** can sign or decline. A manager can record the signature of a signer who has no login (name only). A document needing a signature must name a signer. Once signed, its file can't be replaced. The uploader is notified when it's signed or declined.
+- **Duplicate** needs sight of the original and makes a private copy. Bulk actions only apply to documents in the caller's scope.
+- File links (presign and proxy) apply the same checks as the document. Payslip files need `payroll:view` at `all`, résumés need `job:view`.
+- Filling a **letter template** for a real employee needs `document:edit` over that person, so nobody can preview a colleague's salary through a letter.
+- Employee documents: HR verifies within their scope, and nobody can verify their own.
+
 ## Permissions
 <!-- BEGIN:defaults document -->
 | Module | Super Admin | HR Manager | People Manager | Employee |

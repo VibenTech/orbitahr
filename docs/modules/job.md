@@ -45,6 +45,7 @@ Rules:
 - **Public base URL** shown in the HR UI comes from `GET /api/tenant-context` (`jobApiPublicBaseUrl`) and can be overridden with `TENANT_JOB_API_PUBLIC_BASE` on tenant-web.
 
 ## Business rules
+- Only the title is required when creating a job; a status-only update (hold, archive) works on its own. Salaries can't be negative and minimum can't exceed maximum; openings at least 1. An applicant's email can't apply twice to the same job (`409`); an unknown stage is `400`.
 | Rule | Message |
 |---|---|
 | Job title required | `Job title is required` |

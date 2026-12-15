@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetFooter, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import {
   Network,
   ZoomIn,
@@ -180,7 +180,12 @@ function countDescendants(node: OrgNodeType, visited = new Set<string>()): numbe
 
 export function OrgChartModule() {
   const { t } = useTranslation("orgChart");
-  const { items: employees, isLoading } = useEmployees();
+  const { items: allEmployees, isLoading } = useEmployees();
+  // People who have left stay on file but are no longer part of the structure.
+  const employees = React.useMemo(
+    () => allEmployees.filter((e) => String(e.status ?? "").toUpperCase() !== "TERMINATED"),
+    [allEmployees],
+  );
   const user = useAuthStore((s) => s.user);
 
   const [zoom, setZoom] = React.useState(1);
@@ -782,7 +787,7 @@ function EmployeeProfileDrawer({
           </div>
         </SheetHeader>
 
-        <div className="space-y-6 py-6 text-sm">
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-6 pt-2 text-sm">
           {/* Details list */}
           <div className="space-y-3">
             <div className="flex items-center gap-3 text-muted-foreground">
@@ -849,7 +854,7 @@ function EmployeeProfileDrawer({
           </div>
         </div>
 
-        <div className="border-t border-border pt-4 flex justify-end">
+        <SheetFooter className="flex-row justify-start border-t border-border">
           <Button
             variant="default"
             size="sm"
@@ -860,7 +865,7 @@ function EmployeeProfileDrawer({
             <ExternalLink className="h-3.5 w-3.5" />
             {t("viewProfile")}
           </Button>
-        </div>
+        </SheetFooter>
       </SheetContent>
     </Sheet>
   );

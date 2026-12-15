@@ -31,6 +31,14 @@ Creating, editing, moving and commenting on **tasks** all need `projects:edit`. 
 - **Tasks** — creating a task with assignees emails each assignee (*task assigned*, if enabled). Comments can be deleted by their author (`Not permitted to delete this comment` otherwise).
 - **Isolation** — every project, task and space query is confined to the caller's workspace (covered by the `workspaceLeak` integration test).
 
+## Who sees and changes what
+- The project list follows the `projects:view` scope: at `own`, people see projects they created, are a member of, or have a task in; `team`/`department` widen this through the reporting line and department. Tasks follow the same rule.
+- Each project carries `canEdit`; the board shows edit controls only where they work.
+- **Assignees** can change their own task's status, column, position, completion and time spent without `projects:edit`. Other task fields need edit rights over the project.
+- **Project members** can comment on its tasks.
+- Validation: end date not before start, budget and story points not negative, assignees and parent task from the same workspace.
+- People get an in-app notice when a task is assigned to them, when someone comments on their task, and when they're added to a project.
+
 ## Permissions
 <!-- BEGIN:defaults projects -->
 | Module | Super Admin | HR Manager | People Manager | Employee |
@@ -72,6 +80,4 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 <!-- END:endpoints -->
 
 ## Known gaps
-- **Row scope isn't applied to the project list.** Anyone with `projects:view` (the Employee role holds it at `own`) sees every project in the workspace, not just projects they're a member of.
-- Employees can't update their own tasks by default, because task changes need `projects:edit`.
 - Project `progress` is a stored number, not calculated from task completion.
