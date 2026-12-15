@@ -22,7 +22,9 @@ import { useDashboardSummary } from "@/features/dashboard/dashboard-data";
 import { useUser } from "@/lib/stores/auth-store";
 import { LivePunchCard } from "@/features/attendance/live-punch-card";
 import { useCan, usePermissions } from "@/hooks/use-permission";
+import { useBaseCurrency } from "@/hooks/use-base-currency";
 import { useMoney } from "@/hooks/use-money";
+import { formatTotals } from "@/lib/format-currency";
 
 /* ------------------------------------------------------------------ */
 /* Panel type                                                          */
@@ -357,7 +359,7 @@ function KpiOnboarding() {
 /** Monthly compensation cost — team/all scope only; an own-scope employee sees
  *  their own pay via MyPayslipPanel instead. */
 function KpiCompensation() {
-  const money = useMoney();
+  const { symbol } = useBaseCurrency();
   const canView = useCan("payroll", "view");
   const { summary, isLoading } = useDashboardSummary();
   if (!canView) return null;
@@ -369,7 +371,7 @@ function KpiCompensation() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[13px] font-medium text-muted-foreground">Monthly Compensation Cost</p>
-          <p className="mt-1.5 text-2xl font-semibold tabular-nums">{money(c.totalMonthly)}</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums">{formatTotals(c.monthlyTotals, (t) => t.amount, symbol)}</p>
         </div>
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15">
           <DollarSign className="h-5 w-5" />

@@ -19,7 +19,7 @@ Records extra hours worked beyond the normal day and puts them through approval,
 
 ## Workflow
 1. **Log** — `POST /api/overtime` with date, hours (> 0), rate (e.g. `1.5` or `"1.5x"`) and reason. The entry starts as `PENDING`.
-2. **Amount** = `hours × hourly rate × rate multiplier`. The hourly rate is derived from the employee's current [compensation](payroll.md): annualised base salary ÷ 2,080 standard hours. A client-supplied rate is ignored. Only an employee with no compensation on file falls back to a flat **25 per hour**.
+2. **Amount** = `hours × hourly rate × rate multiplier`. The hourly rate is derived from the employee's current [compensation](payroll.md): annualised base salary ÷ 2,080 standard hours. A client-supplied rate is ignored. The amount is in the currency the employee is paid in, and totals show one figure per currency. Only an employee with no compensation on file falls back to a flat **25 per hour**.
 3. **Decide** — approvers set the status through `PATCH /api/overtime/:id`, which accepts `overtime:edit` or `overtime:approve`. Nobody decides their own request; only a Super Admin is exempt.
 4. Row scope limits what each viewer sees: own / team / department / all.
 

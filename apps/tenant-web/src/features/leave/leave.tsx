@@ -203,12 +203,12 @@ export function LeaveModule() {
         {/* REQUESTS */}
         <TabsContent value="requests" className="space-y-6">
           <Card>
-            <CardHeader className="flex-row items-center justify-between">
+            <CardHeader className="flex-row items-center justify-between max-sm:flex-wrap max-sm:gap-y-3">
               <div>
                 <CardTitle>Leave Requests</CardTitle>
                 <CardDescription>Pending rows highlighted · bulk approve or reject</CardDescription>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex max-sm:flex-wrap items-center gap-2">
                 <Badge variant="warning" dot>{pendingCount} pending</Badge>
                 <Badge variant="success" dot>{approvedCount} approved</Badge>
                 <Badge variant="destructive" dot>{rejectedCount} rejected</Badge>

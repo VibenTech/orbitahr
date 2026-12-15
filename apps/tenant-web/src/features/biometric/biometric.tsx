@@ -167,12 +167,12 @@ export function BiometricModule() {
         {/* SYNC LOGS */}
         <TabsContent value="logs" className="space-y-6">
           <Card>
-            <CardHeader className="flex-row items-center justify-between">
+            <CardHeader className="flex-row items-center justify-between max-sm:flex-wrap max-sm:gap-y-3">
               <div>
                 <CardTitle>Sync Logs</CardTitle>
                 <CardDescription>Recent punch events from biometric devices</CardDescription>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex max-sm:flex-wrap items-center gap-2">
                 <Badge variant="success" dot>{logs.filter((l) => l.punchState === "MATCHED").length} matched</Badge>
                 <Badge variant="destructive" dot>{logs.filter((l) => l.punchState === "UNMATCHED").length} unmatched</Badge>
               </div>

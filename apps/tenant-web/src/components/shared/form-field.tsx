@@ -49,7 +49,7 @@ export type FieldDef = {
   uploadCategory?: "documents" | "resumes";
   accept?: string;
   /** For "select" fields: load `options` live from the backend instead of the static list above. */
-  optionsSource?: "departments" | "audiences" | "positions" | "managers" | "currencies" | "employees" | "colleagues" | "benefits" | "expenseCategories" | "leaveTypes" | "leaveTypesEncashable" | "schedules" | "roles" | "performanceCycles" | "performanceTemplates" | "countries" | "cities" | "jobs" | "documentFolders" | "salaryStructures" | "taxSchemes";
+  optionsSource?: "departments" | "audiences" | "positions" | "managers" | "currencies" | "employees" | "colleagues" | "meetingPartners" | "benefits" | "expenseCategories" | "leaveTypes" | "leaveTypesEncashable" | "schedules" | "roles" | "performanceCycles" | "performanceTemplates" | "countries" | "cities" | "jobs" | "documentFolders" | "salaryStructures" | "taxSchemes";
   required?: boolean;
   default?: unknown;
   helper?: string;
@@ -125,6 +125,63 @@ export function FormField({
 
 const invalidRing = "border-destructive focus-visible:ring-destructive/40";
 
+/** Date picker that closes once a day is chosen: left open, it covers the fields below on a phone. */
+function DateField({
+  id,
+  value,
+  onChange,
+  placeholder,
+  invalid,
+  min,
+  max,
+}: {
+  id?: string;
+  value?: string;
+  onChange: (v: unknown) => void;
+  placeholder?: string;
+  invalid?: boolean;
+  min?: Date;
+  max?: Date;
+}) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          id={id}
+          aria-invalid={invalid}
+          className={cn(
+            "w-full justify-start text-left font-normal",
+            !value && "text-muted-foreground",
+            invalid && invalidRing,
+          )}
+        >
+          <CalendarIcon className="h-4 w-4 text-muted-foreground" />
+          {value ? formatDateOnly(value) : placeholder ?? "Pick a date"}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="start">
+        <Calendar
+          mode="single"
+          captionLayout="dropdown"
+          startMonth={new Date(1950, 0)}
+          endMonth={new Date(new Date().getFullYear() + 10, 11)}
+          // Date-only: parse/emit the calendar day with no timezone shift,
+          // so "picked the 10th" saves and reloads as the 10th everywhere.
+          selected={parseDateOnly(value)}
+          onSelect={(d) => {
+            onChange(toDateOnlyString(d));
+            setOpen(false);
+          }}
+          disabled={(day) => (min ? day < min : false) || (max ? day > max : false)}
+          initialFocus
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function renderControl(
   field: FieldDef,
   value: unknown,
@@ -180,37 +237,15 @@ function renderControl(
     case "date": {
       const { min, max } = getDateBounds(field, allValues ?? {});
       return (
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              variant="outline"
-              id={id}
-              aria-invalid={invalid}
-              className={cn(
-                "w-full justify-start text-left font-normal",
-                !value && "text-muted-foreground",
-                invalid && invalidRing,
-              )}
-            >
-              <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-              {value ? formatDateOnly(typeof value === "string" ? value : undefined) : field.placeholder ?? "Pick a date"}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-auto p-0" align="start">
-            <Calendar
-              mode="single"
-              captionLayout="dropdown"
-              startMonth={new Date(1950, 0)}
-              endMonth={new Date(new Date().getFullYear() + 10, 11)}
-              // Date-only: parse/emit the calendar day with no timezone shift,
-              // so "picked the 10th" saves and reloads as the 10th everywhere.
-              selected={parseDateOnly(typeof value === "string" ? value : undefined)}
-              onSelect={(d) => onChange(toDateOnlyString(d))}
-              disabled={(day) => (min ? day < min : false) || (max ? day > max : false)}
-              initialFocus
-            />
-          </PopoverContent>
-        </Popover>
+        <DateField
+          id={id}
+          value={typeof value === "string" ? value : undefined}
+          onChange={onChange}
+          placeholder={field.placeholder}
+          invalid={invalid}
+          min={min}
+          max={max}
+        />
       );
     }
     case "toggle":

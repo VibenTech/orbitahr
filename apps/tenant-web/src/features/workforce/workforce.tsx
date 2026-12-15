@@ -526,7 +526,7 @@ function CapacityTab() {
   return (
     <div className="space-y-6">
       <Card>
-        <CardHeader className="flex-row items-start justify-between">
+        <CardHeader className="flex-row items-start justify-between max-sm:flex-wrap max-sm:gap-y-3">
           <div>
             <CardTitle>Team capacity vs plan</CardTitle>
             <CardDescription>Actual headcount as % of planned headcount, by department × week</CardDescription>
@@ -663,7 +663,7 @@ function ForecastTab() {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <Card className="lg:col-span-2">
-        <CardHeader className="flex-row items-start justify-between">
+        <CardHeader className="flex-row items-start justify-between max-sm:flex-wrap max-sm:gap-y-3">
           <div>
             <CardTitle>12-month forecast</CardTitle>
             <CardDescription>Base projection with confidence band (low / high)</CardDescription>

@@ -301,6 +301,11 @@ describe('Overtime', () => {
     try {
       const row = rowsOf(await w.employee.api.get('/api/overtime')).find((r: any) => r.id === ot);
       expect(row.currencySymbol).toBe('T$');
+
+      // The dashboard's salary total keeps currencies apart too.
+      const summary = await w.hr.api.get('/api/dashboard/summary');
+      const totals = summary.body.data.compensation.monthlyTotals as { currencySymbol: string | null; amount: number }[];
+      expect(totals.find((t) => t.currencySymbol === 'T$')?.amount).toBe(before.baseSalary / 100);
     } finally {
       await db.employeeCompensation.update({ where: { id: before.id }, data: { currencyId: before.currencyId } });
     }

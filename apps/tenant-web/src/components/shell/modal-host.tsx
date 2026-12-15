@@ -112,7 +112,8 @@ export function ModalHost() {
   const { items: departments } = useCrud("departments", departmentService, { enabled: wants("departments") || wants("audiences") });
   const { items: positions } = useCrud("positions", positionService, { enabled: wants("positions") });
   const { items: currencies } = useCrud("currencies", currencyService, { enabled: wants("currencies") });
-  const { items: employeeCandidates } = useCrud("employees", employeeService, { enabled: wants("managers") || wants("employees") || wants("colleagues") });
+  const { items: employeeCandidates } = useCrud("employees", employeeService, { enabled: wants("managers") || wants("employees") || wants("colleagues") || wants("meetingPartners") });
+  const { scope: peopleScope } = usePermission("employee", "view");
   const myEmployeeId = useAuthStore((s) => s.user?.employeeId);
   const { items: leaveTypeCandidates } = useCrud("leaveTypes", leaveTypeService, { enabled: wants("leaveTypes") || wants("leaveTypesEncashable") });
   const { items: scheduleCandidates } = useCrud("schedules", scheduleService, { enabled: wants("schedules") });
@@ -136,6 +137,7 @@ export function ModalHost() {
   }, [baseCurrency]);
 
   const liveOptions = React.useMemo(() => {
+    const me = employeeCandidates.find((e) => e.id === myEmployeeId);
     const employees = employeeCandidates
       .filter((e) => e.id !== action?.editId)
       .map((e) => ({ label: e.name, value: e.id }));
@@ -149,6 +151,13 @@ export function ModalHost() {
       employees,
       // People you can recognise or nominate: current staff other than yourself.
       colleagues: employeeCandidates.filter((e) => e.id !== myEmployeeId && !hasLeft(e)).map((e) => ({ label: e.name, value: e.id })),
+      // Who the API lets this person book: their manager and direct reports, wider with a wider scope.
+      meetingPartners: employeeCandidates.filter((e) => {
+        if (e.id === myEmployeeId || hasLeft(e)) return false;
+        if (peopleScope === "all") return true;
+        if (e.managerId === myEmployeeId || e.id === me?.managerId) return true;
+        return peopleScope === "department" && !!me?.departmentId && e.departmentId === me.departmentId;
+      }).map((e) => ({ label: e.name, value: e.id })),
       benefits: benefitCandidates.map((b) => ({ label: b.name, value: b.id })),
       expenseCategories: expenseCategoryCandidates.filter((c) => c.isActive !== false).map((c) => ({ label: c.name, value: c.id })),
       // Only admin-enabled currencies (Settings -> Currencies) are offered here.
@@ -169,7 +178,7 @@ export function ModalHost() {
       salaryStructures: [NONE_OPTION, ...salaryStructureCandidates.filter((s) => s.isActive !== false).map((s) => ({ label: s.name, value: s.id }))],
       taxSchemes: [NONE_OPTION, ...taxSchemeCandidates.filter((t) => t.isActive !== false).map((t) => ({ label: t.name, value: t.id }))],
     };
-  }, [departments, positions, currencies, employeeCandidates, myEmployeeId, leaveTypeCandidates, scheduleCandidates, roleCandidates, cycleCandidates, templateCandidates, countryCandidates, cityCandidates, jobCandidates, folderCandidates, benefitCandidates, expenseCategoryCandidates, salaryStructureCandidates, taxSchemeCandidates, action?.editId]);
+  }, [departments, positions, currencies, employeeCandidates, myEmployeeId, leaveTypeCandidates, scheduleCandidates, roleCandidates, cycleCandidates, templateCandidates, countryCandidates, cityCandidates, jobCandidates, folderCandidates, benefitCandidates, expenseCategoryCandidates, salaryStructureCandidates, taxSchemeCandidates, action?.editId, peopleScope]);
 
   const withLiveOptions = React.useCallback(
     (fields: FieldDef[]): FieldDef[] =>

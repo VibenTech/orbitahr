@@ -264,12 +264,12 @@ function PipelineBoard({ applications, isLoading }: { applications: JobApplicati
 
   return (
     <Card>
-      <CardHeader className="flex-row items-center justify-between">
+      <CardHeader className="flex-row items-center justify-between max-sm:flex-wrap max-sm:gap-y-3">
         <div>
           <CardTitle>Hiring Pipeline</CardTitle>
           <CardDescription>Drag-and-drop stages · {visible.length} active candidates this cycle</CardDescription>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex max-sm:flex-wrap items-center gap-2">
           <Badge variant="outline" className="gap-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-primary" /> Live
           </Badge>

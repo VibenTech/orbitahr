@@ -219,12 +219,12 @@ export function OvertimeModule() {
         {/* REQUESTS */}
         <TabsContent value="requests" className="space-y-6">
           <Card id="overtime-requests" className="scroll-mt-4">
-            <CardHeader className="flex-row items-center justify-between">
+            <CardHeader className="flex-row items-center justify-between max-sm:flex-wrap max-sm:gap-y-3">
               <div>
                 <CardTitle>Overtime Requests</CardTitle>
                 <CardDescription>Pending approvals highlighted · bulk actions available</CardDescription>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex max-sm:flex-wrap items-center gap-2">
                 <Badge variant="warning" dot>{pendingCount} pending</Badge>
                 <Badge variant="success" dot>{approvedCount} approved</Badge>
                 <Badge variant="destructive" dot>{rejectedCount} rejected</Badge>

@@ -1154,7 +1154,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     iconTone: "primary",
     submitLabel: "Schedule 1:1",
     fields: [
-      { name: "attendeeId", label: "With", type: "select", optionsSource: "colleagues", required: true, colSpan: 2 },
+      { name: "attendeeId", label: "With", type: "select", optionsSource: "meetingPartners", required: true, colSpan: 2 },
       { name: "date", label: "Date", type: "date", required: true },
       { name: "time", label: "Time", type: "text", placeholder: "10:30", helper: "24h HH:mm — defaults to 09:00" },
       { name: "durationMinutes", label: "Duration", type: "select", options: [

@@ -346,12 +346,12 @@ function OverviewTab({ stats }: { stats: PulseSummary | null }) {
 
       {/* Sentiment timeline */}
       <Card className="lg:col-span-3">
-        <CardHeader className="flex-row items-start justify-between">
+        <CardHeader className="flex-row items-start justify-between max-sm:flex-wrap max-sm:gap-y-3">
           <div>
             <CardTitle>Sentiment timeline</CardTitle>
             <CardDescription>Share of positive (9–10), neutral (7–8) and negative (1–6) scores by month</CardDescription>
           </div>
-          <div className="flex gap-2">
+          <div className="flex max-sm:flex-wrap gap-2">
             <LegendDot color="oklch(0.62 0.15 150)" label="Positive" />
             <LegendDot color="oklch(0.6 0.14 240)" label="Neutral" />
             <LegendDot color="oklch(0.58 0.21 27)" label="Negative" />

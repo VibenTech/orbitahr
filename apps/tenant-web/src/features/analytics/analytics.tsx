@@ -427,12 +427,12 @@ function OverviewTab({ data, isLoading }: { data: AnalyticsSummary | undefined; 
         </Card>
 
         <Card className="min-w-0">
-          <CardHeader className="flex-row items-start justify-between">
+          <CardHeader className="flex-row items-start justify-between max-sm:flex-wrap max-sm:gap-y-3">
             <div className="min-w-0">
               <CardTitle>Hires vs Exits</CardTitle>
               <CardDescription>Monthly workforce flow</CardDescription>
             </div>
-            <div className="flex items-center gap-3 text-[12px]">
+            <div className="flex max-sm:flex-wrap items-center gap-3 text-[12px]">
               <span className="flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full" style={{ background: "oklch(0.62 0.15 150)" }} />
                 <span className="text-muted-foreground">Hires</span>
@@ -663,12 +663,12 @@ function CompensationTab({
   return (
     <>
       <Card className="min-w-0">
-        <CardHeader className="flex-row items-start justify-between">
+        <CardHeader className="flex-row items-start justify-between max-sm:flex-wrap max-sm:gap-y-3">
           <div className="min-w-0">
             <CardTitle>Payroll Cost Trend</CardTitle>
             <CardDescription>Gross, deductions & net across the most recent payroll runs</CardDescription>
           </div>
-          <div className="flex items-center gap-3 text-[12px]">
+          <div className="flex max-sm:flex-wrap items-center gap-3 text-[12px]">
             <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: "oklch(0.55 0.18 255)" }} /><span className="text-muted-foreground">Gross</span></span>
             <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: "oklch(0.58 0.21 27)" }} /><span className="text-muted-foreground">Deductions</span></span>
             <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: "oklch(0.62 0.15 150)" }} /><span className="text-muted-foreground">Net</span></span>

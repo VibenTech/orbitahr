@@ -406,14 +406,14 @@ function ScheduleView({
     <div className="flex flex-col gap-4">
       {/* Day timeline card */}
       <Card>
-        <CardHeader className="flex-row items-center justify-between">
+        <CardHeader className="flex-row items-center justify-between max-sm:flex-wrap max-sm:gap-y-3">
           <div>
             <CardTitle>Interview Schedule</CardTitle>
             <CardDescription>
               {sorted.length} interviews · {scheduledCount} scheduled · {completedCount} completed
             </CardDescription>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex max-sm:flex-wrap items-center gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -567,14 +567,14 @@ function ScheduleView({
 
       {/* Dynamic Week calendar grid */}
       <Card ref={weekGridRef}>
-        <CardHeader className="flex-row items-center justify-between">
+        <CardHeader className="flex-row items-center justify-between max-sm:flex-wrap max-sm:gap-y-3">
           <div>
             <CardTitle>
               Week of {weekDays[0]?.label} — {weekDays[4]?.label}
             </CardTitle>
             <CardDescription>Mon–Fri dynamic interactive schedule grid</CardDescription>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex max-sm:flex-wrap items-center gap-1">
             <Button
               variant="outline"
               size="icon-sm"

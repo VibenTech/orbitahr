@@ -1285,12 +1285,12 @@ export function ComplianceModule() {
         {/* AUDITS */}
         <TabsContent value="audits">
           <Card>
-            <CardHeader className="flex-row items-center justify-between">
+            <CardHeader className="flex-row items-center justify-between max-sm:flex-wrap max-sm:gap-y-3">
               <div>
                 <CardTitle>Audit Findings</CardTitle>
                 <CardDescription>Open and remediated findings from internal audits</CardDescription>
               </div>
-              <div className="flex gap-2">
+              <div className="flex max-sm:flex-wrap gap-2">
                 {canExport && (
                   <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportFindings(findings)}>
                     <Download className="h-4 w-4" /> Export

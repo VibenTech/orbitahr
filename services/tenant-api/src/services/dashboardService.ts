@@ -102,7 +102,11 @@ export interface DashboardSummary {
   onboarding: { onboarding: number; offboarding: number };
   /** Per-employee compensation cost is a team/all-scope aggregate — an
    *  'own'-scope viewer sees their own pay via `me.payslip` instead. */
-  compensation: { headcount: number; totalMonthly: number } | null;
+  compensation: {
+    headcount: number;
+    /** One total per pay currency (null symbol = workspace base currency). */
+    monthlyTotals: { currencySymbol: string | null; amount: number }[];
+  } | null;
   /** null when the signed-in user has no employee record (e.g. a bare admin login). */
   me: MySummary | null;
 }
@@ -153,6 +157,25 @@ const PENDING_LEAVE_STATUSES = ['PENDING', 'PENDING_MANAGER', 'PENDING_HR'] as c
 function projectScopeWhere(viewer: DashboardViewer, empWhere: Prisma.EmployeeWhereInput): Prisma.ProjectWhereInput {
   if (viewer.scope === 'all') return {};
   return { OR: [{ owner: empWhere }, { members: { some: { employee: empWhere } } }] };
+}
+
+const PERIODS_PER_YEAR = { MONTHLY: 12, SEMI_MONTHLY: 24, BIWEEKLY: 26, WEEKLY: 52 } as const;
+
+/** Salaries in different currencies can't be added together, so each currency gets its own monthly total. */
+function monthlyTotalsByCurrency(
+  rows: {
+    baseSalary: number;
+    payFrequency: keyof typeof PERIODS_PER_YEAR;
+    currency: { symbol: string } | null;
+    employee: { currency: { symbol: string } | null };
+  }[],
+): { currencySymbol: string | null; amount: number }[] {
+  const cents = new Map<string | null, number>();
+  for (const r of rows) {
+    const symbol = r.currency?.symbol ?? r.employee.currency?.symbol ?? null;
+    cents.set(symbol, (cents.get(symbol) ?? 0) + (r.baseSalary * PERIODS_PER_YEAR[r.payFrequency]) / 12);
+  }
+  return [...cents].map(([currencySymbol, c]) => ({ currencySymbol, amount: Math.round(c) / 100 }));
 }
 
 export class DashboardService {
@@ -313,7 +336,12 @@ export class DashboardService {
         ? Promise.resolve(null)
         : db.employeeCompensation.findMany({
             where: { workspaceId, effectiveTo: null, ...ownedByScope },
-            select: { baseSalary: true },
+            select: {
+              baseSalary: true,
+              payFrequency: true,
+              currency: { select: { symbol: true } },
+              employee: { select: { currency: { select: { symbol: true } } } },
+            },
           }),
     ]);
 
@@ -443,7 +471,7 @@ export class DashboardService {
       compensation: compensationRows
         ? {
             headcount: compensationRows.length,
-            totalMonthly: compensationRows.reduce((s, c) => s + c.baseSalary, 0) / 100,
+            monthlyTotals: monthlyTotalsByCurrency(compensationRows),
           }
         : null,
       me,

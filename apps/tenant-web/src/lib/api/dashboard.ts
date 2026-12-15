@@ -81,7 +81,7 @@ export interface DashboardSummary {
   onboarding: { onboarding: number; offboarding: number };
   /** Team/all-scope aggregate only — an 'own'-scope viewer sees their own pay
    *  via `me.payslip` instead, so this is null for them. */
-  compensation: { headcount: number; totalMonthly: number } | null;
+  compensation: { headcount: number; monthlyTotals: { currencySymbol: string | null; amount: number }[] } | null;
   /** null when the signed-in user has no employee record. */
   me: MySummary | null;
 }

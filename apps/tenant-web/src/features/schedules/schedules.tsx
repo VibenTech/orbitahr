@@ -224,12 +224,12 @@ export function SchedulesModule() {
         {/* ASSIGNMENTS — who's on which shift */}
         <TabsContent value="assignments" className="space-y-6">
           <Card>
-            <CardHeader className="flex-row items-center justify-between">
+            <CardHeader className="flex-row items-center justify-between max-sm:flex-wrap max-sm:gap-y-3">
               <div>
                 <CardTitle>Shift Assignments</CardTitle>
                 <CardDescription>Which employee is on which shift, and when</CardDescription>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex max-sm:flex-wrap items-center gap-2">
                 <Button
                   variant="outline"
                   size="sm"

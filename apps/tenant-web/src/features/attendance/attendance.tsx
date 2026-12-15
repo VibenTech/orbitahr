@@ -364,12 +364,12 @@ export function AttendanceModule() {
 
             {/* Weekly trend */}
             <Card className="lg:col-span-2">
-              <CardHeader className="flex-row items-start justify-between">
+              <CardHeader className="flex-row items-start justify-between max-sm:flex-wrap max-sm:gap-y-3">
                 <div>
                   <CardTitle>Weekly Attendance Trend</CardTitle>
                   <CardDescription>Present vs late vs on leave over last 7 days</CardDescription>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex max-sm:flex-wrap items-center gap-2">
                   <Badge variant="success" dot>Present</Badge>
                   <Badge variant="warning" dot>Late</Badge>
                   <Badge variant="info" dot>On leave</Badge>
@@ -468,12 +468,12 @@ export function AttendanceModule() {
         {/* TIMESHEETS */}
         <TabsContent value="timesheets" className="space-y-6">
           <Card>
-            <CardHeader className="flex-row items-center justify-between">
+            <CardHeader className="flex-row items-center justify-between max-sm:flex-wrap max-sm:gap-y-3">
               <div>
                 <CardTitle>Weekly Timesheets</CardTitle>
                 <CardDescription>Hours worked · pending approval highlighted</CardDescription>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex max-sm:flex-wrap items-center gap-2">
                 <Badge variant="warning" dot>{attendance.filter((a) => a.approvalStatus === "PENDING").length} pending</Badge>
                 <Badge variant="destructive" dot>{attendance.filter((a) => a.approvalStatus === "REJECTED").length} rejected</Badge>
               </div>
