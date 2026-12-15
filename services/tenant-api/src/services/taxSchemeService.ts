@@ -130,6 +130,11 @@ export class TaxSchemeService {
       }
       if (b.ratePercent < 0 || b.ratePercent > 100) throw new Error("Each bracket's rate must be from 0 to 100%");
     }
+    // An overlap would tax the same income twice and a gap would leave some of it untaxed.
+    const ordered = [...brackets].sort((x, y) => x.lowerBound - y.lowerBound);
+    if (ordered.some((b, i) => i > 0 && ordered[i - 1]?.upperBound !== b.lowerBound)) {
+      throw new Error('Each bracket must start where the one before it ends');
+    }
   }
 
   /** Replace the full bracket set for a scheme. */

@@ -520,7 +520,7 @@ export function ModalHost() {
                 <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
                 <p className="text-[13px] text-muted-foreground">
                   <span className="font-medium text-foreground">Field-level restrictions active:</span>{" "}
-                  {hiddenFieldCount} field(s) hidden by your role&apos;s permissions.
+                  {`${hiddenFieldCount} field${hiddenFieldCount === 1 ? "" : "s"}`} hidden by your role&apos;s permissions.
                 </p>
               </div>
             )}

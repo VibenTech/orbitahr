@@ -159,8 +159,8 @@ function GreetingPanel() {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" className="gap-1.5" onClick={() => window.location.href = "/attendance"}>
-          <CalendarDays className="h-4 w-4" /> Attendance
+        <Button asChild variant="outline" size="sm" className="gap-1.5">
+          <Link href="/attendance"><CalendarDays className="h-4 w-4" /> Attendance</Link>
         </Button>
         {canCreateEmployee && (
           <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-employee")}>
@@ -296,9 +296,9 @@ function KpiProjects() {
       </div>
       <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3 text-[13px]">
         <span className="text-muted-foreground">Not yet marked done</span>
-        <button className="font-medium text-primary hover:underline" onClick={() => window.location.href = "/projects"}>
+        <Link className="font-medium text-primary hover:underline" href="/projects">
           View →
-        </button>
+        </Link>
       </div>
     </Card>
   );
@@ -488,8 +488,8 @@ function RecentActivityPanel() {
     <Card>
       <CardHeader className="flex-row items-center justify-between">
         <div><CardTitle>Recent Activity</CardTitle><CardDescription>What&apos;s been happening across the org</CardDescription></div>
-        <Button variant="ghost" size="sm" className="gap-1 text-[13px]" onClick={() => window.location.href = "/audit-logs"}>
-          View all <ChevronRight className="h-3.5 w-3.5" />
+        <Button asChild variant="ghost" size="sm" className="gap-1 text-[13px]">
+          <Link href="/audit-logs">View all <ChevronRight className="h-3.5 w-3.5" /></Link>
         </Button>
       </CardHeader>
       <CardContent className="pt-0">
@@ -615,12 +615,12 @@ function AnnouncementPanel() {
               <Badge variant="emerald" size="sm" className="capitalize">{a.category}</Badge>
             </div>
             <p className="mt-1 line-clamp-4 text-[13px] leading-snug text-muted-foreground">{a.body}</p>
-            <button
+            <Link
               className="mt-2 inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline"
-              onClick={() => window.location.href = "/announcements"}
+              href="/announcements"
             >
               Read more <ArrowRight className="h-3 w-3" />
-            </button>
+            </Link>
           </div>
         ) : (
           <div className="min-w-0">

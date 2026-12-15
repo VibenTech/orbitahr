@@ -27,7 +27,8 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
       if (!res.success || !res.data) throw new Error(res.message || "Failed to load dashboard");
       return res.data;
     },
-    staleTime: 60_000,
+    // Counts change with every request filed elsewhere in the app, so refetch whenever the dashboard opens.
+    staleTime: 0,
     refetchOnWindowFocus: true,
   });
 

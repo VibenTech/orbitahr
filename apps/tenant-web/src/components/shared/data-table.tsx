@@ -1,6 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { usePathname } from "next/navigation";
+import { useCanExport } from "@/hooks/use-permission";
+import { resolveModuleForPath } from "@/lib/orbita/nav-access";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -124,6 +127,10 @@ export function DataTable<T extends object>({
   defaultSort,
   caption,
 }: DataTableProps<T>) {
+  // The page a table sits on decides which module's Export right applies.
+  const ownerModule = resolveModuleForPath(usePathname());
+  const moduleExport = useCanExport(ownerModule ?? "");
+  const mayExport = !ownerModule || moduleExport;
   const [search, setSearch] = React.useState("");
   const debouncedSearch = useDebouncedValue(search);
   const [sort, setSort] = React.useState<{ key: string; dir: "asc" | "desc" } | null>(
@@ -264,7 +271,7 @@ export function DataTable<T extends object>({
           {toolbar}
         </div>
         <div className="flex items-center gap-2">
-          {exportable && (
+          {exportable && mayExport && (
             <Button variant="outline" size="sm" className="gap-1.5" onClick={onExport ?? exportVisibleRows}>
               <Download className="h-4 w-4" />
               Export
@@ -349,7 +356,7 @@ export function DataTable<T extends object>({
             <thead>
               <tr className="border-b border-border bg-muted/40">
                 {hasSelection && (
-                  <th className="sticky left-0 z-30 w-10 bg-muted/40 px-3 py-2.5">
+                  <th className="sticky left-0 z-30 w-10 bg-[color-mix(in_srgb,var(--muted)_40%,var(--card))] px-3 py-2.5">
                     <Checkbox
                       checked={allOnPageSelected ? true : someSelected ? "indeterminate" : false}
                       onCheckedChange={toggleAll}
@@ -369,7 +376,7 @@ export function DataTable<T extends object>({
                         col.align === "right" && "text-right",
                         col.align === "center" && "text-center",
                         col.headerClassName,
-                        isSticky && "sticky left-0 z-20 bg-muted/40",
+                        isSticky && "sticky left-0 z-20 bg-[color-mix(in_srgb,var(--muted)_40%,var(--card))]",
                         hasSelection && isSticky && "left-10",
                         col.sortValue && "cursor-pointer hover:text-foreground select-none",
                       )}
@@ -463,7 +470,7 @@ export function DataTable<T extends object>({
                     >
                       {hasSelection && (
                         <td
-                          className="sticky left-0 z-10 w-10 bg-card px-3 py-3 group-hover:bg-muted/40"
+                          className="sticky left-0 z-10 w-10 bg-card px-3 py-3 group-hover:bg-[color-mix(in_srgb,var(--muted)_40%,var(--card))] group-data-[state=selected]:bg-[color-mix(in_srgb,var(--primary)_5%,var(--card))]"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <Checkbox
@@ -486,7 +493,7 @@ export function DataTable<T extends object>({
                               col.align === "center" && "text-center",
                               col.className,
                               isSticky &&
-                                "sticky left-0 z-10 bg-card group-hover:bg-muted/40 group-data-[state=selected]:bg-primary/5",
+                                "sticky left-0 z-10 bg-card group-hover:bg-[color-mix(in_srgb,var(--muted)_40%,var(--card))] group-data-[state=selected]:bg-[color-mix(in_srgb,var(--primary)_5%,var(--card))]",
                               hasSelection && isSticky && "left-10",
                             )}
                           >

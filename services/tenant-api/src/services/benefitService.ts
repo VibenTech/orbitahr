@@ -259,6 +259,14 @@ export class BenefitService {
 
     const effectiveDate = input.effectiveDate ? new Date(input.effectiveDate) : new Date();
 
+    // Enrolling again changes the date or dependents; dependents left blank stay as they were.
+    const current = await db.benefitEnrollment.findFirst({
+      where: { benefitPlanId: input.benefitPlanId, employeeId, status: 'ACTIVE', endDate: null },
+      orderBy: { effectiveDate: 'desc' },
+      select: { dependents: true },
+    });
+    const dependents = input.dependents ?? current?.dependents ?? 0;
+
     // Close any existing active enrollment for this employee in the same plan to prevent duplicate open periods
     await db.benefitEnrollment.updateMany({
       where: {
@@ -276,11 +284,11 @@ export class BenefitService {
 
     const enrollment = await db.benefitEnrollment.upsert({
       where: { benefitPlanId_employeeId_effectiveDate: { benefitPlanId: input.benefitPlanId, employeeId, effectiveDate } },
-      update: { dependents: input.dependents ?? 0, status: 'ACTIVE', endDate: null },
+      update: { dependents, status: 'ACTIVE', endDate: null },
       create: {
         benefitPlanId: input.benefitPlanId,
         employeeId,
-        dependents: input.dependents ?? 0,
+        dependents,
         effectiveDate,
         status: 'ACTIVE',
       },

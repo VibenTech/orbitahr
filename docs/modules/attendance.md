@@ -53,7 +53,7 @@ HR (or an employee for themselves, at `own` scope) can create a record with expl
 Each entry has a separate **approval status** (`PENDING` → `APPROVED` / `REJECTED`). Approvers send `{ status: "APPROVED" }` or `"REJECTED"` to `PATCH /api/attendance/:id`; that needs only `attendance:approve` covering the employee. Any other change (times, `PRESENT`/`ABSENT`…) is an edit and needs `attendance:edit`, so a manager can approve their team's entries without being able to rewrite them.
 
 ### Export
-`GET /api/attendance/export` streams a CSV of the rows the caller can see (row scope applies). Lists return at most **500 rows per page**; the UI warns when a workspace exceeds that.
+`GET /api/attendance/export` streams a CSV of the rows the caller can see (row scope applies). Anyone may export their own rows; a wider export needs `attendance:export` (`Your role cannot export attendance`). Lists return at most **500 rows per page**; the UI warns when a workspace exceeds that.
 
 ## Attendance policy settings
 | Setting | Effect today |

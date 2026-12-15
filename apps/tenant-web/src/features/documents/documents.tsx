@@ -62,7 +62,7 @@ import {
   useGenerateFromTemplate,
 } from "@/hooks/use-documents-data";
 import { useUser } from "@/lib/stores/auth-store";
-import { usePermission, useCan } from "@/hooks/use-permission";
+import { usePermission, useCan, useCanExport } from "@/hooks/use-permission";
 import type { Document, DocumentTemplate, EmployeeDocument } from "@/types";
 
 /* ----------------------------------------------------------------------------
@@ -146,6 +146,7 @@ function exportDocuments(docs: Document[]) {
  * -------------------------------------------------------------------------- */
 
 export function DocumentsModule() {
+  const canExport = useCanExport("document");
   const [view, setView] = React.useState<"grid" | "list">("grid");
   const [selectedFolder, setSelectedFolder] = React.useState<string | null>(null);
   // A signature notice links to ?tab=esign, so the signer lands on what they need to sign.
@@ -185,9 +186,11 @@ export function DocumentsModule() {
                 <FolderPlus className="h-4 w-4" /> New folder
               </Button>
             )}
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportDocuments(folderDocs)}>
-              <Download className="h-4 w-4" /> Export
-            </Button>
+            {canExport && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportDocuments(folderDocs)}>
+                <Download className="h-4 w-4" /> Export
+              </Button>
+            )}
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("upload-document")}>
               <Upload className="h-4 w-4" /> Upload
             </Button>
@@ -701,6 +704,7 @@ function SignActions({ doc }: { doc: Document }) {
 function ESignTab({ docs, currentEmployeeId, isError, onRetry }: { docs: Document[]; currentEmployeeId: string | null; isError?: boolean; onRetry?: () => void }) {
   const remind = useRemindSigner();
   const canRemind = useCan("document", "edit");
+  const canExport = useCanExport("document");
   const isMine = (d: Document) => d.signatureStatus === "awaiting" && !!currentEmployeeId && d.signerEmployeeId === currentEmployeeId;
   const toSign = docs.filter(isMine);
 
@@ -832,7 +836,7 @@ function ESignTab({ docs, currentEmployeeId, isError, onRetry }: { docs: Documen
                 }
               },
             }] : []),
-            { label: "Export", onClick: (sel) => exportDocuments(sel) },
+            ...(canExport ? [{ label: "Export", onClick: (sel: Document[]) => exportDocuments(sel) }] : []),
           ]}
         />
       </CardContent>

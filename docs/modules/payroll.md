@@ -11,7 +11,8 @@ Calculates and pays salaries. HR defines **what** an employee is paid (compensat
 | **Employee** | Views and downloads **their own** payslips (`payroll:view` at `own`). |
 | **People Manager** | Views their team's payroll rows (`payroll:view` at `team`). |
 | **HR Manager** | Maintains compensation, structures and tax schemes. Creates, generates and approves runs, marks them paid, exports. |
-| **Super Admin** | Everything, including deleting draft runs. |
+| **Finance** (a custom role with `payroll` view/create/edit/approve/export at `all`) | The same payroll work as HR. Without `settings:edit` the component catalog is view-only. |
+| **Super Admin** | Everything, including deleting draft runs and changing their own pay. |
 | **Settings admin** (`settings:edit`) | Maintains the payroll component (pay-head) catalog. |
 
 ## Building blocks
@@ -79,11 +80,17 @@ Further rules:
 | `FORMULA` components need a formula | `A formula is required for FORMULA components` |
 | `PROGRESSIVE` components need a tax scheme | `taxSchemeId is required for PROGRESSIVE components` |
 | Components used by a structure can't be deleted | `Cannot delete component(s) in use by a salary structure: … Deactivate them instead.` |
-| Tax brackets: rate 0–100 %, upper > lower, non-negative bounds | `Bracket ratePercent must be between 0 and 100` |
+| Tax brackets: rate 0–100 %, upper > lower, no gaps or overlaps | `Each bracket's rate must be from 0 to 100%` / `Each bracket must start where the one before it ends` |
+| One run per period and type (letter case ignored) | `A monthly run for March 2027 already exists` |
+| Nobody but a Super Admin changes their own pay, by compensation, revision or employee record | `You cannot change your own pay` |
 | Compensation: base salary > 0; only the open record is editable | `Base salary must be greater than zero` / `Only the current (open) compensation record can be edited — create a new one to revise it` |
 | Salary revision: salary > 0; can't predate the latest revision | `Effective date cannot be before the latest salary revision` |
 
 - A draft run's details can be edited; once generated, reopen it first.
+- Deleting a draft frees its period for a new run.
+- **Mark paid** asks for confirmation first: it is final.
+- Salary revisions follow the caller's `payroll` scope, so someone who sees only their own pay can't read anyone else's raises.
+- Tax brackets are edited from Payroll → Tax (`payroll:edit`). A change applies the next time a run is generated; existing payslips keep their figures.
 - Component amounts can't be negative and percentages stay within 0–100.
 
 ## Permissions

@@ -384,7 +384,7 @@ function ReviewsTable({ reviews, isLoading }: { reviews: PerformanceReview[]; is
       <EmptyState
         icon={Users}
         title="No performance reviews"
-        description="Kick off a review cycle to start collecting feedback and scores."
+        description={canCreate ? "Kick off a review cycle to start collecting feedback and scores." : "Your reviews show here once a cycle starts."}
         primaryLabel={canCreate ? "New review" : undefined}
         primaryAction={canCreate ? () => openActionById("create-review") : undefined}
       />
@@ -447,7 +447,7 @@ function CyclesList() {
         <EmptyState
           icon={CalendarClock}
           title="No review cycles"
-          description="Create a cycle to start scheduling reviews within a period."
+          description={canCreate ? "Create a cycle to start scheduling reviews within a period." : "Review cycles show here once HR sets one up."}
           primaryLabel={canCreate ? "New cycle" : undefined}
           primaryAction={canCreate ? () => openActionById("create-cycle") : undefined}
         />

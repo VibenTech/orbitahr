@@ -447,7 +447,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     size: "lg",
     submitLabel: "Save compensation",
     fields: [
-      { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", required: true, colSpan: 2 },
+      { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", required: true, createOnly: true, colSpan: 2 },
       { name: "baseSalary", label: "Base salary", type: "number", min: 0, placeholder: "5000", required: true, helper: "Per pay period, not annual.", catalogField: "base_salary" },
       { name: "payFrequency", label: "Pay frequency", type: "select", options: [
         { label: "Monthly", value: "MONTHLY" },
@@ -456,7 +456,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Weekly", value: "WEEKLY" },
       ], default: "MONTHLY", required: true },
       { name: "structureId", label: "Salary structure", type: "select", optionsSource: "salaryStructures", helper: "Supplies the payslip breakdown. Without one, the payslip is a single base-pay line." },
-      { name: "effectiveFrom", label: "Effective from", type: "date", helper: "Defaults to today." },
+      { name: "effectiveFrom", label: "Effective from", type: "date", createOnly: true, helper: "Defaults to today." },
       { name: "reason", label: "Reason", type: "text", placeholder: "Annual review, promotion…", colSpan: 2 },
     ],
   },

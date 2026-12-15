@@ -14,9 +14,12 @@ The landing page. A grid of **panels** (KPIs, charts, lists, quick actions, the 
 | **Settings admin** | Configures which panels each role sees (`settings:edit`). |
 
 ## How it works
-1. **Layout.** `GET /api/dashboard/panels` returns the caller's role layout. A layout saved for a role (Settings → Dashboard, `PUT /api/dashboard/panels/:roleId`) wins. Otherwise the default for the canonical role applies (see `apps/tenant-web/src/lib/orbita/panel-config.ts`). Each panel needs an id (`Each panel needs an id`).
+1. **Layout.** `GET /api/dashboard/panels` returns the caller's role layout. A layout saved for a role (Settings → Dashboard, `PUT /api/dashboard/panels/:roleId`) wins. Otherwise the default for the canonical role applies (see `apps/tenant-web/src/lib/orbita/panel-config.ts`). A custom role starts from the Employee or People Manager layout, plus approvals, payroll and pay-cost panels where its permissions allow them. Each panel needs an id (`Each panel needs an id`).
 2. **Data.** `GET /api/dashboard/summary` (`dashboard:view`) returns one payload for all panels. Every employee-based number is filtered by the viewer's **`dashboard:view` scope** (own / team / department / all). An Employee holds it at `own`, so even if an admin adds an org-wide panel to their layout, the numbers only count that employee.
    - **Pending Approvals** counts only what waits on the viewer: leave, expenses, overtime and leave encashment, without their own requests (nobody but a Super Admin decides their own) and, for a manager, without leave that has already moved on to HR.
+   - Each approval type is counted only as far as the viewer may decide it, so someone who approves expenses but not overtime sees no overtime waiting.
+   - **Payroll status and monthly pay cost** follow `payroll:view`, not the dashboard's own scope. Pay cost counts active staff only.
+   - The numbers are fetched again each time the dashboard opens.
    - **Attendance** counts a half day as turned up (as late if they came in late), not as absent.
    - **Pulse surveys** waiting for an answer show above the panels one at a time, with how many are waiting.
 3. **Birthdays** (next 30 days) are deliberately **not** scope-filtered: they're company-social, and include only name, day and avatar.

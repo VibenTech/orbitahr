@@ -252,7 +252,7 @@ export function OnboardingModule() {
                 <EmptyState
                   icon={LogIn}
                   title="No active onboarding"
-                  description="Start onboarding a new hire to populate the pipeline."
+                  description={canCreate ? "Start onboarding a new hire to populate the pipeline." : "Your onboarding checklist shows here while you have one."}
                   primaryLabel={canCreate ? "Start onboarding" : undefined}
                   primaryAction={canCreate ? () => openActionById("initiate-onboarding") : undefined}
                 />

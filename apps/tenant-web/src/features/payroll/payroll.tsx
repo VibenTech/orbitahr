@@ -14,6 +14,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import type { Column } from "@/components/shared/data-table";
 import { cn } from "@/lib/utils";
 import { openActionById, openEditSheet } from "@/lib/orbita/action-registry";
+import { TaxBracketsDialog } from "@/features/payroll/tax-brackets-dialog";
 import { StructuresTab } from "./structures-tab";
 import { RunPayslipsDialog } from "./payslip-dialog";
 import { openConfirm } from "@/lib/orbita/modal-store";
@@ -232,11 +233,12 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
     {
       key: "period",
       header: "Period",
+      sticky: true,
       sortValue: (r) => r.period ?? "",
       cell: (r) => (
         <span className="font-medium text-foreground">{r.period ?? "—"}</span>
       ),
-      width: "minmax(160px, 1fr)",
+      width: "minmax(140px, 1fr)",
     },
     {
       key: "type",
@@ -373,14 +375,21 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
               size="icon-sm"
               aria-label="Mark paid"
               className="text-success hover:text-success hover:bg-success/10"
-              onClick={async () => {
-                try {
-                  await performStatusChange("payroll", r.id, "paid");
-                  toast.success(`${r.period} marked paid`);
-                } catch (e) {
-                  toast.error(e instanceof Error ? e.message : "Failed to mark paid");
-                }
-              }}
+              onClick={() =>
+                openConfirm({
+                  title: `Mark ${r.period} as paid?`,
+                  description: `${money(r.netTotal ?? 0, r.currencySymbol ?? baseCurrency.symbol)} for ${r.employeeCount ?? 0} people. A paid run is final and can't be reopened.`,
+                  confirmLabel: "Mark paid",
+                  onConfirm: async () => {
+                    try {
+                      await performStatusChange("payroll", r.id, "paid");
+                      toast.success(`${r.period} marked paid`);
+                    } catch (e) {
+                      toast.error(e instanceof Error ? e.message : "Failed to mark paid");
+                    }
+                  },
+                })
+              }
             >
               <Banknote className="h-4 w-4" />
             </Button>
@@ -421,6 +430,7 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
       searchKeys={[(r) => r.period, (r) => r.id, (r) => r.status, (r) => r.type]}
       defaultSort={{ key: "runDate", dir: "desc" }}
       pageSize={8}
+      stickyFirstColumn
       bulkActions={[
         {
           label: "Export",
@@ -735,6 +745,8 @@ interface TaxLineRow {
 function TaxView({ runs }: { runs: PayrollRun[] }) {
   const baseCurrency = useBaseCurrency();
   const { items: schemes, isLoading } = useTaxSchemes();
+  const canEditTax = useCan("payroll", "edit");
+  const [editingTax, setEditingTax] = React.useState(false);
   const scheme = (schemes as TaxScheme[])[0];
 
   // Latest generated run supplies the real per-employee tax breakdown.
@@ -795,11 +807,19 @@ function TaxView({ runs }: { runs: PayrollRun[] }) {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <Card className="lg:col-span-1">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Percent className="h-4 w-4 text-primary" /> Tax Brackets
-          </CardTitle>
-          <CardDescription>{scheme ? scheme.name : "No tax scheme configured"}</CardDescription>
+        <CardHeader className="flex-row items-start justify-between space-y-0">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Percent className="h-4 w-4 text-primary" /> Tax Brackets
+            </CardTitle>
+            <CardDescription className="mt-1">{scheme ? scheme.name : "No tax scheme configured"}</CardDescription>
+          </div>
+          {canEditTax && !isLoading && (
+            <Button variant="outline" size="sm" onClick={() => setEditingTax(true)}>
+              {scheme ? "Edit brackets" : "Set up brackets"}
+            </Button>
+          )}
+          <TaxBracketsDialog scheme={scheme} symbol={baseCurrency.symbol} open={editingTax} onOpenChange={setEditingTax} />
         </CardHeader>
         <CardContent className="space-y-2 pt-0">
           {isLoading ? (

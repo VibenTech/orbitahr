@@ -354,7 +354,7 @@ export function AssetsModule() {
           <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
           <p className="text-[13px] text-muted-foreground">
             <span className="font-medium text-foreground">Field-level restrictions active:</span>{" "}
-            {perm.hiddenFields.length} field(s) hidden by your role&apos;s permissions.
+            {`${perm.hiddenFields.length} field${perm.hiddenFields.length === 1 ? "" : "s"}`} hidden by your role&apos;s permissions.
             <span className="ml-1 text-primary">Scope: {perm.scope}</span>
           </p>
         </div>

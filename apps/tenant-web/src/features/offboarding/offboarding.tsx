@@ -420,7 +420,7 @@ export function OffboardingModule() {
                 <EmptyState
                   icon={LogOut}
                   title="No exits in progress"
-                  description="Start an offboarding process to track an employee's exit."
+                  description={canCreate ? "Start an offboarding process to track an employee's exit." : "Exits you are part of show here."}
                   primaryLabel={canCreate ? "Start exit" : undefined}
                   primaryAction={canCreate ? () => openActionById("create-offboarding") : undefined}
                 />

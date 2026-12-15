@@ -884,7 +884,7 @@ function Categories({ categories, onRefresh }: { categories: ExpenseCategoryOpti
             </div>
             <div>
               <p className="text-sm font-semibold text-foreground">Expense categories</p>
-              <p className="text-[13px] text-muted-foreground">Manage category codes and active status for claim submissions</p>
+              <p className="text-[13px] text-muted-foreground">What a claim can be filed under</p>
             </div>
           </div>
           {canEditSettings && (

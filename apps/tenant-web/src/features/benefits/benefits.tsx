@@ -374,7 +374,7 @@ function PlanDetailModal({ plan, onClose }: { plan: BenefitPlan | null; onClose:
             </div>
             <div className="flex items-center justify-between text-sm">
               <span className="text-muted-foreground">Active Enrollments</span>
-              <Badge variant="secondary">{plan.enrolledCount ?? 0} employees</Badge>
+              <Badge variant="secondary">{plan.enrolledCount ?? 0} employee{plan.enrolledCount === 1 ? "" : "s"}</Badge>
             </div>
           </div>
 

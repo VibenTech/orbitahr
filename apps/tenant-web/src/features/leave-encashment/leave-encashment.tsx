@@ -162,9 +162,10 @@ export function LeaveEncashmentModule() {
   // ─── KPI stats (computed from live data) ─────────────────────
   const pendingCount = encashments.filter((e) => e.status === "pending").length;
   const { symbol: baseSymbol } = useBaseCurrency();
-  const approvedAmount = formatTotals(encashments.filter((e) => e.status === "approved"), (e) => e.amount, baseSymbol);
-  const avgRate = encashments.length > 0 ? `${formatTotals(encashments, (e) => e.ratePerDay, baseSymbol, () => 1)}/d` : "—";
-  const totalDays = encashments.reduce((s, e) => s + e.days, 0);
+  const approved = encashments.filter((e) => e.status === "approved");
+  const approvedAmount = formatTotals(approved, (e) => e.amount, baseSymbol);
+  const avgRate = approved.length > 0 ? `${formatTotals(approved, (e) => e.ratePerDay, baseSymbol, () => 1)}/d` : "—";
+  const totalDays = approved.reduce((s, e) => s + e.days, 0);
 
   // ─── Split live items into active vs history ─────────────────
   const requests = React.useMemo(() => encashments.filter((e) => e.status === "pending"), [encashments]);

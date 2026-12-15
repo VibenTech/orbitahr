@@ -2,6 +2,7 @@
 
 import type { PulseSummary } from "@/types";
 import * as React from "react";
+import { useCanExport } from "@/hooks/use-permission";
 import { useQuery } from "@tanstack/react-query";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -108,6 +109,7 @@ const TONE_BADGE = {
 /* ------------------------------------------------------------------ */
 
 export function TeamPulseModule() {
+  const canExport = useCanExport("team-pulse");
   const workspaceId = useActiveWorkspaceId();
   // ─── TanStack Query data ────────────────────────────────────
   const { items: surveys, isLoading } = usePulseSurveys();
@@ -235,9 +237,11 @@ export function TeamPulseModule() {
         breadcrumbs={[{ label: "Talent" }, { label: "Team Pulse" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExportDashboard}>
-              <Download className="h-4 w-4" /> Export
-            </Button>
+            {canExport && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExportDashboard}>
+                <Download className="h-4 w-4" /> Export
+              </Button>
+            )}
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-survey")}>
               <Plus className="h-4 w-4" /> New survey
             </Button>
@@ -407,6 +411,7 @@ function LegendDot({ color, label }: { color: string; label: string }) {
 /* ------------------------------------------------------------------ */
 
 function SurveysTab({ surveys, isLoading, onExport }: { surveys: PulseSurvey[]; isLoading: boolean; onExport: (surveys: PulseSurvey[]) => void }) {
+  const canExport = useCanExport("team-pulse");
   const columns: Column<PulseSurvey>[] = [
     {
       key: "name",
@@ -523,9 +528,7 @@ function SurveysTab({ surveys, isLoading, onExport }: { surveys: PulseSurvey[]; 
       searchPlaceholder="Search surveys..."
       defaultSort={{ key: "status", dir: "asc" }}
       pageSize={10}
-      bulkActions={[
-        { label: "Export", icon: Download, onClick: (sel) => onExport(sel.length ? sel : surveys) },
-      ]}
+      bulkActions={canExport ? [{ label: "Export", icon: Download, onClick: (sel) => onExport(sel.length ? sel : surveys) }] : undefined}
     />
   );
 }

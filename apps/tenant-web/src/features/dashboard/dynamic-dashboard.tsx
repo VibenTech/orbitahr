@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
@@ -16,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { LayoutDashboard, SlidersHorizontal } from "lucide-react";
 
 export function DynamicDashboard() {
+  const router = useRouter();
   const user = useUser();
 
   // Panel layout for the logged-in user's role — saved in the tenant DB;
@@ -49,7 +51,7 @@ export function DynamicDashboard() {
               variant="outline"
               size="sm"
               className="gap-1.5"
-              onClick={() => window.location.href = "/settings"}
+              onClick={() => router.push("/settings")}
             >
               <SlidersHorizontal className="h-4 w-4" /> Configure panels
             </Button>

@@ -46,7 +46,8 @@ The detailed default grants for each module are in each module's doc.
 3. **API:** `requirePermission('module:action')` / `requireAnyPermission([...])` on every route. Super Admins pass automatically. Each denial is written to the [audit log](audit-logs.md).
 4. **Rows:** controllers resolve the user's widest scope for the action and filter or guard records.
 5. **Fields:** responses are filtered and writes checked against field rules (`Not permitted to edit: salary`).
-6. **UI:** `useCan()` / `usePermission()` read the rules sent at login. Super Admin is treated as allowed everywhere, except where a feature deliberately checks for an explicit grant ([Time Clock](time-clock.md)).
+6. **Export buttons** show with the module's `export` right, or when the person sees only their own rows (`useCanExport`). The shared table reads the module from the page it sits on.
+7. **UI:** `useCan()` / `usePermission()` read the rules sent at login. Super Admin is treated as allowed everywhere, except where a feature deliberately checks for an explicit grant ([Time Clock](time-clock.md)).
 
 ## Managing roles
 | Action | Endpoint | Rules |

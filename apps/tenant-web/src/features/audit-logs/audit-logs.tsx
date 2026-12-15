@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useCanExport } from "@/hooks/use-permission";
 import { quickExport } from "@/lib/orbita/action-registry";
 import { useAuditLogs } from "@/hooks/use-entities";
 import type { AuditLog } from "@/types";
@@ -210,6 +211,7 @@ const columns: Column<AuditEvent>[] = [
  * -------------------------------------------------------------------------- */
 
 export function AuditLogsModule() {
+  const canExport = useCanExport("audit-logs");
   const { items, isLoading } = useAuditLogs();
   const events = React.useMemo(() => (items ?? []).map(toEvent), [items]);
 
@@ -260,9 +262,11 @@ export function AuditLogsModule() {
         breadcrumbs={[{ label: "System" }, { label: "Audit Logs" }]}
         actions={
           <>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("audit-logs", filtered)}>
-              <Download className="h-4 w-4" /> Export
-            </Button>
+            {canExport && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("audit-logs", filtered)}>
+                <Download className="h-4 w-4" /> Export
+              </Button>
+            )}
           </>
         }
       />

@@ -39,7 +39,7 @@ import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
 import { exportRowsToCsv } from "@/lib/csv-export";
 import { useSchedules, useScheduleAssignments, useShiftTemplates, useRosters } from "@/hooks/use-entities";
-import { useCan } from "@/hooks/use-permission";
+import { useCan, useCanExport } from "@/hooks/use-permission";
 import { applyShiftTemplate, applyRoster, publishSchedules } from "@/services/crud";
 import type { Schedule, ScheduleAssignment, ShiftTemplate, Roster } from "@/types";
 import { TemplateFormDialog } from "./template-form-dialog";
@@ -116,6 +116,7 @@ const fmtDate = (iso: string) => {
 };
 
 export function SchedulesModule() {
+  const canExport = useCanExport("schedules");
   const queryClient = useQueryClient();
 
   // ─── TanStack Query data ────────────────────────────────────
@@ -205,14 +206,16 @@ export function SchedulesModule() {
                 <CardTitle>Shift Definitions</CardTitle>
                 <CardDescription>Reusable shift templates employees are assigned to</CardDescription>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-1.5"
-                onClick={() => exportShiftsCsv(schedules as Schedule[])}
-              >
-                <Download className="h-4 w-4" /> Export
-              </Button>
+              {canExport && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => exportShiftsCsv(schedules as Schedule[])}
+                >
+                  <Download className="h-4 w-4" /> Export
+                </Button>
+              )}
             </CardHeader>
             <CardContent>
               <ShiftsTable
@@ -235,14 +238,16 @@ export function SchedulesModule() {
                 <CardDescription>Which employee is on which shift, and when</CardDescription>
               </div>
               <div className="flex max-sm:flex-wrap items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="gap-1.5"
-                  onClick={() => exportAssignmentsCsv(assignments as ScheduleAssignment[])}
-                >
-                  <Download className="h-4 w-4" /> Export
-                </Button>
+                {canExport && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5"
+                    onClick={() => exportAssignmentsCsv(assignments as ScheduleAssignment[])}
+                  >
+                    <Download className="h-4 w-4" /> Export
+                  </Button>
+                )}
                 <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("assign-schedule")}>
                   <UserPlus className="h-4 w-4" /> Assign shift
                 </Button>
@@ -322,6 +327,7 @@ function ShiftsTable({
   eveningCount: number;
   nightCount: number;
 }) {
+  const canExport = useCanExport("schedules");
   const columns: Column<Schedule>[] = [
     {
       key: "name",
@@ -442,9 +448,7 @@ function ShiftsTable({
         searchPlaceholder="Search shifts..."
         defaultSort={{ key: "startTime", dir: "asc" }}
         pageSize={10}
-        bulkActions={[
-          { label: "Export", icon: Download, onClick: () => exportShiftsCsv(shifts), variant: "outline" },
-        ]}
+        bulkActions={canExport ? [{ label: "Export", icon: Download, onClick: () => exportShiftsCsv(shifts), variant: "outline" }] : undefined}
       />
     </React.Fragment>
   );
@@ -544,6 +548,7 @@ function AssignmentsTable({ assignments, isLoading }: { assignments: ScheduleAss
  * -------------------------------------------------------------------------- */
 
 function RostersPanel({ rosters, isLoading }: { rosters: Roster[]; isLoading: boolean }) {
+  const canExport = useCanExport("schedules");
   const canCreate = useCan("schedules", "create");
   const canEdit = useCan("schedules", "edit");
   const canDelete = useCan("schedules", "delete");
@@ -599,9 +604,11 @@ function RostersPanel({ rosters, isLoading }: { rosters: Roster[]; isLoading: bo
           <p className="text-[13px] text-muted-foreground">Named groups of employees applied to a set of shifts in one action</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExport}>
-            <Download className="h-4 w-4" /> Export
-          </Button>
+          {canExport && (
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExport}>
+              <Download className="h-4 w-4" /> Export
+            </Button>
+          )}
           {canCreate && (
           <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => setCreating(true)}>
             <Plus className="h-4 w-4" /> New roster
@@ -702,6 +709,7 @@ function RostersPanel({ rosters, isLoading }: { rosters: Roster[]; isLoading: bo
  * -------------------------------------------------------------------------- */
 
 function TemplatesPanel({ templates, isLoading }: { templates: ShiftTemplate[]; isLoading: boolean }) {
+  const canExport = useCanExport("schedules");
   const canCreate = useCan("schedules", "create");
   const canEdit = useCan("schedules", "edit");
   const canDelete = useCan("schedules", "delete");
@@ -751,9 +759,11 @@ function TemplatesPanel({ templates, isLoading }: { templates: ShiftTemplate[]; 
           <p className="text-[13px] text-muted-foreground">Reusable shift patterns — "Use template" creates the shifts for you</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExport}>
-            <Download className="h-4 w-4" /> Export
-          </Button>
+          {canExport && (
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExport}>
+              <Download className="h-4 w-4" /> Export
+            </Button>
+          )}
           {canCreate && (
           <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => setCreating(true)}>
             <Plus className="h-4 w-4" /> New template

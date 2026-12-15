@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useCanExport } from "@/hooks/use-permission";
 import { useQuery } from "@tanstack/react-query";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -245,6 +246,7 @@ function DeviceCard({ device }: { device: BiometricDevice }) {
 }
 
 function SyncLogsTable({ logs, isLoading }: { logs: BiometricSyncLog[]; isLoading: boolean }) {
+  const canExport = useCanExport("biometric");
   const columns: Column<BiometricSyncLog>[] = [
     {
       key: "punchTime",
@@ -324,9 +326,7 @@ function SyncLogsTable({ logs, isLoading }: { logs: BiometricSyncLog[]; isLoadin
       searchPlaceholder="Search sync events..."
       defaultSort={{ key: "punchTime", dir: "desc" }}
       pageSize={10}
-      bulkActions={[
-        { label: "Export", icon: Download, onClick: (sel) => quickExport("sync-logs", sel), variant: "outline" },
-      ]}
+      bulkActions={canExport ? [{ label: "Export", icon: Download, onClick: (sel) => quickExport("sync-logs", sel), variant: "outline" }] : undefined}
     />
   );
 }

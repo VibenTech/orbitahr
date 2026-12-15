@@ -34,6 +34,7 @@ Publishes the benefit plans a workspace offers (health, dental, retirement…) a
 | Plan name and type required | `Plan name is required` / `Plan type is required` |
 | Premium, coverage and dependents are non-negative | `Premium must be a non-negative number` |
 | Effective date must be valid | `Effective date must be a valid date` |
+| Enrolling someone again in the same plan replaces their enrolment; dependents left blank stay as they were | — |
 | Self-service enroll/cancel only for yourself | `You can only enroll yourself` / `You can only cancel your own enrollment` |
 
 ## Permissions

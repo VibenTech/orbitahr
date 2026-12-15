@@ -321,17 +321,29 @@ export class PayrollService {
 
   async create(input: CreateRunInput, workspaceId: string, db: PrismaClient): Promise<PayrollRunRow> {
     if (!input.period?.trim()) throw new Error('Period is required');
-    const run = await db.payrollRun.create({
-      data: {
-        workspaceId,
-        period: input.period.trim(),
-        type: input.type ?? 'MONTHLY',
-        runDate: input.runDate ? new Date(input.runDate) : new Date(),
-        status: 'DRAFT',
-      },
-      include: RUN_INCLUDE,
+    const period = input.period.trim();
+    const type = input.type ?? 'MONTHLY';
+    const runDate = input.runDate ? new Date(input.runDate) : new Date();
+    await this.assertPeriodFree(period, type, workspaceId, db);
+
+    // A period is unique even among deleted runs, so starting it again reuses the deleted draft, emptied.
+    const run = await db.$transaction(async (tx) => {
+      const deleted = await tx.payrollRun.findFirst({ where: { workspaceId, period, type, deletedAt: { not: null } }, select: { id: true } });
+      if (!deleted) {
+        return tx.payrollRun.create({ data: { workspaceId, period, type, runDate, status: 'DRAFT' }, include: RUN_INCLUDE });
+      }
+      await tx.payrollItem.deleteMany({ where: { payrollRunId: deleted.id } });
+      return tx.payrollRun.update({ where: { id: deleted.id }, data: { runDate, status: 'DRAFT', deletedAt: null }, include: RUN_INCLUDE });
     });
     return toRow(run);
+  }
+
+  private async assertPeriodFree(period: string, type: 'MONTHLY' | 'OFF_CYCLE', workspaceId: string, db: PrismaClient, exceptId?: string): Promise<void> {
+    const taken = await db.payrollRun.findFirst({
+      where: { workspaceId, type, period: { equals: period, mode: 'insensitive' }, deletedAt: null, ...(exceptId ? { id: { not: exceptId } } : {}) },
+      select: { period: true },
+    });
+    if (taken) throw new Error(`A ${type === 'MONTHLY' ? 'monthly' : 'off-cycle'} run for ${taken.period} already exists`);
   }
 
   /** Corrects a run's period, type or date. Once payslips exist these are printed on them, so only a draft can change. */
@@ -341,6 +353,11 @@ export class PayrollService {
     if (patch.type === 'MONTHLY' || patch.type === 'OFF_CYCLE') data.type = patch.type;
     if (typeof patch.runDate === 'string') data.runDate = new Date(patch.runDate);
     if (Object.keys(data).length === 0) throw new Error('A valid period, type, run date or status is required');
+    if (data.period || data.type) {
+      const current = await db.payrollRun.findFirst({ where: { id, workspaceId, deletedAt: null }, select: { period: true, type: true } });
+      if (!current) throw new Error('Payroll run not found');
+      await this.assertPeriodFree(String(data.period ?? current.period), patch.type === 'MONTHLY' || patch.type === 'OFF_CYCLE' ? patch.type : current.type, workspaceId, db, id);
+    }
     const { count } = await db.payrollRun.updateMany({ where: { id, workspaceId, deletedAt: null, status: 'DRAFT' }, data });
     const run = await db.payrollRun.findFirst({ where: { id, workspaceId, deletedAt: null }, include: RUN_INCLUDE });
     if (!run) throw new Error('Payroll run not found');

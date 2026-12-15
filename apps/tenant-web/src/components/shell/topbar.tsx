@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { useUiStore } from "@/lib/stores/ui-store";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ import {
   Megaphone,
   FolderKanban,
   Award,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { ALL_NAV_ITEMS } from "@/config/nav-config";
@@ -52,6 +54,7 @@ const QUICK_CREATE: { actionId: string; module: string; label: string; icon: Luc
   { actionId: "create-employee", module: "employee", label: "Add employee", icon: UserCircle },
   { actionId: "create-leave", module: "leave", label: "Request leave", icon: CalendarDays },
   { actionId: "create-expense", module: "expense", label: "Expense claim", icon: Receipt },
+  { actionId: "create-payroll-run", module: "payroll", label: "Payroll run", icon: Wallet },
   { actionId: "create-job", module: "job", label: "Job posting", icon: Briefcase },
   { actionId: "create-announcement", module: "announcements", label: "Announcement", icon: Megaphone },
   { actionId: "create-project", module: "projects", label: "New project", icon: FolderKanban },
@@ -67,6 +70,7 @@ function moduleInPlan(module: string, features: string[]): boolean {
 }
 
 export function Topbar() {
+  const router = useRouter();
   const {
     setCommandOpen,
     setAiOpen,
@@ -247,11 +251,11 @@ export function Topbar() {
               </div>
             </div>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="gap-2" onClick={() => window.location.href = "/profile"}>
+            <DropdownMenuItem className="gap-2" onClick={() => router.push("/profile")}>
               <UserCircle className="h-4 w-4" /> My profile
             </DropdownMenuItem>
             {canOpenSettings && (
-              <DropdownMenuItem className="gap-2" onClick={() => window.location.href = "/settings"}>
+              <DropdownMenuItem className="gap-2" onClick={() => router.push("/settings")}>
                 <Settings className="h-4 w-4" /> Settings
               </DropdownMenuItem>
             )}
