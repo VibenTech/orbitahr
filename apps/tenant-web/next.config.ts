@@ -39,6 +39,8 @@ const nextConfig: NextConfig = {
         destination: "https://orbitahr.app/:path*",
         statusCode: 301,
       },
+      // The dashboard lives at "/"; older notification links point at /dashboard.
+      { source: "/dashboard", destination: "/", permanent: false },
     ];
   },
 };

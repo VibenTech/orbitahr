@@ -640,7 +640,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     id: "create-encashment",
     module: "leave-encashment",
     title: "Leave Encashment Request",
-    description: "Convert unused leave balance to payout.",
+    description: "Convert unused leave balance to payout. The amount is one day's pay per day, worked out from the salary on file.",
     icon: Banknote,
     iconTone: "success",
     submitLabel: "Submit request",
@@ -648,9 +648,8 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
       { name: "leaveTypeId", label: "Leave type", type: "select", optionsSource: "leaveTypesEncashable", required: true, helper: "Only leave types marked encashable are shown" },
       { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", forOthers: true, helper: "Leave blank to request for yourself" },
       { name: "days", label: "Days to encash", type: "number", placeholder: "5", required: true, min: 1 },
-      { name: "ratePerDay", label: "Rate per day ($)", type: "number", placeholder: "150", required: true, min: 1, catalogField: "rate" },
     ],
-    onSubmit: (v) => `Encashment request for ${v.days} day(s) submitted. Estimated payout: $${(Number(v.days) * Number(v.ratePerDay)).toLocaleString()}.`,
+    onSubmit: (v) => `Encashment request for ${v.days} day(s) submitted. The payout is shown in the list.`,
   },
 
   "create-interview": {

@@ -233,6 +233,7 @@ function ClaimsTable({ items, isLoading, isError, onRetry }: { items: Expense[];
   const canApproveExpense = useCan("expense", "approve");
   const canDecide = useCanDecide();
   const canEditExpense = useCan("expense", "edit");
+  const myEmployeeId = useAuthStore((s) => s.user?.employeeId);
   const [selectedClaim, setSelectedClaim] = React.useState<Expense | null>(null);
 
   const columns: Column<Expense>[] = [
@@ -400,6 +401,7 @@ function ClaimsTable({ items, isLoading, isError, onRetry }: { items: Expense[];
             id={r.id}
             name={`${r.employeeName} ${r.category} claim`}
             editActionId="create-expense"
+            ownOpenRequest={r.status === "pending" && !!myEmployeeId && r.employeeId === myEmployeeId}
           />
         </div>
       ),

@@ -25,7 +25,7 @@ PENDING ──approve──► APPROVED   (ENCASHMENT ledger entry, balance redu
    └────cancel────► removed (soft-deleted by the requester while pending)
 ```
 
-1. **Request** — `POST /api/leave-encashment` with leave type, days (> 0) and rate per day (> 0).
+1. **Request** — `POST /api/leave-encashment` with leave type and days (> 0). The **rate per day is worked out by the server**: annual base pay (the open compensation record, else the salary on the employee) divided by the workspace's working days in a year (working days per week × 52). A rate sent by the requester is ignored. With no salary on file the request is refused (`No salary is on file for this employee…`).
    - An own-scope user can only request for themselves (`You can only create encashment requests for yourself`). A team/department-scope user can request only for employees in their team or department.
    - **Balance check at request time.** The days asked for must fit within what's left after subtracting the employee's other pending encashments: `Insufficient balance. You have 10 day(s) total remaining, but 4 day(s) are pending approval.`
 2. **Approve** — `POST /api/leave-encashment/:id/approve` (`leave-encashment:approve`, for requests inside the approver's scope). Nobody decides their own request; only a Super Admin is exempt. The balance is checked again. Then, in one transaction, an `ENCASHMENT` ledger entry with negative days is posted and the balance is reduced (`Insufficient balance to approve this encashment` if it no longer fits).
@@ -36,7 +36,7 @@ PENDING ──approve──► APPROVED   (ENCASHMENT ledger entry, balance redu
 | Rule | Message |
 |---|---|
 | Leave type must be encashable | `<Type> is not eligible for encashment` |
-| Days and rate greater than zero | `Days must be greater than zero` / `Rate per day must be greater than zero` |
+| Days greater than zero | `Days must be greater than zero` |
 | Fits the remaining balance net of pending requests | `Insufficient balance. You have N day(s) total remaining, but M day(s) are pending approval.` |
 | Valid transitions only | `Cannot transition encashment from APPROVED to REJECTED` |
 | Scope on create and act | `Access denied: Target employee is not in your direct team` |
@@ -69,5 +69,4 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 <!-- END:endpoints -->
 
 ## Known gaps
-- The rate per day is entered by the requester; it isn't derived from [compensation](payroll.md).
 - An approved encashment isn't added to a payroll run automatically.

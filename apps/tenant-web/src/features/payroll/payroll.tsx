@@ -454,6 +454,7 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
 
 function SalaryTable() {
   const baseCurrency = useBaseCurrency();
+  const canSetPay = useCan("payroll", "edit");
   const { items, isLoading } = useEmployeeCompensation();
   const current = React.useMemo(
     () => (items as EmployeeCompensation[]).filter((c) => !c.effectiveTo),
@@ -564,8 +565,8 @@ function SalaryTable() {
         icon={DollarSign}
         title="No compensation records"
         description="Assign a base salary and structure to an employee to see it here."
-        primaryLabel="Set compensation"
-        primaryAction={() => openActionById("create-employee-compensation")}
+        primaryLabel={canSetPay ? "Set compensation" : undefined}
+        primaryAction={canSetPay ? () => openActionById("create-employee-compensation") : undefined}
       />
     );
   }
@@ -588,9 +589,11 @@ function SalaryTable() {
               </p>
             </div>
           </div>
-          <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-employee-compensation")}>
-            <Plus className="h-4 w-4" /> Set compensation
-          </Button>
+          {canSetPay && (
+            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-employee-compensation")}>
+              <Plus className="h-4 w-4" /> Set compensation
+            </Button>
+          )}
         </CardContent>
       </Card>
 

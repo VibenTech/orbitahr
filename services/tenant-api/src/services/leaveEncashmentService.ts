@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient, ApprovalStatus } from '@prisma/tenant-client';
 import type { PermissionScope } from '../utils/permissionScope';
 import { NotificationService } from './notificationService';
-import { resolveLeavePolicy } from './leaveRules';
+import { resolveLeavePolicy, resolveWorkingDays } from './leaveRules';
 import { ensureBalance } from './leaveService';
 
 const notificationService = new NotificationService();
@@ -88,7 +88,6 @@ export interface CreateEncashmentInput {
   employeeId?: string;
   leaveTypeId: string;
   days: number;
-  ratePerDay: number;
   notes?: string;
   requestedDate?: string;
 }
@@ -110,6 +109,31 @@ function scopeWhere(viewer: EncashmentViewer): Prisma.LeaveEncashmentWhereInput 
     return { employee: { OR: [{ id: viewer.employeeId ?? '__none__' }, { departmentId: viewer.departmentId ?? '__none__' }] } };
   }
   return {};
+}
+
+const PERIODS_PER_YEAR: Record<string, number> = { MONTHLY: 12, SEMI_MONTHLY: 24, BIWEEKLY: 26, WEEKLY: 52 };
+
+/**
+ * One working day's pay, in cents: annual base pay (the current compensation
+ * record, else the salary on the employee) over the workspace's working days
+ * in a year. Worked out here so nobody sets their own payout rate.
+ */
+export async function dailyPayCents(employeeId: string, workspaceId: string, db: PrismaClient): Promise<number> {
+  const [compensation, employee, workingDays] = await Promise.all([
+    db.employeeCompensation.findFirst({
+      where: { employeeId, workspaceId, effectiveTo: null },
+      orderBy: { effectiveFrom: 'desc' },
+      select: { baseSalary: true, payFrequency: true },
+    }),
+    db.employee.findFirst({ where: { id: employeeId, workspaceId, deletedAt: null }, select: { salary: true } }),
+    resolveWorkingDays(workspaceId, db),
+  ]);
+  if (!employee) throw new Error('Employee not found');
+  const annual = compensation
+    ? compensation.baseSalary * (PERIODS_PER_YEAR[compensation.payFrequency] ?? 12)
+    : employee.salary ?? 0;
+  if (annual <= 0) throw new Error('No salary is on file for this employee, so the payout cannot be worked out. Ask HR to add one.');
+  return Math.round(annual / (workingDays.size * 52));
 }
 
 export class LeaveEncashmentService {
@@ -149,7 +173,6 @@ export class LeaveEncashmentService {
     if (!employeeId) throw new Error('Employee is required');
     if (!input.leaveTypeId) throw new Error('Leave type is required');
     if (!input.days || input.days <= 0) throw new Error('Days must be greater than zero');
-    if (!input.ratePerDay || input.ratePerDay <= 0) throw new Error('Rate per day must be greater than zero');
 
     const roundedDays = Math.round(input.days * 100) / 100;
     const leaveType = await db.leaveType.findFirst({ where: { id: input.leaveTypeId, deletedAt: null } });
@@ -178,8 +201,7 @@ export class LeaveEncashmentService {
       );
     }
 
-    // Stored in cents; `input.ratePerDay` arrives in major currency units (dollars).
-    const ratePerDayCents = Math.round(input.ratePerDay * 100);
+    const ratePerDayCents = await dailyPayCents(employeeId, workspaceId, db);
     const amountCents = Math.round(ratePerDayCents * roundedDays);
     const encashment = await db.leaveEncashment.create({
       data: {

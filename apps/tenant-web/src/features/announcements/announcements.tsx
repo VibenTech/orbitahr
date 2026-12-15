@@ -305,6 +305,7 @@ export function AnnouncementsModule() {
   const { analytics } = useAnnouncementAnalytics();
   const { recordView } = useAnnouncementEngagement();
   const canExport = useCan("announcements", "export");
+  const canPost = useCan("announcements", "create");
 
   const [tab, setTab] = React.useState("feed");
   const [detail, setDetail] = React.useState<Announcement | null>(null);
@@ -350,12 +351,16 @@ export function AnnouncementsModule() {
                 <Download className="h-4 w-4" /> Export
               </Button>
             )}
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-announcement")}>
-              <Calendar className="h-4 w-4" /> Schedule
-            </Button>
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-announcement")}>
-              <Plus className="h-4 w-4" /> New announcement
-            </Button>
+            {canPost && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-announcement")}>
+                <Calendar className="h-4 w-4" /> Schedule
+              </Button>
+            )}
+            {canPost && (
+              <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-announcement")}>
+                <Plus className="h-4 w-4" /> New announcement
+              </Button>
+            )}
           </React.Fragment>
         }
       />
@@ -606,6 +611,7 @@ function FeedCard({ announcement: a, onOpen }: { announcement: Announcement; onO
 
 function ScheduledView({ items, isLoading }: { items: Announcement[]; isLoading: boolean }) {
   const canApprove = useCan("announcements", "approve");
+  const canPost = useCan("announcements", "create");
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between">
@@ -613,9 +619,11 @@ function ScheduledView({ items, isLoading }: { items: Announcement[]; isLoading:
           <CardTitle>Scheduled</CardTitle>
           <CardDescription>Announcements queued to publish automatically</CardDescription>
         </div>
-        <Button variant="subtle" size="sm" className="gap-1.5" onClick={() => openActionById("create-announcement")}>
-          <Plus className="h-3.5 w-3.5" /> Schedule new
-        </Button>
+        {canPost && (
+          <Button variant="subtle" size="sm" className="gap-1.5" onClick={() => openActionById("create-announcement")}>
+            <Plus className="h-3.5 w-3.5" /> Schedule new
+          </Button>
+        )}
       </CardHeader>
       <CardContent className="pt-0">
         {isLoading ? (
@@ -627,8 +635,8 @@ function ScheduledView({ items, isLoading }: { items: Announcement[]; isLoading:
             icon={Calendar}
             title="No scheduled announcements"
             description="Schedule an announcement to publish automatically at a future date."
-            primaryLabel="Schedule new"
-            primaryAction={() => openActionById("create-announcement")}
+            primaryLabel={canPost ? "Schedule new" : undefined}
+            primaryAction={canPost ? () => openActionById("create-announcement") : undefined}
           />
         ) : (
           <div className="flex flex-col gap-3">

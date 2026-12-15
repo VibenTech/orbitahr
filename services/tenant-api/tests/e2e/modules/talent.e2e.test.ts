@@ -130,6 +130,15 @@ describe('Team Pulse — one response each, and anonymity really holds', () => {
     expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);
     expect((await w.employee.api.post('/api/pulse-survey-responses', { surveyId: survey, score: 7 })).status).toBe(400);
   });
+  it('answering marks that person\'s "New survey for you" notice read, nobody else\'s', async () => {
+    const fresh = idOf(await w.hr.api.post('/api/pulse-surveys', { name: w.uniq('Notice'), deadline: day(7), status: 'ACTIVE' }));
+    await new Promise((r) => setTimeout(r, 500)); // the invite fan-out is fire-and-forget
+    const notice = (userId: string) => db.notification.findFirst({ where: { userId, actionUrl: `/?survey=${fresh}` } });
+    expect((await notice(w.employee.userId))?.isRead).toBe(false);
+    expect((await w.employee.api.post('/api/pulse-survey-responses', { surveyId: fresh, score: 8 })).status).toBeLessThan(300);
+    expect((await notice(w.employee.userId))?.isRead).toBe(true);
+    expect((await notice(w.peer.userId))?.isRead).toBe(false);
+  });
   it('rejects an out-of-range score', async () => {
     expect((await w.peer.api.post('/api/pulse-survey-responses', { surveyId: survey, score: 11 })).status).toBe(400);
   });

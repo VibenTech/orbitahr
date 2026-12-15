@@ -48,7 +48,12 @@ export function ModalHost() {
   // only restricts fields the RBAC catalog actually models, never structural
   // ones the catalog doesn't know about.
   const permAction: ActionId = action?.crudMode === "update" ? "edit" : "create";
-  const modulePerm = usePermission(action?.module ?? "", permAction);
+  const editPerm = usePermission(action?.module ?? "", permAction);
+  const createPerm = usePermission(action?.module ?? "", "create");
+  // Someone editing their own open request (a pending claim) has no edit right:
+  // they see the fields they could fill in when they made it. The API decides
+  // whether the change is allowed.
+  const modulePerm = permAction === "edit" && !editPerm.allowed && createPerm.allowed ? createPerm : editPerm;
   const filterFields = React.useCallback(
     (fields: FieldDef[]): FieldDef[] => {
       if (!action?.module) return fields;
@@ -197,6 +202,8 @@ export function ModalHost() {
               // fieldMap maps form field name → entity field name
               const entityKey = action.fieldMap?.[f.name] ?? f.name;
               let v = record[entityKey] ?? record[f.name];
+              // Currency pickers hold codes; records carry an id plus the code.
+              if (f.optionsSource === "currencies" && typeof record.currency === "string") v = record.currency;
               if (v === undefined || v === null) continue;
               if (f.type === "select" && f.options) {
                 // Entity values may differ in casing or be stored as labels — resolve to an option value

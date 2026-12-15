@@ -4,6 +4,7 @@ import { body, param } from 'express-validator';
 import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import { hasPermission } from '../utils/hasPermission';
+import { resolveWidestScope } from '../utils/permissionScope';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
@@ -74,11 +75,25 @@ router.get(
   },
 );
 
+/**
+ * Exit interviews and flight-risk flags are confidential HR material: only
+ * someone who sees offboarding across the whole workspace gets them. A team
+ * manager doesn't (the feedback is often about them), nor does an employee.
+ */
+async function seesAllOffboarding(req: Request): Promise<boolean> {
+  if (req.user!.isSuperAdmin) return true;
+  return (await resolveWidestScope(req.user!.userId, req.user!.workspaceId!, 'offboarding', 'view', getDb(req))) === 'all';
+}
+
 router.get(
   '/exit-interviews',
   requirePermission('offboarding:view'),
   async (req: Request, res: Response): Promise<void> => {
     try {
+      if (!(await seesAllOffboarding(req))) {
+        res.json(successResponse([], 'Exit interviews'));
+        return;
+      }
       const r = await svc.listExitInterviews(getDb(req), req.user!.workspaceId!);
       res.json(successResponse(r.data, r.message));
     } catch (err) {
@@ -93,6 +108,10 @@ router.get(
   requirePermission('offboarding:view'),
   async (req: Request, res: Response): Promise<void> => {
     try {
+      if (!(await seesAllOffboarding(req))) {
+        res.json(successResponse([], 'Retention risk analysis'));
+        return;
+      }
       const r = await svc.getRetentionRisk(getDb(req), req.user!.workspaceId!);
       res.json(successResponse(r.data, r.message));
     } catch (err) {

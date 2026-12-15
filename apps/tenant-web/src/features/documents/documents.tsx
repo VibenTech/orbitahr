@@ -60,7 +60,7 @@ import {
   useGenerateFromTemplate,
 } from "@/hooks/use-documents-data";
 import { useUser } from "@/lib/stores/auth-store";
-import { usePermission } from "@/hooks/use-permission";
+import { usePermission, useCan } from "@/hooks/use-permission";
 import type { Document, DocumentTemplate, EmployeeDocument } from "@/types";
 
 /* ----------------------------------------------------------------------------
@@ -147,6 +147,7 @@ export function DocumentsModule() {
 
   const user = useUser();
   const { scope: employeeDocScope } = usePermission("document", "view");
+  const canManageLibrary = useCan("document", "edit");
   const canViewAllEmployeeDocs = employeeDocScope === "all";
 
   // ─── Live data ────────────────────────────────────
@@ -168,9 +169,11 @@ export function DocumentsModule() {
         breadcrumbs={[{ label: "Resources" }, { label: "Documents" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-document-folder")}>
-              <FolderPlus className="h-4 w-4" /> New folder
-            </Button>
+            {canManageLibrary && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-document-folder")}>
+                <FolderPlus className="h-4 w-4" /> New folder
+              </Button>
+            )}
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportDocuments(folderDocs)}>
               <Download className="h-4 w-4" /> Export
             </Button>
@@ -504,14 +507,17 @@ function DocList({ docs }: { docs: Document[] }) {
 function TemplatesTab() {
   const { items: templates, isLoading } = useDocumentTemplates();
   const [useTemplateFor, setUseTemplateFor] = React.useState<DocumentTemplate | null>(null);
+  const canManageTemplates = useCan("document", "edit");
 
   return (
     <>
-      <div className="mb-4 flex justify-end">
-        <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-document-template")}>
-          <FileType className="h-3.5 w-3.5" /> New template
-        </Button>
-      </div>
+      {canManageTemplates && (
+        <div className="mb-4 flex justify-end">
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-document-template")}>
+            <FileType className="h-3.5 w-3.5" /> New template
+          </Button>
+        </div>
+      )}
       {isLoading ? (
         <div className="flex items-center justify-center py-16">
           <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
@@ -521,8 +527,8 @@ function TemplatesTab() {
           icon={FileType}
           title="No templates yet"
           description="Create a reusable template to generate offer letters, contracts, and more."
-          primaryLabel="New template"
-          primaryAction={() => openActionById("create-document-template")}
+          primaryLabel={canManageTemplates ? "New template" : undefined}
+          primaryAction={canManageTemplates ? () => openActionById("create-document-template") : undefined}
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -552,9 +558,12 @@ function TemplatesTab() {
                 >
                   <Eye className="h-3.5 w-3.5" /> Preview
                 </Button>
-                <Button variant="gradient" size="sm" className="flex-1 gap-1.5" onClick={() => setUseTemplateFor(t)}>
-                  Use template
-                </Button>
+                {/* Issuing a letter files it on the employee's record: document:edit (API). */}
+                {canManageTemplates && (
+                  <Button variant="gradient" size="sm" className="flex-1 gap-1.5" onClick={() => setUseTemplateFor(t)}>
+                    Use template
+                  </Button>
+                )}
               </CardFooter>
             </Card>
           ))}

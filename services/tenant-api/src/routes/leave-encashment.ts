@@ -17,7 +17,6 @@ const validateList = [
 const validateCreate = [
   body('leaveTypeId').isString().trim().notEmpty().withMessage('Leave type is required'),
   body('days').isFloat({ gt: 0 }).withMessage('Days must be greater than zero'),
-  body('ratePerDay').isFloat({ gt: 0 }).withMessage('Rate per day must be greater than zero'),
   body('employeeId').optional().isString().trim().notEmpty().withMessage('employeeId must be a non-empty string'),
   body('notes').optional().isString().trim().isLength({ max: 500 }).withMessage('Notes must be at most 500 characters'),
   validateRequest,

@@ -8,7 +8,7 @@ Employees claim back money they spent on company business. Managers or finance a
 ## Actors
 | Actor | What they do |
 |---|---|
-| **Employee** | Submits claims for **themselves**, attaches receipts and sees their history. Editing a claim needs `expense:edit`, which the default Employee role does not hold. |
+| **Employee** | Submits claims for **themselves**, attaches receipts and sees their history. Can **edit or withdraw their own claim while it is pending** (needs only `expense:create`). |
 | **People Manager** | Sees their team's claims and approves or rejects them (`expense:approve` at `team`). |
 | **HR Manager / Finance** | Sees all claims, approves, rejects, marks reimbursed, views spend analytics. |
 | **Settings admin** (`settings:edit`) | Maintains the expense category list. |
@@ -26,7 +26,7 @@ PENDING ──approve──► APPROVED ──reimburse──► REIMBURSED
 ```
 
 1. **Submit** — `POST /api/expenses` (`expense:create`). A user whose `create` scope is only `own` can create claims for themselves only (`You can only create expenses for yourself`). Managers and HR with wider scope can file on someone's behalf.
-2. **Edit** — only while `PENDING` (`Only pending expenses can be edited`). The status can't be changed through a normal edit; it must go through the dedicated endpoints (`Status transitions must use dedicated approval endpoints (/approve, /reject, /reimburse)`).
+2. **Edit or withdraw** — only while `PENDING` (`Only pending expenses can be edited` / `A claim can only be withdrawn while it is pending`). The claimant may change or withdraw their own claim; anyone else needs `expense:edit` / `expense:delete` covering the claim's owner (otherwise `404`). A claim can't be moved to another employee. An edit sends only the fields that changed. The status can't be changed through a normal edit; it must go through the dedicated endpoints (`Status transitions must use dedicated approval endpoints (/approve, /reject, /reimburse)`).
 3. **Decide** — `POST /api/expenses/:id/approve` or `/reject` (`expense:approve`). Allowed transitions are listed above; anything else is refused (`Cannot transition expense from REJECTED to APPROVED`).
 4. **Notify** — on approve or reject, the employee gets an expense-decision email (subject to [email settings](settings.md)).
 5. **Reimburse** — `POST /api/expenses/:id/reimburse` (`expense:approve`) once the money is paid. `REJECTED` and `REIMBURSED` are final.
@@ -70,9 +70,9 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | GET | `/api/expenses/:id` | `expense:view` |
 | POST | `/api/expenses` | `expense:create` |
 | POST | `/api/expenses/bulk` | `expense:delete` |
-| PATCH | `/api/expenses/:id` | `expense:edit` |
-| PUT | `/api/expenses/:id` | `expense:edit` |
-| DELETE | `/api/expenses/:id` | `expense:delete` |
+| PATCH | `/api/expenses/:id` | any of `expense:edit`, `expense:create` |
+| PUT | `/api/expenses/:id` | any of `expense:edit`, `expense:create` |
+| DELETE | `/api/expenses/:id` | any of `expense:delete`, `expense:create` |
 | POST | `/api/expenses/:id/approve` | `expense:approve` |
 | POST | `/api/expenses/:id/reject` | `expense:approve` |
 | POST | `/api/expenses/:id/reimburse` | `expense:approve` |

@@ -48,9 +48,11 @@ router.get('/', requirePermission('document:view'), async (req: Request, res: Re
 });
 
 // ── POST /api/document-folders ───────────────────────────────────────────────
+// Folders are shared by the whole workspace, so making one is an edit right,
+// not the self-service `document:create` every employee holds.
 router.post(
   '/',
-  requirePermission('document:create'),
+  requirePermission('document:edit'),
   body('name').trim().notEmpty().withMessage('name is required'),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {

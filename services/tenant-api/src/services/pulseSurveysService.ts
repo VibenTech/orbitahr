@@ -139,10 +139,10 @@ export class PulseSurveysService {
   }
 
   /** Ask the survey's audience to answer it. Fire-and-forget. */
-  private inviteAudience(survey: { name: string; audience: string; workspaceId: string }, db: PrismaClient): void {
+  private inviteAudience(survey: { id: string; name: string; audience: string; workspaceId: string }, db: PrismaClient): void {
     db.user
       .findMany({ where: membersOfAudience(survey.audience, survey.workspaceId), select: { id: true } })
-      .then((users) => notificationService.surveyLaunched(users.map((u) => u.id), survey.name, db))
+      .then((users) => notificationService.surveyLaunched(users.map((u) => u.id), survey.id, survey.name, db))
       .catch(() => {});
   }
 

@@ -135,7 +135,6 @@ export class LeaveEncashmentController {
           employeeId: body.employeeId,
           leaveTypeId: body.leaveTypeId,
           days: Number(body.days),
-          ratePerDay: Number(body.ratePerDay ?? body.rate),
           notes: typeof body.notes === 'string' ? body.notes : undefined,
           requestedDate: typeof body.requestedDate === 'string' ? body.requestedDate : undefined,
         },

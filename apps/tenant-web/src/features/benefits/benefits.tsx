@@ -138,6 +138,8 @@ const RETIREMENT_TYPES = ["retirement", "retirement_401k", "401k", "pension", "i
 
 export function BenefitsModule() {
   const { items: plans, isLoading } = useBenefits();
+  // Plans and enrollments are set up by HR: both need benefits:create on the API.
+  const canManagePlans = useCan("benefits", "create");
 
   const healthPlans = (plans as BenefitPlan[]).filter((p) => HEALTH_TYPES.includes(p.type?.toLowerCase()));
   const insurancePlans = (plans as BenefitPlan[]).filter((p) => INSURANCE_TYPES.includes(p.type?.toLowerCase()));
@@ -157,12 +159,16 @@ export function BenefitsModule() {
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("benefits", plans)}>
               <Download className="h-4 w-4" /> Export
             </Button>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("enroll-benefit")}>
-              <UserPlus className="h-4 w-4" /> Enroll
-            </Button>
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-benefit-plan")}>
-              <Plus className="h-4 w-4" /> Add plan
-            </Button>
+            {canManagePlans && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("enroll-benefit")}>
+                <UserPlus className="h-4 w-4" /> Enroll
+              </Button>
+            )}
+            {canManagePlans && (
+              <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-benefit-plan")}>
+                <Plus className="h-4 w-4" /> Add plan
+              </Button>
+            )}
           </React.Fragment>
         }
       />

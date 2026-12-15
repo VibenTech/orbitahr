@@ -103,6 +103,7 @@ function isWeekendDate(iso: string): boolean {
 }
 
 export function OvertimeModule() {
+  const [tab, setTab] = React.useState("requests");
   // ─── TanStack Query data ────────────────────────────────────
   const { items: overtime, isLoading } = useOvertime();
   const { data: policy, isLoading: policyLoading } = useQuery({
@@ -172,7 +173,17 @@ export function OvertimeModule() {
           footer={
             <div className="flex items-center justify-between text-[13px]">
               <span className="text-muted-foreground">{money(overtime.filter((o) => o.status === "pending").reduce((s, o) => s + o.amount, 0))} awaiting</span>
-              <button className="font-medium text-primary hover:underline">Review →</button>
+              {pendingCount > 0 && (
+                <button
+                  className="font-medium text-primary hover:underline"
+                  onClick={() => {
+                    setTab("requests");
+                    requestAnimationFrame(() => document.getElementById("overtime-requests")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+                  }}
+                >
+                  Review →
+                </button>
+              )}
             </div>
           }
         />
@@ -196,7 +207,7 @@ export function OvertimeModule() {
         />
       </div>
 
-      <Tabs defaultValue="requests" className="mt-6">
+      <Tabs value={tab} onValueChange={setTab} className="mt-6">
         <TabsList scrollable>
           <TabsTrigger value="requests"><Clock className="h-3.5 w-3.5" /> Requests</TabsTrigger>
           <TabsTrigger value="summary"><TrendingUp className="h-3.5 w-3.5" /> Summary</TabsTrigger>
@@ -205,7 +216,7 @@ export function OvertimeModule() {
 
         {/* REQUESTS */}
         <TabsContent value="requests" className="space-y-6">
-          <Card>
+          <Card id="overtime-requests" className="scroll-mt-4">
             <CardHeader className="flex-row items-center justify-between">
               <div>
                 <CardTitle>Overtime Requests</CardTitle>

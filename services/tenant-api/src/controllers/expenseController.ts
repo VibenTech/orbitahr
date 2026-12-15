@@ -39,6 +39,24 @@ async function viewerFor(req: Request, action: string): Promise<ExpenseViewer> {
   return { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null, scope: scope ?? 'own' };
 }
 
+/**
+ * May the caller change (or delete) this claim? Their own claim only while it
+ * is pending; anyone else's only with `expense:<action>` covering its owner.
+ * An answer of `null` means "act as if it doesn't exist" (404).
+ */
+async function claimAccess(req: Request, id: string, action: 'edit' | 'delete'): Promise<'ok' | 'not-pending' | null> {
+  const claim = await getDb(req).expense.findFirst({
+    where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null },
+    select: { employeeId: true, status: true },
+  });
+  if (!claim) return null;
+  if (req.user!.employeeId && claim.employeeId === req.user!.employeeId) {
+    return claim.status === 'PENDING' ? 'ok' : 'not-pending';
+  }
+  const scope = await resolveEmployeeScope(req, 'expense', action);
+  return scope && isEmployeeInScope(scope, claim.employeeId) ? 'ok' : null;
+}
+
 export class ExpenseController {
   // GET /api/expenses
   async list(req: Request, res: Response): Promise<void> {
@@ -134,6 +152,19 @@ export class ExpenseController {
   async update(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id as string;
+      const access = await claimAccess(req, id, 'edit');
+      if (!access) {
+        res.status(404).json(errorResponse('Expense not found'));
+        return;
+      }
+      if (access === 'not-pending') {
+        res.status(400).json(errorResponse('Only pending expenses can be edited'));
+        return;
+      }
+      if ('employeeId' in (req.body ?? {})) {
+        res.status(400).json(errorResponse('A claim cannot be moved to another employee'));
+        return;
+      }
       const row = await expenseService.update(id, req.body ?? {}, req.user!.workspaceId!, getDb(req));
       auditService
         .log(getDb(req), auditService.fromReq(req), 'Update', 'Expense', id, `Updated expense (${row.status})`)
@@ -197,6 +228,15 @@ export class ExpenseController {
   async remove(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id as string;
+      const access = await claimAccess(req, id, 'delete');
+      if (!access) {
+        res.status(404).json(errorResponse('Expense not found'));
+        return;
+      }
+      if (access === 'not-pending') {
+        res.status(400).json(errorResponse('A claim can only be withdrawn while it is pending'));
+        return;
+      }
       await expenseService.softDelete(id, req.user!.workspaceId!, getDb(req));
       auditService.log(getDb(req), auditService.fromReq(req), 'Delete', 'Expense', id, 'Deleted expense').catch(() => null);
       res.json({ success: true, message: 'Expense deleted', data: { id } });

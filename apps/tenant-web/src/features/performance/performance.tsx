@@ -176,6 +176,7 @@ export function PerformanceModule() {
   const { items: cycles } = usePerformanceCycles();
   const canCreate = useCan("performance", "create");
   const canExport = useCan("performance", "export");
+  const canManageTemplates = useCan("performance", "edit");
   const [templatesOpen, setTemplatesOpen] = React.useState(false);
 
   const activeCycles = cycles.filter((c) => c.status === "ACTIVE").length;
@@ -193,9 +194,11 @@ export function PerformanceModule() {
         breadcrumbs={[{ label: "Talent" }, { label: "Performance" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setTemplatesOpen(true)}>
-              <FileText className="h-4 w-4" /> Templates
-            </Button>
+            {canManageTemplates && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setTemplatesOpen(true)}>
+                <FileText className="h-4 w-4" /> Templates
+              </Button>
+            )}
             {canExport && (
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportReviewsCsv()}>
                 <Download className="h-4 w-4" /> Export
@@ -485,6 +488,8 @@ function CyclesList() {
 function OkrsGrid() {
   const { items: objectives, isLoading, remove } = usePerformanceObjectives();
   const canCreate = useCan("performance", "create");
+  const canEditObjectives = useCan("performance", "edit");
+  const canDeleteObjectives = useCan("performance", "delete");
   const [editing, setEditing] = React.useState<PerformanceObjective | null>(null);
   const [creating, setCreating] = React.useState(false);
 
@@ -564,25 +569,29 @@ function OkrsGrid() {
                       <Badge variant={OBJECTIVE_STATUS_VARIANT[o.status] ?? "secondary"} size="sm">{OBJECTIVE_STATUS_LABEL[o.status] ?? o.status}</Badge>
                     </CardContent>
                     <CardFooter className="justify-between">
-                      <Button variant="ghost" size="sm" className="gap-1 text-[13px]" onClick={() => setEditing(o)}>
-                        <Pencil className="h-3.5 w-3.5" /> Edit
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="gap-1 text-[13px] text-destructive hover:text-destructive"
-                        onClick={() =>
-                          openConfirm({
-                            title: `Delete "${o.title}"?`,
-                            description: "This will remove the objective and its key results.",
-                            tone: "destructive",
-                            confirmLabel: "Delete",
-                            onConfirm: () => remove(o.id).catch(() => undefined),
-                          })
-                        }
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      {canEditObjectives ? (
+                        <Button variant="ghost" size="sm" className="gap-1 text-[13px]" onClick={() => setEditing(o)}>
+                          <Pencil className="h-3.5 w-3.5" /> Edit
+                        </Button>
+                      ) : <span />}
+                      {canDeleteObjectives && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="gap-1 text-[13px] text-destructive hover:text-destructive"
+                          onClick={() =>
+                            openConfirm({
+                              title: `Delete "${o.title}"?`,
+                              description: "This will remove the objective and its key results.",
+                              tone: "destructive",
+                              confirmLabel: "Delete",
+                              onConfirm: () => remove(o.id).catch(() => undefined),
+                            })
+                          }
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
                     </CardFooter>
                   </Card>
                 ))}

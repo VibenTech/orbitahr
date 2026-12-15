@@ -364,9 +364,15 @@ export class NotificationService {
   // ── Announcements ─────────────────────────────────────────────────────────
 
   /** Notify multiple users about a new announcement (fire-and-forget fan-out). */
-  async surveyLaunched(userIds: string[], name: string, db: PrismaClient) {
+  /** Link of the "answer this survey" notice; it also identifies the notice so answering can clear it. */
+  static surveyLink(surveyId: string): string {
+    return `/?survey=${surveyId}`;
+  }
+
+  async surveyLaunched(userIds: string[], surveyId: string, name: string, db: PrismaClient) {
     if (userIds.length === 0) return;
     const title = 'New survey for you';
+    const link = NotificationService.surveyLink(surveyId);
     const message = `"${name}" — it takes a minute to answer.`;
     const data = userIds.map((userId) => ({
       userId,
@@ -374,11 +380,11 @@ export class NotificationService {
       message,
       type: 'info' as NotifType,
       category: 'general' as NotifCategory,
-      actionUrl: '/dashboard',
+      actionUrl: link,
     }));
     await db.notification.createMany({ data }).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
     pushService
-      .sendToMany(userIds, { title, body: message, url: '/dashboard' }, db)
+      .sendToMany(userIds, { title, body: message, url: link }, db)
       .catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
   }
 

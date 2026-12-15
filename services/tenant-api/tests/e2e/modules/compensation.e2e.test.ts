@@ -199,9 +199,26 @@ describe('Expenses — claim, decide, reimburse', () => {
     expect((await w.employee.api.post('/api/expenses', { amount: 10, date: day(0) })).status).toBe(400);
     expect((await file(w.employee, { employeeId: w.peer.employeeId })).status).toBe(403);
   });
-  it('employees cannot edit claims (no expense:edit); HR can, but not the status', async () => {
-    expect((await w.employee.api.patch(`/api/expenses/${claim}`, { amount: 99 })).status).toBe(403);
+  it('the claimant can change their own pending claim, but not move it to someone else', async () => {
+    const r = await w.employee.api.patch(`/api/expenses/${claim}`, { description: 'Return ticket' });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect((await w.employee.api.patch(`/api/expenses/${claim}`, { employeeId: w.peer.employeeId })).status).toBe(400);
+    expect((await w.employee.api.patch(`/api/expenses/${claim}`, { amount: 'lots' })).status).toBe(400);
+  });
+  it('nobody else edits or deletes a claim without rights over its owner; HR cannot set the status', async () => {
+    expect((await w.peer.api.patch(`/api/expenses/${claim}`, { amount: 1 })).status).toBe(404);
+    expect((await w.peer.api.del(`/api/expenses/${claim}`)).status).toBe(404);
     expect((await w.hr.api.patch(`/api/expenses/${claim}`, { amount: 120.5, status: 'APPROVED' })).status).toBe(400);
+    expect((await w.hr.api.patch(`/api/expenses/${claim}`, { amount: 121 })).status).toBe(200);
+  });
+  it('the claimant can withdraw a pending claim, not a decided one', async () => {
+    const spare = idOf(await file());
+    expect((await w.employee.api.del(`/api/expenses/${spare}`)).status).toBe(200);
+    expect((await db.expense.findUnique({ where: { id: spare } }))?.deletedAt).not.toBeNull();
+    const decided = idOf(await file());
+    expect((await w.hr.api.post(`/api/expenses/${decided}/approve`)).status).toBeLessThan(300);
+    expect((await w.employee.api.patch(`/api/expenses/${decided}`, { amount: 1 })).status).toBe(400);
+    expect((await w.employee.api.del(`/api/expenses/${decided}`)).status).toBe(400);
   });
   it('the employee cannot approve their own claim', async () => {
     expect([403, 404]).toContain((await w.employee.api.post(`/api/expenses/${claim}/approve`)).status);
@@ -284,6 +301,38 @@ describe('Leave encashment', () => {
     for (const t of [encashable, plain]) {
       await w.hr.api.post('/api/leave-policies', { leaveTypeId: t, name: w.uniq(`p${t}`), scope: 'workspace', accrualBasis: 'UPFRONT', maxBalance: 10 });
       await w.hr.api.post('/api/employee-leave-balances', { employeeId: w.employee.employeeId, leaveTypeId: t, allocated: 10 });
+    }
+    await db.employee.updateMany({ where: { id: { in: [w.employee.employeeId, w.hr.employeeId] } }, data: { salary: 5_200_000 } });
+  });
+  /** One day's pay in major units: the open compensation record, else the salary, over a Mon–Fri year. */
+  const expectedDailyRate = async (employeeId: string) => {
+    const comp = await db.employeeCompensation.findFirst({ where: { employeeId, effectiveTo: null } });
+    const perYear: Record<string, number> = { MONTHLY: 12, SEMI_MONTHLY: 24, BIWEEKLY: 26, WEEKLY: 52 };
+    const annual = comp ? comp.baseSalary * perYear[comp.payFrequency]! : (await db.employee.findUnique({ where: { id: employeeId } }))!.salary!;
+    return Math.round(annual / 260) / 100;
+  };
+  it('works the rate out from salary and ignores a rate sent by the requester', async () => {
+    const r = await w.employee.api.post('/api/leave-encashment', { leaveTypeId: encashable, days: 1, ratePerDay: 999999 });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    const rate = await expectedDailyRate(w.employee.employeeId);
+    expect(rate).toBeGreaterThan(0);
+    expect(r.body.data.ratePerDay).toBe(rate);
+    expect(r.body.data.amount).toBe(rate);
+    expect((await w.employee.api.post(`/api/leave-encashment/${idOf(r)}/cancel`)).status).toBeLessThan(300);
+  });
+  it('refuses when no salary is on file', async () => {
+    await w.hr.api.post('/api/employee-leave-balances', { employeeId: w.peer.employeeId, leaveTypeId: encashable, allocated: 10 });
+    const before = await db.employee.findUnique({ where: { id: w.peer.employeeId }, select: { salary: true } });
+    const open = await db.employeeCompensation.findMany({ where: { employeeId: w.peer.employeeId, effectiveTo: null }, select: { id: true } });
+    await db.employee.update({ where: { id: w.peer.employeeId }, data: { salary: null } });
+    await db.employeeCompensation.updateMany({ where: { id: { in: open.map((c) => c.id) } }, data: { effectiveTo: new Date('2020-01-01') } });
+    try {
+      const r = await w.peer.api.post('/api/leave-encashment', { leaveTypeId: encashable, days: 1 });
+      expect(r.status).toBe(400);
+      expect(r.body.message).toMatch(/No salary is on file/);
+    } finally {
+      await db.employee.update({ where: { id: w.peer.employeeId }, data: { salary: before?.salary ?? null } });
+      await db.employeeCompensation.updateMany({ where: { id: { in: open.map((c) => c.id) } }, data: { effectiveTo: null } });
     }
   });
   it('refuses a non-encashable type', async () => {

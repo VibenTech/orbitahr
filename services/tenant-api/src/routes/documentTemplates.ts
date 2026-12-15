@@ -122,9 +122,10 @@ router.get('/:id', requirePermission('document:view'), param('id').notEmpty(), v
 });
 
 // ── POST /api/document-templates ─────────────────────────────────────────────
+// Letter templates are company-wide: making one needs `document:edit`.
 router.post(
   '/',
-  requirePermission('document:create'),
+  requirePermission('document:edit'),
   body('name').trim().notEmpty().withMessage('name is required'),
   body('body').trim().notEmpty().withMessage('body is required'),
   validateRequest,

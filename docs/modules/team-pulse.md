@@ -27,6 +27,7 @@ Employees and People Managers can't *view* survey results by default.
 6. **By department** trends.
 
 ## Business rules
+- Opening a survey sends its audience a **New survey for you** notice linking to the dashboard (`/?survey=<id>`). Answering marks that person's notice read.
 | Rule | Message |
 |---|---|
 | One response per employee per survey | `You have already submitted a response for this survey` |

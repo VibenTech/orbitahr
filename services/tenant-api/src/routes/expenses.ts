@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { body, query } from 'express-validator';
 import { ExpenseController } from '../controllers/expenseController';
-import { authenticateToken, requirePermission } from '../middleware/auth';
+import { authenticateToken, requireAnyPermission, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 
 const router = Router();
@@ -16,6 +16,13 @@ const paginationValidation = [
 
 const expenseWriteValidation = [
   body('amount').notEmpty().withMessage('Amount is required').isNumeric().withMessage('Amount must be numeric'),
+  body('categoryId').optional().isString(),
+  body('date').optional().isISO8601().withMessage('Date must be valid ISO8601'),
+];
+
+// An edit sends only what changed, so nothing is required, but what is sent is checked.
+const expensePatchValidation = [
+  body('amount').optional().isNumeric().withMessage('Amount must be numeric'),
   body('categoryId').optional().isString(),
   body('date').optional().isISO8601().withMessage('Date must be valid ISO8601'),
 ];
@@ -39,9 +46,11 @@ router.get('/:id', requirePermission('expense:view'), controller.getById);
 // Write
 router.post('/', requirePermission('expense:create'), expenseWriteValidation, validateRequest, controller.create);
 router.post('/bulk', requirePermission('expense:delete'), controller.bulk);
-router.patch('/:id', requirePermission('expense:edit'), expenseWriteValidation, validateRequest, controller.update);
-router.put('/:id', requirePermission('expense:edit'), expenseWriteValidation, validateRequest, controller.update);
-router.delete('/:id', requirePermission('expense:delete'), controller.remove);
+// The claimant may also change or withdraw their own claim while it's pending
+// (`expense:create`); the controller checks whose claim it is.
+router.patch('/:id', requireAnyPermission(['expense:edit', 'expense:create']), expensePatchValidation, validateRequest, controller.update);
+router.put('/:id', requireAnyPermission(['expense:edit', 'expense:create']), expensePatchValidation, validateRequest, controller.update);
+router.delete('/:id', requireAnyPermission(['expense:delete', 'expense:create']), controller.remove);
 
 // Status transitions
 router.post('/:id/approve', requirePermission('expense:approve'), (req, res) => controller.transition(req, res, 'APPROVED'));

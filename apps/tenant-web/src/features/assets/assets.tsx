@@ -233,6 +233,7 @@ export function AssetsModule() {
   const canCreate = useCan("asset", "create");
   const canEdit = useCan("asset", "edit");
   const canDelete = useCan("asset", "delete");
+  const canExport = useCan("asset", "export");
 
   const [assignSheetOpen, setAssignSheetOpen] = React.useState(false);
   const [assignTargetId, setAssignTargetId] = React.useState<string | null>(null);
@@ -319,9 +320,11 @@ export function AssetsModule() {
                 <UserCheck className="h-4 w-4" /> Assign
               </Button>
             )}
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportAuditCsv(assets, maintenance)}>
-              <ClipboardCheck className="h-4 w-4" /> Export audit
-            </Button>
+            {canExport && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportAuditCsv(assets, maintenance)}>
+                <ClipboardCheck className="h-4 w-4" /> Export audit
+              </Button>
+            )}
             {canCreate && (
               <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-asset")}>
                 <Plus className="h-4 w-4" /> Add asset

@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import type { PrismaClient } from '@prisma/tenant-client';
 import { audiencesOf } from '../utils/audience';
+import { NotificationService } from './notificationService';
 import { calendarDay, getWorkspaceTimezone } from '../utils/workspaceTime';
 
 /** A pulse response problem the caller can fix — answered with 400/404, not 500. */
@@ -66,7 +67,7 @@ export class PulseSurveyResponsesService {
 
     const survey = await db.teamPulseSurvey.findFirst({
       where: { id: input.surveyId, workspaceId, deletedAt: null },
-      select: { id: true, status: true, deadline: true, audience: true },
+      select: { id: true, name: true, status: true, deadline: true, audience: true },
     });
     if (!survey) throw new PulseResponseError('Survey not found', 404);
     if (survey.status !== 'ACTIVE') throw new PulseResponseError('This survey is not accepting responses');
@@ -91,7 +92,7 @@ export class PulseSurveyResponsesService {
     });
     if (existing) throw new PulseResponseError('You have already submitted a response for this survey');
 
-    return db.teamPulseResponse.create({
+    const response = await db.teamPulseResponse.create({
       data: {
         id: randomUUID(),
         surveyId: survey.id,
@@ -102,6 +103,22 @@ export class PulseSurveyResponsesService {
       },
       include: { survey: true },
     });
+    // Answered: the "New survey for you" notice has done its job. Older notices
+    // carry no survey link, so they're matched on the survey's name.
+    await Promise.resolve()
+      .then(() => db.notification.updateMany({
+        where: {
+          userId: input.userId,
+          isRead: false,
+          OR: [
+            { actionUrl: NotificationService.surveyLink(survey.id) },
+            { title: 'New survey for you', message: { startsWith: `"${survey.name}"` } },
+          ],
+        },
+        data: { isRead: true },
+      }))
+      .catch(() => null); // a notice that can't be cleared mustn't fail the answer
+    return response;
   }
 
   async update(id: string, workspaceId: string, patch: Record<string, any>, db: PrismaClient) {

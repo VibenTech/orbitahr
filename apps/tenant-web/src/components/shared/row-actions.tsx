@@ -158,6 +158,8 @@ export type EntityRowActionsOptions = {
   /** Wording when the two decisions aren't literally "approve" and "reject" */
   approveCopy?: DecisionCopy;
   rejectCopy?: DecisionCopy;
+  /** The signed-in user's own request, still open: they may edit or withdraw it without edit/delete rights. */
+  ownOpenRequest?: boolean;
 };
 
 export type DecisionCopy = {
@@ -184,6 +186,7 @@ export function EntityRowActions({
   rejectStatus,
   approveCopy = APPROVE_COPY,
   rejectCopy = REJECT_COPY,
+  ownOpenRequest = false,
 }: EntityRowActionsOptions) {
   const [loading, setLoading] = React.useState(false);
   const perms = usePermissions([
@@ -298,6 +301,32 @@ export function EntityRowActions({
   if (approveStatus && canApprove) items.push({ label: approveCopy.label, icon: CheckCircle2, onClick: handleApprove });
   if (rejectStatus && canApprove) items.push({ label: rejectCopy.label, icon: XCircle, tone: "destructive" as const, onClick: handleReject });
   if ((approveStatus || rejectStatus) && canApprove) items.push({ divider: true, label: "" });
+  if (ownOpenRequest && !canEdit && editActionId) items.push({ label: "Edit", icon: Pencil, onClick: handleEdit });
+  if (ownOpenRequest && !canDelete) {
+    items.push({
+      label: "Withdraw",
+      icon: Trash2,
+      tone: "destructive" as const,
+      onClick: () =>
+        openConfirm({
+          title: `Withdraw ${name}?`,
+          description: "It will be removed from the approval queue.",
+          tone: "destructive",
+          confirmLabel: "Withdraw",
+          onConfirm: async () => {
+            setLoading(true);
+            try {
+              await performDelete(entity, id);
+              toast.success(`${name} withdrawn`);
+            } catch (e) {
+              toast.error(e instanceof Error ? e.message : "Failed to withdraw");
+            } finally {
+              setLoading(false);
+            }
+          },
+        }),
+    });
+  }
   if (canEdit) {
     if (editActionId) items.push({ label: "Edit", icon: Pencil, onClick: handleEdit });
     items.push({ label: "Duplicate", icon: Copy, onClick: handleDuplicate });
