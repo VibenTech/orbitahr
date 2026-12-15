@@ -258,7 +258,12 @@ export function ModalHost() {
             return next;
           });
         } catch {
-          // record fetch failed — leave the form on defaults
+          // Saving a form that isn't showing the record would overwrite it with
+          // defaults. Screens that pass the record themselves are fine.
+          if (!cancelled && !action.initialValues) {
+            toast.error("Could not load this record to edit it");
+            closeAction();
+          }
         }
       })();
       return () => {

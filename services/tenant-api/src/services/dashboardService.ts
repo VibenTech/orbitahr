@@ -21,6 +21,8 @@ export interface DashboardViewer {
   employeeId: string | null;
   departmentId: string | null;
   scope: PermissionScope;
+  /** May decide their own requests; everyone else's own requests never wait on them. */
+  isSuperAdmin?: boolean;
 }
 
 export interface AttendanceToday {
@@ -75,7 +77,7 @@ export interface DashboardSummary {
   orgHealth: { score: number; trend: number[] };
   attendanceToday: AttendanceToday;
   payroll: { status: string; period: string; runDate: string } | null;
-  approvals: { total: number; leave: number; expense: number; overtime: number };
+  approvals: { total: number; leave: number; expense: number; overtime: number; encashment: number };
   headcountTrend: {
     months: Array<{ month: string; total: number }>;
     total: number;
@@ -190,6 +192,14 @@ export class DashboardService {
     // expense, overtime). Empty for an 'all'-scope viewer, so Prisma skips it.
     const ownedByScope = orgWide ? {} : { employee: empWhere };
 
+    // "Pending Approvals" counts what waits on this viewer: not their own requests
+    // (nobody decides their own), and not leave that has moved on to HR.
+    const toDecide =
+      viewer.scope === 'own' || viewer.isSuperAdmin || !viewer.employeeId
+        ? ownedByScope
+        : { ...ownedByScope, employeeId: { not: viewer.employeeId } };
+    const leaveStages = orgWide || viewer.scope === 'own' ? PENDING_LEAVE_STATUSES : (['PENDING_MANAGER'] as const);
+
     const now = new Date();
     // Attendance.date / LeaveRequest dates are DATE columns (calendar days,
     // stored as UTC midnight). Compare with a date-truncated value — a
@@ -209,6 +219,7 @@ export class DashboardService {
       pendingLeave,
       pendingExpense,
       pendingOvertime,
+      pendingEncashment,
       latestPayrollRun,
       employeesForTrend,
       departmentsWithCounts,
@@ -225,7 +236,7 @@ export class DashboardService {
     ] = await Promise.all([
       db.employee.count({ where: { workspaceId, status: 'ACTIVE', deletedAt: null, ...empWhere } }),
       db.attendance.groupBy({
-        by: ['status'],
+        by: ['status', 'isLate'],
         where: { workspaceId, date: todayDate, deletedAt: null, ...ownedByScope },
         _count: { _all: true },
       }),
@@ -240,10 +251,11 @@ export class DashboardService {
         },
       }),
       db.leaveRequest.count({
-        where: { workspaceId, status: { in: [...PENDING_LEAVE_STATUSES] }, deletedAt: null, ...ownedByScope },
+        where: { workspaceId, status: { in: [...leaveStages] }, deletedAt: null, ...toDecide },
       }),
-      db.expense.count({ where: { workspaceId, status: 'PENDING', deletedAt: null, ...ownedByScope } }),
-      db.overtime.count({ where: { workspaceId, status: 'PENDING', deletedAt: null, ...ownedByScope } }),
+      db.expense.count({ where: { workspaceId, status: 'PENDING', deletedAt: null, ...toDecide } }),
+      db.overtime.count({ where: { workspaceId, status: 'PENDING', deletedAt: null, ...toDecide } }),
+      db.leaveEncashment.count({ where: { workspaceId, status: 'PENDING', deletedAt: null, ...toDecide } }),
       // Payroll runs are an org-level artifact with no per-employee slice — a
       // scoped viewer gets nothing rather than a filtered-but-still-org number.
       orgWide
@@ -346,9 +358,11 @@ export class DashboardService {
     ]);
 
     // ── Attendance today ──────────────────────────────────────────────
-    const byStatus = new Map(todayAttendance.map((g) => [g.status, g._count._all]));
-    const present = byStatus.get('PRESENT') ?? 0;
-    const late = byStatus.get('LATE') ?? 0;
+    // A half day still turned up; it counts as late when the person came in late.
+    const cameIn = todayAttendance.filter((g) => ['PRESENT', 'LATE', 'HALF_DAY'].includes(g.status));
+    const sumOf = (groups: typeof cameIn) => groups.reduce((sum, g) => sum + g._count._all, 0);
+    const late = sumOf(cameIn.filter((g) => g.status === 'LATE' || g.isLate));
+    const present = sumOf(cameIn) - late;
     const scheduled = Math.max(activeEmployeeCount - onLeaveToday, 0);
     const absent = Math.max(scheduled - present - late, 0);
     const percent = scheduled > 0 ? Math.round(((present + late) / scheduled) * 1000) / 10 : 0;
@@ -438,10 +452,11 @@ export class DashboardService {
           }
         : null,
       approvals: {
-        total: pendingLeave + pendingExpense + pendingOvertime,
+        total: pendingLeave + pendingExpense + pendingOvertime + pendingEncashment,
         leave: pendingLeave,
         expense: pendingExpense,
         overtime: pendingOvertime,
+        encashment: pendingEncashment,
       },
       headcountTrend: { months, total: activeEmployeeCount, hires, attrition },
       departments,

@@ -27,6 +27,10 @@ Every route is self-service: each handler only ever touches the caller's own not
 |---|---|
 | Leave pending manager approval | Manager |
 | Leave approved / rejected | Employee |
+| Overtime, expense claim or leave encashment filed | Manager (unless they filed it themselves) |
+| Overtime or leave encashment approved / rejected | Employee |
+| Expense claim approved / rejected / reimbursed | Employee |
+| Timesheet rejected (approvals send nothing) | Employee |
 | Onboarding started | New hire |
 | Offboarding started | Leaving employee |
 | Added to a project | New member |

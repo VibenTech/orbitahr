@@ -3,7 +3,7 @@ import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
-import { analyticsService, type AnalyticsFilters, type AnalyticsSummary } from '../services/analyticsService';
+import { analyticsService, type AnalyticsFilters, type AnalyticsSummary, type CurrencyAmount } from '../services/analyticsService';
 
 function csvCell(v: string | number | null | undefined): string {
   const s = v === null || v === undefined ? '' : String(v);
@@ -28,14 +28,22 @@ function summaryToCsv(d: AnalyticsSummary): string {
   lines.push(csvRow(['kpi', 'Headcount', d.kpis.headcount.value, d.kpis.headcount.changePct ?? '']));
   lines.push(csvRow(['kpi', 'Attrition Rate (%)', d.kpis.attritionRate.value, d.kpis.attritionRate.changePct ?? '']));
   lines.push(csvRow(['kpi', 'Avg Tenure (years)', d.kpis.avgTenureYears.value, d.kpis.avgTenureYears.changePct ?? '']));
-  lines.push(csvRow(['kpi', `Payroll Cost (${d.compensation.currencyCode})`, d.kpis.payrollCost.value, d.kpis.payrollCost.changePct ?? '']));
+  lines.push(csvRow(['kpi', `Payroll Cost (${d.kpis.payrollCost.currencyCode})`, d.kpis.payrollCost.value, d.kpis.payrollCost.changePct ?? '']));
   lines.push('');
+  // One column per currency, so every cell stays a plain number.
+  const codesOf = (pick: (r: AnalyticsSummary['departments'][number]) => CurrencyAmount[]): string[] => {
+    const codes = [...new Set(d.departments.flatMap((r) => pick(r).map((a) => a.currencyCode)))];
+    return codes.length > 0 ? codes : [d.compensation.currencyCode];
+  };
+  const amountIn = (amounts: CurrencyAmount[], code: string) => amounts.find((a) => a.currencyCode === code)?.amount;
+  const payCodes = codesOf((r) => r.avgCompensation);
+  const costCodes = codesOf((r) => r.payrollCostPeriod);
   lines.push(
-    csvRow(['department', 'Department', 'Headcount', 'Growth %', 'Attrition %', 'Avg Tenure (y)', 'Open Roles', 'Avg Compensation', 'Payroll Cost (period)']),
+    csvRow(['department', 'Department', 'Headcount', 'Growth %', 'Attrition %', 'Avg Tenure (y)', 'Open Roles', ...payCodes.map((c) => `Avg Compensation (${c})`), ...costCodes.map((c) => `Payroll Cost (period, ${c})`)]),
   );
   for (const row of d.departments) {
     lines.push(
-      csvRow(['department', row.name, row.headcount, row.growthPct, row.attritionPct, row.avgTenureYears, row.openRoles, row.avgCompensation, row.payrollCostPeriod]),
+      csvRow(['department', row.name, row.headcount, row.growthPct, row.attritionPct, row.avgTenureYears, row.openRoles, ...payCodes.map((c) => amountIn(row.avgCompensation, c)), ...costCodes.map((c) => amountIn(row.payrollCostPeriod, c))]),
     );
   }
   return lines.join('\r\n');

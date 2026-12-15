@@ -414,14 +414,14 @@ export const announcementService = {
       day.setHours(0, 0, 0, 0);
       day.setDate(day.getDate() - i);
       buckets.push({
-        key: day.toISOString().slice(0, 10),
+        key: day.toDateString(),
         d: day.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
         v: 0,
       });
     }
     const bucketByKey = new Map(buckets.map((b) => [b.key, b]));
     for (const v of recentViews) {
-      const key = new Date(v.createdAt).toISOString().slice(0, 10);
+      const key = new Date(v.createdAt).toDateString(); // local day, like the buckets
       const b = bucketByKey.get(key);
       if (b) b.v += 1;
     }
@@ -478,7 +478,7 @@ export const announcementService = {
         archived,
         totalViews,
         totalReactions,
-        viewsAvg: published > 0 ? Math.round(totalViews / published) : 0,
+        viewsAvg: published > 0 ? Math.round((totalViews / published) * 10) / 10 : 0,
       },
       viewsTrend,
       reachByDept,

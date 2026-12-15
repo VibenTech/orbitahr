@@ -159,14 +159,14 @@ export function EmployeeProfileSheet() {
             <X className="h-4 w-4" />
           </button>
           <div className="px-6 pb-5">
-            <div className="-mt-10 flex items-end gap-4">
+            <div className="flex items-start gap-4">
               <Avatar
                 name={profile.name}
                 src={profile.avatar ?? profile.avatarUrl ?? undefined}
                 size="xl"
-                className="ring-4 ring-card shadow-lg"
+                className="-mt-10 shrink-0 ring-4 ring-card shadow-lg"
               />
-              <div className="flex-1 pb-1">
+              <div className="min-w-0 flex-1 pt-3">
                 <div className="flex items-center gap-2">
                   <h2 className="text-xl font-semibold tracking-tight text-foreground">
                     {profile.name}

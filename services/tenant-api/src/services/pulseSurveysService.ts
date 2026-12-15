@@ -110,6 +110,7 @@ export class PulseSurveysService {
     if (patch.anonymous !== undefined) data.isAnonymous = patch.anonymous;
     if (patch.status !== undefined) data.status = parseStatus(patch.status);
     if (patch.deletedAt !== undefined) data.deletedAt = patch.deletedAt;
+    if (typeof patch.archivedAt === 'string') data.deletedAt = new Date();
 
     const s = await db.teamPulseSurvey.update({
       where: { id },

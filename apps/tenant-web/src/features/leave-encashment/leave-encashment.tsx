@@ -129,8 +129,8 @@ const ENFORCED_RULES: PolicyRule[] = [
     icon: Calculator,
     tone: "info",
     value: "Days × Daily rate",
-    detail: "Set per request",
-    description: "The requester (or HR on their behalf) sets the daily rate when submitting the request; the amount is computed from it.",
+    detail: "From salary",
+    description: "The daily rate comes from the employee's current salary. Nobody types it in; the amount is days times that rate.",
   },
   {
     id: "r4",

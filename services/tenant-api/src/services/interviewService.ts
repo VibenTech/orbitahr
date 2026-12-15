@@ -334,6 +334,12 @@ export class InterviewService {
     return panels.map(toPanelRow);
   }
 
+  async getPanel(id: string, workspaceId: string, db: PrismaClient): Promise<InterviewPanelRow> {
+    const panel = await db.interviewPanel.findFirst({ where: { id, workspaceId, deletedAt: null } });
+    if (!panel) throw new Error('Panel not found');
+    return toPanelRow(panel);
+  }
+
   async createPanel(input: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<InterviewPanelRow> {
     const name = typeof input.name === 'string' ? input.name.trim() : '';
     if (!name) throw new Error('Panel name is required');
@@ -382,11 +388,17 @@ export class InterviewService {
     return templates.map(toTemplateRow);
   }
 
+  async getTemplate(id: string, workspaceId: string, db: PrismaClient): Promise<InterviewTemplateRow> {
+    const template = await db.interviewTemplate.findFirst({ where: { id, workspaceId, deletedAt: null } });
+    if (!template) throw new Error('Template not found');
+    return toTemplateRow(template);
+  }
+
   async createTemplate(input: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<InterviewTemplateRow> {
     const name = typeof input.name === 'string' ? input.name.trim() : '';
     if (!name) throw new Error('Template name is required');
     const type = normalizeType(input.type) ?? 'TECHNICAL';
-    const stages = typeof input.stages === 'number' ? input.stages : 1;
+    const stages = Math.max(1, Math.trunc(Number(input.stages)) || 1);
     const tone = typeof input.tone === 'string' ? input.tone : 'primary';
     const criteria = Array.isArray(input.criteria) ? input.criteria : sanitizeNames(input.criteria);
 

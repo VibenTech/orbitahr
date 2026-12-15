@@ -307,7 +307,7 @@ export function OnboardingModule() {
                     </div>
                     <div className="text-right shrink-0">
                       <p className="text-[12px] font-medium text-foreground">{u.date}</p>
-                      <p className="text-[10px] text-muted-foreground">in {u.days} days</p>
+                      <p className="text-[10px] text-muted-foreground">{u.days <= 0 ? "today" : u.days === 1 ? "in 1 day" : `in ${u.days} days`}</p>
                     </div>
                   </div>
                 ))

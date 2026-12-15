@@ -54,7 +54,7 @@ export interface DashboardSummary {
   orgHealth: { score: number; trend: number[] };
   attendanceToday: AttendanceToday;
   payroll: { status: string; period: string; runDate: string } | null;
-  approvals: { total: number; leave: number; expense: number; overtime: number };
+  approvals: { total: number; leave: number; expense: number; overtime: number; encashment: number };
   headcountTrend: {
     months: Array<{ month: string; total: number }>;
     total: number;

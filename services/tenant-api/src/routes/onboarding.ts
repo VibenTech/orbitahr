@@ -78,7 +78,9 @@ router.get('/today-tasks', requirePermission('onboarding:view'), async (req: Req
 
 router.get('/upcoming-starts', requirePermission('onboarding:view'), async (req: Request, res: Response): Promise<void> => {
   try {
-    const r = await svc.getUpcomingStarts(getDb(req), req.user!.workspaceId!);
+    const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'onboarding:edit') || hasPermission(req.user!, 'employee:edit');
+    const viewerId = isHr ? null : (req.user!.employeeId ?? req.user!.userId);
+    const r = await svc.getUpcomingStarts(getDb(req), req.user!.workspaceId!, viewerId);
     res.json(successResponse(r.data, r.message));
   } catch (err) {
     logApiError(req, 'onboarding.GET_upcoming_starts', err);

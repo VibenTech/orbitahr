@@ -344,6 +344,33 @@ router.post(
   },
 );
 
+// GET /api/recognition/:id — one kudos, under the feed's visibility rule
+router.get('/:id', requirePermission('recognition:view'), param('id').notEmpty(), validateRequest, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const showPrivate = req.user!.isSuperAdmin || hasPermission(req.user!, 'recognition:edit');
+    const me = req.user!.employeeId ?? '__none__';
+    const row = await (db as any).recognition.findFirst({
+      where: {
+        id: String(req.params['id']),
+        workspaceId: req.user!.workspaceId!,
+        deletedAt: null,
+        ...(showPrivate ? {} : { OR: [{ isPublic: true }, { giverEmployeeId: me }, { recipientEmployeeId: me }] }),
+      },
+      include: { giver: { select: employeeSelect }, recipient: { select: employeeSelect } },
+    });
+    if (!row) {
+      res.status(404).json(errorResponse('Recognition not found'));
+      return;
+    }
+    const rule = expandFieldRule(getFieldRule(req, 'recognition', 'view'), RECOGNITION_READ_MAP);
+    res.json(successResponse(filterFields(transformRow(row), rule, RECOGNITION_READ_ALWAYS_KEEP), 'Recognition'));
+  } catch (err) {
+    logApiError(req, 'recognition.GET_one', err);
+    res.status(500).json(errorResponse('Internal server error', undefined, req));
+  }
+});
+
 // PATCH|PUT /api/recognition/:id — edit a kudos (sender or recognition:edit holder)
 const updateRecognition = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -364,12 +391,13 @@ const updateRecognition = async (req: Request, res: Response): Promise<void> => 
       return;
     }
 
-    const { badge, message, isPublic, points } = req.body as Record<string, unknown>;
+    const { badge, message, isPublic, points, archivedAt } = req.body as Record<string, unknown>;
     const data: Record<string, unknown> = {};
     if (badge !== undefined) data.badge = badge;
     if (typeof message === 'string') data.message = message.trim();
     if (isPublic !== undefined) data.isPublic = Boolean(isPublic);
     if (points !== undefined) data.points = Number(points) || 0;
+    if (typeof archivedAt === 'string') data.deletedAt = new Date(); // row menu "Archive"
     if (Object.keys(data).length === 0) {
       res.status(400).json(errorResponse('No editable fields provided'));
       return;

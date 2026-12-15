@@ -1,5 +1,7 @@
 import type { Prisma, PrismaClient, ExpenseStatus } from '@prisma/tenant-client';
 import { calendarDay, getWorkspaceTimezone } from '../utils/workspaceTime';
+import { shortDay } from '../utils/shortDay';
+import { NotificationService } from './notificationService';
 import type { PermissionScope } from '../utils/permissionScope';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -11,6 +13,8 @@ import type { PermissionScope } from '../utils/permissionScope';
    LeaveRequest.status — no generic ApprovalWorkflow wiring here).
 ──────────────────────────────────────────────────────────────────── */
 
+const notificationService = new NotificationService();
+
 const EXPENSE_INCLUDE = {
   employee: { select: { id: true, firstName: true, lastName: true, departmentId: true, managerId: true } },
   category: { select: { id: true, name: true, code: true } },
@@ -18,6 +22,11 @@ const EXPENSE_INCLUDE = {
 } satisfies Prisma.ExpenseInclude;
 
 type ExpenseWithRelations = Prisma.ExpenseGetPayload<{ include: typeof EXPENSE_INCLUDE }>;
+
+/** "Travel claim (Careem, Dec 14)" */
+function claimLabel(e: ExpenseWithRelations): string {
+  return `${e.category.name} claim (${[e.merchant, shortDay(e.date)].filter(Boolean).join(', ')})`;
+}
 
 const VALID_TRANSITIONS: Record<ExpenseStatus, ExpenseStatus[]> = {
   PENDING: ['APPROVED', 'REJECTED'],
@@ -215,6 +224,14 @@ export class ExpenseService {
       },
       include: EXPENSE_INCLUDE,
     });
+    void notificationService.requestWaiting({
+      employeeId,
+      filedById: actingEmployeeId,
+      title: 'Expense claim pending your approval',
+      summary: `${claimLabel(expense)}.`,
+      category: 'expense',
+      actionUrl: '/expenses',
+    }, db);
     return toRow(expense);
   }
 
@@ -275,6 +292,15 @@ export class ExpenseService {
       throw new Error(`Cannot transition expense from ${current} to ${next}`);
     }
     const expense = await db.expense.update({ where: { id }, data: { status: next }, include: EXPENSE_INCLUDE });
+    const outcome = next.toLowerCase();
+    void notificationService.requestDecided({
+      employeeId: expense.employeeId,
+      title: `Expense claim ${outcome}`,
+      message: `Your ${claimLabel(expense)} was ${outcome}.`,
+      good: next !== 'REJECTED',
+      category: 'expense',
+      actionUrl: '/expenses',
+    }, db);
     return toRow(expense);
   }
 

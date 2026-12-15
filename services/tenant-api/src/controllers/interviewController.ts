@@ -157,6 +157,16 @@ export class InterviewController {
     }
   }
 
+  // GET /api/interviews/panels/:id
+  async getPanel(req: Request, res: Response): Promise<void> {
+    try {
+      res.json({ success: true, data: await interviewService.getPanel(req.params.id as string, req.user!.workspaceId!, getDb(req)) });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Internal server error';
+      res.status(message === 'Panel not found' ? 404 : 400).json(errorResponse(message));
+    }
+  }
+
   // POST /api/interviews/panels
   async createPanel(req: Request, res: Response): Promise<void> {
     try {
@@ -199,6 +209,16 @@ export class InterviewController {
     } catch (error) {
       logApiError(req, 'interviews.listTemplates', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load interview templates')));
+    }
+  }
+
+  // GET /api/interviews/templates/:id
+  async getTemplate(req: Request, res: Response): Promise<void> {
+    try {
+      res.json({ success: true, data: await interviewService.getTemplate(req.params.id as string, req.user!.workspaceId!, getDb(req)) });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Internal server error';
+      res.status(message === 'Template not found' ? 404 : 400).json(errorResponse(message));
     }
   }
 

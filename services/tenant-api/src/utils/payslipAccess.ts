@@ -19,7 +19,13 @@ export function filterPayslip(slip: PayslipData, rule: FieldRule) {
   };
 }
 
-/** The fixed PDF layout prints these values; refuse it rather than leak a redacted field. */
+/** The fixed PDF layout is built around these amounts; refuse it rather than leak a
+ *  redacted one. A hidden bank account is blanked instead (redactPayslipForPdf). */
 export function canDownloadPayslip(rule: FieldRule): boolean {
-  return ['grossPay', 'deductionsTotal', 'netPay', 'bankAccount'].every((key) => canSeeField(rule, key));
+  return ['grossPay', 'deductionsTotal', 'netPay'].every((key) => canSeeField(rule, key));
+}
+
+/** The slip as it may be printed: a bank account the viewer can't see is labelled, not shown. */
+export function redactPayslipForPdf(slip: PayslipData, rule: FieldRule): PayslipData {
+  return canSeeField(rule, 'bankAccount') ? slip : { ...slip, bankAccount: 'Hidden' };
 }

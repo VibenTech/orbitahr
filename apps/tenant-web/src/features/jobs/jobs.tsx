@@ -89,11 +89,14 @@ function fmtDate(iso?: string | null): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-function ttfDays(iso?: string | null): number {
-  if (!iso) return 0;
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return 0;
-  return Math.max(0, Math.round((Date.now() - d.getTime()) / 86400000));
+/** Average days from posting to hire, or null before the first hire. */
+function averageTimeToFill(jobs: Job[], hired: JobApplication[]): number | null {
+  const posted = new Map(jobs.map((j) => [j.id, j.postedDate]));
+  const days = hired.flatMap((a) => {
+    const from = posted.get(a.jobId);
+    return from && a.hiredAt ? [daysBetween(from, a.hiredAt)] : [];
+  });
+  return days.length > 0 ? Math.round(days.reduce((s, d) => s + d, 0) / days.length) : null;
 }
 
 function daysBetween(a: string, b: string): number {
@@ -131,8 +134,8 @@ export function JobsModule() {
   const openJobs = (jobs as Job[]).filter((j) => j.status === "open");
   const openPositions = openJobs.reduce((sum, j) => sum + (j.openings || 0), 0);
   const activeCandidates = (applications as JobApplication[]).filter((a) => a.stage !== "HIRED" && a.stage !== "REJECTED").length;
-  const avgTtf = openJobs.length > 0 ? Math.round(openJobs.reduce((sum, j) => sum + ttfDays(j.postedDate), 0) / openJobs.length) : 0;
   const hiredApps = (applications as JobApplication[]).filter((a) => a.stage === "HIRED");
+  const avgTtf = averageTimeToFill(jobs as Job[], hiredApps);
   const offerRate = applications.length > 0
     ? Math.round(((applications as JobApplication[]).filter((a) => a.stage === "OFFER" || a.stage === "HIRED").length / applications.length) * 100)
     : 0;
@@ -165,7 +168,7 @@ export function JobsModule() {
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Open Positions" value={isLoading ? "—" : openPositions} icon={Briefcase} tone="primary" />
         <StatCard label="Active Candidates" value={applicationsLoading ? "—" : activeCandidates} icon={Users} tone="info" />
-        <StatCard label="Avg Time-to-Fill" value={isLoading ? "—" : `${avgTtf}d`} icon={Clock} tone="warning" />
+        <StatCard label="Avg Time-to-Fill" value={isLoading ? "—" : `${avgTtf === null ? "—" : `${avgTtf}d`}`} icon={Clock} tone="warning" />
         <StatCard label="Offer Rate" value={applicationsLoading ? "—" : `${offerRate}%`} icon={Target} tone="success" />
       </div>
 
@@ -914,15 +917,7 @@ function ReportsView({ jobs, applications }: { jobs: Job[]; applications: JobApp
     title,
     avg: Math.round(days.reduce((s, d) => s + d, 0) / days.length),
   }));
-  const overallAvgTtf = hiredApps.length > 0
-    ? Math.round(
-        hiredApps.reduce((sum, a) => {
-          const job = jobById.get(a.jobId);
-          if (!job?.postedDate || !a.hiredAt) return sum;
-          return sum + daysBetween(job.postedDate, a.hiredAt);
-        }, 0) / hiredApps.length,
-      )
-    : 0;
+  const overallAvgTtf = averageTimeToFill([...jobById.values()] as Job[], hiredApps);
 
   return (
     <div className="flex flex-col gap-4">
@@ -1004,7 +999,7 @@ function ReportsView({ jobs, applications }: { jobs: Job[]; applications: JobApp
             <CardTitle>Time-to-fill by role</CardTitle>
             <CardDescription>Average days from posting to hire, per role hired so far</CardDescription>
           </div>
-          <Badge variant="info" dot>{overallAvgTtf}d avg overall</Badge>
+          <Badge variant="info" dot>{overallAvgTtf === null ? "No hires yet" : `${overallAvgTtf}d avg overall`}</Badge>
         </CardHeader>
         <CardContent>
           {ttfData.length === 0 ? (

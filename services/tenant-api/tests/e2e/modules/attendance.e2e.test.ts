@@ -157,3 +157,42 @@ describe('Manual entries, derived metrics and row scope', () => {
     expect((await w.owner.api.del(`/api/attendance/${entryId}`)).status).toBeLessThan(300);
   });
 });
+
+describe('Dashboard counts for a manager', () => {
+  const summary = async () => (await w.manager.api.get('/api/dashboard/summary')).body.data;
+
+  it('someone with a half day turned up; they are not absent', async () => {
+    // The employee punched in and out above, so the day is a half day.
+    const row = await db.attendance.findFirstOrThrow({ where: { employeeId: w.employee.employeeId }, orderBy: { date: 'desc' } });
+    expect(row.status).toBe('HALF_DAY');
+    const a = (await summary()).attendanceToday;
+    expect(a.present + a.late).toBe(1);
+    expect(a.absent).toBe(a.scheduled - 1);
+  });
+
+  it('pending approvals leave out the manager\'s own requests and count encashment', async () => {
+    const before = (await summary()).approvals;
+    const workspaceId = (await db.employee.findUniqueOrThrow({ where: { id: w.manager.employeeId } })).workspaceId;
+    const leaveType = await db.leaveType.create({ data: { code: `DASH${w.run}`.slice(0, 40), name: w.uniq('Dashboard leave') } });
+    const leave = (employeeId: string, status: 'PENDING_MANAGER' | 'PENDING_HR') => ({
+      workspaceId, employeeId, leaveTypeId: leaveType.id, status, days: 1,
+      startDate: new Date('2031-03-03'), endDate: new Date('2031-03-03'),
+    });
+    await db.leaveRequest.createMany({
+      data: [
+        leave(w.manager.employeeId, 'PENDING_MANAGER'), // their own, so not theirs to decide
+        leave(w.employee.employeeId, 'PENDING_HR'), // already past them
+        leave(w.employee.employeeId, 'PENDING_MANAGER'),
+      ],
+    });
+    await db.leaveEncashment.create({
+      data: { workspaceId, employeeId: w.employee.employeeId, leaveTypeId: leaveType.id, days: 1, ratePerDay: 100, amount: 100 },
+    });
+    const after = (await summary()).approvals;
+    expect(after.leave).toBe(before.leave + 1);
+    expect(after.encashment).toBe(before.encashment + 1);
+    expect(after.total).toBe(before.total + 2);
+    await db.leaveRequest.deleteMany({ where: { leaveTypeId: leaveType.id } });
+    await db.leaveEncashment.deleteMany({ where: { leaveTypeId: leaveType.id } });
+  });
+});

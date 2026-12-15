@@ -18,7 +18,7 @@ Creating, editing, moving and commenting on **tasks** all need `projects:edit`. 
 ## Key concepts
 | Object | Fields |
 |---|---|
-| **Space** | Name, description, icon, colour. A folder for projects. |
+| **Space** | Name, description, icon, colour. A folder for projects. A project without one is listed under *Not in a space*. |
 | **Project** | Space, name, client, owner, creator, **status** (`ON_TRACK`, `AT_RISK`, `DELAYED`, `DONE`), progress %, **priority** (`LOW`, `MEDIUM`, `HIGH`, `URGENT`), start/due date, budget, description, custom **Kanban columns** and task priorities (JSON). |
 | **Project member** | Employee + role in the project (e.g. `OWNER`, `MEMBER`). |
 | **Task** | Project, optional parent task (sub-tasks), title, description, status, priority, Kanban column + position, task number, **assignees** (several), tags, story points, time estimate/spent, start/due date, completion. |

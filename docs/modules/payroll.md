@@ -66,7 +66,7 @@ Further rules:
 - Row scope applies. An employee can open only their own slip; anyone else's returns **404** so its existence isn't revealed.
 - Employees and managers see a payslip only once its run is `APPROVED` or `PAID`; while the run is `DRAFT`/`PROCESSING` only workspace-wide payroll viewers (HR/finance) can open it, and the run itself is left out of everyone else's list.
 - Compensation is resolved **as of the run's `runDate`** (default: the day the run is created), so a raise effective later in the month only applies to runs dated on or after it.
-- Field rules apply. A role with hidden payroll fields gets them stripped, and may be refused the PDF (`Your field permissions do not allow downloading this payslip`).
+- Field rules apply. A role with hidden payroll fields gets them stripped, and may be refused the PDF if gross, deductions or net pay is hidden (`Your field permissions do not allow downloading this payslip`). If only the bank account is hidden, the PDF prints `Hidden` in its place. People Managers can't see their reports' bank accounts by default.
 - `GET /api/payroll/:id/export` (`payroll:export`) is a CSV of every payslip in the run that the caller can see.
 
 ## Business rules

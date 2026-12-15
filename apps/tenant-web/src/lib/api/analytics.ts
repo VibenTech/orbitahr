@@ -8,6 +8,12 @@ export interface KpiSeries {
   trend: number[];
 }
 
+/** Amounts in different currencies are never added together; each gets its own entry, base currency first. */
+export interface CurrencyAmount {
+  currencyCode: string;
+  amount: number;
+}
+
 export interface AnalyticsSummary {
   range: { months: number; from: string; to: string };
   filters: { departmentId: string | null; employmentType: string | null };
@@ -15,7 +21,8 @@ export interface AnalyticsSummary {
     headcount: KpiSeries;
     attritionRate: KpiSeries;
     avgTenureYears: KpiSeries;
-    payrollCost: KpiSeries;
+    /** Latest run; the trend and change only compare runs paid in the same currency. */
+    payrollCost: KpiSeries & { currencyCode: string };
   };
   headcountTrend: { month: string; total: number }[];
   hiresVsExits: { month: string; hires: number; exits: number }[];
@@ -30,8 +37,9 @@ export interface AnalyticsSummary {
     attritionPct: number;
     avgTenureYears: number;
     openRoles: number;
-    avgCompensation: number;
-    payrollCostPeriod: number;
+    /** Annual base pay, one average per pay currency. */
+    avgCompensation: CurrencyAmount[];
+    payrollCostPeriod: CurrencyAmount[];
   }>;
   recruiting: {
     openRolesByDepartment: { department: string; openRoles: number }[];
@@ -40,10 +48,9 @@ export interface AnalyticsSummary {
     topSources: { source: string; count: number }[];
   };
   compensation: {
-    payrollCostTrend: { period: string; runDate: string; gross: number; deductions: number; net: number }[];
-    avgCompensationByDepartment: { department: string; avgCompensation: number }[];
+    payrollCostTrend: { period: string; runDate: string; currencyCode: string; gross: number; deductions: number; net: number }[];
+    avgCompensationByDepartment: { department: string; currencyCode: string; avgCompensation: number }[];
     currencyCode: string;
-    currencySymbol: string;
   };
 }
 

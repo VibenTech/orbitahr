@@ -28,6 +28,7 @@ import {
 } from "recharts";
 import {
   Clock,
+  Plus,
   Download,
   Settings2,
   UserCheck,
@@ -51,7 +52,8 @@ import { changeStatus } from "@/lib/orbita/change-status";
 import { toast } from "sonner";
 import { useAttendanceFeed, useEmployees } from "@/hooks/use-entities";
 import { openAttendanceRulesSheet } from "@/components/shell/attendance-rules-sheet";
-import { useCan } from "@/hooks/use-permission";
+import { useCan, usePermission } from "@/hooks/use-permission";
+import { openActionById } from "@/lib/orbita/action-registry";
 import { useCanDecide } from "@/hooks/use-can-decide";
 import {
   openAttendanceExport,
@@ -152,6 +154,8 @@ export function AttendanceModule() {
   const canEditAttendance = useCan("attendance", "edit");
   const canEditSettings = useCan("settings", "edit");
   const canEditRules = canEditAttendance || canEditSettings;
+  const createAttendance = usePermission("attendance", "create");
+  const canLogForOthers = createAttendance.allowed && createAttendance.scope !== "own";
 
   // Map userId → employee name for display
   const nameMap = React.useMemo(() => {
@@ -244,8 +248,13 @@ export function AttendanceModule() {
               <Download className="h-4 w-4" /> Export
             </Button>
             {canEditRules && (
-              <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openAttendanceRulesSheet()}>
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openAttendanceRulesSheet()}>
                 <Settings2 className="h-4 w-4" /> Clock-in rules
+              </Button>
+            )}
+            {canLogForOthers && (
+              <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-attendance")}>
+                <Plus className="h-4 w-4" /> Add record
               </Button>
             )}
           </React.Fragment>
@@ -304,8 +313,7 @@ export function AttendanceModule() {
           tone="destructive"
           footer={
             <div className="flex items-center justify-between text-[13px]">
-              <span className="text-muted-foreground">{isLoading ? "Loading…" : absentCount === 0 ? "No unexcused absences" : `${absentCount} unexcused`}</span>
-              <Badge variant="success" dot>All accounted</Badge>
+              <span className="text-muted-foreground">{isLoading ? "Loading…" : absentCount === 0 ? "No absences recorded" : `${absentCount} unexcused`}</span>
             </div>
           }
         />
@@ -327,7 +335,7 @@ export function AttendanceModule() {
             <Card>
               <CardHeader>
                 <CardTitle>Attendance Rate</CardTitle>
-                <CardDescription>Live snapshot · {todayRows.length} scheduled</CardDescription>
+                <CardDescription>Live snapshot · {todayRows.length} recorded today</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="relative mx-auto h-[180px] w-[180px]">
@@ -345,7 +353,7 @@ export function AttendanceModule() {
                   </ResponsiveContainer>
                   <div className="absolute inset-0 flex flex-col items-center justify-center">
                     <span className="text-3xl font-semibold tabular-nums text-foreground">{onTimePct}%</span>
-                    <span className="text-[11px] text-muted-foreground">present & on time</span>
+                    <span className="text-[11px] text-muted-foreground">of recorded came in</span>
                   </div>
                 </div>
                 <div className="mt-5 grid grid-cols-2 gap-3">
@@ -697,7 +705,7 @@ function TodayCheckInsTable({
     },
     {
       key: "overtimeHours",
-      header: "OT Hrs",
+      header: "Paid OT",
       width: "w-[80px]",
       align: "right",
       sortValue: (r) => r.overtimeHours ?? 0,
@@ -760,7 +768,7 @@ function TodayCheckInsTable({
           <EntityRowActions
             entity="attendance" module="attendance"
             id={r.id}
-            name={displayName(r.userId)}
+            name={`${displayName(r.userId)}'s timesheet for ${fmtDate(r.date)}`}
             editActionId="create-attendance"
           />
         </div>
@@ -795,7 +803,7 @@ function TodayCheckInsTable({
       isError={isError}
       onRetry={onRetry}
       getRowId={(r) => r.id}
-      searchKeys={["userId", "status", "source", "approvalStatus"]}
+      searchKeys={[(r) => displayName(r.userId), (r) => displayDept(r.userId), "status", "source", "approvalStatus"]}
       searchPlaceholder="Search check-ins..."
       defaultSort={{ key: "checkIn", dir: "asc" }}
       pageSize={10}
@@ -859,7 +867,7 @@ function TimesheetsTable({
     },
     {
       key: "overtime",
-      header: "Overtime",
+      header: "Paid OT",
       width: "w-[100px]",
       align: "right",
       sortValue: (r) => r.overtimeHours ?? 0,
@@ -899,7 +907,7 @@ function TimesheetsTable({
           <EntityRowActions
             entity="attendance" module="attendance"
             id={r.id}
-            name={displayName(r.userId)}
+            name={`${displayName(r.userId)}'s timesheet for ${fmtDate(r.date)}`}
             editActionId="create-attendance"
             approveStatus={canDecide(r.userId) && r.approvalStatus !== "APPROVED" ? "approved" : undefined}
             rejectStatus={canDecide(r.userId) && r.approvalStatus !== "REJECTED" ? "rejected" : undefined}
@@ -932,7 +940,7 @@ function TimesheetsTable({
       columns={columns}
       data={attendance}
       getRowId={(r) => r.id}
-      searchKeys={["userId", "approvalStatus"]}
+      searchKeys={[(r) => displayName(r.userId), (r) => displayDept(r.userId), "approvalStatus"]}
       searchPlaceholder="Search timesheets..."
       defaultSort={{ key: "total", dir: "desc" }}
       pageSize={8}
@@ -1049,7 +1057,7 @@ function ExceptionsTable({
           <EntityRowActions
             entity="attendance" module="attendance"
             id={r.id}
-            name={displayName(r.userId)}
+            name={`${displayName(r.userId)}'s timesheet for ${fmtDate(r.date)}`}
             editActionId="create-attendance"
             approveStatus={canDecide(r.userId) && r.approvalStatus !== "APPROVED" ? "approved" : undefined}
             rejectStatus={canDecide(r.userId) && r.approvalStatus !== "REJECTED" ? "rejected" : undefined}
@@ -1082,7 +1090,7 @@ function ExceptionsTable({
       columns={columns}
       data={exceptions}
       getRowId={(r) => r.id}
-      searchKeys={["userId", "notes"]}
+      searchKeys={[(r) => displayName(r.userId), (r) => displayDept(r.userId), "notes"]}
       searchPlaceholder="Search exceptions..."
       defaultSort={{ key: "date", dir: "desc" }}
       pageSize={8}

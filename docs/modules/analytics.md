@@ -16,6 +16,7 @@ Employees and People Managers have no access by default.
 ## How it works
 - There's **no analytics table**. Every figure is computed on request from employees, departments, jobs, applications and payroll runs.
 - **Historical trends** (headcount, hires, exits, tenure) are rebuilt from each employee's **start and end dates**, not from their current status. That's how one query can answer "what was headcount each month for the last year".
+- **Money is never added across currencies.** Average pay (annual base, from the open compensation record) and payroll cost by department give one figure per currency, the Compensation tab draws one chart per currency, and exports have one column per currency. The Payroll Cost KPI is the latest run, compared only with runs in the same currency.
 - `GET /api/analytics/summary` returns the full dashboard payload. `GET /api/analytics/export` (`analytics:export`) downloads it.
 
 ## Permissions

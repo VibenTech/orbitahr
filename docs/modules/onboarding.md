@@ -43,8 +43,8 @@ start ──► IN_PROGRESS ──(all tasks done, or status set)──► COMPL
 | Legal | Review and sign company NDA · Complete data protection and security training |
 
 ### Other views
-- **Today's tasks** (`/today-tasks`) — the checklist, open tasks first. HR sees every hire's; managers see their own and their direct reports'; employees see only their own.
-- **Upcoming starts** (`/upcoming-starts`) — hires with a start date coming up.
+- **Today's tasks** (`/today-tasks`) — the checklist, open tasks first. HR sees every hire's; managers see their own and their direct reports'; employees see only their own. A finished checklist stays for a day, so the last tick can be undone, then drops off.
+- **Upcoming starts** (`/upcoming-starts`) — hires with a start date coming up, with the same visibility as today's tasks.
 - **By employee** (`/employee/:userId`) — the process for one person.
 
 ## Permissions

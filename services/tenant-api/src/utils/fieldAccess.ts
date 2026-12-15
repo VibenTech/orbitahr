@@ -25,6 +25,26 @@ export function getFieldRule(req: Request, module: string, action: string): Fiel
   return row?.fields ?? OPEN_RULE;
 }
 
+/** Catalog fields that stay visible on the viewer's OWN record even when their
+ *  role hides them on other people's: a manager barred from seeing reports' bank
+ *  details must still see and correct the account their own salary goes to. */
+const OWN_RECORD_FIELDS: Record<string, readonly string[]> = {
+  employee: ['bank_details'],
+  payroll: ['bank_account'],
+};
+
+/** Field rule for the viewer's own record. A grant held at `own` scope describes
+ *  only their own record, so a restriction there is deliberate and kept as is. */
+export function getOwnFieldRule(req: Request, module: string, action: string): FieldRule {
+  const rule = getFieldRule(req, module, action);
+  const scope = req.user?.detailedPermissions?.find((p) => p.module === module && p.action === action)?.scope;
+  const own = OWN_RECORD_FIELDS[module] ?? [];
+  if (rule.mode === 'all' || scope === 'own' || own.length === 0) return rule;
+  return rule.mode === 'exclude'
+    ? { mode: 'exclude', list: rule.list.filter((f) => !own.includes(f)) }
+    : { mode: 'include', list: [...new Set([...rule.list, ...own])] };
+}
+
 /** Strips a single object down to the fields the rule allows. `alwaysKeep`
  *  covers structural keys (id, timestamps, relation ids the UI needs to
  *  function) that field-level restriction was never meant to hide. */

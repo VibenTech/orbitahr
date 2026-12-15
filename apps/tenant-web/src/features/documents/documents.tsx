@@ -160,7 +160,7 @@ export function DocumentsModule() {
   const { items: folders } = useDocumentFolders();
   const { data: stats } = useDocumentStats();
 
-  const sharedDocs = documents.filter((d) => d.visibility !== "private");
+  const sharedDocs = documents.filter((d) => d.visibility !== "private" && (!user?.employeeId || d.ownerEmployeeId !== user.employeeId));
   const myDocs = documents.filter((d) => d.ownerEmployeeId === user?.employeeId);
   const signatureDocs = documents.filter((d) => d.requireSignature);
   const folderDocs = selectedFolder ? documents.filter((d) => d.folder === selectedFolder) : documents;
@@ -347,7 +347,7 @@ export function DocumentsModule() {
           <Card>
             <CardHeader>
               <CardTitle>Shared with me</CardTitle>
-              <CardDescription>Documents visible beyond just their owner</CardDescription>
+              <CardDescription>Team and company documents from other people</CardDescription>
             </CardHeader>
             <CardContent>
               {isLoading ? (

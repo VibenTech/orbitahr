@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { filterPayslip, canDownloadPayslip } from '../utils/payslipAccess';
+import { filterPayslip, canDownloadPayslip, redactPayslipForPdf } from '../utils/payslipAccess';
 import type { PayslipData } from '../services/payrollService';
 
 const slip: PayslipData = {
@@ -35,9 +35,16 @@ describe('payslip field permissions', () => {
     expect(canDownloadPayslip(rule)).toBe(false);
   });
 
+  it('allows the PDF without the bank account when only that is hidden', () => {
+    const rule = { mode: 'exclude' as const, list: ['bankAccount'] };
+    expect(canDownloadPayslip(rule)).toBe(true);
+    expect(redactPayslipForPdf(slip, rule)).toEqual({ ...slip, bankAccount: 'Hidden' });
+  });
+
   it('preserves the complete slip and PDF for unrestricted viewers', () => {
     const rule = { mode: 'all' as const, list: [] };
     expect(filterPayslip(slip, rule)).toEqual(slip);
     expect(canDownloadPayslip(rule)).toBe(true);
+    expect(redactPayslipForPdf(slip, rule)).toEqual(slip);
   });
 });

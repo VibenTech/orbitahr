@@ -300,7 +300,8 @@ export class OnboardingService {
       where: {
         process: {
           deletedAt: null,
-          status: { not: 'CANCELLED' },
+          // A finished checklist stays for a day, so the last tick can still be undone.
+          OR: [{ status: { in: ['PENDING', 'IN_PROGRESS'] } }, { status: 'COMPLETED', tasks: { some: { completedAt: { gte: new Date(Date.now() - 86_400_000) } } } }],
           employee: { workspaceId, ...(viewerId ? { OR: [{ id: viewerId }, { managerId: viewerId }] } : {}) },
         },
       },
@@ -332,12 +333,14 @@ export class OnboardingService {
     return { success: true, message: "Today's tasks", data: mapped };
   }
 
-  async getUpcomingStarts(prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any[]>> {
+  async getUpcomingStarts(prisma: PrismaClient, workspaceId: string, viewerId: string | null): Promise<ApiResponse<any[]>> {
     const now = new Date();
     const employees = await prisma.employee.findMany({
       where: {
         workspaceId,
-        startDate: { gte: now },
+        deletedAt: null,
+        startDate: { gt: now },
+        ...(viewerId ? { OR: [{ id: viewerId }, { managerId: viewerId }] } : {}),
       },
       orderBy: { startDate: 'asc' },
       take: 10,

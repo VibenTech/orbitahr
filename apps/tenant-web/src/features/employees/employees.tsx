@@ -30,7 +30,7 @@ import { EntityRowActions, RowActions, type RowMenuItem } from "@/components/sha
 import { FilterPopover } from "@/components/shared/filter-popover";
 import { openEmployeeProfile } from "@/components/shell/employee-profile-sheet";
 import { toast } from "sonner";
-import { useEmployeeDirectory } from "@/hooks/use-entities";
+import { useDepartments, useEmployeeDirectory } from "@/hooks/use-entities";
 import { useBaseCurrency } from "@/hooks/use-base-currency";
 import { formatCurrency } from "@/lib/format-currency";
 import { formatDateOnly } from "@/lib/date-only";
@@ -444,6 +444,8 @@ function ByDepartmentGrid({ employees }: { employees: Employee[] }) {
     }
     return Array.from(map.entries()).map(([name, members]) => ({ name, members }));
   }, [employees]);
+  const { items: departments } = useDepartments();
+  const headOf = new Map(departments.map((d) => [d.name, d.head]));
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -462,7 +464,7 @@ function ByDepartmentGrid({ employees }: { employees: Employee[] }) {
           </CardHeader>
           <CardContent>
             <EmployeeAvatarGroup names={members.slice(0, 5).map((m) => ({ name: m.name, src: m.avatarUrl ?? undefined }))} max={5} />
-            <p className="mt-2 text-[12px] text-muted-foreground">Lead: {members[0]?.manager ?? "—"}</p>
+            <p className="mt-2 text-[12px] text-muted-foreground">Lead: {headOf.get(name) ?? "—"}</p>
           </CardContent>
         </Card>
       ))}
@@ -479,7 +481,11 @@ function OnboardingList({ employees, onView }: { employees: Employee[]; onView: 
 }
 
 function DobList({ employees, onView }: { employees: Employee[]; onView: (e: Employee) => void }) {
-  const dobEmployees = employees.filter((e) => e.birthday);
+  const month = String(new Date().getMonth() + 1).padStart(2, "0");
+  // Dates of birth are calendar days ("YYYY-MM-DD…"), so compare the text, not a local Date.
+  const dobEmployees = employees
+    .filter((e) => e.status !== "terminated" && e.birthday?.slice(5, 7) === month)
+    .sort((a, b) => (a.birthday ?? "").slice(8, 10).localeCompare((b.birthday ?? "").slice(8, 10)));
   if (dobEmployees.length === 0) {
     return <EmptyState icon={Cake} title="No birthdays this month" description="Employee birthdays will appear here when available." />;
   }

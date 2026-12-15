@@ -35,6 +35,7 @@ import { isPushSupported, hasActivePushSubscription, subscribeToPush, unsubscrib
 const CATEGORY_META: Record<string, { icon: LucideIcon; tone: string; label: string }> = {
   attendance: { icon: CalendarDays, tone: "bg-info/10 text-info", label: "Attendance" },
   leave: { icon: CalendarDays, tone: "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning", label: "Leave" },
+  expense: { icon: Wallet, tone: "bg-info/10 text-info", label: "Expense" },
   payroll: { icon: Wallet, tone: "bg-success/10 text-success", label: "Payroll" },
   interview: { icon: Briefcase, tone: "bg-primary/10 text-primary", label: "Interview" },
   task: { icon: ClipboardList, tone: "bg-primary/10 text-primary", label: "Task" },

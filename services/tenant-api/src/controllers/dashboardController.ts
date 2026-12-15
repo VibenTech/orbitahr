@@ -12,7 +12,7 @@ import { publicServerErrorMessage } from '../utils/publicError';
 async function viewerFor(req: Request): Promise<DashboardViewer> {
   const user = req.user!;
   const base = { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null };
-  if (user.isSuperAdmin) return { ...base, scope: 'all' };
+  if (user.isSuperAdmin) return { ...base, scope: 'all', isSuperAdmin: true };
   const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'dashboard', 'view', getDb(req));
   return { ...base, scope: scope ?? 'own' };
 }

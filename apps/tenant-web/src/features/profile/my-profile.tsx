@@ -105,9 +105,13 @@ export function MyProfileModule() {
   const editPerm = usePermission("employee", "edit");
 
   // Matches the server's fallback: a user with no employee:view grant at all
-  // gets the open rule for their own record (self-service default).
+  // gets the open rule for their own record (self-service default). A role that
+  // hides other people's bank details never hides the viewer's own.
   const canSee = React.useCallback(
-    (field: string) => (viewPerm.allowed ? viewPerm.visibleFields.includes(field) : true),
+    (field: string) =>
+      !viewPerm.allowed ||
+      viewPerm.visibleFields.includes(field) ||
+      (field === GATED.bank && viewPerm.scope !== "own"),
     [viewPerm],
   );
   const canEdit = React.useCallback(

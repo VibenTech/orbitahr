@@ -639,7 +639,7 @@ function RequestsTable({ items, isLoading, isError, onRetry }: { items: LeaveReq
             <EntityRowActions
               entity="leave" module="leave"
               id={r.id}
-              name={`${r.employeeName} ${r.type} leave`}
+              name={`${r.employeeName}'s ${r.type} request`}
               editActionId="create-leave"
               approveStatus={canAct ? "approved" : undefined}
               rejectStatus={canAct ? "rejected" : undefined}

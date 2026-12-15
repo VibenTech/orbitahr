@@ -23,7 +23,7 @@ User ──(1 role assignment per workspace)──► Role ──► Permission 
 | **Module** | A feature area, e.g. `leave`, `payroll`, `time-clock`. The catalog is `RBAC_MODULE_IDS` in `packages/shared-types/src/rbacSeed.ts`, mirrored by `MODULES` in `apps/tenant-web/src/lib/orbita/rbac.ts`. |
 | **Action** | `view`, `create`, `edit`, `delete`, `approve`, `export`, `import`. Some modules allow only a subset (`RBAC_MODULE_ACTIONS`; e.g. `time-clock` is create-only). |
 | **Scope** | `own` → `team` (direct reports + departments the user heads) → `department` (the user's department subtree) → `all`. `WORKSPACE`/`ORGANIZATION` exist in the database but behave as `all`. |
-| **Field rule** | `all`, or `include`/`exclude` a list of the module's fields. Hidden fields are removed from responses and can't be written. |
+| **Field rule** | `all`, or `include`/`exclude` a list of the module's fields. Hidden fields are removed from responses and can't be written. Exception: a role held wider than `own` never hides the user's *own* bank details from them. |
 | **Effect** | `ALLOW`, or `DENY` (positions), which removes an inherited grant. |
 | **Role** | Organisation-wide named bundle of permissions. Can have a parent role. Four are seeded as **system roles**. |
 | **Position** | A job title (org-wide) that can carry extra permissions, layered on top of the role. |
@@ -35,7 +35,7 @@ A role holds **one row per module + action**, so the same module/action can't ex
 |---|---|
 | **Super Admin** | Every module and action at `all`, except `time-clock`. **Bypasses permission checks** on the API. |
 | **HR Manager** | view/create/edit/approve/export at `all` on every module except `workspace`; plus `time-clock:create`. |
-| **People Manager** | view + approve at `team` on core people modules; **create at `own`** on the self-service modules (a manager files their own leave, expenses, overtime, documents, encashment and manual attendance); recognition at `all`; own-scope reads; org chart; team assets; `time-clock:create`. Existing tenants get the self-service grants from migration `20261107000003_people_manager_self_service`. |
+| **People Manager** | view + approve at `team` on core people modules; **create at `own`** on the self-service modules (a manager files their own leave, expenses, overtime, documents, encashment and manual attendance); recognition at `all`; own-scope reads; org chart; team assets; `time-clock:create`. Existing tenants get the self-service grants from migration `20261107000003_people_manager_self_service`. **Bank details of their reports are hidden** (employee record and payslips) but their own are not; existing tenants get this from `20261215000000_people_manager_hide_bank_details`, which leaves customised field rules alone. |
 | **Employee** | view + create at `own` on self-service modules (leave, attendance, expense, document, overtime, leave-encashment, recognition); own-scope reads; org chart; own assets without cost fields; `time-clock:create`. |
 
 The detailed default grants for each module are in each module's doc.

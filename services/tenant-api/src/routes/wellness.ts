@@ -296,14 +296,15 @@ router.post(
 
 // ── PUT /api/wellness/:id — update program ───────────────────────────────────
 
-router.put(
-  '/:id',
-  requirePermission('wellness:edit'),
+const updateProgramValidators = [
   param('id').notEmpty(),
   body('status').optional().isIn(VALID_STATUSES),
   body('type').optional().isIn(VALID_TYPES),
+  body('durationWeeks').optional().isInt({ min: 1 }),
   validateRequest,
-  async (req: Request, res: Response): Promise<void> => {
+];
+
+const updateProgram = async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
       const id = String(req.params['id']);
@@ -313,7 +314,7 @@ router.put(
         return;
       }
 
-      const { name, type, description, startDate, endDate, durationWeeks, isActive, status } = req.body;
+      const { name, type, description, startDate, endDate, durationWeeks, isActive, status, archivedAt } = req.body;
       const data: any = {};
       if (name !== undefined) data.name = name;
       if (type !== undefined) data.type = type;
@@ -323,6 +324,7 @@ router.put(
       if (durationWeeks !== undefined) data.durationWeeks = Number(durationWeeks);
       if (isActive !== undefined) data.isActive = Boolean(isActive);
       if (status !== undefined) data.status = status;
+      if (typeof archivedAt === 'string') data.deletedAt = new Date(); // row menu "Archive"
 
       const row = await (db as any).wellnessProgram.update({
         where: { id },
@@ -338,8 +340,9 @@ router.put(
       logApiError(req, 'wellness.PUT_update', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
-  },
-);
+};
+router.patch('/:id', requirePermission('wellness:edit'), ...updateProgramValidators, updateProgram);
+router.put('/:id', requirePermission('wellness:edit'), ...updateProgramValidators, updateProgram);
 
 // ── DELETE /api/wellness/:id — soft delete ───────────────────────────────────
 

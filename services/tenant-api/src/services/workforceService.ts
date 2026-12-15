@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
+import { PAY_PERIODS_PER_YEAR } from './employeeService';
 
 /* ────────────────────────────────────────────────────────────────────
    Workforce Planning service — enterprise (workspace-scoped) schema.
@@ -30,6 +31,8 @@ const EMPLOYEE_SELECT = {
   startDate: true,
   endDate: true,
   salary: true,
+  // What payroll pays. Employee.salary is only a legacy fallback.
+  compensations: { where: { effectiveTo: null }, take: 1, select: { baseSalary: true, payFrequency: true } },
 } satisfies Prisma.EmployeeSelect;
 
 function isActiveAt(e: { startDate: Date; endDate: Date | null }, at: Date): boolean {
@@ -112,7 +115,15 @@ async function loadWorkforceData(workspaceId: string, db: PrismaClient) {
     if (j.departmentId) openByDept.set(j.departmentId, (openByDept.get(j.departmentId) ?? 0) + j.openings);
   }
 
-  return { employees: employees as WorkforceEmployee[], departments, openByDept, openTotal };
+  // An exit completed before the last working day: gone from today, as on every other page.
+  const now = new Date();
+  const normalized: WorkforceEmployee[] = employees.map(({ compensations: [pay], ...e }) => ({
+    ...e,
+    salary: pay ? pay.baseSalary * (PAY_PERIODS_PER_YEAR[pay.payFrequency] ?? 12) : e.salary ?? 0,
+    endDate: e.status === 'TERMINATED' && (!e.endDate || e.endDate > now) ? now : e.endDate,
+  }));
+
+  return { employees: normalized, departments, openByDept, openTotal };
 }
 
 /* ── Scenario CRUD ─────────────────────────────────────────────────── */

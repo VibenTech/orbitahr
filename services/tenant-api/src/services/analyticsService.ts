@@ -61,7 +61,54 @@ interface EmpRow {
   employmentType: EmploymentType;
   startDate: Date;
   endDate: Date | null;
+  /** Annual base pay in cents, from the open compensation record when there is one. */
   salary: number | null;
+  currencyCode: string;
+}
+
+const PERIODS_PER_YEAR = { MONTHLY: 12, SEMI_MONTHLY: 24, BIWEEKLY: 26, WEEKLY: 52 } as const;
+
+/** Cents per currency → amounts, base currency first. */
+function toCurrencyAmounts(cents: Map<string, number>, baseCode: string): CurrencyAmount[] {
+  return [...cents]
+    .map(([currencyCode, c]) => ({ currencyCode, amount: round2(c / 100) }))
+    .sort((a, b) => Number(b.currencyCode === baseCode) - Number(a.currencyCode === baseCode) || a.currencyCode.localeCompare(b.currencyCode));
+}
+
+/**
+ * Currency each payroll run was paid in. A run holds a single currency (payroll
+ * refuses to generate a mixed one) but doesn't store it, so read it from one of its
+ * payslips: the compensation in force on the run date, else the employee's currency.
+ */
+async function getRunCurrencies(runIds: string[], db: PrismaClient): Promise<Map<string, string>> {
+  const items = await db.payrollItem.findMany({
+    where: {
+      payrollRunId: { in: runIds },
+      employee: { OR: [{ currencyId: { not: null } }, { compensations: { some: { currencyId: { not: null } } } }] },
+    },
+    distinct: ['payrollRunId'],
+    orderBy: [{ payrollRunId: 'asc' }, { id: 'asc' }],
+    select: {
+      payrollRunId: true,
+      payrollRun: { select: { runDate: true } },
+      employee: {
+        select: {
+          currency: { select: { code: true } },
+          compensations: {
+            orderBy: { effectiveFrom: 'desc' },
+            select: { effectiveFrom: true, currency: { select: { code: true } } },
+          },
+        },
+      },
+    },
+  });
+  const byRun = new Map<string, string>();
+  for (const { payrollRunId, payrollRun, employee } of items) {
+    const inForce = employee.compensations.find((c) => c.effectiveFrom <= payrollRun.runDate) ?? employee.compensations[0];
+    const code = inForce?.currency?.code ?? employee.currency?.code;
+    if (code) byRun.set(payrollRunId, code);
+  }
+  return byRun;
 }
 
 /** True if the employee's [startDate, endDate) window covers `at`. */
@@ -81,6 +128,12 @@ export interface KpiSeries {
   trend: number[];
 }
 
+/** Amounts in different currencies are never added together; each gets its own entry, base currency first. */
+export interface CurrencyAmount {
+  currencyCode: string;
+  amount: number;
+}
+
 export interface AnalyticsSummary {
   range: { months: number; from: string; to: string };
   filters: { departmentId: string | null; employmentType: string | null };
@@ -88,7 +141,8 @@ export interface AnalyticsSummary {
     headcount: KpiSeries;
     attritionRate: KpiSeries;
     avgTenureYears: KpiSeries;
-    payrollCost: KpiSeries;
+    /** Latest run; the trend and change only compare runs paid in the same currency. */
+    payrollCost: KpiSeries & { currencyCode: string };
   };
   headcountTrend: { month: string; total: number }[];
   hiresVsExits: { month: string; hires: number; exits: number }[];
@@ -103,8 +157,9 @@ export interface AnalyticsSummary {
     attritionPct: number;
     avgTenureYears: number;
     openRoles: number;
-    avgCompensation: number;
-    payrollCostPeriod: number;
+    /** Annual base pay, one average per pay currency. */
+    avgCompensation: CurrencyAmount[];
+    payrollCostPeriod: CurrencyAmount[];
   }>;
   recruiting: {
     openRolesByDepartment: { department: string; openRoles: number }[];
@@ -113,10 +168,10 @@ export interface AnalyticsSummary {
     topSources: { source: string; count: number }[];
   };
   compensation: {
-    payrollCostTrend: { period: string; runDate: string; gross: number; deductions: number; net: number }[];
-    avgCompensationByDepartment: { department: string; avgCompensation: number }[];
+    payrollCostTrend: { period: string; runDate: string; currencyCode: string; gross: number; deductions: number; net: number }[];
+    avgCompensationByDepartment: { department: string; currencyCode: string; avgCompensation: number }[];
+    /** Workspace base currency, for empty states. */
     currencyCode: string;
-    currencySymbol: string;
   };
 }
 
@@ -148,6 +203,13 @@ export class AnalyticsService {
           startDate: true,
           endDate: true,
           salary: true,
+          currency: { select: { code: true } },
+          compensations: {
+            where: { effectiveTo: null },
+            orderBy: { effectiveFrom: 'desc' },
+            take: 1,
+            select: { baseSalary: true, payFrequency: true, currency: { select: { code: true } } },
+          },
           department: { select: { name: true } },
         },
       }),
@@ -170,20 +232,25 @@ export class AnalyticsService {
         where: { workspaceId, deletedAt: null, status: { in: ['APPROVED', 'PAID'] } },
         orderBy: { runDate: 'desc' },
         take: months,
-        select: { period: true, runDate: true, grossTotal: true, netTotal: true, deductionsTotal: true },
+        select: { id: true, period: true, runDate: true, grossTotal: true, netTotal: true, deductionsTotal: true },
       }),
-      db.currency.findFirst({ where: { isBase: true }, select: { code: true, symbol: true } }),
+      db.currency.findFirst({ where: { isBase: true }, select: { code: true } }),
     ]);
+    const baseCode = baseCurrency?.code ?? 'USD';
 
-    const employees: EmpRow[] = employeesRaw.map((e) => ({
-      id: e.id,
-      departmentId: e.departmentId,
-      departmentName: e.department?.name ?? 'Unassigned',
-      employmentType: e.employmentType,
-      startDate: e.startDate,
-      endDate: e.endDate,
-      salary: e.salary,
-    }));
+    const employees: EmpRow[] = employeesRaw.map((e) => {
+      const comp = e.compensations[0];
+      return {
+        id: e.id,
+        departmentId: e.departmentId,
+        departmentName: e.department?.name ?? 'Unassigned',
+        employmentType: e.employmentType,
+        startDate: e.startDate,
+        endDate: e.endDate,
+        salary: comp ? comp.baseSalary * PERIODS_PER_YEAR[comp.payFrequency] : e.salary,
+        currencyCode: comp?.currency?.code ?? e.currency?.code ?? baseCode,
+      };
+    });
 
     // Payroll cost by department, summed over the selected window.
     const payrollItemWhere: Prisma.PayrollItemWhereInput = {
@@ -192,12 +259,20 @@ export class AnalyticsService {
     };
     const payrollItems = await db.payrollItem.findMany({
       where: payrollItemWhere,
-      select: { netPay: true, employee: { select: { departmentId: true } } },
+      select: { payrollRunId: true, netPay: true, employee: { select: { departmentId: true } } },
     });
-    const payrollCostByDept = new Map<string, number>();
+    const runCurrencies = await getRunCurrencies(
+      [...new Set([...payrollRunsDesc.map((r) => r.id), ...payrollItems.map((i) => i.payrollRunId)])],
+      db,
+    );
+    const runCurrency = (runId: string): string => runCurrencies.get(runId) ?? baseCode;
+    const payrollCostByDept = new Map<string, Map<string, number>>();
     for (const item of payrollItems) {
       const deptId = item.employee.departmentId;
-      payrollCostByDept.set(deptId, (payrollCostByDept.get(deptId) ?? 0) + item.netPay);
+      const cents = payrollCostByDept.get(deptId) ?? new Map<string, number>();
+      const code = runCurrency(item.payrollRunId);
+      cents.set(code, (cents.get(code) ?? 0) + item.netPay);
+      payrollCostByDept.set(deptId, cents);
     }
 
     // ── Monthly series: headcount, hires/exits, attrition rate, avg tenure ──
@@ -230,7 +305,9 @@ export class AnalyticsService {
     const headcountSeries = headcountTrend.map((r) => r.total);
     const attritionSeries = attritionTrend.map((r) => r.rate);
     const payrollRunsAsc = [...payrollRunsDesc].reverse();
-    const payrollTrendValues = payrollRunsAsc.map((r) => round2(r.netTotal / 100));
+    const latestRun = payrollRunsDesc[0];
+    const latestRunCurrency = latestRun ? runCurrency(latestRun.id) : baseCode;
+    const payrollTrendValues = payrollRunsAsc.filter((r) => runCurrency(r.id) === latestRunCurrency).map((r) => round2(r.netTotal / 100));
 
     const kpis: AnalyticsSummary['kpis'] = {
       headcount: {
@@ -252,6 +329,7 @@ export class AnalyticsService {
         value: payrollTrendValues[payrollTrendValues.length - 1] ?? 0,
         changePct: pctChange(payrollTrendValues[payrollTrendValues.length - 2] ?? 0, payrollTrendValues[payrollTrendValues.length - 1] ?? 0),
         trend: payrollTrendValues,
+        currencyCode: latestRunCurrency,
       },
     };
 
@@ -309,10 +387,14 @@ export class AnalyticsService {
       // Average over employees who actually have a salary on file — a null
       // salary (paid outside the system) would otherwise drag the average down.
       const salariedDeptEmployees = activeDeptEmployees.filter((e): e is EmpRow & { salary: number } => e.salary !== null);
-      const avgCompensation =
-        salariedDeptEmployees.length > 0
-          ? round2(salariedDeptEmployees.reduce((s, e) => s + e.salary, 0) / salariedDeptEmployees.length / 100)
-          : 0;
+      const payByCurrency = new Map<string, { sum: number; count: number }>();
+      for (const e of salariedDeptEmployees) {
+        const entry = payByCurrency.get(e.currencyCode) ?? { sum: 0, count: 0 };
+        entry.sum += e.salary;
+        entry.count += 1;
+        payByCurrency.set(e.currencyCode, entry);
+      }
+      const avgCompensation = toCurrencyAmounts(new Map([...payByCurrency].map(([code, p]) => [code, p.sum / p.count])), baseCode);
 
       return {
         id: d.id,
@@ -323,7 +405,7 @@ export class AnalyticsService {
         avgTenureYears,
         openRoles: openRolesByDeptId.get(d.id)?.openRoles ?? 0,
         avgCompensation,
-        payrollCostPeriod: round2((payrollCostByDept.get(d.id) ?? 0) / 100),
+        payrollCostPeriod: toCurrencyAmounts(payrollCostByDept.get(d.id) ?? new Map(), baseCode),
       };
     });
 
@@ -413,13 +495,15 @@ export class AnalyticsService {
           payrollCostTrend: payrollRunsAsc.map((r) => ({
             period: r.period,
             runDate: r.runDate.toISOString().slice(0, 10),
+            currencyCode: runCurrency(r.id),
             gross: round2(r.grossTotal / 100),
             deductions: round2(r.deductionsTotal / 100),
             net: round2(r.netTotal / 100),
           })),
-          avgCompensationByDepartment: departments.map((d) => ({ department: d.name, avgCompensation: d.avgCompensation })),
-          currencyCode: baseCurrency?.code ?? 'USD',
-          currencySymbol: baseCurrency?.symbol ?? '$',
+          avgCompensationByDepartment: departments.flatMap((d) =>
+            d.avgCompensation.map((a) => ({ department: d.name, currencyCode: a.currencyCode, avgCompensation: a.amount })),
+          ),
+          currencyCode: baseCode,
         },
       },
     };

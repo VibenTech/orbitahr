@@ -221,6 +221,14 @@ export class LeaveEncashmentService {
       },
       include: ENCASHMENT_INCLUDE,
     });
+    void notificationService.requestWaiting({
+      employeeId,
+      filedById: actingEmployeeId,
+      title: 'Leave encashment pending your approval',
+      summary: `${roundedDays} day(s) of ${encashment.leaveType.name}.`,
+      category: 'leave',
+      actionUrl: '/leave-encashment',
+    }, db);
     return toRow(encashment);
   }
 
@@ -341,13 +349,16 @@ export class LeaveEncashmentService {
 
     // Tell the requester how their payout request was decided.
     if (updated.employee.userId && (next === 'APPROVED' || next === 'REJECTED')) {
-      const amount = (updated.amount / 100).toFixed(2);
+      const symbol = payCurrencySymbol(updated.employee)
+        ?? (await db.currency.findFirst({ where: { isBase: true, deletedAt: null }, select: { symbol: true } }))?.symbol
+        ?? '';
+      const amount = `${symbol}${(updated.amount / 100).toFixed(2)}`;
       notificationService
         .create(
           updated.employee.userId,
           `Encashment request ${next.toLowerCase()}`,
           next === 'APPROVED'
-            ? `Your request to encash ${Number(updated.days)} day(s) of ${updated.leaveType.name} was approved — ${amount} will be paid in the next payroll run.`
+            ? `Your request to encash ${Number(updated.days)} day(s) of ${updated.leaveType.name} was approved. Your payout is ${amount}.`
             : `Your request to encash ${Number(updated.days)} day(s) of ${updated.leaveType.name} was rejected.`,
           db,
           { type: next === 'APPROVED' ? 'success' : 'error', category: 'leave', actionUrl: '/leave-encashment' },

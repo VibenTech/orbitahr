@@ -39,15 +39,11 @@ import {
   HeartPulse,
   PiggyBank,
   Sparkles,
-  Dumbbell,
-  Brain,
   BookOpen,
   Bus,
-  Smile,
   Star,
   Users,
   TrendingUp,
-  Activity,
   type LucideIcon,
 } from "lucide-react";
 import { useMoney } from "@/hooks/use-money";
@@ -55,7 +51,7 @@ import { openActionById, quickExport } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
-import { useBenefits, useBenefitEnrollments, usePerks } from "@/hooks/use-entities";
+import { useBenefits, useBenefitEnrollments, usePerks, useWellness } from "@/hooks/use-entities";
 import { useCan } from "@/hooks/use-permission";
 import { performBulkDelete } from "@/services/crud-dispatcher";
 import { useActiveWorkspaceId, useAuthStore } from "@/lib/stores/auth-store";
@@ -74,7 +70,8 @@ import type { BenefitPlan, BenefitEnrollment } from "@/types";
 /*  Display helpers                                                    */
 /* ------------------------------------------------------------------ */
 
-const fmtDate = (iso: string) => {
+const fmtDate = (iso?: string | null) => {
+  if (!iso) return "—";
   try {
     return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   } catch {
@@ -102,28 +99,6 @@ const enrollmentStatusVariant: Record<string, "success" | "warning" | "destructi
 };
 
 /* ------------------------------------------------------------------ */
-/*  Reference data — Perks/Wellness have no schema model in this pass  */
-/*  (out of scope: see BenefitPlan/BenefitEnrollment-only reduction).  */
-/* ------------------------------------------------------------------ */
-
-
-interface WellnessProgramCard {
-  id: string;
-  name: string;
-  icon: LucideIcon;
-  tone: "success" | "info" | "warning" | "destructive" | "primary";
-  cadence: string;
-  description: string;
-}
-
-const WELLNESS_PROGRAMS: WellnessProgramCard[] = [
-  { id: "w1", name: "Mindfulness Series", icon: Brain, tone: "info", cadence: "Weekly", description: "30-min guided meditation sessions every Wednesday, in-person + on Zoom." },
-  { id: "w2", name: "Step Challenge", icon: Activity, tone: "success", cadence: "Quarterly", description: "8-week team-based step challenge with leaderboard and prizes for top movers." },
-  { id: "w3", name: "Yoga at HQ", icon: Smile, tone: "warning", cadence: "Tue + Thu", description: "Free in-person vinyasa flow classes in the HQ wellness room, twice weekly." },
-  { id: "w4", name: "Annual Health Check", icon: HeartPulse, tone: "destructive", cadence: "Annual", description: "On-site biometric screening, bloodwork and lifestyle consult — fully covered." },
-];
-
-/* ------------------------------------------------------------------ */
 /*  Module                                                              */
 /* ------------------------------------------------------------------ */
 
@@ -133,6 +108,7 @@ const RETIREMENT_TYPES = ["retirement", "retirement_401k", "401k", "pension", "i
 
 export function BenefitsModule() {
   const money = useMoney();
+  const canViewWellness = useCan("wellness", "view");
   const { items: plans, isLoading } = useBenefits();
   // Plans and enrollments are set up by HR: both need benefits:create on the API.
   const canManagePlans = useCan("benefits", "create");
@@ -183,7 +159,7 @@ export function BenefitsModule() {
           <TabsTrigger value="insurance">Insurance</TabsTrigger>
           <TabsTrigger value="retirement">Retirement</TabsTrigger>
           <TabsTrigger value="perks">Perks</TabsTrigger>
-          <TabsTrigger value="wellness">Wellness</TabsTrigger>
+          {canViewWellness && <TabsTrigger value="wellness">Wellness</TabsTrigger>}
           <TabsTrigger value="enrollments">Enrollments</TabsTrigger>
         </TabsList>
 
@@ -202,9 +178,11 @@ export function BenefitsModule() {
         <TabsContent value="perks" className="space-y-4">
           <PerksTab />
         </TabsContent>
-        <TabsContent value="wellness" className="space-y-4">
-          <WellnessTab />
-        </TabsContent>
+        {canViewWellness && (
+          <TabsContent value="wellness" className="space-y-4">
+            <WellnessTab />
+          </TabsContent>
+        )}
         <TabsContent value="enrollments" className="space-y-4">
           <EnrollmentsTable />
         </TabsContent>
@@ -218,6 +196,7 @@ export function BenefitsModule() {
 /* ------------------------------------------------------------------ */
 
 function Overview({ plans }: { plans: BenefitPlan[] }) {
+  const canManagePlans = useCan("benefits", "create");
   const money = useMoney();
   const workspaceId = useActiveWorkspaceId();
   const { data: analytics = null } = useQuery<BenefitCostAnalytics>({
@@ -255,7 +234,7 @@ function Overview({ plans }: { plans: BenefitPlan[] }) {
   }, [analytics]);
 
   if (plans.length === 0) {
-    return <EmptyState icon={Shield} title="No benefit plans yet" description="Add a plan to start tracking enrollment and cost." primaryLabel="Add plan" primaryAction={() => openActionById("create-benefit-plan")} />;
+    return <EmptyState icon={Shield} title="No benefit plans yet" description={canManagePlans ? "Add a plan to start tracking enrollment and cost." : "Plans HR publishes will appear here."} primaryLabel={canManagePlans ? "Add plan" : undefined} primaryAction={canManagePlans ? () => openActionById("create-benefit-plan") : undefined} />;
   }
 
   return (
@@ -372,7 +351,7 @@ function PlanDetailModal({ plan, onClose }: { plan: BenefitPlan | null; onClose:
             </div>
             <div className="rounded-xl border border-border bg-card p-4 space-y-1">
               <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Coverage Limit</span>
-              <p className="text-2xl font-semibold tabular-nums text-foreground">{money(plan.coverage)}</p>
+              <p className="text-2xl font-semibold tabular-nums text-foreground">{plan.coverage ? money(plan.coverage) : "Not set"}</p>
             </div>
           </div>
 
@@ -422,6 +401,7 @@ function PlanDetailModal({ plan, onClose }: { plan: BenefitPlan | null; onClose:
 
 function PlanGrid({ plans, isLoading, icon: Icon, emptyLabel }: { plans: BenefitPlan[]; isLoading: boolean; icon: LucideIcon; emptyLabel: string }) {
   const money = useMoney();
+  const canManagePlans = useCan("benefits", "create");
   const [selectedPlan, setSelectedPlan] = React.useState<BenefitPlan | null>(null);
 
   if (isLoading) {
@@ -436,9 +416,9 @@ function PlanGrid({ plans, isLoading, icon: Icon, emptyLabel }: { plans: Benefit
       <EmptyState
         icon={Icon}
         title={`No ${emptyLabel} plans`}
-        description={`Add a ${emptyLabel} benefit plan to start enrolling employees.`}
-        primaryLabel="Add plan"
-        primaryAction={() => openActionById("create-benefit-plan")}
+        description={canManagePlans ? "Add a plan of this type to start enrolling employees." : "Plans HR publishes will appear here."}
+        primaryLabel={canManagePlans ? "Add plan" : undefined}
+        primaryAction={canManagePlans ? () => openActionById("create-benefit-plan") : undefined}
       />
     );
   }
@@ -474,7 +454,7 @@ function PlanGrid({ plans, isLoading, icon: Icon, emptyLabel }: { plans: Benefit
                 </div>
                 <div className="border-t border-border pt-3">
                   <p className="text-[11px] text-muted-foreground">Coverage</p>
-                  <p className="font-medium tabular-nums text-foreground">{money(p.coverage)}</p>
+                  <p className="font-medium tabular-nums text-foreground">{p.coverage ? money(p.coverage) : "Not set"}</p>
                   {p.description && <p className="mt-1 text-[12px] text-muted-foreground line-clamp-2">{p.description}</p>}
                 </div>
               </CardContent>
@@ -574,35 +554,37 @@ function PerksTab() {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Wellness tab — informational, no schema model in this pass         */
+/*  Wellness tab — the workspace's programs, run from Wellness         */
 /* ------------------------------------------------------------------ */
 
 function WellnessTab() {
-  const toneMap: Record<WellnessProgramCard["tone"], string> = {
-    primary: "bg-primary/10 text-primary ring-primary/15",
-    success: "bg-success/10 text-success ring-success/20",
-    warning: "bg-warning/15 text-[oklch(0.42_0.08_75)] dark:text-warning ring-warning/25",
-    info: "bg-info/10 text-info ring-info/20",
-    destructive: "bg-destructive/10 text-destructive ring-destructive/20",
-  };
+  const { items, isLoading } = useWellness();
+  const programs = items.filter((p) => p.status !== "ended");
+
+  if (isLoading) return null;
+  if (programs.length === 0) {
+    return <EmptyState icon={HeartPulse} title="No wellness programs" description="Programs your company runs will appear here." />;
+  }
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-2">
-      {WELLNESS_PROGRAMS.map((w) => (
-        <Card key={w.id}>
-          <CardHeader className="flex-row items-start justify-between">
-            <div className="flex items-center gap-3">
-              <div className={cn("flex h-10 w-10 items-center justify-center rounded-xl ring-1", toneMap[w.tone])}>
-                <w.icon className="h-5 w-5" />
-              </div>
-              <div>
-                <CardTitle className="text-[15px]">{w.name}</CardTitle>
-                <CardDescription className="text-xs">{w.cadence}</CardDescription>
-              </div>
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {programs.map((p) => (
+        <Card key={p.id}>
+          <CardHeader className="flex-row items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15">
+              <HeartPulse className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <CardTitle className="text-[15px]">{p.name}</CardTitle>
+              <CardDescription className="text-xs">
+                <span className="capitalize">{p.type}</span> · {fmtDate(p.startDate)} – {fmtDate(p.endDate)}
+              </CardDescription>
             </div>
           </CardHeader>
-          <CardContent className="pt-0">
-            <p className="text-[13px] leading-snug text-muted-foreground">{w.description}</p>
-          </CardContent>
+          {p.description && (
+            <CardContent className="pt-0">
+              <p className="text-[13px] leading-snug text-muted-foreground">{p.description}</p>
+            </CardContent>
+          )}
         </Card>
       ))}
     </div>

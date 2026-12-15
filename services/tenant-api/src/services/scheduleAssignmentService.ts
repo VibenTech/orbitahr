@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 import { assertStillEmployed } from '../utils/activeEmployee';
+import { calendarDay, getWorkspaceTimezone } from '../utils/workspaceTime';
 
 /* ────────────────────────────────────────────────────────────────────
    ScheduleAssignment service — assigns a Schedule (shift definition) to
@@ -106,6 +107,16 @@ export class ScheduleAssignmentService {
       select: { id: true, startDate: true, endDate: true },
     });
     if (!existing) throw new Error('Assignment not found');
+
+    // Row menu "Archive": take them off the shift from today. Days already worked stay on record.
+    if (typeof patch.archivedAt === 'string') {
+      const yesterday = new Date(calendarDay(new Date(), await getWorkspaceTimezone(workspaceId, db)).getTime() - 86_400_000);
+      if (existing.startDate > yesterday) {
+        return toRow(await db.scheduleAssignment.delete({ where: { id }, include: ASSIGNMENT_INCLUDE }));
+      }
+      const endDate = existing.endDate && existing.endDate < yesterday ? existing.endDate : yesterday;
+      return toRow(await db.scheduleAssignment.update({ where: { id }, data: { endDate }, include: ASSIGNMENT_INCLUDE }));
+    }
 
     const startDate = typeof patch.startDate === 'string' ? startOfUtcDay(patch.startDate) : existing.startDate;
     const endDate = patch.endDate !== undefined ? (patch.endDate ? startOfUtcDay(patch.endDate as string) : null) : existing.endDate;

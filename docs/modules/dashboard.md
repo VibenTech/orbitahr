@@ -16,8 +16,11 @@ The landing page. A grid of **panels** (KPIs, charts, lists, quick actions, the 
 ## How it works
 1. **Layout.** `GET /api/dashboard/panels` returns the caller's role layout. A layout saved for a role (Settings → Dashboard, `PUT /api/dashboard/panels/:roleId`) wins. Otherwise the default for the canonical role applies (see `apps/tenant-web/src/lib/orbita/panel-config.ts`). Each panel needs an id (`Each panel needs an id`).
 2. **Data.** `GET /api/dashboard/summary` (`dashboard:view`) returns one payload for all panels. Every employee-based number is filtered by the viewer's **`dashboard:view` scope** (own / team / department / all). An Employee holds it at `own`, so even if an admin adds an org-wide panel to their layout, the numbers only count that employee.
+   - **Pending Approvals** counts only what waits on the viewer: leave, expenses, overtime and leave encashment, without their own requests (nobody but a Super Admin decides their own) and, for a manager, without leave that has already moved on to HR.
+   - **Attendance** counts a half day as turned up (as late if they came in late), not as absent.
+   - **Pulse surveys** waiting for an answer show above the panels one at a time, with how many are waiting.
 3. **Birthdays** (next 30 days) are deliberately **not** scope-filtered: they're company-social, and include only name, day and avatar.
-4. Panels the user can't use render nothing and the grid closes the gap. For example, the punch clock is hidden without a `time-clock:create` grant and a linked employee profile.
+4. Between full-width panels, the short KPI cards are laid out first, then lists and charts in rows of up to three columns; the configured order is kept within each kind. Panels the user can't use render nothing and the grid closes the gap. *My Onboarding* also hides when the employee has no onboarding in progress. For example, the punch clock is hidden without a `time-clock:create` grant and a linked employee profile.
 
 ## Permissions
 <!-- BEGIN:defaults dashboard -->

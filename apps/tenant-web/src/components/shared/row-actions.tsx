@@ -22,6 +22,7 @@ import {
 } from "@/services/crud-dispatcher";
 import { usePermissions } from "@/hooks/use-permission";
 import type { ActionId } from "@/lib/orbita/rbac";
+import { DUPLICABLE_ENTITIES, NOT_ARCHIVABLE_ENTITIES } from "@/lib/orbita/row-action-support";
 
 export type RowMenuItem = {
   label: string;
@@ -190,10 +191,12 @@ export function EntityRowActions({
 }: EntityRowActionsOptions) {
   const [loading, setLoading] = React.useState(false);
   const perms = usePermissions([
+    { module, action: "create" },
     { module, action: "edit" },
     { module, action: "delete" },
     { module, action: "approve" },
   ]);
+  const canCreate = perms[`${module}:create`]?.allowed ?? false;
   const canEdit = perms[`${module}:edit`]?.allowed ?? false;
   const canDelete = perms[`${module}:delete`]?.allowed ?? false;
   const canApprove = perms[`${module}:approve`]?.allowed ?? false;
@@ -329,10 +332,10 @@ export function EntityRowActions({
   }
   if (canEdit) {
     if (editActionId) items.push({ label: "Edit", icon: Pencil, onClick: handleEdit });
-    items.push({ label: "Duplicate", icon: Copy, onClick: handleDuplicate });
   }
+  if (canCreate && DUPLICABLE_ENTITIES.has(entity)) items.push({ label: "Duplicate", icon: Copy, onClick: handleDuplicate });
   if (canEdit && canDelete) items.push({ divider: true, label: "" });
-  if (canEdit && entity !== "assets") items.push({ label: "Archive", icon: Archive, onClick: handleArchive });
+  if (canEdit && !NOT_ARCHIVABLE_ENTITIES.has(entity)) items.push({ label: "Archive", icon: Archive, onClick: handleArchive });
   if (canDelete) items.push({ label: "Delete", icon: Trash2, tone: "destructive" as const, onClick: handleDelete });
 
   if (items.length === 0 || items.every((i) => i.divider)) {

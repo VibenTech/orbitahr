@@ -10,7 +10,7 @@ import { getDb, getTenantSlug } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
-import { disallowedWriteFields, expandFieldRule, filterFields, filterFieldsOne, getFieldRule } from '../utils/fieldAccess';
+import { disallowedWriteFields, expandFieldRule, filterFields, filterFieldsOne, getFieldRule, getOwnFieldRule } from '../utils/fieldAccess';
 import { loadModulePolicy } from '../utils/fieldPolicyLoader';
 
 const authService = new AuthService();
@@ -238,8 +238,9 @@ export class EmployeeController {
       );
       const { read } = await loadModulePolicy(getTenantSlug(req), 'employee', getDb(req));
       const rule = expandFieldRule(getFieldRule(req, 'employee', 'view'), read);
+      const ownRule = expandFieldRule(getOwnFieldRule(req, 'employee', 'view'), read);
       const data = rows.map((row) => {
-        const visible = filterFieldsOne(row, rule, EMPLOYEE_READ_ALWAYS_KEEP);
+        const visible = filterFieldsOne(row, row.id === req.user!.employeeId ? ownRule : rule, EMPLOYEE_READ_ALWAYS_KEEP);
         return isWithinEmployeeScope(row, recordViewer) ? visible : toDirectoryRow(visible);
       });
       res.json({ success: true, data, pagination });
@@ -259,7 +260,8 @@ export class EmployeeController {
         return;
       }
       const { read } = await loadModulePolicy(getTenantSlug(req), 'employee', getDb(req));
-      const rule = expandFieldRule(getFieldRule(req, 'employee', 'view'), read);
+      const viewRule = row.id === req.user!.employeeId ? getOwnFieldRule : getFieldRule;
+      const rule = expandFieldRule(viewRule(req, 'employee', 'view'), read);
       res.json({ success: true, data: filterFields(row, rule, EMPLOYEE_READ_ALWAYS_KEEP) });
     } catch (error) {
       logApiError(req, 'employees.get', error);

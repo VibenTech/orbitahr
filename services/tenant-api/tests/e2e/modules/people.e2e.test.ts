@@ -103,6 +103,24 @@ describe('Employees', () => {
     }
   });
 
+  it('a manager cannot read a report\'s bank details, but keeps and can edit their own', async () => {
+    await db.employee.update({ where: { id: w.employee.employeeId }, data: { bankAccountNumber: 'PK-REPORT', bankName: 'Report Bank' } });
+    await db.employee.update({ where: { id: w.manager.employeeId }, data: { bankAccountNumber: 'PK-MANAGER' } });
+
+    const report = (await w.manager.api.get(`/api/employees/${w.employee.employeeId}`)).body.data;
+    expect(report).toHaveProperty('salary');
+    for (const f of ['bankAccountNumber', 'bankName', 'bankBranchCode']) expect(report).not.toHaveProperty(f);
+    const rows = rowsOf(await w.manager.api.get('/api/employees'));
+    expect(rows.find((e) => e.id === w.employee.employeeId)).not.toHaveProperty('bankAccountNumber');
+    expect(rows.find((e) => e.id === w.manager.employeeId).bankAccountNumber).toBe('PK-MANAGER');
+
+    expect((await w.manager.api.get('/api/auth/profile')).body.data.bankAccountNumber).toBe('PK-MANAGER');
+    const saved = await w.manager.api.put('/api/auth/profile', { bankAccountNumber: 'PK-MANAGER-2' });
+    expect(saved.status).toBe(200);
+    expect(saved.body.data.bankAccountNumber).toBe('PK-MANAGER-2');
+    expect((await w.hr.api.get(`/api/employees/${w.employee.employeeId}`)).body.data.bankAccountNumber).toBe('PK-REPORT');
+  });
+
   it('the org chart is visible to everyone', async () => {
     expect((await w.employee.api.get('/api/employees', undefined, { query: { view: 'org-chart' } })).status).toBe(200);
   });
@@ -174,6 +192,31 @@ describe('Onboarding', () => {
     const visibleTo = async (who: typeof w.hr) => rowsOf(await who.api.get('/api/onboarding/today-tasks')).map((t) => t.id);
     expect(await visibleTo(w.hr)).toEqual(expect.arrayContaining(taskIds));
     expect((await visibleTo(w.peer)).filter((id) => taskIds.includes(id))).toEqual([]);
+  });
+  it('upcoming starts show HR every hire and a manager only their own', async () => {
+    await db.employee.update({ where: { id: hireId }, data: { startDate: new Date(Date.now() + 10 * 86_400_000) } });
+    const starts = async (who: typeof w.hr) => rowsOf(await who.api.get('/api/onboarding/upcoming-starts')).map((r) => r.id);
+    expect(await starts(w.hr)).toContain(hireId);
+    expect(await starts(w.manager)).not.toContain(hireId);
+    const { managerId } = await db.employee.findUniqueOrThrow({ where: { id: hireId } });
+    await db.employee.update({ where: { id: hireId }, data: { managerId: w.manager.employeeId } });
+    expect(await starts(w.manager)).toContain(hireId);
+    await db.employee.update({ where: { id: hireId }, data: { managerId } });
+  });
+  it('a checklist finished more than a day ago leaves today\'s tasks', async () => {
+    const listed = async () => rowsOf(await w.hr.api.get('/api/onboarding/today-tasks')).filter((t) => taskIds.includes(t.id)).length;
+    const taskIds = (await db.onboardingTask.findMany({ where: { processId } })).map((t) => t.id);
+    const finish = async (at: Date) => {
+      await db.onboardingTask.updateMany({ where: { processId }, data: { completedAt: at } });
+      await db.onboardingProcess.update({ where: { id: processId }, data: { status: 'COMPLETED' } });
+    };
+    const { status } = await db.onboardingProcess.findUniqueOrThrow({ where: { id: processId } });
+    await finish(new Date());
+    expect(await listed()).toBe(taskIds.length);
+    await finish(new Date(Date.now() - 3 * 86_400_000));
+    expect(await listed()).toBe(0);
+    await db.onboardingTask.updateMany({ where: { processId }, data: { completedAt: null } });
+    await db.onboardingProcess.update({ where: { id: processId }, data: { status } });
   });
   it('ticking the last task completes it and activates the employee; unticking reopens', async () => {
     const tasks = await db.onboardingTask.findMany({ where: { processId } });

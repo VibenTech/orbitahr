@@ -14,7 +14,8 @@ import type { OpenSurvey } from "@/types";
 
 const SCORES = Array.from({ length: 10 }, (_, i) => i + 1);
 
-/** Surveys waiting for the signed-in employee's answer. Renders nothing when there are none. */
+/** The next survey waiting for the signed-in employee's answer, one at a time so the
+ *  dashboard stays in view. Renders nothing when there are none. */
 export function OpenSurveysCard() {
   const workspaceId = useActiveWorkspaceId();
   const hasProfile = !!useUser()?.employeeId;
@@ -24,10 +25,11 @@ export function OpenSurveysCard() {
     enabled: hasProfile,
   });
 
-  return surveys.map((survey) => <SurveyForm key={survey.id} survey={survey} />);
+  const survey = surveys[0];
+  return survey ? <SurveyForm key={survey.id} survey={survey} waiting={surveys.length} /> : null;
 }
 
-function SurveyForm({ survey }: { survey: OpenSurvey }) {
+function SurveyForm({ survey, waiting }: { survey: OpenSurvey; waiting: number }) {
   const queryClient = useQueryClient();
   const [score, setScore] = React.useState<number | null>(null);
   const [comment, setComment] = React.useState("");
@@ -46,17 +48,18 @@ function SurveyForm({ survey }: { survey: OpenSurvey }) {
 
   return (
     <Card className="mt-4">
-      <CardContent className="space-y-4 p-5">
+      <CardContent className="space-y-3 p-4">
         <div className="flex items-start gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-info/10 text-info">
             <MessageCircle className="h-4 w-4" />
           </div>
-          <div>
+          <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-foreground">{survey.name}</p>
             <p className="text-[13px] text-muted-foreground">
               Open until {formatDateOnly(survey.deadline)}. {survey.isAnonymous ? "Your name is not shown with your answer." : "Your name is shown with your answer."}
             </p>
           </div>
+          {waiting > 1 && <span className="shrink-0 text-xs text-muted-foreground">1 of {waiting}</span>}
         </div>
         <div>
           <p id={`survey-${survey.id}`} className="text-[13px] text-foreground">How is work going for you? 1 is poor, 10 is excellent.</p>
@@ -68,17 +71,21 @@ function SurveyForm({ survey }: { survey: OpenSurvey }) {
             ))}
           </div>
         </div>
-        <Textarea
-          aria-label="Comment (optional)"
-          placeholder="Anything you want to add? (optional)"
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-          maxLength={1000}
-          rows={2}
-        />
-        <Button size="sm" disabled={score === null || submit.isPending} onClick={() => submit.mutate()}>
-          Send answer
-        </Button>
+        {score !== null && (
+          <>
+            <Textarea
+              aria-label="Comment (optional)"
+              placeholder="Anything you want to add? (optional)"
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              maxLength={1000}
+              rows={2}
+            />
+            <Button size="sm" disabled={submit.isPending} onClick={() => submit.mutate()}>
+              Send answer
+            </Button>
+          </>
+        )}
       </CardContent>
     </Card>
   );

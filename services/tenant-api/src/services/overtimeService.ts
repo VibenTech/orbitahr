@@ -2,11 +2,15 @@ import type { Prisma, PrismaClient, ApprovalStatus } from '@prisma/tenant-client
 import { calendarDay, getWorkspaceTimezone } from '../utils/workspaceTime';
 import { resolveWorkingDays } from './leaveRules';
 import { PAY_CURRENCY_SELECT, payCurrencySymbol } from '../utils/payCurrency';
+import { shortDay } from '../utils/shortDay';
+import { NotificationService } from './notificationService';
 import type { PermissionScope } from '../utils/permissionScope';
 
 /* ────────────────────────────────────────────────────────────────────
    Overtime service — enterprise (workspace-scoped) schema.
 ──────────────────────────────────────────────────────────────────── */
+
+const notificationService = new NotificationService();
 
 const OVERTIME_INCLUDE = {
   employee: { select: { id: true, firstName: true, lastName: true, departmentId: true, managerId: true, department: { select: { name: true } }, ...PAY_CURRENCY_SELECT } },
@@ -270,13 +274,21 @@ export class OvertimeService {
       },
       include: OVERTIME_INCLUDE,
     });
+    void notificationService.requestWaiting({
+      employeeId,
+      filedById: actingEmployeeId,
+      title: 'Overtime pending your approval',
+      summary: `${Number(overtime.hours)}h on ${shortDay(date)}.`,
+      category: 'attendance',
+      actionUrl: '/overtime-approval',
+    }, db);
     return toRow(overtime);
   }
 
   async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<OvertimeRow> {
     const existing = await db.overtime.findFirst({
       where: { id, workspaceId },
-      select: { id: true, employeeId: true, date: true, hours: true, rateMultiplier: true, amount: true },
+      select: { id: true, employeeId: true, date: true, hours: true, rateMultiplier: true, amount: true, status: true },
     });
     if (!existing) throw new Error('Overtime request not found');
 
@@ -297,6 +309,17 @@ export class OvertimeService {
     if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date();
 
     const overtime = await db.overtime.update({ where: { id }, data, include: OVERTIME_INCLUDE });
+    if (status && status !== 'PENDING' && status !== existing.status) {
+      const outcome = status.toLowerCase();
+      void notificationService.requestDecided({
+        employeeId: existing.employeeId,
+        title: `Overtime ${outcome}`,
+        message: `Your ${Number(overtime.hours)}h of overtime on ${shortDay(overtime.date)} was ${outcome}.`,
+        good: status === 'APPROVED',
+        category: 'attendance',
+        actionUrl: '/overtime-approval',
+      }, db);
+    }
     return toRow(overtime);
   }
 

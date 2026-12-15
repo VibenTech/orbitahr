@@ -126,6 +126,13 @@ describe('Payroll — calculation, lifecycle and payslip access', () => {
     expect(pdf.status).toBe(200);
     expect(pdf.headers.get('content-type')).toMatch(/pdf/);
     expect((await w.employee.api.get(`/api/payroll/items/${theirs}/payslip`)).status).toBe(404);
+
+    // The manager reads the report's slip and PDF, without the bank account.
+    expect(slip.body.data).toHaveProperty('bankAccount');
+    const asManager = await w.manager.api.get(`/api/payroll/items/${mine}/payslip`);
+    expect(asManager.body.data.netPay).toBeCloseTo(4300, 2);
+    expect(asManager.body.data).not.toHaveProperty('bankAccount');
+    expect((await w.manager.api.get(`/api/payroll/items/${mine}/payslip.pdf`)).status).toBe(200);
   });
 
   it('exports CSV (payroll:export)', async () => {
@@ -242,6 +249,9 @@ describe('Expenses — claim, decide, reimburse', () => {
   it('HR reimburses; REIMBURSED is final', async () => {
     expect((await w.hr.api.post(`/api/expenses/${claim}/reimburse`)).status).toBeLessThan(300);
     expect((await w.hr.api.post(`/api/expenses/${claim}/reject`)).status).toBe(400);
+    await Bun.sleep(200); // notifications are sent after the response
+    const notices = await db.notification.findMany({ where: { userId: w.employee.userId, title: { startsWith: 'Expense claim' } }, select: { title: true } });
+    expect(notices.map((n) => n.title)).toContain('Expense claim reimbursed');
   });
   it('cannot reimburse a claim that was never approved', async () => {
     const id = idOf(await file(w.peer));
@@ -289,6 +299,18 @@ describe('Overtime', () => {
     expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);
     expect(String(r.body.data.status).toLowerCase()).toBe('approved');
   });
+  it('tells the manager a request is waiting, and the employee how it was decided', async () => {
+    const titles = async (who: typeof w.hr, title: string) => {
+      for (let i = 0; i < 20; i++) {
+        const n = await db.notification.count({ where: { userId: who.userId, title } });
+        if (n > 0) return n;
+        await Bun.sleep(50);
+      }
+      return 0;
+    };
+    expect(await titles(w.manager, 'Overtime pending your approval')).toBeGreaterThan(0);
+    expect(await titles(w.employee, 'Overtime approved')).toBe(1);
+  });
   it('shows the amount in the currency the employee is paid in', async () => {
     const currency = await db.currency.upsert({
       where: { code: 'XTS' },
@@ -306,6 +328,16 @@ describe('Overtime', () => {
       const summary = await w.hr.api.get('/api/dashboard/summary');
       const totals = summary.body.data.compensation.monthlyTotals as { currencySymbol: string | null; amount: number }[];
       expect(totals.find((t) => t.currencySymbol === 'T$')?.amount).toBe(before.baseSalary / 100);
+
+      // Analytics averages pay per currency instead of blending them (annual, 12 monthly periods).
+      const analytics = await w.hr.api.get('/api/analytics/summary');
+      expect(analytics.status, JSON.stringify(analytics.body)).toBe(200);
+      const averages = analytics.body.data.compensation.avgCompensationByDepartment as { currencyCode: string; avgCompensation: number }[];
+      expect(averages.filter((a) => a.currencyCode === 'XTS').map((a) => a.avgCompensation)).toEqual([(before.baseSalary * 12) / 100]);
+      expect(averages.some((a) => a.currencyCode !== 'XTS')).toBe(true);
+      const csv = await w.hr.api.get('/api/analytics/export');
+      expect(csv.status).toBe(200);
+      expect(String(csv.text ?? csv.body)).toContain('Avg Compensation (XTS)');
     } finally {
       await db.employeeCompensation.update({ where: { id: before.id }, data: { currencyId: before.currencyId } });
     }

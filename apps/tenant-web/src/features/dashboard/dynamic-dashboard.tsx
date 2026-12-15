@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
-import { PANEL_MAP, type PanelDef } from "@/lib/orbita/panel-registry";
+import { PANEL_MAP } from "@/lib/orbita/panel-registry";
 import { defaultPanelsForRole } from "@/lib/orbita/panel-config";
 import { dashboardApi } from "@/lib/api/dashboard";
 import { DashboardDataProvider } from "@/features/dashboard/dashboard-data";
@@ -41,7 +41,7 @@ export function DynamicDashboard() {
     <ModuleScaffold>
       <PageHeader
         title="Dashboard"
-        description={`Personalized for ${user?.roleName || "your role"} · ${panels.length} panels`}
+        description={`Personalized for ${user?.roleName || "your role"}`}
         icon={<LayoutDashboard className="h-5 w-5" />}
         actions={
           canConfigure ? (
@@ -68,74 +68,136 @@ export function DynamicDashboard() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Layout engine — arranges panels by span into a responsive grid      */
+/* Layout engine — arranges panels into a gap-free responsive grid      */
 /* ------------------------------------------------------------------ */
 
-export function DynamicPanelLayout({ panels }: { panels: string[] }) {
-  // Group panels into rows based on span.
-  // full → own row
-  // 2col → takes 2 of 3 columns
-  // 1col → takes 1 of 3 columns
-  // We walk the list and bucket into rows of up to 3 "col units".
-  const rows: string[][] = [];
-  let currentRow: string[] = [];
-  let currentUnits = 0;
+type Block = { kind: "full" | "kpis" | "row"; ids: string[] };
+
+const unitsOf = (id: string) => (PANEL_MAP[id]?.span === "2col" ? 2 : 1);
+
+/**
+ * Full-width panels split the layout into sections. Within a section the short KPI
+ * cards come first, then the taller lists and charts in rows of up to 3 columns, so
+ * cards that share a row are of similar height. Configured order is kept within each kind.
+ */
+function toBlocks(panels: string[]): Block[] {
+  const blocks: Block[] = [];
+  let kpis: string[] = [];
+  let others: string[] = [];
+
+  const flush = () => {
+    if (kpis.length) blocks.push({ kind: "kpis", ids: kpis });
+    let row: string[] = [];
+    let units = 0;
+    for (const id of others) {
+      if (units + unitsOf(id) > 3) {
+        blocks.push({ kind: "row", ids: row });
+        row = [];
+        units = 0;
+      }
+      row.push(id);
+      units += unitsOf(id);
+    }
+    if (row.length) blocks.push({ kind: "row", ids: row });
+    kpis = [];
+    others = [];
+  };
 
   for (const id of panels) {
     const def = PANEL_MAP[id];
     if (!def) continue;
-    const units = def.span === "full" ? 3 : def.span === "2col" ? 2 : 1;
-    if (units === 3 || currentUnits + units > 3) {
-      if (currentRow.length) rows.push(currentRow);
-      currentRow = [id];
-      currentUnits = units;
-      if (units === 3) {
-        rows.push(currentRow);
-        currentRow = [];
-        currentUnits = 0;
-      }
+    if (def.span === "full") {
+      flush();
+      blocks.push({ kind: "full", ids: [id] });
+    } else if (def.category === "kpi") {
+      kpis.push(id);
     } else {
-      currentRow.push(id);
-      currentUnits += units;
+      others.push(id);
     }
   }
-  if (currentRow.length) rows.push(currentRow);
+  flush();
+  return blocks;
+}
+
+export function DynamicPanelLayout({ panels }: { panels: string[] }) {
+  return (
+    <div className="mt-4 flex flex-col gap-4">
+      {toBlocks(panels).map((block) => {
+        const key = block.ids.join();
+        if (block.kind === "full") return <PanelWrapper key={key} id={block.ids[0]} />;
+        if (block.kind === "kpis") return <KpiRow key={key} ids={block.ids} />;
+        const units = block.ids.reduce((sum, id) => sum + unitsOf(id), 0);
+        const threeSingles = block.ids.length === 3;
+        return (
+          <div
+            key={key}
+            className={cn(
+              "grid grid-cols-1 gap-4",
+              threeSingles && "sm:grid-cols-2",
+              units === 2 && "lg:grid-cols-2",
+              units === 3 && "lg:grid-cols-3",
+            )}
+          >
+            {block.ids.map((id, i) => (
+              <PanelWrapper
+                key={id}
+                id={id}
+                className={cn(
+                  unitsOf(id) === 2 && "lg:col-span-2",
+                  threeSingles && i === 2 && "sm:col-span-2 lg:col-span-1",
+                )}
+              />
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const KPI_BASIS: Record<number, string> = {
+  1: "",
+  2: "",
+  3: "lg:basis-[calc((100%-2rem)/3)]",
+  4: "lg:basis-[calc((100%-3rem)/4)]",
+};
+
+/** Cards per row on wide screens, chosen so the last row never holds a lone card (5 is 3 + 2, 7 is 4 + 3). */
+function kpisPerRow(count: number): number {
+  if (count <= 4) return count;
+  return count % 4 === 0 || count % 3 === 1 ? 4 : 3;
+}
+
+function KpiRow({ ids }: { ids: string[] }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = React.useState(ids.length);
+
+  // Panels decide for themselves whether to render (permissions, nothing to show),
+  // so count what is actually there.
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const count = () => setVisible([...el.children].filter((c) => c.childElementCount > 0).length);
+    count();
+    const observer = new MutationObserver(count);
+    for (const child of el.children) observer.observe(child, { childList: true });
+    return () => observer.disconnect();
+  }, [ids]);
 
   return (
-    <div className="mt-2 flex flex-col gap-6">
-      {rows.map((row, ri) => (
-        <div
-          key={ri}
-          className={cn(
-            "grid gap-4",
-            row.length === 1 && PANEL_MAP[row[0]]?.span === "full" && "grid-cols-1",
-            row.length === 1 && PANEL_MAP[row[0]]?.span === "2col" && "grid-cols-1 lg:grid-cols-3",
-            row.length === 2 && "grid-cols-1 lg:grid-cols-3",
-            row.length === 3 && "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
-            row.length === 4 && "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4",
-          )}
-        >
-          {row.map((id) => {
-            const def = PANEL_MAP[id];
-            if (!def) return null;
-            const spanClass =
-              def.span === "2col"
-                ? row.length > 1
-                  ? "lg:col-span-2"
-                  : ""
-                : "";
-            return (
-              <div key={id} className={cn("min-w-0", spanClass)}>
-                <PanelWrapper def={def} />
-              </div>
-            );
-          })}
-        </div>
+    <div ref={ref} className={cn("flex flex-wrap gap-4", visible === 0 && "hidden")}>
+      {ids.map((id) => (
+        <PanelWrapper
+          key={id}
+          id={id}
+          className={cn("grow basis-full", visible > 1 && "sm:basis-[calc((100%-1rem)/2)]", KPI_BASIS[kpisPerRow(visible)])}
+        />
       ))}
     </div>
   );
 }
 
-function PanelWrapper({ def }: { def: PanelDef }) {
-  return <div className="animate-fade-in">{def.render()}</div>;
+/** Stretches the panel to its row's height; takes no space when the panel renders nothing. */
+function PanelWrapper({ id, className }: { id: string; className?: string }) {
+  return <div className={cn("grid min-w-0 grid-cols-1 animate-fade-in empty:hidden", className)}>{PANEL_MAP[id]?.render()}</div>;
 }

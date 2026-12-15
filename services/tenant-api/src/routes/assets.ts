@@ -606,7 +606,8 @@ router.post(
           condition: (b.condition ?? 'GOOD').toUpperCase(),
           status: 'AVAILABLE',
           location: b.location ?? null,
-          value: Math.round(Number(b.currentValue ?? b.value ?? 0)),
+          // Worth what it cost until someone records another value.
+          value: Math.round(Number(b.currentValue ?? b.value ?? b.purchasePrice ?? b.purchaseCost ?? 0)),
           purchaseCost: Math.round(Number(b.purchasePrice ?? b.purchaseCost ?? 0)),
           purchaseDate: b.purchaseDate ? new Date(b.purchaseDate) : null,
           vendor: b.vendor ?? null,

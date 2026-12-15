@@ -44,7 +44,7 @@ import { cn } from "@/lib/utils";
 import { RowActions } from "@/components/shared/row-actions";
 import { exportRowsToCsv } from "@/lib/csv-export";
 import { toast } from "sonner";
-import { analyticsApi, type AnalyticsFilters, type AnalyticsSummary } from "@/lib/api/analytics";
+import { analyticsApi, type AnalyticsFilters, type AnalyticsSummary, type CurrencyAmount } from "@/lib/api/analytics";
 import { useDepartments } from "@/hooks/use-entities";
 
 /* ----------------------------------------------------------------------------
@@ -65,6 +65,15 @@ function formatCurrency(n: number, code: string): string {
   } catch {
     return `$${n.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
   }
+}
+
+/** "$72,000 · PKR 900,000": one figure per currency. */
+function formatAmounts(amounts: CurrencyAmount[]): string {
+  return amounts.length > 0 ? amounts.map((a) => formatCurrency(a.amount, a.currencyCode)).join(" · ") : "—";
+}
+
+function currencyCodes(rows: { currencyCode: string }[]): string[] {
+  return [...new Set(rows.map((r) => r.currencyCode))];
 }
 
 type DeptRow = AnalyticsSummary["departments"][number];
@@ -111,9 +120,6 @@ export function AnalyticsModule() {
     staleTime: 30_000,
   });
 
-  const currencyCode = data?.compensation.currencyCode ?? "USD";
-  const currency = React.useCallback((n: number) => formatCurrency(n, currencyCode), [currencyCode]);
-
   const departmentOptions = React.useMemo(
     () => departments.map((d) => ({ label: d.name, value: d.id })),
     [departments],
@@ -138,6 +144,12 @@ export function AnalyticsModule() {
   };
 
   const exportDepartments = (rows: DeptRow[]) => {
+    // One column per currency, so every cell stays a plain number.
+    const amountColumns = (title: string, pick: (r: DeptRow) => CurrencyAmount[]) =>
+      currencyCodes(rows.flatMap(pick)).map((code) => ({
+        header: `${title} (${code})`,
+        value: (r: DeptRow) => pick(r).find((a) => a.currencyCode === code)?.amount ?? "",
+      }));
     exportRowsToCsv(
       "department-analytics",
       [
@@ -147,8 +159,8 @@ export function AnalyticsModule() {
         { header: "Attrition %", value: (r: DeptRow) => r.attritionPct },
         { header: "Avg Tenure (y)", value: (r: DeptRow) => r.avgTenureYears },
         { header: "Open Roles", value: (r: DeptRow) => r.openRoles },
-        { header: "Avg Compensation", value: (r: DeptRow) => r.avgCompensation },
-        { header: "Payroll Cost (period)", value: (r: DeptRow) => r.payrollCostPeriod },
+        ...amountColumns("Avg Compensation", (r) => r.avgCompensation),
+        ...amountColumns("Payroll Cost, period", (r) => r.payrollCostPeriod),
       ],
       rows,
     );
@@ -232,15 +244,15 @@ export function AnalyticsModule() {
       key: "avgCompensation",
       header: "Avg Compensation",
       align: "right",
-      sortValue: (r) => r.avgCompensation,
-      cell: (r) => <span className="tabular-nums">{currency(r.avgCompensation)}</span>,
+      sortValue: (r) => r.avgCompensation[0]?.amount ?? 0,
+      cell: (r) => <span className="tabular-nums">{formatAmounts(r.avgCompensation)}</span>,
     },
     {
       key: "payrollCostPeriod",
       header: "Payroll Cost (period)",
       align: "right",
-      sortValue: (r) => r.payrollCostPeriod,
-      cell: (r) => <span className="tabular-nums text-[13px] font-medium">{currency(r.payrollCostPeriod)}</span>,
+      sortValue: (r) => r.payrollCostPeriod[0]?.amount ?? 0,
+      cell: (r) => <span className="tabular-nums text-[13px] font-medium">{formatAmounts(r.payrollCostPeriod)}</span>,
     },
     {
       key: "actions",
@@ -343,7 +355,7 @@ export function AnalyticsModule() {
         </TabsContent>
 
         <TabsContent value="compensation" className="mt-6 space-y-6">
-          <CompensationTab data={data} isLoading={isLoading} currency={currency} />
+          <CompensationTab data={data} isLoading={isLoading} />
         </TabsContent>
       </Tabs>
     </ModuleScaffold>
@@ -355,7 +367,6 @@ export function AnalyticsModule() {
  * -------------------------------------------------------------------------- */
 
 function OverviewTab({ data, isLoading }: { data: AnalyticsSummary | undefined; isLoading: boolean }) {
-  const currencyCode = data?.compensation.currencyCode ?? "USD";
   return (
     <>
       {/* KPI row */}
@@ -389,7 +400,7 @@ function OverviewTab({ data, isLoading }: { data: AnalyticsSummary | undefined; 
         />
         <StatCard
           label="Payroll Cost"
-          value={isLoading ? "—" : formatCurrency(data?.kpis.payrollCost.value ?? 0, currencyCode)}
+          value={isLoading ? "—" : formatCurrency(data?.kpis.payrollCost.value ?? 0, data?.kpis.payrollCost.currencyCode ?? "USD")}
           change={data?.kpis.payrollCost.changePct ?? undefined}
           changeLabel="vs last run"
           icon={DollarSign}
@@ -653,13 +664,16 @@ function RecruitingTab({ data, isLoading }: { data: AnalyticsSummary | undefined
 function CompensationTab({
   data,
   isLoading,
-  currency,
 }: {
   data: AnalyticsSummary | undefined;
   isLoading: boolean;
-  currency: (n: number) => string;
 }) {
   const c = data?.compensation;
+  const runs = c?.payrollCostTrend ?? [];
+  const averages = c?.avgCompensationByDepartment ?? [];
+  // Each currency gets its own chart: on one axis the bars wouldn't be comparable.
+  const runCodes = currencyCodes(runs);
+  const payCodes = currencyCodes(averages);
   return (
     <>
       <Card className="min-w-0">
@@ -674,22 +688,27 @@ function CompensationTab({
             <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: "oklch(0.62 0.15 150)" }} /><span className="text-muted-foreground">Net</span></span>
           </div>
         </CardHeader>
-        <CardContent>
-          <div className="h-[280px] w-full overflow-hidden">
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={c?.payrollCostTrend ?? []} margin={{ left: 8, right: 8, top: 8, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="period" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "var(--muted)", opacity: 0.4 }} formatter={(v: number) => currency(v)} />
-                <Legend wrapperStyle={{ display: "none" }} />
-                <Bar dataKey="gross" fill="oklch(0.55 0.18 255)" maxBarSize={32} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="deductions" fill="oklch(0.58 0.21 27)" maxBarSize={32} radius={[4, 4, 0, 0]} />
-                <Line type="monotone" dataKey="net" stroke="oklch(0.62 0.15 150)" strokeWidth={2.5} dot={{ r: 3 }} />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
-          {!isLoading && (c?.payrollCostTrend ?? []).length === 0 && (
+        <CardContent className="space-y-6">
+          {runCodes.map((code) => (
+            <div key={code}>
+              {runCodes.length > 1 && <p className="mb-2 text-[13px] font-medium text-foreground">{code}</p>}
+              <div className="h-[280px] w-full overflow-hidden">
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart data={runs.filter((r) => r.currencyCode === code)} margin={{ left: 8, right: 8, top: 8, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                    <XAxis dataKey="period" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                    <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                    <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "var(--muted)", opacity: 0.4 }} formatter={(v: number) => formatCurrency(v, code)} />
+                    <Legend wrapperStyle={{ display: "none" }} />
+                    <Bar dataKey="gross" fill="oklch(0.55 0.18 255)" maxBarSize={32} radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="deductions" fill="oklch(0.58 0.21 27)" maxBarSize={32} radius={[4, 4, 0, 0]} />
+                    <Line type="monotone" dataKey="net" stroke="oklch(0.62 0.15 150)" strokeWidth={2.5} dot={{ r: 3 }} />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          ))}
+          {!isLoading && runs.length === 0 && (
             <p className="mt-2 text-[13px] text-muted-foreground">No processed payroll runs yet.</p>
           )}
         </CardContent>
@@ -698,20 +717,28 @@ function CompensationTab({
       <Card className="min-w-0">
         <CardHeader>
           <CardTitle>Avg Compensation by Department</CardTitle>
-          <CardDescription>Currently employed, base salary</CardDescription>
+          <CardDescription>Currently employed, annual base salary</CardDescription>
         </CardHeader>
-        <CardContent>
-          <div className="h-[300px] w-full overflow-hidden">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart layout="vertical" data={c?.avgCompensationByDepartment ?? []} margin={{ left: 0, right: 16, top: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
-                <XAxis type="number" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} tickFormatter={(v) => currency(v)} />
-                <YAxis type="category" dataKey="department" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} width={100} />
-                <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "var(--muted)", opacity: 0.4 }} formatter={(v: number) => currency(v)} />
-                <Bar dataKey="avgCompensation" fill="oklch(0.6 0.14 280)" radius={[0, 4, 4, 0]} maxBarSize={22} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+        <CardContent className="space-y-6">
+          {payCodes.map((code) => (
+            <div key={code}>
+              {payCodes.length > 1 && <p className="mb-2 text-[13px] font-medium text-foreground">{code}</p>}
+              <div className="h-[300px] w-full overflow-hidden">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart layout="vertical" data={averages.filter((r) => r.currencyCode === code)} margin={{ left: 0, right: 16, top: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
+                    <XAxis type="number" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} tickFormatter={(v) => formatCurrency(v, code)} />
+                    <YAxis type="category" dataKey="department" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} width={100} />
+                    <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "var(--muted)", opacity: 0.4 }} formatter={(v: number) => formatCurrency(v, code)} />
+                    <Bar dataKey="avgCompensation" fill="oklch(0.6 0.14 280)" radius={[0, 4, 4, 0]} maxBarSize={22} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          ))}
+          {!isLoading && averages.length === 0 && (
+            <p className="text-[13px] text-muted-foreground">No salaries on file yet.</p>
+          )}
         </CardContent>
       </Card>
     </>

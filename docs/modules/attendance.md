@@ -43,7 +43,7 @@ Start/end break is allowed only after check-in and before check-out, and only on
 3. Hours are recomputed:
    - `totalHours = (check-out − check-in) − break minutes` (a check-out earlier than check-in is treated as the next day).
    - `regularHours = min(totalHours, fullDayHours)` — default full day **8h**.
-   - `overtimeHours = max(0, totalHours − overtimeTriggerHours) × overtimeMultiplier` — trigger defaults to the full-day hours, multiplier to **1×**.
+   - `overtimeHours = max(0, totalHours − overtimeTriggerHours) × overtimeMultiplier` — trigger defaults to the full-day hours, multiplier to **1×**. It is therefore *paid* hours, not clock hours, and the tables label it **Paid OT**.
    - `isHalfDay = totalHours < halfDayUnderHours` — default **4h**. A half day sets status `HALF_DAY`.
 
 ### Manual entry

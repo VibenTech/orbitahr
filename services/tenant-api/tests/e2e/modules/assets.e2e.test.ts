@@ -6,6 +6,12 @@ let w: World;
 beforeAll(async () => { w = await setupWorld('assetqa'); });
 
 describe('Asset lifecycle', () => {
+  it('is worth its purchase price until another value is recorded', async () => {
+    const created = await w.owner.api.post('/api/assets', { name: w.uniq('Monitor'), category: 'it', purchasePrice: 900 });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(data<any>(created).currentValue).toBe(900);
+  });
+
   it('creates, assigns, tracks, returns and duplicates inventory with workspace scoping', async () => {
     expect((await w.noperm.api.post('/api/assets', { name: 'Denied laptop' })).status).toBe(403);
     expect((await w.owner.api.post('/api/assets', { name: '' })).status).toBe(400);

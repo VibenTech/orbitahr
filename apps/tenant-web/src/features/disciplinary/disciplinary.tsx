@@ -143,6 +143,8 @@ const fmtDate = (iso: string | null | undefined) => {
 export function DisciplinaryModule() {
   const { items: cases, isLoading } = useDisciplinary();
   const canExport = useCan("disciplinary", "export");
+  const { data: stats } = useDisciplinaryStats();
+  const [tab, setTab] = React.useState("cases");
 
   const openCases = cases.filter((c) => c.status !== "RESOLVED" && c.status !== "WITHDRAWN");
   const resolvedCases = cases.filter((c) => c.status === "RESOLVED" || c.status === "WITHDRAWN");
@@ -174,20 +176,19 @@ export function DisciplinaryModule() {
         <StatCard label="Open Cases" value={openCases.length} icon={AlertTriangle} tone="warning" footer={
           <div className="flex items-center justify-between text-[13px]">
             <span className="text-muted-foreground">{investigating} appealed</span>
-            <button className="font-medium text-primary hover:underline">Review →</button>
+            <button className="font-medium text-primary hover:underline" onClick={() => setTab("cases")}>Review →</button>
           </div>
         } />
         <StatCard label="Resolved / Closed" value={resolvedCases.length} icon={CheckCircle2} tone="success" />
-        <StatCard label="Avg Resolution" value={`${openCases.length + resolvedCases.length === 0 ? "—" : "Live"}`} icon={Clock} tone="info" />
+        <StatCard label="Avg Resolution" value={stats?.resolvedLast90d ? `${stats.avgResolutionDays}d` : "—"} icon={Clock} tone="info" />
         <StatCard label="Critical" value={critical} icon={ShieldAlert} tone="destructive" footer={
           <div className="flex items-center justify-between text-[13px]">
-            <span className="text-muted-foreground">Escalation needed</span>
-            <Badge variant="destructive" dot>Critical</Badge>
+            <span className="text-muted-foreground">{critical > 0 ? "Escalation needed" : "Nothing to escalate"}</span>
           </div>
         } />
       </div>
 
-      <Tabs defaultValue="cases" className="mt-6">
+      <Tabs value={tab} onValueChange={setTab} className="mt-6">
         <TabsList scrollable>
           <TabsTrigger value="cases" className="gap-1.5"><AlertOctagon className="h-4 w-4" /> Cases</TabsTrigger>
           <TabsTrigger value="history" className="gap-1.5"><CheckCircle2 className="h-4 w-4" /> History</TabsTrigger>
@@ -367,7 +368,7 @@ function CasesTable({ data }: { data: DisciplinaryCase[] }) {
           <RowActions module="disciplinary" items={[
             { label: "Edit", icon: AlertOctagon, permissionAction: "edit", onClick: () => openEditSheet("create-incident", r.id, "disciplinary") },
             { divider: true, label: "" },
-            ...(r.status === "ACTIVE" ? [
+            ...(r.status === "ACTIVE" || r.status === "APPEALED" ? [
               {
                 label: "Mark resolved",
                 icon: CheckCircle2,
@@ -376,14 +377,23 @@ function CasesTable({ data }: { data: DisciplinaryCase[] }) {
                   .then(() => toast.success(`Case ${r.caseId} resolved`))
                   .catch(() => toast.error("Failed to update case")),
               },
-              {
-                label: "Mark appealed",
-                icon: AlertOctagon,
-                permissionAction: "edit" as const,
-                onClick: () => updateCase({ id: r.id, data: { status: "APPEALED" } })
-                  .then(() => toast.success(`Case ${r.caseId} appealed`))
-                  .catch(() => toast.error("Failed to update case")),
-              },
+              r.status === "ACTIVE"
+                ? {
+                    label: "Mark appealed",
+                    icon: AlertOctagon,
+                    permissionAction: "edit" as const,
+                    onClick: () => updateCase({ id: r.id, data: { status: "APPEALED" } })
+                      .then(() => toast.success(`Case ${r.caseId} appealed`))
+                      .catch(() => toast.error("Failed to update case")),
+                  }
+                : {
+                    label: "Appeal upheld — withdraw case",
+                    icon: CheckCircle2,
+                    permissionAction: "edit" as const,
+                    onClick: () => updateCase({ id: r.id, data: { status: "WITHDRAWN" } })
+                      .then(() => toast.success(`Case ${r.caseId} withdrawn`))
+                      .catch(() => toast.error("Failed to update case")),
+                  },
               { divider: true, label: "" },
             ] : []),
             {

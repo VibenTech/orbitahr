@@ -13,7 +13,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import type { Column } from "@/components/shared/data-table";
 import { cn } from "@/lib/utils";
-import { openActionById } from "@/lib/orbita/action-registry";
+import { openActionById, openEditSheet } from "@/lib/orbita/action-registry";
 import { StructuresTab } from "./structures-tab";
 import { RunPayslipsDialog } from "./payslip-dialog";
 import { openConfirm } from "@/lib/orbita/modal-store";
@@ -41,6 +41,7 @@ import {
 import {
   Wallet,
   Plus,
+  Pencil,
   Download,
   CalendarDays,
   DollarSign,
@@ -636,6 +637,7 @@ const COMPONENT_ICON: Record<string, LucideIcon> = {
 function ComponentsGrid() {
   const baseCurrency = useBaseCurrency();
   const { items, isLoading } = usePayrollComponents();
+  const canEdit = useCan("settings", "edit");
   const components = items as PayrollComponent[];
 
   if (isLoading) {
@@ -651,14 +653,22 @@ function ComponentsGrid() {
         icon={Wallet}
         title="No pay components"
         description="Define pay heads (Basic, HRA, Income Tax, …) to assemble into salary structures."
-        primaryLabel="Add component"
-        primaryAction={() => openActionById("create-payroll-component")}
+        primaryLabel={canEdit ? "New component" : undefined}
+        primaryAction={canEdit ? () => openActionById("create-payroll-component") : undefined}
       />
     );
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="space-y-4">
+      {canEdit && (
+        <div className="flex justify-end">
+          <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-payroll-component")}>
+            <Plus className="h-4 w-4" /> New component
+          </Button>
+        </div>
+      )}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {components.map((c) => {
         const Icon = COMPONENT_ICON[c.type] ?? Wallet;
         const formula =
@@ -678,7 +688,14 @@ function ComponentsGrid() {
                   <CardDescription className="text-xs">{capitalize(c.type.replace(/_/g, " ").toLowerCase())}</CardDescription>
                 </div>
               </div>
-              <Badge variant="outline" size="sm">{c.taxable ? "Taxable" : "Non-taxable"}</Badge>
+              <div className="flex items-center gap-1">
+                <Badge variant="outline" size="sm">{c.taxable ? "Taxable" : "Non-taxable"}</Badge>
+                {canEdit && (
+                  <Button variant="ghost" size="icon-sm" aria-label={`Edit ${c.name}`} onClick={() => openEditSheet("create-payroll-component", c.id, "payrollComponents")}>
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="rounded-lg border border-border bg-muted/40 p-3">
@@ -691,6 +708,7 @@ function ComponentsGrid() {
           </Card>
         );
       })}
+      </div>
     </div>
   );
 }

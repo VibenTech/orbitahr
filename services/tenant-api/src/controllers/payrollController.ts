@@ -7,11 +7,11 @@ import { getDb, getTenantSlug } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
-import { disallowedWriteFields, expandFieldRule, filterFields, getFieldRule, type FieldRule } from '../utils/fieldAccess';
+import { disallowedWriteFields, expandFieldRule, filterFields, getFieldRule, getOwnFieldRule, type FieldRule } from '../utils/fieldAccess';
 import { loadModulePolicy } from '../utils/fieldPolicyLoader';
 import { isEmployeeInScope, resolveEmployeeScope, type EmployeeScopeContext } from '../utils/employeeScope';
 import { jsonToCsv } from '../utils/csv';
-import { filterPayslip, canDownloadPayslip } from '../utils/payslipAccess';
+import { filterPayslip, canDownloadPayslip, redactPayslipForPdf } from '../utils/payslipAccess';
 
 const PAYROLL_READ_ALWAYS_KEEP = [
   'id', 'workspaceId', 'period', 'type', 'status', 'runDate', 'employeeCount',
@@ -142,6 +142,12 @@ async function loadScopedPayslip(req: Request, res: Response): Promise<PayslipDa
   return slip;
 }
 
+/** The viewer's own slip keeps its bank account even if their role hides reports'. */
+function payslipRule(req: Request, slip: PayslipData): FieldRule {
+  const viewRule = slip.employeeId === req.user!.employeeId ? getOwnFieldRule : getFieldRule;
+  return viewRule(req, 'payroll', 'view');
+}
+
 export class PayrollController {
   // GET /api/payroll
   async list(req: Request, res: Response): Promise<void> {
@@ -267,7 +273,7 @@ export class PayrollController {
       const slip = await loadScopedPayslip(req, res);
       if (!slip) return; // loadScopedPayslip already answered (404/403)
       const { read } = await loadModulePolicy(getTenantSlug(req), 'payroll', getDb(req));
-      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
+      const rule = expandFieldRule(payslipRule(req, slip), read);
       res.json({ success: true, data: filterPayslip(slip, rule) });
     } catch (error) {
       logApiError(req, 'payroll.payslip', error);
@@ -282,7 +288,7 @@ export class PayrollController {
       if (!slip) return;
       const db = getDb(req);
       const { read } = await loadModulePolicy(getTenantSlug(req), 'payroll', db);
-      const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
+      const rule = expandFieldRule(payslipRule(req, slip), read);
       if (!canDownloadPayslip(rule)) {
         res.status(403).json(errorResponse('Your field permissions do not allow downloading this payslip'));
         return;
@@ -294,7 +300,7 @@ export class PayrollController {
       auditService
         .log(db, auditService.fromReq(req), 'Export', 'PayrollItem', slip.itemId, `Downloaded payslip — ${slip.employeeName}, ${slip.period}`)
         .catch(() => null);
-      streamPayslipPdf(slip, res, workspace?.name ?? 'Payslip');
+      streamPayslipPdf(redactPayslipForPdf(slip, rule), res, workspace?.name ?? 'Payslip');
     } catch (error) {
       logApiError(req, 'payroll.payslip.pdf', error);
       // Headers may already be on the wire once the PDF starts streaming; only

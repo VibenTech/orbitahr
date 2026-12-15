@@ -1,5 +1,7 @@
 import type { Prisma, PrismaClient, AttendanceStatus, AttendanceSource, ApprovalStatus } from '@prisma/tenant-client';
 import type { PermissionScope } from '../utils/permissionScope';
+import { shortDay } from '../utils/shortDay';
+import { NotificationService } from './notificationService';
 import { calendarDay, clockTime, getWorkspaceTimezone, instantAt, minutesOfDay } from '../utils/workspaceTime';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -18,6 +20,7 @@ const DEFAULT_START_TIME = '09:00';
 const DEFAULT_END_TIME = '17:00';
 const DEFAULT_GRACE_MINUTES = 10;
 const DEFAULT_FULL_DAY_HOURS = 8;
+const notificationService = new NotificationService();
 const DEFAULT_HALF_DAY_UNDER_HOURS = 4;
 const DEFAULT_OVERTIME_MULTIPLIER = 1;
 const DEFAULT_WEEKEND_DAYS = 'sat,sun';
@@ -608,7 +611,7 @@ export class AttendanceService {
   async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<AttendanceRow> {
     const existing = await db.attendance.findFirst({
       where: { id, workspaceId },
-      select: { id: true, employeeId: true, date: true, checkIn: true, checkOut: true, breakMinutes: true, status: true },
+      select: { id: true, employeeId: true, date: true, checkIn: true, checkOut: true, breakMinutes: true, status: true, approvalStatus: true },
     });
     if (!existing) throw new Error('Attendance record not found');
 
@@ -682,6 +685,17 @@ export class AttendanceService {
     if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date();
 
     const attendance = await db.attendance.update({ where: { id }, data, include: ATTENDANCE_INCLUDE });
+    // Approvals are routine and come by the dozen; only a rejection needs the employee to act.
+    if (data.approvalStatus === 'REJECTED' && existing.approvalStatus !== 'REJECTED') {
+      void notificationService.requestDecided({
+        employeeId: existing.employeeId,
+        title: 'Timesheet rejected',
+        message: `Your timesheet for ${shortDay(existing.date)} was rejected. Talk to your manager about what to correct.`,
+        good: false,
+        category: 'attendance',
+        actionUrl: '/attendance',
+      }, db);
+    }
     return toAttendanceRow(attendance);
   }
 

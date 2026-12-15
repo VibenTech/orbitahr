@@ -288,6 +288,21 @@ function SpaceSidebar({
   mobile?: boolean;
 }) {
   const canCreate = useCan("projects", "create");
+  // A project doesn't have to sit in a space; without this group it could not be opened.
+  const looseProjects = projects.filter((p) => !spaces.some((s) => s.id === p.spaceId));
+  const projectButton = (project: Project) => {
+    const isSel = selectedProjectId === project.id;
+    return (
+      <button
+        key={project.id}
+        onClick={() => onSelectProject(project.id)}
+        className={cn("flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors", isSel ? "bg-primary/10 text-primary" : "hover:bg-muted/50 text-muted-foreground")}
+      >
+        <Folder className={cn("h-3.5 w-3.5 shrink-0", isSel ? "text-primary" : "text-muted-foreground/60")} />
+        <span className="flex-1 truncate text-[13px]">{project.name}</span>
+      </button>
+    );
+  };
   return (
     <aside className={cn(
       "w-60 shrink-0 border-r border-border bg-card flex-col",
@@ -328,19 +343,7 @@ function SpaceSidebar({
 
               {isActive && (
                 <div className="ml-3 mt-0.5 border-l border-border pl-2">
-                  {spaceProjects.map((project) => {
-                    const isSel = selectedProjectId === project.id;
-                    return (
-                      <button
-                        key={project.id}
-                        onClick={() => onSelectProject(project.id)}
-                        className={cn("flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors", isSel ? "bg-primary/10 text-primary" : "hover:bg-muted/50 text-muted-foreground")}
-                      >
-                        <Folder className={cn("h-3.5 w-3.5 shrink-0", isSel ? "text-primary" : "text-muted-foreground/60")} />
-                        <span className="flex-1 truncate text-[13px]">{project.name}</span>
-                      </button>
-                    );
-                  })}
+                  {spaceProjects.map(projectButton)}
                   {canCreate && <button onClick={() => onCreateProject(space.id)} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] text-muted-foreground/60 transition-colors hover:bg-muted/50">
                     <Plus className="h-3.5 w-3.5" /> New project
                   </button>}
@@ -349,6 +352,12 @@ function SpaceSidebar({
             </div>
           );
         })}
+        {looseProjects.length > 0 && (
+          <div>
+            {spaces.length > 0 && <p className="px-2.5 pb-1 pt-2 text-[11px] font-medium text-muted-foreground">Not in a space</p>}
+            {looseProjects.map(projectButton)}
+          </div>
+        )}
       </div>
     </aside>
   );

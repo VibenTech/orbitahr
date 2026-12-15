@@ -54,6 +54,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useExpenses } from "@/hooks/use-entities";
+import { cn } from "@/lib/utils";
 import { useBaseCurrency } from "@/hooks/use-base-currency";
 import { formatCurrency } from "@/lib/format-currency";
 import { expensesApi, type ExpenseCategoryOption } from "@/lib/api/expenses";
@@ -157,13 +158,24 @@ export function ExpensesModule() {
   const approvedCount = expenses.filter((e) => e.status === "approved" || e.status === "reimbursed").length;
   const rejectedCount = expenses.filter((e) => e.status === "rejected").length;
 
+  // Rejected claims were never spent, so they stay out of the totals.
+  const countedExpenses = React.useMemo(() => (expenses as Expense[]).filter((e) => e.status !== "rejected"), [expenses]);
+
   // ─── Derived: category distribution from live data ───────────
   const categoryDist = React.useMemo(() => {
-    const map = new Map<string, { name: string; value: number; code: string }>();
-    for (const e of expenses as Expense[]) {
+    // One row per category and currency: amounts in different currencies never add up.
+    const map = new Map<string, { name: string; value: number; code: string; currency: string; symbol: string }>();
+    for (const e of countedExpenses) {
       const code = e.categoryCode ?? "other";
-      const existing = map.get(code);
-      map.set(code, { name: e.category ?? capitalize(code), value: (existing?.value ?? 0) + (e.amount ?? 0), code });
+      const currency = e.currency || baseCurrency.code;
+      const key = `${code}|${currency}`;
+      map.set(key, {
+        name: e.category ?? capitalize(code),
+        value: (map.get(key)?.value ?? 0) + (e.amount ?? 0),
+        code,
+        currency,
+        symbol: e.currencySymbol || (currency === baseCurrency.code ? baseCurrency.symbol : `${currency} `),
+      });
     }
     const fills: Record<string, string> = {
       travel: "var(--info)",
@@ -174,7 +186,7 @@ export function ExpensesModule() {
       other: "var(--muted-foreground)",
     };
     return Array.from(map.values()).map((d) => ({ ...d, fill: fills[d.code] ?? fills.other }));
-  }, [expenses]);
+  }, [countedExpenses, baseCurrency.code, baseCurrency.symbol]);
 
   // ─── Derived: "My Expenses" — the signed-in employee's own claims ────
   const myClaims = React.useMemo(
@@ -216,7 +228,7 @@ export function ExpensesModule() {
         />
         <StatCard label="Approved" value={approvedCount} icon={CheckCircle2} tone="success" />
         <StatCard label="Rejected" value={rejectedCount} icon={XCircle} tone="destructive" />
-        <StatCard label="Total spend" value={moneyByCurrency(expenses as Expense[], baseCurrency)} icon={Wallet} tone="primary" />
+        <StatCard label="Total spend" value={moneyByCurrency(countedExpenses, baseCurrency)} icon={Wallet} tone="primary" />
       </div>
 
       <Tabs defaultValue="claims" className="mt-6">
@@ -236,7 +248,7 @@ export function ExpensesModule() {
         </TabsContent>
 
         <TabsContent value="reports" className="space-y-4">
-          <Reports categoryDist={categoryDist} totalLabel={moneyByCurrency(expenses as Expense[], baseCurrency)} />
+          <Reports categoryDist={categoryDist} totalLabel={moneyByCurrency(countedExpenses, baseCurrency)} />
         </TabsContent>
 
         <TabsContent value="policies" className="space-y-4">
@@ -711,9 +723,15 @@ function ExpenseDetailModal({ claim, onClose }: { claim: Expense | null; onClose
 /*  Reports                                                             */
 /* ------------------------------------------------------------------ */
 
-function Reports({ categoryDist, totalLabel }: { categoryDist: { name: string; value: number; fill: string }[]; totalLabel: string }) {
+type CategorySpend = { name: string; value: number; fill: string; currency: string; symbol: string };
+
+function Reports({ categoryDist, totalLabel }: { categoryDist: CategorySpend[]; totalLabel: string }) {
   const baseCurrency = useBaseCurrency();
-  const breakdownColumns: Column<{ name: string; value: number; fill: string }>[] = [
+  // The workspace currency leads, then the rest by code.
+  const currencies = [...new Set(categoryDist.map((d) => d.currency))].sort((a, b) =>
+    a === baseCurrency.code ? -1 : b === baseCurrency.code ? 1 : a.localeCompare(b),
+  );
+  const breakdownColumns: Column<CategorySpend>[] = [
     {
       key: "name",
       header: "Category",
@@ -732,7 +750,7 @@ function Reports({ categoryDist, totalLabel }: { categoryDist: { name: string; v
       header: "Spend",
       align: "right",
       sortValue: (r) => r.value,
-      cell: (r) => <span className="tabular-nums font-medium text-foreground">{money(r.value, baseCurrency.symbol)}</span>,
+      cell: (r) => <span className="tabular-nums font-medium text-foreground">{money(r.value, r.symbol)}</span>,
       width: "130px",
     },
     {
@@ -740,7 +758,7 @@ function Reports({ categoryDist, totalLabel }: { categoryDist: { name: string; v
       header: "Share",
       align: "right",
       cell: (r) => {
-        const total = categoryDist.reduce((s, d) => s + d.value, 0);
+        const total = categoryDist.reduce((s, d) => (d.currency === r.currency ? s + d.value : s), 0);
         const pct = total > 0 ? (r.value / total) * 100 : 0;
         return (
           <div className="flex items-center justify-end gap-2">
@@ -766,42 +784,52 @@ function Reports({ categoryDist, totalLabel }: { categoryDist: { name: string; v
         <CardHeader className="flex-row items-start justify-between">
           <div>
             <CardTitle>Spend by Category</CardTitle>
-            <CardDescription>Live data · all employees</CardDescription>
+            <CardDescription>{currencies.length > 1 ? "Every claim you can see, one chart per currency" : "Every claim you can see"}</CardDescription>
           </div>
           <Badge variant="info" dot>{totalLabel} total</Badge>
         </CardHeader>
         <CardContent>
-          <div className="h-[280px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={categoryDist} margin={{ left: -16, right: 8, top: 8 }}>
-                <defs>
-                  {categoryDist.map((d, i) => (
-                    <linearGradient key={i} id={`bar-${i}`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={d.fill} stopOpacity={0.95} />
-                      <stop offset="100%" stopColor={d.fill} stopOpacity={0.55} />
-                    </linearGradient>
-                  ))}
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                <Tooltip
-                  cursor={{ fill: "var(--muted)", opacity: 0.4 }}
-                  contentStyle={{
-                    background: "var(--popover)",
-                    border: "1px solid var(--border)",
-                    borderRadius: 12,
-                    fontSize: 13,
-                  }}
-                  formatter={(v: number) => [money(v, baseCurrency.symbol), "Spend"]}
-                />
-                <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={56}>
-                  {categoryDist.map((d, i) => (
-                    <Cell key={i} fill={`url(#bar-${i})`} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+          <div className={cn("grid grid-cols-1 gap-6", currencies.length > 1 && "lg:grid-cols-2")}>
+            {currencies.map((currency) => {
+              const rows = categoryDist.filter((d) => d.currency === currency);
+              return (
+                <div key={currency}>
+                  {currencies.length > 1 && <p className="mb-2 text-[13px] font-medium text-muted-foreground">{currency}</p>}
+                  <div className="h-[280px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={rows} margin={{ left: -16, right: 8, top: 8 }}>
+                        <defs>
+                          {rows.map((d, i) => (
+                            <linearGradient key={i} id={`bar-${currency}-${i}`} x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor={d.fill} stopOpacity={0.95} />
+                              <stop offset="100%" stopColor={d.fill} stopOpacity={0.55} />
+                            </linearGradient>
+                          ))}
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                        <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                        <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                        <Tooltip
+                          cursor={{ fill: "var(--muted)", opacity: 0.4 }}
+                          contentStyle={{
+                            background: "var(--popover)",
+                            border: "1px solid var(--border)",
+                            borderRadius: 12,
+                            fontSize: 13,
+                          }}
+                          formatter={(v: number) => [money(v, rows[0]?.symbol ?? baseCurrency.symbol), "Spend"]}
+                        />
+                        <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={56}>
+                          {rows.map((d, i) => (
+                            <Cell key={i} fill={`url(#bar-${currency}-${i})`} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </CardContent>
       </Card>
@@ -810,7 +838,7 @@ function Reports({ categoryDist, totalLabel }: { categoryDist: { name: string; v
         <DataTable
           columns={breakdownColumns}
           data={[...categoryDist].sort((a, b) => b.value - a.value)}
-          getRowId={(r) => r.name}
+          getRowId={(r) => `${r.name}|${r.currency}`}
           searchPlaceholder="Search categories..."
           searchKeys={[(r) => r.name]}
           defaultSort={{ key: "value", dir: "desc" }}

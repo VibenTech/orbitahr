@@ -74,6 +74,7 @@ export function TeamModule() {
 
   const canExport = usePermission("employee", "export").allowed || usePermission("team", "export").allowed;
   const canCreateEmployee = usePermission("employee", "create").allowed;
+  const canViewPulse = usePermission("team-pulse", "view").allowed;
 
   // Direct reports of the signed-in manager — only fetched if managerId exists
   const { items: reports, isLoading, error, refetch } = useEmployees(
@@ -81,6 +82,7 @@ export function TeamModule() {
     { enabled: !!managerId },
   );
   const team = managerId ? reports : [];
+  const activeTeam = team.filter((m) => m.status !== "terminated");
 
   // Full 1:1 history (any status) — powers the upcoming card and the cadence report.
   const { items: oneOnOnes } = useOneOnOnes();
@@ -124,11 +126,13 @@ export function TeamModule() {
     const map = new Map<string, (typeof oneOnOnes)[number]>();
     for (const m of oneOnOnes) {
       if (m.status !== "SCHEDULED" || new Date(m.scheduledAt) < now) continue;
-      const existing = map.get(m.attendeeId);
-      if (!existing || new Date(m.scheduledAt) < new Date(existing.scheduledAt)) map.set(m.attendeeId, m);
+      // Either side can book a 1:1, so file it under the other person.
+      const reportId = m.attendeeId === managerId ? m.organizerId : m.attendeeId;
+      const existing = map.get(reportId);
+      if (!existing || new Date(m.scheduledAt) < new Date(existing.scheduledAt)) map.set(reportId, m);
     }
     return map;
-  }, [oneOnOnes]);
+  }, [oneOnOnes, managerId]);
 
   const columns: Column<Employee>[] = [
     {
@@ -205,7 +209,7 @@ export function TeamModule() {
     <ModuleScaffold>
       <PageHeader
         title="My Team"
-        description={`${team.length} direct report${team.length === 1 ? "" : "s"}`}
+        description={`${activeTeam.length} direct report${team.length === 1 ? "" : "s"}`}
         icon={<UsersRound className="h-5 w-5" />}
         breadcrumbs={[{ label: "People" }, { label: "My Team" }]}
         actions={
@@ -266,7 +270,7 @@ export function TeamModule() {
 
       {/* KPI row — computed from live data */}
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Team Size" value={team.filter((m) => m.status !== "terminated").length} icon={UsersRound} tone="primary" />
+        <StatCard label="Team Size" value={activeTeam.length} icon={UsersRound} tone="primary" />
         <StatCard label="Avg Tenure" value={averageTenure(team)} icon={Calendar} tone="info" />
         <StatCard label="On Leave" value={team.filter((m) => m.status === "on-leave").length} icon={Calendar} tone="warning" />
         <StatCard label="Active" value={team.filter((m) => m.status === "active").length} icon={UsersRound} tone="success" />
@@ -336,7 +340,7 @@ export function TeamModule() {
 
         {/* Right rail */}
         <div className="flex flex-col gap-6">
-          <Card className="border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card">
+          {canViewPulse && <Card className="border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card">
             <CardHeader className="flex-row items-center gap-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-indigo-600 text-white">
                 <Sparkles className="h-4 w-4" />
@@ -356,7 +360,7 @@ export function TeamModule() {
                 </Button>
               </div>
             </CardContent>
-          </Card>
+          </Card>}
 
           <Card>
             <CardHeader className="flex-row items-center justify-between">
@@ -366,10 +370,10 @@ export function TeamModule() {
               </Button>
             </CardHeader>
             <CardContent className="space-y-3 pt-0">
-              {team.length === 0 ? (
+              {activeTeam.length === 0 ? (
                 <p className="text-[13px] text-muted-foreground">No reports to schedule 1:1s with yet.</p>
               ) : (
-                team.slice(0, 5).map((m) => {
+                activeTeam.map((m) => {
                   const next = nextByAttendee.get(m.id);
                   return (
                     <div key={m.id} className="flex items-center gap-3">

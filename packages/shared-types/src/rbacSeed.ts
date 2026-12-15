@@ -137,6 +137,13 @@ const MANAGER_TEAM_MODULES = [
 // role so an employee sees their assigned equipment without its price.
 const ASSET_SENSITIVE_FIELDS = ['value', 'purchase_cost', 'vendor', 'depreciation'];
 
+// Bank details of a manager's reports: nothing a manager approves needs them.
+// Their own stay visible (getOwnFieldRule in tenant-api's fieldAccess.ts).
+const MANAGER_HIDDEN_FIELDS: Record<string, string[]> = {
+  employee: ['bank_details'],
+  payroll: ['bank_account'],
+};
+
 /** Default system roles seeded into every tenant. */
 export function buildSystemRoles(): SeedRole[] {
   return [
@@ -176,7 +183,11 @@ export function buildSystemRoles(): SeedRole[] {
       isSystem: true,
       canonicalRole: 'MANAGER',
       permissions: [
-        ...perms(MANAGER_TEAM_MODULES, ['view', 'approve'], 'team'),
+        ...perms(MANAGER_TEAM_MODULES, ['view', 'approve'], 'team').map((p): SeedPermission =>
+          p.action === 'view' && MANAGER_HIDDEN_FIELDS[p.module]
+            ? { ...p, fieldMode: 'exclude', fieldList: MANAGER_HIDDEN_FIELDS[p.module] }
+            : p,
+        ),
         // A manager is an employee too: they file their own leave, expenses,
         // overtime, documents, encashment and manual attendance like anyone else.
         // Without this they could approve their team's leave but not request

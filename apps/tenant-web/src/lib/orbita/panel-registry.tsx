@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   Heart, Clock, Wallet, Activity, TrendingUp, Users, CalendarDays,
   Gift, Megaphone, Sun, UserPlus, Receipt, Briefcase, FileText,
@@ -145,7 +146,7 @@ function GreetingPanel() {
   return (
     <div className="flex flex-col gap-4 rounded-2xl border border-border bg-gradient-to-br from-primary/5 via-card to-card p-6 shadow-premium lg:flex-row lg:items-center lg:justify-between">
       <div className="flex items-center gap-4">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-md">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-md">
           <Sun className="h-6 w-6" />
         </div>
         <div>
@@ -244,6 +245,12 @@ function KpiApprovals() {
   const { summary, isLoading } = useDashboardSummary();
   if (isLoading || !summary) return <KpiSkeleton />;
   const ap = summary.approvals;
+  const waiting = [
+    { n: ap.leave, label: "leave", href: "/leave" },
+    { n: ap.expense, label: "expense", href: "/expenses" },
+    { n: ap.overtime, label: "OT", href: "/overtime-approval" },
+    { n: ap.encashment, label: "encashment", href: "/leave-encashment" },
+  ].filter((w) => w.n > 0);
   return (
     <Card className="p-5">
       <div className="flex items-start justify-between gap-3">
@@ -257,11 +264,13 @@ function KpiApprovals() {
       </div>
       <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3 text-[13px]">
         <span className="text-muted-foreground">
-          {ap.leave} leave · {ap.expense} expense · {ap.overtime} OT
+          {waiting.length > 0 ? waiting.map((w) => `${w.n} ${w.label}`).join(" · ") : "Nothing waiting on you"}
         </span>
-        <button className="font-medium text-primary hover:underline" onClick={() => window.location.href = "/leave"}>
-          Review →
-        </button>
+        {waiting[0] && (
+          <Link href={waiting[0].href} className="shrink-0 font-medium text-primary hover:underline">
+            Review →
+          </Link>
+        )}
       </div>
     </Card>
   );
@@ -523,7 +532,7 @@ function AttendanceTodayPanel() {
     { name: "Present", value: a.present, fill: "oklch(0.62 0.15 150)" },
     { name: "Late", value: a.late, fill: "oklch(0.74 0.16 75)" },
     { name: "On leave", value: a.onLeave, fill: "oklch(0.6 0.14 240)" },
-    { name: "Absent", value: a.absent, fill: "oklch(0.55 0.05 260)" },
+    { name: "Not checked in", value: a.absent, fill: "oklch(0.55 0.05 260)" },
   ];
   return (
     <Card>
@@ -594,7 +603,7 @@ function AnnouncementPanel() {
   if (isLoading || !summary) return <CardSkeleton height={100} />;
   const a = summary.announcement;
   return (
-    <Card className="border-accent/30 bg-gradient-to-br from-accent/20 via-card to-card">
+    <Card className="bg-gradient-to-br from-accent/20 via-card to-card">
       <CardContent className="flex items-start gap-3 p-5">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
           <Megaphone className="h-4 w-4" />
@@ -605,7 +614,7 @@ function AnnouncementPanel() {
               <p className="text-sm font-semibold">{a.title}</p>
               <Badge variant="emerald" size="sm" className="capitalize">{a.category}</Badge>
             </div>
-            <p className="mt-1 line-clamp-2 text-[13px] leading-snug text-muted-foreground">{a.body}</p>
+            <p className="mt-1 line-clamp-4 text-[13px] leading-snug text-muted-foreground">{a.body}</p>
             <button
               className="mt-2 inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline"
               onClick={() => window.location.href = "/announcements"}
@@ -648,7 +657,7 @@ function QuickActionsPanel() {
     <Card>
       <CardHeader><CardTitle>Quick Actions</CardTitle><CardDescription>Jump straight into common tasks</CardDescription></CardHeader>
       <CardContent>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(140px,1fr))]">
           {actions.map((a) => (
             <button key={a.label} onClick={() => openActionById(a.id)} className="group flex flex-col items-center gap-2.5 rounded-xl border border-border p-4 transition-all hover:border-primary/30 hover:shadow-sm">
               <div className={cn("flex h-10 w-10 items-center justify-center rounded-xl transition-colors", TONE_MAP[a.tone])}>
@@ -696,7 +705,7 @@ function MyAttendancePanel() {
     <Card className="p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[13px] font-medium text-muted-foreground">My Attendance</p>
+          <p className="text-[13px] font-medium text-muted-foreground">My Attendance · {m.label}</p>
           <p className="mt-1.5 text-2xl font-semibold tabular-nums">{rate}%</p>
         </div>
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15">
@@ -709,7 +718,6 @@ function MyAttendancePanel() {
         </span>
         <Badge variant="info" size="sm">{m.hours}h</Badge>
       </div>
-      <p className="mt-2 text-[11px] text-muted-foreground">{m.label}</p>
     </Card>
   );
 }
@@ -848,12 +856,13 @@ function MyOnboardingPanel() {
   if (isLoading || !summary) return <KpiSkeleton />;
   if (!summary.me) return <NoEmployeeNote what="your onboarding checklist" />;
   const o = summary.me.onboarding;
+  if (!o) return null; // Only new joiners have a checklist to follow.
   return (
     <Card className="p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[13px] font-medium text-muted-foreground">My Onboarding</p>
-          <p className="mt-1.5 text-2xl font-semibold tabular-nums">{o ? `${o.progress}%` : "—"}</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums">{o.progress}%</p>
         </div>
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-success/10 text-success ring-1 ring-success/20">
           <LogIn className="h-5 w-5" />
@@ -861,7 +870,7 @@ function MyOnboardingPanel() {
       </div>
       <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3 text-[13px]">
         <span className="text-muted-foreground">
-          {o ? `${o.tasksDone} of ${o.tasksTotal} tasks done` : "No active onboarding"}
+          {o.tasksDone} of {o.tasksTotal} tasks done
         </span>
       </div>
     </Card>
@@ -916,7 +925,7 @@ export const PANEL_REGISTRY: PanelDef[] = [
   { id: "kpi-org-health", title: "Org Health Score", description: "Attendance + engagement composite score", icon: Heart, category: "kpi", span: "1col", render: KpiOrgHealth },
   { id: "kpi-attendance", title: "Attendance Today", description: "KPI card with attendance %", icon: Clock, category: "kpi", span: "1col", render: KpiAttendance },
   { id: "kpi-payroll", title: "Payroll Status", description: "KPI card with the latest payroll run", icon: Wallet, category: "kpi", span: "1col", render: KpiPayroll },
-  { id: "kpi-approvals", title: "Pending Approvals", description: "Leave, expense and overtime requests waiting", icon: Activity, category: "kpi", span: "1col", render: KpiApprovals },
+  { id: "kpi-approvals", title: "Pending Approvals", description: "Leave, expense, overtime and encashment requests waiting", icon: Activity, category: "kpi", span: "1col", render: KpiApprovals },
   { id: "kpi-projects", title: "Active Projects", description: "Count of active projects, scoped to your team/org", icon: FolderKanban, category: "kpi", span: "1col", render: KpiProjects },
   { id: "kpi-performance", title: "Reviews Due", description: "Pending reviews in the active performance cycle", icon: Star, category: "kpi", span: "1col", render: KpiPerformance },
   { id: "kpi-onboarding", title: "Onboarding & Offboarding", description: "Active onboarding and offboarding processes", icon: LogIn, category: "kpi", span: "1col", render: KpiOnboarding },
@@ -924,7 +933,7 @@ export const PANEL_REGISTRY: PanelDef[] = [
   { id: "headcount-trend", title: "Headcount Trend", description: "6-month area chart of total employees", icon: TrendingUp, category: "chart", span: "2col", render: HeadcountTrendPanel },
   { id: "department-overview", title: "Department Overview", description: "Bar chart of headcount by department", icon: Users, category: "chart", span: "2col", render: DepartmentOverviewPanel },
   { id: "recent-activity", title: "Recent Activity", description: "Latest audit-log events across the org", icon: Activity, category: "list", span: "2col", render: RecentActivityPanel },
-  { id: "attendance-today", title: "Attendance Breakdown", description: "Radial donut of present/late/leave/absent", icon: CalendarClock, category: "chart", span: "1col", render: AttendanceTodayPanel },
+  { id: "attendance-today", title: "Attendance Breakdown", description: "Radial donut of present, late, on leave and not checked in", icon: CalendarClock, category: "chart", span: "1col", render: AttendanceTodayPanel },
   { id: "birthdays", title: "Upcoming Birthdays", description: "Employees celebrating in the next 30 days", icon: Gift, category: "list", span: "1col", render: BirthdaysPanel },
   { id: "announcement", title: "Company Announcement", description: "Latest published announcement", icon: Megaphone, category: "list", span: "1col", render: AnnouncementPanel },
   { id: "quick-actions", title: "Quick Actions", description: "Grid of common task shortcuts", icon: Briefcase, category: "action", span: "full", render: QuickActionsPanel },

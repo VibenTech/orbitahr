@@ -395,7 +395,19 @@ export async function updateAction(req: Request, res: Response): Promise<void> {
       return;
     }
 
-    const { status, type, severity, notes, resolution, actionDate } = req.body;
+    const { status, type, severity, notes, resolution, description, reportedDate, actionDate, investigatorId } = req.body;
+    if ([reportedDate, actionDate].some((d) => d && Number.isNaN(new Date(d).getTime()))) {
+      res.status(400).json(errorResponse('Enter a valid date'));
+      return;
+    }
+    if (reportedDate && new Date(reportedDate) > calendarDay(new Date(), await getWorkspaceTimezone(req.user!.workspaceId!, db))) {
+      res.status(400).json(errorResponse('The reported date cannot be in the future'));
+      return;
+    }
+    if (investigatorId && investigatorId === existing.employeeId) {
+      res.status(400).json(errorResponse('The employee cannot investigate their own case'));
+      return;
+    }
     const updateData: any = {};
     if (status !== undefined) {
       updateData.status = status;
@@ -410,7 +422,10 @@ export async function updateAction(req: Request, res: Response): Promise<void> {
     if (severity !== undefined) updateData.severity = severity;
     if (notes !== undefined) updateData.notes = notes;
     if (resolution !== undefined) updateData.resolution = resolution;
-    if (actionDate !== undefined) updateData.actionDate = new Date(actionDate);
+    if (description !== undefined) updateData.description = description;
+    if (reportedDate) updateData.reportedDate = new Date(reportedDate);
+    if (actionDate !== undefined) updateData.actionDate = actionDate ? new Date(actionDate) : null;
+    if (investigatorId !== undefined) updateData.investigatorId = investigatorId || null;
 
     const row = await (db as any).disciplinaryCase.update({
       where: { id },
@@ -428,19 +443,20 @@ export async function updateAction(req: Request, res: Response): Promise<void> {
   }
 }
 
-// PUT /api/disciplinary/:id — update case (status, notes, resolution)
-router.put(
-  '/:id',
-  requirePermission('disciplinary:edit'),
+// PATCH|PUT /api/disciplinary/:id — update case
+const updateValidators = [
   param('id').notEmpty(),
   body('status').optional().isIn(VALID_STATUSES),
   body('type').optional().isIn(VALID_TYPES),
   body('severity').optional().isIn(VALID_SEVERITIES),
   body('notes').optional().trim(),
   body('resolution').optional().trim(),
+  body('description').optional().trim(),
+  body('investigatorId').optional().trim(),
   validateRequest,
-  updateAction,
-);
+];
+router.patch('/:id', requirePermission('disciplinary:edit'), ...updateValidators, updateAction);
+router.put('/:id', requirePermission('disciplinary:edit'), ...updateValidators, updateAction);
 
 // DELETE /api/disciplinary/:id — soft delete
 // POST /api/disciplinary/bulk — workspace-scoped soft-delete of many cases.

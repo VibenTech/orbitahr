@@ -118,19 +118,21 @@ export class EmployeeCompensationService {
     const created = await db.$transaction(async (tx) => {
       const open = await tx.employeeCompensation.findFirst({
         where: { employeeId: input.employeeId, workspaceId, effectiveTo: null },
-        select: { id: true, effectiveFrom: true },
+        select: { id: true, effectiveFrom: true, structureId: true, currencyId: true, overrides: true },
       });
       // The DB forbids effectiveTo <= effectiveFrom, so a same-day or back-dated
       // change cannot simply close the open row — see utils/compensationPeriod.
       const plan = planCompensationTransition(open, effectiveFrom);
 
+      // Whatever the form left blank stays as it was: a new base salary must not
+      // quietly strip someone's pay structure or per-employee overrides.
       const data = {
         workspaceId,
         employeeId: input.employeeId,
-        structureId: input.structureId ?? null,
+        structureId: input.structureId || open?.structureId || null,
         baseSalary: Math.round(input.baseSalary * 100),
         payFrequency: (input.payFrequency as Prisma.EmployeeCompensationCreateInput['payFrequency']) ?? 'MONTHLY',
-        currencyId: input.currencyId ?? null,
+        currencyId: input.currencyId || open?.currencyId || null,
         effectiveFrom,
         reason: input.reason ?? null,
       };
@@ -144,7 +146,16 @@ export class EmployeeCompensationService {
       }
 
       await closeSupersededRow(tx, plan, effectiveFrom);
-      return tx.employeeCompensation.create({ data, include: COMPENSATION_INCLUDE });
+      const keepOverrides = open?.overrides.length && data.structureId === open.structureId;
+      return tx.employeeCompensation.create({
+        data: {
+          ...data,
+          ...(keepOverrides
+            ? { overrides: { create: open.overrides.map((o) => ({ componentId: o.componentId, amount: o.amount, percentOfBase: o.percentOfBase, note: o.note })) } }
+            : {}),
+        },
+        include: COMPENSATION_INCLUDE,
+      });
     });
     return toRow(created);
   }

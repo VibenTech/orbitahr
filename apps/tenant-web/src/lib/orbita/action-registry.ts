@@ -35,7 +35,6 @@ import {
   Gavel,
   LogOut,
   LogIn,
-  MessageSquare,
   Tag,
   BookOpen,
   CalendarClock,
@@ -544,7 +543,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Manual", value: "MANUAL" },
         { label: "Biometric", value: "BIOMETRIC" },
         { label: "Mobile", value: "MOBILE" },
-      ], default: "WEB", required: true },
+      ], default: "MANUAL", required: true },
       { name: "isRemote", label: "Remote work", type: "toggle", default: false },
       { name: "notes", label: "Notes", type: "textarea", placeholder: "Optional remarks...", colSpan: 2, rows: 2 },
     ],
@@ -731,7 +730,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     fields: [
       { name: "candidateName", label: "Candidate name", type: "text", placeholder: "Full name", required: true, colSpan: 2 },
       { name: "jobId", label: "Job", type: "select", optionsSource: "jobs", required: true },
-      { name: "candidateEmail", label: "Email", type: "email", placeholder: "candidate@example.com" },
+      { name: "candidateEmail", label: "Email", type: "email", required: true, placeholder: "candidate@example.com" },
       { name: "candidatePhone", label: "Phone", type: "text", placeholder: "+1 555 0100" },
       { name: "source", label: "Source", type: "select", options: [
         { label: "LinkedIn", value: "LinkedIn" },
@@ -877,9 +876,12 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Mental", value: "mental" },
         { label: "Financial", value: "financial" },
         { label: "Social", value: "social" },
-      ]},
-      { name: "duration", label: "Duration (weeks)", type: "number", default: 4, min: 1 },
-      { name: "startDate", label: "Start date", type: "date" },
+        { label: "Fitness", value: "fitness" },
+        { label: "Nutrition", value: "nutrition" },
+        { label: "Sleep", value: "sleep" },
+      ], required: true },
+      { name: "durationWeeks", label: "Duration (weeks)", type: "number", default: 4, min: 1 },
+      { name: "startDate", label: "Start date", type: "date", required: true },
       { name: "description", label: "Description", type: "textarea", colSpan: 2 },
     ],
     onSubmit: () => `Wellness program launched.`,
@@ -1444,26 +1446,6 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     onSubmit: () => `Onboarding process initiated.`,
   },
 
-  "create-channel": {
-    id: "create-channel",
-    module: "communication",
-    title: "New Channel",
-    description: "Create a communication channel.",
-    icon: MessageSquare,
-    iconTone: "primary",
-    submitLabel: "Create channel",
-    fields: [
-      { name: "name", label: "Channel name", type: "text", placeholder: "engineering-updates", required: true, colSpan: 2 },
-      { name: "type", label: "Channel type", type: "select", options: [
-        { label: "Public", value: "public" },
-        { label: "Private", value: "private" },
-        { label: "Announcement", value: "announce" },
-      ], required: true },
-      { name: "description", label: "Description", type: "text", placeholder: "What's this channel about?" },
-      { name: "members", label: "Initial members", type: "tags", placeholder: "Add name + Enter", colSpan: 2 },
-    ],
-    onSubmit: (v) => `Channel #${v.name} created.`,
-  },
 
 };
 
@@ -1471,7 +1453,7 @@ export type ActionId = keyof typeof ACTION_REGISTRY;
 
 // Open a registered action by id
 // Map action IDs to their CRUD entity. When set, the ModalHost calls the service layer.
-const ACTION_ENTITY_MAP: Record<string, { entity: string; mode: "create" | "update" }> = {
+export const ACTION_ENTITY_MAP: Record<string, { entity: string; mode: "create" | "update" }> = {
   "create-employee": { entity: "employees", mode: "create" },
   "create-leave": { entity: "leave", mode: "create" },
   "create-leave-type": { entity: "leaveTypes", mode: "create" },
@@ -1518,7 +1500,6 @@ const ACTION_ENTITY_MAP: Record<string, { entity: string; mode: "create" | "upda
   "create-incident": { entity: "disciplinary", mode: "create" },
   "create-offboarding": { entity: "offboardingProcesses", mode: "create" },
   "initiate-onboarding": { entity: "onboardingProcesses", mode: "create" },
-  "create-channel": { entity: "channels", mode: "create" },
   "create-kudos": { entity: "recognition", mode: "create" },
   "create-award": { entity: "awards", mode: "create" },
   "create-reward-item": { entity: "rewards/items", mode: "create" },

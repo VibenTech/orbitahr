@@ -507,7 +507,7 @@ export class LeaveService {
       if (outcome === 'APPROVED') {
         notificationService.leaveApproved(employee.userId, leaveType.name, start, end, db);
       } else {
-        notificationService.leaveRejected(employee.userId, leaveType.name, request.reason ?? '', db);
+        notificationService.leaveRejected(employee.userId, leaveType.name, start, end, db);
       }
     }
 
@@ -516,7 +516,7 @@ export class LeaveService {
         if (!enabled) return null;
         return outcome === 'APPROVED'
           ? emailService.sendLeaveApproved(employee.email, employee.firstName, leaveType.name, start, end, db)
-          : emailService.sendLeaveRejected(employee.email, employee.firstName, leaveType.name, start, end, request.reason ?? undefined, db);
+          : emailService.sendLeaveRejected(employee.email, employee.firstName, leaveType.name, start, end, undefined, db);
       }).catch(() => null);
     }
   }

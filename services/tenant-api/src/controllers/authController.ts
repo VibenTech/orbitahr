@@ -9,7 +9,7 @@ import { getDb, getTenantSlug } from '../utils/getDb';
 import { errorResponse, successResponse } from '../utils/response';
 import { emailService } from '../services/emailService';
 import { logApiError } from '../lib/logger';
-import { disallowedWriteFields, expandFieldRule, type FieldRule } from '../utils/fieldAccess';
+import { disallowedWriteFields, expandFieldRule, getFieldRule, getOwnFieldRule, type FieldRule } from '../utils/fieldAccess';
 import { loadModulePolicy } from '../utils/fieldPolicyLoader';
 
 const authService = new AuthService();
@@ -38,19 +38,14 @@ function getSlug(req: Request): string {
    Personal fields outside the employee field catalog (display name,
    avatar, bio, social links) are always self-editable. */
 
-const OPEN_RULE: FieldRule = { mode: 'all', list: [] };
-
 // Body keys not governed by the employee field catalog — always self-editable.
 const PROFILE_ALWAYS_ALLOW = ['name', 'avatarUrl', 'bio', 'linkedinUrl', 'githubUrl', 'websiteUrl'] as const;
 
 /** Field rule that governs the caller's own profile for a direction. */
 function ownProfileFieldRule(req: Request, preferred: 'edit' | 'view'): FieldRule {
-  if (req.user?.isSuperAdmin) return OPEN_RULE;
-  const perms = req.user?.detailedPermissions ?? [];
-  const row =
-    (preferred === 'edit' ? perms.find((p) => p.module === 'employee' && p.action === 'edit') : undefined) ??
-    perms.find((p) => p.module === 'employee' && p.action === 'view');
-  return row?.fields ?? OPEN_RULE;
+  const editGrant = req.user?.detailedPermissions?.find((p) => p.module === 'employee' && p.action === 'edit');
+  if (preferred === 'edit' && editGrant) return getFieldRule(req, 'employee', 'edit');
+  return getOwnFieldRule(req, 'employee', 'view');
 }
 
 // Catalog fields whose values are stripped from GET /profile when the

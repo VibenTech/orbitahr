@@ -7,6 +7,7 @@ export type NotifType = 'info' | 'success' | 'warning' | 'error';
 export type NotifCategory =
   | 'attendance'
   | 'leave'
+  | 'expense'
   | 'payroll'
   | 'interview'
   | 'task'
@@ -227,11 +228,11 @@ export class NotificationService {
     ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
   }
 
-  leaveRejected(userId: string, leaveTypeName: string, reason: string, db: PrismaClient) {
+  leaveRejected(userId: string, leaveTypeName: string, startDate: string, endDate: string, db: PrismaClient) {
     return this.create(
       userId,
       'Leave request rejected',
-      `Your ${leaveTypeName} request was rejected. Reason: ${reason || 'Not specified'}.`,
+      `Your ${leaveTypeName} (${startDate} – ${endDate}) was rejected. Talk to your manager or HR about why.`,
       db,
       { type: 'error', category: 'leave', actionUrl: '/leave' },
     ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
@@ -245,6 +246,44 @@ export class NotificationService {
       db,
       { type: 'warning', category: 'leave', actionUrl: '/leave' },
     ).catch((err) => logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err)));
+  }
+
+  // ── Requests (overtime, expenses, encashment, timesheets) ──────────────────
+
+  /** Tell the employee's manager that a request is waiting. No-op when they filed it themselves. */
+  async requestWaiting(
+    request: { employeeId: string; filedById: string; title: string; summary: string; category: NotifCategory; actionUrl: string },
+    db: PrismaClient,
+  ): Promise<void> {
+    try {
+      const employee = await db.employee.findUnique({
+        where: { id: request.employeeId },
+        select: { firstName: true, lastName: true, manager: { select: { id: true, userId: true } } },
+      });
+      if (!employee?.manager?.userId || employee.manager.id === request.filedById) return;
+      const name = `${employee.firstName} ${employee.lastName}`.trim();
+      await this.create(employee.manager.userId, request.title, `${name}: ${request.summary}`, db, {
+        type: 'warning', category: request.category, actionUrl: request.actionUrl,
+      });
+    } catch (err) {
+      logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err));
+    }
+  }
+
+  /** Tell the employee how their request was decided. */
+  async requestDecided(
+    request: { employeeId: string; title: string; message: string; good: boolean; category: NotifCategory; actionUrl: string },
+    db: PrismaClient,
+  ): Promise<void> {
+    try {
+      const employee = await db.employee.findUnique({ where: { id: request.employeeId }, select: { userId: true } });
+      if (!employee?.userId) return;
+      await this.create(employee.userId, request.title, request.message, db, {
+        type: request.good ? 'success' : 'error', category: request.category, actionUrl: request.actionUrl,
+      });
+    } catch (err) {
+      logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err));
+    }
   }
 
   // ── Payroll ────────────────────────────────────────────────────────────────

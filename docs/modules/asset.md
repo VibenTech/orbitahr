@@ -14,7 +14,7 @@ Tracks company equipment (laptops, phones, monitors, vehicles…): who has it, i
 | **Super Admin** | Everything, including delete. |
 
 ## Key concepts
-- **Asset** — **tag** (unique), name, category, serial, **status** (`AVAILABLE`, `ASSIGNED`, `IN_REPAIR`, `RETIRED`), **condition** (`NEW`, `EXCELLENT`, `GOOD`, `FAIR`, `POOR`), office/location, value and purchase cost (cents), purchase date, vendor, notes; while assigned: holder, assigned-at, assigned-by, expected return date.
+- **Asset** — **tag** (unique), name, category, serial, **status** (`AVAILABLE`, `ASSIGNED`, `IN_REPAIR`, `RETIRED`), **condition** (`NEW`, `EXCELLENT`, `GOOD`, `FAIR`, `POOR`), office/location, value (starts at the purchase cost unless another is given) and purchase cost (cents), purchase date, vendor, notes; while assigned: holder, assigned-at, assigned-by, expected return date.
 - **History** — an entry for each assignment, return and change (`GET /:id/history`).
 - **Maintenance** — type, status, scheduled/completed dates, cost, vendor, notes.
 

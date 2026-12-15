@@ -10,6 +10,7 @@ import { successResponse, errorResponse } from '../utils/response';
 import { storageService } from '../services/storageService';
 import { hasPermission } from '../utils/hasPermission';
 import { isEmployeeInScope, resolveEmployeeScope } from '../utils/employeeScope';
+import { PAY_PERIODS_PER_YEAR } from '../services/employeeService';
 
 const router = Router();
 router.use(authenticateToken);
@@ -73,12 +74,16 @@ async function buildVariableMap(db: any, employeeId: string, workspaceId: string
   const employee = await db.employee.findFirst({
     where: { id: employeeId, workspaceId, deletedAt: null },
     select: {
-      firstName: true, lastName: true, email: true, startDate: true, salary: true,
+      firstName: true, lastName: true, email: true, startDate: true, salary: true, jobTitle: true,
+      compensations: { where: { effectiveTo: null }, take: 1, select: { baseSalary: true, payFrequency: true } },
       department: { select: { name: true } },
       position: { select: { name: true } },
     },
   });
   if (!employee) return null;
+  // Yearly pay, from the record payroll uses; Employee.salary is a legacy fallback. Both are in cents.
+  const pay = employee.compensations[0];
+  const annualCents: number | null = pay ? pay.baseSalary * (PAY_PERIODS_PER_YEAR[pay.payFrequency] ?? 12) : employee.salary;
   const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   const startDate = employee.startDate ? new Date(employee.startDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
   return {
@@ -86,9 +91,9 @@ async function buildVariableMap(db: any, employeeId: string, workspaceId: string
     firstName: employee.firstName ?? '',
     lastName: employee.lastName ?? '',
     email: employee.email ?? '',
-    position: employee.position?.name ?? '',
+    position: employee.position?.name ?? employee.jobTitle ?? '',
     department: employee.department?.name ?? '',
-    salary: employee.salary != null ? String(employee.salary) : '',
+    salary: annualCents != null ? (annualCents / 100).toLocaleString('en-US') : '',
     startDate,
     today,
   };
@@ -203,7 +208,7 @@ router.get('/:id/preview', requirePermission('document:view'), param('id').notEm
     if (employeeId && !vars) { res.status(404).json(errorResponse('Employee not found')); return; }
     const sample: Record<string, string> = {
       employeeName: 'Jane Doe', firstName: 'Jane', lastName: 'Doe', email: 'jane.doe@example.com',
-      position: 'Software Engineer', department: 'Engineering', salary: '85000',
+      position: 'Software Engineer', department: 'Engineering', salary: '85,000',
       startDate: 'January 1, 2026', today: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
     };
     const renderedBody = resolveVariables(template.body, vars ?? sample);
