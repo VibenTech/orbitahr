@@ -47,7 +47,7 @@ export interface MySummary {
   /** null when the signed-in employee has no active onboarding process. */
   onboarding: { progress: number; tasksDone: number; tasksTotal: number } | null;
   /** null when the signed-in employee has no payroll history yet. */
-  payslip: { netPay: number; period: string; status: string } | null;
+  payslip: { netPay: number; currencySymbol: string | null; period: string; status: string } | null;
 }
 
 export interface DashboardSummary {

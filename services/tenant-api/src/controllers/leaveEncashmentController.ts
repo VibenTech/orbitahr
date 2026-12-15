@@ -24,7 +24,7 @@ const ENCASHMENT_READ_MAP: Record<string, readonly string[]> = {
 };
 // Structural / relational keys the UI needs regardless of field restrictions.
 const ENCASHMENT_READ_ALWAYS_KEEP = [
-  'id', 'employeeId', 'employeeName', 'departmentId', 'leaveTypeId', 'notes',
+  'id', 'employeeId', 'employeeName', 'departmentId', 'leaveTypeId', 'currencySymbol', 'notes',
   'rejectionReason', 'requestedDate', 'createdAt', 'updatedAt', 'deletedAt',
 ] as const;
 

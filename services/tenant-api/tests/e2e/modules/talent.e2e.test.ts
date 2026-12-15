@@ -48,6 +48,13 @@ describe('Performance — cycles, reviews, OKRs, calibration', () => {
     expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);
     const grid = await w.hr.api.get('/api/performance-calibration', undefined, { query: { cycleId: cycle } });
     expect(JSON.stringify(grid.body)).toContain(w.employee.employeeId);
+    const teamGrid = await w.manager.api.get('/api/performance-calibration', undefined, { query: { cycleId: cycle } });
+    expect(JSON.stringify(teamGrid.body)).toContain(w.employee.employeeId);
+  });
+  it('calibration is not shown to the person being rated', async () => {
+    const own = await w.employee.api.get('/api/performance-calibration', undefined, { query: { cycleId: cycle } });
+    expect(own.body.data.entries).toEqual([]);
+    expect(own.body.data.departmentAverages).toEqual([]);
   });
 });
 
@@ -114,6 +121,16 @@ describe('Recognition, rewards and awards', () => {
     expect(JSON.stringify(outsiderBoard.body)).not.toContain(w.peer.employeeId);
     const outsiderStats = await w.outsider.api.get('/api/recognition/stats');
     expect(JSON.stringify(outsiderStats.body)).not.toContain('300');
+  });
+  it('the feed stays in its workspace, and a private kudos is for its two people', async () => {
+    const id = idOf(await w.employee.api.post('/api/recognition', { toUserId: w.manager.employeeId, badge: 'TEAM_PLAYER', message: 'Just between us', isPublic: false }));
+    const sees = async (who: 'employee' | 'manager' | 'peer' | 'hr' | 'outsider') => rowsOf(await w[who].api.get('/api/recognition')).some((k) => k.id === id);
+    expect(await sees('employee')).toBe(true);
+    expect(await sees('manager')).toBe(true);
+    expect(await sees('hr')).toBe(true);
+    expect(await sees('peer')).toBe(false);
+    const open = idOf(await w.employee.api.post('/api/recognition', { toUserId: w.peer.employeeId, badge: 'GREAT_IDEA', message: 'Public in our workspace' }));
+    expect(rowsOf(await w.outsider.api.get('/api/recognition')).some((k) => k.id === id || k.id === open)).toBe(false);
   });
   it('another workspace cannot edit or delete our kudos', async () => {
     const id = idOf(await w.employee.api.post('/api/recognition', { toUserId: w.peer.employeeId, badge: 'GREAT_IDEA', message: 'Isolation check' }));

@@ -340,7 +340,7 @@ export function AnnouncementsModule() {
     <ModuleScaffold>
       <PageHeader
         title="Announcements"
-        description={`${announcements.length} company-wide news and updates`}
+        description={"Company-wide news and updates"}
         icon={<Megaphone className="h-5 w-5" />}
         breadcrumbs={[{ label: "Work" }, { label: "Announcements" }]}
         actions={
@@ -385,14 +385,14 @@ export function AnnouncementsModule() {
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Published"
-          value={isLoading ? "—" : totals.published}
+          value={isLoading ? "—" : feedItems.length}
           icon={Megaphone}
           tone="primary"
         />
         {canManage && (
           <StatCard
             label="Scheduled"
-            value={isLoading ? "—" : totals.scheduled}
+            value={isLoading ? "—" : scheduledItems.length}
             icon={Calendar}
             tone="info"
             footer={

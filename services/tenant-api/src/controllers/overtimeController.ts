@@ -26,7 +26,7 @@ const OVERTIME_READ_MAP: Record<string, readonly string[]> = {
 };
 // Structural / relational keys the UI needs regardless of field restrictions.
 const OVERTIME_READ_ALWAYS_KEEP = [
-  'id', 'employeeId', 'employeeName', 'department', 'createdAt', 'updatedAt', 'deletedAt',
+  'id', 'employeeId', 'employeeName', 'department', 'currencySymbol', 'createdAt', 'updatedAt', 'deletedAt',
 ] as const;
 
 async function viewerFor(req: Request, action: string): Promise<OvertimeViewer> {

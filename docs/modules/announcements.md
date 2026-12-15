@@ -18,8 +18,8 @@ The company news feed: leadership and HR post updates, everyone reads and reacts
 
 ## Workflows
 1. **Write** — `POST /api/announcements`. Save as draft, schedule with a publish date, or publish now.
-2. **Publish now** — when created as `PUBLISHED`, every other **active member of the same workspace** gets an in-app notification.
-3. **Feed** — ordered pinned first, then newest publish date.
+2. **Publish now** — when a post goes live, by being created as or changed to `PUBLISHED`, everyone in its **audience** except the author gets an in-app notification.
+3. **Feed** — ordered pinned first, then newest publish date. Readers only get live posts (published, or scheduled with a publish date that has passed) addressed to their audience; people who can create, edit or approve announcements see every status and audience.
 4. **Engage** — `POST /:id/view` records a view and `POST /:id/react` records a reaction. Both only need `announcements:view`.
 5. **Analytics** — `GET /api/announcements/analytics`: views over time, reach by department, reaction breakdown.
 6. Announcements can be duplicated and bulk archived or deleted.
@@ -53,6 +53,4 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 <!-- END:endpoints -->
 
 ## Known gaps
-- **Scheduled posts never publish themselves.** No job moves `SCHEDULED` to `PUBLISHED` when the publish date arrives, and publishing by editing an existing announcement doesn't send the notification (only creating one as `PUBLISHED` does).
-- **Drafts aren't hidden from readers by the API.** The list returns every status unless the caller filters by `status`, so anyone with `announcements:view` can fetch drafts and scheduled items.
-- **Audience isn't enforced.** It's stored and displayed, but every workspace member sees every announcement.
+- A **scheduled** post appears in the feed when its publish date arrives, but nobody is notified at that moment: no job runs then, only the date is checked when the feed loads.

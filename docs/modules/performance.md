@@ -30,7 +30,7 @@ Every read is row-scoped by `performance:view`: an employee sees their own revie
 2. **Create reviews** for employees in the cycle, optionally from a template. Duplicates are refused: one review per employee + cycle + type + reviewer.
 3. **Complete reviews** — reviewers fill in score and comments and move the status forward.
 4. **Track OKRs** — objective progress is **derived** from key results (each key result's current ÷ target, averaged across key results). It isn't typed in.
-5. **Calibrate** — `PATCH /api/performance-calibration/:employeeId` stores performance and potential ratings for the cycle. The grid view shows each employee's **average review score** for the cycle alongside, for context.
+5. **Calibrate** — `PATCH /api/performance-calibration/:employeeId` stores performance and potential ratings for the cycle. The grid view shows each employee's **average review score** for the cycle alongside, for context. Nobody sees their own entry unless they hold `performance:view` at `all`: at `own` scope the grid is empty and the tab is hidden, and a manager sees their reports but not themself.
 6. **Report** — `GET /performance-reviews/stats` for dashboards, `GET /performance-reviews/export` (`performance:export`) for CSV.
 
 Cycles, templates, objectives and reviews can all be duplicated (`POST …/:id/duplicate`).
@@ -91,6 +91,7 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | POST | `/api/performance-objectives` | `performance:create` |
 | POST | `/api/performance-objectives/bulk` | `performance:delete` |
 | POST | `/api/performance-objectives/:id/duplicate` | `performance:create` |
+| POST | `/api/performance-objectives/:id/progress` | `performance:view` |
 | PATCH | `/api/performance-objectives/:id` | `performance:edit` |
 | PUT | `/api/performance-objectives/:id` | `performance:edit` |
 | DELETE | `/api/performance-objectives/:id` | `performance:delete` |

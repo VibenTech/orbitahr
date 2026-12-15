@@ -1,5 +1,8 @@
 "use client";
 
+import { useBaseCurrency } from "@/hooks/use-base-currency";
+import { useMoney } from "@/hooks/use-money";
+import { formatCurrencyCompact } from "@/lib/format-currency";
 import * as React from "react";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -43,9 +46,6 @@ import type { Asset, AssetStatus } from "@/types";
 /* ----------------------------------------------------------------------------
  * Display helpers & CSV Exporters
  * -------------------------------------------------------------------------- */
-
-const currency = (n: number) =>
-  n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -223,6 +223,8 @@ function exportAuditCsv(assets: Asset[], maintenance: AssetMaintenance[]) {
  * -------------------------------------------------------------------------- */
 
 export function AssetsModule() {
+  const { symbol: baseSymbol } = useBaseCurrency();
+  const currency = useMoney();
   const { items: assets, isLoading, error: assetsError, query: assetsQuery } = useAssets();
   const isError = !!assetsError;
   const refetch = () => assetsQuery.refetch();
@@ -537,7 +539,7 @@ export function AssetsModule() {
                     <LineChart data={depreciation} margin={{ left: -8, right: 8, top: 8, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                       <XAxis dataKey="year" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                      <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
+                      <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} tickFormatter={(v) => formatCurrencyCompact(v, baseSymbol)} />
                       <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => currency(v)} />
                       <Line type="monotone" dataKey="value" stroke="oklch(0.74 0.16 75)" strokeWidth={2.5} dot={{ r: 3, fill: "oklch(0.74 0.16 75)" }} activeDot={{ r: 5 }} />
                     </LineChart>
@@ -602,6 +604,7 @@ export function AssetsModule() {
  * -------------------------------------------------------------------------- */
 
 function useInventoryColumns(onAssign: (id: string) => void, onViewDetail: (id: string) => void, canEdit: boolean): Column<Asset>[] {
+  const currency = useMoney();
   const { mutate: unassign } = useUnassignAsset();
   return React.useMemo(() => [
     {
@@ -794,6 +797,7 @@ function AssignmentsTab({ canEdit }: { canEdit: boolean }) {
  * -------------------------------------------------------------------------- */
 
 function MaintenanceTab({ onSchedule, canEdit }: { onSchedule: () => void; canEdit: boolean }) {
+  const currency = useMoney();
   const { data: records = [], isLoading, isError, refetch } = useAssetMaintenance();
   const { mutate: updateMaint } = useUpdateMaintenance();
   const { mutate: deleteMaint } = useDeleteMaintenance();
@@ -900,6 +904,7 @@ function AssetDetailSheet({
   onAssign: (id: string) => void;
   canEdit: boolean;
 }) {
+  const currency = useMoney();
   const asset = assets.find((a) => a.id === assetId);
   const { data: history = [], isLoading: historyLoading } = useAssetHistory(assetId);
   const { data: maintenanceList = [] } = useAssetMaintenance();
@@ -1126,6 +1131,7 @@ function AssignAssetSheet({ assets, presetAssetId, onClose }: { assets: Asset[];
  * -------------------------------------------------------------------------- */
 
 function ScheduleMaintenanceSheet({ assets, onClose }: { assets: Asset[]; onClose: () => void }) {
+  const { code: currencyCode } = useBaseCurrency();
   const { mutate: create, isPending } = useCreateMaintenance();
   const [assetId, setAssetId] = React.useState("");
   const [type, setType] = React.useState("Repair");
@@ -1178,7 +1184,7 @@ function ScheduleMaintenanceSheet({ assets, onClose }: { assets: Asset[]; onClos
                 <input type="date" value={scheduledDate} onChange={(e) => setScheduledDate(e.target.value)} className="h-9 w-full rounded-lg border border-border bg-card px-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring" />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[13px] font-medium text-foreground">Cost (USD)</label>
+                <label className="text-[13px] font-medium text-foreground">Cost ({currencyCode})</label>
                 <input type="number" min={0} value={cost} onChange={(e) => setCost(e.target.value)} placeholder="0" className="h-9 w-full rounded-lg border border-border bg-card px-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring" />
               </div>
             </div>

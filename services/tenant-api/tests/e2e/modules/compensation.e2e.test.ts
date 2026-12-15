@@ -274,8 +274,11 @@ describe('Overtime', () => {
   it('an employee with no compensation falls back to the default rate', async () => {
     const r = await w.noperm.api.post('/api/overtime', { date: day(-1), hours: 1 });
     expect(r.status).toBe(403); // no overtime grant at all
-    const hr = await w.hr.api.post('/api/overtime', { employeeId: w.hr.employeeId, date: day(-1), hours: 2, rate: 1 });
-    expect(hr.body.data.amount).toBe(50);
+    // HR may set the rate for someone else; their own follows the date (the rate they send is ignored).
+    const other = await w.hr.api.post('/api/overtime', { employeeId: w.noperm.employeeId, date: day(-1), hours: 2, rate: 1 });
+    expect(other.body.data.amount, JSON.stringify(other.body)).toBe(50);
+    const own = await w.hr.api.post('/api/overtime', { employeeId: w.hr.employeeId, date: day(-1), hours: 2, rate: 1 });
+    expect(own.body.data.rateMultiplier).toBeGreaterThan(1);
   });
   it('rejects zero hours', async () => {
     expect((await w.employee.api.post('/api/overtime', { date: day(-1), hours: 0 })).status).toBe(400);
@@ -285,6 +288,22 @@ describe('Overtime', () => {
     const r = await w.manager.api.patch(`/api/overtime/${ot}`, { status: 'approved' });
     expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);
     expect(String(r.body.data.status).toLowerCase()).toBe('approved');
+  });
+  it('shows the amount in the currency the employee is paid in', async () => {
+    const currency = await db.currency.upsert({
+      where: { code: 'XTS' },
+      create: { code: 'XTS', name: 'Test currency', symbol: 'T$' },
+      update: {},
+    });
+    const open = { employeeId: w.employee.employeeId, effectiveTo: null };
+    const before = await db.employeeCompensation.findFirstOrThrow({ where: open });
+    await db.employeeCompensation.update({ where: { id: before.id }, data: { currencyId: currency.id } });
+    try {
+      const row = rowsOf(await w.employee.api.get('/api/overtime')).find((r: any) => r.id === ot);
+      expect(row.currencySymbol).toBe('T$');
+    } finally {
+      await db.employeeCompensation.update({ where: { id: before.id }, data: { currencyId: before.currencyId } });
+    }
   });
   it('the policy endpoint answers', async () => {
     expect((await w.hr.api.get('/api/overtime/policy')).status).toBe(200);

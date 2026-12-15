@@ -8,6 +8,7 @@ import { usePermission } from "@/hooks/use-permission";
 import { resolveModuleForPath, resolveNavItemForPath } from "@/lib/orbita/nav-access";
 import { MODULE_MAP } from "@/lib/orbita/rbac";
 import { NotAuthorized } from "./not-authorized";
+import { SessionUnavailable } from "./session-unavailable";
 import { isFeatureEnabled } from "@/lib/orbita/feature-gate";
 
 const EMPTY_FEATURES: string[] = [];
@@ -28,6 +29,8 @@ const EMPTY_FEATURES: string[] = [];
 export function RouteGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isInitialized = useIsInitialized();
+  // Signed in, but the profile (and so the permissions) failed to load.
+  const profileMissing = useAuthStore((s) => s.isAuthenticated && !s.user);
   const module = resolveModuleForPath(pathname);
   const navItem = resolveNavItemForPath(pathname);
   const enabledFeatures = useAuthStore(state => state.user?.features ?? EMPTY_FEATURES);
@@ -45,6 +48,8 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
+
+  if (profileMissing) return <SessionUnavailable />;
 
   if (!perm.allowed) {
     return <NotAuthorized moduleLabel={MODULE_MAP[module]?.label} />;

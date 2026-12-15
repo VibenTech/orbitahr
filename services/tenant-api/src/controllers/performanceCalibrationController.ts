@@ -17,7 +17,16 @@ export class PerformanceCalibrationController {
       }
       const board = await performanceCalibrationService.getBoard(cycleId, req.user!.workspaceId!, getDb(req));
       const viewer = await performanceViewer(req);
-      res.json({ success: true, data: { ...board, entries: viewer ? board.entries.filter((e) => canSeeSubject(viewer, e.employeeId)) : [] } });
+      // Calibration is how managers and HR rate people (potential, private notes).
+      // Below `all` scope nobody sees their own entry, and `own` scope sees no board.
+      if (!viewer || viewer.scope.scope === 'own') {
+        res.json({ success: true, data: { ...board, entries: [], departmentAverages: [] } });
+        return;
+      }
+      const entries = board.entries.filter(
+        (e) => canSeeSubject(viewer, e.employeeId) && (viewer.scope.scope === 'all' || e.employeeId !== req.user!.employeeId),
+      );
+      res.json({ success: true, data: { ...board, entries } });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to load calibration board';
       if (message === 'Cycle not found') {

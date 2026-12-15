@@ -57,6 +57,10 @@ export type FieldDef = {
   sensitive?: boolean;
   /** Picks someone other than the signed-in user: hidden when they can only act for themselves (`own` scope). */
   forOthers?: boolean;
+  /** Library/admin choice on a self-service form: hidden without the module's `edit` right. */
+  managersOnly?: boolean;
+  /** An amount in the workspace's base currency: its code is added to the label. */
+  inBaseCurrency?: boolean;
   /**
    * RBAC field-catalog id (from lib/orbita/rbac.ts MODULES[module].fields) this
    * form field corresponds to, when it differs from `name` — e.g. the

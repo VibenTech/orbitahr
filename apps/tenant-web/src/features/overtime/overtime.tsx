@@ -45,6 +45,9 @@ import { useCanDecide } from "@/hooks/use-can-decide";
 import { changeStatus } from "@/lib/orbita/change-status";
 import { useQuery } from "@tanstack/react-query";
 import { useOvertime } from "@/hooks/use-entities";
+import { useBaseCurrency } from "@/hooks/use-base-currency";
+import { useMoney } from "@/hooks/use-money";
+import { formatTotals } from "@/lib/format-currency";
 import { useCan } from "@/hooks/use-permission";
 import { overtimePolicyApi } from "@/lib/api/overtime-policy";
 import type { Overtime } from "@/types";
@@ -75,8 +78,6 @@ const fmtDate = (iso: string) => {
   }
 };
 
-const money = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-
 /* ------------------------------------------------------------------ */
 /*  Derived data helpers (computed client-side from live overtime rows) */
 /* ------------------------------------------------------------------ */
@@ -94,6 +95,7 @@ type SummaryRow = {
   weekendHours: number;
   weekdayHours: number;
   totalCost: number;
+  currencySymbol: string | null;
   requests: number;
 };
 
@@ -103,6 +105,7 @@ function isWeekendDate(iso: string): boolean {
 }
 
 export function OvertimeModule() {
+  const { symbol: baseSymbol } = useBaseCurrency();
   const [tab, setTab] = React.useState("requests");
   // ─── TanStack Query data ────────────────────────────────────
   const { items: overtime, isLoading } = useOvertime();
@@ -115,7 +118,6 @@ export function OvertimeModule() {
   const pendingCount = overtime.filter((o) => o.status === "pending").length;
   const approvedCount = overtime.filter((o) => o.status === "approved").length;
   const rejectedCount = overtime.filter((o) => o.status === "rejected").length;
-  const totalCost = overtime.reduce((s, o) => s + o.amount, 0);
   const approvedHours = overtime.filter((o) => o.status === "approved").reduce((s, o) => s + o.hours, 0);
 
   // ─── Department + per-employee summary, computed from live overtime rows ──
@@ -132,7 +134,7 @@ export function OvertimeModule() {
     for (const o of overtime) {
       const row = byEmployee.get(o.employeeId) ?? {
         id: o.employeeId, name: o.employeeName, department: o.department,
-        totalHours: 0, weekdayHours: 0, weekendHours: 0, totalCost: 0, requests: 0,
+        totalHours: 0, weekdayHours: 0, weekendHours: 0, totalCost: 0, currencySymbol: o.currencySymbol, requests: 0,
       };
       row.totalHours += o.hours;
       if (isWeekendDate(o.date)) row.weekendHours += o.hours;
@@ -172,7 +174,7 @@ export function OvertimeModule() {
           tone="warning"
           footer={
             <div className="flex items-center justify-between text-[13px]">
-              <span className="text-muted-foreground">{money(overtime.filter((o) => o.status === "pending").reduce((s, o) => s + o.amount, 0))} awaiting</span>
+              <span className="text-muted-foreground">{formatTotals(overtime.filter((o) => o.status === "pending"), (o) => o.amount, baseSymbol)} awaiting</span>
               {pendingCount > 0 && (
                 <button
                   className="font-medium text-primary hover:underline"
@@ -201,7 +203,7 @@ export function OvertimeModule() {
         />
         <StatCard
           label="Total Cost"
-          value={money(totalCost)}
+          value={formatTotals(overtime, (o) => o.amount, baseSymbol)}
           icon={DollarSign}
           tone="primary"
         />
@@ -296,7 +298,7 @@ export function OvertimeModule() {
                   <div className="rounded-lg border border-border bg-muted/30 p-3">
                     <p className="text-[11px] text-muted-foreground">Cost / hour</p>
                     <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">
-                      {approvedHours > 0 ? money(Math.round(totalCost / approvedHours)) : "—"}
+                      {approvedHours > 0 ? formatTotals(overtime.filter((o) => o.status === "approved"), (o) => o.amount, baseSymbol, (o) => o.hours) : "—"}
                     </p>
                   </div>
                 </div>
@@ -386,6 +388,7 @@ function RuleCard({
 }
 
 function RequestsTable({ items, isLoading }: { items: Overtime[]; isLoading: boolean }) {
+  const money = useMoney();
   const canApprove = useCan("overtime", "approve");
   const canDecide = useCanDecide();
   const columns: Column<Overtime>[] = [
@@ -433,7 +436,7 @@ function RequestsTable({ items, isLoading }: { items: Overtime[]; isLoading: boo
       width: "w-[110px]",
       align: "right",
       sortValue: (r) => r.amount,
-      cell: (r) => <span className="text-[13px] font-semibold tabular-nums text-foreground">{money(r.amount)}</span>,
+      cell: (r) => <span className="text-[13px] font-semibold tabular-nums text-foreground">{money(r.amount, r.currencySymbol)}</span>,
     },
     {
       key: "reason",
@@ -538,6 +541,7 @@ function RequestsTable({ items, isLoading }: { items: Overtime[]; isLoading: boo
 }
 
 function SummaryTable({ rows }: { rows: SummaryRow[] }) {
+  const money = useMoney();
   const columns: Column<SummaryRow>[] = [
     {
       key: "name",
@@ -596,7 +600,7 @@ function SummaryTable({ rows }: { rows: SummaryRow[] }) {
       width: "w-[120px]",
       align: "right",
       sortValue: (r) => r.totalCost,
-      cell: (r) => <span className="text-[13px] font-semibold tabular-nums text-foreground">{money(r.totalCost)}</span>,
+      cell: (r) => <span className="text-[13px] font-semibold tabular-nums text-foreground">{money(r.totalCost, r.currencySymbol)}</span>,
     },
   ];
 

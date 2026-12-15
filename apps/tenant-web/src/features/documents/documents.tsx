@@ -169,7 +169,7 @@ export function DocumentsModule() {
     <ModuleScaffold>
       <PageHeader
         title="Documents"
-        description={`${documents.length} centralized document repository`}
+        description={`${documents.length} document${documents.length === 1 ? "" : "s"} you can open`}
         icon={<FileText className="h-5 w-5" />}
         breadcrumbs={[{ label: "Resources" }, { label: "Documents" }]}
         actions={
@@ -209,7 +209,9 @@ export function DocumentsModule() {
           <TabsTrigger value="all"><Files className="h-3.5 w-3.5" /> All</TabsTrigger>
           <TabsTrigger value="mine"><FileText className="h-3.5 w-3.5" /> My Documents</TabsTrigger>
           <TabsTrigger value="shared"><Users className="h-3.5 w-3.5" /> Shared</TabsTrigger>
-          <TabsTrigger value="templates"><FileType className="h-3.5 w-3.5" /> Templates</TabsTrigger>
+          {canManageLibrary && (
+            <TabsTrigger value="templates"><FileType className="h-3.5 w-3.5" /> Templates</TabsTrigger>
+          )}
           <TabsTrigger value="esign"><FileText className="h-3.5 w-3.5" /> E-Signatures</TabsTrigger>
           {canViewAllEmployeeDocs && (
             <TabsTrigger value="employee-docs"><ShieldCheck className="h-3.5 w-3.5" /> Employee Documents</TabsTrigger>
@@ -255,7 +257,7 @@ export function DocumentsModule() {
                     </button>
                   ))}
                   {folders.length === 0 && (
-                    <p className="px-2.5 py-2 text-[12px] text-muted-foreground">No folders yet — create one to organize documents.</p>
+                    <p className="px-2.5 py-2 text-[12px] text-muted-foreground">{canManageLibrary ? "No folders yet — create one to organize documents." : "No folders yet."}</p>
                   )}
                 </nav>
               </CardContent>
@@ -366,9 +368,11 @@ export function DocumentsModule() {
         </TabsContent>
 
         {/* TEMPLATES */}
-        <TabsContent value="templates">
-          <TemplatesTab />
-        </TabsContent>
+        {canManageLibrary && (
+          <TabsContent value="templates">
+            <TemplatesTab />
+          </TabsContent>
+        )}
 
         {/* E-SIGNATURES */}
         <TabsContent value="esign">
@@ -631,10 +635,54 @@ function UseTemplateDialog({ template, onClose }: { template: DocumentTemplate |
  * E-Signatures tab
  * -------------------------------------------------------------------------- */
 
-function ESignTab({ docs, currentEmployeeId, isError, onRetry }: { docs: Document[]; currentEmployeeId: string | null; isError?: boolean; onRetry?: () => void }) {
+/** Sign / Decline for the person a document is waiting on. */
+function SignActions({ doc }: { doc: Document }) {
   const sign = useSignDocument();
   const decline = useDeclineDocument();
+  return (
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        className="gap-1.5"
+        disabled={sign.isPending}
+        onClick={() =>
+          openConfirm({
+            title: `Sign "${doc.name}"?`,
+            description: "Your signature is recorded with today's date and the sender is notified. Open the document first if you haven't read it.",
+            confirmLabel: "Sign",
+            onConfirm: () => sign.mutateAsync(doc.id).then(() => { toast.success(`${doc.name} signed`); }).catch((e) => { toast.error(e.message); }),
+          })
+        }
+      >
+        <FileText className="h-3.5 w-3.5" /> Sign
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="text-destructive"
+        disabled={decline.isPending}
+        onClick={() =>
+          openConfirm({
+            title: `Decline to sign "${doc.name}"?`,
+            description: "The sender is told you declined. They will need to send it again.",
+            tone: "destructive",
+            confirmLabel: "Decline",
+            onConfirm: () => decline.mutateAsync(doc.id).then(() => { toast.success("Signature declined"); }).catch((e) => { toast.error(e.message); }),
+          })
+        }
+      >
+        Decline
+      </Button>
+    </>
+  );
+}
+
+function ESignTab({ docs, currentEmployeeId, isError, onRetry }: { docs: Document[]; currentEmployeeId: string | null; isError?: boolean; onRetry?: () => void }) {
   const remind = useRemindSigner();
+  const canRemind = useCan("document", "edit");
+  const isMine = (d: Document) => d.signatureStatus === "awaiting" && !!currentEmployeeId && d.signerEmployeeId === currentEmployeeId;
+  const toSign = docs.filter(isMine);
 
   const columns: Column<Document>[] = [
     {
@@ -686,46 +734,9 @@ function ESignTab({ docs, currentEmployeeId, isError, onRetry }: { docs: Documen
       hideable: false,
       width: "260px",
       cell: (r) => {
-        const isSigner = r.signerEmployeeId === currentEmployeeId;
         return (
           <div className="flex items-center justify-end gap-1">
-            {r.signatureStatus === "awaiting" && isSigner && (
-              <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="gap-1.5"
-                  disabled={sign.isPending}
-                  onClick={() =>
-                    openConfirm({
-                      title: `Sign "${r.name}"?`,
-                      description: "Your signature is recorded with today's date and the sender is notified. Open the document first if you haven't read it.",
-                      confirmLabel: "Sign",
-                      onConfirm: () => sign.mutateAsync(r.id).then(() => { toast.success(`${r.name} signed`); }).catch((e) => { toast.error(e.message); }),
-                    })
-                  }
-                >
-                  <FileText className="h-3.5 w-3.5" /> Sign
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-destructive"
-                  disabled={decline.isPending}
-                  onClick={() =>
-                    openConfirm({
-                      title: `Decline to sign "${r.name}"?`,
-                      description: "The sender is told you declined. They will need to send it again.",
-                      tone: "destructive",
-                      confirmLabel: "Decline",
-                      onConfirm: () => decline.mutateAsync(r.id).then(() => { toast.success("Signature declined"); }).catch((e) => { toast.error(e.message); }),
-                    })
-                  }
-                >
-                  Decline
-                </Button>
-              </>
-            )}
+            {isMine(r) && <SignActions doc={r} />}
             <Button variant="ghost" size="icon-sm" aria-label="View" disabled={!r.fileUrl} onClick={() => r.fileUrl && window.open(r.fileUrl, "_blank")}>
               <Eye className="h-4 w-4" />
             </Button>
@@ -742,7 +753,25 @@ function ESignTab({ docs, currentEmployeeId, isError, onRetry }: { docs: Documen
         <CardTitle>E-Signatures</CardTitle>
         <CardDescription>Documents pending or completed signature</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        {/* Above the table: its action column is off-screen on a phone, and signing is what most people come here for. */}
+        {toSign.length > 0 && (
+          <div className="rounded-lg border border-warning/40 bg-warning/10 p-3">
+            <p className="text-[13px] font-semibold text-foreground">Waiting for your signature</p>
+            <ul className="mt-2 divide-y divide-border">
+              {toSign.map((d) => (
+                <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <a href={d.fileUrl ?? undefined} target="_blank" rel="noreferrer" className="min-w-0 break-words text-[13px] font-medium text-foreground hover:underline">
+                    {d.name}
+                  </a>
+                  <div className="flex items-center gap-1">
+                    <SignActions doc={d} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <DataTable<Document>
           columns={columns}
           data={docs}
@@ -755,15 +784,15 @@ function ESignTab({ docs, currentEmployeeId, isError, onRetry }: { docs: Documen
           defaultSort={{ key: "sent", dir: "desc" }}
           onExport={() => exportDocuments(docs)}
           bulkActions={[
-            {
+            ...(canRemind ? [{
               label: "Send reminder",
-              onClick: async (sel) => {
+              onClick: async (sel: Document[]) => {
                 const awaiting = sel.filter((d) => d.signatureStatus === "awaiting");
                 if (awaiting.length === 0) { toast.error("No documents in the selection are awaiting signature"); return; }
                 await Promise.all(awaiting.map((d) => remind.mutateAsync(d.id)));
                 toast.success(`Reminder sent for ${awaiting.length} document${awaiting.length > 1 ? "s" : ""}`);
               },
-            },
+            }] : []),
             { label: "Export", onClick: (sel) => exportDocuments(sel) },
           ]}
         />

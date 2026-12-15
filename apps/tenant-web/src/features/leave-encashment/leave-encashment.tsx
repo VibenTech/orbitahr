@@ -39,6 +39,9 @@ import {
   Percent,
   type LucideIcon,
 } from "lucide-react";
+import { useBaseCurrency } from "@/hooks/use-base-currency";
+import { useMoney } from "@/hooks/use-money";
+import { formatTotals } from "@/lib/format-currency";
 import { openActionById, quickExport } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
@@ -55,9 +58,6 @@ import type { LeaveEncashment, EmployeeLeaveBalance, LeaveType } from "@/types";
 /* ------------------------------------------------------------------ */
 /*  Display helpers                                                     */
 /* ------------------------------------------------------------------ */
-
-const money = (n: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -160,8 +160,9 @@ export function LeaveEncashmentModule() {
 
   // ─── KPI stats (computed from live data) ─────────────────────
   const pendingCount = encashments.filter((e) => e.status === "pending").length;
-  const approvedAmount = encashments.filter((e) => e.status === "approved").reduce((s, e) => s + e.amount, 0);
-  const avgRate = encashments.length > 0 ? Math.round(encashments.reduce((s, e) => s + e.ratePerDay, 0) / encashments.length) : 0;
+  const { symbol: baseSymbol } = useBaseCurrency();
+  const approvedAmount = formatTotals(encashments.filter((e) => e.status === "approved"), (e) => e.amount, baseSymbol);
+  const avgRate = encashments.length > 0 ? `${formatTotals(encashments, (e) => e.ratePerDay, baseSymbol, () => 1)}/d` : "—";
   const totalDays = encashments.reduce((s, e) => s + e.days, 0);
 
   // ─── Split live items into active vs history ─────────────────
@@ -200,8 +201,8 @@ export function LeaveEncashmentModule() {
             </div>
           }
         />
-        <StatCard label="Approved" value={canSeeAmount ? money(approvedAmount) : "••••"} icon={DollarSign} tone="success" />
-        <StatCard label="Avg Rate" value={canSeeRate ? (avgRate > 0 ? `${money(avgRate)}/d` : "—") : "••••"} icon={Coins} tone="primary" />
+        <StatCard label="Approved" value={canSeeAmount ? approvedAmount : "••••"} icon={DollarSign} tone="success" />
+        <StatCard label="Avg Rate" value={canSeeRate ? avgRate : "••••"} icon={Coins} tone="primary" />
         <StatCard label="Total Encashed" value={`${totalDays}d`} icon={History} tone="info" />
       </div>
 
@@ -233,6 +234,7 @@ export function LeaveEncashmentModule() {
 /* ------------------------------------------------------------------ */
 
 function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoading: boolean }) {
+  const money = useMoney();
   const canApprove = useCan("leave-encashment", "approve");
   const canDecide = useCanDecide();
   const canDelete = useCan("leave-encashment", "delete");
@@ -276,7 +278,7 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
       header: "Rate / day",
       align: "right",
       sortValue: (r) => r.ratePerDay,
-      cell: (r) => <span className="tabular-nums text-foreground">{canSeeRate ? money(r.ratePerDay) : "••••"}</span>,
+      cell: (r) => <span className="tabular-nums text-foreground">{canSeeRate ? money(r.ratePerDay, r.currencySymbol) : "••••"}</span>,
       width: "110px",
     },
     {
@@ -285,7 +287,7 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
       align: "right",
       sortValue: (r) => r.amount,
       cell: (r) => (
-        <span className="tabular-nums font-semibold text-foreground">{canSeeAmount ? money(r.amount) : "••••"}</span>
+        <span className="tabular-nums font-semibold text-foreground">{canSeeAmount ? money(r.amount, r.currencySymbol) : "••••"}</span>
       ),
       width: "120px",
     },
@@ -425,6 +427,7 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
 /* ------------------------------------------------------------------ */
 
 function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoading: boolean }) {
+  const money = useMoney();
   const viewPerm = usePermission("leave-encashment", "view");
   const canSeeRate = !viewPerm.hiddenFields.includes("rate");
   const canSeeAmount = !viewPerm.hiddenFields.includes("amount");
@@ -465,7 +468,7 @@ function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadin
       header: "Rate / day",
       align: "right",
       sortValue: (r) => r.ratePerDay,
-      cell: (r) => <span className="tabular-nums text-foreground">{canSeeRate ? money(r.ratePerDay) : "••••"}</span>,
+      cell: (r) => <span className="tabular-nums text-foreground">{canSeeRate ? money(r.ratePerDay, r.currencySymbol) : "••••"}</span>,
       width: "110px",
     },
     {
@@ -473,7 +476,7 @@ function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadin
       header: "Amount",
       align: "right",
       sortValue: (r) => r.amount,
-      cell: (r) => <span className="tabular-nums font-semibold text-foreground">{canSeeAmount ? money(r.amount) : "••••"}</span>,
+      cell: (r) => <span className="tabular-nums font-semibold text-foreground">{canSeeAmount ? money(r.amount, r.currencySymbol) : "••••"}</span>,
       width: "120px",
     },
     {
@@ -531,7 +534,7 @@ function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadin
   }, [items]);
 
   const totalDays = items.reduce((s, r) => s + r.days, 0);
-  const totalAmount = items.reduce((s, r) => s + r.amount, 0);
+  const { symbol: baseSymbol } = useBaseCurrency();
 
   return (
     <div className="space-y-4">
@@ -566,7 +569,7 @@ function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadin
                   }}
                 />
                 <Area type="monotone" dataKey="days" stroke="oklch(0.55 0.18 255)" strokeWidth={2.5} fill="url(#daysG)" name="Days" />
-                <Area type="monotone" dataKey="amount" stroke="oklch(0.62 0.15 150)" strokeWidth={2.5} fill="url(#amtG)" name="Payout $" />
+                <Area type="monotone" dataKey="amount" stroke="oklch(0.62 0.15 150)" strokeWidth={2.5} fill="url(#amtG)" name="Payout" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -577,12 +580,12 @@ function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadin
             </div>
             <div>
               <p className="text-[13px] text-muted-foreground">Total payout</p>
-              <p className="mt-0.5 text-xl font-semibold tabular-nums text-foreground">{money(totalAmount)}</p>
+              <p className="mt-0.5 text-xl font-semibold tabular-nums text-foreground">{formatTotals(items, (r) => r.amount, baseSymbol)}</p>
             </div>
             <div>
               <p className="text-[13px] text-muted-foreground">Avg / record</p>
               <p className="mt-0.5 text-xl font-semibold tabular-nums text-foreground">
-                {items.length > 0 ? money(Math.round(totalAmount / items.length)) : "—"}
+                {items.length > 0 ? formatTotals(items, (r) => r.amount, baseSymbol, () => 1) : "—"}
               </p>
             </div>
           </div>

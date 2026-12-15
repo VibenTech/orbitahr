@@ -398,6 +398,8 @@ export type LeaveEncashment = BaseEntity & {
   ratePerDay: number;
   /** Major currency units (e.g. dollars). */
   amount: number;
+  /** The employee's pay currency; null = the workspace's base currency. */
+  currencySymbol: string | null;
   notes?: string | null;
   rejectionReason?: string | null;
   status: "pending" | "approved" | "rejected";
@@ -1676,8 +1678,10 @@ export type Overtime = BaseEntity & {
   /** Multiplier formatted for display, e.g. "1.5x". */
   rate: string;
   rateMultiplier: number;
-  /** Dollars (major currency units). */
+  /** Major currency units, in the employee's pay currency. */
   amount: number;
+  /** Null = the workspace's base currency. */
+  currencySymbol: string | null;
   reason?: string | null;
   status: "pending" | "approved" | "rejected";
 };

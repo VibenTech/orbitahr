@@ -57,14 +57,19 @@ const VISIBILITY_FROM_DB: Record<string, string> = { PRIVATE: 'private', TEAM: '
 const SIG_FROM_DB: Record<string, string> = { NONE: 'none', AWAITING: 'awaiting', SIGNED: 'signed', DECLINED: 'declined', EXPIRED: 'expired' };
 
 /**
- * Sharing with everyone is a company publication, not self-service: an
- * employee's `document:create` covers their own files (private or team).
+ * Filing, sharing and asking for signatures is library work (`document:edit`).
+ * Self-service `document:create` covers adding a private file of your own.
  */
-function mayPublishCompanyWide(req: Request, dbVisibility: string): boolean {
-  if (dbVisibility !== 'WORKSPACE' && dbVisibility !== 'ORGANIZATION') return true;
+function mayManageLibrary(req: Request): boolean {
   return !!req.user!.isSuperAdmin || hasPermission(req.user!, 'document:edit');
 }
-const COMPANY_WIDE_DENIED = 'Only HR can share a document with the whole company. Choose Private or Team.';
+const LIBRARY_DENIED = 'Only HR can choose the folder, share a document or request a signature. Your upload is private to you and HR.';
+
+/** File type from the display name, or from the stored file when the name has no extension ("My passport"). */
+function fileTypeOf(name: unknown, objectKey: string): string {
+  const ext = path.extname(String(name ?? '')) || path.extname(objectKey);
+  return (ext.slice(1) || 'file').toLowerCase();
+}
 
 /** Where a signature notice takes the signer: the E-Signatures tab. */
 function signLink(documentId: string): string {
@@ -302,7 +307,7 @@ router.post(
       } catch {
         res.status(400).json(errorResponse('Uploaded file could not be found in storage')); return;
       }
-      const fileType = (path.extname(b.name || objectKey).replace('.', '') || 'file').toLowerCase();
+      const fileType = fileTypeOf(b.name, objectKey);
 
       const ownerEmployeeId = b.ownerEmployeeId || req.user!.employeeId || null;
       if (ownerEmployeeId !== req.user!.employeeId && !(await scopeCoversOwner(req, 'create', ownerEmployeeId))) {
@@ -310,9 +315,12 @@ router.post(
       }
 
       const visibility = VISIBILITY_TO_DB[String(b.visibility ?? 'private').toLowerCase()] ?? 'PRIVATE';
-      if (!mayPublishCompanyWide(req, visibility)) { res.status(403).json(errorResponse(COMPANY_WIDE_DENIED)); return; }
-
+      const folder = b.folder || 'General';
       const requireSignature = !!b.requireSignature;
+      if (!mayManageLibrary(req) && (visibility !== 'PRIVATE' || folder !== 'General' || requireSignature || b.signerEmployeeId || b.signerName)) {
+        res.status(403).json(errorResponse(LIBRARY_DENIED)); return;
+      }
+
       const signerEmployeeId = b.signerEmployeeId || null;
       if (requireSignature && !signerEmployeeId && !b.signerName) {
         res.status(400).json(errorResponse('Choose who has to sign this document')); return;
@@ -323,7 +331,7 @@ router.post(
       const data: any = {
         workspaceId,
         name: b.name,
-        folder: b.folder || 'General',
+        folder,
         ownerEmployeeId,
         uploadedByEmployeeId: req.user!.employeeId ?? null,
         visibility,
@@ -383,9 +391,6 @@ const updateDocument = async (req: Request, res: Response): Promise<void> => {
     if (b.folder !== undefined) data.folder = b.folder;
     if (b.visibility !== undefined) {
       data.visibility = VISIBILITY_TO_DB[String(b.visibility).toLowerCase()] ?? existing.visibility;
-      if (data.visibility !== existing.visibility && !mayPublishCompanyWide(req, data.visibility)) {
-        res.status(403).json(errorResponse(COMPANY_WIDE_DENIED)); return;
-      }
     }
     if (b.tags !== undefined) data.tags = Array.isArray(b.tags) ? b.tags : existing.tags;
     if (b.requireSignature !== undefined) data.requireSignature = !!b.requireSignature;
@@ -406,7 +411,7 @@ const updateDocument = async (req: Request, res: Response): Promise<void> => {
         data.objectKey = objectKey;
         data.fileSize = stat.size;
         data.mimeType = stat.metaData['content-type'] ?? stat.metaData['Content-Type'] ?? null;
-        data.fileType = (path.extname(b.name || existing.name || objectKey).replace('.', '') || existing.fileType).toLowerCase();
+        data.fileType = fileTypeOf(b.name || existing.name, objectKey);
       } catch {
         res.status(400).json(errorResponse('Uploaded file could not be found in storage')); return;
       }

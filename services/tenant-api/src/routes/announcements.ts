@@ -6,12 +6,9 @@ import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { getDb } from '../utils/getDb';
 import { announcementReader } from '../utils/announcementReader';
-import { membersOfAudience } from '../utils/audience';
 import { announcementService, type AnnouncementActor } from '../services/announcementService';
-import { NotificationService } from '../services/notificationService';
+import { notifyAudience } from '../services/announcementNotifier';
 import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
-
-const notificationService = new NotificationService();
 
 const router = Router();
 
@@ -39,12 +36,9 @@ function actorFromReq(req: Request): AnnouncementActor {
   };
 }
 
-/** Tell the post's audience (except its author) that it is live. Fire-and-forget. */
-function notifyAudience(item: { title: string; audience: string }, actor: AnnouncementActor, db: ReturnType<typeof getDb>): void {
-  db.user
-    .findMany({ where: { id: { not: actor.userId }, ...membersOfAudience(item.audience, actor.workspaceId) }, select: { id: true } })
-    .then((users) => notificationService.announcementPublished(users.map((u) => u.id), item.title, db))
-    .catch(() => {});
+/** Fire-and-forget: the post is saved whether or not the alert goes out. */
+function announceLive(item: { title: string; audience: string }, actor: AnnouncementActor, db: ReturnType<typeof getDb>): void {
+  notifyAudience({ ...item, workspaceId: actor.workspaceId }, actor.userId, db).catch(() => {});
 }
 
 const validateAnnouncement = [
@@ -111,7 +105,7 @@ router.post('/', authenticateToken, requirePermission('announcements:create') as
     const actor = actorFromReq(req);
     const item = await announcementService.create(req.body, actor, db);
 
-    if (item.status === 'published') notifyAudience(item, actor, db);
+    if (item.status === 'published') announceLive(item, actor, db);
 
     res.status(201).json({ success: true, data: item });
   } catch (e) {
@@ -179,7 +173,7 @@ router.patch('/:id', authenticateToken, requirePermission('announcements:edit') 
     const item = await announcementService.update(String(req.params.id), req.body, req.user!.workspaceId!, db);
     if (!item) { res.status(404).json({ success: false, message: 'Announcement not found' }); return; }
     const wasLive = before?.status === 'PUBLISHED' || (before?.status === 'SCHEDULED' && before.publishDate <= new Date());
-    if (item.status === 'published' && !wasLive) notifyAudience(item, actorFromReq(req), db);
+    if (item.status === 'published' && !wasLive) announceLive(item, actorFromReq(req), db);
     res.json({ success: true, data: item });
   } catch (e) {
     res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to update announcement') });
@@ -197,7 +191,7 @@ router.put('/:id', authenticateToken, requirePermission('announcements:edit') as
     const item = await announcementService.update(String(req.params.id), req.body, req.user!.workspaceId!, db);
     if (!item) { res.status(404).json({ success: false, message: 'Announcement not found' }); return; }
     const wasLive = before?.status === 'PUBLISHED' || (before?.status === 'SCHEDULED' && before.publishDate <= new Date());
-    if (item.status === 'published' && !wasLive) notifyAudience(item, actorFromReq(req), db);
+    if (item.status === 'published' && !wasLive) announceLive(item, actorFromReq(req), db);
     res.json({ success: true, data: item });
   } catch (e) {
     res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to update announcement') });

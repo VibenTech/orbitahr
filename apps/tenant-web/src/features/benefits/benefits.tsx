@@ -50,6 +50,7 @@ import {
   Activity,
   type LucideIcon,
 } from "lucide-react";
+import { useMoney } from "@/hooks/use-money";
 import { openActionById, quickExport } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
@@ -72,12 +73,6 @@ import type { BenefitPlan, BenefitEnrollment } from "@/types";
 /* ------------------------------------------------------------------ */
 /*  Display helpers                                                    */
 /* ------------------------------------------------------------------ */
-
-const money = (n: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
-
-const compactMoney = (n: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(n);
 
 const fmtDate = (iso: string) => {
   try {
@@ -137,6 +132,7 @@ const INSURANCE_TYPES = ["life", "life_insurance", "accident", "disability", "in
 const RETIREMENT_TYPES = ["retirement", "retirement_401k", "401k", "pension", "ira"];
 
 export function BenefitsModule() {
+  const money = useMoney();
   const { items: plans, isLoading } = useBenefits();
   // Plans and enrollments are set up by HR: both need benefits:create on the API.
   const canManagePlans = useCan("benefits", "create");
@@ -222,6 +218,7 @@ export function BenefitsModule() {
 /* ------------------------------------------------------------------ */
 
 function Overview({ plans }: { plans: BenefitPlan[] }) {
+  const money = useMoney();
   const workspaceId = useActiveWorkspaceId();
   const { data: analytics = null } = useQuery<BenefitCostAnalytics>({
     queryKey: ["benefit-cost-analytics", workspaceId],
@@ -353,6 +350,7 @@ function Overview({ plans }: { plans: BenefitPlan[] }) {
 }
 
 function PlanDetailModal({ plan, onClose }: { plan: BenefitPlan | null; onClose: () => void }) {
+  const money = useMoney();
   if (!plan) return null;
   const tier = getTierMeta(plan.tier ?? "standard");
 
@@ -423,6 +421,7 @@ function PlanDetailModal({ plan, onClose }: { plan: BenefitPlan | null; onClose:
 }
 
 function PlanGrid({ plans, isLoading, icon: Icon, emptyLabel }: { plans: BenefitPlan[]; isLoading: boolean; icon: LucideIcon; emptyLabel: string }) {
+  const money = useMoney();
   const [selectedPlan, setSelectedPlan] = React.useState<BenefitPlan | null>(null);
 
   if (isLoading) {
@@ -615,6 +614,7 @@ function WellnessTab() {
 /* ------------------------------------------------------------------ */
 
 function EnrollmentsTable() {
+  const money = useMoney();
   const user = useAuthStore((s) => s.user);
   const editPerm = usePermission("benefits", "edit");
   const { items: enrollments, isLoading, update, error: enrollError, refetch: refetchEnroll } = useBenefitEnrollments();

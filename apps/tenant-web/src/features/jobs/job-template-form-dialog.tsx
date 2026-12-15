@@ -1,5 +1,6 @@
 "use client";
 
+import { useBaseCurrency } from "@/hooks/use-base-currency";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,6 +40,7 @@ export function JobTemplateFormDialog({
 }) {
   const { create, update } = useJobTemplates();
   const { items: departments } = useDepartments();
+  const { code: currencyCode } = useBaseCurrency();
 
   const [title, setTitle] = React.useState(template?.title ?? "");
   const [departmentId, setDepartmentId] = React.useState(template?.departmentId ?? "");
@@ -143,11 +145,11 @@ export function JobTemplateFormDialog({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
-                <label className="text-[13px] font-medium">Salary min (USD)</label>
+                <label className="text-[13px] font-medium">Salary min ({currencyCode})</label>
                 <input type="number" value={salaryMin} onChange={(e) => setSalaryMin(e.target.value)} placeholder="80000" className={inputClass} />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-[13px] font-medium">Salary max (USD)</label>
+                <label className="text-[13px] font-medium">Salary max ({currencyCode})</label>
                 <input type="number" value={salaryMax} onChange={(e) => setSalaryMax(e.target.value)} placeholder="120000" className={inputClass} />
               </div>
             </div>

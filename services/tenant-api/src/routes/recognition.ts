@@ -72,7 +72,7 @@ function transformRow(row: any) {
 
 router.use(authenticateToken);
 
-// GET /api/recognition — public feed
+// GET /api/recognition — the workspace feed: public kudos, plus the caller's own private ones
 router.get(
   '/',
   requirePermission('recognition:view'),
@@ -85,11 +85,14 @@ router.get(
       const limit = Math.min(parseInt(String(req.query['limit'] ?? '50'), 10) || 50, 100);
       const cursor = req.query['cursor'] ? String(req.query['cursor']) : undefined;
       const showPrivate = req.user!.isSuperAdmin || hasPermission(req.user!, 'recognition:edit');
+      const me = req.user!.employeeId ?? '__none__';
 
       const rows = await (db as any).recognition.findMany({
         where: {
+          workspaceId: req.user!.workspaceId!,
           deletedAt: null,
-          ...(showPrivate ? {} : { isPublic: true }),
+          // A private kudos is between its two people (and whoever manages recognition).
+          ...(showPrivate ? {} : { OR: [{ isPublic: true }, { giverEmployeeId: me }, { recipientEmployeeId: me }] }),
         },
         orderBy: { createdAt: 'desc' },
         take: limit + 1,

@@ -17,7 +17,7 @@ Peer-to-peer appreciation. Employees send **kudos** that carry points; points ca
 - **Give** — `POST /api/recognition` with recipient, badge, message (5–500 characters), optional **points** (0–5,000, default **50**) and public/private visibility.
   - The giver needs an employee profile (`You must have an employee profile to give kudos`).
   - You can't recognise yourself (`You cannot give kudos to yourself`).
-- **Feed** — `GET /api/recognition` (public kudos), `GET /me` (kudos I received), `GET /stats`.
+- **Feed** — `GET /api/recognition` (this workspace's public kudos, plus private kudos the caller gave or received), `GET /me` (kudos I received), `GET /stats`.
 - **Leaderboards** — top employees by kudos received over the last N days, and kudos by department over the last 30 days.
 - **Edit** — the sender (with the `recognition:create` grant they sent it with), or anyone with `recognition:edit`. **Delete** needs `recognition:delete`.
 

@@ -111,7 +111,7 @@ describe('oneOnOneService', () => {
   it('update modifies meeting details and clamps duration', async () => {
     const db: any = {
       oneOnOneMeeting: {
-        findFirst: mock(async () => ({ id: 'm1', organizerId: 'emp-mgr', attendeeId: 'emp-rep' })),
+        findFirst: mock(async () => ({ id: 'm1', organizerId: 'emp-mgr', attendeeId: 'emp-rep', scheduledAt: new Date('2026-01-05T10:00:00Z') })),
         update: mock(async ({ data }) => ({ ...mockMeeting, ...data })),
       },
     };

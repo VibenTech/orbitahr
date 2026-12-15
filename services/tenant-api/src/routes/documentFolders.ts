@@ -6,6 +6,7 @@ import { validateRequest } from '../middleware/validation';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
+import { documentViewer, visibleDocuments } from '../utils/documentAccess';
 
 const router = Router();
 router.use(authenticateToken);
@@ -28,8 +29,9 @@ router.get('/', requirePermission('document:view'), async (req: Request, res: Re
     const workspaceId = req.user!.workspaceId!;
     const folders = await (db as any).documentFolder.findMany({ where: { workspaceId, deletedAt: null }, orderBy: { name: 'asc' } });
 
-    // Document.folder is a denormalized string label, not a real FK — count by name.
-    const counts = await (db as any).document.groupBy({ by: ['folder'], where: { workspaceId, deletedAt: null }, _count: { id: true } });
+    // Document.folder is a denormalized string label, not a real FK — count by name,
+    // and only what the caller can open, so the number matches the list beside it.
+    const counts = await (db as any).document.groupBy({ by: ['folder'], where: { workspaceId, deletedAt: null, ...visibleDocuments(await documentViewer(req, 'view')) }, _count: { id: true } });
     const countMap = new Map<string, number>(counts.map((c: any) => [c.folder, c._count.id]));
 
     const data = folders.map((f: any) => ({

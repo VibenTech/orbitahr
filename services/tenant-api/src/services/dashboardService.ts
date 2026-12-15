@@ -68,7 +68,7 @@ export interface MySummary {
   /** null when the signed-in employee has no active onboarding process. */
   onboarding: { progress: number; tasksDone: number; tasksTotal: number } | null;
   /** null when the signed-in employee has no payroll history yet. */
-  payslip: { netPay: number; period: string; status: string } | null;
+  payslip: { netPay: number; currencySymbol: string | null; period: string; status: string } | null;
 }
 
 export interface DashboardSummary {
@@ -510,7 +510,7 @@ export class DashboardService {
         // A slip is the employee's to see only once its run is approved.
         where: { employeeId, payrollRun: { workspaceId, deletedAt: null, status: { in: ['APPROVED', 'PAID'] } } },
         orderBy: { payrollRun: { runDate: 'desc' } },
-        select: { netPay: true, payrollRun: { select: { period: true, status: true } } },
+        select: { netPay: true, employee: { select: { currency: { select: { symbol: true } } } }, payrollRun: { select: { period: true, status: true } } },
       }),
     ]);
 
@@ -568,6 +568,7 @@ export class DashboardService {
       payslip: myPayslip
         ? {
             netPay: myPayslip.netPay / 100,
+            currencySymbol: myPayslip.employee.currency?.symbol ?? null,
             period: myPayslip.payrollRun.period,
             status: myPayslip.payrollRun.status.toLowerCase(),
           }

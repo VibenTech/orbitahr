@@ -17,9 +17,10 @@ import { cn } from "@/lib/utils";
 import { Check, ChevronLeft, ChevronRight, ShieldCheck } from "lucide-react";
 import type { FieldDef } from "@/components/shared/form-field";
 import { useCrud } from "@/hooks/use-crud";
+import { useBaseCurrency } from "@/hooks/use-base-currency";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { departmentService, positionService, employeeService, currencyService, leaveTypeService, scheduleService, roleService, performanceCycleService, performanceTemplateService, countryService, cityService, jobService, documentFolderService, benefitService, expenseCategoryService, salaryStructureService, taxSchemeService } from "@/services/crud";
-import { usePermission } from "@/hooks/use-permission";
+import { useCan, usePermission } from "@/hooks/use-permission";
 import { isFieldSensitive } from "@/lib/orbita/rbac";
 import type { ActionId } from "@/lib/orbita/rbac";
 import { validateDateConstraints } from "@/lib/form-date-validation";
@@ -55,23 +56,29 @@ export function ModalHost() {
   // ones the catalog doesn't know about.
   const permAction: ActionId = action?.crudMode === "update" ? "edit" : "create";
   const editPerm = usePermission(action?.module ?? "", permAction);
+  const canManage = useCan(action?.module ?? "", "edit");
   const createPerm = usePermission(action?.module ?? "", "create");
   // Someone editing their own open request (a pending claim) has no edit right:
   // they see the fields they could fill in when they made it. The API decides
   // whether the change is allowed.
   const modulePerm = permAction === "edit" && !editPerm.allowed && createPerm.allowed ? createPerm : editPerm;
+  // Fields that were never meant for this person, so hiding them isn't worth a notice.
+  const notForMe = React.useCallback(
+    (f: FieldDef) => (!!f.forOthers && modulePerm.scope === "own") || (!!f.managersOnly && !canManage),
+    [modulePerm.scope, canManage],
+  );
   const filterFields = React.useCallback(
     (fields: FieldDef[]): FieldDef[] => {
       if (!action?.module) return fields;
       return fields.filter((f) => {
-        if (f.forOthers && modulePerm.scope === "own") return false;
+        if (notForMe(f)) return false;
         const catalogId = f.catalogField ?? f.name;
         const gated = f.sensitive || isFieldSensitive(action.module!, catalogId);
         if (!gated) return true;
         return modulePerm.visibleFields.includes(catalogId);
       });
     },
-    [action?.module, modulePerm],
+    [action?.module, modulePerm, notForMe],
   );
 
   // Steps (if any) with hidden fields removed; steps left with no visible
@@ -85,11 +92,10 @@ export function ModalHost() {
 
   const hiddenFieldCount = React.useMemo(() => {
     if (!action) return 0;
-    // A colleague picker hidden for own-scope users isn't worth a notice.
-    const raw = (action.steps ? action.steps.flatMap((s) => s.fields) : action.fields ?? []).filter((f) => !(f.forOthers && modulePerm.scope === "own"));
+    const raw = (action.steps ? action.steps.flatMap((s) => s.fields) : action.fields ?? []).filter((f) => !notForMe(f));
     const visible = steps ? steps.flatMap((s) => s.fields) : filterFields(action.fields ?? []);
     return raw.length - visible.length;
-  }, [action, steps, filterFields, modulePerm.scope]);
+  }, [action, steps, filterFields, notForMe]);
 
   // Determine all fields (from steps or flat fields)
   const allFields: FieldDef[] = React.useMemo(() => {
@@ -121,6 +127,13 @@ export function ModalHost() {
   const { items: expenseCategoryCandidates } = useCrud("expenseCategories", expenseCategoryService, { enabled: wants("expenseCategories") });
   const { items: salaryStructureCandidates } = useCrud("salaryStructures", salaryStructureService, { enabled: wants("salaryStructures") });
   const { items: taxSchemeCandidates } = useCrud("taxSchemes", taxSchemeService, { enabled: wants("taxSchemes") });
+
+  const { code: baseCurrency } = useBaseCurrency();
+  // Read through a ref when filling defaults, so currencies arriving late never reset a form in use.
+  const baseCurrencyRef = React.useRef(baseCurrency);
+  React.useEffect(() => {
+    baseCurrencyRef.current = baseCurrency;
+  }, [baseCurrency]);
 
   const liveOptions = React.useMemo(() => {
     const employees = employeeCandidates
@@ -171,9 +184,10 @@ export function ModalHost() {
             : liveOptions.cities;
           return { ...f, options };
         }
+        if (f.inBaseCurrency) return { ...f, label: `${f.label} (${baseCurrency})` };
         return f.optionsSource ? { ...f, options: liveOptions[f.optionsSource] } : f;
       }),
-    [liveOptions, values.country, countryCandidates],
+    [liveOptions, values.country, countryCandidates, baseCurrency],
   );
 
   // Reset form when action changes, prefilling from the entity record in edit mode
@@ -182,6 +196,7 @@ export function ModalHost() {
       const defaults: Record<string, unknown> = {};
       allFields.forEach((f) => {
         if (f.default !== undefined) defaults[f.name] = f.default;
+        else if (f.optionsSource === "currencies") defaults[f.name] = baseCurrencyRef.current;
         else if (f.type === "toggle") defaults[f.name] = false;
         else if (f.type === "checkbox") defaults[f.name] = false;
         else if (f.type === "tags" || f.type === "multiselect") defaults[f.name] = [];

@@ -5,6 +5,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
 import { setupWorld, db, request, emailsTo, day, grant, type World } from '../harness';
 import { idOf, rowsOf } from '../crud';
+import { publishDueAnnouncements } from '../../../src/services/announcementNotifier';
 
 let w: World;
 let originalDefaultWorkspaceIds: string[] = [];
@@ -193,6 +194,31 @@ describe('Announcements', () => {
     await new Promise((res) => setTimeout(res, 100));
     expect(await db.notification.count({ where: { userId: w.peer.userId } })).toBeGreaterThan(0);
     expect(await db.notification.count({ where: { userId: w.outsider.userId } })).toBe(before);
+  });
+  it('a scheduled post alerts its audience once, when its date arrives', async () => {
+    const title = w.uniq('Scheduled');
+    const publishDate = new Date(Date.now() + 60 * 60 * 1000);
+    const id = idOf(await w.hr.api.post('/api/announcements', { title, body: 'Soon', status: 'SCHEDULED', publishDate: publishDate.toISOString() }));
+    const alerts = (userId: string) => db.notification.count({ where: { userId, message: { contains: title } } });
+
+    await publishDueAnnouncements(db);
+    expect(await alerts(w.peer.userId)).toBe(0);
+
+    // Two servers reaching the same minute must not alert twice.
+    const due = new Date(publishDate.getTime() + 1000);
+    await Promise.all([publishDueAnnouncements(db, due), publishDueAnnouncements(db, due)]);
+    await publishDueAnnouncements(db, due);
+    expect((await db.announcement.findUniqueOrThrow({ where: { id } })).status).toBe('PUBLISHED');
+    expect(await alerts(w.peer.userId)).toBe(1);
+    expect(await alerts(w.hr.userId)).toBe(0);
+    expect(await alerts(w.outsider.userId)).toBe(0);
+  });
+  it('a post long past its date goes live without a late alert', async () => {
+    const title = w.uniq('Stale');
+    const post = await db.announcement.create({ data: { workspaceId: w.wsA, title, body: 'Old', status: 'SCHEDULED', publishDate: new Date(Date.now() - 3 * 86_400_000) } });
+    await publishDueAnnouncements(db);
+    expect((await db.announcement.findUniqueOrThrow({ where: { id: post.id } })).status).toBe('PUBLISHED');
+    expect(await db.notification.count({ where: { message: { contains: title } } })).toBe(0);
   });
   it('readers register views and reactions; analytics reflect them', async () => {
     const id = idOf(await w.hr.api.post('/api/announcements', { title: w.uniq('Engage'), body: 'Read me', status: 'PUBLISHED' }));

@@ -1,6 +1,7 @@
 import path from 'node:path';
 import app from './app';
 import { config } from './config/server';
+import { startAnnouncementPublisher } from './jobs/announcementPublisher';
 
 // In development: apply any pending Prisma migrations before Express starts.
 // In production:  CI/CD handles migrations via migrate.yml → infra/scripts/migrate.sh.
@@ -51,9 +52,12 @@ const startServer = async () => {
       console.log(`📊 Health check: http://localhost:${config.port}/health`);
     });
 
+    const stopAnnouncementPublisher = startAnnouncementPublisher();
+
     // Graceful shutdown
     const gracefulShutdown = async (signal: string) => {
       console.log(`\n${signal} received. Starting graceful shutdown...`);
+      stopAnnouncementPublisher();
 
       server.close(async () => {
         console.log('HTTP server closed');

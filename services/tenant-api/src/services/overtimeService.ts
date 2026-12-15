@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient, ApprovalStatus } from '@prisma/tenant-client';
 import { calendarDay, getWorkspaceTimezone } from '../utils/workspaceTime';
 import { resolveWorkingDays } from './leaveRules';
+import { PAY_CURRENCY_SELECT, payCurrencySymbol } from '../utils/payCurrency';
 import type { PermissionScope } from '../utils/permissionScope';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -8,7 +9,7 @@ import type { PermissionScope } from '../utils/permissionScope';
 ──────────────────────────────────────────────────────────────────── */
 
 const OVERTIME_INCLUDE = {
-  employee: { select: { id: true, firstName: true, lastName: true, departmentId: true, managerId: true, department: { select: { name: true } } } },
+  employee: { select: { id: true, firstName: true, lastName: true, departmentId: true, managerId: true, department: { select: { name: true } }, ...PAY_CURRENCY_SELECT } },
 } satisfies Prisma.OvertimeInclude;
 
 type OvertimeWithRelations = Prisma.OvertimeGetPayload<{ include: typeof OVERTIME_INCLUDE }>;
@@ -32,8 +33,10 @@ export interface OvertimeRow {
   hours: number;
   rate: string;
   rateMultiplier: number;
-  /** dollars (major currency units) */
+  /** Major currency units, in the employee's pay currency. */
   amount: number;
+  /** Null = the workspace's base currency. */
+  currencySymbol: string | null;
   reason: string | null;
   status: string;
   createdAt: string;
@@ -52,6 +55,7 @@ function toRow(o: OvertimeWithRelations): OvertimeRow {
     rate: `${Number(o.rateMultiplier)}x`,
     rateMultiplier: Number(o.rateMultiplier),
     amount: Math.round(o.amount / 100),
+    currencySymbol: payCurrencySymbol(o.employee),
     reason: o.reason,
     status: STATUS_TO_ROW[o.status],
     createdAt: o.createdAt.toISOString(),

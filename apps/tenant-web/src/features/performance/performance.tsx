@@ -33,7 +33,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api/client";
 import { usePerformance, usePerformanceCycles, usePerformanceObjectives, usePerformanceTemplates, useOneOnOnes, useEmployees } from "@/hooks/use-entities";
 import { useCalibrationBoard, useSetCalibrationRating } from "@/hooks/use-calibration";
-import { useCan } from "@/hooks/use-permission";
+import { useCan, usePermission } from "@/hooks/use-permission";
 import { useUser } from "@/lib/stores/auth-store";
 import type {
   PerformanceReview, PerformanceCycle, PerformanceObjective, PerformanceKeyResult,
@@ -185,6 +185,8 @@ export function PerformanceModule() {
   const canCreate = useCan("performance", "create");
   const canExport = useCan("performance", "export");
   const canManageTemplates = useCan("performance", "edit");
+  // Calibration is how managers and HR rate people, so it isn't shown to someone who only sees their own reviews.
+  const seesOthers = usePermission("performance", "view").scope !== "own";
   const [templatesOpen, setTemplatesOpen] = React.useState(false);
 
   const activeCycles = cycles.filter((c) => c.status === "ACTIVE").length;
@@ -233,7 +235,9 @@ export function PerformanceModule() {
           <TabsTrigger value="reviews" className="gap-1.5"><Users className="h-4 w-4" /> Reviews</TabsTrigger>
           <TabsTrigger value="okrs" className="gap-1.5"><Target className="h-4 w-4" /> OKRs</TabsTrigger>
           <TabsTrigger value="11s" className="gap-1.5"><MessageSquare className="h-4 w-4" /> 1:1s</TabsTrigger>
-          <TabsTrigger value="calibration" className="gap-1.5"><Sparkles className="h-4 w-4" /> Calibration</TabsTrigger>
+          {seesOthers && (
+            <TabsTrigger value="calibration" className="gap-1.5"><Sparkles className="h-4 w-4" /> Calibration</TabsTrigger>
+          )}
           <TabsTrigger value="cycles" className="gap-1.5"><CalendarClock className="h-4 w-4" /> Cycles</TabsTrigger>
         </TabsList>
 
@@ -246,9 +250,11 @@ export function PerformanceModule() {
         <TabsContent value="11s">
           <OneOnOnesList />
         </TabsContent>
-        <TabsContent value="calibration">
-          <CalibrationView cycles={cycles} />
-        </TabsContent>
+        {seesOthers && (
+          <TabsContent value="calibration">
+            <CalibrationView cycles={cycles} />
+          </TabsContent>
+        )}
         <TabsContent value="cycles">
           <CyclesList />
         </TabsContent>
@@ -1049,10 +1055,6 @@ function CalibrationView({ cycles }: { cycles: PerformanceCycle[] }) {
   const setRating = useSetCalibrationRating(cycleId || undefined);
   const [editingEmployeeId, setEditingEmployeeId] = React.useState<string | null>(null);
 
-  if (cycles.length === 0) {
-    return <EmptyState icon={Sparkles} title="No cycles yet" description="Create a review cycle first — calibration ratings are scoped to a cycle." />;
-  }
-
   const potentialLevels: PerformanceBoxRating[] = ["HIGH", "CORE", "LOW"];
   const perfLevels: PerformanceBoxRating[] = ["LOW", "CORE", "HIGH"];
   const entries = board?.entries ?? [];
@@ -1068,6 +1070,10 @@ function CalibrationView({ cycles }: { cycles: PerformanceCycle[] }) {
   }, [entries]);
 
   const editingEntry = entries.find((e) => e.employeeId === editingEmployeeId) ?? null;
+
+  if (cycles.length === 0) {
+    return <EmptyState icon={Sparkles} title="No cycles yet" description="Create a review cycle first — calibration ratings are scoped to a cycle." />;
+  }
 
   return (
     <div className="space-y-6">

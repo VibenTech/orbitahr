@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient, ApprovalStatus } from '@prisma/tenant-client';
+import { PAY_CURRENCY_SELECT, payCurrencySymbol } from '../utils/payCurrency';
 import type { PermissionScope } from '../utils/permissionScope';
 import { NotificationService } from './notificationService';
 import { resolveLeavePolicy, resolveWorkingDays } from './leaveRules';
@@ -16,7 +17,7 @@ const notificationService = new NotificationService();
 ──────────────────────────────────────────────────────────────────── */
 
 const ENCASHMENT_INCLUDE = {
-  employee: { select: { id: true, firstName: true, lastName: true, userId: true, departmentId: true, managerId: true } },
+  employee: { select: { id: true, firstName: true, lastName: true, userId: true, departmentId: true, managerId: true, ...PAY_CURRENCY_SELECT } },
   leaveType: { select: { id: true, name: true, code: true, color: true } },
 } satisfies Prisma.LeaveEncashmentInclude;
 
@@ -41,6 +42,8 @@ export interface LeaveEncashmentRow {
   ratePerDay: number;
   /** Major currency units (e.g. dollars). */
   amount: number;
+  /** The employee's pay currency; null = the workspace's base currency. */
+  currencySymbol: string | null;
   notes: string | null;
   rejectionReason: string | null;
   /** Lowercase display status ("pending" | "approved" | "rejected"). */
@@ -63,6 +66,7 @@ function toRow(e: EncashmentWithRelations): LeaveEncashmentRow {
     days: Number(e.days),
     ratePerDay: e.ratePerDay / 100,
     amount: e.amount / 100,
+    currencySymbol: payCurrencySymbol(e.employee),
     notes: e.notes ?? null,
     rejectionReason: e.rejectionReason ?? null,
     status: e.status.toLowerCase(),

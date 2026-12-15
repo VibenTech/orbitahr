@@ -14,6 +14,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import type { Column } from "@/components/shared/data-table";
 import { cn } from "@/lib/utils";
+import { useMoney } from "@/hooks/use-money";
 import { openActionById } from "@/lib/orbita/action-registry";
 import { useCan } from "@/hooks/use-permission";
 import { openConfirm } from "@/lib/orbita/modal-store";
@@ -411,8 +412,7 @@ function OpenRolesTable({ jobs, isLoading }: { jobs: Job[]; isLoading: boolean }
     CONTRACT: "warning",
     INTERN: "success",
   };
-  const money = (n?: number) =>
-    n == null ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
+  const money = useMoney();
 
   const columns: Column<Job>[] = [
     {

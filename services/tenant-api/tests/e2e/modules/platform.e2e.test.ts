@@ -80,6 +80,19 @@ describe('Documents — visibility, e-signature, dossier', () => {
     expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);
     expect(r.body.data.signatureStatus).toBe('declined');
   });
+  it('an employee adds a private file; folder, sharing and signature requests are for HR', async () => {
+    const own = { name: 'My degree', objectKey: objectKeyFor('degree') };
+    const r = await w.employee.api.post('/api/documents', own);
+    expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);
+    expect(r.body.data).toMatchObject({ visibility: 'private', folder: 'General', fileType: 'pdf', signatureStatus: 'none' });
+    for (const extra of [
+      { visibility: 'team' }, { visibility: 'company' }, { folder: 'Policies' },
+      { requireSignature: true, signerEmployeeId: w.peer.employeeId },
+    ]) {
+      expect((await w.employee.api.post('/api/documents', { ...own, ...extra })).status, JSON.stringify(extra)).toBe(403);
+    }
+    expect((await w.hr.api.post('/api/documents', { ...own, visibility: 'company', folder: 'Policies' })).status).toBeLessThan(300);
+  });
   it('employee dossier: HR files for anyone; an employee reads their own, not a peer\'s', async () => {
     const r = await w.hr.api.post('/api/employee-documents', { employeeId: w.employee.employeeId, title: 'Passport', category: 'ID', objectKey: await objectKeyFor('passport') });
     expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);

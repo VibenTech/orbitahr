@@ -8,9 +8,9 @@ The company document repository: shared files in folders, documents that need an
 ## Actors
 | Actor | What they do |
 |---|---|
-| **Employee** | Uploads and sees their own documents (`document:view/create` at `own`). Signs or declines documents sent to them. Sees documents shared at team, workspace or organisation level. |
+| **Employee** | Signs or declines documents sent to them. Uploads private files of their own (`document:view/create` at `own`), and nothing more: folder, visibility, sharing, tags and signature requests belong to HR. Sees documents shared at team, workspace or organisation level. |
 | **People Manager** | Sees their team's documents. |
-| **HR Manager** | Manages everything: folders, templates, generation, signature requests, reminders, employee dossiers. |
+| **HR Manager** | Manages everything: folders, visibility and sharing, templates, generation, signature requests, reminders, employee dossiers. |
 | **Super Admin** | Everything, including delete. |
 
 ## Key concepts
@@ -30,7 +30,7 @@ Files are uploaded first with `POST /api/uploads` (category-specific allowed fil
 
 ### E-signature
 1. HR marks a document as requiring a signature and names the signer. Status becomes `AWAITING`.
-2. The signer (and only the signer) calls `POST /:id/sign` → `SIGNED` with timestamp, or `POST /:id/decline` → `DECLINED`. Anyone else gets `You are not the assigned signer`. Only `AWAITING` documents can be signed (`Document is not awaiting signature`).
+2. Documents waiting on the signer are listed with **Sign** and **Decline** at the top of the E-Signatures tab, so they can be reached on a phone. The signer (and only the signer) calls `POST /:id/sign` → `SIGNED` with timestamp, or `POST /:id/decline` → `DECLINED`. Anyone else gets `You are not the assigned signer`. Only `AWAITING` documents can be signed (`Document is not awaiting signature`).
 3. `POST /:id/remind` (`document:edit`) sends the pending signer an in-app reminder (`Document has no pending signer to remind` otherwise).
 
 ### Generate from a template
@@ -40,7 +40,9 @@ Files are uploaded first with `POST /api/uploads` (category-specific allowed fil
 `/api/employee-documents`: an employee sees their own files, a manager their team's, HR everyone's (`You can only view your own documents`). Only HR/Admin can upload for someone else, or update or verify an entry.
 
 ## Access rules
-- A document's **visibility** decides who sees it: private (the owner, plus anyone whose `document:view` scope covers the owner — by default their manager at `team` and HR at `all`), **team** (the owner's department and direct reports), **workspace/organisation** (everyone — only people with `document:edit` may share a document this widely; an employee's own uploads are private or team). The person asked to sign always sees it.
+- A document's **visibility** decides who sees it: private (the owner, plus anyone whose `document:view` scope covers the owner — by default their manager at `team` and HR at `all`), **team** (the owner's department and direct reports), **workspace/organisation** (everyone). The person asked to sign always sees it.
+- **Only people with `document:edit` manage the library.** Anyone else's upload must be private, in the General folder, with no signature request; the API answers 403 otherwise, and the upload form doesn't show those fields.
+- Folder counts only include documents the caller can see.
 - Only the **assigned signer** can sign or decline. A manager can record the signature of a signer who has no login (name only). A document needing a signature must name a signer. Once signed, its file can't be replaced. The uploader is notified when it's signed or declined.
 - **Duplicate** needs sight of the original and makes a private copy. Bulk actions only apply to documents in the caller's scope.
 - File links (presign and proxy) apply the same checks as the document. Payslip files need `payroll:view` at `all`, résumés need `job:view`.

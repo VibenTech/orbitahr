@@ -133,7 +133,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
             // payload, while null tells the API to clear an existing salary.
             compute: (monthly) => (monthly === "" || monthly === undefined || monthly === null ? null : Number(monthly) * 12),
             helper: "Auto-calculated" },
-          { name: "currency", label: "Currency", type: "select", optionsSource: "currencies", default: "USD" },
+          { name: "currency", label: "Currency", type: "select", optionsSource: "currencies" },
           { name: "bankName", label: "Bank name", type: "text", placeholder: "Chase", catalogField: "bank_details" },
           { name: "bankAccountNumber", label: "Bank account number", type: "text", placeholder: "****4521", catalogField: "bank_details" },
           { name: "bankBranchCode", label: "Bank branch code", type: "text", placeholder: "SF-001", catalogField: "bank_details" },
@@ -341,8 +341,8 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Lead", value: "LEAD" },
         { label: "Manager", value: "MANAGER" },
       ]},
-      { name: "salaryMin", label: "Salary min (USD)", type: "number", placeholder: "80000", catalogField: "salary_range" },
-      { name: "salaryMax", label: "Salary max (USD)", type: "number", placeholder: "120000", catalogField: "salary_range" },
+      { name: "salaryMin", label: "Salary min", inBaseCurrency: true, type: "number", placeholder: "80000", catalogField: "salary_range" },
+      { name: "salaryMax", label: "Salary max", inBaseCurrency: true, type: "number", placeholder: "120000", catalogField: "salary_range" },
       { name: "deadline", label: "Application deadline", type: "date" },
       { name: "hiringManagerId", label: "Hiring manager", type: "select", optionsSource: "employees" },
       { name: "description", label: "Job description", type: "textarea", placeholder: "Describe the role, responsibilities, and requirements...", colSpan: 2, rows: 4 },
@@ -509,8 +509,8 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Fair", value: "FAIR" },
         { label: "Poor", value: "POOR" },
       ], default: "GOOD", required: true },
-      { name: "purchasePrice", label: "Purchase price (USD)", type: "number", placeholder: "2400", catalogField: "purchase_cost" },
-      { name: "currentValue", label: "Current value (USD)", type: "number", placeholder: "2400", catalogField: "value" },
+      { name: "purchasePrice", label: "Purchase price", inBaseCurrency: true, type: "number", placeholder: "2400", catalogField: "purchase_cost" },
+      { name: "currentValue", label: "Current value", inBaseCurrency: true, type: "number", placeholder: "2400", catalogField: "value" },
       { name: "purchaseDate", label: "Purchase date", type: "date" },
       { name: "location", label: "Storage location", type: "text", placeholder: "SF Office · Cabinet B" },
       { name: "vendor", label: "Vendor", type: "text", placeholder: "Apple" },
@@ -562,16 +562,16 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     fields: [
       { name: "objectKey", label: "File", type: "file", required: true, colSpan: 2, uploadCategory: "documents", accept: ".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp" },
       { name: "name", label: "Document name", type: "text", placeholder: "Q1 2025 Board Deck.pdf", required: true, colSpan: 2 },
-      { name: "folder", label: "Folder", type: "select", optionsSource: "documentFolders", required: true, default: "General" },
-      { name: "visibility", label: "Visibility", type: "select", options: [
+      { name: "folder", managersOnly: true, label: "Folder", type: "select", optionsSource: "documentFolders", required: true, default: "General" },
+      { name: "visibility", managersOnly: true, label: "Visibility", type: "select", options: [
         { label: "Private", value: "private" },
         { label: "Team", value: "team" },
         { label: "Company", value: "company" },
-      ]},
+      ], default: "private" },
       { name: "ownerEmployeeId", label: "On behalf of", type: "select", optionsSource: "employees", forOthers: true, helper: "Leave blank for yourself" },
-      { name: "requireSignature", label: "Require e-signature", type: "toggle" },
-      { name: "signerEmployeeId", label: "Signer", type: "select", optionsSource: "colleagues", helper: "Required if e-signature is enabled" },
-      { name: "tags", label: "Tags", type: "tags", placeholder: "Add tag + Enter", colSpan: 2 },
+      { name: "requireSignature", managersOnly: true, label: "Require e-signature", type: "toggle" },
+      { name: "signerEmployeeId", managersOnly: true, label: "Signer", type: "select", optionsSource: "colleagues", helper: "Required if e-signature is enabled" },
+      { name: "tags", managersOnly: true, label: "Tags", type: "tags", placeholder: "Add tag + Enter", colSpan: 2 },
     ],
   },
 
@@ -1221,8 +1221,8 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Standard", value: "standard" },
         { label: "Premium", value: "premium" },
       ]},
-      { name: "premium", label: "Monthly premium (USD)", type: "number", placeholder: "420", sensitive: true },
-      { name: "coverage", label: "Coverage amount", type: "number", placeholder: "50000" },
+      { name: "premium", label: "Monthly premium", inBaseCurrency: true, type: "number", placeholder: "420", sensitive: true },
+      { name: "coverage", label: "Coverage amount", inBaseCurrency: true, type: "number", placeholder: "50000" },
       { name: "description", label: "Description", type: "textarea", colSpan: 2 },
     ],
     onSubmit: (v) => `Benefit plan "${v.name}" created. Ready for enrollment.`,
@@ -1305,7 +1305,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Aggressive", value: "aggressive" },
       ], required: true },
       { name: "targetHc", label: "Target headcount", type: "number", placeholder: "268" },
-      { name: "budget", label: "Total budget (USD)", type: "number", placeholder: "25000000", sensitive: true },
+      { name: "budget", label: "Total budget", inBaseCurrency: true, type: "number", placeholder: "25000000", sensitive: true },
       { name: "timeframe", label: "Timeframe", type: "select", options: [
         { label: "6 months", value: "6m" },
         { label: "1 year", value: "1y" },
@@ -1585,11 +1585,11 @@ export function quickExport<T extends object>(label: string, rows: T[], columns?
   })();
 }
 
-/** One column per readable field: database ids and bookkeeping fields mean nothing in a spreadsheet. */
+/** One column per readable field: database ids, storage links and bookkeeping fields mean nothing in a spreadsheet. */
 function inferColumns<T extends object>(rows: T[]): CsvColumn<T>[] {
   const read = (row: T, key: string) => readableValue((row as Record<string, unknown>)[key]);
   return [...new Set(rows.flatMap((row) => Object.keys(row)))]
-    .filter((key) => !/^id$|Id$|^(deletedAt|updatedAt|avatar|avatarUrl)$/.test(key))
+    .filter((key) => !/^id$|Id$|Url$|^(deletedAt|updatedAt|avatar|currencySymbol)$/.test(key))
     .filter((key) => rows.some((row) => read(row, key) !== ""))
     .map((key) => ({
       header: key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/^./, (ch) => ch.toUpperCase()),
@@ -1597,7 +1597,19 @@ function inferColumns<T extends object>(rows: T[]): CsvColumn<T>[] {
     }));
 }
 
+/** "2026-12-14" for a calendar date, "2026-12-14 12:49" (local) for a moment in time. */
+function readableDate(iso: string): string {
+  if (iso.slice(11, 19) === "00:00:00") return iso.slice(0, 10);
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+
 function readableValue(value: unknown): string | number {
+  if (typeof value === "string" && ISO_TIMESTAMP.test(value)) return readableDate(value);
   if (typeof value === "number" || typeof value === "string") return value;
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (value && typeof value === "object" && !Array.isArray(value)) {

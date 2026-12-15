@@ -223,8 +223,8 @@ export function AttendanceModule() {
     for (const a of attendance) {
       if (new Date(a.date) < weekAgo) continue;
       const row = byDept.get(a.department) ?? { name: a.department, onTime: 0, late: 0, absent: 0 };
-      if (a.status === "PRESENT") row.onTime += 1;
-      else if (a.status === "LATE") row.late += 1;
+      if (a.status === "LATE" || (cameIn(a) && a.isLate)) row.late += 1;
+      else if (cameIn(a)) row.onTime += 1;
       else if (a.status === "ABSENT") row.absent += 1;
       byDept.set(a.department, row);
     }
@@ -253,7 +253,7 @@ export function AttendanceModule() {
       />
 
       {/* Self-service punch controls for the signed-in employee. */}
-      <LivePunchCard />
+      <LivePunchCard className="my-4" />
 
       {/* The server returns at most 500 records per page. Attendance grows as
           employees × days, so a busy workspace overruns that easily — say so
@@ -409,10 +409,10 @@ export function AttendanceModule() {
                 <CardTitle>Today&apos;s Check-ins</CardTitle>
                 <CardDescription>Live clock-in records · updates every 30s</CardDescription>
               </div>
-              <Badge variant="success" dot>{attendance.length} active</Badge>
+              <Badge variant="success" dot>{todayRows.filter((a) => a.checkIn && !a.checkOut).length} active</Badge>
             </CardHeader>
             <CardContent>
-              <TodayCheckInsTable attendance={attendance} isLoading={isLoading} isError={attError} onRetry={refetchAtt} displayName={displayName} displayDept={displayDept} />
+              <TodayCheckInsTable attendance={todayRows} isLoading={isLoading} isError={attError} onRetry={refetchAtt} displayName={displayName} displayDept={displayDept} />
             </CardContent>
           </Card>
         </TabsContent>
@@ -424,7 +424,7 @@ export function AttendanceModule() {
             <div className="flex items-center justify-center py-16">
               <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
             </div>
-          ) : attendance.length === 0 ? (
+          ) : todayRows.length === 0 ? (
             <EmptyState
               icon={Wifi}
               title="No live check-ins"
@@ -434,7 +434,7 @@ export function AttendanceModule() {
             />
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {attendance.map((a) => {
+              {todayRows.map((a) => {
                 const Src = SOURCE_ICON[a.source];
                 return (
                   <Card key={a.id} className="p-4">

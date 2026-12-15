@@ -26,7 +26,12 @@ import {
   Megaphone,
   FolderKanban,
   Award,
+  type LucideIcon,
 } from "lucide-react";
+import { ALL_NAV_ITEMS } from "@/config/nav-config";
+import { useCan, usePermissions } from "@/hooks/use-permission";
+import { isFeatureEnabled } from "@/lib/orbita/feature-gate";
+import { getModuleForNavItem } from "@/lib/orbita/nav-access";
 import { openActionById } from "@/lib/orbita/action-registry";
 import { useUnreadCount } from "@/hooks/use-notifications-data";
 import { useUser, useLogout } from "@/lib/stores/auth-store";
@@ -42,6 +47,25 @@ import {
   DropdownMenuShortcut,
 } from "@/components/ui/dropdown-menu";
 
+/** Each entry is offered only to people who can create in that module. */
+const QUICK_CREATE: { actionId: string; module: string; label: string; icon: LucideIcon }[] = [
+  { actionId: "create-employee", module: "employee", label: "Add employee", icon: UserCircle },
+  { actionId: "create-leave", module: "leave", label: "Request leave", icon: CalendarDays },
+  { actionId: "create-expense", module: "expense", label: "Expense claim", icon: Receipt },
+  { actionId: "create-job", module: "job", label: "Job posting", icon: Briefcase },
+  { actionId: "create-announcement", module: "announcements", label: "Announcement", icon: Megaphone },
+  { actionId: "create-project", module: "projects", label: "New project", icon: FolderKanban },
+  { actionId: "create-kudos", module: "recognition", label: "Give kudos", icon: Award },
+];
+const QUICK_CREATE_CHECKS = QUICK_CREATE.map(({ module }) => ({ module, action: "create" as const }));
+const EMPTY_FEATURES: string[] = [];
+
+/** The plan includes the module's page (modules with no feature flag always do). */
+function moduleInPlan(module: string, features: string[]): boolean {
+  const item = ALL_NAV_ITEMS.find((i) => getModuleForNavItem(i.id) === module);
+  return !item?.feature || isFeatureEnabled(item, features);
+}
+
 export function Topbar() {
   const {
     setCommandOpen,
@@ -53,6 +77,12 @@ export function Topbar() {
   } = useUiStore();
   const user = useUser();
   const logout = useLogout();
+  const features = user?.features ?? EMPTY_FEATURES;
+  const createPerms = usePermissions(QUICK_CREATE_CHECKS);
+  const createItems = QUICK_CREATE.filter(
+    ({ module }) => createPerms[`${module}:create`]?.allowed && moduleInPlan(module, features),
+  );
+  const canOpenSettings = useCan("settings", "view");
   const { theme, setTheme } = useTheme();
   const { data: unreadCount = 0 } = useUnreadCount();
   const [mounted, setMounted] = React.useState(false);
@@ -105,6 +135,7 @@ export function Topbar() {
 
       <div className="flex flex-1 items-center justify-end gap-1.5 sm:gap-2">
         {/* Quick add */}
+        {createItems.length > 0 && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="gradient" size="sm" className="hidden sm:inline-flex gap-1.5" aria-label="Quick create">
@@ -117,35 +148,14 @@ export function Topbar() {
               Quick create
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="gap-2" onClick={() => openActionById("create-employee")}>
-              <UserCircle className="h-4 w-4" /> Add employee
-              <DropdownMenuShortcut>⇧E</DropdownMenuShortcut>
-            </DropdownMenuItem>
-            <DropdownMenuItem className="gap-2" onClick={() => openActionById("create-leave")}>
-              <CalendarDays className="h-4 w-4" /> Request leave
-              <DropdownMenuShortcut>⇧L</DropdownMenuShortcut>
-            </DropdownMenuItem>
-            <DropdownMenuItem className="gap-2" onClick={() => openActionById("create-expense")}>
-              <Receipt className="h-4 w-4" /> Expense claim
-              <DropdownMenuShortcut>⇧X</DropdownMenuShortcut>
-            </DropdownMenuItem>
-            <DropdownMenuItem className="gap-2" onClick={() => openActionById("create-job")}>
-              <Briefcase className="h-4 w-4" /> Job posting
-              <DropdownMenuShortcut>⇧J</DropdownMenuShortcut>
-            </DropdownMenuItem>
-            <DropdownMenuItem className="gap-2" onClick={() => openActionById("create-announcement")}>
-              <Megaphone className="h-4 w-4" /> Announcement
-              <DropdownMenuShortcut>⇧A</DropdownMenuShortcut>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem className="gap-2" onClick={() => openActionById("create-project")}>
-              <FolderKanban className="h-4 w-4" /> New project
-            </DropdownMenuItem>
-            <DropdownMenuItem className="gap-2" onClick={() => openActionById("create-kudos")}>
-              <Award className="h-4 w-4" /> Give kudos
-            </DropdownMenuItem>
+            {createItems.map(({ actionId, label, icon: Icon }) => (
+              <DropdownMenuItem key={actionId} className="gap-2" onClick={() => openActionById(actionId)}>
+                <Icon className="h-4 w-4" /> {label}
+              </DropdownMenuItem>
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
+        )}
 
         {/* AI Assistant */}
         <Button
@@ -240,10 +250,11 @@ export function Topbar() {
             <DropdownMenuItem className="gap-2" onClick={() => window.location.href = "/profile"}>
               <UserCircle className="h-4 w-4" /> My profile
             </DropdownMenuItem>
-            <DropdownMenuItem className="gap-2" onClick={() => window.location.href = "/settings"}>
-              <Settings className="h-4 w-4" /> Settings
-              <DropdownMenuShortcut>⌘,</DropdownMenuShortcut>
-            </DropdownMenuItem>
+            {canOpenSettings && (
+              <DropdownMenuItem className="gap-2" onClick={() => window.location.href = "/settings"}>
+                <Settings className="h-4 w-4" /> Settings
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem className="gap-2" onClick={() => setCommandOpen(true)}>
               <Keyboard className="h-4 w-4" /> Keyboard shortcuts
               <DropdownMenuShortcut>⌘K</DropdownMenuShortcut>
