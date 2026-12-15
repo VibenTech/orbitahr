@@ -511,7 +511,7 @@ function ScheduleView({
                     </div>
 
                     {/* Status + action buttons */}
-                    <div className="flex items-center justify-between gap-2 sm:w-auto sm:shrink-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2 sm:w-auto sm:shrink-0 sm:flex-nowrap">
                       <Badge variant={statusVariant[iv.status] || "secondary"} dot>
                         {statusLabel}
                       </Badge>

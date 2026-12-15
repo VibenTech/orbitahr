@@ -337,7 +337,7 @@ export function OvertimeModule() {
               <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
             </div>
           ) : !policy ? (
-            <EmptyState icon={Briefcase} title="No overtime policy configured" description="An HR admin can set daily/weekly thresholds and rates for this workspace." />
+            <EmptyState icon={Briefcase} title="No overtime policy configured" description="Daily and weekly thresholds and rates appear here once a policy is set up for this workspace." />
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <RuleCard icon={Clock} tone="default" title="Daily overtime threshold" value={policy.dailyThresholdHours ? `After ${policy.dailyThresholdHours}h` : "Not set"} detail={`Hours worked beyond the daily threshold accrue at ${policy.baseMultiplier}× base rate.`} />

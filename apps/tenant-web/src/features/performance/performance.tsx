@@ -190,7 +190,8 @@ export function PerformanceModule() {
   const [templatesOpen, setTemplatesOpen] = React.useState(false);
 
   const activeCycles = cycles.filter((c) => c.status === "ACTIVE").length;
-  const dueCount = reviews.filter((r) => r.status !== "COMPLETED").length;
+  // A submitted review is written; it only waits for sign-off. Same rule as the dashboard.
+  const dueCount = reviews.filter((r) => r.status === "NOT_STARTED" || r.status === "IN_PROGRESS").length;
   const completedCount = reviews.filter((r) => r.status === "COMPLETED").length;
   const scoredReviews = reviews.filter((r) => typeof r.score === "number" && (r.score ?? 0) > 0);
   const avgScore = scoredReviews.length > 0 ? scoredReviews.reduce((s, r) => s + (r.score || 0), 0) / scoredReviews.length : 0;
@@ -543,7 +544,7 @@ function OkrsGrid() {
           const avg = Math.round(items.reduce((s, o) => s + o.progress, 0) / items.length);
           return (
             <div key={team} className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <h3 className="text-sm font-semibold text-foreground">{team}</h3>
                   <Badge variant="secondary">{items.length} objectives</Badge>

@@ -40,6 +40,8 @@ On check-in, the system picks the employee's assignment covering that date (late
 | Template needs at least one shift | `At least one shift is required` |
 | Applying an empty roster or template fails | `This roster has no employees to apply` / `This roster has no shifts to apply` / `This template has no shifts to apply` |
 
+**Archiving an assignment** that has started ends it yesterday; one that hasn't started is removed.
+
 ## Permissions
 <!-- BEGIN:defaults schedules -->
 | Module | Super Admin | HR Manager | People Manager | Employee |

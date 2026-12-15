@@ -18,6 +18,7 @@ Runs wellbeing programmes (step challenges, mindfulness, fitness…) that employ
 
 ## Workflows
 1. **Create a programme** — `POST /api/wellness`.
+   Edit with `PATCH /api/wellness/:id` (only the fields sent change); sending `archivedAt` archives it.
 2. **Enroll** — `POST /api/wellness/:id/enroll` enrols the **caller**. They need an employee profile (`You need an employee profile to enroll`) and the programme must be active (`Program not found or inactive`).
 3. **Track progress** — `PUT /api/wellness/participation/:participationId` updates score, streak and status.
 4. **Insight** — `GET /stats` (programme and participation totals), `GET /participation` (all participations), `GET /:id/leaderboard` (top participants).
@@ -43,6 +44,7 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | GET | `/api/wellness/:id/leaderboard` | `wellness:view` |
 | GET | `/api/wellness/:id` | `wellness:view` |
 | POST | `/api/wellness` | `wellness:create` |
+| PATCH | `/api/wellness/:id` | `wellness:edit` |
 | PUT | `/api/wellness/:id` | `wellness:edit` |
 | DELETE | `/api/wellness/:id` | `wellness:delete` |
 | POST | `/api/wellness/:id/enroll` | `wellness:create` |

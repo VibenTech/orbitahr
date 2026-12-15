@@ -312,6 +312,14 @@ describe('Settings', () => {
     expect(rowsOf(await w.hr.api.get('/api/perks')).some((p) => p.id === perk)).toBe(true);
     expect([400, 404]).toContain((await w.hr.api.post('/api/trash/martians/x/restore')).status);
   });
+  it('trash: HR can restore but not delete for good; the owner can', async () => {
+    const perk = idOf(await w.hr.api.post('/api/perks', { name: w.uniq('Gym') }));
+    expect((await w.owner.api.del(`/api/perks/${perk}`)).status).toBeLessThan(300);
+    expect((await w.hr.api.del(`/api/trash/perks/${perk}`)).status).toBe(403);
+    expect(await db.perk.findUnique({ where: { id: perk } })).not.toBeNull();
+    expect((await w.owner.api.del(`/api/trash/perks/${perk}`)).status).toBeLessThan(300);
+    expect(await db.perk.findUnique({ where: { id: perk } })).toBeNull();
+  });
   it('trash does not reveal another workspace\'s deleted records', async () => {
     const theirs = idOf(await w.outsider.api.post('/api/perks', { name: w.uniq('B perk') }));
     await db.perk.update({ where: { id: theirs }, data: { deletedAt: new Date() } });

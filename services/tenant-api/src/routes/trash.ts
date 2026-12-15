@@ -103,7 +103,8 @@ router.post('/:entity/:id/restore', requirePermission('settings:edit'), async (r
 });
 
 // DELETE /api/trash/:entity/:id — permanent hard-delete (only for rows already in trash).
-router.delete('/:entity/:id', requirePermission('settings:edit'), async (req: Request, res: Response): Promise<void> => {
+// Needs settings:delete, not edit: HR can restore records but not destroy them.
+router.delete('/:entity/:id', requirePermission('settings:delete'), async (req: Request, res: Response): Promise<void> => {
   const e = findEntity(String(req.params['entity']));
   if (!e) {
     res.status(404).json(errorResponse('Unknown entity'));

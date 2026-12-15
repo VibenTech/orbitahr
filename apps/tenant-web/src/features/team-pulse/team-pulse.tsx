@@ -484,8 +484,8 @@ function SurveysTab({ surveys, isLoading, onExport }: { surveys: PulseSurvey[]; 
             id={r.id}
             name={r.title || r.name || ""}
             editActionId="create-survey"
-            approveStatus="active"
-            rejectStatus="closed"
+            approveStatus={r.status.toUpperCase() === "ACTIVE" ? undefined : "active"}
+            rejectStatus={r.status.toUpperCase() === "ACTIVE" ? "closed" : undefined}
             approveCopy={{ label: "Launch", done: "launched" }}
             rejectCopy={{ label: "Close", done: "closed" }}
           />

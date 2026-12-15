@@ -19,7 +19,7 @@ Records workplace incidents and the formal actions taken (warnings, suspensions�
 ## Workflow
 - Every route is limited to the caller's workspace and `disciplinary` scope. Nobody can open or handle a case about themselves, the investigator can't be the subject, the reported date can't be in the future, and reopening or appealing clears the resolution date.
 1. **Open a case** — `POST /api/disciplinary`. The case number is generated, and the employee is notified (`disciplinaryActionIssued`).
-2. **Investigate and act** — update status, action date, investigator, notes.
+2. **Investigate and act** — update status, reported date, description, action date, investigator, notes. Edits get the same checks as opening a case. An appealed case can be resolved or, if the appeal is upheld, withdrawn.
 3. **Close** — set `RESOLVED` with a resolution, `WITHDRAWN`, or `APPEALED` when contested.
 4. **Stats** — `GET /api/disciplinary/stats` returns open cases, cases resolved in the last 90 days, cases by type over the last 90 days, and resolution times.
 
@@ -44,6 +44,7 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | GET | `/api/disciplinary/stats` | `disciplinary:view` |
 | GET | `/api/disciplinary/:id` | `disciplinary:view` |
 | POST | `/api/disciplinary` | `disciplinary:create` |
+| PATCH | `/api/disciplinary/:id` | `disciplinary:edit` |
 | PUT | `/api/disciplinary/:id` | `disciplinary:edit` |
 | POST | `/api/disciplinary/bulk` | `disciplinary:delete` |
 | DELETE | `/api/disciplinary/:id` | `disciplinary:delete` |

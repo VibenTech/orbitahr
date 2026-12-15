@@ -7,8 +7,11 @@ import { hasPermission } from '../utils/hasPermission';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
+import { NotificationService } from '../services/notificationService';
+import { isDecidingOwnRequest } from '../utils/ownDecision';
 
 const router = Router();
+const notificationService = new NotificationService();
 
 const employeeSelect = {
   id: true,
@@ -276,6 +279,17 @@ router.patch(
         res.status(404).json(errorResponse('Redemption not found'));
         return;
       }
+      if (isDecidingOwnRequest(req.user!, existing.employeeId)) {
+        res.status(403).json(errorResponse('You cannot decide your own reward request'));
+        return;
+      }
+      // Rejecting gives the points back, so a rejected request can't be reopened:
+      // the points may already be spent on something else.
+      const next: Record<string, string[]> = { PENDING: ['APPROVED', 'REDEEMED', 'REJECTED'], APPROVED: ['REDEEMED', 'REJECTED'] };
+      if (!next[existing.status]?.includes(req.body.status)) {
+        res.status(400).json(errorResponse(`This request was already ${existing.status.toLowerCase()}`));
+        return;
+      }
       const updated = await (db as any).rewardRedemption.update({
         where: { id: existing.id },
         data: {
@@ -289,6 +303,17 @@ router.patch(
           rewardItem: true,
         },
       });
+      const outcome: Record<string, string> = {
+        APPROVED: `Your request for ${updated.rewardItem.name} was approved.`,
+        REDEEMED: `${updated.rewardItem.name} has been handed over to you.`,
+        REJECTED: `Your request for ${updated.rewardItem.name} was rejected. Your ${updated.pointsSpent} points are back in your balance.`,
+      };
+      void notificationService.requestDecided({
+        employeeId: existing.employeeId,
+        title: `Reward request ${req.body.status.toLowerCase()}`,
+        message: outcome[req.body.status]!,
+        good: req.body.status !== 'REJECTED', category: 'recognition', actionUrl: '/recognition',
+      }, db);
       res.json(successResponse(updated, 'Redemption updated'));
     } catch (err) {
       logApiError(req, 'rewards.PATCH_redemption', err);

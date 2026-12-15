@@ -1540,6 +1540,7 @@ export function openEditSheet(
     ...base,
     id: `edit-${entity}-${editId}`,
     title: overrides?.title ?? `Edit`,
+    description: undefined, // the registry text describes creating one
     submitLabel: "Save changes",
     crudEntity: entity,
     crudMode: "update" as const,

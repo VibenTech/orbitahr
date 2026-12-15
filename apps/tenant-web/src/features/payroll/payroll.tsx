@@ -21,6 +21,7 @@ import { EntityRowActions } from "@/components/shared/row-actions";
 import { performStatusChange } from "@/services/crud-dispatcher";
 import { useCan } from "@/hooks/use-permission";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 import { useDepartments, usePayroll, usePayrollComponents, useEmployeeCompensation, useTaxSchemes } from "@/hooks/use-entities";
 import { useBaseCurrency } from "@/hooks/use-base-currency";
 import { formatCurrency, formatCurrencyCompact } from "@/lib/format-currency";
@@ -120,7 +121,7 @@ export function PayrollModule() {
 
   const processingRun = rows.find((r) => r.status === "processing");
   const activeNet = rows
-    .filter((r) => r.status === "paid" || r.status === "processing" || r.status === "approved")
+    .filter((r) => r.status === "processing" || r.status === "approved")
     .reduce((s, r) => s + (r.netTotal || 0), 0);
   const processedEmployees = rows.length > 0 ? Math.max(...rows.map((r) => r.employeeCount || 0)) : 0;
 
@@ -164,7 +165,7 @@ export function PayrollModule() {
             </div>
           }
         />
-        <StatCard label="Net (Active Runs)" value={compact(activeNet, baseCurrency.symbol)} icon={DollarSign} tone="success" />
+        <StatCard label="Net to Pay" value={compact(activeNet, baseCurrency.symbol)} icon={DollarSign} tone="success" />
         <StatCard label="Processed" value={processedEmployees} icon={Users} tone="info" />
         <StatCard label="Total Runs" value={rows.length} icon={TrendingUp} tone="warning" />
       </div>
@@ -207,6 +208,7 @@ export function PayrollModule() {
 /* ------------------------------------------------------------------ */
 
 function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean }) {
+  const queryClient = useQueryClient();
   const canCreate = useCan("payroll", "create");
   const baseCurrency = useBaseCurrency();
   const canEditPayroll = useCan("payroll", "edit");
@@ -218,9 +220,10 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
     try {
       await payrollApi.generate(id);
       toast.success(`${period} generated`);
-    } catch {
-      toast.error("Failed to generate payroll run");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to generate payroll run");
     }
+    await queryClient.invalidateQueries({ queryKey: ["payroll"] });
   };
 
   const columns: Column<PayrollRun>[] = [

@@ -47,11 +47,13 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | Method | Path | Required permission |
 |---|---|---|
 | GET | `/api/interviews/panels` | `interviews:view` |
+| GET | `/api/interviews/panels/:id` | `interviews:view` |
 | POST | `/api/interviews/panels` | `interviews:create` |
 | PATCH | `/api/interviews/panels/:id` | `interviews:edit` |
 | PUT | `/api/interviews/panels/:id` | `interviews:edit` |
 | DELETE | `/api/interviews/panels/:id` | `interviews:delete` |
 | GET | `/api/interviews/templates` | `interviews:view` |
+| GET | `/api/interviews/templates/:id` | `interviews:view` |
 | POST | `/api/interviews/templates` | `interviews:create` |
 | PATCH | `/api/interviews/templates/:id` | `interviews:edit` |
 | PUT | `/api/interviews/templates/:id` | `interviews:edit` |

@@ -54,7 +54,7 @@ All writes require `settings:edit`.
 `GET /api/settings/job-board`; `PUT /job-board/cors-origins` (allowed website origins for the public [Career API](job.md#public-career-api)); `POST /job-board/rotate-apply-secret` (issues a new apply secret, shown once).
 
 ### Trash
-`GET /api/trash` (`settings:view`) lists soft-deleted records. `POST /api/trash/:entity/:id/restore` brings one back and `DELETE /api/trash/:entity/:id` removes it permanently (`settings:edit`). It covers **employees, documents, expenses, assets, projects, disciplinary cases, disciplinary policies, perks, announcements, benefit plans, jobs, compliance policies, compliance documents, trainings, certifications, audit findings, compliance reports, succession plans and workforce scenarios**. Other soft-deleted records aren't listed here.
+`GET /api/trash` (`settings:view`) lists soft-deleted records. `POST /api/trash/:entity/:id/restore` brings one back (`settings:edit`) and `DELETE /api/trash/:entity/:id` removes it permanently (`settings:delete`, which HR Managers don't hold by default, so they can restore but not destroy). It covers **employees, documents, expenses, assets, projects, disciplinary cases, disciplinary policies, perks, announcements, benefit plans, jobs, compliance policies, compliance documents, trainings, certifications, audit findings, compliance reports, succession plans and workforce scenarios**. Other soft-deleted records aren't listed here.
 
 ### Tenant settings & features
 `GET /api/tenant/settings`, `PUT /api/tenant/settings` (`settings:edit`) and `GET /api/tenant/features` (the plan's enabled modules).
@@ -127,7 +127,7 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | GET | `/api/cities` | Any signed-in user |
 | GET | `/api/trash` | `settings:view` |
 | POST | `/api/trash/:entity/:id/restore` | `settings:edit` |
-| DELETE | `/api/trash/:entity/:id` | `settings:edit` |
+| DELETE | `/api/trash/:entity/:id` | `settings:delete` |
 | POST | `/api/uploads` | Any signed-in user |
 | GET | `/api/uploads/presign` | Any signed-in user |
 | GET | `/api/uploads/tenants/:slug/:category/:filename` | Any signed-in user |

@@ -949,6 +949,7 @@ export type AwardNomination = BaseEntity & {
   nominatedById: string;
   note?: string | null;
   status: "PENDING" | "APPROVED" | "REJECTED";
+  award?: { id: string; name: string } | null;
   nominee?: RecognitionEmployeeSnapshot | null;
   nominatedBy?: RecognitionEmployeeSnapshot | null;
 };

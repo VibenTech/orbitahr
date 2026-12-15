@@ -36,8 +36,9 @@ import { openActionById, quickExport } from "@/lib/orbita/action-registry";
 import { EntityRowActions, RowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
 import { useRecognition, useAwards, useRewardItems, useRewardRedemptions } from "@/hooks/use-entities";
-import { useRecognitionStats, useRecognitionLeaderboard, useDeptLeaderboard, useNominateAward, useRedeemReward, useRewardBalance, useUpdateRedemption } from "@/hooks/use-recognition-data";
+import { useRecognitionStats, useRecognitionLeaderboard, useDeptLeaderboard, useNominateAward, usePendingNominations, useDecideNomination, useRedeemReward, useRewardBalance, useUpdateRedemption } from "@/hooks/use-recognition-data";
 import { useCan } from "@/hooks/use-permission";
+import { useCanDecide } from "@/hooks/use-can-decide";
 import { openAction, openConfirm } from "@/lib/orbita/modal-store";
 import { useUser } from "@/lib/stores/auth-store";
 import type { Recognition, Award as AwardType, RewardRedemption, LeaderboardEntry, DeptLeaderboardEntry } from "@/types";
@@ -582,6 +583,55 @@ function LeaderboardTab() {
 /*  Awards tab                                                         */
 /* ------------------------------------------------------------------ */
 
+/** Nominations HR still has to decide. Renders nothing when there are none. */
+function PendingNominations() {
+  const canApprove = useCan("recognition", "approve");
+  const canDecide = useCanDecide();
+  const { data: waiting = [] } = usePendingNominations(canApprove);
+  const decide = useDecideNomination();
+  if (!canApprove || waiting.length === 0) return null;
+
+  const onDecide = (id: string, status: "APPROVED" | "REJECTED") =>
+    decide.mutate({ id, status }, {
+      onSuccess: () => toast.success(status === "APPROVED" ? "Award given" : "Nomination declined"),
+      onError: (e) => toast.error(e.message),
+    });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-[15px]">Nominations waiting</CardTitle>
+        <CardDescription className="text-xs">Approve to give the award. The person is told when they win.</CardDescription>
+      </CardHeader>
+      <CardContent className="divide-y divide-border pt-0">
+        {waiting.map((n) => {
+          const who = `${n.nominee?.firstName ?? ""} ${n.nominee?.lastName ?? ""}`.trim();
+          return (
+            <div key={n.id} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <EmployeeAvatar name={who || "—"} size="sm" />
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-foreground">{who} · {n.award?.name}</p>
+                  <p className="text-[12px] text-muted-foreground">
+                    Nominated by {n.nominatedBy?.firstName} {n.nominatedBy?.lastName}
+                    {n.note ? ` — ${n.note}` : ""}
+                  </p>
+                </div>
+              </div>
+              {canDecide(n.nomineeId) && (
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" disabled={decide.isPending} onClick={() => onDecide(n.id, "REJECTED")}>Decline</Button>
+                  <Button size="sm" disabled={decide.isPending} onClick={() => onDecide(n.id, "APPROVED")}>Approve</Button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </CardContent>
+    </Card>
+  );
+}
+
 function AwardsTab() {
   const { items: awards, isLoading } = useAwards();
   const canManage = useCan("recognition", "edit");
@@ -626,6 +676,8 @@ function AwardsTab() {
   }
 
   return (
+    <div className="space-y-4">
+    <PendingNominations />
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
       {awards.map((a) => {
         const tone = a.tone && AWARD_TONE[a.tone] ? a.tone : "primary";
@@ -670,6 +722,7 @@ function AwardsTab() {
         );
       })}
     </div>
+    </div>
   );
 }
 
@@ -680,6 +733,9 @@ function AwardsTab() {
 function RewardsTab() {
   const { items: redemptions, isLoading } = useRewardRedemptions();
   const updateRedemption = useUpdateRedemption();
+  const canDecide = useCanDecide();
+  const decide = (id: string, status: string, done: string) =>
+    updateRedemption.mutate({ id, status }, { onSuccess: () => toast.success(done), onError: (e) => toast.error(e.message) });
   const canApprove = useCan("recognition", "approve");
   const canExport = useCan("recognition", "export");
 
@@ -751,11 +807,13 @@ function RewardsTab() {
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end">
-          <RowActions module="recognition" items={[
-            { label: "Approve", permissionAction: "approve", onClick: () => updateRedemption.mutate({ id: r.id, status: "APPROVED" }, { onSuccess: () => toast.success("Approved") }) },
-            { label: "Mark Redeemed", permissionAction: "edit", onClick: () => updateRedemption.mutate({ id: r.id, status: "REDEEMED" }, { onSuccess: () => toast.success("Marked as redeemed") }) },
-            { label: "Reject", permissionAction: "approve", onClick: () => updateRedemption.mutate({ id: r.id, status: "REJECTED" }, { onSuccess: () => toast.error("Rejected") }), tone: "destructive" },
-          ]} />
+          {(r.status === "PENDING" || r.status === "APPROVED") && canDecide(r.employeeId) && (
+            <RowActions module="recognition" items={[
+              ...(r.status === "PENDING" ? [{ label: "Approve", permissionAction: "approve" as const, onClick: () => decide(r.id, "APPROVED", "Approved") }] : []),
+              { label: "Mark redeemed", permissionAction: "approve", onClick: () => decide(r.id, "REDEEMED", "Marked as redeemed") },
+              { label: "Reject", permissionAction: "approve", onClick: () => decide(r.id, "REJECTED", "Rejected. The points went back to the employee."), tone: "destructive" },
+            ]} />
+          )}
         </div>
       ),
     },

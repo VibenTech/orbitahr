@@ -22,7 +22,7 @@ Only **scenarios** are stored. Every other view is **computed live** from employ
 | Headcount | `GET /api/workforce/headcount` | Employees by department. |
 | Capacity | `GET /api/workforce/capacity` | Current staff vs planned / open requisitions. |
 | Forecast | `GET /api/workforce/forecast` | Projection from current headcount and open jobs. |
-| Budget | `GET /api/workforce/budget` | Salary cost by department. |
+| Budget | `GET /api/workforce/budget` | Salary cost by department, from each person's open compensation (annualised). Terminated employees aren't counted. |
 
 **Scenario** — name (required), type, target headcount, budget (cents), timeframe, notes. Scenarios can be created, edited, duplicated and bulk-deleted.
 

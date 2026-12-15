@@ -19,7 +19,9 @@ import { formatDateOnly } from "@/lib/date-only";
 export function TrashModule() {
   const workspaceId = useActiveWorkspaceId();
   const qc = useQueryClient();
-  const canManage = useCan("settings", "edit");
+  const canRestore = useCan("settings", "edit");
+  const canPurge = useCan("settings", "delete");
+  const canManage = canRestore || canPurge;
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["trash", workspaceId],
@@ -49,7 +51,7 @@ export function TrashModule() {
     <ModuleScaffold>
       <PageHeader
         title="Trash"
-        description="Records you've deleted are kept here. Restore them, or delete them permanently."
+        description={canPurge ? "Deleted records are kept here. Restore them, or delete them permanently." : "Deleted records are kept here."}
         icon={<Trash2 className="h-5 w-5" />}
       />
 
@@ -92,7 +94,7 @@ export function TrashModule() {
                     {canManage && (
                       <td className="px-4 py-2.5">
                         <div className="flex items-center justify-end gap-1.5">
-                          <Button
+                          {canRestore && <Button
                             variant="outline"
                             size="sm"
                             className="gap-1.5"
@@ -100,8 +102,8 @@ export function TrashModule() {
                             onClick={() => restore.mutate(it)}
                           >
                             <RotateCcw className="h-3.5 w-3.5" /> Restore
-                          </Button>
-                          <Button
+                          </Button>}
+                          {canPurge && <Button
                             variant="ghost"
                             size="sm"
                             className="gap-1.5 text-muted-foreground hover:text-destructive"
@@ -116,7 +118,7 @@ export function TrashModule() {
                             }
                           >
                             <Trash2 className="h-3.5 w-3.5" /> Delete forever
-                          </Button>
+                          </Button>}
                         </div>
                       </td>
                     )}

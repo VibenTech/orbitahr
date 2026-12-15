@@ -47,7 +47,7 @@ Start/end break is allowed only after check-in and before check-out, and only on
    - `isHalfDay = totalHours < halfDayUnderHours` — default **4h**. A half day sets status `HALF_DAY`.
 
 ### Manual entry
-HR (or an employee for themselves, at `own` scope) can create a record with explicit times via `POST /api/attendance`. Times are `HH:mm` or ISO timestamps. If no status is given, it's derived: `HALF_DAY` when under the half-day threshold, else `PRESENT`. The actor's scope is enforced against the target employee (`Access denied: employee out of scope`).
+HR (or an employee for themselves, at `own` scope) can create a record with explicit times via `POST /api/attendance`. Times are `HH:mm` or ISO timestamps. If no status is given, it's derived: `HALF_DAY` when under the half-day threshold, else `PRESENT`. The actor's scope is enforced against the target employee (`Access denied: employee out of scope`). The Attendance page shows **Add record** to anyone whose create scope is wider than `own`.
 
 ### Approval
 Each entry has a separate **approval status** (`PENDING` → `APPROVED` / `REJECTED`). Approvers send `{ status: "APPROVED" }` or `"REJECTED"` to `PATCH /api/attendance/:id`; that needs only `attendance:approve` covering the employee. Any other change (times, `PRESENT`/`ABSENT`…) is an edit and needs `attendance:edit`, so a manager can approve their team's entries without being able to rewrite them.

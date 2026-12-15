@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useModalStore } from "@/lib/orbita/modal-store";
+import { changedValues } from "@/lib/changed-values";
 import { FormBuilder } from "@/components/shared/form-field";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,6 +48,8 @@ export function ModalHost() {
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [loading, setLoading] = React.useState(false);
   const [currentStep, setCurrentStep] = React.useState(0);
+  /** The form as loaded, so an edit saves only what the person changed. */
+  const loadedValues = React.useRef<Record<string, unknown>>({});
 
   // Field-level write-gating: a field marked `sensitive` OR whose catalog id
   // (`catalogField ?? name`) the RBAC field catalog marks sensitive is hidden
@@ -217,6 +220,7 @@ export function ModalHost() {
           if (v !== undefined) defaults[k] = v;
         }
       }
+      loadedValues.current = defaults;
       setValues(defaults);
     }
     setErrors({});
@@ -231,32 +235,31 @@ export function ModalHost() {
           const { fetchEntityById } = await import("@/services/crud-dispatcher");
           const record = await fetchEntityById(action.crudEntity!, action.editId!);
           if (!record || cancelled) return;
-          setValues((prev) => {
-            const next = { ...prev };
-            for (const f of allFields) {
-              // fieldMap maps form field name → entity field name
-              const entityKey = action.fieldMap?.[f.name] ?? f.name;
-              let v = record[entityKey] ?? record[f.name];
-              // Currency pickers hold codes; records carry an id plus the code.
-              if (f.optionsSource === "currencies" && typeof record.currency === "string") v = record.currency;
-              if (v === undefined || v === null) continue;
-              if (f.type === "select" && f.options) {
-                // Entity values may differ in casing or be stored as labels — resolve to an option value
-                const str = String(v);
-                const match =
-                  f.options.find((o) => o.value === str) ??
-                  f.options.find(
-                    (o) =>
-                      o.value.toLowerCase() === str.toLowerCase() ||
-                      o.label.toLowerCase() === str.toLowerCase(),
-                  );
-                if (!match) continue;
-                v = match.value;
-              }
-              next[f.name] = v;
+          const loaded = { ...loadedValues.current };
+          for (const f of allFields) {
+            // fieldMap maps form field name → entity field name
+            const entityKey = action.fieldMap?.[f.name] ?? f.name;
+            let v = record[entityKey] ?? record[f.name];
+            // Currency pickers hold codes; records carry an id plus the code.
+            if (f.optionsSource === "currencies" && typeof record.currency === "string") v = record.currency;
+            if (v === undefined || v === null) continue;
+            if (f.type === "select" && f.options) {
+              // Entity values may differ in casing or be stored as labels — resolve to an option value
+              const str = String(v);
+              const match =
+                f.options.find((o) => o.value === str) ??
+                f.options.find(
+                  (o) =>
+                    o.value.toLowerCase() === str.toLowerCase() ||
+                    o.label.toLowerCase() === str.toLowerCase(),
+                );
+              if (!match) continue;
+              v = match.value;
             }
-            return next;
-          });
+            loaded[f.name] = v;
+          }
+          loadedValues.current = loaded;
+          setValues(loaded);
         } catch {
           // Saving a form that isn't showing the record would overwrite it with
           // defaults. Screens that pass the record themselves are fine.
@@ -351,7 +354,17 @@ export function ModalHost() {
     try {
       if (action?.crudEntity) {
         const { performCrudAction } = await import("@/services/crud-dispatcher");
-        await performCrudAction(action.crudEntity, action.crudMode ?? "create", action.editId, values, action.fieldMap);
+        let payload = values;
+        if (action.crudMode === "update") {
+          const numberFields = new Set(allFields.filter((f) => f.type === "number").map((f) => f.name));
+          payload = changedValues(loadedValues.current, values, numberFields);
+          if (Object.keys(payload).length === 0) {
+            toast.info("Nothing was changed");
+            closeAction();
+            return;
+          }
+        }
+        await performCrudAction(action.crudEntity, action.crudMode ?? "create", action.editId, payload, action.fieldMap);
         toast.success(action.crudMode === "update" ? "Updated successfully" : "Created successfully");
         closeAction();
         return;

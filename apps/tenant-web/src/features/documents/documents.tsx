@@ -809,6 +809,8 @@ function EmployeeDocumentsTab() {
   const { items: docs, isLoading, remove } = useEmployeeDocuments({ all: true }, { enabled: true });
   const { data: stats } = useEmployeeDocumentStats();
   const verify = useVerifyEmployeeDocument();
+  const canEdit = useCan("document", "edit");
+  const canDelete = useCan("document", "delete");
 
   const columns: Column<EmployeeDocument>[] = [
     {
@@ -867,20 +869,20 @@ function EmployeeDocumentsTab() {
           variant="ghost"
           size="sm"
           className={cn("gap-1.5", r.isVerified ? "text-success" : "text-muted-foreground")}
-          disabled={verify.isPending}
-          onClick={() => verify.mutateAsync({ id: r.id, isVerified: !r.isVerified })}
+          disabled={!canEdit || verify.isPending}
+          onClick={() => verify.mutate({ id: r.id, isVerified: !r.isVerified }, { onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't update the document") })}
         >
           {r.isVerified ? <ShieldCheck className="h-3.5 w-3.5" /> : <ShieldAlert className="h-3.5 w-3.5" />}
           {r.isVerified ? "Verified" : "Unverified"}
         </Button>
       ),
     },
-    {
+    ...(canDelete ? [{
       key: "actions",
       header: "Actions",
-      align: "right",
+      align: "right" as const,
       hideable: false,
-      cell: (r) => (
+      cell: (r: EmployeeDocument) => (
         <Button
           variant="ghost"
           size="icon-sm"
@@ -894,7 +896,7 @@ function EmployeeDocumentsTab() {
           <Trash2 className="h-4 w-4" />
         </Button>
       ),
-    },
+    }] : []),
   ];
 
   return (

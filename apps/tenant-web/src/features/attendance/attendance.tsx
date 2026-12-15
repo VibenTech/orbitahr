@@ -561,7 +561,7 @@ export function AttendanceModule() {
                 <CardTitle>Attendance Exceptions</CardTitle>
                 <CardDescription>Late arrivals, missed punches, early leaves</CardDescription>
               </div>
-              <Badge variant="warning" dot>{attendance.filter((a) => a.isLate || a.isEarly).length} pending review</Badge>
+              <Badge variant="warning" dot>{attendance.filter((a) => isException(a, todayKey) && a.approvalStatus === "PENDING").length} pending review</Badge>
             </CardHeader>
             <CardContent>
               <ExceptionsTable attendance={attendance} isLoading={isLoading} displayName={displayName} displayDept={displayDept} />
@@ -976,6 +976,11 @@ function TimesheetsTable({
   );
 }
 
+/** Late, early, or never clocked out. Someone still at work today hasn't missed a punch. */
+function isException(a: Attendance, today: string): boolean {
+  return a.isLate || a.isEarly || (!!a.checkIn && !a.checkOut && a.date.slice(0, 10) !== today);
+}
+
 function ExceptionsTable({
   attendance,
   isLoading,
@@ -989,9 +994,11 @@ function ExceptionsTable({
 }) {
   const canApprove = useCan("attendance", "approve");
   const canDecide = useCanDecide();
-  // Derive "exceptions" from attendance: rows where isLate, isEarly, or no checkOut
   const exceptions = React.useMemo(
-    () => attendance.filter((a) => a.isLate || a.isEarly || (!a.checkOut && !!a.checkIn)),
+    () => {
+      const today = toDateOnlyString(new Date())!;
+      return attendance.filter((a) => isException(a, today));
+    },
     [attendance],
   );
 

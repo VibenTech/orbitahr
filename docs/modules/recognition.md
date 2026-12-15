@@ -27,12 +27,15 @@ Peer-to-peer appreciation. Employees send **kudos** that carry points; points ca
 - **Available** = earned − spent (`GET /api/rewards/balance`).
 - **Catalog** — HR maintains reward items (name, description, positive whole-number points cost, active flag).
 - **Redeem** — `POST /api/rewards/redemptions`. Refused when there aren't enough points: `Insufficient points. You have 120 pts, this reward costs 500 pts.`
-- **Process** — HR sets a redemption to `APPROVED`, `REDEEMED` or `REJECTED` (`recognition:approve`). The processor and time are recorded. A rejected redemption releases its points.
+- **Process** — HR sets a redemption to `APPROVED`, `REDEEMED` or `REJECTED` (`recognition:approve`). The processor and time are recorded. A rejected redemption releases its points. `PENDING` can move to any of the three and `APPROVED` to `REDEEMED` or `REJECTED`; `REDEEMED` and `REJECTED` are final. Nobody processes their own request, and the employee is notified of the outcome.
 
 ## Awards
 - HR creates awards (name, description, criteria, icon, tone, active flag).
 - Anyone with `recognition:create` and an employee profile can **nominate** a colleague (`POST /api/awards/:id/nominate`) with a note. The nominee must be in the same workspace.
-- HR approves or rejects nominations (`PATCH /api/awards/nominations/:id`, status `APPROVED` or `REJECTED`, needs `recognition:approve`).
+- HR approves or rejects nominations (`PATCH /api/awards/nominations/:id`, status `APPROVED` or `REJECTED`, needs `recognition:approve`). Those waiting are listed on the Awards tab (`GET /api/awards/nominations`). A nomination is decided once, never by the nominee, and the winner is notified.
+
+## Private kudos
+`GET /api/recognition/:id` returns a private kudos only to its giver, its receiver and holders of `recognition:edit`; anyone else gets `404`.
 
 ## Permissions
 <!-- BEGIN:defaults recognition -->
@@ -55,11 +58,13 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | GET | `/api/recognition/leaderboard/departments` | `recognition:view` |
 | GET | `/api/recognition/me` | `recognition:view` |
 | POST | `/api/recognition` | `recognition:create` |
+| GET | `/api/recognition/:id` | `recognition:view` |
 | PATCH | `/api/recognition/:id` | any of `recognition:edit`, `recognition:create` |
 | PUT | `/api/recognition/:id` | any of `recognition:edit`, `recognition:create` |
 | DELETE | `/api/recognition/:id` | `recognition:delete` |
 | GET | `/api/awards` | `recognition:view` |
-| GET | `/api/awards/:id/nominations` | `recognition:view` |
+| GET | `/api/awards/nominations` | `recognition:approve` |
+| GET | `/api/awards/:id/nominations` | `recognition:approve` |
 | POST | `/api/awards` | `recognition:edit` |
 | PUT | `/api/awards/:id` | `recognition:edit` |
 | DELETE | `/api/awards/:id` | `recognition:delete` |

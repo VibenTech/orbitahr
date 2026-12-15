@@ -189,6 +189,8 @@ export async function fetchEntityById(entity: string, id: string): Promise<Recor
 function invalidateEntityQueries(qc: QueryClient | undefined, entity: string, primaryQueryKey: string) {
   if (!qc) return;
   qc.invalidateQueries({ queryKey: [primaryQueryKey] });
+  qc.invalidateQueries({ queryKey: [`${primaryQueryKey}-stats`] }); // the page's summary cards, where it has them
+  if (entity === "recognition") qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("recognition-") });
   if (entity === "onboardingProcesses") {
     qc.invalidateQueries({ queryKey: ["onboarding"] });
     qc.invalidateQueries({ queryKey: ["employees"] });

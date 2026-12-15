@@ -543,8 +543,6 @@ function FeaturedCard({ announcement: a, onOpen }: { announcement: Announcement;
             id={a.id}
             name={a.title}
             editActionId="create-announcement"
-            approveStatus="published"
-            rejectStatus="archived"
           />
         </div>
       </CardHeader>
@@ -603,8 +601,6 @@ function FeedCard({ announcement: a, onOpen }: { announcement: Announcement; onO
             id={a.id}
             name={a.title}
             editActionId="create-announcement"
-            approveStatus="published"
-            rejectStatus="archived"
           />
         </div>
       </CardHeader>
@@ -779,7 +775,7 @@ function DraftsView({ items, isLoading }: { items: Announcement[]; isLoading: bo
                       name={d.title || "Untitled draft"}
                       editActionId="create-announcement"
                       approveStatus="published"
-                      rejectStatus="archived"
+                      approveCopy={{ label: "Publish", done: "published" }}
                     />
                   </div>
                 </CardHeader>

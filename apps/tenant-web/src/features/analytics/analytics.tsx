@@ -310,7 +310,7 @@ export function AnalyticsModule() {
       </div>
 
       <Tabs defaultValue="overview" className="mt-6">
-        <TabsList>
+        <TabsList scrollable>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="departments">Departments</TabsTrigger>
           <TabsTrigger value="recruiting">Recruiting</TabsTrigger>

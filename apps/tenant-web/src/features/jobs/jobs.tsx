@@ -144,7 +144,7 @@ export function JobsModule() {
     <ModuleScaffold>
       <PageHeader
         title="Jobs"
-        description={`${jobs.length} open positions and pipelines`}
+        description={`${jobs.length} ${jobs.length === 1 ? "job" : "jobs"} and their candidate pipelines`}
         icon={<Briefcase className="h-5 w-5" />}
         breadcrumbs={[{ label: "Hiring" }, { label: "Jobs" }]}
         actions={
@@ -629,7 +629,7 @@ function CandidatesTable({ applications, isLoading }: { applications: JobApplica
       header: "Stage",
       width: "130px",
       sortValue: (r) => r.stage,
-      cell: (r) => <Badge variant={stageVariant[r.stage] ?? "default"} dot>{r.stage}</Badge>,
+      cell: (r) => <Badge variant={stageVariant[r.stage] ?? "default"} dot>{PIPELINE_STAGES.find((s) => s.key === r.stage)?.label ?? "Rejected"}</Badge>,
     },
     {
       key: "source",
@@ -669,7 +669,16 @@ function CandidatesTable({ applications, isLoading }: { applications: JobApplica
           >
             <Clock className="h-4 w-4" />
           </Button>
-          <EntityRowActions entity="jobApplications" module="job" id={r.id} name={r.candidateName} approveStatus="HIRED" rejectStatus="REJECTED" />
+          <EntityRowActions
+            entity="jobApplications"
+            module="job"
+            id={r.id}
+            name={r.candidateName}
+            editActionId="create-job-application"
+            approveStatus={r.stage === "HIRED" || r.stage === "REJECTED" ? undefined : "HIRED"}
+            approveCopy={{ label: "Mark as hired", done: "marked as hired", confirm: { title: `Mark ${r.candidateName} as hired?`, description: "This ends their application. Add them as an employee afterwards." } }}
+            rejectStatus={r.stage === "HIRED" || r.stage === "REJECTED" ? undefined : "REJECTED"}
+          />
         </div>
       ),
     },

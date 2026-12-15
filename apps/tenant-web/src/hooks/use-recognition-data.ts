@@ -2,7 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api/client";
-import type { RecognitionStats, LeaderboardEntry, DeptLeaderboardEntry } from "@/types";
+import type { AwardNomination, RecognitionStats, LeaderboardEntry, DeptLeaderboardEntry } from "@/types";
 
 export function useRecognitionStats() {
   return useQuery<RecognitionStats>({
@@ -54,6 +54,26 @@ export function useNominateAward() {
   });
 }
 
+/** Award nominations waiting for a decision. */
+export function usePendingNominations(enabled: boolean) {
+  return useQuery<AwardNomination[]>({
+    queryKey: ["awards", "pending-nominations"],
+    queryFn: async () => (await apiRequest<AwardNomination[]>("/api/awards/nominations")).data ?? [],
+    enabled,
+  });
+}
+
+export function useDecideNomination() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: "APPROVED" | "REJECTED" }) => {
+      const res = await apiRequest<unknown>(`/api/awards/nominations/${id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+      if (!res.success) throw new Error(res.error || res.message || "Could not save the decision");
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["awards"] }),
+  });
+}
+
 /** Points the signed-in employee has earned, spent and can still use. */
 export function useRewardBalance(enabled: boolean) {
   return useQuery({
@@ -85,6 +105,7 @@ export function useUpdateRedemption() {
         method: "PATCH",
         body: JSON.stringify({ status, note }),
       });
+      if (!res.success) throw new Error(res.error || res.message || "Could not update this request");
       return res.data;
     },
     onSuccess: () => {

@@ -6,8 +6,11 @@ import { validateRequest } from '../middleware/validation';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
+import { NotificationService } from '../services/notificationService';
+import { isDecidingOwnRequest } from '../utils/ownDecision';
 
 const router = Router();
+const notificationService = new NotificationService();
 
 const employeeSelect = {
   id: true,
@@ -54,10 +57,30 @@ router.get(
   },
 );
 
-// GET /api/awards/:id/nominations — list nominations for an award
+// GET /api/awards/nominations — nominations waiting for a decision
+router.get('/nominations', requirePermission('recognition:approve'), async (req: Request, res: Response): Promise<void> => {
+  try {
+    const rows = await getDb(req).awardNomination.findMany({
+      where: { status: 'PENDING', award: { workspaceId: req.user!.workspaceId!, deletedAt: null } },
+      orderBy: { createdAt: 'asc' },
+      include: {
+        award: { select: { id: true, name: true } },
+        nominee: { select: employeeSelect },
+        nominatedBy: { select: employeeSelect },
+      },
+    });
+    res.json(successResponse(rows, 'Nominations waiting'));
+  } catch (err) {
+    logApiError(req, 'awards.GET_pending_nominations', err);
+    res.status(500).json(errorResponse('Internal server error', undefined, req));
+  }
+});
+
+// GET /api/awards/:id/nominations — every nomination for an award, notes
+// included, so only for people who decide them.
 router.get(
   '/:id/nominations',
-  requirePermission('recognition:view'),
+  requirePermission('recognition:approve'),
   param('id').notEmpty(),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
@@ -264,16 +287,34 @@ router.patch(
 
       const nomination = await (db as any).awardNomination.findFirst({
         where: { id: nominationId, award: { workspaceId: req.user!.workspaceId! } },
-        include: { award: { select: { workspaceId: true } } },
+        include: { award: { select: { workspaceId: true, name: true } } },
       });
       if (!nomination || nomination.award.workspaceId !== workspaceId) {
         res.status(404).json(errorResponse('Nomination not found'));
+        return;
+      }
+      if (nomination.status !== 'PENDING') {
+        res.status(400).json(errorResponse(`This nomination was already ${nomination.status.toLowerCase()}`));
+        return;
+      }
+      if (isDecidingOwnRequest(req.user!, nomination.nomineeId)) {
+        res.status(403).json(errorResponse('You cannot decide a nomination for yourself'));
         return;
       }
       const updated = await (db as any).awardNomination.update({
         where: { id: nomination.id },
         data: { status: req.body.status },
       });
+      // Only a win is announced: nobody needs to hear they were turned down for
+      // an award they did not know about.
+      if (req.body.status === 'APPROVED') {
+        void notificationService.requestDecided({
+          employeeId: nomination.nomineeId,
+          title: 'You won an award',
+          message: `You received the ${nomination.award.name} award.`,
+          good: true, category: 'recognition', actionUrl: '/recognition',
+        }, db);
+      }
       res.json(successResponse(updated, 'Nomination updated'));
     } catch (err) {
       logApiError(req, 'awards.PATCH_nomination', err);

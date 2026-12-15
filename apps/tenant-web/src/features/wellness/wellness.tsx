@@ -378,7 +378,7 @@ function ChallengesTab({ programs, isLoading }: { programs: WellnessProgram[]; i
 
         return (
           <Card key={prog.id}>
-            <CardHeader className="flex-row items-start justify-between gap-3">
+            <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
               <div className="flex items-start gap-3">
                 <div className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ring-1", t.bg, t.text, t.ring)}>
                   <Icon className="h-6 w-6" />

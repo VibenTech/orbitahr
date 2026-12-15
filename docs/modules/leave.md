@@ -60,7 +60,7 @@ submit ──► PENDING_MANAGER ──(manager approves)──► PENDING_HR �
 4. **Approval** checks the balance (balance-tracked types only), then deducts it and writes a `CONSUMPTION` ledger entry, in one transaction. This is the only place balance is checked or leaves an employee's pool, so an employee *can* submit more than they have; the request fails at final approval.
 5. **Reject / cancel.** If the request was already approved, a `REVERSAL` ledger entry refunds the days. Rejecting or cancelling twice can't double-refund, because the refund is driven by the ledger, not by the status.
 6. **Editing dates** recomputes `days` and re-runs every policy rule. Dates of an approved request can't be changed; cancel it first.
-7. **Notifications.** The employee gets an in-app notification and an email on approval or rejection (`sendLeaveApproved` / `sendLeaveRejected`), subject to the workspace's [email notification settings](settings.md).
+7. **Notifications.** The employee gets an in-app notification and an email on approval or rejection (`sendLeaveApproved` / `sendLeaveRejected`), subject to the workspace's [email notification settings](settings.md). A rejection doesn't carry the approver's reason, because there is no field to record one.
 
 ### Balance tracking
 A type is only checked against a balance when its policy grants a standing entitlement. `ON_REQUEST` types and types with no policy are **not** balance-gated. A balance row created on first use is seeded with an estimate: `UPFRONT` gets `maxBalance`; `MONTHLY` gets `accrualRate × months elapsed` this year.

@@ -293,7 +293,7 @@ function renderControl(
           type={field.type ?? "text"}
           value={typeof value === "string" || typeof value === "number" ? value : ""}
           onChange={(e) =>
-            onChange(field.type === "number" ? Number(e.target.value) : e.target.value)
+            onChange(field.type === "number" && e.target.value !== "" ? Number(e.target.value) : e.target.value)
           }
           placeholder={field.placeholder}
           min={field.min}
