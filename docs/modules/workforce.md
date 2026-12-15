@@ -9,6 +9,7 @@ Helps leadership plan headcount and cost: the current shape of the organisation,
 | Actor | What they do |
 |---|---|
 | **HR Manager / finance / leadership** | Views the planning dashboards, creates and compares scenarios. |
+| **Department lead** (a custom role with `workforce:view` at `department`, such as Director) | Views the dashboards for their own department. No scenarios. |
 | **Super Admin** | Everything. |
 
 Employees and People Managers have no access by default.
@@ -25,6 +26,11 @@ Only **scenarios** are stored. Every other view is **computed live** from employ
 | Budget | `GET /api/workforce/budget` | Salary cost by department, from each person's open compensation (annualised). Terminated employees aren't counted. |
 
 **Scenario** — name (required), type, target headcount, budget (cents), timeframe, notes. Scenarios can be created, edited, duplicated and bulk-deleted.
+
+## Scope
+- Below `all`, every view covers only the employees within the viewer's reach, and open roles of their department. *Planned* is then today's headcount plus those open roles.
+- Scenarios plan the whole company, so they need `all` scope; anyone else gets `Scenarios cover the whole company, and your role is limited to part of it`, and the tab is hidden.
+- A role that hides the Budget field gets no money: the Budget tab is hidden and refused, and the overview leaves out total and per-head cost.
 
 ## Validation
 Scenario target headcount must be a whole number, zero or more; budget zero or more.

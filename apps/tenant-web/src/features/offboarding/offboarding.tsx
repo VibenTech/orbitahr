@@ -106,13 +106,13 @@ export function OffboardingModule() {
 
   // Tasks per process
   const tasksByProcess = React.useMemo(() => {
-    const m = new Map<string, { total: number; done: number; items: { id: string; label: string; done: boolean; category: string }[] }>();
+    const m = new Map<string, { total: number; done: number; items: { id: string; label: string; done: boolean; category: string; canToggle: boolean }[] }>();
     for (const p of processes) {
-      const pTasks: Array<{ id: string; title: string; completedAt?: string | null; category?: string }> = p.tasks ?? [];
+      const pTasks: Array<{ id: string; title: string; completedAt?: string | null; category?: string; canToggle?: boolean }> = p.tasks ?? [];
       m.set(p.id, {
         total: pTasks.length,
         done: pTasks.filter((t) => !!t.completedAt).length,
-        items: pTasks.map((t) => ({ id: t.id, label: t.title, done: !!t.completedAt, category: t.category || 'HR' })),
+        items: pTasks.map((t) => ({ id: t.id, label: t.title, done: !!t.completedAt, category: t.category || 'HR', canToggle: !!t.canToggle })),
       });
     }
     return m;
@@ -188,7 +188,7 @@ export function OffboardingModule() {
 
   const handleAdvanceChecklist = () => {
     if (!selected) return;
-    const pendingTask = selected.checklist.find((c) => !c.done);
+    const pendingTask = selected.checklist.find((c) => !c.done && c.canToggle);
     if (pendingTask) {
       handleToggleTask(pendingTask.id);
     } else {
@@ -556,9 +556,9 @@ export function OffboardingModule() {
                         key={c.id}
                         type="button"
                         onClick={() => handleToggleTask(c.id)}
-                        disabled={toggleTaskMutation.isPending}
+                        disabled={!c.canToggle || toggleTaskMutation.isPending}
                         className={cn(
-                          "flex w-full items-center gap-3 rounded-lg border p-2.5 text-left transition-colors hover:bg-muted/40",
+                          "flex w-full items-center gap-3 rounded-lg border p-2.5 text-left transition-colors enabled:hover:bg-muted/40",
                           c.done ? "border-success/20 bg-success/5" : "border-border",
                         )}
                       >
@@ -585,15 +585,17 @@ export function OffboardingModule() {
                     ))}
                   </div>
 
-                  <Button
-                    variant="gradient"
-                    size="sm"
-                    className="mt-4 w-full gap-1.5"
-                    onClick={handleAdvanceChecklist}
-                    disabled={toggleTaskMutation.isPending}
-                  >
-                    Advance checklist <LogOut className="h-3.5 w-3.5" />
-                  </Button>
+                  {selected.checklist.some((c) => c.canToggle) && (
+                    <Button
+                      variant="gradient"
+                      size="sm"
+                      className="mt-4 w-full gap-1.5"
+                      onClick={handleAdvanceChecklist}
+                      disabled={toggleTaskMutation.isPending}
+                    >
+                      Advance checklist <LogOut className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
                   {canEdit && (
                     <Button variant="outline" size="sm" className="mt-2 w-full gap-1.5" onClick={() => setInterviewing(true)}>
                       <MessageSquare className="h-3.5 w-3.5" /> Record exit interview

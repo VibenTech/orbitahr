@@ -72,7 +72,7 @@ describe.skipIf(!databaseUrl)('review fixes against PostgreSQL', () => {
     const f = await fixture();
     const request = await f.request();
     await leaveService.update(request.id, { status: 'approved' }, f.workspace.id, null, 'all', db);
-    await Promise.all([1, 2].map(() => leaveService.cancel(request.id, f.workspace.id, db)));
+    await Promise.all([1, 2].map(() => leaveService.cancel(request.id, false, f.workspace.id, db)));
     const balance = await db.leaveBalance.findUniqueOrThrow({ where: { id: f.balance.id } });
     expect(Number(balance.used)).toBe(0);
     expect(Number(balance.remaining)).toBe(20);

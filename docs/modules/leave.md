@@ -58,7 +58,7 @@ submit ──► PENDING_MANAGER ──(manager approves)──► PENDING_HR �
 3. **HR stage.** Only an `all`-scope approver (HR/Admin) can move it to `APPROVED`. HR can also approve straight from `PENDING_MANAGER`, skipping the manager. A manager acting on a `PENDING_HR` request is refused.
    - **Nobody decides their own request**, at either stage. Only a Super Admin is exempt, so a workspace with one approver is never stuck.
 4. **Approval** checks the balance (balance-tracked types only), then deducts it and writes a `CONSUMPTION` ledger entry, in one transaction. This is the only place balance is checked or leaves an employee's pool, so an employee *can* submit more than they have; the request fails at final approval.
-5. **Reject / cancel.** If the request was already approved, a `REVERSAL` ledger entry refunds the days. Rejecting or cancelling twice can't double-refund, because the refund is driven by the ledger, not by the status.
+5. **Reject / cancel.** If the request was already approved, a `REVERSAL` ledger entry refunds the days. Rejecting or cancelling twice can't double-refund, because the refund is driven by the ledger, not by the status. People withdraw their own request from *My Leave*, while it waits for a decision or, once approved, until the day it starts. After that only HR (`leave:edit`) can cancel it.
 6. **Editing dates** recomputes `days` and re-runs every policy rule. Dates of an approved request can't be changed; cancel it first.
 7. **Notifications.** The employee gets an in-app notification and an email on approval or rejection (`sendLeaveApproved` / `sendLeaveRejected`), subject to the workspace's [email notification settings](settings.md). A rejection doesn't carry the approver's reason, because there is no field to record one.
 
@@ -82,6 +82,7 @@ A type is only checked against a balance when its policy grants a standing entit
 | No overlapping requests | `You already have leave booked from … to … — cancel it first to change these dates` |
 | Sufficient balance, checked at final approval | `Insufficient leave balance — N day(s) remaining, M requested` |
 | Only HR acts after the manager stage | `This request has already moved to HR review — only HR can act on it now` |
+| Leave that has started can't be handed back by the person on it | `This leave has already started — ask HR to cancel it` |
 | Approved dates are locked | `Cancel this request before changing the dates of an approved leave` |
 | Balance: `used ≤ allocated + carryOver`; no negatives | `Used (x) cannot exceed allocated + carryover (y)` |
 | Balance "used" can't be edited once ledger entries exist | `Used leave cannot be edited while ledger entries exist; approve or reverse the related leave request` |

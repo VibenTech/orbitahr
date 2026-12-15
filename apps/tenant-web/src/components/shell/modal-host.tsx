@@ -368,6 +368,8 @@ export function ModalHost() {
         }
         await performCrudAction(action.crudEntity, action.crudMode ?? "create", action.editId, payload, action.fieldMap);
         toast.success(action.crudMode === "update" ? "Updated successfully" : "Created successfully");
+        // The signed-in user's own record: their name, title and department show around the app.
+        if (action.crudEntity === "employees" && action.editId && action.editId === myEmployeeId) void useAuthStore.getState().refreshPermissions();
         closeAction();
         return;
       }
@@ -520,7 +522,7 @@ export function ModalHost() {
                 <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
                 <p className="text-[13px] text-muted-foreground">
                   <span className="font-medium text-foreground">Field-level restrictions active:</span>{" "}
-                  {`${hiddenFieldCount} field${hiddenFieldCount === 1 ? "" : "s"}`} hidden by your role&apos;s permissions.
+                  {`${hiddenFieldCount} field${hiddenFieldCount === 1 ? "" : "s"} hidden by your role's permissions.`}
                 </p>
               </div>
             )}

@@ -2,7 +2,7 @@ import { PrismaClient, OffboardingStatus, OffboardingReason } from '@prisma/tena
 import { type ApiResponse, UserRole } from '../types';
 import { NotificationService } from './notificationService';
 import { hasPermission } from '../utils/hasPermission';
-import { PAY_PERIODS_PER_YEAR } from './employeeService';
+import { PAY_PERIODS_PER_YEAR, employeeScopeWhere, type EmployeeViewer } from './employeeService';
 
 const notificationService = new NotificationService();
 
@@ -38,7 +38,7 @@ function normalizeListTake(raw?: number): number {
 }
 
 const processListInclude = {
-  employee: { select: { id: true, firstName: true, lastName: true, email: true, jobTitle: true, department: { select: { name: true } } } },
+  employee: { select: { id: true, managerId: true, firstName: true, lastName: true, email: true, jobTitle: true, department: { select: { name: true } } } },
   initiatedBy: { select: { id: true, firstName: true, lastName: true } },
   tasks: {
     orderBy: { createdAt: 'asc' as const },
@@ -54,6 +54,18 @@ const processListInclude = {
   },
   exitInterview: { select: { id: true, conductedAt: true, rating: true, responses: true, summary: true, sentiment: true } },
 };
+
+/** Someone without the HR right ticks tasks assigned to them, their reports' tasks, and their own that aren't sensitive. */
+function mayToggleTask(
+  task: { category: string | null; assignedToId: string | null },
+  exit: { leaverId: string; managerId: string | null },
+  actorId: string | null,
+): boolean {
+  if (!actorId) return false;
+  if (task.assignedToId === actorId) return true;
+  if (exit.leaverId === actorId) return !['IT', 'FINANCE', 'LEGAL'].includes(task.category ?? '');
+  return exit.managerId === actorId;
+}
 
 export class OffboardingService {
   async initiate(
@@ -109,39 +121,32 @@ export class OffboardingService {
     return { success: true, message: 'Offboarding initiated', data: process };
   }
 
-  async list(prisma: PrismaClient, workspaceId: string, opts?: { take?: number }): Promise<ApiResponse<any[]>> {
+  /** Exits of the people the viewer's role reaches. Each task says whether this viewer may tick it. */
+  async list(
+    viewer: EmployeeViewer,
+    /** Holds `offboarding:edit`, the HR right over every checklist. */
+    managesAll: boolean,
+    workspaceId: string,
+    prisma: PrismaClient,
+    opts?: { take?: number },
+  ): Promise<ApiResponse<any[]>> {
     const take = normalizeListTake(opts?.take);
     const rows = await prisma.offboardingProcess.findMany({
       // Scoped through employee: OffboardingProcess.workspaceId is nullable, so
       // filtering on it directly would drop legacy rows. Employee.workspaceId is required.
-      where: { deletedAt: null, employee: { workspaceId } },
+      where: { deletedAt: null, employee: { workspaceId, ...employeeScopeWhere(viewer) } },
       orderBy: { createdAt: 'desc' },
       include: processListInclude,
       take,
     });
-    return { success: true, message: 'Offboarding processes', data: rows };
-  }
-
-  async listForEmployee(userId: string, prisma: PrismaClient, workspaceId: string, opts?: { take?: number }): Promise<ApiResponse<any[]>> {
-    const take = normalizeListTake(opts?.take);
-    const rows = await prisma.offboardingProcess.findMany({
-      where: { userId, deletedAt: null, employee: { workspaceId } },
-      orderBy: { createdAt: 'desc' },
-      include: processListInclude,
-      take,
-    });
-    return { success: true, message: 'Offboarding processes', data: rows };
-  }
-
-  async listForManager(managerUserId: string, prisma: PrismaClient, workspaceId: string, opts?: { take?: number }): Promise<ApiResponse<any[]>> {
-    const take = normalizeListTake(opts?.take);
-    const rows = await prisma.offboardingProcess.findMany({
-      where: { employee: { managerId: managerUserId, workspaceId }, deletedAt: null },
-      orderBy: { createdAt: 'desc' },
-      include: processListInclude,
-      take,
-    });
-    return { success: true, message: 'Offboarding processes', data: rows };
+    const data = rows.map((row) => ({
+      ...row,
+      tasks: row.tasks.map((task) => ({
+        ...task,
+        canToggle: managesAll || mayToggleTask(task, { leaverId: row.userId, managerId: row.employee.managerId }, viewer.employeeId),
+      })),
+    }));
+    return { success: true, message: 'Offboarding processes', data };
   }
 
   async getById(id: string, prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any>> {
@@ -255,17 +260,7 @@ export class OffboardingService {
     if (!task) return { success: false, message: 'Task not found' };
 
     const isHr = actor.isSuperAdmin || hasPermission({ ...actor, permissions: actor.permissions || [] }, 'offboarding:edit');
-    const isLeavingEmployee = task.process.userId === actor.userId;
-    const isAssignee = task.assignedToId === actor.userId;
-    const isManagerOfLeaver = task.process.employee.managerId === actor.userId;
-
-    // Leaving employee can only complete tasks explicitly assigned to them or non-sensitive tasks
-    const isSensitiveCategory = task.category ? ['IT', 'FINANCE', 'LEGAL'].includes(task.category) : false;
-    if (isLeavingEmployee && isSensitiveCategory && !isAssignee && !isHr) {
-      return { success: false, message: 'Access denied' };
-    }
-
-    if (!isHr && !isLeavingEmployee && !isAssignee && !isManagerOfLeaver) {
+    if (!isHr && !mayToggleTask(task, { leaverId: task.process.userId, managerId: task.process.employee.managerId }, actor.userId)) {
       return { success: false, message: 'Access denied' };
     }
 
@@ -354,7 +349,7 @@ export class OffboardingService {
       where: { id: processId, deletedAt: null, employee: { workspaceId } },
       include: {
         employee: {
-          select: { id: true, firstName: true, lastName: true, salary: true },
+          select: { id: true, salary: true },
         },
       },
     });

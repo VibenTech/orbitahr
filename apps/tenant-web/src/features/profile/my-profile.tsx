@@ -36,6 +36,7 @@ import { uploadsApi } from "@/lib/api/uploads";
 import { useAuthStore, useUser } from "@/lib/stores/auth-store";
 import { usePermission } from "@/hooks/use-permission";
 import { getRoleDisplayName } from "@/lib/role-utils";
+import { openEditSheet } from "@/lib/orbita/action-registry";
 
 /* ----------------------------------------------------------------------------
  * My Profile — self-service page, available to every logged-in user.
@@ -253,6 +254,27 @@ export function MyProfileModule() {
               <InfoRow icon={CalendarDays} label="Start date" value={formatDate(user.hireDate)} />
             </CardContent>
           </Card>
+
+          {user.isPlaceholderOwner && user.employeeId && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base">Do you work here too?</CardTitle>
+                <CardDescription>
+                  This is the workspace&apos;s admin login, so it isn&apos;t listed in Employees, the org chart or headcounts.
+                  Add your real job title and department to be listed like everyone else.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => openEditSheet("create-employee", user.employeeId!, "employees", { title: "Add your details" })}
+                >
+                  Add my details
+                </Button>
+              </CardContent>
+            </Card>
+          )}
 
           <ChangePasswordCard />
         </div>

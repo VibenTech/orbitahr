@@ -311,6 +311,8 @@ describe('Offboarding', () => {
   it('final settlement is pro-rated to the last working day', async () => {
     await db.employeeCompensation.deleteMany({ where: { employeeId: leaverId } });
     await db.employee.update({ where: { id: leaverId }, data: { salary: 36_000_00 } }); // annual, in cents
+    // Pay: the manager reads the exit, not the settlement.
+    expect((await w.manager.api.get(`/api/offboarding/${processId}/settlement`)).status).toBe(403);
     const r = await w.hr.api.get(`/api/offboarding/${processId}/settlement`);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     const { daysWorked, daysInMonth, finalSalary } = r.body.data;

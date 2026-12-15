@@ -1,3 +1,4 @@
+import { REAL_STAFF } from '../utils/placeholderOwner';
 import type { Prisma, PrismaClient, EmployeeStatus, EmploymentType, JobType } from '@prisma/tenant-client';
 import bcrypt from 'bcryptjs';
 import type { PermissionScope } from '../utils/permissionScope';
@@ -429,29 +430,28 @@ export function toDirectoryRow(row: Partial<EmployeeRow>): Partial<EmployeeRow> 
   return Object.fromEntries(DIRECTORY_FIELDS.filter((key) => key in row).map((key) => [key, row[key]]));
 }
 
+/** Which employees fall within a viewer's reach. */
+export function employeeScopeWhere(viewer: EmployeeViewer): Prisma.EmployeeWhereInput {
+  const self = { id: viewer.employeeId ?? '__none__' };
+  if (viewer.scope === 'own') return self;
+  if (viewer.scope === 'team') return { OR: [self, { managerId: viewer.employeeId ?? '__none__' }] };
+  if (viewer.scope === 'department') return { OR: [self, { departmentId: viewer.departmentId ?? '__none__' }] };
+  return {};
+}
+
 export class EmployeeService {
   async list(
     filters: EmployeeListFilters,
     viewer: EmployeeViewer,
+    /** The viewer's `employee:view` reach; `viewer` may be wider for a directory-only listing. */
+    recordViewer: EmployeeViewer,
     workspaceId: string,
     db: PrismaClient,
   ): Promise<EmployeeListResult> {
-    const where: Prisma.EmployeeWhereInput = { workspaceId, deletedAt: null };
-
-    if (viewer.scope === 'own') {
-      where.id = viewer.employeeId ?? '__none__';
-    } else if (viewer.scope === 'team') {
-      // Own record + direct reports
-      where.OR = [
-        { id: viewer.employeeId ?? '__none__' },
-        { managerId: viewer.employeeId ?? '__none__' },
-      ];
-    } else if (viewer.scope === 'department') {
-      where.OR = [
-        { id: viewer.employeeId ?? '__none__' },
-        { departmentId: viewer.departmentId ?? '__none__' },
-      ];
-    }
+    const and: Prisma.EmployeeWhereInput[] = [employeeScopeWhere(viewer)];
+    // Who has left is only for those who may see the person's record.
+    if (recordViewer.scope !== 'all') and.push({ OR: [{ status: { not: 'TERMINATED' } }, employeeScopeWhere(recordViewer)] });
+    const where: Prisma.EmployeeWhereInput = { workspaceId, deletedAt: null, AND: and, ...REAL_STAFF };
 
     if (filters.status) where.status = normalizeStatus(filters.status);
     if (filters.employmentType) where.employmentType = normalizeEmploymentType(filters.employmentType);
@@ -463,7 +463,7 @@ export class EmployeeService {
     }
     if (filters.search?.trim()) {
       const q = filters.search.trim();
-      where.AND = [{
+      and.push({
         OR: [
           { firstName: { contains: q, mode: 'insensitive' } },
           { lastName: { contains: q, mode: 'insensitive' } },
@@ -471,7 +471,7 @@ export class EmployeeService {
           { jobTitle: { contains: q, mode: 'insensitive' } },
           { department: { is: { name: { contains: q, mode: 'insensitive' } } } },
         ],
-      }];
+      });
     }
 
     const limit = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.trunc(filters.limit ?? DEFAULT_PAGE_SIZE)));

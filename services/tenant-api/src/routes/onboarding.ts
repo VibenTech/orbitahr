@@ -7,6 +7,8 @@ import { validateRequest } from '../middleware/validation';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
+import { reportViewer } from '../utils/reportScope';
+import { employeeScopeWhere, type EmployeeViewer } from '../services/employeeService';
 import { OnboardingService } from '../services/onboardingService';
 import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
 
@@ -31,21 +33,32 @@ const ONBOARDING_READ_ALWAYS_KEEP = [
 const onboardingReadRule = (req: Request) =>
   expandFieldRule(getFieldRule(req, 'onboarding', 'view'), ONBOARDING_READ_MAP);
 
+/** HR rights over every checklist. */
+const managesAll = (req: Request): boolean =>
+  !!(req.user!.isSuperAdmin || hasPermission(req.user!, 'onboarding:edit') || hasPermission(req.user!, 'employee:edit'));
+
+/** Whose onboarding the caller may see: everyone for HR, otherwise the scope of `onboarding:view`. */
+async function onboardingViewer(req: Request): Promise<EmployeeViewer> {
+  const viewer = await reportViewer(req, 'onboarding', 'view');
+  return managesAll(req) ? { ...viewer, scope: 'all' } : viewer;
+}
+
+/** The new hire and their manager always may; anyone else needs the hire within their scope. */
+async function maySeeProcess(req: Request, row: { userId: string; employee: { managerId: string | null } }): Promise<boolean> {
+  const me = req.user!.employeeId;
+  if (me && (row.userId === me || row.employee?.managerId === me)) return true;
+  const inScope = employeeScopeWhere(await onboardingViewer(req));
+  return !!(await getDb(req).employee.findFirst({ where: { AND: [{ id: row.userId, workspaceId: req.user!.workspaceId! }, inScope] }, select: { id: true } }));
+}
+
 router.use(authenticateToken);
 
-// List: HR/Admin — all; Manager — direct reports; Employee — own process.
 router.get(
   '/',
   requirePermission('onboarding:view'),
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'onboarding:edit') || hasPermission(req.user!, 'employee:edit');
-      const isManager = hasPermission(req.user!, 'team:view');
-      const r = isHr
-        ? await svc.list(getDb(req), req.user!.workspaceId!)
-        : isManager
-          ? await svc.listForManager(req.user!.employeeId ?? req.user!.userId, getDb(req), req.user!.workspaceId!)
-          : await svc.listForEmployee(req.user!.employeeId ?? req.user!.userId, getDb(req), req.user!.workspaceId!);
+      const r = await svc.list(await onboardingViewer(req), req.user!.workspaceId!, getDb(req));
       res.json(successResponse(filterFields(r.data, onboardingReadRule(req), ONBOARDING_READ_ALWAYS_KEEP), r.message));
     } catch (err) {
       logApiError(req, 'onboarding.GET_list', err);
@@ -66,9 +79,7 @@ router.get('/templates', requirePermission('onboarding:view'), async (req: Reque
 
 router.get('/today-tasks', requirePermission('onboarding:view'), async (req: Request, res: Response): Promise<void> => {
   try {
-    const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'onboarding:edit') || hasPermission(req.user!, 'employee:edit');
-    const viewerId = isHr ? null : (req.user!.employeeId ?? req.user!.userId);
-    const r = await svc.getTodayTasks(getDb(req), req.user!.workspaceId!, viewerId);
+    const r = await svc.getTodayTasks(await onboardingViewer(req), managesAll(req), req.user!.workspaceId!, getDb(req));
     res.json(successResponse(r.data, r.message));
   } catch (err) {
     logApiError(req, 'onboarding.GET_today_tasks', err);
@@ -78,9 +89,7 @@ router.get('/today-tasks', requirePermission('onboarding:view'), async (req: Req
 
 router.get('/upcoming-starts', requirePermission('onboarding:view'), async (req: Request, res: Response): Promise<void> => {
   try {
-    const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'onboarding:edit') || hasPermission(req.user!, 'employee:edit');
-    const viewerId = isHr ? null : (req.user!.employeeId ?? req.user!.userId);
-    const r = await svc.getUpcomingStarts(getDb(req), req.user!.workspaceId!, viewerId);
+    const r = await svc.getUpcomingStarts(await onboardingViewer(req), req.user!.workspaceId!, getDb(req));
     res.json(successResponse(r.data, r.message));
   } catch (err) {
     logApiError(req, 'onboarding.GET_upcoming_starts', err);
@@ -101,10 +110,7 @@ router.get(
         return;
       }
       const row = r.data as { userId: string; employee: { managerId: string | null } };
-      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'onboarding:edit') || hasPermission(req.user!, 'employee:edit');
-      const isSelf = row.userId === req.user!.employeeId;
-      const isManager = row.employee?.managerId === req.user!.employeeId;
-      if (!isHr && !isSelf && !isManager) {
+      if (!(await maySeeProcess(req, row))) {
         res.status(403).json(errorResponse('Access denied'));
         return;
       }
@@ -129,10 +135,7 @@ router.get(
         return;
       }
       const row = r.data as { userId: string; employee: { managerId: string | null } };
-      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'onboarding:edit') || hasPermission(req.user!, 'employee:edit');
-      const isSelf = row.userId === req.user!.employeeId;
-      const isManager = row.employee?.managerId === req.user!.employeeId;
-      if (!isHr && !isSelf && !isManager) {
+      if (!(await maySeeProcess(req, row))) {
         res.status(403).json(errorResponse('Access denied'));
         return;
       }

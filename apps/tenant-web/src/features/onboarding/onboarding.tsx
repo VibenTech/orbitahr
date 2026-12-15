@@ -37,7 +37,7 @@ import {
   useToggleOnboardingTask,
 } from "@/hooks/use-entities";
 import { useCan } from "@/hooks/use-permission";
-import type { OnboardingProcess } from "@/types";
+import type { OnboardingProcess, OnboardingTodayTask } from "@/types";
 
 type HireRow = { id: string; name: string; role: string; progress: number; stage: Stage; startDate: string; tasksDone: number; tasksTotal: number };
 
@@ -388,7 +388,7 @@ function HireCard({ hire: h }: { hire: HireRow }) {
 
 /* ---------------- Task row (interactive checkbox) ---------------- */
 
-function TaskRow({ task }: { task: { id: string; title: string; done: boolean; due: string; assignee: string } }) {
+function TaskRow({ task }: { task: OnboardingTodayTask }) {
   const toggleMutation = useToggleOnboardingTask();
   const [done, setDone] = React.useState(task.done);
 
@@ -413,12 +413,12 @@ function TaskRow({ task }: { task: { id: string; title: string; done: boolean; d
   return (
     <button
       type="button"
-      disabled={toggleMutation.isPending}
+      disabled={!task.canToggle || toggleMutation.isPending}
       onClick={handleToggle}
       className={cn(
         "flex w-full items-center gap-3 rounded-lg border p-2.5 text-left transition-colors",
         toggleMutation.isPending && "opacity-70",
-        done ? "border-success/20 bg-success/5" : "border-border hover:bg-muted/40",
+        done ? "border-success/20 bg-success/5" : cn("border-border", task.canToggle && "hover:bg-muted/40"),
       )}
     >
       <span

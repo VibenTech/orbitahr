@@ -689,7 +689,7 @@ function AwardsTab() {
               <div className={cn("flex h-12 w-12 items-center justify-center rounded-xl ring-1", t.bg, t.text, t.ring)}>
                 <Icon className="h-6 w-6" />
               </div>
-              <Badge variant="secondary" size="sm">{a.recipients ?? 0} recipients</Badge>
+              <Badge variant="secondary" size="sm">{a.recipients ?? 0} {a.recipients === 1 ? "recipient" : "recipients"}</Badge>
             </CardHeader>
             <CardContent className="space-y-2">
               <div>

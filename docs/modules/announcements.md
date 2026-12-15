@@ -9,6 +9,7 @@ The company news feed: leadership and HR post updates, everyone reads and reacts
 | Actor | What they do |
 |---|---|
 | **Employee / People Manager** | Read the feed, register views, react (`announcements:view`). |
+| **Writer** (`announcements:create` without `edit`, e.g. an Executive role) | Posts, and finishes, reschedules or publishes **their own** drafts and scheduled posts until they go live. |
 | **HR Manager** | Writes, schedules, publishes, pins and archives announcements; sees analytics. |
 | **Super Admin** | Everything, including delete. |
 
@@ -25,7 +26,8 @@ The company news feed: leadership and HR post updates, everyone reads and reacts
 6. Announcements can be duplicated and bulk archived or deleted.
 
 - **Scheduling** needs a day that hasn't passed (`The publish date cannot be in the past`). Publishing now is always dated now, whatever date the draft or schedule carried.
-- **Drafts** — *Continue* reopens the draft in the form.
+- **Drafts** — *Continue* reopens the draft in the form. It shows only to people who may change that draft.
+- **Changing a post** takes `announcements:edit`. A writer without it can change only their own posts, and only until they go live (`You can only change your own announcements, until they go live`).
 
 ## Permissions
 <!-- BEGIN:defaults announcements -->
@@ -50,8 +52,8 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | POST | `/api/announcements/:id/duplicate` | `announcements:create` |
 | POST | `/api/announcements/:id/view` | `announcements:view` |
 | POST | `/api/announcements/:id/react` | `announcements:view` |
-| PATCH | `/api/announcements/:id` | `announcements:edit` |
-| PUT | `/api/announcements/:id` | `announcements:edit` |
+| PATCH | `/api/announcements/:id` | any of `announcements:edit`, `announcements:create` |
+| PUT | `/api/announcements/:id` | any of `announcements:edit`, `announcements:create` |
 | DELETE | `/api/announcements/:id` | `announcements:delete` |
 <!-- END:endpoints -->
 

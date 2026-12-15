@@ -157,7 +157,7 @@ export function SchedulesModule() {
         breadcrumbs={[{ label: "Time" }, { label: "Schedules" }]}
         actions={
           <React.Fragment>
-            {canCreate && (
+            {canEdit && (
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("assign-schedule")}>
                 <UserPlus className="h-4 w-4" /> Assign
               </Button>
@@ -248,9 +248,11 @@ export function SchedulesModule() {
                     <Download className="h-4 w-4" /> Export
                   </Button>
                 )}
-                <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("assign-schedule")}>
-                  <UserPlus className="h-4 w-4" /> Assign shift
-                </Button>
+                {canEdit && (
+                  <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("assign-schedule")}>
+                    <UserPlus className="h-4 w-4" /> Assign shift
+                  </Button>
+                )}
               </div>
             </CardHeader>
             <CardContent>
@@ -455,6 +457,7 @@ function ShiftsTable({
 }
 
 function AssignmentsTable({ assignments, isLoading }: { assignments: ScheduleAssignment[]; isLoading: boolean }) {
+  const canEdit = useCan("schedules", "edit");
   const columns: Column<ScheduleAssignment>[] = [
     {
       key: "employeeName",
@@ -524,7 +527,7 @@ function AssignmentsTable({ assignments, isLoading }: { assignments: ScheduleAss
         icon={CalendarRange}
         title="No shift assignments yet"
         description="Assign employees to a shift to see them here."
-        primaryLabel="Assign shift"
+        primaryLabel={canEdit ? "Assign shift" : undefined}
         primaryAction={() => openActionById("assign-schedule")}
       />
     );
@@ -638,7 +641,7 @@ function RostersPanel({ rosters, isLoading }: { rosters: Roster[]; isLoading: bo
                   <p className="text-[14px] font-semibold text-foreground">{r.name}</p>
                   <p className="mt-0.5 text-[12px] text-muted-foreground">{r.departmentName ? `${r.departmentName} team` : "No team assigned"}</p>
                 </div>
-                <Badge variant="outline" size="sm">{r.shiftCount} shifts</Badge>
+                <Badge variant="outline" size="sm">{r.shiftCount} {r.shiftCount === 1 ? "shift" : "shifts"}</Badge>
               </div>
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <div className="rounded-lg border border-border bg-muted/30 p-3">
@@ -658,15 +661,17 @@ function RostersPanel({ rosters, isLoading }: { rosters: Roster[]; isLoading: bo
                 <span className="tabular-nums text-foreground">{r.lastAppliedAt ? fmtDate(r.lastAppliedAt) : "Never"}</span>
               </div>
               <div className="mt-4 flex items-center gap-2 border-t border-border pt-4">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="flex-1 gap-1.5"
-                  disabled={applyingId === r.id}
-                  onClick={() => handleApply(r)}
-                >
-                  <Copy className="h-3.5 w-3.5" /> {applyingId === r.id ? "Applying…" : "Apply"}
-                </Button>
+                {canEdit && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex-1 gap-1.5"
+                    disabled={applyingId === r.id}
+                    onClick={() => handleApply(r)}
+                  >
+                    <Copy className="h-3.5 w-3.5" /> {applyingId === r.id ? "Applying…" : "Apply"}
+                  </Button>
+                )}
                 {canEdit && (
                   <Button variant="ghost" size="icon-sm" aria-label={`Edit ${r.name}`} onClick={() => setEditing(r)}>
                   <Settings2 className="h-3.5 w-3.5" />
@@ -756,7 +761,7 @@ function TemplatesPanel({ templates, isLoading }: { templates: ShiftTemplate[]; 
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-[15px] font-semibold text-foreground">Templates</h3>
-          <p className="text-[13px] text-muted-foreground">Reusable shift patterns — "Use template" creates the shifts for you</p>
+          <p className="text-[13px] text-muted-foreground">Reusable shift patterns{canEdit && ' — "Use template" creates the shifts for you'}</p>
         </div>
         <div className="flex items-center gap-2">
           {canExport && (
@@ -825,18 +830,20 @@ function TemplatesPanel({ templates, isLoading }: { templates: ShiftTemplate[]; 
                 <p className="mt-3 text-[14px] font-semibold text-foreground">{t.name}</p>
                 <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{t.description}</p>
                 <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-[12px] text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5"><Sun className="h-3.5 w-3.5" /> {t.shiftsCount} shifts</span>
+                  <span className="inline-flex items-center gap-1.5"><Sun className="h-3.5 w-3.5" /> {t.shiftsCount} {t.shiftsCount === 1 ? "shift" : "shifts"}</span>
                   <span className="inline-flex items-center gap-1.5"><Users className="h-3.5 w-3.5" /> {t.employeesCount} people</span>
                 </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-4 w-full gap-1.5"
-                  disabled={applyingId === t.id}
-                  onClick={() => handleUse(t)}
-                >
-                  {applyingId === t.id ? "Applying…" : "Use template"} <Copy className="h-3.5 w-3.5" />
-                </Button>
+                {canEdit && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-4 w-full gap-1.5"
+                    disabled={applyingId === t.id}
+                    onClick={() => handleUse(t)}
+                  >
+                    {applyingId === t.id ? "Applying…" : "Use template"} <Copy className="h-3.5 w-3.5" />
+                  </Button>
+                )}
               </Card>
             );
           })}

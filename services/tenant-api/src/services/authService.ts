@@ -1,3 +1,4 @@
+import { PLACEHOLDER_OWNER } from '../utils/placeholderOwner';
 import type { PrismaClient } from '@prisma/tenant-client';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
@@ -551,7 +552,7 @@ export class AuthService {
     });
     if (!user) throw new Error('User not found');
 
-    const [resolved, employee] = await Promise.all([
+    const [resolved, employee, placeholderOwner] = await Promise.all([
       resolveEffectivePermissions(userId, workspaceId, db),
       db.employee.findFirst({
         where: { userId, workspaceId, deletedAt: null },
@@ -581,6 +582,7 @@ export class AuthService {
           manager: { select: { id: true, firstName: true, lastName: true, email: true } },
         },
       }),
+      db.employee.count({ where: { userId, workspaceId, deletedAt: null, ...PLACEHOLDER_OWNER } }),
     ]);
 
     const authUser = await toAuthUser(user, workspaceId, employee, resolved, db, tenantSlug);
@@ -610,6 +612,8 @@ export class AuthService {
       position: employee?.position ? { id: employee.position.id, title: employee.position.name } : null,
       employmentType: employee?.employmentType ?? null,
       jobTitle: employee?.jobTitle ?? null,
+      /** The admin login's stand-in record, left out of people pages until it has real details. */
+      isPlaceholderOwner: placeholderOwner > 0,
     };
   }
 

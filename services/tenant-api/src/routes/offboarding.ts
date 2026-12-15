@@ -4,7 +4,8 @@ import { body, param } from 'express-validator';
 import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import { hasPermission } from '../utils/hasPermission';
-import { resolveWidestScope } from '../utils/permissionScope';
+import { reportViewer } from '../utils/reportScope';
+import { employeeScopeWhere, type EmployeeViewer } from '../services/employeeService';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
@@ -35,22 +36,22 @@ const offboardingReadRule = (req: Request) =>
 
 router.use(authenticateToken);
 
-// List: HR/Admin — all; Manager — direct reports; Employee — own process(es).
+/** Whose exit the caller may see: everyone for HR, otherwise the scope of `offboarding:view`. */
+async function offboardingViewer(req: Request): Promise<EmployeeViewer> {
+  const viewer = await reportViewer(req, 'offboarding', 'view');
+  return hasPermission(req.user!, 'offboarding:edit') ? { ...viewer, scope: 'all' } : viewer;
+}
+
 router.get(
   '/',
   requirePermission('offboarding:view'),
   async (req: Request, res: Response): Promise<void> => {
     try {
       const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'offboarding:edit');
-      const isManager = hasPermission(req.user!, 'team:view');
       const limitRaw = parseInt(String(req.query['limit'] ?? ''), 10);
       const take = Number.isFinite(limitRaw) ? Math.min(100, limitRaw) : undefined;
-      const r = isHr
-        ? await svc.list(getDb(req), req.user!.workspaceId!, { take })
-        : isManager
-          ? await svc.listForManager(req.user!.employeeId ?? req.user!.userId, getDb(req), req.user!.workspaceId!, { take })
-          : await svc.listForEmployee(req.user!.employeeId ?? req.user!.userId, getDb(req), req.user!.workspaceId!, { take });
-      
+      const r = await svc.list(await offboardingViewer(req), !!isHr, req.user!.workspaceId!, getDb(req), { take });
+
       // Restrict responses if not HR
       if (!isHr && Array.isArray(r.data)) {
         r.data = r.data.map((row) => {
@@ -81,8 +82,7 @@ router.get(
  * manager doesn't (the feedback is often about them), nor does an employee.
  */
 async function seesAllOffboarding(req: Request): Promise<boolean> {
-  if (req.user!.isSuperAdmin) return true;
-  return (await resolveWidestScope(req.user!.userId, req.user!.workspaceId!, 'offboarding', 'view', getDb(req))) === 'all';
+  return (await reportViewer(req, 'offboarding', 'view')).scope === 'all';
 }
 
 router.get(
@@ -128,6 +128,17 @@ router.get(
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
+      // It is worked out from their pay, so a manager doesn't get it: only HR, whole-company viewers and the person leaving.
+      const process = await svc.getById(req.params["id"] as string, getDb(req), req.user!.workspaceId!);
+      if (!process.success) {
+        res.status(404).json(errorResponse(process.message));
+        return;
+      }
+      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'offboarding:edit');
+      if (!isHr && process.data.userId !== req.user!.employeeId && !(await seesAllOffboarding(req))) {
+        res.status(403).json(errorResponse('Access denied'));
+        return;
+      }
       const r = await svc.getFinalSettlement(req.params["id"] as string, getDb(req), req.user!.workspaceId!);
       if (!r.success) {
         res.status(r.message === 'Process not found' ? 404 : 400).json(errorResponse(r.message));
@@ -156,7 +167,11 @@ router.get(
       const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'offboarding:edit');
       const isSelf = row.userId === req.user!.employeeId;
       const isManager = row.employee?.managerId === req.user!.employeeId;
-      if (!isHr && !isSelf && !isManager) {
+      const inScope = async () => !!(await getDb(req).employee.findFirst({
+        where: { AND: [{ id: row.userId, workspaceId: req.user!.workspaceId! }, employeeScopeWhere(await offboardingViewer(req))] },
+        select: { id: true },
+      }));
+      if (!isSelf && !isManager && !(await inScope())) {
         res.status(403).json(errorResponse('Access denied'));
         return;
       }

@@ -1,3 +1,4 @@
+import { REAL_DEPARTMENT, REAL_STAFF } from '../utils/placeholderOwner';
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 import type { PermissionScope } from '../utils/permissionScope';
 import { leaveBalanceService } from './leaveBalanceService';
@@ -243,10 +244,10 @@ export class DashboardService {
       offboardingActive,
       compensationRows,
     ] = await Promise.all([
-      db.employee.count({ where: { workspaceId, status: 'ACTIVE', deletedAt: null, ...empWhere } }),
+      db.employee.count({ where: { workspaceId, status: 'ACTIVE', deletedAt: null, ...empWhere, ...REAL_STAFF } }),
       db.attendance.groupBy({
         by: ['status', 'isLate'],
-        where: { workspaceId, date: todayDate, deletedAt: null, ...ownedByScope },
+        where: { workspaceId, date: todayDate, deletedAt: null, employee: { ...empWhere, ...REAL_STAFF } },
         _count: { _all: true },
       }),
       db.leaveRequest.count({
@@ -256,7 +257,7 @@ export class DashboardService {
           startDate: { lte: todayDate },
           endDate: { gte: todayDate },
           deletedAt: null,
-          ...ownedByScope,
+          employee: { ...empWhere, ...REAL_STAFF },
         },
       }),
       leaveScope
@@ -275,7 +276,7 @@ export class DashboardService {
           })
         : Promise.resolve(null),
       db.employee.findMany({
-        where: { workspaceId, deletedAt: null, ...empWhere },
+        where: { workspaceId, deletedAt: null, ...empWhere, ...REAL_STAFF },
         select: {
           startDate: true,
           endDate: true,
@@ -287,10 +288,10 @@ export class DashboardService {
       // viewers get the distribution derived from the employees they can see.
       orgWide
         ? db.department.findMany({
-            where: { workspaceId, deletedAt: null },
+            where: { workspaceId, deletedAt: null, ...REAL_DEPARTMENT },
             select: {
               name: true,
-              _count: { select: { employees: { where: { status: 'ACTIVE', deletedAt: null } } } },
+              _count: { select: { employees: { where: { status: 'ACTIVE', deletedAt: null, ...REAL_STAFF } } } },
             },
           })
         : Promise.resolve(null),
@@ -345,11 +346,12 @@ export class DashboardService {
         orderBy: { startDate: 'desc' },
         select: { name: true },
       }),
+      // Reached through the employee, as on their own pages: the process's `workspaceId` is optional and often empty.
       db.onboardingProcess.count({
-        where: { workspaceId, deletedAt: null, status: { in: ['PENDING', 'IN_PROGRESS'] }, ...ownedByScope },
+        where: { deletedAt: null, status: { in: ['PENDING', 'IN_PROGRESS'] }, employee: { workspaceId, ...empWhere } },
       }),
       db.offboardingProcess.count({
-        where: { workspaceId, deletedAt: null, status: 'IN_PROGRESS', ...ownedByScope },
+        where: { deletedAt: null, status: 'IN_PROGRESS', employee: { workspaceId, ...empWhere } },
       }),
       // Compensation cost is a team/all-scope aggregate — an own-scope viewer's
       // pay is surfaced through `me.payslip` instead, not this rollup.
@@ -555,7 +557,7 @@ export class DashboardService {
         select: { status: true, score: true, dueDate: true, cycle: { select: { name: true } } },
       }),
       db.onboardingProcess.findFirst({
-        where: { workspaceId, userId: employeeId, deletedAt: null, status: { in: ['PENDING', 'IN_PROGRESS'] } },
+        where: { userId: employeeId, employee: { workspaceId }, deletedAt: null, status: { in: ['PENDING', 'IN_PROGRESS'] } },
         select: { tasks: { where: { deletedAt: null }, select: { completedAt: true } } },
       }),
       db.payrollItem.findFirst({

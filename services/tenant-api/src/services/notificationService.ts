@@ -1,5 +1,6 @@
-import type { PrismaClient } from '@prisma/tenant-client';
+import type { PrismaClient, RbacModule } from '@prisma/tenant-client';
 import { pushService } from './pushService';
+import { resolveWidestScope } from '../utils/permissionScope';
 import { logWarn, serializeErrorForLog } from '../lib/logger';
 
 // Supported notification types and categories matching the frontend UI.
@@ -250,24 +251,69 @@ export class NotificationService {
 
   // ── Requests (overtime, expenses, encashment, timesheets) ──────────────────
 
-  /** Tell the employee's manager that a request is waiting. No-op when they filed it themselves. */
+  /**
+   * Tell the employee's manager that a request is waiting, or, when the manager's role can't
+   * decide it, whoever may decide it for everyone. Skips the person who filed it.
+   */
   async requestWaiting(
-    request: { employeeId: string; filedById: string; title: string; summary: string; category: NotifCategory; actionUrl: string },
+    request: {
+      employeeId: string; filedById: string; module: 'expense' | 'overtime' | 'leave-encashment';
+      title: string; summary: string; category: NotifCategory; actionUrl: string;
+    },
     db: PrismaClient,
   ): Promise<void> {
     try {
       const employee = await db.employee.findUnique({
         where: { id: request.employeeId },
-        select: { firstName: true, lastName: true, manager: { select: { id: true, userId: true } } },
+        select: { firstName: true, lastName: true, workspaceId: true, departmentId: true, manager: { select: { id: true, userId: true, departmentId: true } } },
       });
-      if (!employee?.manager?.userId || employee.manager.id === request.filedById) return;
+      if (!employee) return;
+      const { manager } = employee;
+      let recipients: string[] = [];
+      if (manager?.userId) {
+        const scope = await resolveWidestScope(manager.userId, employee.workspaceId, request.module, 'approve', db);
+        const decides = scope === 'all' || scope === 'team' || (scope === 'department' && manager.departmentId === employee.departmentId);
+        if (decides) recipients = manager.id === request.filedById ? [] : [manager.userId];
+        else recipients = await this.companyWideApprovers(request, employee.workspaceId, db);
+      }
       const name = `${employee.firstName} ${employee.lastName}`.trim();
-      await this.create(employee.manager.userId, request.title, `${name}: ${request.summary}`, db, {
-        type: 'warning', category: request.category, actionUrl: request.actionUrl,
-      });
+      for (const userId of recipients) {
+        await this.create(userId, request.title, `${name}: ${request.summary}`, db, {
+          type: 'warning', category: request.category, actionUrl: request.actionUrl,
+        });
+      }
     } catch (err) {
       logWarn(undefined, 'notification.dispatch.failed', serializeErrorForLog(err));
     }
+  }
+
+  /** People whose role decides these requests for the whole company. Owners hear only when nobody else can. */
+  private async companyWideApprovers(
+    request: { employeeId: string; filedById: string; module: string },
+    workspaceId: string,
+    db: PrismaClient,
+  ): Promise<string[]> {
+    const now = new Date();
+    const holders = await db.roleAssignment.findMany({
+      where: {
+        OR: [{ workspaceId: null }, { workspaceId }],
+        AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }],
+        role: {
+          deletedAt: null,
+          permissions: {
+            some: {
+              module: request.module.replace(/-/g, '_') as RbacModule,
+              action: 'APPROVE', effect: 'ALLOW', scope: { in: ['WORKSPACE', 'ORGANIZATION', 'ALL'] },
+            },
+          },
+        },
+        user: { employees: { some: { workspaceId, deletedAt: null, status: { not: 'TERMINATED' }, id: { notIn: [request.employeeId, request.filedById] } } } },
+      },
+      select: { userId: true, role: { select: { name: true, isSystem: true } } },
+    });
+    const isOwner = (h: (typeof holders)[number]) => h.role.isSystem && h.role.name === 'Super Admin';
+    const deciders = holders.some((h) => !isOwner(h)) ? holders.filter((h) => !isOwner(h)) : holders;
+    return [...new Set(deciders.map((h) => h.userId))];
   }
 
   /** Tell the employee how their request was decided. */

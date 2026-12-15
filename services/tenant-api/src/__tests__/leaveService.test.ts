@@ -293,7 +293,7 @@ describe('LeaveService — ledger-driven balance reversal', () => {
       request: leaveRow({ status: 'APPROVED' }),
       consumedLedger: { days: -2, year: 2026 },
     });
-    await leaveService.cancel('lr-1', 'ws-1', db);
+    await leaveService.cancel('lr-1', false, 'ws-1', db);
     expect(db.leaveBalance.update).toHaveBeenCalled();
     const reversal = db.leaveLedgerEntry.create.mock.calls.at(-1)[0].data;
     expect(reversal.entryType).toBe('REVERSAL');
@@ -306,13 +306,13 @@ describe('LeaveService — ledger-driven balance reversal', () => {
       consumedLedger: { days: -2, year: 2026 },
       reversalLedger: { days: 2, year: 2026 },
     });
-    await leaveService.cancel('lr-1', 'ws-1', db);
+    await leaveService.cancel('lr-1', false, 'ws-1', db);
     expect(db.leaveBalance.update).not.toHaveBeenCalled();
   });
 
   it('credits nothing back when the approval never deducted (no consumption entry)', async () => {
     const db = makeDb({ request: leaveRow({ status: 'APPROVED' }), consumedLedger: null });
-    await leaveService.cancel('lr-1', 'ws-1', db);
+    await leaveService.cancel('lr-1', false, 'ws-1', db);
     expect(db.leaveBalance.update).not.toHaveBeenCalled();
   });
 
@@ -405,7 +405,7 @@ describe('LeaveService — atomic transitions', () => {
 
   it('does not credit an already cancelled request again', async () => {
     const db = makeDb({ request: leaveRow({ status: 'CANCELLED' }), consumedLedger: { days: -2, year: 2026 } });
-    await leaveService.cancel('lr-1', 'ws-1', db);
+    await leaveService.cancel('lr-1', false, 'ws-1', db);
     expect(db.leaveBalance.update).not.toHaveBeenCalled();
     expect(db.leaveLedgerEntry.create).not.toHaveBeenCalled();
   });

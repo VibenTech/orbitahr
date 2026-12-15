@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { authenticateToken, requirePermission } from '../middleware/auth';
+import { authenticateToken, requireAnyPermission, requirePermission } from '../middleware/auth';
+import { hasPermission } from '../utils/hasPermission';
 import { body, param } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
@@ -77,6 +78,25 @@ const refusePastSchedule = async (req: Request, res: Response, next: NextFunctio
     next();
   } catch (e) {
     res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to save announcement') });
+  }
+};
+
+/**
+ * `announcements:edit` changes any post. Someone who may only write posts can still finish, reschedule or
+ * publish their own until it goes live.
+ */
+const mayChange = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    if (req.user!.isSuperAdmin || hasPermission(req.user!, 'announcements:edit')) { next(); return; }
+    const post = await getDb(req).announcement.findFirst({
+      where: { id: String(req.params.id), workspaceId: req.user!.workspaceId!, deletedAt: null },
+      select: { authorId: true, status: true, publishDate: true },
+    });
+    const waiting = post?.status === 'DRAFT' || (post?.status === 'SCHEDULED' && post.publishDate > new Date());
+    if (post?.authorId === req.user!.userId && waiting) { next(); return; }
+    res.status(403).json({ success: false, message: 'You can only change your own announcements, until they go live' });
+  } catch (e) {
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to update announcement') });
   }
 };
 
@@ -187,7 +207,7 @@ router.post('/:id/react', authenticateToken, requirePermission('announcements:vi
 });
 
 // PATCH /api/announcements/:id — update / status change / archive / restore
-router.patch('/:id', authenticateToken, requirePermission('announcements:edit') as any, [param('id').notEmpty(), validateRequest], refusePastSchedule, async (req: Request, res: Response): Promise<void> => {
+router.patch('/:id', authenticateToken, requireAnyPermission(['announcements:edit', 'announcements:create']) as any, [param('id').notEmpty(), validateRequest], mayChange, refusePastSchedule, async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
     const before = await db.announcement.findFirst({
@@ -205,7 +225,7 @@ router.patch('/:id', authenticateToken, requirePermission('announcements:edit') 
 });
 
 // PUT /api/announcements/:id — full update (alias of PATCH for compatibility)
-router.put('/:id', authenticateToken, requirePermission('announcements:edit') as any, [param('id').notEmpty(), ...validateAnnouncement], refusePastSchedule, async (req: Request, res: Response): Promise<void> => {
+router.put('/:id', authenticateToken, requireAnyPermission(['announcements:edit', 'announcements:create']) as any, [param('id').notEmpty(), ...validateAnnouncement], mayChange, refusePastSchedule, async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
     const before = await db.announcement.findFirst({

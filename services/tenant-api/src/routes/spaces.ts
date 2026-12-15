@@ -103,6 +103,7 @@ const updateSpace = async (req: Request, res: Response): Promise<void> => {
     });
     if (!existing) { res.status(404).json(errorResponse('Space not found')); return; }
     const { name, description, icon, color } = req.body;
+    if (name !== undefined && !String(name ?? '').trim()) { res.status(400).json(errorResponse('name is required')); return; }
     const data: any = {};
     if (name !== undefined) data.name = name;
     if (description !== undefined) data.description = description;

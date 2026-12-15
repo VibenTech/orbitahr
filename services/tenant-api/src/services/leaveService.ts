@@ -4,6 +4,7 @@ import { emailService } from './emailService';
 import { isEmailNotificationEnabled } from './emailPreferences';
 import { NotificationService } from './notificationService';
 import { serializableTransaction } from '../utils/serializableTransaction';
+import { calendarDay, getWorkspaceTimezone } from '../utils/workspaceTime';
 import {
   assertLeavePolicy,
   assertNoOverlap,
@@ -602,9 +603,14 @@ export class LeaveService {
     throw new Error(`Unsupported status transition to ${next}`);
   }
 
-  async cancel(id: string, workspaceId: string, db: PrismaClient): Promise<LeaveRequestRow> {
+  /** `byRequester`: someone cancelling their own leave, who can't hand back days already taken. */
+  async cancel(id: string, byRequester: boolean, workspaceId: string, db: PrismaClient): Promise<LeaveRequestRow> {
     const existing = await db.leaveRequest.findFirst({ where: { id, workspaceId }, select: TRANSITION_SELECT });
     if (!existing) throw new Error('Leave request not found');
+    if (byRequester && existing.status === 'APPROVED') {
+      const today = calendarDay(new Date(), await getWorkspaceTimezone(workspaceId, db));
+      if (existing.startDate <= today) throw new Error('This leave has already started — ask HR to cancel it');
+    }
     return this.transitionStatus(existing, 'CANCELLED', null, null, workspaceId, db);
   }
 

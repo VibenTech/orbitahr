@@ -1,3 +1,4 @@
+import { REAL_STAFF } from '../utils/placeholderOwner';
 import type { PrismaClient, Prisma } from '@prisma/tenant-client';
 import { invalidateEffectivePermissions } from '../utils/effectivePermissions';
 
@@ -228,7 +229,7 @@ export class WorkspaceService {
         _count: {
           select: {
             memberships: { where: { status: 'ACTIVE', deletedAt: null } },
-            employees: { where: { deletedAt: null } },
+            employees: { where: { deletedAt: null, ...REAL_STAFF } },
           },
         },
       },
@@ -246,7 +247,7 @@ export class WorkspaceService {
         _count: {
           select: {
             memberships: { where: { status: 'ACTIVE', deletedAt: null } },
-            employees: { where: { deletedAt: null } },
+            employees: { where: { deletedAt: null, ...REAL_STAFF } },
           },
         },
       },

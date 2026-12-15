@@ -1,3 +1,4 @@
+import { REAL_STAFF } from '../utils/placeholderOwner';
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -42,7 +43,7 @@ export class PerformanceCalibrationService {
 
     const [employees, reviews, entries] = await Promise.all([
       db.employee.findMany({
-        where: { workspaceId, deletedAt: null, status: 'ACTIVE' },
+        where: { workspaceId, deletedAt: null, status: 'ACTIVE', ...REAL_STAFF },
         select: { id: true, firstName: true, lastName: true, department: { select: { name: true } } },
         orderBy: { firstName: 'asc' },
       }),

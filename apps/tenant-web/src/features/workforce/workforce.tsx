@@ -55,7 +55,7 @@ import {
   useWorkforceForecast,
   useWorkforceBudget,
 } from "@/hooks/use-workforce-planning";
-import { useCan } from "@/hooks/use-permission";
+import { useCan, usePermission } from "@/hooks/use-permission";
 import { exportRowsToCsv } from "@/lib/csv-export";
 import type { WorkforceScenario, WorkforceHeadcountRow, WorkforceBudgetRow } from "@/types";
 
@@ -135,8 +135,13 @@ function Spinner() {
 
 export function WorkforceModule() {
   const { overview, isLoading: overviewLoading } = useWorkforceOverview();
-  const { items: scenarios, isLoading: scenariosLoading } = useWorkforce();
   const canExport = useCan("workforce", "export");
+  const view = usePermission("workforce", "view");
+  // Scenarios plan the whole company; the API refuses them to a role limited to part of it.
+  const wholeCompany = view.scope === "all";
+  const canCreateScenario = useCan("workforce", "create") && wholeCompany;
+  const canViewBudget = !view.hiddenFields.includes("budget");
+  const canViewJobs = useCan("job", "view");
 
   const currentHeadcount = overview?.currentHeadcount ?? 0;
   const trendVals = overview?.headcountTrend.map((t) => t.actual) ?? [];
@@ -173,9 +178,11 @@ export function WorkforceModule() {
                 <Download className="h-4 w-4" /> Export
               </Button>
             )}
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-workforce-scenario")}>
-              <Plus className="h-4 w-4" /> New scenario
-            </Button>
+            {canCreateScenario && (
+              <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-workforce-scenario")}>
+                <Plus className="h-4 w-4" /> New scenario
+              </Button>
+            )}
           </React.Fragment>
         }
       />
@@ -210,9 +217,11 @@ export function WorkforceModule() {
                   ? `${overview.openReqs.topDepartment.count} in ${overview.openReqs.topDepartment.name}`
                   : "No open requisitions"}
               </span>
-              <Link href="/jobs" className="font-medium text-primary hover:underline">
-                View →
-              </Link>
+              {canViewJobs && (
+                <Link href="/jobs" className="font-medium text-primary hover:underline">
+                  View →
+                </Link>
+              )}
             </div>
           }
         />
@@ -230,8 +239,8 @@ export function WorkforceModule() {
           <TabsTrigger value="headcount" className="gap-1.5"><Users className="h-4 w-4" /> Headcount</TabsTrigger>
           <TabsTrigger value="capacity" className="gap-1.5"><Layers className="h-4 w-4" /> Capacity</TabsTrigger>
           <TabsTrigger value="forecast" className="gap-1.5"><TrendingUp className="h-4 w-4" /> Forecast</TabsTrigger>
-          <TabsTrigger value="scenarios" className="gap-1.5"><Target className="h-4 w-4" /> Scenarios</TabsTrigger>
-          <TabsTrigger value="budget" className="gap-1.5"><DollarSign className="h-4 w-4" /> Budget</TabsTrigger>
+          {wholeCompany && <TabsTrigger value="scenarios" className="gap-1.5"><Target className="h-4 w-4" /> Scenarios</TabsTrigger>}
+          {canViewBudget && <TabsTrigger value="budget" className="gap-1.5"><DollarSign className="h-4 w-4" /> Budget</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="overview">
@@ -241,17 +250,21 @@ export function WorkforceModule() {
           <HeadcountTab />
         </TabsContent>
         <TabsContent value="capacity">
-          <CapacityTab />
+          <CapacityTab canCreateScenario={canCreateScenario} />
         </TabsContent>
         <TabsContent value="forecast">
           <ForecastTab />
         </TabsContent>
-        <TabsContent value="scenarios">
-          <ScenariosTab scenarios={scenarios} isLoading={scenariosLoading} currentHeadcount={currentHeadcount} />
-        </TabsContent>
-        <TabsContent value="budget">
-          <BudgetTab />
-        </TabsContent>
+        {wholeCompany && (
+          <TabsContent value="scenarios">
+            <ScenariosTab canCreateScenario={canCreateScenario} currentHeadcount={currentHeadcount} />
+          </TabsContent>
+        )}
+        {canViewBudget && (
+          <TabsContent value="budget">
+            <BudgetTab />
+          </TabsContent>
+        )}
       </Tabs>
     </ModuleScaffold>
   );
@@ -310,7 +323,7 @@ function OverviewTab({ isLoading, overview }: { isLoading: boolean; overview: Re
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                <YAxis domain={[yMin, yMax]} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                <YAxis domain={[yMin, yMax]} allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
                 <Tooltip
                   contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 13 }}
                 />
@@ -334,7 +347,7 @@ function OverviewTab({ isLoading, overview }: { isLoading: boolean; overview: Re
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={deptData} layout="vertical" margin={{ left: 8, right: 8, top: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
-                  <XAxis type="number" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                  <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
                   <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} width={80} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
                   <Tooltip
                     cursor={{ fill: "var(--muted)", opacity: 0.4 }}
@@ -368,8 +381,12 @@ function OverviewTab({ isLoading, overview }: { isLoading: boolean; overview: Re
             />
             <PlanStat label="Hires (12mo)" value={String(overview.planAtAGlance.hires12mo)} tone="text-success" />
             <PlanStat label="Attrition" value={`${overview.planAtAGlance.attritionPct.toFixed(1)}%`} tone="text-destructive" />
-            <PlanStat label="Total comp budget" value={compactCurrency.format(overview.planAtAGlance.totalCompBudget)} tone="text-foreground" />
-            <PlanStat label="Cost / HC" value={currencyFmt.format(overview.planAtAGlance.costPerHc)} tone="text-foreground" />
+            {overview.planAtAGlance.totalCompBudget !== undefined && (
+              <PlanStat label="Total comp budget" value={compactCurrency.format(overview.planAtAGlance.totalCompBudget)} tone="text-foreground" />
+            )}
+            {overview.planAtAGlance.costPerHc !== undefined && (
+              <PlanStat label="Cost / HC" value={currencyFmt.format(overview.planAtAGlance.costPerHc)} tone="text-foreground" />
+            )}
           </div>
         </CardContent>
       </Card>
@@ -515,7 +532,7 @@ function HeadcountTab() {
 /*  Capacity heatmap                                                   */
 /* ------------------------------------------------------------------ */
 
-function CapacityTab() {
+function CapacityTab({ canCreateScenario }: { canCreateScenario: boolean }) {
   const { capacity, isLoading } = useWorkforceCapacity();
 
   if (isLoading) return <Spinner />;
@@ -624,9 +641,11 @@ function CapacityTab() {
           </CardHeader>
           <CardContent className="space-y-2 pt-0 text-[13px] text-muted-foreground">
             <p>{capacity.recommendation}</p>
-            <Button variant="subtle" size="sm" className="mt-2 w-full gap-1.5" onClick={() => openActionById("create-workforce-scenario")}>
-              Plan a scenario <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
+            {canCreateScenario && (
+              <Button variant="subtle" size="sm" className="mt-2 w-full gap-1.5" onClick={() => openActionById("create-workforce-scenario")}>
+                Plan a scenario <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -685,7 +704,7 @@ function ForecastTab() {
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="m" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                <YAxis domain={[yMin, yMax]} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                <YAxis domain={[yMin, yMax]} allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
                 <Tooltip
                   contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 13 }}
                 />
@@ -770,7 +789,8 @@ function ForecastStat({ label, value, tone, delta }: { label: string; value: str
 /*  Scenarios                                                          */
 /* ------------------------------------------------------------------ */
 
-function ScenariosTab({ scenarios, isLoading, currentHeadcount }: { scenarios: WorkforceScenario[]; isLoading: boolean; currentHeadcount: number }) {
+function ScenariosTab({ canCreateScenario, currentHeadcount }: { canCreateScenario: boolean; currentHeadcount: number }) {
+  const { items: scenarios, isLoading } = useWorkforce();
   const { code } = useBaseCurrency();
   const compactCurrency = React.useMemo(
     () => new Intl.NumberFormat("en-US", { style: "currency", currency: code, notation: "compact", maximumFractionDigits: 1 }),
@@ -786,9 +806,8 @@ function ScenariosTab({ scenarios, isLoading, currentHeadcount }: { scenarios: W
       <EmptyState
         icon={Target}
         title="No workforce scenarios"
-        description="Create your first scenario to model headcount projections and budget plans."
-        primaryLabel="New scenario"
-        primaryAction={() => openActionById("create-workforce-scenario")}
+        description={canCreateScenario ? "Create your first scenario to model headcount projections and budget plans." : "Headcount and budget scenarios show here."}
+        {...(canCreateScenario ? { primaryLabel: "New scenario", primaryAction: () => openActionById("create-workforce-scenario") } : {})}
       />
     );
   }
@@ -875,7 +894,7 @@ function ScenariosTab({ scenarios, isLoading, currentHeadcount }: { scenarios: W
               <LineChart data={comparisonData} margin={{ left: -20, right: 8, top: 8 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="year" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                <YAxis domain={[0, Math.ceil(comparisonMax * 1.1)]} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                <YAxis domain={[0, Math.ceil(comparisonMax * 1.1)]} allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
                 <Tooltip
                   contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 13 }}
                 />

@@ -277,6 +277,7 @@ export class OvertimeService {
     void notificationService.requestWaiting({
       employeeId,
       filedById: actingEmployeeId,
+      module: 'overtime',
       title: 'Overtime pending your approval',
       summary: `${Number(overtime.hours)}h on ${shortDay(date)}.`,
       category: 'attendance',

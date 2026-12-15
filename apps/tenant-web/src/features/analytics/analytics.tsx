@@ -46,6 +46,7 @@ import { exportRowsToCsv } from "@/lib/csv-export";
 import { toast } from "sonner";
 import { analyticsApi, type AnalyticsFilters, type AnalyticsSummary, type CurrencyAmount } from "@/lib/api/analytics";
 import { useDepartments } from "@/hooks/use-entities";
+import { useCanExport, usePermission } from "@/hooks/use-permission";
 
 /* ----------------------------------------------------------------------------
  * Helpers
@@ -103,6 +104,8 @@ export function AnalyticsModule() {
   const [exporting, setExporting] = React.useState(false);
 
   const { items: departments } = useDepartments();
+  const wholeCompany = usePermission("analytics", "view").scope === "all";
+  const canExport = useCanExport("analytics");
 
   const filters: AnalyticsFilters = {
     months: parseInt(months, 10),
@@ -254,7 +257,7 @@ export function AnalyticsModule() {
       sortValue: (r) => r.payrollCostPeriod[0]?.amount ?? 0,
       cell: (r) => <span className="tabular-nums text-[13px] font-medium">{formatAmounts(r.payrollCostPeriod)}</span>,
     },
-    {
+    ...(canExport ? [{
       key: "actions",
       header: "",
       width: "60px",
@@ -269,7 +272,7 @@ export function AnalyticsModule() {
           />
         </div>
       ),
-    },
+    } satisfies Column<DeptRow>] : []),
   ];
 
   return (
@@ -281,9 +284,9 @@ export function AnalyticsModule() {
         breadcrumbs={[{ label: "Insights" }, { label: "Analytics" }]}
         actions={
           <>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExport} disabled={exporting}>
+            {canExport && <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExport} disabled={exporting}>
               {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export
-            </Button>
+            </Button>}
           </>
         }
       />
@@ -300,7 +303,7 @@ export function AnalyticsModule() {
             ))}
           </SelectContent>
         </Select>
-        <FilterPopover label="Department" options={departmentOptions} selected={departmentSel} onChange={setDepartmentSel} multi={false} />
+        {wholeCompany && <FilterPopover label="Department" options={departmentOptions} selected={departmentSel} onChange={setDepartmentSel} multi={false} />}
         <FilterPopover label="Employment type" options={EMPLOYMENT_TYPE_OPTIONS} selected={employmentTypeSel} onChange={setEmploymentTypeSel} multi={false} />
         {(departmentSel.length > 0 || employmentTypeSel.length > 0 || months !== "6") && (
           <Button variant="ghost" size="sm" className="text-[13px] text-muted-foreground" onClick={resetFilters}>
@@ -328,7 +331,7 @@ export function AnalyticsModule() {
                 <CardTitle>Department Analytics</CardTitle>
                 <CardDescription>Headcount, attrition, tenure, open roles & compensation by department</CardDescription>
               </div>
-              <Badge variant="secondary">{data?.departments.length ?? 0} departments</Badge>
+              <Badge variant="secondary">{data?.departments.length ?? 0} {data?.departments.length === 1 ? "department" : "departments"}</Badge>
             </CardHeader>
             <CardContent>
               <DataTable<DeptRow>
@@ -341,9 +344,7 @@ export function AnalyticsModule() {
                 defaultSort={{ key: "headcount", dir: "desc" }}
                 exportable
                 onExport={() => exportDepartments(data?.departments ?? [])}
-                bulkActions={[
-                  { label: "Export", icon: Download, onClick: exportDepartments },
-                ]}
+                bulkActions={canExport ? [{ label: "Export", icon: Download, onClick: exportDepartments }] : []}
                 stickyFirstColumn
               />
             </CardContent>
@@ -428,7 +429,7 @@ function OverviewTab({ data, isLoading }: { data: AnalyticsSummary | undefined; 
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                   <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                  <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
                   <Tooltip contentStyle={tooltipStyle} />
                   <Area type="monotone" dataKey="total" stroke="oklch(0.55 0.18 255)" strokeWidth={2.5} fill="url(#hcArea)" dot={{ r: 3, fill: "oklch(0.55 0.18 255)" }} activeDot={{ r: 5 }} />
                 </AreaChart>
@@ -460,7 +461,7 @@ function OverviewTab({ data, isLoading }: { data: AnalyticsSummary | undefined; 
                 <BarChart data={data?.hiresVsExits ?? []} margin={{ left: -16, right: 8, top: 8, bottom: 0 }} barGap={4}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                   <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                  <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
                   <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "var(--muted)", opacity: 0.4 }} />
                   <Bar dataKey="hires" fill="oklch(0.62 0.15 150)" radius={[4, 4, 0, 0]} maxBarSize={28} />
                   <Bar dataKey="exits" fill="oklch(0.58 0.21 27)" radius={[4, 4, 0, 0]} maxBarSize={28} />
@@ -504,7 +505,7 @@ function OverviewTab({ data, isLoading }: { data: AnalyticsSummary | undefined; 
                   margin={{ left: 0, right: 16, top: 0, bottom: 0 }}
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
-                  <XAxis type="number" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                  <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
                   <YAxis type="category" dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} width={80} />
                   <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "var(--muted)", opacity: 0.4 }} />
                   <Bar dataKey="count" fill="oklch(0.55 0.18 255)" radius={[0, 4, 4, 0]} maxBarSize={24} />
@@ -543,16 +544,17 @@ function OverviewTab({ data, isLoading }: { data: AnalyticsSummary | undefined; 
                   <p className="truncate text-[13px] text-muted-foreground">{m.label}</p>
                   <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">{m.value}</p>
                 </div>
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-0.5 rounded-md px-2 py-1 text-[12px] font-medium tabular-nums",
-                    m.up ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive",
-                  )}
-                >
-                  {m.up ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
-                  {Math.abs(m.delta)}
-                  {Number.isInteger(m.delta) ? "" : "%"}
-                </span>
+                {m.delta !== null && (
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-0.5 rounded-md px-2 py-1 text-[12px] font-medium tabular-nums",
+                      m.up ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive",
+                    )}
+                  >
+                    {m.up ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
+                    {Math.abs(m.delta)}%
+                  </span>
+                )}
               </div>
             ))}
           </div>

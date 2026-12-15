@@ -99,8 +99,9 @@ function isAssignee(req: Request, task: { assigneeIds?: string[] }): boolean {
 async function taskProblem(input: any, workspaceId: string, db: any, alreadyAssigned: string[] = []): Promise<string | null> {
   if (input.title !== undefined && !String(input.title ?? '').trim()) return 'title is required';
   if (input.status !== undefined && !TASK_STATUSES.includes(input.status)) return `Status must be one of: ${TASK_STATUSES.join(', ')}`;
+  if (input.priority !== undefined && !['LOW', 'MEDIUM', 'HIGH', 'URGENT'].includes(input.priority)) return 'Priority must be one of: LOW, MEDIUM, HIGH, URGENT';
   for (const [field, label] of [['storyPoints', 'Story points'], ['timeEstimate', 'Estimate'], ['timeSpent', 'Time spent']]) {
-    if (input[field!] != null && !(Number(input[field!]) >= 0)) return `${label} must be zero or more`;
+    if (input[field!] != null && !(Number.isInteger(Number(input[field!])) && Number(input[field!]) >= 0)) return `${label} must be a whole number, zero or more`;
   }
   const start = input.startDate ? new Date(input.startDate) : null;
   const due = input.dueDate ? new Date(input.dueDate) : null;

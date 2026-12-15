@@ -47,6 +47,7 @@ Archiving moves a document to the reserved **Archived** folder: it leaves every 
 - A document's **visibility** decides who sees it: private (the owner, plus anyone whose `document:view` scope covers the owner — by default their manager at `team` and HR at `all`), **team** (the owner's department and direct reports), **workspace/organisation** (everyone). The person asked to sign always sees it.
 - **Only people with `document:edit` manage the library.** Anyone else's upload must be private, in the General folder, with no signature request; the API answers 403 otherwise, and the upload form doesn't show those fields.
 - Folder counts only include documents the caller can see.
+- Someone who can open a shared document isn't told who still has to sign it. Signature details show only to the signer, the uploader, the owner, and people whose `document:view` scope covers the signer or the owner.
 - Only the **assigned signer** can sign or decline. A manager can record the signature of a signer who has no login (name only). A document needing a signature must name a signer. Once signed, its file can't be replaced. The uploader is notified when it's signed or declined.
 - **Duplicate** needs sight of the original and makes a private copy. Bulk actions only apply to documents in the caller's scope.
 - File links (presign and proxy) apply the same checks as the document. Payslip files need `payroll:view` at `all`, résumés need `job:view`.

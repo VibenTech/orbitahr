@@ -3,6 +3,7 @@ import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { reportViewer } from '../utils/reportScope';
 import { analyticsService, type AnalyticsFilters, type AnalyticsSummary, type CurrencyAmount } from '../services/analyticsService';
 
 function csvCell(v: string | number | null | undefined): string {
@@ -53,7 +54,7 @@ export class AnalyticsController {
   // GET /api/analytics/summary
   summary = async (req: Request, res: Response): Promise<void> => {
     try {
-      const result = await analyticsService.getSummary(req.user!.workspaceId!, filtersFromQuery(req), getDb(req));
+      const result = await analyticsService.getSummary(await reportViewer(req, 'analytics', 'view'), req.user!.workspaceId!, filtersFromQuery(req), getDb(req));
       res.json(result);
     } catch (error) {
       logApiError(req, 'analytics.summary', error);
@@ -64,7 +65,7 @@ export class AnalyticsController {
   // GET /api/analytics/export — CSV of the current summary (KPIs + department table)
   exportReport = async (req: Request, res: Response): Promise<void> => {
     try {
-      const result = await analyticsService.getSummary(req.user!.workspaceId!, filtersFromQuery(req), getDb(req));
+      const result = await analyticsService.getSummary(await reportViewer(req, 'analytics', 'export'), req.user!.workspaceId!, filtersFromQuery(req), getDb(req));
       if (!result.success || !result.data) {
         res.status(400).json(errorResponse(result.message));
         return;

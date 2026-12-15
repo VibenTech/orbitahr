@@ -163,7 +163,7 @@ export function PayrollModule() {
           tone="primary"
           footer={
             <div className="flex items-center justify-between text-[13px]">
-              <span className="text-muted-foreground">{nextRun?.period ?? "Schedule a run"}</span>
+              <span className="text-muted-foreground">{nextRun?.period ?? (canCreate ? "Schedule a run" : "None scheduled")}</span>
               <Badge variant={nextRun ? "info" : "secondary"} dot>{!nextRun ? "Idle" : nextRun.status === "draft" ? "Draft" : "Processing"}</Badge>
             </div>
           }
@@ -596,7 +596,7 @@ function SalaryTable() {
               <DollarSign className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-foreground">Active compensation · {filtered.length} employees</p>
+              <p className="text-sm font-semibold text-foreground">Active compensation · {filtered.length} {filtered.length === 1 ? "employee" : "employees"}</p>
               <p className="text-[13px] text-muted-foreground">
                 Avg base salary{" "}
                 <span className="tabular-nums font-medium text-foreground">

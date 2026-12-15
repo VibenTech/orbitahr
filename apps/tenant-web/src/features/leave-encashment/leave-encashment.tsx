@@ -49,6 +49,7 @@ import { performBulkDelete } from "@/services/crud-dispatcher";
 import { useCanDecide } from "@/hooks/use-can-decide";
 import { changeStatus, stillToDecide } from "@/lib/orbita/change-status";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 import { useLeaveEncashment, useEmployeeLeaveBalances, useLeaveTypes } from "@/hooks/use-entities";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { leaveEncashmentApi } from "@/lib/api/leave-encashment";
@@ -242,6 +243,8 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
   const money = useMoney();
   const canApprove = useCan("leave-encashment", "approve");
   const canDecide = useCanDecide();
+  const queryClient = useQueryClient();
+  const myEmployeeId = useAuthStore((st) => st.user?.employeeId);
   const canDelete = useCan("leave-encashment", "delete");
   const viewPerm = usePermission("leave-encashment", "view");
   const canSeeRate = !viewPerm.hiddenFields.includes("rate");
@@ -326,6 +329,32 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
                 <X className="h-4 w-4" />
               </Button>
             </>
+          )}
+          {r.status === "pending" && !!myEmployeeId && r.employeeId === myEmployeeId && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={() =>
+                openConfirm({
+                  title: "Withdraw this encashment request?",
+                  tone: "destructive",
+                  confirmLabel: "Withdraw",
+                  onConfirm: async () => {
+                    try {
+                      await leaveEncashmentApi.cancel(r.id);
+                      toast.success("Request withdrawn");
+                    } catch (e) {
+                      toast.error(e instanceof Error ? e.message : "Couldn't withdraw this request");
+                    } finally {
+                      queryClient.invalidateQueries({ queryKey: ["leave-encashment"] });
+                    }
+                  },
+                })
+              }
+            >
+              Withdraw
+            </Button>
           )}
           <EntityRowActions
             entity="leave-encashment" module="leave-encashment"

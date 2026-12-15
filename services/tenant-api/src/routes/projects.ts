@@ -8,7 +8,7 @@ import { getDb } from '../utils/getDb';
 import type { PrismaClient } from '@prisma/tenant-client';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
-import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
+import { disallowedWriteFields, expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
 import { parseListPagination, listPaginationMeta, LIST_MAX_PAGE_SIZE } from '../utils/pagination';
 import { emailService } from '../services/emailService';
 import { isEmailNotificationEnabled } from '../services/emailPreferences';
@@ -37,6 +37,16 @@ const PROJECTS_READ_ALWAYS_KEEP = [
   'ownerEmployeeId', 'createdById', 'createdByEmployeeId', 'members', 'memberIds',
   'taskCount', 'canEdit', 'createdAt', 'updatedAt', 'deletedAt',
 ] as const;
+
+const PROJECT_STATUSES = ['ON_TRACK', 'AT_RISK', 'DELAYED', 'DONE'];
+const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
+
+/** A message naming the fields the caller's role may not set, or null. */
+function blockedFields(req: Request, action: 'create' | 'edit'): string | null {
+  const rule = expandFieldRule(getFieldRule(req, 'projects', action), PROJECTS_READ_MAP);
+  const blocked = disallowedWriteFields(req.body ?? {}, rule, PROJECTS_READ_ALWAYS_KEEP);
+  return blocked.length ? `Not permitted to edit: ${blocked.join(', ')}` : null;
+}
 
 const DEFAULT_KANBAN_COLUMNS = [
   { id: 'col-todo', label: 'To Do', color: 'secondary' },
@@ -68,7 +78,12 @@ function memberShape(m: any) {
 
 /** The project as the board needs it: without `canEdit` a just-created one shows no edit controls. */
 async function withCanEdit(req: Request, db: PrismaClient, row: any) {
-  return { ...transformProject(row), canEdit: (await editableProjectIds(req, db, [row.id])).has(row.id) };
+  const rule = expandFieldRule(getFieldRule(req, 'projects', 'view'), PROJECTS_READ_MAP);
+  return filterFields(
+    { ...transformProject(row), canEdit: (await editableProjectIds(req, db, [row.id])).has(row.id) },
+    rule,
+    PROJECTS_READ_ALWAYS_KEEP,
+  );
 }
 
 function transformProject(row: any) {
@@ -104,12 +119,19 @@ function transformProject(row: any) {
 /** What's wrong with the details entered, or null. */
 function projectProblem(input: any): string | null {
   if (input.name !== undefined && !String(input.name ?? '').trim()) return 'name is required';
-  if (input.budget != null && !(Number(input.budget) >= 0)) return 'Budget must be zero or more';
+  if (input.budget != null && !(Number.isInteger(Number(input.budget)) && Number(input.budget) >= 0)) return 'Budget must be a whole number, zero or more';
+  if (input.status !== undefined && !PROJECT_STATUSES.includes(input.status)) return `Status must be one of: ${PROJECT_STATUSES.join(', ')}`;
+  if (input.priority !== undefined && !PRIORITIES.includes(input.priority)) return `Priority must be one of: ${PRIORITIES.join(', ')}`;
+  if (input.progress !== undefined && !(Number.isInteger(Number(input.progress)) && Number(input.progress) >= 0 && Number(input.progress) <= 100)) return 'Progress must be from 0 to 100';
   const start = input.startDate ? new Date(input.startDate) : null;
   const due = input.dueDate ? new Date(input.dueDate) : null;
   if ((start && Number.isNaN(start.getTime())) || (due && Number.isNaN(due.getTime()))) return 'Enter a valid date';
   if (start && due && due < start) return 'The due date cannot be before the start date';
   return null;
+}
+
+async function spaceExists(db: any, id: string, workspaceId: string): Promise<boolean> {
+  return !!(await db.space.findFirst({ where: { id, workspaceId, deletedAt: null }, select: { id: true } }));
 }
 
 const projectInclude = {
@@ -201,6 +223,8 @@ router.post(
         startDate, dueDate, budget, memberIds = [], kanbanColumns,
       } = req.body;
 
+      const blocked = blockedFields(req, 'create');
+      if (blocked) { res.status(403).json(errorResponse(blocked)); return; }
       const problem = projectProblem(req.body);
       if (problem) { res.status(400).json(errorResponse(problem)); return; }
 
@@ -210,7 +234,7 @@ router.post(
 
       const known = await (db as any).employee.count({ where: { id: { in: [...memberSet] }, workspaceId, deletedAt: null, status: { not: 'TERMINATED' } } });
       if (known !== memberSet.size) { res.status(400).json(errorResponse('One of the chosen members does not work here')); return; }
-      if (spaceId && !(await (db as any).space.findFirst({ where: { id: spaceId, workspaceId, deletedAt: null }, select: { id: true } }))) {
+      if (spaceId && !(await spaceExists(db, spaceId, workspaceId))) {
         res.status(404).json(errorResponse('Space not found'));
         return;
       }
@@ -274,14 +298,24 @@ const updateProject = async (req: Request, res: Response): Promise<void> => {
     });
     if (!existing) { res.status(404).json(errorResponse('Project not found')); return; }
 
-    const { name, description, spaceId, client, status, priority, progress, budget, startDate, dueDate, kanbanColumns, taskPriorities } = req.body;
+    const { name, description, spaceId, client, status, priority, progress, budget, startDate, dueDate, kanbanColumns, taskPriorities, ownerEmployeeId } = req.body;
+    const blocked = blockedFields(req, 'edit');
+    if (blocked) { res.status(403).json(errorResponse(blocked)); return; }
     const problem = projectProblem({ startDate: existing.startDate, dueDate: existing.dueDate, ...req.body });
     if (problem) { res.status(400).json(errorResponse(problem)); return; }
+    if (spaceId && !(await spaceExists(db, spaceId, req.user!.workspaceId!))) { res.status(404).json(errorResponse('Space not found')); return; }
+    const newOwner = ownerEmployeeId !== undefined && ownerEmployeeId !== existing.ownerEmployeeId;
+    if (newOwner) {
+      const owner = await (db as any).projectMember.findFirst({
+        where: { projectId: id, employeeId: String(ownerEmployeeId), employee: { deletedAt: null, status: { not: 'TERMINATED' } } },
+      });
+      if (!owner) { res.status(400).json(errorResponse('Add this person to the project before making them its owner')); return; }
+    }
 
     const data: any = {};
     if (name !== undefined) data.name = name;
     if (description !== undefined) data.description = description;
-    if (spaceId !== undefined) data.spaceId = spaceId;
+    if (spaceId !== undefined) data.spaceId = spaceId || null;
     if (client !== undefined) data.client = client;
     if (status !== undefined) data.status = status;
     if (priority !== undefined) data.priority = priority;
@@ -292,7 +326,20 @@ const updateProject = async (req: Request, res: Response): Promise<void> => {
     if (kanbanColumns !== undefined) data.kanbanColumns = kanbanColumns;
     if (taskPriorities !== undefined) data.taskPriorities = taskPriorities;
 
+    if (newOwner) {
+      data.ownerEmployeeId = ownerEmployeeId;
+      // The old owner stays on the project as a member.
+      await db.$transaction([
+        db.projectMember.updateMany({ where: { projectId: id, roleInProject: { equals: 'owner', mode: 'insensitive' } }, data: { roleInProject: 'member' } }),
+        db.projectMember.updateMany({ where: { projectId: id, employeeId: ownerEmployeeId }, data: { roleInProject: 'owner' } }),
+        db.project.update({ where: { id }, data: { ownerEmployeeId } }),
+      ]);
+    }
     const row = await (db as any).project.update({ where: { id }, data, include: projectInclude });
+    if (newOwner && ownerEmployeeId !== req.user!.employeeId) {
+      const person = await db.employee.findFirst({ where: { id: ownerEmployeeId }, select: { userId: true } });
+      if (person?.userId) void notificationService.create(person.userId, 'Project owner', `You are now the owner of the project "${row.name}".`, db).catch(() => null);
+    }
     res.json(successResponse(await withCanEdit(req, db, row), 'Project updated'));
   } catch (err) {
     logApiError(req, 'projects.UPDATE', err);

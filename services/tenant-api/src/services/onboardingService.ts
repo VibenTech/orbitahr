@@ -4,6 +4,7 @@ import { NotificationService } from './notificationService';
 import { hasPermission } from '../utils/hasPermission';
 import { logWarn, serializeErrorForLog } from '../lib/logger';
 import { emailService } from './emailService';
+import { employeeScopeWhere, type EmployeeViewer } from './employeeService';
 import { isEmailNotificationEnabled } from './emailPreferences';
 
 const notificationService = new NotificationService();
@@ -131,29 +132,12 @@ export class OnboardingService {
     return { success: true, message: 'Onboarding initiated', data: process };
   }
 
-  async list(prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any[]>> {
+  /** Processes of the people the viewer's role reaches. */
+  async list(viewer: EmployeeViewer, workspaceId: string, prisma: PrismaClient): Promise<ApiResponse<any[]>> {
     const rows = await prisma.onboardingProcess.findMany({
       // Scoped through employee: OnboardingProcess.workspaceId is nullable, so
       // filtering on it directly would drop legacy rows. Employee.workspaceId is required.
-      where: { deletedAt: null, employee: { workspaceId } },
-      orderBy: { createdAt: 'desc' },
-      include: processListInclude,
-    });
-    return { success: true, message: 'Onboarding processes', data: rows };
-  }
-
-  async listForEmployee(userId: string, prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any[]>> {
-    const rows = await prisma.onboardingProcess.findMany({
-      where: { userId, deletedAt: null, employee: { workspaceId } },
-      orderBy: { createdAt: "desc" },
-      include: processListInclude,
-    });
-    return { success: true, message: 'Onboarding processes', data: rows };
-  }
-
-  async listForManager(managerUserId: string, prisma: PrismaClient, workspaceId: string): Promise<ApiResponse<any[]>> {
-    const rows = await prisma.onboardingProcess.findMany({
-      where: { employee: { managerId: managerUserId, workspaceId }, deletedAt: null },
+      where: { deletedAt: null, employee: { workspaceId, ...employeeScopeWhere(viewer) } },
       orderBy: { createdAt: 'desc' },
       include: processListInclude,
     });
@@ -309,14 +293,14 @@ export class OnboardingService {
   /** Checklist items the viewer may act on: everything for HR (`viewerId` null),
    *  otherwise their own and their direct reports'. Open tasks come first so
    *  finished ones can never push a new hire's checklist past the limit. */
-  async getTodayTasks(prisma: PrismaClient, workspaceId: string, viewerId: string | null): Promise<ApiResponse<any[]>> {
+  async getTodayTasks(viewer: EmployeeViewer, /** Holds an HR right over every checklist. */ managesAll: boolean, workspaceId: string, prisma: PrismaClient): Promise<ApiResponse<any[]>> {
     const tasks = await prisma.onboardingTask.findMany({
       where: {
         process: {
           deletedAt: null,
           // A finished checklist stays for a day, so the last tick can still be undone.
           OR: [{ status: { in: ['PENDING', 'IN_PROGRESS'] } }, { status: 'COMPLETED', tasks: { some: { completedAt: { gte: new Date(Date.now() - 86_400_000) } } } }],
-          employee: { workspaceId, ...(viewerId ? { OR: [{ id: viewerId }, { managerId: viewerId }] } : {}) },
+          employee: { workspaceId, ...employeeScopeWhere(viewer) },
         },
       },
       take: 200,
@@ -324,7 +308,7 @@ export class OnboardingService {
       include: {
         process: {
           select: {
-            employee: { select: { firstName: true, lastName: true } },
+            employee: { select: { id: true, managerId: true, firstName: true, lastName: true } },
           },
         },
         assignedTo: { select: { firstName: true, lastName: true } },
@@ -340,6 +324,8 @@ export class OnboardingService {
         title: `${t.title} — ${empName}`,
         done: !!t.completedAt,
         due: t.dueDate ? new Date(t.dueDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Today',
+        // Same rule as toggleTask.
+        canToggle: managesAll || (!!viewer.employeeId && [t.process?.employee?.id, t.process?.employee?.managerId, t.assignedToId].includes(viewer.employeeId)),
         assignee: t.assignedTo ? `${t.assignedTo.firstName} ${t.assignedTo.lastName}` : 'HR Team',
       };
     });
@@ -347,14 +333,14 @@ export class OnboardingService {
     return { success: true, message: "Today's tasks", data: mapped };
   }
 
-  async getUpcomingStarts(prisma: PrismaClient, workspaceId: string, viewerId: string | null): Promise<ApiResponse<any[]>> {
+  async getUpcomingStarts(viewer: EmployeeViewer, workspaceId: string, prisma: PrismaClient): Promise<ApiResponse<any[]>> {
     const now = new Date();
     const employees = await prisma.employee.findMany({
       where: {
         workspaceId,
         deletedAt: null,
         startDate: { gt: now },
-        ...(viewerId ? { OR: [{ id: viewerId }, { managerId: viewerId }] } : {}),
+        ...employeeScopeWhere(viewer),
       },
       orderBy: { startDate: 'asc' },
       take: 10,

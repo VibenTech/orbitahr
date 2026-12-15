@@ -50,10 +50,10 @@ import {
 // modal-host.tsx) — the old hardcoded DEPTS/LEAVE_TYPES/EXPENSE_CATS mock lists
 // were dead and have been removed.
 const PRIORITY = [
-  { label: "Low", value: "low" },
-  { label: "Medium", value: "medium" },
-  { label: "High", value: "high" },
-  { label: "Urgent", value: "urgent" },
+  { label: "Low", value: "LOW" },
+  { label: "Medium", value: "MEDIUM" },
+  { label: "High", value: "HIGH" },
+  { label: "Urgent", value: "URGENT" },
 ];
 
 const ONE_ON_ONE_FIELDS: ActionDef["fields"] = [
@@ -821,9 +821,9 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
       { name: "startDate", label: "Start date", type: "date" },
       { name: "dueDate", label: "Target due date", type: "date" },
       { name: "description", label: "Description", type: "textarea", placeholder: "Project goals and scope...", colSpan: 2 },
-      { name: "members", label: "Team members", type: "tags", placeholder: "Add name + Enter", colSpan: 2 },
+      { name: "memberIds", label: "Team members", type: "multiselect", optionsSource: "colleagues", helper: "You are added as the owner", colSpan: 2 },
     ],
-    onSubmit: (v) => `Project "${v.name}" created. Board, timeline, and docs ready.`,
+    onSubmit: (v) => `Project "${v.name}" created. Add tasks from its board.`,
   },
 
   "create-shift": {

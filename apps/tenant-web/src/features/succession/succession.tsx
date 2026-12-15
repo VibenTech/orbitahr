@@ -81,6 +81,7 @@ const fmtDate = (iso: string) => {
 export function SuccessionModule() {
   const { items: plans, isLoading, update } = useSuccession();
   const canExport = useCan("succession", "export");
+  const canCreate = useCan("succession", "create");
   const [tab, setTab] = React.useState("pipelines");
 
   const readyNow = plans.filter((p) => p.readiness?.toLowerCase() === "ready now").length;
@@ -100,9 +101,11 @@ export function SuccessionModule() {
                 <Download className="h-4 w-4" /> Export
               </Button>
             )}
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-succession-plan")}>
-              <Plus className="h-4 w-4" /> New plan
-            </Button>
+            {canCreate && (
+              <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-succession-plan")}>
+                <Plus className="h-4 w-4" /> New plan
+              </Button>
+            )}
           </React.Fragment>
         }
       />
@@ -149,7 +152,7 @@ export function SuccessionModule() {
               icon={Briefcase}
               title="No succession plans"
               description="Add a key role and identify successors to start building your talent pipeline."
-              primaryLabel="New plan"
+              primaryLabel={canCreate ? "New plan" : undefined}
               primaryAction={() => openActionById("create-succession-plan")}
             />
           ) : (
@@ -173,6 +176,7 @@ export function SuccessionModule() {
 
 function PipelinesView({ plans }: { plans: SuccessionPlan[] }) {
   const { pipelines, isLoading } = useSuccessionPipelines();
+  const canCreate = useCan("succession", "create");
 
   if (isLoading) {
     return (
@@ -188,7 +192,7 @@ function PipelinesView({ plans }: { plans: SuccessionPlan[] }) {
         icon={GitBranch}
         title="No pipelines yet"
         description="Add a key role to start mapping successors into readiness lanes."
-        primaryLabel="New plan"
+        primaryLabel={canCreate ? "New plan" : undefined}
         primaryAction={() => openActionById("create-succession-plan")}
       />
     );
@@ -287,6 +291,8 @@ function KeyRolesTable({
   plans: SuccessionPlan[];
   update: (id: string, patch: Partial<SuccessionPlan>) => Promise<SuccessionPlan>;
 }) {
+  const canEdit = useCan("succession", "edit");
+  const canExport = useCan("succession", "export");
   const columns: Column<SuccessionPlan>[] = [
     {
       key: "role",
@@ -393,15 +399,15 @@ function KeyRolesTable({
       defaultSort={{ key: "risk", dir: "desc" }}
       pageSize={10}
       bulkActions={[
-        {
+        ...(canEdit ? [{
           label: "Run review",
           icon: ShieldCheck,
-          onClick: async (sel) => {
+          onClick: async (sel: SuccessionPlan[]) => {
             await Promise.all(sel.map((r) => update(r.id, { lastReviewedAt: new Date().toISOString() })));
             toast.success(`${sel.length} role${sel.length === 1 ? "" : "s"} marked as reviewed`);
           },
-        },
-        { label: "Export", icon: Download, onClick: (sel) => exportKeyRolesReport(sel.length ? sel : plans) },
+        }] : []),
+        ...(canExport ? [{ label: "Export", icon: Download, onClick: (sel: SuccessionPlan[]) => exportKeyRolesReport(sel.length ? sel : plans) }] : []),
       ]}
     />
   );
@@ -547,7 +553,7 @@ function BenchStrengthView() {
         <Card>
           <CardHeader>
             <CardTitle className="text-[15px]">Bench summary</CardTitle>
-            <CardDescription>{bench.totalRated} rated employees</CardDescription>
+            <CardDescription>{bench.totalRated} rated {bench.totalRated === 1 ? "employee" : "employees"}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {bench.summary.length === 0 ? (
@@ -632,6 +638,7 @@ function RiskView({
 }) {
   const { risks, isLoading } = useSuccessionRisk();
   const canExport = useCan("succession", "export");
+  const canEdit = useCan("succession", "edit");
 
   if (isLoading) {
     return (
@@ -723,22 +730,26 @@ function RiskView({
               </div>
             )}
           </CardContent>
-          <CardFooter className="justify-between border-t border-border/60">
-            <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
-              <Clock className="h-3.5 w-3.5" />
-              <span>Use Edit on the key role to change its steps</span>
-            </div>
+          {(canEdit || canExport) && <CardFooter className="justify-between border-t border-border/60">
+            {canEdit && (
+              <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
+                <Clock className="h-3.5 w-3.5" />
+                <span>Use Edit on the key role to change its steps</span>
+              </div>
+            )}
             <div className="flex gap-2">
               {canExport && (
                 <Button variant="outline" size="sm" className="gap-1.5 text-[13px]" onClick={() => exportSuccessionPlanRow(r)}>
                   <Download className="h-3.5 w-3.5" /> Export plan
                 </Button>
               )}
-              <Button variant="subtle" size="sm" className="gap-1.5 text-[13px]" onClick={() => markReviewed(r)}>
-                <Check className="h-3.5 w-3.5" /> Mark reviewed
-              </Button>
+              {canEdit && (
+                <Button variant="subtle" size="sm" className="gap-1.5 text-[13px]" onClick={() => markReviewed(r)}>
+                  <Check className="h-3.5 w-3.5" /> Mark reviewed
+                </Button>
+              )}
             </div>
-          </CardFooter>
+          </CardFooter>}
         </Card>
       ))}
     </div>

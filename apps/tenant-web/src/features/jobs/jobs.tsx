@@ -125,6 +125,7 @@ function ScoreChip({ value }: { value: number | null | undefined }) {
 export function JobsModule() {
   const [tab, setTab] = React.useState("pipeline");
   const canExport = useCan("job", "export");
+  const canCreate = useCan("job", "create");
 
   // ─── TanStack Query data ────────────────────────────────────
   const { items: jobs, isLoading } = useJobs();
@@ -158,9 +159,11 @@ export function JobsModule() {
                 <Download className="h-4 w-4" /> Export
               </Button>
             )}
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-job")}>
-              <Plus className="h-4 w-4" /> New job
-            </Button>
+            {canCreate && (
+              <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-job")}>
+                <Plus className="h-4 w-4" /> New job
+              </Button>
+            )}
           </React.Fragment>
         }
       />
@@ -239,6 +242,7 @@ function exportJobsCsv(jobs: Job[]) {
 function PipelineBoard({ applications, isLoading }: { applications: JobApplication[]; isLoading: boolean }) {
   const queryClient = useQueryClient();
   const [activeId, setActiveId] = React.useState<string | null>(null);
+  const canEdit = useCan("job", "edit");
   const [sortedByScore, setSortedByScore] = React.useState(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
@@ -271,7 +275,7 @@ function PipelineBoard({ applications, isLoading }: { applications: JobApplicati
       <CardHeader className="flex-row items-center justify-between max-sm:flex-wrap max-sm:gap-y-3">
         <div>
           <CardTitle>Hiring Pipeline</CardTitle>
-          <CardDescription>Drag-and-drop stages · {visible.length} active candidates this cycle</CardDescription>
+          <CardDescription>{canEdit && "Drag-and-drop stages · "}{visible.length} candidate{visible.length === 1 ? "" : "s"} this cycle</CardDescription>
         </div>
         <div className="flex max-sm:flex-wrap items-center gap-2">
           <Badge variant="outline" className="gap-1.5">
@@ -320,6 +324,7 @@ function PipelineColumn({
   cards: JobApplication[];
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: col.key });
+  const canEdit = useCan("job", "edit");
   return (
     <div className="flex w-[280px] shrink-0 flex-col rounded-xl border border-border bg-muted/30 p-3">
       <div className="mb-3 flex items-center justify-between px-1">
@@ -334,18 +339,20 @@ function PipelineColumn({
           </div>
         )}
       </div>
-      <button
-        onClick={() => openActionById("create-job-application", { initialValues: { stage: col.key } })}
-        className="mt-2.5 flex items-center justify-center gap-1 rounded-lg border border-dashed border-border py-2 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
-      >
-        <Plus className="h-3.5 w-3.5" /> Add candidate
-      </button>
+      {canEdit && (
+        <button
+          onClick={() => openActionById("create-job-application", { initialValues: { stage: col.key } })}
+          className="mt-2.5 flex items-center justify-center gap-1 rounded-lg border border-dashed border-border py-2 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+        >
+          <Plus className="h-3.5 w-3.5" /> Add candidate
+        </button>
+      )}
     </div>
   );
 }
 
 function DraggablePipelineCard({ card }: { card: JobApplication }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: card.id });
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: card.id, disabled: !useCan("job", "edit") });
   return (
     <div ref={setNodeRef} {...attributes} {...listeners} className={cn(isDragging && "opacity-40")}>
       <PipelineCard card={card} />
@@ -354,10 +361,13 @@ function DraggablePipelineCard({ card }: { card: JobApplication }) {
 }
 
 function PipelineCard({ card, isDragging }: { card: JobApplication; isDragging?: boolean }) {
-  const canApprove = useCan("job", "approve");
+  const canEdit = useCan("job", "edit");
+  const canReject = useCan("job", "approve") && canEdit;
+  const canSchedule = useCan("interviews", "create");
   return (
     <div className={cn(
-      "group cursor-grab rounded-lg border border-border bg-card p-3 shadow-premium transition-all hover:shadow-premium-lg hover:border-primary/30 active:cursor-grabbing",
+      "group rounded-lg border border-border bg-card p-3 shadow-premium transition-all hover:shadow-premium-lg hover:border-primary/30",
+      canEdit && "cursor-grab active:cursor-grabbing",
       isDragging && "rotate-2 shadow-premium-lg",
     )}>
       <div className="flex items-start gap-2.5">
@@ -371,11 +381,12 @@ function PipelineCard({ card, isDragging }: { card: JobApplication; isDragging?:
       <div className="mt-2.5 flex items-center justify-between border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
         <button
           onClick={() => openActionById("create-interview", { initialValues: { candidateName: card.candidateName, jobId: card.jobId } })}
-          className="inline-flex items-center gap-1 hover:text-primary"
+          disabled={!canSchedule}
+          className="inline-flex items-center gap-1 enabled:hover:text-primary"
         >
           <Clock className="h-3 w-3" /> {fmtDate(card.appliedDate)}
         </button>
-        {canApprove && (
+        {canReject && (
           <button
             onClick={() =>
               openConfirm({
@@ -401,6 +412,9 @@ function PipelineCard({ card, isDragging }: { card: JobApplication; isDragging?:
 /* ------------------------------------------------------------------ */
 
 function OpenRolesTable({ jobs, isLoading }: { jobs: Job[]; isLoading: boolean }) {
+  const canCreate = useCan("job", "create");
+  const canEdit = useCan("job", "edit");
+  const canExport = useCan("job", "export");
   const queryClient = useQueryClient();
   const JOB_TYPE_LABEL: Record<string, string> = {
     FULL_TIME: "Full-time",
@@ -518,7 +532,7 @@ function OpenRolesTable({ jobs, isLoading }: { jobs: Job[]; isLoading: boolean }
       width: "110px",
       align: "right",
       sortValue: (r) => r.applicants ?? 0,
-      cell: (r) => <span className="tabular-nums"><span className="font-medium">{r.applicants ?? 0}</span><span className="ml-1 text-xs text-muted-foreground">cand.</span></span>,
+      cell: (r) => <span className="tabular-nums"><span className="font-medium">{r.applicants ?? 0}</span><span className="ml-1 text-xs text-muted-foreground"> {r.applicants === 1 ? "candidate" : "candidates"}</span></span>,
     },
     {
       key: "status",
@@ -560,8 +574,8 @@ function OpenRolesTable({ jobs, isLoading }: { jobs: Job[]; isLoading: boolean }
       <EmptyState
         icon={Briefcase}
         title="No jobs found"
-        description="Open positions will appear here. Create a new job to get started."
-        primaryLabel="New job"
+        description="Open positions will appear here."
+        primaryLabel={canCreate ? "New job" : undefined}
         primaryAction={() => openActionById("create-job")}
       />
     );
@@ -576,15 +590,15 @@ function OpenRolesTable({ jobs, isLoading }: { jobs: Job[]; isLoading: boolean }
       searchKeys={["title", "department", "hiringManager", "id", "type", "location"]}
       defaultSort={{ key: "postedDate", dir: "desc" }}
       bulkActions={[
-        {
+        ...(canEdit ? [{
           label: "Mark filled",
-          onClick: async (sel) => {
+          onClick: async (sel: Job[]) => {
             await Promise.all(sel.map((r) => updateStatus(jobService, r.id, "filled")));
             queryClient.invalidateQueries({ queryKey: ["jobs"] });
             toast.success(`${sel.length} job(s) marked filled`);
           },
-        },
-        { label: "Export", onClick: (sel) => exportJobsCsv(sel) },
+        }] : []),
+        ...(canExport ? [{ label: "Export", onClick: (sel: Job[]) => exportJobsCsv(sel) }] : []),
       ]}
     />
   );
@@ -595,6 +609,9 @@ function OpenRolesTable({ jobs, isLoading }: { jobs: Job[]; isLoading: boolean }
 /* ------------------------------------------------------------------ */
 
 function CandidatesTable({ applications, isLoading }: { applications: JobApplication[]; isLoading: boolean }) {
+  const canSchedule = useCan("interviews", "create");
+  const canEdit = useCan("job", "edit");
+  const canExport = useCan("job", "export");
   const columns: Column<JobApplication>[] = [
     {
       key: "candidateName",
@@ -666,15 +683,17 @@ function CandidatesTable({ applications, isLoading }: { applications: JobApplica
               </a>
             </Button>
           )}
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Schedule interview"
-            title="Schedule interview"
-            onClick={() => openActionById("create-interview", { initialValues: { candidateName: r.candidateName, jobId: r.jobId } })}
-          >
-            <Clock className="h-4 w-4" />
-          </Button>
+          {canSchedule && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Schedule interview"
+              title="Schedule interview"
+              onClick={() => openActionById("create-interview", { initialValues: { candidateName: r.candidateName, jobId: r.jobId } })}
+            >
+              <Clock className="h-4 w-4" />
+            </Button>
+          )}
           <EntityRowActions
             entity="jobApplications"
             module="job"
@@ -703,8 +722,8 @@ function CandidatesTable({ applications, isLoading }: { applications: JobApplica
       <EmptyState
         icon={Users}
         title="No candidates yet"
-        description="Add a candidate to a job's pipeline to see them here."
-        primaryLabel="Add candidate"
+        description="Candidates in a job's pipeline show here."
+        primaryLabel={canEdit ? "Add candidate" : undefined}
         primaryAction={() => openActionById("create-job-application")}
       />
     );
@@ -719,7 +738,7 @@ function CandidatesTable({ applications, isLoading }: { applications: JobApplica
       searchKeys={["candidateName", "jobTitle", "source", "id"]}
       defaultSort={{ key: "score", dir: "desc" }}
       bulkActions={[
-        { label: "Export", onClick: (sel) => exportCandidatesCsv(sel) },
+        ...(canExport ? [{ label: "Export", onClick: (sel: JobApplication[]) => exportCandidatesCsv(sel) }] : []),
       ]}
     />
   );
@@ -755,6 +774,8 @@ function TemplatesGrid({ templates, isLoading }: { templates: JobTemplate[]; isL
   const { remove } = useJobTemplates();
   const canExport = useCan("job", "export");
   const canDelete = useCan("job", "delete");
+  const canCreate = useCan("job", "create");
+  const canEdit = useCan("job", "edit");
   const [editing, setEditing] = React.useState<JobTemplate | null>(null);
   const [creating, setCreating] = React.useState(false);
   const [applyingId, setApplyingId] = React.useState<string | null>(null);
@@ -804,7 +825,7 @@ function TemplatesGrid({ templates, isLoading }: { templates: JobTemplate[]; isL
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-[15px] font-semibold text-foreground">Job templates</h3>
-          <p className="text-[13px] text-muted-foreground">Reusable postings — "Use template" creates a real job for you</p>
+          <p className="text-[13px] text-muted-foreground">Reusable postings{canCreate && ' — "Use template" creates a real job for you'}</p>
         </div>
         <div className="flex items-center gap-2">
           {canExport && (
@@ -812,9 +833,11 @@ function TemplatesGrid({ templates, isLoading }: { templates: JobTemplate[]; isL
               <Download className="h-4 w-4" /> Export
             </Button>
           )}
-          <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => setCreating(true)}>
-            <Plus className="h-4 w-4" /> New template
-          </Button>
+          {canCreate && (
+            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => setCreating(true)}>
+              <Plus className="h-4 w-4" /> New template
+            </Button>
+          )}
         </div>
       </div>
 
@@ -826,8 +849,8 @@ function TemplatesGrid({ templates, isLoading }: { templates: JobTemplate[]; isL
         <EmptyState
           icon={LayoutTemplate}
           title="No templates yet"
-          description="Create a job-posting template to reuse across roles."
-          primaryLabel="New template"
+          description="Job-posting templates to reuse across roles show here."
+          primaryLabel={canCreate ? "New template" : undefined}
           primaryAction={() => setCreating(true)}
         />
       ) : (
@@ -849,9 +872,11 @@ function TemplatesGrid({ templates, isLoading }: { templates: JobTemplate[]; isL
                     </CardDescription>
                   </div>
                   <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="icon-sm" aria-label={`Edit ${t.title}`} onClick={() => setEditing(t)}>
-                      <Settings2 className="h-3.5 w-3.5" />
-                    </Button>
+                    {canEdit && (
+                      <Button variant="ghost" size="icon-sm" aria-label={`Edit ${t.title}`} onClick={() => setEditing(t)}>
+                        <Settings2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
                     {canDelete && (
                       <Button
                         variant="ghost"
@@ -879,11 +904,11 @@ function TemplatesGrid({ templates, isLoading }: { templates: JobTemplate[]; isL
                     {t.isRemote && <Badge variant="success" size="sm">Remote</Badge>}
                   </div>
                 </CardContent>
-                <CardFooter className="justify-end border-t border-border/60 pt-4">
+                {canCreate && <CardFooter className="justify-end border-t border-border/60 pt-4">
                   <Button variant="subtle" size="sm" className="gap-1.5" disabled={applyingId === t.id} onClick={() => handleUse(t)}>
                     <Plus className="h-3.5 w-3.5" /> {applyingId === t.id ? "Creating…" : "Use template"}
                   </Button>
-                </CardFooter>
+                </CardFooter>}
               </Card>
             );
           })}
@@ -904,7 +929,7 @@ function TemplatesGrid({ templates, isLoading }: { templates: JobTemplate[]; isL
 function ReportsView({ jobs, applications }: { jobs: Job[]; applications: JobApplication[] }) {
   const funnel = PIPELINE_STAGES.map((s, i) => ({
     stage: s.label,
-    value: applications.filter((a) => a.stage === s.key || (i === 0 ? false : PIPELINE_STAGES.slice(i).some((later) => later.key === a.stage))).length,
+    value: applications.filter((a) => PIPELINE_STAGES.slice(i).some((atOrPast) => atOrPast.key === a.stage)).length,
     fill: ["oklch(0.7 0.04 255)", "oklch(0.6 0.14 240)", "oklch(0.74 0.16 75)", "oklch(0.62 0.15 150)", "oklch(0.55 0.18 255)"][i],
   }));
   const maxFunnel = Math.max(1, ...funnel.map((f) => f.value));
@@ -947,7 +972,7 @@ function ReportsView({ jobs, applications }: { jobs: Job[]; applications: JobApp
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={funnel} layout="vertical" margin={{ left: 8, right: 24, top: 8 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
-                  <XAxis type="number" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                  <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
                   <YAxis dataKey="stage" type="category" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} width={90} />
                   <Tooltip cursor={{ fill: "var(--muted)", opacity: 0.4 }} contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 13 }} />
                   <Bar dataKey="value" radius={[0, 6, 6, 0]} maxBarSize={28}>
@@ -989,7 +1014,7 @@ function ReportsView({ jobs, applications }: { jobs: Job[]; applications: JobApp
                   </ResponsiveContainer>
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                     <span className="text-2xl font-semibold tabular-nums">{hiredApps.length}</span>
-                    <span className="text-[11px] text-muted-foreground">hires</span>
+                    <span className="text-[11px] text-muted-foreground">{hiredApps.length === 1 ? "hire" : "hires"}</span>
                   </div>
                 </div>
                 <div className="mt-4 grid grid-cols-1 gap-2">

@@ -1,5 +1,7 @@
+import { REAL_DEPARTMENT, REAL_STAFF } from '../utils/placeholderOwner';
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
-import { PAY_PERIODS_PER_YEAR } from './employeeService';
+import { reportDepartmentIds } from '../utils/reportScope';
+import { employeeScopeWhere, PAY_PERIODS_PER_YEAR, type EmployeeViewer } from './employeeService';
 
 /* ────────────────────────────────────────────────────────────────────
    Workforce Planning service — enterprise (workspace-scoped) schema.
@@ -98,15 +100,20 @@ function computeForecastAccuracy(employees: WorkforceEmployee[]): number {
   return Math.max(0, Math.min(100, Math.round((1 - mape) * 100)));
 }
 
-async function loadWorkforceData(workspaceId: string, db: PrismaClient) {
-  const [employees, departments, openJobs] = await Promise.all([
-    db.employee.findMany({ where: { workspaceId, deletedAt: null }, select: EMPLOYEE_SELECT }),
-    db.department.findMany({ where: { workspaceId, deletedAt: null }, select: { id: true, name: true } }),
+/** People, departments and open roles within the viewer's reach. */
+async function loadWorkforceData(viewer: EmployeeViewer, workspaceId: string, db: PrismaClient) {
+  const roleDepartments = reportDepartmentIds(viewer);
+  const [employees, allDepartments, openJobs] = await Promise.all([
+    db.employee.findMany({ where: { workspaceId, deletedAt: null, ...employeeScopeWhere(viewer), ...REAL_STAFF }, select: EMPLOYEE_SELECT }),
+    db.department.findMany({ where: { workspaceId, deletedAt: null, ...REAL_DEPARTMENT }, select: { id: true, name: true } }),
     db.job.findMany({
-      where: { workspaceId, deletedAt: null, status: 'OPEN' },
+      where: { workspaceId, deletedAt: null, status: 'OPEN', ...(roleDepartments ? { departmentId: { in: roleDepartments } } : {}) },
       select: { departmentId: true, openings: true },
     }),
   ]);
+
+  const visible = new Set([...employees.map((e) => e.departmentId), ...(roleDepartments ?? [])]);
+  const departments = roleDepartments ? allDepartments.filter((d) => visible.has(d.id)) : allDepartments;
 
   const openByDept = new Map<string, number>();
   let openTotal = 0;
@@ -278,8 +285,8 @@ export class WorkforceService {
 
   /* ── Overview (stat cards + Overview tab) ────────────────────────── */
 
-  async getOverview(workspaceId: string, db: PrismaClient) {
-    const { employees, departments, openByDept, openTotal } = await loadWorkforceData(workspaceId, db);
+  async getOverview(viewer: EmployeeViewer, workspaceId: string, db: PrismaClient) {
+    const { employees, departments, openByDept, openTotal } = await loadWorkforceData(viewer, workspaceId, db);
     const now = new Date();
     const oneYearAgo = new Date(now);
     oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
@@ -307,11 +314,13 @@ export class WorkforceService {
       ? { name: deptNameMap.get(topDeptEntry[0]) ?? 'Unassigned', count: topDeptEntry[1] }
       : null;
 
-    const scenarios = await db.workforceScenario.findMany({
-      where: { workspaceId, deletedAt: null },
-      select: { targetHeadcount: true },
-    });
-    const plannedHc = scenarios.reduce((m, s) => Math.max(m, s.targetHeadcount ?? 0), 0);
+    // Scenarios plan the whole company. A narrower view plans for its own open roles.
+    const scenarios = viewer.scope === 'all'
+      ? await db.workforceScenario.findMany({ where: { workspaceId, deletedAt: null }, select: { targetHeadcount: true } })
+      : [];
+    const plannedHc = viewer.scope === 'all'
+      ? scenarios.reduce((m, s) => Math.max(m, s.targetHeadcount ?? 0), 0)
+      : currentHeadcount + openTotal;
 
     const hires12mo = employees.filter((e) => e.startDate >= oneYearAgo && e.startDate <= now).length;
     const terminated12mo = employees.filter((e) => e.endDate && e.endDate >= oneYearAgo && e.endDate <= now).length;
@@ -342,8 +351,8 @@ export class WorkforceService {
 
   /* ── Headcount tab ────────────────────────────────────────────────── */
 
-  async getHeadcount(workspaceId: string, db: PrismaClient) {
-    const { employees, departments, openByDept } = await loadWorkforceData(workspaceId, db);
+  async getHeadcount(viewer: EmployeeViewer, workspaceId: string, db: PrismaClient) {
+    const { employees, departments, openByDept } = await loadWorkforceData(viewer, workspaceId, db);
     const now = new Date();
     const oneYearAgo = new Date(now);
     oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
@@ -367,8 +376,8 @@ export class WorkforceService {
 
   /* ── Capacity tab (headcount-vs-plan, dept × week) ───────────────── */
 
-  async getCapacity(workspaceId: string, db: PrismaClient) {
-    const { employees, departments, openByDept } = await loadWorkforceData(workspaceId, db);
+  async getCapacity(viewer: EmployeeViewer, workspaceId: string, db: PrismaClient) {
+    const { employees, departments, openByDept } = await loadWorkforceData(viewer, workspaceId, db);
     const now = new Date();
     const weeks = lastNWeekEnds(8);
 
@@ -399,7 +408,7 @@ export class WorkforceService {
       .map((t) => ({
         team: t.team,
         value: t.pct,
-        note: t.pct >= 100 ? 'Over planned headcount — risk of overload' : 'At planned headcount ceiling',
+        note: t.pct > 100 ? 'Over planned headcount — risk of overload' : t.pct === 100 ? 'Fully staffed against plan' : 'Close to planned headcount',
       }));
     const underutilized = latest
       .filter((t) => t.pct < CAPACITY_UNDER_PCT)
@@ -412,7 +421,9 @@ export class WorkforceService {
     if (mostOver && mostUnder) {
       recommendation = `${mostOver.team} is at ${mostOver.value}% of planned headcount while ${mostUnder.team} is at ${mostUnder.value}% — consider prioritizing ${mostOver.team}'s open requisitions or reallocating from ${mostUnder.team}.`;
     } else if (mostOver) {
-      recommendation = `${mostOver.team} is at ${mostOver.value}% of planned headcount — prioritize closing its open requisitions.`;
+      recommendation = mostOver.value >= 100
+        ? `${mostOver.team} is at ${mostOver.value}% of planned headcount, with no open roles left to fill.`
+        : `${mostOver.team} is at ${mostOver.value}% of planned headcount — prioritize closing its open requisitions.`;
     } else if (mostUnder) {
       recommendation = `${mostUnder.team} is at ${mostUnder.value}% of planned headcount — capacity is below plan.`;
     } else {
@@ -430,8 +441,8 @@ export class WorkforceService {
 
   /* ── Forecast tab ─────────────────────────────────────────────────── */
 
-  async getForecast(workspaceId: string, db: PrismaClient) {
-    const { employees } = await loadWorkforceData(workspaceId, db);
+  async getForecast(viewer: EmployeeViewer, workspaceId: string, db: PrismaClient) {
+    const { employees } = await loadWorkforceData(viewer, workspaceId, db);
     const now = new Date();
 
     const months6 = lastNMonthEnds(6);
@@ -462,7 +473,7 @@ export class WorkforceService {
       accuracy: computeForecastAccuracy(employees),
     };
 
-    const headcountRows = await this.getHeadcount(workspaceId, db);
+    const headcountRows = await this.getHeadcount(viewer, workspaceId, db);
     const riskiest = [...headcountRows].sort((a, b) => b.attrition - a.attrition)[0];
     const risk =
       riskiest && riskiest.attrition > ATTRITION_RISK_THRESHOLD_PCT
@@ -478,8 +489,8 @@ export class WorkforceService {
 
   /* ── Budget tab ───────────────────────────────────────────────────── */
 
-  async getBudget(workspaceId: string, db: PrismaClient) {
-    const { employees, departments, openByDept } = await loadWorkforceData(workspaceId, db);
+  async getBudget(viewer: EmployeeViewer, workspaceId: string, db: PrismaClient) {
+    const { employees, departments, openByDept } = await loadWorkforceData(viewer, workspaceId, db);
     const now = new Date();
 
     const activeNow = employees.filter((e) => isActiveAt(e, now));

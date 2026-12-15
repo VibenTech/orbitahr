@@ -127,10 +127,11 @@ function scopeWhere(viewer: EnrollmentViewer): Prisma.BenefitEnrollmentWhereInpu
 export class BenefitService {
   // ── Plans ────────────────────────────────────────────────────────
 
-  async listPlans(workspaceId: string, db: PrismaClient): Promise<BenefitPlanRow[]> {
+  /** Enrolment counts cover only the people the viewer may see. */
+  async listPlans(viewer: EnrollmentViewer, workspaceId: string, db: PrismaClient): Promise<BenefitPlanRow[]> {
     const rows = await db.benefitPlan.findMany({
       where: { workspaceId, deletedAt: null },
-      include: { _count: { select: { enrollments: { where: { status: { not: 'CANCELLED' } } } } } },
+      include: { _count: { select: { enrollments: { where: { status: { not: 'CANCELLED' }, ...scopeWhere(viewer) } } } } },
       orderBy: { name: 'asc' },
     });
     return rows.map(toPlanRow);

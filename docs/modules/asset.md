@@ -34,6 +34,9 @@ Tracks company equipment (laptops, phones, monitors, vehicles…): who has it, i
 - Serial numbers are unique, like tags. The expected return date can't be before today.
 - A maintenance record of type *Repair* that is in progress moves the asset to `IN_REPAIR`. A retired asset stays retired.
 
+## Menu link
+Someone whose view right covers only their own records sees this page in the sidebar and in search only once an asset is assigned to them. The page still opens by its address.
+
 ## Permissions
 <!-- BEGIN:defaults asset -->
 | Module | Super Admin | HR Manager | People Manager | Employee |

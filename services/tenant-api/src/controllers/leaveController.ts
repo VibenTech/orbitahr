@@ -230,7 +230,8 @@ export class LeaveController {
         res.status(guard.status).json(errorResponse(guard.message));
         return;
       }
-      const row = await leaveService.cancel(id, req.user!.workspaceId!, getDb(req));
+      const mayEditLeave = req.user!.isSuperAdmin || !!req.userPermissions?.includes('leave:edit');
+      const row = await leaveService.cancel(id, isOwn && !mayEditLeave, req.user!.workspaceId!, getDb(req));
       res.json({ success: true, message: 'Leave request cancelled', data: row });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to cancel leave request';

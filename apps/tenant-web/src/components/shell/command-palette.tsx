@@ -4,7 +4,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useUiStore } from "@/lib/stores/ui-store";
-import { NAV_GROUPS, ALL_NAV_ITEMS, NAV_ITEM_MAP } from "@/config/nav-config";
+import { ALL_NAV_ITEMS, NAV_ITEM_MAP } from "@/config/nav-config";
 import { Command as CommandPrimitive } from "cmdk";
 import {
   Search,
@@ -22,18 +22,12 @@ import {
 import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { useEmployees } from "@/hooks/use-entities";
 import { openEmployeeProfile, type EmployeeProfile } from "@/components/shell/employee-profile-sheet";
-import { useAuthStore } from "@/lib/stores/auth-store";
-import { isFeatureEnabled } from "@/lib/orbita/feature-gate";
-import { usePermissions } from "@/hooks/use-permission";
-import { getModuleForNavItem } from "@/lib/orbita/nav-access";
-
-const EMPTY_FEATURES: string[] = [];
+import { useVisibleNav } from "@/hooks/use-visible-nav";
 
 export function CommandPalette() {
   const router = useRouter();
   const { commandOpen, setCommandOpen, favorites, recent, toggleFavorite } =
     useUiStore();
-  const enabledFeatures = useAuthStore(state => state.user?.features ?? EMPTY_FEATURES);
   const [query, setQuery] = React.useState("");
   const debouncedQuery = useDebouncedValue(query);
   // Real employee directory for the People group — only fetched while the
@@ -47,24 +41,13 @@ export function CommandPalette() {
       .slice(0, 6);
   }, [employees, debouncedQuery]);
 
-  // Same rule as the sidebar: a page shows up only if its feature is on and the user can view its module.
-  const featureItems = React.useMemo(
-    () => NAV_GROUPS.flatMap((g) => g.items).filter((item) => !item.feature || isFeatureEnabled(item, enabledFeatures)),
-    [enabledFeatures],
-  );
-  const permissionsMap = usePermissions(
-    React.useMemo(() => featureItems.map((item) => ({ module: getModuleForNavItem(item.id), action: "view" as const })), [featureItems]),
-  );
-  const mayOpen = React.useCallback(
-    (id: string) => !!permissionsMap[`${getModuleForNavItem(id)}:view`]?.allowed,
-    [permissionsMap],
-  );
+  const { groups: navGroups, isVisible } = useVisibleNav(); // the same pages as the sidebar
 
   const q = debouncedQuery.trim().toLowerCase();
-  const navResults = featureItems.filter((i) => mayOpen(i.id) && i.label.toLowerCase().includes(q));
+  const navResults = navGroups.flatMap((g) => g.items).filter((i) => i.label.toLowerCase().includes(q));
   const shortcutIds = q
     ? []
-    : [...favorites, ...recent.filter((r) => !favorites.includes(r))].filter((id) => NAV_ITEM_MAP[id] && mayOpen(id)).slice(0, 6);
+    : [...favorites, ...recent.filter((r) => !favorites.includes(r))].filter(isVisible).slice(0, 6);
 
   // cmdk doesn't pick a first row when it isn't doing the filtering, so Enter had nothing to act on.
   // Keep the highlight on the best match: a person, then a page.

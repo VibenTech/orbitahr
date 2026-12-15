@@ -11,7 +11,7 @@ import { parseListPagination, listPaginationMeta, LIST_MAX_PAGE_SIZE } from '../
 import { storageService } from '../services/storageService';
 import { NotificationService } from '../services/notificationService';
 import { resolveWidestScope } from '../utils/permissionScope';
-import { documentViewer, documentsInScope, visibleDocuments } from '../utils/documentAccess';
+import { documentViewer, documentsInScope, signatureRequestsInScope, visibleDocuments, type DocumentViewer } from '../utils/documentAccess';
 import { hasPermission } from '../utils/hasPermission';
 import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
 
@@ -170,6 +170,19 @@ function transformDocument(row: any) {
   };
 }
 
+/** Rows for the response, without the signature details the viewer may not follow. */
+async function transformForViewer(rows: any[], viewer: DocumentViewer, db: any): Promise<ReturnType<typeof transformDocument>[]> {
+  const requested = rows.filter((row) => row.requireSignature).map((row) => row.id);
+  const followed = requested.length === 0 || viewer.scope === 'all'
+    ? new Set(requested)
+    : new Set((await db.document.findMany({ where: { id: { in: requested }, ...signatureRequestsInScope(viewer) }, select: { id: true } })).map((d: { id: string }) => d.id));
+  return rows.map((row) => {
+    const document = transformDocument(row);
+    if (!row.requireSignature || followed.has(row.id)) return document;
+    return { ...document, requireSignature: false, signatureStatus: 'none', signerEmployeeId: null, signerName: null, sentAt: null, expiresAt: null, signedAt: null };
+  });
+}
+
 /** Tells whoever asked for a signature what the signer decided. */
 async function notifyUploader(row: any, actorEmployeeId: string | null | undefined, title: string, verb: string, db: any): Promise<void> {
   if (!row.uploadedByEmployeeId || row.uploadedByEmployeeId === actorEmployeeId) return;
@@ -226,6 +239,7 @@ router.get(
       if (folder) where.folder = folder;
       if (ownerEmployeeId) where.ownerEmployeeId = ownerEmployeeId;
       if (requireSignature !== undefined) where.requireSignature = requireSignature === 'true';
+      if (requireSignature === 'true') where.AND = [signatureRequestsInScope(viewer)];
 
       const { page, limit, skip, take } = parseListPagination(req.query);
       const [total, rows] = await Promise.all([
@@ -243,7 +257,7 @@ router.get(
       const rule = expandFieldRule(getFieldRule(req, 'document', 'view'), DOCUMENT_READ_MAP);
       res.json(
         successResponse(
-          filterFields(rows.map(transformDocument), rule, DOCUMENT_READ_ALWAYS_KEEP),
+          filterFields(await transformForViewer(rows, viewer, db), rule, DOCUMENT_READ_ALWAYS_KEEP),
           'Documents',
           listPaginationMeta(page, limit, total),
         ),
@@ -266,7 +280,7 @@ router.get('/stats', requirePermission('document:view'), async (req: Request, re
     const [total, shared, pendingReview, sizeAgg] = await Promise.all([
       (db as any).document.count({ where }),
       (db as any).document.count({ where: { ...where, visibility: { not: 'PRIVATE' } } }),
-      (db as any).document.count({ where: { ...where, signatureStatus: 'AWAITING' } }),
+      (db as any).document.count({ where: { ...where, signatureStatus: 'AWAITING', AND: [signatureRequestsInScope(viewer)] } }),
       (db as any).document.aggregate({ where, _sum: { fileSize: true } }),
     ]);
     const totalBytes = sizeAgg._sum?.fileSize ?? 0;
@@ -290,7 +304,8 @@ router.get('/:id', requirePermission('document:view'), param('id').notEmpty(), v
     const row = await (db as any).document.findFirst({ where: { id: String(req.params['id']), workspaceId, deletedAt: null, ...visibleDocuments(viewer) }, include: docInclude });
     if (!row) { res.status(404).json(errorResponse('Document not found')); return; }
     const rule = expandFieldRule(getFieldRule(req, 'document', 'view'), DOCUMENT_READ_MAP);
-    res.json(successResponse(filterFields(transformDocument(row), rule, DOCUMENT_READ_ALWAYS_KEEP), 'Document'));
+    const [document] = await transformForViewer([row], viewer, db);
+    res.json(successResponse(filterFields(document!, rule, DOCUMENT_READ_ALWAYS_KEEP), 'Document'));
   } catch (err) {
     logApiError(req, 'documents.GET_one', err);
     res.status(500).json(errorResponse('Internal server error'));

@@ -227,6 +227,7 @@ export class ExpenseService {
     void notificationService.requestWaiting({
       employeeId,
       filedById: actingEmployeeId,
+      module: 'expense',
       title: 'Expense claim pending your approval',
       summary: `${claimLabel(expense)}.`,
       category: 'expense',

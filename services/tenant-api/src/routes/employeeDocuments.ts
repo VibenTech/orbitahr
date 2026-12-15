@@ -1,3 +1,4 @@
+import { REAL_STAFF } from '../utils/placeholderOwner';
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { body, param } from 'express-validator';
@@ -101,7 +102,7 @@ router.get('/stats', requirePermission('document:view'), async (req: Request, re
         where: { workspaceId, deletedAt: null, expiryDate: { gte: new Date(), lte: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) } },
       }),
       (db as any).employeeDocument.findMany({ where: { workspaceId, deletedAt: null }, distinct: ['employeeId'], select: { employeeId: true } }),
-      (db as any).employee.count({ where: { workspaceId, deletedAt: null, status: 'ACTIVE' } }),
+      (db as any).employee.count({ where: { workspaceId, deletedAt: null, status: 'ACTIVE', ...REAL_STAFF } }),
     ]);
 
     res.json(successResponse({

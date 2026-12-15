@@ -24,7 +24,7 @@ export class BenefitController {
   // GET /api/benefits — plans (workspace-wide, not employee-scoped)
   async listPlans(req: Request, res: Response): Promise<void> {
     try {
-      const rows = await benefitService.listPlans(req.user!.workspaceId!, getDb(req));
+      const rows = await benefitService.listPlans(await viewerFor(req, 'view'), req.user!.workspaceId!, getDb(req));
       const { read } = await loadModulePolicy(getTenantSlug(req), 'benefits', getDb(req));
       const rule = expandFieldRule(getFieldRule(req, 'benefits', 'view'), read);
       res.json({ success: true, data: filterFields(rows, rule, BENEFITS_READ_ALWAYS_KEEP) });

@@ -238,6 +238,7 @@ export class LeaveEncashmentService {
     void notificationService.requestWaiting({
       employeeId,
       filedById: actingEmployeeId,
+      module: 'leave-encashment',
       title: 'Leave encashment pending your approval',
       summary: `${priced.days} day(s) of ${encashment.leaveType.name}.`,
       category: 'leave',

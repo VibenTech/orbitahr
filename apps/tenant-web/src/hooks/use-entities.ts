@@ -70,8 +70,8 @@ export function useLeave(filters?: Record<string, unknown>): CrudHooks<LeaveRequ
 export function useExpenses(filters?: Record<string, unknown>): CrudHooks<Expense> {
   return useCrud("expenses", expenseService, { filters });
 }
-export function useAssets(filters?: Record<string, unknown>): CrudHooks<Asset> {
-  return useCrud("assets", assetService, { filters });
+export function useAssets(filters?: Record<string, unknown>, options?: { enabled?: boolean }): CrudHooks<Asset> {
+  return useCrud("assets", assetService, { filters, enabled: options?.enabled });
 }
 export function useJobs(filters?: Record<string, unknown>): CrudHooks<Job> {
   return useCrud("jobs", jobService, { filters });
@@ -143,7 +143,15 @@ export function useComplianceReports(filters?: Record<string, unknown>): CrudHoo
   return useCrud("complianceReports", complianceReportService, { filters });
 }
 export function usePerformance(filters?: Record<string, unknown>): CrudHooks<PerformanceReview> {
-  return useCrud("performanceReviews", performanceService, { filters });
+  const qc = useQueryClient();
+  return useCrud("performanceReviews", performanceService, {
+    filters,
+    // Cycle completion and the 9-box averages are worked out from the reviews.
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["performanceCycles"] });
+      qc.invalidateQueries({ queryKey: ["performanceCalibration"] });
+    },
+  });
 }
 export function useBiometric(filters?: Record<string, unknown>, options?: { enabled?: boolean }): CrudHooks<BiometricDevice> {
   return useCrud("biometric", biometricService, { filters, enabled: options?.enabled });
@@ -217,9 +225,9 @@ export function usePerformanceObjectives(filters?: Record<string, unknown>) { re
 export function usePerformanceTemplates(filters?: Record<string, unknown>) { return useCrud("performanceTemplates", performanceTemplateService, { filters }); }
 export function useTasks(filters?: Record<string, unknown>) { return useCrud("tasks", taskService, { filters }); }
 export function useSpaces(filters?: Record<string, unknown>) { return useCrud("spaces", spaceService, { filters }); }
-export function useOnboardingProcesses(filters?: Record<string, unknown>) { return useCrud("onboardingProcesses", onboardingProcessService, { filters }); }
+export function useOnboardingProcesses(filters?: Record<string, unknown>, options?: { enabled?: boolean }) { return useCrud("onboardingProcesses", onboardingProcessService, { filters, enabled: options?.enabled }); }
 export function useOnboardingTasks(filters?: Record<string, unknown>) { return useCrud("onboardingTasks", onboardingTaskService, { filters }); }
-export function useOffboardingProcesses(filters?: Record<string, unknown>) { return useCrud("offboardingProcesses", offboardingProcessService, { filters }); }
+export function useOffboardingProcesses(filters?: Record<string, unknown>, options?: { enabled?: boolean }) { return useCrud("offboardingProcesses", offboardingProcessService, { filters, enabled: options?.enabled }); }
 export function useOffboardingTasks(filters?: Record<string, unknown>) { return useCrud("offboardingTasks", offboardingTaskService, { filters }); }
 export function useEmployeeDocuments(filters?: Record<string, unknown>, options?: { enabled?: boolean }) {
   return useCrud("employeeDocuments", employeeDocumentService, { filters, enabled: options?.enabled });

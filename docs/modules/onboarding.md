@@ -43,9 +43,12 @@ start ──► IN_PROGRESS ──(all tasks done, or status set)──► COMPL
 | Legal | Review and sign company NDA · Complete data protection and security training |
 
 ### Other views
-- **Today's tasks** (`/today-tasks`) — the checklist, open tasks first. HR sees every hire's; managers see their own and their direct reports'; employees see only their own. A finished checklist stays for a day, so the last tick can be undone, then drops off.
-- **Upcoming starts** (`/upcoming-starts`) — hires with a start date coming up, with the same visibility as today's tasks.
+- **Today's tasks** (`/today-tasks`) — the checklist, open tasks first, for the hires the viewer's `onboarding:view` scope covers: `all` sees everyone's, `department` that department's, `team` their own and their direct reports', `own` only their own. Each task carries `canToggle`; someone who may only look sees it without a tick box. A finished checklist stays for a day, so the last tick can be undone, then drops off.
+- **Upcoming starts** (`/upcoming-starts`) — hires with a start date coming up, with the same visibility as today's tasks. The process list and a single process follow the same scope.
 - **By employee** (`/employee/:userId`) — the process for one person.
+
+## Menu link
+Someone whose view right covers only their own records sees this page in the sidebar and in search only once they have an onboarding checklist. The page still opens by its address.
 
 ## Permissions
 <!-- BEGIN:defaults onboarding -->

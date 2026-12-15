@@ -272,8 +272,10 @@ export function PerformanceModule() {
 /* ------------------------------------------------------------------ */
 
 function ReviewsTable({ reviews, isLoading }: { reviews: PerformanceReview[]; isLoading: boolean }) {
-  const { bulkDelete } = usePerformance();
+  const { bulkDelete, update } = usePerformance();
   const canCreate = useCan("performance", "create");
+  const canSignOff = useCan("performance", "approve");
+  const canDelete = useCan("performance", "delete");
   const myEmployeeId = useUser()?.employeeId;
 
   const writeReview = (r: PerformanceReview) =>
@@ -296,52 +298,66 @@ function ReviewsTable({ reviews, isLoading }: { reviews: PerformanceReview[]; is
       ],
     });
 
+  const signOff = (r: PerformanceReview) =>
+    openConfirm({
+      title: `Sign off ${r.employeeName}'s review?`,
+      description: [
+        `${REVIEW_TYPE_LABEL[r.type] ?? r.type} review by ${r.reviewerName ?? "—"}${r.score != null ? `, scored ${r.score} out of 5` : ""}.`,
+        r.comments ? `“${r.comments}”` : "",
+        "After this, only HR can change it.",
+      ].filter(Boolean).join(" "),
+      confirmLabel: "Sign off",
+      onConfirm: async () => {
+        await update(r.id, { status: "COMPLETED" }).catch(() => undefined);
+      },
+    });
+
   const columns: Column<PerformanceReview>[] = [
     {
       key: "employeeName",
       header: "Employee",
       sticky: true,
-      width: "minmax(200px, 1.4fr)",
+      width: "180px",
       sortValue: (r) => r.employeeName ?? "",
       cell: (r) => (
         <div className="flex items-center gap-3">
           <EmployeeAvatar name={r.employeeName ?? "?"} size="sm" />
-          <p className="truncate text-[13px] font-medium text-foreground">{r.employeeName ?? "—"}</p>
+          <p className="text-[13px] font-medium text-foreground">{r.employeeName ?? "—"}</p>
         </div>
       ),
     },
     {
       key: "reviewerName",
       header: "Reviewer",
-      width: "minmax(140px, 1fr)",
+      width: "minmax(110px, 1fr)",
       sortValue: (r) => r.reviewerName ?? "",
       cell: (r) => <span className="text-[13px] text-foreground">{r.reviewerName ?? "—"}</span>,
     },
     {
       key: "cycleName",
       header: "Cycle",
-      width: "minmax(140px, 1fr)",
+      width: "minmax(110px, 1fr)",
       sortValue: (r) => r.cycleName ?? "",
       cell: (r) => <span className="text-[13px] text-foreground">{r.cycleName ?? "—"}</span>,
     },
     {
       key: "type",
       header: "Type",
-      width: "110px",
+      width: "90px",
       sortValue: (r) => r.type,
       cell: (r) => <Badge variant={REVIEW_TYPE_VARIANT[r.type] ?? "default"}>{REVIEW_TYPE_LABEL[r.type] ?? r.type}</Badge>,
     },
     {
       key: "status",
       header: "Status",
-      width: "130px",
+      width: "110px",
       sortValue: (r) => r.status,
       cell: (r) => <Badge variant={REVIEW_STATUS_VARIANT[r.status] ?? "secondary"} dot>{REVIEW_STATUS_LABEL[r.status] ?? r.status}</Badge>,
     },
     {
       key: "score",
       header: "Score",
-      width: "140px",
+      width: "120px",
       align: "right",
       sortValue: (r) => r.score ?? 0,
       cell: (r) => <div className="flex justify-end"><ScoreStars value={r.score} /></div>,
@@ -349,14 +365,14 @@ function ReviewsTable({ reviews, isLoading }: { reviews: PerformanceReview[]; is
     {
       key: "dueDate",
       header: "Due date",
-      width: "120px",
+      width: "115px",
       sortValue: (r) => r.dueDate ?? "",
       cell: (r) => <span className="text-[13px] tabular-nums text-muted-foreground">{fmtDate(r.dueDate)}</span>,
     },
     {
       key: "actions",
       header: "",
-      width: "150px",
+      width: "130px",
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
@@ -364,6 +380,9 @@ function ReviewsTable({ reviews, isLoading }: { reviews: PerformanceReview[]; is
             <Button size="sm" variant="outline" onClick={() => writeReview(r)}>
               {r.status === "NOT_STARTED" ? "Write review" : "Edit review"}
             </Button>
+          )}
+          {canSignOff && r.status === "SUBMITTED" && r.reviewerId !== myEmployeeId && r.employeeId !== myEmployeeId && (
+            <Button size="sm" variant="outline" onClick={() => signOff(r)}>Sign off</Button>
           )}
           <EntityRowActions entity="performanceReviews" module="performance" id={r.id} name={r.employeeName ?? r.id} editActionId="create-review" />
         </div>
@@ -400,7 +419,7 @@ function ReviewsTable({ reviews, isLoading }: { reviews: PerformanceReview[]; is
       searchPlaceholder="Search reviews..."
       defaultSort={{ key: "dueDate", dir: "asc" }}
       pageSize={12}
-      bulkActions={[
+      bulkActions={!canDelete ? [] : [
         {
           label: "Delete",
           icon: Trash2,
@@ -535,7 +554,7 @@ function OkrsGrid() {
         <EmptyState
           icon={Target}
           title="No objectives yet"
-          description="Create an objective and its key results to start tracking OKRs."
+          description={canCreate ? "Create an objective and its key results to start tracking OKRs." : "Objectives and their key results show here."}
           primaryLabel={canCreate ? "New objective" : undefined}
           primaryAction={canCreate ? () => setCreating(true) : undefined}
         />
@@ -574,7 +593,7 @@ function OkrsGrid() {
                         </div>
                         <span className="inline-flex items-center gap-1 text-muted-foreground">
                           <Target className="h-3.5 w-3.5" />
-                          <span className="tabular-nums">{o.keyResults.length} key results</span>
+                          <span className="tabular-nums">{o.keyResults.length} key {o.keyResults.length === 1 ? "result" : "results"}</span>
                         </span>
                       </div>
                       <div className="space-y-1.5">
@@ -1081,6 +1100,7 @@ function CalibrationView({ cycles }: { cycles: PerformanceCycle[] }) {
 
   const { board, isLoading } = useCalibrationBoard(cycleId || undefined);
   const setRating = useSetCalibrationRating(cycleId || undefined);
+  const canRate = useCan("performance", "edit");
   const [editingEmployeeId, setEditingEmployeeId] = React.useState<string | null>(null);
 
   const potentialLevels: PerformanceBoxRating[] = ["HIGH", "CORE", "LOW"];
@@ -1236,6 +1256,7 @@ function CalibrationView({ cycles }: { cycles: PerformanceCycle[] }) {
           onClose={() => setEditingEmployeeId(null)}
           onSave={(patch) => setRating.mutate({ employeeId: editingEntry.employeeId, ...patch }, { onSuccess: () => setEditingEmployeeId(null) })}
           saving={setRating.isPending}
+          readOnly={!canRate}
         />
       )}
     </div>
@@ -1247,11 +1268,14 @@ function CalibrationRatingDialog({
   onClose,
   onSave,
   saving,
+  readOnly,
 }: {
   entry: { employeeId: string; employeeName: string; performanceRating: PerformanceBoxRating; potentialRating: PerformanceBoxRating; notes?: string | null; avgScore: number | null };
   onClose: () => void;
   onSave: (patch: { performanceRating: PerformanceBoxRating; potentialRating: PerformanceBoxRating; notes: string }) => void;
   saving: boolean;
+  /** Ratings are set with `performance:edit`; anyone else only reads them. */
+  readOnly: boolean;
 }) {
   const [performanceRating, setPerformanceRating] = React.useState(entry.performanceRating);
   const [potentialRating, setPotentialRating] = React.useState(entry.potentialRating);
@@ -1266,7 +1290,7 @@ function CalibrationRatingDialog({
             <div className="grid grid-cols-2 gap-4">
               <div className="flex flex-col gap-1.5">
                 <label className="text-[13px] font-medium">Performance</label>
-                <select value={performanceRating} onChange={(e) => setPerformanceRating(e.target.value as PerformanceBoxRating)} className={cn(inputClass, "w-full")}>
+                <select disabled={readOnly} value={performanceRating} onChange={(e) => setPerformanceRating(e.target.value as PerformanceBoxRating)} className={cn(inputClass, "w-full")}>
                   <option value="LOW">Low</option>
                   <option value="CORE">Core</option>
                   <option value="HIGH">High</option>
@@ -1274,7 +1298,7 @@ function CalibrationRatingDialog({
               </div>
               <div className="flex flex-col gap-1.5">
                 <label className="text-[13px] font-medium">Potential</label>
-                <select value={potentialRating} onChange={(e) => setPotentialRating(e.target.value as PerformanceBoxRating)} className={cn(inputClass, "w-full")}>
+                <select disabled={readOnly} value={potentialRating} onChange={(e) => setPotentialRating(e.target.value as PerformanceBoxRating)} className={cn(inputClass, "w-full")}>
                   <option value="LOW">Low</option>
                   <option value="CORE">Core</option>
                   <option value="HIGH">High</option>
@@ -1283,15 +1307,17 @@ function CalibrationRatingDialog({
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="text-[13px] font-medium">Notes</label>
-              <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="Calibration notes…" />
+              <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} readOnly={readOnly} placeholder={readOnly ? "No notes" : "Calibration notes…"} />
             </div>
           </div>
         </OrbitaDialogBody>
         <OrbitaDialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button disabled={saving} className="gap-1.5" onClick={() => onSave({ performanceRating, potentialRating, notes })}>
-            <Check className="h-4 w-4" /> Save
-          </Button>
+          <Button variant="outline" onClick={onClose}>{readOnly ? "Close" : "Cancel"}</Button>
+          {!readOnly && (
+            <Button disabled={saving} className="gap-1.5" onClick={() => onSave({ performanceRating, potentialRating, notes })}>
+              <Check className="h-4 w-4" /> Save
+            </Button>
+          )}
         </OrbitaDialogFooter>
       </OrbitaDialogContent>
     </OrbitaDialog>

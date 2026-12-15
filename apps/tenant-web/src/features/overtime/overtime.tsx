@@ -119,20 +119,26 @@ export function OvertimeModule() {
   const pendingCount = overtime.filter((o) => o.status === "pending").length;
   const approvedCount = overtime.filter((o) => o.status === "approved").length;
   const rejectedCount = overtime.filter((o) => o.status === "rejected").length;
-  const approvedHours = overtime.filter((o) => o.status === "approved").reduce((s, o) => s + o.hours, 0);
+  // Totals cover this month, and only overtime that was or may still be worked and paid.
+  const counted = React.useMemo(() => {
+    const month = new Date().toLocaleDateString("en-CA").slice(0, 7);
+    return overtime.filter((o) => o.status !== "rejected" && o.date.slice(0, 7) === month);
+  }, [overtime]);
+  const approved = counted.filter((o) => o.status === "approved");
+  const approvedHours = approved.reduce((s, o) => s + o.hours, 0);
 
   // ─── Department + per-employee summary, computed from live overtime rows ──
   const deptData = React.useMemo(() => {
     const byDept = new Map<string, number>();
-    for (const o of overtime) byDept.set(o.department, (byDept.get(o.department) ?? 0) + o.hours);
+    for (const o of counted) byDept.set(o.department, (byDept.get(o.department) ?? 0) + o.hours);
     return Array.from(byDept.entries())
       .map(([name, hours], i) => ({ name, hours: Math.round(hours * 10) / 10, fill: DEPT_FILLS[i % DEPT_FILLS.length] }))
       .sort((a, b) => b.hours - a.hours);
-  }, [overtime]);
+  }, [counted]);
 
   const summaryRows = React.useMemo(() => {
     const byEmployee = new Map<string, SummaryRow>();
-    for (const o of overtime) {
+    for (const o of counted) {
       const row = byEmployee.get(o.employeeId) ?? {
         id: o.employeeId, name: o.employeeName, department: o.department,
         totalHours: 0, weekdayHours: 0, weekendHours: 0, totalCost: 0, currencySymbol: o.currencySymbol, requests: 0,
@@ -145,7 +151,7 @@ export function OvertimeModule() {
       byEmployee.set(o.employeeId, row);
     }
     return Array.from(byEmployee.values()).sort((a, b) => b.totalHours - a.totalHours);
-  }, [overtime]);
+  }, [counted]);
 
   return (
     <ModuleScaffold>
@@ -205,8 +211,8 @@ export function OvertimeModule() {
           tone="destructive"
         />
         <StatCard
-          label="Total Cost"
-          value={formatTotals(overtime, (o) => o.amount, baseSymbol)}
+          label="Total Cost (mo)"
+          value={formatTotals(counted, (o) => o.amount, baseSymbol)}
           icon={DollarSign}
           tone="primary"
         />
@@ -278,19 +284,19 @@ export function OvertimeModule() {
             <Card>
               <CardHeader>
                 <CardTitle>This Month at a Glance</CardTitle>
-                <CardDescription>Live data · {overtime.length} requests</CardDescription>
+                <CardDescription>{counted.length} request{counted.length === 1 ? "" : "s"}, without rejected ones</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4 pt-0">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg border border-border bg-muted/30 p-3">
                     <p className="text-[11px] text-muted-foreground">Total hours</p>
-                    <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">{overtime.reduce((s, o) => s + o.hours, 0).toFixed(1)}h</p>
+                    <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">{counted.reduce((s, o) => s + o.hours, 0).toFixed(1)}h</p>
                   </div>
                   <div className="rounded-lg border border-border bg-muted/30 p-3">
                     <p className="text-[11px] text-muted-foreground">Avg rate</p>
                     <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">
-                      {overtime.length > 0
-                        ? (overtime.reduce((s, o) => s + Number(o.rate.replace("x", "")), 0) / overtime.length).toFixed(1) + "×"
+                      {counted.length > 0
+                        ? (counted.reduce((s, o) => s + Number(o.rate.replace("x", "")), 0) / counted.length).toFixed(1) + "×"
                         : "—"}
                     </p>
                   </div>
@@ -301,7 +307,7 @@ export function OvertimeModule() {
                   <div className="rounded-lg border border-border bg-muted/30 p-3">
                     <p className="text-[11px] text-muted-foreground">Cost / hour</p>
                     <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">
-                      {approvedHours > 0 ? formatTotals(overtime.filter((o) => o.status === "approved"), (o) => o.amount, baseSymbol, (o) => o.hours) : "—"}
+                      {approvedHours > 0 ? formatTotals(approved, (o) => o.amount, baseSymbol, (o) => o.hours) : "—"}
                     </p>
                   </div>
                 </div>

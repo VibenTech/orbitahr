@@ -199,6 +199,11 @@ function invalidateEntityQueries(qc: QueryClient | undefined, entity: string, pr
   if (entity === "offboardingProcesses") qc.invalidateQueries({ queryKey: ["employees"] });
   if (entity === "benefitEnrollments") qc.invalidateQueries({ queryKey: ["benefits"] }); // plans show how many are enrolled
   if (entity === "leavePolicies") qc.invalidateQueries({ queryKey: ["leaveTypes"] }); // each type card shows its active policy
+  // Cycle completion and the 9-box averages are worked out from the reviews.
+  if (entity === "performanceReviews") {
+    qc.invalidateQueries({ queryKey: ["performanceCycles"] });
+    qc.invalidateQueries({ queryKey: ["performanceCalibration"] });
+  }
   if (entity === "announcements") qc.invalidateQueries({ queryKey: ["announcement-analytics"] });
   if (entity === "assets") {
     qc.invalidateQueries({ queryKey: ["asset-stats"] });

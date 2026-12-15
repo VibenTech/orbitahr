@@ -22,6 +22,7 @@ import {
 import { cn } from "@/lib/utils";
 import { openActionById, openEditSheet } from "@/lib/orbita/action-registry";
 import { EntityRowActions } from "@/components/shared/row-actions";
+import { useAuthStore } from "@/lib/stores/auth-store";
 import { toast } from "sonner";
 import { toastError } from "@/lib/toast-error";
 import {
@@ -618,9 +619,18 @@ function FeedCard({ announcement: a, onOpen }: { announcement: Announcement; onO
 /*  Scheduled view                                                     */
 /* ------------------------------------------------------------------ */
 
+/** Whether the signed-in user may change a post that isn't live yet: any with the edit right, otherwise their own. */
+function useCanChangePost(): (a: Announcement) => boolean {
+  const canEdit = useCan("announcements", "edit");
+  const userId = useAuthStore((s) => s.user?.id);
+  return (a) => canEdit || (!!userId && a.authorId === userId);
+}
+
 function ScheduledView({ items, isLoading }: { items: Announcement[]; isLoading: boolean }) {
   const canApprove = useCan("announcements", "approve");
   const canPost = useCan("announcements", "create");
+  const canEdit = useCan("announcements", "edit");
+  const canChange = useCanChangePost();
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between">
@@ -685,7 +695,18 @@ function ScheduledView({ items, isLoading }: { items: Announcement[]; isLoading:
                   </div>
                   {/* Actions */}
                   <div className="flex items-center gap-2 sm:shrink-0">
-                    {canApprove && (
+                    {/* People with the edit right have Edit in the row menu. */}
+                    {!canEdit && canChange(a) && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="gap-1.5 text-[13px]"
+                        onClick={() => openEditSheet("create-announcement", a.id, "announcements", { title: "Edit scheduled announcement", submitLabel: "Save" })}
+                      >
+                        <FileEdit className="h-3.5 w-3.5" /> Edit
+                      </Button>
+                    )}
+                    {(canApprove || canChange(a)) && (
                       <Button
                         variant="outline"
                         size="sm"
@@ -724,6 +745,8 @@ function ScheduledView({ items, isLoading }: { items: Announcement[]; isLoading:
 
 function DraftsView({ items, isLoading }: { items: Announcement[]; isLoading: boolean }) {
   const canApprove = useCan("announcements", "approve");
+  const canPost = useCan("announcements", "create");
+  const canChange = useCanChangePost();
   return (
     <>
       {isLoading ? (
@@ -735,7 +758,7 @@ function DraftsView({ items, isLoading }: { items: Announcement[]; isLoading: bo
           icon={FileEdit}
           title="No drafts"
           description="Draft announcements will appear here. Start writing to save a draft."
-          primaryLabel="New announcement"
+          primaryLabel={canPost ? "New announcement" : undefined}
           primaryAction={() => openActionById("create-announcement")}
         />
       ) : (
@@ -779,16 +802,18 @@ function DraftsView({ items, isLoading }: { items: Announcement[]; isLoading: bo
                     </Badge>
                   </div>
                 </CardContent>
-                <CardFooter className="justify-between border-t border-border/60 pt-4">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="gap-1.5 text-[13px]"
-                    onClick={() => openEditSheet("create-announcement", d.id, "announcements", { title: "Edit draft", submitLabel: "Save" })}
-                  >
-                    <FileEdit className="h-3.5 w-3.5" /> Continue
-                  </Button>
-                  {canApprove && (
+                {(canApprove || canChange(d)) && <CardFooter className="justify-between border-t border-border/60 pt-4">
+                  {canChange(d) && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="gap-1.5 text-[13px]"
+                      onClick={() => openEditSheet("create-announcement", d.id, "announcements", { title: "Edit draft", submitLabel: "Save" })}
+                    >
+                      <FileEdit className="h-3.5 w-3.5" /> Continue
+                    </Button>
+                  )}
+                  {(canApprove || canChange(d)) && (
                     <Button
                       variant="subtle"
                       size="sm"
@@ -801,7 +826,7 @@ function DraftsView({ items, isLoading }: { items: Announcement[]; isLoading: bo
                       <Send className="h-3.5 w-3.5" /> Publish
                     </Button>
                   )}
-                </CardFooter>
+                </CardFooter>}
               </Card>
             );
           })}

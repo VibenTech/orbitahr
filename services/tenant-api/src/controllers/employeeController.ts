@@ -276,6 +276,7 @@ export class EmployeeController {
           limit: firstNumber(req.query.limit),
         },
         viewer,
+        recordViewer,
         req.user!.workspaceId!,
         getDb(req),
       );

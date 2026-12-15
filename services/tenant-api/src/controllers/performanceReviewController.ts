@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { sendCrudError } from '../utils/httpError';
 import { performanceReviewService, type PerformanceReviewRow } from '../services/performanceReviewService';
 import { hasPermission } from '../utils/hasPermission';
+import { isEmployeeInScope, resolveEmployeeScope } from '../utils/employeeScope';
 import { isDecidingOwnRequest } from '../utils/ownDecision';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
@@ -37,6 +38,21 @@ function firstString(v: unknown): string | undefined {
 const REVIEWER_FIELDS = ['score', 'comments', 'status'];
 
 export class PerformanceReviewController {
+  /** `performance:approve`: close a review someone else has submitted, for a person within reach. Changes nothing else. */
+  private async signOff(req: Request, res: Response, review: PerformanceReviewRow): Promise<void> {
+    const scope = hasPermission(req.user!, 'performance:approve') ? await resolveEmployeeScope(req, 'performance', 'approve') : null;
+    if (!scope || !isEmployeeInScope(scope, review.employeeId) || isDecidingOwnRequest(req.user!, review.employeeId)) {
+      res.status(403).json(errorResponse("You can't sign off this review"));
+      return;
+    }
+    if (review.status !== 'SUBMITTED') {
+      res.status(400).json(errorResponse('Only a submitted review can be signed off'));
+      return;
+    }
+    const row = await performanceReviewService.update(review.id, { status: 'COMPLETED' }, req.user!.workspaceId!, getDb(req));
+    res.json({ success: true, message: 'Review signed off', data: row });
+  }
+
   /** Reviews matching the query that the caller may see. */
   private async visibleReviews(req: Request): Promise<PerformanceReviewRow[]> {
     const viewer = await performanceViewer(req);
@@ -144,6 +160,10 @@ export class PerformanceReviewController {
       const isReviewer = !!review?.reviewerId && review.reviewerId === user.employeeId;
       const canEdit = user.isSuperAdmin || hasPermission(user, 'performance:edit');
       if (!canEdit) {
+        if (review && !isReviewer && patch.status === 'COMPLETED') {
+          await this.signOff(req, res, review);
+          return;
+        }
         if (!review || !isReviewer) {
           res.status(403).json(errorResponse('Only the reviewer can fill in this review'));
           return;

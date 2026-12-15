@@ -51,3 +51,16 @@ export function visibleDocuments(viewer: DocumentViewer): Prisma.DocumentWhereIn
     ],
   };
 }
+
+/**
+ * Documents whose signature request the viewer may follow: their own files and signatures, and
+ * those of people in scope. Someone reading a shared document isn't told who else has yet to sign it.
+ */
+export function signatureRequestsInScope(viewer: DocumentViewer): Prisma.DocumentWhereInput {
+  if (viewer.scope === 'all') return {};
+  const self = viewer.employeeId ?? '__none__';
+  const signers: Prisma.DocumentWhereInput[] = [{ signerEmployeeId: self }, { uploadedByEmployeeId: self }];
+  if (viewer.scope === 'department') signers.push({ signer: { departmentId: viewer.departmentId ?? '__none__' } });
+  if (viewer.scope === 'team') signers.push({ signer: { managerId: self } });
+  return { OR: [documentsInScope(viewer), ...signers] };
+}

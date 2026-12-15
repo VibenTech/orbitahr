@@ -8,12 +8,10 @@ import {
   useWorkspaces,
   useActiveWorkspaceId,
   useSwitchWorkspace,
-  useAuthStore,
 } from "@/lib/stores/auth-store";
-import { NAV_GROUPS, ALL_NAV_ITEMS, NAV_ITEM_MAP } from "@/config/nav-config";
-import { useCan, usePermissions } from "@/hooks/use-permission";
-import { getModuleForNavItem } from "@/lib/orbita/nav-access";
-import { filterNavGroupsByFeatures } from "@/lib/orbita/feature-gate";
+import { ALL_NAV_ITEMS, NAV_ITEM_MAP } from "@/config/nav-config";
+import { useCan } from "@/hooks/use-permission";
+import { useVisibleNav } from "@/hooks/use-visible-nav";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -69,8 +67,6 @@ export function Sidebar() {
     setAiOpen,
   } = useUiStore();
 
-  const user = useAuthStore((s) => s.user);
-  const enabledFeatures = user?.features ?? [];
   const canCreateWorkspace = useCan("workspace", "create");
   const workspaces = useWorkspaces();
   const activeWorkspaceId = useActiveWorkspaceId();
@@ -96,44 +92,9 @@ export function Sidebar() {
     return pathname.startsWith(href);
   };
 
-  // Filter by feature gates first, then check permissions
-  const featureFilteredGroups = React.useMemo(
-    () => filterNavGroupsByFeatures(NAV_GROUPS, enabledFeatures),
-    [enabledFeatures],
-  );
-
-  const featureFilteredItems = React.useMemo(
-    () => featureFilteredGroups.flatMap((g) => g.items),
-    [featureFilteredGroups],
-  );
-
-  const checks = React.useMemo(
-    () =>
-      featureFilteredItems.map((item) => ({
-        module: getModuleForNavItem(item.id),
-        action: "view" as const,
-      })),
-    [featureFilteredItems],
-  );
-  const permissionsMap = usePermissions(checks);
-
-  const favoriteItems = favorites
-    .map((id) => NAV_ITEM_MAP[id])
-    .filter(Boolean)
-    .filter((item) => permissionsMap[`${getModuleForNavItem(item.id)}:view`]?.allowed);
-
-  const recentItems = recent
-    .map((id) => NAV_ITEM_MAP[id])
-    .filter(Boolean)
-    .filter((i) => !favorites.includes(i.id))
-    .filter((item) => permissionsMap[`${getModuleForNavItem(item.id)}:view`]?.allowed);
-
-  const filteredNavGroups = React.useMemo(() => {
-    return featureFilteredGroups.map((group) => ({
-      ...group,
-      items: group.items.filter((item) => permissionsMap[`${getModuleForNavItem(item.id)}:view`]?.allowed),
-    })).filter((group) => group.items.length > 0);
-  }, [featureFilteredGroups, permissionsMap]);
+  const { groups: navGroups, isVisible } = useVisibleNav();
+  const favoriteItems = favorites.filter(isVisible).map((id) => NAV_ITEM_MAP[id]);
+  const recentItems = recent.filter((id) => isVisible(id) && !favorites.includes(id)).map((id) => NAV_ITEM_MAP[id]);
 
   const content = (
     <div className="flex h-full flex-col">
@@ -283,7 +244,7 @@ export function Sidebar() {
             </SidebarSection>
           )}
 
-          {filteredNavGroups.map((group) => (
+          {navGroups.map((group) => (
             <SidebarSection key={group.label} label={group.label} collapsed={sidebarCollapsed}>
               {group.items.map((item) => (
                 <SidebarLink

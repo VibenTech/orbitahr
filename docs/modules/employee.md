@@ -44,7 +44,7 @@ The employee record is the centre of the HRMS. Every other module (leave, attend
 
 ### Team and Org Chart
 - **Team** (`GET /api/team/members`, `team:view`) — roster for Settings → Team & Roles: each member with their position and assigned RBAC role.
-- **Org Chart** reads the employee list with `org-chart:view`. Every default role can see the full chart (name, title, department, manager, work email, direct reports only, no sensitive fields). The API enforces this: colleagues outside the viewer's `employee:view` scope come back with those directory fields only — no salary, phone, bank, address, birthday, contract or emergency details.
+- **Org Chart** reads the employee list with `org-chart:view`. Every default role can see the full chart (name, title, department, manager, work email, direct reports only, no sensitive fields). The API enforces this: colleagues outside the viewer's `employee:view` scope come back with those directory fields only — no salary, phone, bank, address, birthday, contract or emergency details. People who have left are listed only for viewers who may see their record.
 
 ### 1:1 meetings
 A manager (organizer) schedules a 1:1 with one attendee: date, `HH:mm` time, duration 1–1440 minutes, agenda and notes (≤ 5,000 characters each), and an optional meeting link (http/https only). Status: `SCHEDULED` → `COMPLETED` / `CANCELLED`.
@@ -66,6 +66,11 @@ A manager (organizer) schedules a 1:1 with one attendee: date, `HH:mm` time, dur
 | Set-password needs a linked login | `This employee has no login account to set a password for` |
 | Import limit | `Too many rows — import at most 2000 at a time` |
 | 1:1 — not with yourself; needs an employee profile; within allowed relationship | `You cannot schedule a 1:1 with yourself` / `You may only schedule 1:1 meetings with your direct reports or manager` |
+
+## The admin login isn't staff
+Every workspace is created with an admin login (Super Admin), and that login gets a stand-in employee record, "Workspace Owner" in the department "Workspace Owners", so employee-scoped features work for it. It is not a person on staff, so it is left out of Employees, the org chart, people pickers, department lists, and the headcounts on the dashboard, Analytics and Workforce. It still signs in with full access, and still appears in Settings → Team, which lists logins.
+
+It becomes a normal employee once it describes a real one: it gets another job title, a salary, or someone reports to it. An owner who also works at the company does this from **My Profile → Add my details**; they don't need a second record. The rule lives in `services/tenant-api/src/utils/placeholderOwner.ts`.
 
 ## Permissions
 <!-- BEGIN:defaults employee,team,org-chart -->

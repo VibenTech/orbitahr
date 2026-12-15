@@ -11,6 +11,7 @@ Runs an employee's exit: the checklist (access revocation, equipment return, fin
 | **Leaving employee** | Sees their own process, ticks off their non-sensitive tasks, fills in their exit interview. |
 | **Their manager** | Sees the process, ticks tasks, can't read exit-interview answers. |
 | **HR Manager** (`offboarding:edit`) | Starts processes, manages every task, reads exit-interview answers, views settlement, completes or cancels. |
+| **Department or whole-company viewer** (`offboarding:view` at `department` or `all`) | Reads the processes in that scope. Can't tick tasks or read exit-interview answers. |
 | **Super Admin** | Everything, including deleting a process. |
 
 ## Workflow
@@ -50,10 +51,13 @@ start ──► IN_PROGRESS ──complete──► COMPLETED   (employee TERMIN
 finalSalary = (monthly base salary ÷ days in that month) × day-of-month of the last working date
 ```
 
-The monthly base comes from the employee's compensation in force on that date, the same record payroll reads. The settlement is available through the API only; no screen shows it yet.
+The monthly base comes from the employee's compensation in force on that date, the same record payroll reads. The settlement is available through the API only; no screen shows it yet. It is pay, so only HR (`offboarding:edit`), people who see offboarding across the whole company, and the leaver may read it; anyone else gets `Access denied`, the leaver's manager included.
 
 ## Access to a single process
-`GET /api/offboarding/:id` is open to HR, the leaving employee and their manager; anyone else gets `Access denied`.
+`GET /api/offboarding/:id` is open to HR, the leaving employee, their manager, and anyone whose `offboarding:view` scope covers the leaver; anyone else gets `Access denied`. The list follows the same rule, and each task in it carries `canToggle`.
+
+## Menu link
+Someone whose view right covers only their own records sees this page in the sidebar and in search only once they have an offboarding process. The page still opens by its address.
 
 ## Permissions
 <!-- BEGIN:defaults offboarding -->
@@ -97,6 +101,6 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 Mounted at both `/api/offboarding` and `/api/offboarding-processes`. Routes shown as *Signed in* check access in the handler, as described above.
 
 ## Known gaps
-- **Settlement uses the legacy `Employee.salary` field**, not the employee's current [compensation](payroll.md) record, and leaves out encashable leave, pending expenses and deductions. Treat it as an estimate.
+- **The settlement** leaves out encashable leave, pending expenses and deductions. Treat it as an estimate.
 - **Retention risk** (`GET /retention-risk`) is a stub that always returns an empty list.
 - Completing offboarding doesn't unassign the leaver's [assets](asset.md) or close their open leave requests.

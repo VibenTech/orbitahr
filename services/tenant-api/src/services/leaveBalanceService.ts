@@ -1,3 +1,4 @@
+import { REAL_STAFF } from '../utils/placeholderOwner';
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 import { serializableTransaction } from '../utils/serializableTransaction';
 import type { PermissionScope } from '../utils/permissionScope';
@@ -144,7 +145,7 @@ export class LeaveBalanceService {
         workspaceId,
         deletedAt: null,
         status: { not: 'TERMINATED' },
-        AND: [employeeScopeWhere(viewer), filters.employeeId ? { id: filters.employeeId } : {}],
+        AND: [employeeScopeWhere(viewer), filters.employeeId ? { id: filters.employeeId } : REAL_STAFF],
       },
       select: { id: true, firstName: true, lastName: true, department: { select: { name: true } } },
     });

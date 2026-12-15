@@ -11,9 +11,10 @@ Lightweight work management inside the HRMS: group work into **spaces**, track *
 | **Employee** | Sees projects and tasks (`projects:view` at `own`). |
 | **People Manager** | Sees their team's projects (`projects:view` at `team`). |
 | **HR Manager / project lead** (`projects:create/edit`) | Creates spaces and projects, manages members, creates and moves tasks, comments. |
+| **Project Manager** (a custom role with `projects` view/create/edit at `all`) | Runs every project: spaces, settings, members, ownership and tasks. Can't delete projects or spaces. Picks members from the staff directory, which needs `org-chart:view`. |
 | **Super Admin** | Everything, including deleting spaces and projects. |
 
-Creating, editing, moving and commenting on **tasks** all need `projects:edit`. By default only HR Manager and Super Admin have it.
+Creating and editing **tasks** needs `projects:edit`. By default only HR Manager and Super Admin have it. People on a task or project can do less; see *Who sees and changes what*.
 
 ## Key concepts
 | Object | Fields |
@@ -27,7 +28,11 @@ Creating, editing, moving and commenting on **tasks** all need `projects:edit`. 
 ## Workflows
 - **Create a project** — the creator is automatically enrolled as a member so they can always see it. Invited members must belong to the workspace.
 - **Members** — `POST /api/projects/:id/members` adds someone from the same workspace (`Already a member` if they're on it). The added employee always gets an in-app *"Added to project"* notification and, if enabled in [email settings](settings.md), an email. **The last owner can't be removed** (`Cannot remove the only project owner. Please transfer ownership to another member first.`).
-- **Kanban** — `PATCH /api/projects/:id/kanban-columns` saves the board's columns. Moving a task updates its `columnId` and `position`.
+- **Change the owner** — Team → star icon, or `PATCH /api/projects/:id` with `ownerEmployeeId`. The new owner must already be a member (`Add this person to the project before making them its owner`) and is notified. The old owner stays as a member.
+- **Project settings** — client, status, priority, budget (a whole amount in the base currency), dates and space. Fields the role hides are left out of the form and refused by the API (`Not permitted to edit: budget`).
+- **Spaces** — *Edit space* renames one or changes its icon and colour. Deleting a space keeps its projects, which move to *Not in a space*.
+- **Log time** — the task panel adds minutes to the task's time spent. Assignees and whoever runs the project can do it.
+- **Kanban** — drag a card to another column with the mouse, or press and hold it on a touch screen. `PATCH /api/projects/:id/kanban-columns` saves the board's columns. Moving a task updates its `columnId` and `position`.
 - **Tasks** — creating a task with assignees emails each assignee (*task assigned*, if enabled). Comments can be deleted by their author (`Not permitted to delete this comment` otherwise).
 - **Isolation** — every project, task and space query is confined to the caller's workspace (covered by the `workspaceLeak` integration test).
 
@@ -36,7 +41,7 @@ Creating, editing, moving and commenting on **tasks** all need `projects:edit`. 
 - Each project carries `canEdit`; the board shows edit controls only where they work.
 - **Assignees** can change their own task's status, column, position, completion and time spent without `projects:edit`. Other task fields need edit rights over the project.
 - **Project members** can comment on its tasks.
-- Validation: end date not before start, budget and story points not negative, assignees and parent task from the same workspace.
+- Validation: end date not before start; budget, story points and times are whole numbers, zero or more; status and priority from the lists above; assignees and parent task from the same workspace.
 - People get an in-app notice when a task is assigned to them, when someone comments on their task, and when they're added to a project.
 
 - A task can be edited after it's created. People who have left the company aren't offered as members or assignees.

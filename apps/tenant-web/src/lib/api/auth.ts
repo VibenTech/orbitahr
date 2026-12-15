@@ -43,6 +43,8 @@ export interface User {
   websiteUrl?: string | null;
   location?: string | null;
   jobTitle?: string | null;
+  /** The workspace's admin login whose employee record is only a stand-in: not listed on people pages. */
+  isPlaceholderOwner?: boolean;
   lastLoginAt?: string | null;
   city?: string;
   country?: string;

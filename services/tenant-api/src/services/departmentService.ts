@@ -1,3 +1,4 @@
+import { REAL_DEPARTMENT, REAL_STAFF } from '../utils/placeholderOwner';
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -8,7 +9,7 @@ import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 const DEPARTMENT_INCLUDE = {
   head: { select: { id: true, firstName: true, lastName: true } },
   parent: { select: { id: true, name: true } },
-  _count: { select: { employees: { where: { deletedAt: null } } } },
+  _count: { select: { employees: { where: { deletedAt: null, ...REAL_STAFF } } } },
 } satisfies Prisma.DepartmentInclude;
 
 type DepartmentWithRelations = Prisma.DepartmentGetPayload<{ include: typeof DEPARTMENT_INCLUDE }>;
@@ -56,7 +57,7 @@ export interface CreateDepartmentInput {
 
 export class DepartmentService {
   async list(filters: DepartmentListFilters, workspaceId: string, db: PrismaClient): Promise<DepartmentRow[]> {
-    const where: Prisma.DepartmentWhereInput = { workspaceId, deletedAt: null };
+    const where: Prisma.DepartmentWhereInput = { workspaceId, deletedAt: null, ...REAL_DEPARTMENT };
     if (filters.search?.trim()) {
       const q = filters.search.trim();
       where.OR = [

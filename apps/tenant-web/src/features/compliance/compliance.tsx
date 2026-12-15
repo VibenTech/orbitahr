@@ -533,6 +533,7 @@ const COUNTRY_FLAGS: Record<string, { flag: string; label: string }> = {
 export function CountryComplianceView() {
   const workspaceId = useActiveWorkspaceId();
   const canDelete = useCan("compliance", "delete");
+  const canCreate = useCan("compliance", "create");
   const [selectedCountry, setSelectedCountry] = React.useState<string>("ALL");
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
@@ -701,7 +702,7 @@ export function CountryComplianceView() {
           </p>
         </div>
 
-        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        {canCreate && <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
             <Button variant="outline" size="sm" className="gap-1.5 border-primary/30 text-primary hover:bg-primary/5">
               <Plus className="h-4 w-4" /> Add Custom Requirement
@@ -815,7 +816,7 @@ export function CountryComplianceView() {
               </DialogFooter>
             </form>
           </DialogContent>
-        </Dialog>
+        </Dialog>}
       </div>
 
       {/* Requirements List Cards */}
@@ -823,7 +824,7 @@ export function CountryComplianceView() {
         <EmptyState
           icon={Globe}
           title="No document rules found"
-          description="Click 'Add Custom Requirement' above to create custom document rules for this location."
+          description={canCreate ? "Click 'Add Custom Requirement' above to create custom document rules for this location." : "There are no document rules for this location."}
         />
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -898,6 +899,7 @@ export function ComplianceModule() {
   const { data: overview } = useComplianceOverview();
   const canExport = useCan("compliance", "export");
   const canDelete = useCan("compliance", "delete");
+  const canCreate = useCan("compliance", "create");
 
   const [tab, setTab] = React.useState("overview");
 
@@ -917,12 +919,16 @@ export function ComplianceModule() {
         breadcrumbs={[{ label: "Compliance" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-policy")}>
-              <Plus className="h-4 w-4" /> New policy
-            </Button>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-finding")}>
-              <ClipboardCheck className="h-4 w-4" /> Audit
-            </Button>
+            {canCreate && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-policy")}>
+                <Plus className="h-4 w-4" /> New policy
+              </Button>
+            )}
+            {canCreate && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-finding")}>
+                <ClipboardCheck className="h-4 w-4" /> Audit
+              </Button>
+            )}
             {canExport && (
               <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => exportPolicies(policies)}>
                 <Download className="h-4 w-4" /> Export
@@ -956,7 +962,7 @@ export function ComplianceModule() {
           footer={
             <div className="flex items-center justify-between text-[13px]">
               <span className="text-muted-foreground">Critical findings</span>
-              <button className="font-medium text-destructive hover:underline" onClick={() => setTab("audits")}>Resolve →</button>
+              <button className="font-medium text-destructive hover:underline" onClick={() => setTab("audits")}>{canCreate ? "Resolve →" : "Review →"}</button>
             </div>
           }
         />
@@ -1102,7 +1108,7 @@ export function ComplianceModule() {
                   icon={FileText}
                   title="No policies"
                   description="Create your first compliance policy to start tracking acknowledgements."
-                  primaryLabel="New policy"
+                  primaryLabel={canCreate ? "New policy" : undefined}
                   primaryAction={() => openActionById("create-policy")}
                 />
               ) : (
@@ -1146,9 +1152,11 @@ export function ComplianceModule() {
                   <Download className="h-4 w-4" /> Export
                 </Button>
               )}
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("upload-compliance-doc")}>
-                <Plus className="h-4 w-4" /> Add document
-              </Button>
+              {canCreate && (
+                <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("upload-compliance-doc")}>
+                  <Plus className="h-4 w-4" /> Add document
+                </Button>
+              )}
             </div>
           </div>
           {docsLoading ? (
@@ -1160,7 +1168,7 @@ export function ComplianceModule() {
               icon={BookOpen}
               title="No documents"
               description="Add compliance documents like ISO certificates or SOC 2 reports to track their expiry."
-              primaryLabel="Add document"
+              primaryLabel={canCreate ? "Add document" : undefined}
               primaryAction={() => openActionById("upload-compliance-doc")}
             />
           ) : (
@@ -1212,9 +1220,11 @@ export function ComplianceModule() {
                 <CardTitle>Mandatory Trainings</CardTitle>
                 <CardDescription>Compliance training completion across the org</CardDescription>
               </div>
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-training")}>
-                <Plus className="h-4 w-4" /> New training
-              </Button>
+              {canCreate && (
+                <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-training")}>
+                  <Plus className="h-4 w-4" /> New training
+                </Button>
+              )}
             </CardHeader>
             <CardContent>
               {trainings.length === 0 ? (
@@ -1222,7 +1232,7 @@ export function ComplianceModule() {
                   icon={GraduationCap}
                   title="No trainings"
                   description="Add a compliance training to track completion across the organization."
-                  primaryLabel="New training"
+                  primaryLabel={canCreate ? "New training" : undefined}
                   primaryAction={() => openActionById("create-training")}
                 />
               ) : (
@@ -1251,9 +1261,11 @@ export function ComplianceModule() {
                 <CardTitle>Certifications</CardTitle>
                 <CardDescription>Employee professional certifications & expiry tracking</CardDescription>
               </div>
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-certification")}>
-                <Plus className="h-4 w-4" /> Add certification
-              </Button>
+              {canCreate && (
+                <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-certification")}>
+                  <Plus className="h-4 w-4" /> Add certification
+                </Button>
+              )}
             </CardHeader>
             <CardContent>
               {certifications.length === 0 ? (
@@ -1261,7 +1273,7 @@ export function ComplianceModule() {
                   icon={Award}
                   title="No certifications"
                   description="Record employee certifications to track renewals and expiry."
-                  primaryLabel="Add certification"
+                  primaryLabel={canCreate ? "Add certification" : undefined}
                   primaryAction={() => openActionById("create-certification")}
                 />
               ) : (
@@ -1296,9 +1308,11 @@ export function ComplianceModule() {
                     <Download className="h-4 w-4" /> Export
                   </Button>
                 )}
-                <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-finding")}>
-                  <Plus className="h-4 w-4" /> Log finding
-                </Button>
+                {canCreate && (
+                  <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-finding")}>
+                    <Plus className="h-4 w-4" /> Log finding
+                  </Button>
+                )}
               </div>
             </CardHeader>
             <CardContent>
@@ -1307,7 +1321,7 @@ export function ComplianceModule() {
                   icon={ClipboardCheck}
                   title="No findings"
                   description="Log audit findings to track remediation and ownership."
-                  primaryLabel="Log finding"
+                  primaryLabel={canCreate ? "Log finding" : undefined}
                   primaryAction={() => openActionById("create-finding")}
                 />
               ) : (
@@ -1391,7 +1405,7 @@ export function ComplianceModule() {
                     <div className="flex items-center justify-between border-t border-border pt-3 text-[12px] text-muted-foreground">
                       <span className="flex items-center gap-1.5">
                         <ScrollText className="h-3.5 w-3.5" />
-                        {report.findings} findings
+                        {report.findings} {report.findings === 1 ? "finding" : "findings"}
                       </span>
                       <span>Generated {fmtDate(report.date)}</span>
                     </div>

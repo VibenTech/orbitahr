@@ -1,5 +1,8 @@
+import { REAL_DEPARTMENT, REAL_STAFF } from '../utils/placeholderOwner';
 import type { Prisma, PrismaClient, EmploymentType } from '@prisma/tenant-client';
 import type { ApiResponse } from '../types';
+import { reportDepartmentIds } from '../utils/reportScope';
+import { employeeScopeWhere, type EmployeeViewer } from './employeeService';
 
 /* ────────────────────────────────────────────────────────────────────
    Analytics — cross-module HR insights for the Analytics page.
@@ -148,7 +151,8 @@ export interface AnalyticsSummary {
   hiresVsExits: { month: string; hires: number; exits: number }[];
   attritionTrend: { month: string; rate: number }[];
   workforceComposition: { type: string; label: string; count: number; pct: number }[];
-  topMovers: { label: string; value: string; delta: number; up: boolean }[];
+  /** `delta` is the percentage change, or null for a plain figure. */
+  topMovers: { label: string; value: string; delta: number | null; up: boolean }[];
   departments: Array<{
     id: string;
     name: string;
@@ -176,7 +180,9 @@ export interface AnalyticsSummary {
 }
 
 export class AnalyticsService {
+  /** Every figure, money included, covers only the employees within the viewer's reach. */
   async getSummary(
+    viewer: EmployeeViewer,
     workspaceId: string,
     filters: AnalyticsFilters,
     db: PrismaClient,
@@ -189,11 +195,16 @@ export class AnalyticsService {
     const monthRefs = Array.from({ length: months }, (_, i) => new Date(now.getFullYear(), now.getMonth() - (months - 1 - i), 1));
     const rangeFrom = monthStart(monthRefs[0] as Date);
 
-    const empWhere: Prisma.EmployeeWhereInput = { workspaceId, deletedAt: null };
+    const empWhere: Prisma.EmployeeWhereInput = { workspaceId, deletedAt: null, AND: [employeeScopeWhere(viewer)], ...REAL_STAFF };
+    const roleDepartments = reportDepartmentIds(viewer);
+    const jobWhere: Prisma.JobWhereInput = {
+      AND: [roleDepartments ? { departmentId: { in: roleDepartments } } : {}, departmentId ? { departmentId } : {}],
+    };
+    const everyone = viewer.scope === 'all' && !departmentId && !employmentType;
     if (departmentId) empWhere.departmentId = departmentId;
     if (employmentType) empWhere.employmentType = employmentType;
 
-    const [employeesRaw, departmentsList, openJobsRaw, payrollRunsDesc, baseCurrency] = await Promise.all([
+    const [employeesRaw, allDepartments, openJobsRaw, payrollRunsDesc, baseCurrency] = await Promise.all([
       db.employee.findMany({
         where: empWhere,
         select: {
@@ -214,7 +225,7 @@ export class AnalyticsService {
         },
       }),
       db.department.findMany({
-        where: { workspaceId, deletedAt: null, ...(departmentId ? { id: departmentId } : {}) },
+        where: { workspaceId, deletedAt: null, ...(departmentId ? { id: departmentId } : {}), ...REAL_DEPARTMENT },
         select: { id: true, name: true },
         orderBy: { name: 'asc' },
       }),
@@ -223,7 +234,7 @@ export class AnalyticsService {
           workspaceId,
           deletedAt: null,
           status: 'OPEN',
-          ...(departmentId ? { departmentId } : {}),
+          ...jobWhere,
           ...(employmentType ? { employmentType } : {}),
         },
         select: { departmentId: true, openings: true, department: { select: { name: true } } },
@@ -252,17 +263,35 @@ export class AnalyticsService {
       };
     });
 
+    const visibleDepartments = new Set([...employees.map((e) => e.departmentId), ...(roleDepartments ?? [])]);
+    const departmentsList = roleDepartments ? allDepartments.filter((d) => visibleDepartments.has(d.id)) : allDepartments;
+
+    // A run's stored totals cover everyone paid in it, so a narrower view adds up its own payslips.
+    let runs = payrollRunsDesc;
+    if (!everyone) {
+      const totals = await db.payrollItem.groupBy({
+        by: ['payrollRunId'],
+        where: { payrollRunId: { in: payrollRunsDesc.map((r) => r.id) }, employee: empWhere },
+        _sum: { grossPay: true, netPay: true, deductionsTotal: true },
+      });
+      const byRun = new Map(totals.map((t) => [t.payrollRunId, t._sum]));
+      runs = payrollRunsDesc.flatMap((r) => {
+        const sum = byRun.get(r.id);
+        return sum ? [{ ...r, grossTotal: sum.grossPay ?? 0, netTotal: sum.netPay ?? 0, deductionsTotal: sum.deductionsTotal ?? 0 }] : [];
+      });
+    }
+
     // Payroll cost by department, summed over the selected window.
     const payrollItemWhere: Prisma.PayrollItemWhereInput = {
       payrollRun: { workspaceId, deletedAt: null, status: { in: ['APPROVED', 'PAID'] }, runDate: { gte: rangeFrom, lte: now } },
-      ...(departmentId ? { employee: { departmentId } } : {}),
+      ...(everyone ? {} : { employee: empWhere }),
     };
     const payrollItems = await db.payrollItem.findMany({
       where: payrollItemWhere,
       select: { payrollRunId: true, netPay: true, employee: { select: { departmentId: true } } },
     });
     const runCurrencies = await getRunCurrencies(
-      [...new Set([...payrollRunsDesc.map((r) => r.id), ...payrollItems.map((i) => i.payrollRunId)])],
+      [...new Set([...runs.map((r) => r.id), ...payrollItems.map((i) => i.payrollRunId)])],
       db,
     );
     const runCurrency = (runId: string): string => runCurrencies.get(runId) ?? baseCode;
@@ -304,8 +333,8 @@ export class AnalyticsService {
 
     const headcountSeries = headcountTrend.map((r) => r.total);
     const attritionSeries = attritionTrend.map((r) => r.rate);
-    const payrollRunsAsc = [...payrollRunsDesc].reverse();
-    const latestRun = payrollRunsDesc[0];
+    const payrollRunsAsc = [...runs].reverse();
+    const latestRun = runs[0];
     const latestRunCurrency = latestRun ? runCurrency(latestRun.id) : baseCode;
     const payrollTrendValues = payrollRunsAsc.filter((r) => runCurrency(r.id) === latestRunCurrency).map((r) => round2(r.netTotal / 100));
 
@@ -417,24 +446,25 @@ export class AnalyticsService {
       const byTenure = [...departments].sort((a, b) => b.avgTenureYears - a.avgTenureYears)[0];
       const byOpenRoles = [...departments].sort((a, b) => b.openRoles - a.openRoles)[0];
 
-      if (byGrowth) topMovers.push({ label: `${byGrowth.name} headcount`, value: `${byGrowth.growthPct >= 0 ? '+' : ''}${byGrowth.growthPct}%`, delta: byGrowth.growthPct, up: byGrowth.growthPct >= 0 });
-      if (byAttrition && byAttrition.attritionPct > 0) topMovers.push({ label: `${byAttrition.name} attrition`, value: `${byAttrition.attritionPct}%`, delta: byAttrition.attritionPct, up: false });
-      if (byTenure && byTenure.avgTenureYears > 0) topMovers.push({ label: `Avg tenure — ${byTenure.name}`, value: `${byTenure.avgTenureYears}y`, delta: byTenure.avgTenureYears, up: true });
-      if (byOpenRoles && byOpenRoles.openRoles > 0) topMovers.push({ label: `Open roles — ${byOpenRoles.name}`, value: `${byOpenRoles.openRoles}`, delta: byOpenRoles.openRoles, up: false });
+      if (byGrowth) topMovers.push({ label: `${byGrowth.name} headcount`, value: `${byGrowth.growthPct >= 0 ? '+' : ''}${byGrowth.growthPct}%`, delta: null, up: byGrowth.growthPct >= 0 });
+      if (byAttrition && byAttrition.attritionPct > 0) topMovers.push({ label: `${byAttrition.name} attrition`, value: `${byAttrition.attritionPct}%`, delta: null, up: false });
+      if (byTenure && byTenure.avgTenureYears > 0) topMovers.push({ label: `Avg tenure — ${byTenure.name}`, value: `${byTenure.avgTenureYears}y`, delta: null, up: true });
+      if (byOpenRoles && byOpenRoles.openRoles > 0) topMovers.push({ label: `Open roles — ${byOpenRoles.name}`, value: `${byOpenRoles.openRoles}`, delta: null, up: false });
     }
     if (kpis.headcount.changePct !== null) {
-      topMovers.push({ label: 'Org headcount', value: `${kpis.headcount.value}`, delta: kpis.headcount.changePct, up: kpis.headcount.changePct >= 0 });
+      topMovers.push({ label: everyone ? 'Org headcount' : 'Headcount', value: `${kpis.headcount.value}`, delta: kpis.headcount.changePct, up: kpis.headcount.changePct >= 0 });
     }
     if (kpis.attritionRate.changePct !== null) {
-      topMovers.push({ label: 'Org attrition rate', value: `${kpis.attritionRate.value}%`, delta: kpis.attritionRate.changePct, up: kpis.attritionRate.changePct <= 0 });
+      topMovers.push({ label: everyone ? 'Org attrition rate' : 'Attrition rate', value: `${kpis.attritionRate.value}%`, delta: kpis.attritionRate.changePct, up: kpis.attritionRate.changePct <= 0 });
     }
 
     // ── Recruiting: pipeline funnel, time-to-hire, top sources ──
+    const jobFilter: Prisma.JobApplicationWhereInput = roleDepartments || departmentId ? { job: jobWhere } : {};
     const appWhere: Prisma.JobApplicationWhereInput = {
       workspaceId,
       deletedAt: null,
       appliedDate: { gte: rangeFrom, lte: now },
-      ...(departmentId ? { job: { departmentId } } : {}),
+      ...jobFilter,
     };
     const [pipelineGroups, sourceGroups, hiredApps] = await Promise.all([
       db.jobApplication.groupBy({ by: ['stage'], where: appWhere, _count: { _all: true } }),
@@ -445,7 +475,7 @@ export class AnalyticsService {
           deletedAt: null,
           stage: 'HIRED',
           hiredAt: { not: null, gte: rangeFrom, lte: now },
-          ...(departmentId ? { job: { departmentId } } : {}),
+          ...jobFilter,
         },
         select: { appliedDate: true, hiredAt: true },
       }),

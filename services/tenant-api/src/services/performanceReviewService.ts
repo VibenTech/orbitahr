@@ -172,7 +172,7 @@ export class PerformanceReviewService {
   }
 
   async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<PerformanceReviewRow> {
-    const existing = await db.performanceReview.findFirst({ where: { id, workspaceId }, select: { id: true, status: true } });
+    const existing = await db.performanceReview.findFirst({ where: { id, workspaceId }, select: { id: true, status: true, submittedAt: true } });
     if (!existing) throw new Error('Review not found');
     if (patch.score === '') patch = { ...patch, score: null };
     assertReviewFields(patch);
@@ -187,7 +187,7 @@ export class PerformanceReviewService {
     if (patch.score !== undefined) data.score = patch.score === null ? null : Number(patch.score);
     if (patch.status !== undefined) {
       data.status = patch.status as Prisma.PerformanceReviewUpdateInput['status'];
-      if ((patch.status === 'SUBMITTED' || patch.status === 'COMPLETED') && !patch.submittedAt) {
+      if (patch.status === 'SUBMITTED' || (patch.status === 'COMPLETED' && !existing.submittedAt)) {
         data.submittedAt = new Date();
       }
     }

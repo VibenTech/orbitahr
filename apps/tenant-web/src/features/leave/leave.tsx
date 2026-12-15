@@ -41,6 +41,8 @@ import { EntityRowActions } from "@/components/shared/row-actions";
 import { performBulkDelete, performDelete } from "@/services/crud-dispatcher";
 import { changeStatus } from "@/lib/orbita/change-status";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
+import { leaveApi } from "@/lib/api/leave";
 import { useLeave, useLeaveTypes, useLeavePolicies, useEmployeeLeaveBalances, usePublicHolidays } from "@/hooks/use-entities";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useCanDecide } from "@/hooks/use-can-decide";
@@ -114,7 +116,34 @@ const fmtDate = (iso: string) => {
   }
 };
 
+/** Own leave can be withdrawn while it waits for a decision, or once approved until the day it starts. */
+function canWithdraw(l: LeaveRequest): boolean {
+  if (l.status.startsWith("pending")) return true;
+  const now = new Date();
+  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+  return l.status === "approved" && l.startDate.slice(0, 10) > today;
+}
+
 export function LeaveModule() {
+  const queryClient = useQueryClient();
+  const handleWithdraw = (l: LeaveRequest) =>
+    openConfirm({
+      title: "Withdraw this leave request?",
+      description: `${l.type}, ${fmtDate(l.startDate)} → ${fmtDate(l.endDate)}.${l.status === "approved" ? " The days go back to your balance." : ""}`,
+      tone: "destructive",
+      confirmLabel: "Withdraw",
+      onConfirm: async () => {
+        try {
+          await leaveApi.cancel(l.id);
+          toast.success("Leave withdrawn");
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : "Couldn't withdraw this leave");
+        } finally {
+          queryClient.invalidateQueries({ queryKey: ["leave"] });
+          queryClient.invalidateQueries({ queryKey: ["employeeLeaveBalances"] });
+        }
+      },
+    });
   const canExport = useCanExport("leave");
   const user = useAuthStore((s) => s.user);
   const employeeId = user?.employeeId ?? undefined;
@@ -186,7 +215,7 @@ export function LeaveModule() {
         <StatCard
           label="Balance Avg"
           value={`${balanceAvg.toFixed(1)}d`}
-          changeLabel="days / employee"
+          changeLabel="per employee"
           icon={CalendarRange}
           tone="primary"
         />
@@ -256,7 +285,14 @@ export function LeaveModule() {
                           <p className="mt-0.5 text-[12px] text-muted-foreground">{fmtDate(l.startDate)} → {fmtDate(l.endDate)} · {l.days} day{l.days > 1 ? "s" : ""}</p>
                           {l.reason && <p className="mt-0.5 text-[12px] text-muted-foreground">Reason: {l.reason}</p>}
                         </div>
-                        <Badge variant={tone} dot size="sm">{statusLabel(l.status)}</Badge>
+                        <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2">
+                          <Badge variant={tone} dot size="sm">{statusLabel(l.status)}</Badge>
+                          {canWithdraw(l) && (
+                            <Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => handleWithdraw(l)}>
+                              Withdraw
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     );
                   })

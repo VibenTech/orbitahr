@@ -1,3 +1,4 @@
+import { REAL_STAFF } from '../utils/placeholderOwner';
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { body, param, query } from 'express-validator';
@@ -135,7 +136,7 @@ router.get(
           by: ['giverEmployeeId'],
           where: { workspaceId: req.user!.workspaceId!, deletedAt: null, createdAt: { gte: startOfMonth } },
         }),
-        (db as any).employee.count({ where: { workspaceId: req.user!.workspaceId!, status: 'ACTIVE', deletedAt: null } }),
+        (db as any).employee.count({ where: { workspaceId: req.user!.workspaceId!, status: 'ACTIVE', deletedAt: null, ...REAL_STAFF } }),
       ]);
 
       const participation = allEmployees > 0 ? Math.round((givers.length / allEmployees) * 100) : 0;
@@ -329,7 +330,7 @@ router.post(
       if (recipient.userId) {
         notificationService.create(
           recipient.userId,
-          `You earned a ${badgeLabel} badge!`,
+          `You earned the ${badgeLabel} badge!`,
           `${giverName} recognised you: "${message.trim().slice(0, 80)}${message.length > 80 ? '…' : ''}"`,
           db,
           { type: 'info', category: 'recognition', actionUrl: '/recognition' },

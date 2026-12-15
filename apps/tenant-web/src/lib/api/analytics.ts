@@ -28,7 +28,7 @@ export interface AnalyticsSummary {
   hiresVsExits: { month: string; hires: number; exits: number }[];
   attritionTrend: { month: string; rate: number }[];
   workforceComposition: { type: string; label: string; count: number; pct: number }[];
-  topMovers: { label: string; value: string; delta: number; up: boolean }[];
+  topMovers: { label: string; value: string; delta: number | null; up: boolean }[];
   departments: Array<{
     id: string;
     name: string;

@@ -597,6 +597,7 @@ describe('EmployeeService.list', () => {
     const result = await service.list(
       { page: 2, limit: 500 },
       { employeeId: null, departmentId: null, scope: 'all' },
+      { employeeId: null, departmentId: null, scope: 'all' },
       WORKSPACE,
       db,
     );
@@ -611,6 +612,7 @@ describe('EmployeeService.list', () => {
     await service.list(
       { limit: 100_000 },
       { employeeId: null, departmentId: null, scope: 'all' },
+      { employeeId: null, departmentId: null, scope: 'all' },
       WORKSPACE,
       db,
     );
@@ -622,10 +624,11 @@ describe('EmployeeService.list', () => {
     await service.list(
       {},
       { employeeId: 'emp-7', departmentId: null, scope: 'own' },
+      { employeeId: 'emp-7', departmentId: null, scope: 'own' },
       WORKSPACE,
       db,
     );
-    expect(db.employee.findMany.mock.calls[0]![0].where.id).toBe('emp-7');
+    expect(db.employee.findMany.mock.calls[0]![0].where.AND).toContainEqual({ id: 'emp-7' });
   });
 });
 

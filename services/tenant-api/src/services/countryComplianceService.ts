@@ -1,3 +1,4 @@
+import { REAL_STAFF } from '../utils/placeholderOwner';
 import { PrismaClient, ComplianceDocStatus } from '@prisma/tenant-client';
 import { ComplianceValidationError } from './complianceService';
 
@@ -665,7 +666,7 @@ export const countryComplianceService = {
   async getComplianceOverview(workspaceId: string, countryCode?: string, officeId?: string, db?: PrismaClient) {
     if (!db) throw new Error('DB connection required');
 
-    const employeeWhere: any = { workspaceId, deletedAt: null };
+    const employeeWhere: any = { workspaceId, deletedAt: null, ...REAL_STAFF };
     if (officeId) {
       employeeWhere.officeId = officeId;
     }

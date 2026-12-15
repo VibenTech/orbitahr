@@ -29,7 +29,7 @@ export type ApplicationStatus = "APPLIED" | "SCREENING" | "INTERVIEW" | "OFFER" 
 export type InterviewType = "SCREENING" | "TECHNICAL" | "SYSTEM_DESIGN" | "CULTURAL" | "PANEL";
 export type InterviewStatus = "SCHEDULED" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
 export type InterviewRecommendation = "STRONG_HIRE" | "HIRE" | "NO_HIRE" | "STRONG_NO_HIRE";
-export type ProjectStatus = "PLANNING" | "ACTIVE" | "ON_HOLD" | "COMPLETED" | "CANCELLED";
+export type ProjectStatus = "ON_TRACK" | "AT_RISK" | "DELAYED" | "DONE";
 export type TaskStatus = "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "COMPLETED" | "CANCELLED";
 export type TaskPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
 export type PayrollStatus = "PENDING" | "PROCESSED" | "PAID";
@@ -1166,6 +1166,8 @@ export type Announcement = BaseEntity & {
   pinToTop?: boolean;
   status?: string;
   author?: string;
+  /** User id of whoever wrote it. */
+  authorId?: string | null;
   publishDate?: string;
   views?: number;
   reactions?: number;
@@ -1265,8 +1267,9 @@ export type WorkforceOverview = {
     plannedHc: number;
     hires12mo: number;
     attritionPct: number;
-    totalCompBudget: number;
-    costPerHc: number;
+    /** Left out for roles that can't see budgets. */
+    totalCompBudget?: number;
+    costPerHc?: number;
   };
 };
 
@@ -1863,7 +1866,7 @@ export type AssetCategory = string;
 export type EmployeeStatus = string;
 
 export type ExpenseCategory = BaseEntity & { name: string; code: string; isActive: boolean; description?: string | null };
-export type OnboardingTodayTask = { id: string; title: string; done: boolean; due: string; assignee: string };
+export type OnboardingTodayTask = { id: string; title: string; done: boolean; due: string; assignee: string; canToggle: boolean };
 export type UpcomingStart = { id: string; name: string; role: string; date: string; days: number };
 export type OnboardingTemplate = { id: string; name: string; stagesCount: number; duration: string; tasksCount: number; usedCount: number };
 export type ExitInterviewRow = { id: string; name: string; role: string; date: string; sentiment: string; score: number | null; reason: string | null; summary: string };

@@ -9,7 +9,7 @@ Runs the performance cycle: review periods, review forms, reviews themselves (se
 | Actor | What they do |
 |---|---|
 | **Employee** | Sees their own reviews and objectives (`performance:view` at `own`). |
-| **People Manager** | Sees their team's reviews and objectives; approves within the team. |
+| **People Manager** | Sees their team's reviews and objectives; signs off reviews others submitted within the team. |
 | **HR Manager** | Runs cycles, templates and reviews for everyone, calibrates, exports. |
 | **Super Admin** | Everything, including delete. |
 
@@ -36,7 +36,9 @@ Every read is row-scoped by `performance:view`: an employee sees their own revie
 Cycles, templates, objectives and reviews can all be duplicated (`POST …/:id/duplicate`).
 
 ## Business rules
-- The assigned **reviewer** can fill in a review (score, comments, status short of `COMPLETED`) without `performance:edit`; HR completes it. A `SELF` review's reviewer is the subject; a `MANAGER` review defaults to the subject's manager. Nobody writes a non-self review about themselves. Score 0–5. The reviewer is notified. Stats and CSV export only count reviews the caller can see.
+- The assigned **reviewer** can fill in a review (score, comments, status short of `COMPLETED`) without `performance:edit`; HR completes it.
+- **Sign off** — `performance:approve` closes a `SUBMITTED` review for someone within its scope, and changes nothing else. Nobody signs off a review they wrote or one about themselves (`You can't sign off this review`).
+- A `SELF` review's reviewer is the subject; a `MANAGER` review defaults to the subject's manager. Nobody writes a non-self review about themselves. Score 0–5. The reviewer is notified. Stats and CSV export only count reviews the caller can see.
 | Rule | Message |
 |---|---|
 | Cycle name and dates required; end after start | `End date must be after start date` |
