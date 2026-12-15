@@ -9,3 +9,5 @@ export function isDecidingOwnRequest(
 ): boolean {
   return !user.isSuperAdmin && !!user.employeeId && user.employeeId === requestEmployeeId;
 }
+
+export const OWN_PAY = 'You cannot change your own pay';

@@ -1,5 +1,6 @@
 "use client";
 
+import { hasLeft } from "@/lib/employee-status";
 import * as React from "react";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -25,7 +26,7 @@ import {
   TrendingUp, Plus, Download, FileText, Star, Target, Users, CheckCircle2, Clock,
   CalendarClock, Sparkles, MessageSquare, Pencil, Trash2, Check, X, CalendarDays,
 } from "lucide-react";
-import { openActionById } from "@/lib/orbita/action-registry";
+import { openActionById, openEditSheet } from "@/lib/orbita/action-registry";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { openAction, openConfirm } from "@/lib/orbita/modal-store";
 import { toast } from "sonner";
@@ -779,7 +780,7 @@ function ObjectiveEditor({ objective, isNew, onClose }: { objective: Performance
                 <label className="text-[13px] font-medium">Owner</label>
                 <select value={ownerId} onChange={(e) => setOwnerId(e.target.value)} className={cn(inputClass, "w-full")}>
                   <option value="">Select owner…</option>
-                  {employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+                  {employees.filter((e) => !hasLeft(e) || e.id === ownerId).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
                 </select>
               </div>
               <div className="flex flex-col gap-1.5">
@@ -951,7 +952,33 @@ function OneOnOnesList() {
                   </CardContent>
                   <CardFooter className="justify-end border-t border-border/60">
                     {m.status === "SCHEDULED" && new Date(m.scheduledAt).getTime() > now && (
-                      <span className="text-[12px] text-muted-foreground">You can mark it complete after the meeting.</span>
+                      <span className="mr-auto text-[12px] text-muted-foreground">You can mark it complete after the meeting.</span>
+                    )}
+                    {m.status === "SCHEDULED" && (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="gap-1.5 text-[13px]"
+                          onClick={() => openEditSheet("reschedule-one-on-one", m.id, "oneOnOnes", { title: `1:1 with ${other(m).name}` })}
+                        >
+                          <Pencil className="h-3.5 w-3.5" /> Change
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-[13px] text-destructive hover:text-destructive"
+                          onClick={() => openConfirm({
+                            title: `Cancel your 1:1 with ${other(m).name}?`,
+                            description: "They will be told it's off.",
+                            tone: "destructive",
+                            confirmLabel: "Cancel 1:1",
+                            onConfirm: () => void update(m.id, { status: "CANCELLED" }).catch(() => undefined),
+                          })}
+                        >
+                          Cancel
+                        </Button>
+                      </>
                     )}
                     {m.status === "SCHEDULED" && new Date(m.scheduledAt).getTime() <= now && (
                       <Button
@@ -1277,6 +1304,7 @@ function CalibrationRatingDialog({
 
 function TemplatesManager({ onClose }: { onClose: () => void }) {
   const { items: templates, isLoading, remove } = usePerformanceTemplates();
+  const canDelete = useCan("performance", "delete");
   const [editing, setEditing] = React.useState<PerformanceReviewTemplate | null>(null);
   const [creating, setCreating] = React.useState(false);
 
@@ -1312,22 +1340,24 @@ function TemplatesManager({ onClose }: { onClose: () => void }) {
                     <Button variant="outline" size="sm" className="gap-1 text-[13px]" onClick={() => setEditing(t)}>
                       <Pencil className="h-3.5 w-3.5" /> Edit
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="ml-auto gap-1 text-[13px] text-destructive hover:text-destructive"
-                      onClick={() =>
-                        openConfirm({
-                          title: `Delete "${t.name}"?`,
-                          description: t.reviewCount > 0 ? `${t.reviewCount} review(s) reference this template.` : "This can't be undone.",
-                          tone: "destructive",
-                          confirmLabel: "Delete",
-                          onConfirm: () => remove(t.id).catch(() => undefined),
-                        })
-                      }
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                    {canDelete && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="ml-auto gap-1 text-[13px] text-destructive hover:text-destructive"
+                        onClick={() =>
+                          openConfirm({
+                            title: `Delete "${t.name}"?`,
+                            description: t.reviewCount > 0 ? `${t.reviewCount} review(s) reference this template.` : "This can't be undone.",
+                            tone: "destructive",
+                            confirmLabel: "Delete",
+                            onConfirm: () => remove(t.id).catch(() => undefined),
+                          })
+                        }
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
                   </div>
                 </div>
               ))}

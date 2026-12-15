@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { sendCrudError } from '../utils/httpError';
 import { positionService } from '../services/positionService';
 import { validatePermissionInput, type PermissionInput } from '../services/rbacShared';
+import { assertWithinCeiling } from '../utils/grantCeiling';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
@@ -117,6 +118,7 @@ export class PositionController {
       }
       const permissions = body as PermissionInput[];
       permissions.forEach(validatePermissionInput);
+      assertWithinCeiling({ isSuperAdmin: !!req.user!.isSuperAdmin, permissions: req.userPermissions ?? [] }, permissions);
       const result = await positionService.setPermissions(req.params.id as string, permissions, getDb(req));
       res.json({ success: true, message: 'Position permissions updated', data: { permissions: result } });
     } catch (error) {

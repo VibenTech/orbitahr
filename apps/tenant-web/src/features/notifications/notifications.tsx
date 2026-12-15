@@ -19,6 +19,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { RowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
+import { toastError } from "@/lib/toast-error";
 import {
   useNotificationsList, useNotificationStats,
   useMarkNotificationRead, useMarkAllRead, useArchiveNotification,
@@ -113,11 +114,11 @@ export function NotificationsModule() {
         actions={
           <>
             <Button variant="outline" size="sm" className="gap-1.5"
-              onClick={() => markAllRead(undefined, { onSuccess: () => toast.success("All notifications marked as read") })}>
+              onClick={() => markAllRead(undefined, { onSuccess: () => toast.success("All notifications marked as read"), onError: toastError() })}>
               <CheckCheck className="h-4 w-4" /> Mark all read
             </Button>
             <Button variant="gradient" size="sm" className="gap-1.5"
-              onClick={() => archiveAllRead(undefined, { onSuccess: () => toast.success("Read notifications archived") })}>
+              onClick={() => archiveAllRead(undefined, { onSuccess: () => toast.success("Read notifications archived"), onError: toastError() })}>
               <Archive className="h-4 w-4" /> Archive read
             </Button>
           </>
@@ -253,12 +254,12 @@ function NotifList({
                         <RowActions
                           triggerClassName="shrink-0"
                           items={archivedView ? [
-                            { label: "Unarchive", icon: ArchiveRestore, onClick: () => archive({ id: n.id, undo: true }, { onSuccess: () => toast.success("Unarchived") }) },
-                            ...(canDelete ? [{ label: "Delete", icon: Trash2, tone: "destructive" as const, onClick: () => del(n.id, { onSuccess: () => toast.success("Deleted") }) }] : []),
+                            { label: "Unarchive", icon: ArchiveRestore, onClick: () => archive({ id: n.id, undo: true }, { onSuccess: () => toast.success("Unarchived"), onError: toastError() }) },
+                            ...(canDelete ? [{ label: "Delete", icon: Trash2, tone: "destructive" as const, onClick: () => del(n.id, { onSuccess: () => toast.success("Deleted"), onError: toastError() }) }] : []),
                           ] : [
-                            ...(!n.isRead ? [{ label: "Mark as read", icon: CheckCheck, onClick: () => markRead(n.id, { onSuccess: () => toast.success("Marked as read") }) }] : []),
-                            { label: "Archive", icon: Archive, onClick: () => archive({ id: n.id }, { onSuccess: () => toast.success("Archived") }) },
-                            ...(canDelete ? [{ label: "Delete", icon: Trash2, tone: "destructive" as const, onClick: () => del(n.id, { onSuccess: () => toast.success("Deleted") }) }] : []),
+                            ...(!n.isRead ? [{ label: "Mark as read", icon: CheckCheck, onClick: () => markRead(n.id, { onSuccess: () => toast.success("Marked as read"), onError: toastError() }) }] : []),
+                            { label: "Archive", icon: Archive, onClick: () => archive({ id: n.id }, { onSuccess: () => toast.success("Archived"), onError: toastError() }) },
+                            ...(canDelete ? [{ label: "Delete", icon: Trash2, tone: "destructive" as const, onClick: () => del(n.id, { onSuccess: () => toast.success("Deleted"), onError: toastError() }) }] : []),
                           ]}
                         />
                       </li>

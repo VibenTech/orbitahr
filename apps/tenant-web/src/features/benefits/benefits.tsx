@@ -44,15 +44,16 @@ import {
   Star,
   Users,
   TrendingUp,
+  Pencil,
   type LucideIcon,
 } from "lucide-react";
 import { useMoney } from "@/hooks/use-money";
-import { openActionById, quickExport } from "@/lib/orbita/action-registry";
+import { openActionById, openEditSheet, quickExport } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
 import { useBenefits, useBenefitEnrollments, usePerks, useWellness } from "@/hooks/use-entities";
-import { useCan } from "@/hooks/use-permission";
+import { useCan, useCanExport } from "@/hooks/use-permission";
 import { performBulkDelete } from "@/services/crud-dispatcher";
 import { useActiveWorkspaceId, useAuthStore } from "@/lib/stores/auth-store";
 import { usePermission } from "@/hooks/use-permission";
@@ -107,6 +108,7 @@ const INSURANCE_TYPES = ["life", "life_insurance", "accident", "disability", "in
 const RETIREMENT_TYPES = ["retirement", "retirement_401k", "401k", "pension", "ira"];
 
 export function BenefitsModule() {
+  const canExport = useCanExport("benefits");
   const money = useMoney();
   const canViewWellness = useCan("wellness", "view");
   const { items: plans, isLoading } = useBenefits();
@@ -128,9 +130,11 @@ export function BenefitsModule() {
         breadcrumbs={[{ label: "Compensation" }, { label: "Benefits" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("benefits", plans)}>
-              <Download className="h-4 w-4" /> Export
-            </Button>
+            {canExport && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("benefits", plans)}>
+                <Download className="h-4 w-4" /> Export
+              </Button>
+            )}
             {canManagePlans && (
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("enroll-benefit")}>
                 <UserPlus className="h-4 w-4" /> Enroll
@@ -480,6 +484,7 @@ function PlanGrid({ plans, isLoading, icon: Icon, emptyLabel }: { plans: Benefit
 function PerksTab() {
   const { items: perks, isLoading } = usePerks();
   const canCreate = useCan("benefits", "create");
+  const canEdit = useCan("benefits", "edit");
   const canDelete = useCan("benefits", "delete");
   const toneMap: Record<string, string> = {
     primary: "bg-primary/10 text-primary ring-primary/15",
@@ -527,6 +532,16 @@ function PerksTab() {
             </CardHeader>
             <CardContent className="pt-0">
               {p.description && <p className="text-[13px] leading-snug text-muted-foreground">{p.description}</p>}
+              {canEdit && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="-ml-2 mt-2 gap-1 text-[13px]"
+                  onClick={() => openEditSheet("create-perk", p.id, "perks", { title: `Edit ${p.name}` })}
+                >
+                  <Pencil className="h-3.5 w-3.5" /> Edit
+                </Button>
+              )}
             </CardContent>
             {canDelete && (
               <button
@@ -596,19 +611,19 @@ function WellnessTab() {
 /* ------------------------------------------------------------------ */
 
 function EnrollmentsTable() {
+  const canExport = useCanExport("benefits");
   const money = useMoney();
   const user = useAuthStore((s) => s.user);
   const editPerm = usePermission("benefits", "edit");
+  const { refetch: refetchPlans } = useBenefits();
   const { items: enrollments, isLoading, update, error: enrollError, refetch: refetchEnroll } = useBenefitEnrollments();
   const rows = enrollments as BenefitEnrollment[];
 
   const cancel = async (id: string) => {
-    try {
-      await update(id, { status: "CANCELLED" } as never);
-      toast.success("Enrollment cancelled");
-    } catch {
-      toast.error("Could not cancel enrollment");
-    }
+    // useCrud reports the outcome either way.
+    await update(id, { status: "CANCELLED" } as never)
+      .then(() => refetchPlans()) // plans show how many are enrolled
+      .catch(() => undefined);
   };
 
   const columns: Column<BenefitEnrollment>[] = [
@@ -742,7 +757,7 @@ function EnrollmentsTable() {
       searchKeys={["employeeName", "planName", "status"]}
       defaultSort={{ key: "effectiveDate", dir: "desc" }}
       pageSize={12}
-      bulkActions={[{ label: "Export", icon: Download, variant: "outline", onClick: (sel) => quickExport("benefit-enrollments", sel) }]}
+      bulkActions={canExport ? [{ label: "Export", icon: Download, variant: "outline", onClick: (sel) => quickExport("benefit-enrollments", sel) }] : undefined}
       caption="Benefit enrollments"
     />
   );

@@ -69,6 +69,22 @@ function toRow(a: ApplicationWithJob): JobApplicationRow {
   };
 }
 
+/** The CV: a file uploaded here, or a web address. It is opened by whoever clicks it, so nothing else is accepted. */
+function resumeLink(value: unknown): string | null {
+  const link = String(value ?? '').trim();
+  if (!link) return null;
+  if (/^tenants\/[^/]+\/resumes\/[^/]+$/.test(link)) return `/api/uploads/${link}`;
+  if (/^(https?:\/\/|\/api\/uploads\/tenants\/)/i.test(link)) return link;
+  throw new Error('Resume link must start with http:// or https://');
+}
+
+function fitScore(value: unknown): number | null {
+  if (value === undefined || value === null || value === '') return null;
+  const score = Number(value);
+  if (!(score >= 0 && score <= 100)) throw new Error('Fit score must be from 0 to 100');
+  return Math.trunc(score);
+}
+
 export interface JobApplicationListFilters {
   jobId?: string;
   stage?: string;
@@ -126,10 +142,10 @@ export class JobApplicationService {
         candidateEmail: input.candidateEmail?.trim() || null,
         candidatePhone: input.candidatePhone?.trim() || null,
         source: input.source?.trim() || null,
-        resumeUrl: input.resumeUrl?.trim() || null,
+        resumeUrl: resumeLink(input.resumeUrl),
         coverLetter: input.coverLetter?.trim() || null,
         stage: normalizeStage(input.stage) ?? 'APPLIED',
-        score: input.score !== undefined ? Math.max(0, Math.min(100, Math.trunc(input.score))) : null,
+        score: fitScore(input.score),
         notes: input.notes?.trim() || null,
       },
       include: APPLICATION_INCLUDE,
@@ -138,17 +154,33 @@ export class JobApplicationService {
   }
 
   async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<JobApplicationRow> {
-    const existing = await db.jobApplication.findFirst({ where: { id, workspaceId }, select: { id: true } });
+    const existing = await db.jobApplication.findFirst({ where: { id, workspaceId }, select: { id: true, jobId: true, candidateEmail: true } });
     if (!existing) throw new Error('Application not found');
 
     const data: Prisma.JobApplicationUpdateInput = {};
+    const jobId = (patch.jobId as string | undefined) || existing.jobId;
+    const email = patch.candidateEmail === undefined ? existing.candidateEmail : (patch.candidateEmail as string | null)?.toString().trim();
+    if (patch.candidateEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email))) throw new Error('Enter a valid candidate email');
+    if (jobId !== existing.jobId) {
+      const job = await db.job.findFirst({ where: { id: jobId, workspaceId, deletedAt: null }, select: { id: true } });
+      if (!job) throw new Error('Job not found');
+      data.job = { connect: { id: jobId } };
+    }
+    if (email && (jobId !== existing.jobId || email.toLowerCase() !== existing.candidateEmail?.toLowerCase())) {
+      const duplicate = await db.jobApplication.findFirst({
+        where: { id: { not: id }, jobId, workspaceId, deletedAt: null, candidateEmail: { equals: email, mode: 'insensitive' } },
+        select: { id: true },
+      });
+      if (duplicate) throw new Error('An application from this email already exists for this job');
+    }
     if (typeof patch.candidateName === 'string' && patch.candidateName.trim()) data.candidateName = patch.candidateName.trim();
     if (patch.candidateEmail !== undefined) data.candidateEmail = (patch.candidateEmail as string | null)?.toString().trim() || null;
     if (patch.candidatePhone !== undefined) data.candidatePhone = (patch.candidatePhone as string | null)?.toString().trim() || null;
     if (patch.source !== undefined) data.source = (patch.source as string | null)?.toString().trim() || null;
-    if (patch.resumeUrl !== undefined) data.resumeUrl = (patch.resumeUrl as string | null)?.toString().trim() || null;
+    if (patch.resumeUrl !== undefined) data.resumeUrl = resumeLink(patch.resumeUrl);
+    if (patch.coverLetter !== undefined) data.coverLetter = (patch.coverLetter as string | null)?.toString().trim() || null;
     if (patch.notes !== undefined) data.notes = (patch.notes as string | null)?.toString().trim() || null;
-    if (patch.score !== undefined) data.score = patch.score === null ? null : Math.max(0, Math.min(100, Math.trunc(Number(patch.score))));
+    if (patch.score !== undefined) data.score = fitScore(patch.score);
     if (patch.rating !== undefined) data.rating = patch.rating === null ? null : Number(patch.rating);
     if (patch.rejectionReason !== undefined) data.rejectionReason = (patch.rejectionReason as string | null)?.toString().trim() || null;
 
@@ -157,8 +189,9 @@ export class JobApplicationService {
     if (requested !== undefined && !stage) throw new Error(`Stage must be one of: ${STAGES.join(', ')}`);
     if (stage) {
       data.stage = stage;
-      if (stage === 'HIRED') data.hiredAt = new Date();
-      if (stage === 'REJECTED') data.rejectedAt = new Date();
+      // Moved back into the pipeline, they are no longer hired or rejected.
+      data.hiredAt = stage === 'HIRED' ? new Date() : null;
+      data.rejectedAt = stage === 'REJECTED' ? new Date() : null;
     }
     if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null;
     if ('archivedAt' in patch && typeof patch.archivedAt === 'string') data.deletedAt = new Date();

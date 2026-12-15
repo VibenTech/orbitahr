@@ -12,7 +12,7 @@ router.use(authenticateToken);
 const validateCreate = [
   body('attendeeId').optional().isString().bail().trim().notEmpty().withMessage('Attendee is required'),
   body('employeeId').optional().isString().bail().trim().notEmpty().withMessage('Attendee is required'),
-  body('time').optional().matches(/^\d{1,2}:\d{2}$/).withMessage('Time must be in HH:mm format'),
+  body('time').optional().matches(/^([01]?\d|2[0-3]):[0-5]\d$/).withMessage('Time must be 24-hour, like 14:30'),
   body('durationMinutes').optional().isInt({ min: 1, max: 1440 }).withMessage('Duration must be between 1 and 1440 minutes'),
   body('meetingLink').optional({ values: 'falsy' }).isURL().withMessage('Meeting link must be a valid URL'),
   body('agenda').optional().isString().isLength({ max: 5000 }).withMessage('Agenda cannot exceed 5000 characters'),
@@ -21,7 +21,7 @@ const validateCreate = [
 ];
 
 const validateUpdate = [
-  body('time').optional().matches(/^\d{1,2}:\d{2}$/).withMessage('Time must be in HH:mm format'),
+  body('time').optional().matches(/^([01]?\d|2[0-3]):[0-5]\d$/).withMessage('Time must be 24-hour, like 14:30'),
   body('durationMinutes').optional().isInt({ min: 1, max: 1440 }).withMessage('Duration must be between 1 and 1440 minutes'),
   body('meetingLink').optional({ values: 'falsy' }).isURL().withMessage('Meeting link must be a valid URL'),
   body('agenda').optional().isString().isLength({ max: 5000 }).withMessage('Agenda cannot exceed 5000 characters'),

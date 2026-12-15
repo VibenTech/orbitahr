@@ -34,6 +34,8 @@ Employees and People Managers have no `succession` access by default. Succession
 | A successor needs an existing employee and key role | `Employee not found` / `Key role not found` |
 | An employee can be a successor for a given role only once | `This employee is already a successor for this role` |
 
+- **Mark reviewed** stamps the role's last-reviewed date. Mitigation steps are listed on the plan itself.
+
 ## Permissions
 <!-- BEGIN:defaults succession -->
 | Module | Super Admin | HR Manager | People Manager | Employee |
@@ -67,5 +69,5 @@ Successors are added or removed with `succession:edit`, not `create`/`delete`.
 | POST | `/api/succession-candidates` | `succession:edit` |
 | PATCH | `/api/succession-candidates/:id` | `succession:edit` |
 | PUT | `/api/succession-candidates/:id` | `succession:edit` |
-| DELETE | `/api/succession-candidates/:id` | `succession:delete` |
+| DELETE | `/api/succession-candidates/:id` | `succession:edit` |
 <!-- END:endpoints -->

@@ -42,6 +42,7 @@ import {
   FolderPlus,
   FileType,
   type LucideIcon,
+  Scale,
 } from "lucide-react";
 
 // Common option sets. Department/leave-type/expense-category pickers now pull
@@ -53,6 +54,20 @@ const PRIORITY = [
   { label: "Medium", value: "medium" },
   { label: "High", value: "high" },
   { label: "Urgent", value: "urgent" },
+];
+
+const ONE_ON_ONE_FIELDS: ActionDef["fields"] = [
+  { name: "date", label: "Date", type: "date", required: true },
+  { name: "time", label: "Time", type: "time", placeholder: "10:30", helper: "Defaults to 09:00" },
+  { name: "durationMinutes", label: "Duration", type: "select", options: [
+    { label: "15 minutes", value: "15" },
+    { label: "30 minutes", value: "30" },
+    { label: "45 minutes", value: "45" },
+    { label: "60 minutes", value: "60" },
+  ], default: "30" },
+  { name: "location", label: "Location", type: "text", placeholder: "Zoom · Room 4 · Coffee" },
+  { name: "meetingLink", label: "Meeting link", type: "text", placeholder: "https://meet.google.com/…", colSpan: 2 },
+  { name: "agenda", label: "Agenda", type: "textarea", placeholder: "Topics to cover…", colSpan: 2, rows: 3 },
 ];
 
 export const ACTION_REGISTRY: Record<string, ActionDef> = {
@@ -125,7 +140,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         title: "Compensation",
         description: "Salary, currency, and banking details",
         fields: [
-          { name: "basicSalary", label: "Monthly base salary", type: "number", placeholder: "7916", catalogField: "salary",
+          { name: "basicSalary", label: "Monthly base salary", type: "number", min: 0, placeholder: "7916", catalogField: "salary",
             helper: "Optional — leave blank to keep this employee out of payroll runs" },
           { name: "salary", label: "Annual salary", type: "computed", computeFrom: "basicSalary",
             // null (not undefined) when blank: undefined is dropped from the JSON
@@ -181,6 +196,21 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
   // Leave types and policies are workspace master data: the API gates them on
   // `settings:edit` (same as Departments/Positions), so the UI must gate on the
   // same permission or it shows buttons that always 403.
+  // Saved by employee + type + year, so it also works before the balance row exists.
+  "adjust-leave-balance": {
+    id: "adjust-leave-balance",
+    module: "leave",
+    title: "Adjust leave balance",
+    description: "Days already used only change by approving or cancelling leave.",
+    icon: Scale,
+    iconTone: "primary",
+    submitLabel: "Save balance",
+    fields: [
+      { name: "allocated", label: "Allocated (days)", type: "number", required: true, min: 0, helper: "The days given for this year" },
+      { name: "carryOver", label: "Carryover (days)", type: "number", min: 0, helper: "Unused days brought from last year" },
+    ],
+  },
+
   "create-leave-type": {
     id: "create-leave-type",
     module: "settings",
@@ -191,7 +221,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     submitLabel: "Create leave type",
     fields: [
       { name: "name", label: "Name", type: "text", placeholder: "Annual Leave", required: true, colSpan: 2 },
-      { name: "code", label: "Code", type: "text", placeholder: "annual", required: true, helper: "Lowercase, unique — used internally" },
+      { name: "code", label: "Code", type: "text", placeholder: "annual", required: true, createOnly: true, helper: "Lowercase, unique — used internally" },
       { name: "color", label: "Color", type: "select", default: "blue", options: [
         { label: "Blue", value: "blue" },
         { label: "Red", value: "red" },
@@ -223,9 +253,9 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         title: "Policy basics",
         description: "Which leave type this governs and where it applies",
         fields: [
-          { name: "leaveTypeId", label: "Leave type", type: "select", optionsSource: "leaveTypes", required: true, colSpan: 2 },
+          { name: "leaveTypeId", label: "Leave type", type: "select", optionsSource: "leaveTypes", required: true, createOnly: true, colSpan: 2 },
           { name: "name", label: "Policy name", type: "text", placeholder: "Standard Annual Leave Policy", required: true, colSpan: 2 },
-          { name: "scope", label: "Applies to", type: "select", default: "workspace", options: [
+          { name: "scope", label: "Applies to", type: "select", default: "workspace", createOnly: true, options: [
             { label: "This workspace only", value: "workspace" },
             { label: "Entire tenant (all workspaces)", value: "tenant" },
           ]},
@@ -340,8 +370,8 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Lead", value: "LEAD" },
         { label: "Manager", value: "MANAGER" },
       ]},
-      { name: "salaryMin", label: "Salary min", inBaseCurrency: true, type: "number", placeholder: "80000", catalogField: "salary_range" },
-      { name: "salaryMax", label: "Salary max", inBaseCurrency: true, type: "number", placeholder: "120000", catalogField: "salary_range" },
+      { name: "salaryMin", label: "Salary min", inBaseCurrency: true, type: "number", min: 0, placeholder: "80000", catalogField: "salary_range" },
+      { name: "salaryMax", label: "Salary max", inBaseCurrency: true, type: "number", min: 0, placeholder: "120000", catalogField: "salary_range" },
       { name: "deadline", label: "Application deadline", type: "date" },
       { name: "hiringManagerId", label: "Hiring manager", type: "select", optionsSource: "employees" },
       { name: "description", label: "Job description", type: "textarea", placeholder: "Describe the role, responsibilities, and requirements...", colSpan: 2, rows: 4 },
@@ -418,7 +448,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     submitLabel: "Save compensation",
     fields: [
       { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", required: true, colSpan: 2 },
-      { name: "baseSalary", label: "Base salary", type: "number", placeholder: "5000", required: true, helper: "Per pay period, not annual.", catalogField: "base_salary" },
+      { name: "baseSalary", label: "Base salary", type: "number", min: 0, placeholder: "5000", required: true, helper: "Per pay period, not annual.", catalogField: "base_salary" },
       { name: "payFrequency", label: "Pay frequency", type: "select", options: [
         { label: "Monthly", value: "MONTHLY" },
         { label: "Semi-monthly", value: "SEMI_MONTHLY" },
@@ -474,8 +504,8 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Percent of base", value: "PERCENT_OF_BASE" },
         { label: "Progressive (tax brackets)", value: "PROGRESSIVE" },
       ], default: "FIXED", required: true },
-      { name: "defaultAmount", label: "Default amount", type: "number", placeholder: "200", helper: "Used when calculation is Fixed amount." },
-      { name: "defaultPercent", label: "Default percent", type: "number", placeholder: "40", helper: "Used when calculation is Percent of base." },
+      { name: "defaultAmount", label: "Default amount", type: "number", min: 0, placeholder: "200", helper: "Used when calculation is Fixed amount." },
+      { name: "defaultPercent", label: "Default percent", type: "number", min: 0, placeholder: "40", helper: "Used when calculation is Percent of base." },
       { name: "taxSchemeId", label: "Tax scheme", type: "select", optionsSource: "taxSchemes", helper: "Required when calculation is Progressive." },
       { name: "taxable", label: "Taxable", type: "toggle", default: true },
       { name: "sortOrder", label: "Sort order", type: "number", default: 0, helper: "Order on the payslip." },
@@ -508,8 +538,8 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Fair", value: "FAIR" },
         { label: "Poor", value: "POOR" },
       ], default: "GOOD", required: true },
-      { name: "purchasePrice", label: "Purchase price", inBaseCurrency: true, type: "number", placeholder: "2400", catalogField: "purchase_cost" },
-      { name: "currentValue", label: "Current value", inBaseCurrency: true, type: "number", placeholder: "2400", catalogField: "value" },
+      { name: "purchasePrice", label: "Purchase price", inBaseCurrency: true, type: "number", min: 0, placeholder: "2400", catalogField: "purchase_cost" },
+      { name: "currentValue", label: "Current value", inBaseCurrency: true, type: "number", min: 0, placeholder: "2400", catalogField: "value" },
       { name: "purchaseDate", label: "Purchase date", type: "date" },
       { name: "location", label: "Storage location", type: "text", placeholder: "SF Office · Cabinet B" },
       { name: "vendor", label: "Vendor", type: "text", placeholder: "Apple" },
@@ -529,8 +559,8 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     fields: [
       { name: "employeeId", label: "Employee", type: "select", optionsSource: "employees", required: true },
       { name: "date", label: "Date", type: "date", required: true },
-      { name: "checkIn", label: "Check-in (HH:mm)", type: "text", placeholder: "09:02" },
-      { name: "checkOut", label: "Check-out (HH:mm)", type: "text", placeholder: "17:15" },
+      { name: "checkIn", loadFrom: "checkInTime", label: "Check-in", type: "time", placeholder: "09:02" },
+      { name: "checkOut", loadFrom: "checkOutTime", label: "Check-out", type: "time", placeholder: "17:15" },
       { name: "status", label: "Status", type: "select", options: [
         { label: "Present", value: "PRESENT" },
         { label: "Late", value: "LATE" },
@@ -631,7 +661,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Offboarding", value: "Offboarding" },
         { label: "General", value: "General" },
       ], default: "General" },
-      { name: "body", label: "Content", type: "textarea", placeholder: "Dear {{firstName}}...\n\nUse {{employeeName}}, {{position}}, {{department}}, {{salary}}, {{startDate}}, {{today}} as placeholders.", required: true, colSpan: 2, rows: 10 },
+      { name: "body", label: "Content", type: "textarea", placeholder: "Dear {{firstName}}...\n\nUse {{employeeName}}, {{position}}, {{department}}, {{salary}} (a year), {{startDate}}, {{today}} as placeholders.", required: true, colSpan: 2, rows: 10 },
     ],
   },
 
@@ -671,7 +701,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Panel", value: "PANEL" },
       ], required: true },
       { name: "date", label: "Date", type: "date", required: true },
-      { name: "time", label: "Time", type: "text", placeholder: "14:30", default: "09:00", helper: "24-hour format" },
+      { name: "time", label: "Time", type: "time", placeholder: "14:30", default: "09:00", helper: "24-hour format" },
       { name: "meetingUrl", label: "Video link / URL", type: "text", placeholder: "https://meet.google.com/..." },
       { name: "interviewers", label: "Interviewers", type: "tags", placeholder: "Add name + Enter", colSpan: 2 },
       { name: "notes", label: "Agenda / notes", type: "textarea", placeholder: "Focus areas, prep...", colSpan: 2 },
@@ -713,7 +743,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Cultural", value: "CULTURAL" },
         { label: "Panel", value: "PANEL" },
       ], required: true },
-      { name: "stages", label: "Stages count", type: "number", default: 1, required: true },
+      { name: "stages", label: "Stages count", type: "number", min: 1, default: 1, required: true },
       { name: "criteria", label: "Criteria (one per line or tag)", type: "tags", placeholder: "Add criterion + Enter", colSpan: 2, required: true },
     ],
     onSubmit: () => `Rubric template created.`,
@@ -747,7 +777,8 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Hired", value: "HIRED" },
       ], default: "APPLIED" },
       { name: "score", label: "Fit score (0-100)", type: "number", min: 0, max: 100, placeholder: "80" },
-      { name: "resumeUrl", label: "Resume URL", type: "text", placeholder: "https://...", colSpan: 2 },
+      { name: "resumeUrl", label: "Resume", type: "file", uploadCategory: "resumes", accept: ".pdf,.doc,.docx", colSpan: 2 },
+      { name: "coverLetter", label: "Cover letter", type: "textarea", rows: 3, colSpan: 2 },
       { name: "notes", label: "Notes", type: "textarea", colSpan: 2 },
     ],
     onSubmit: () => `Candidate added to the pipeline.`,
@@ -805,8 +836,8 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     submitLabel: "Create shift",
     fields: [
       { name: "name", label: "Shift name", type: "text", placeholder: "Morning Shift", required: true },
-      { name: "start", label: "Start time", type: "text", placeholder: "09:00", required: true },
-      { name: "end", label: "End time", type: "text", placeholder: "17:00", required: true },
+      { name: "startTime", label: "Start time", type: "time", placeholder: "09:00", required: true },
+      { name: "endTime", label: "End time", type: "time", placeholder: "17:00", required: true },
       { name: "color", label: "Color label", type: "select", options: [
         { label: "Blue", value: "blue" },
         { label: "Green", value: "green" },
@@ -1147,6 +1178,17 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     onSubmit: () => `Kudos sent! They'll love it.`,
   },
 
+  "reschedule-one-on-one": {
+    id: "reschedule-one-on-one",
+    module: "team",
+    title: "Change 1:1",
+    icon: CalendarDays,
+    iconTone: "primary",
+    submitLabel: "Save changes",
+    // Everything but who it's with: that would be a different meeting.
+    fields: ONE_ON_ONE_FIELDS,
+  },
+
   "create-one-on-one": {
     id: "create-one-on-one",
     module: "team",
@@ -1157,17 +1199,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     submitLabel: "Schedule 1:1",
     fields: [
       { name: "attendeeId", label: "With", type: "select", optionsSource: "meetingPartners", required: true, colSpan: 2 },
-      { name: "date", label: "Date", type: "date", required: true },
-      { name: "time", label: "Time", type: "text", placeholder: "10:30", helper: "24h HH:mm — defaults to 09:00" },
-      { name: "durationMinutes", label: "Duration", type: "select", options: [
-        { label: "15 minutes", value: "15" },
-        { label: "30 minutes", value: "30" },
-        { label: "45 minutes", value: "45" },
-        { label: "60 minutes", value: "60" },
-      ], default: "30" },
-      { name: "location", label: "Location", type: "text", placeholder: "Zoom · Room 4 · Coffee" },
-      { name: "meetingLink", label: "Meeting link", type: "text", placeholder: "https://meet.google.com/…", colSpan: 2 },
-      { name: "agenda", label: "Agenda", type: "textarea", placeholder: "Topics to cover…", colSpan: 2, rows: 3 },
+      ...ONE_ON_ONE_FIELDS,
     ],
     onSubmit: () => `1:1 scheduled.`,
   },
@@ -1223,8 +1255,8 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Standard", value: "standard" },
         { label: "Premium", value: "premium" },
       ]},
-      { name: "premium", label: "Monthly premium", inBaseCurrency: true, type: "number", placeholder: "420", sensitive: true },
-      { name: "coverage", label: "Coverage amount", inBaseCurrency: true, type: "number", placeholder: "50000" },
+      { name: "premium", label: "Monthly premium", inBaseCurrency: true, type: "number", min: 0, placeholder: "420", sensitive: true },
+      { name: "coverage", label: "Coverage amount", inBaseCurrency: true, type: "number", min: 0, placeholder: "50000" },
       { name: "description", label: "Description", type: "textarea", colSpan: 2 },
     ],
     onSubmit: (v) => `Benefit plan "${v.name}" created. Ready for enrollment.`,
@@ -1306,8 +1338,8 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
         { label: "Base case", value: "base" },
         { label: "Aggressive", value: "aggressive" },
       ], required: true },
-      { name: "targetHc", label: "Target headcount", type: "number", placeholder: "268" },
-      { name: "budget", label: "Total budget", inBaseCurrency: true, type: "number", placeholder: "25000000", sensitive: true },
+      { name: "targetHc", label: "Target headcount", type: "number", min: 0, placeholder: "268" },
+      { name: "budget", label: "Total budget", inBaseCurrency: true, type: "number", min: 0, placeholder: "25000000", sensitive: true },
       { name: "timeframe", label: "Timeframe", type: "select", options: [
         { label: "6 months", value: "6m" },
         { label: "1 year", value: "1y" },
@@ -1400,7 +1432,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
       ], required: true, default: "LOW" },
       { name: "reportedDate", label: "Reported date", type: "date", required: true },
       { name: "actionDate", label: "Action date", type: "date" },
-      { name: "investigatorId", label: "Investigator (name or ID)", type: "text", placeholder: "e.g. HR Manager name" },
+      { name: "investigatorId", label: "Investigator", type: "select", optionsSource: "employees" },
       { name: "description", label: "Description", type: "textarea", placeholder: "What happened and what action was taken...", colSpan: 2, rows: 4 },
       { name: "notes", label: "Internal notes (HR only)", type: "textarea", colSpan: 2, rows: 2 },
     ],
@@ -1440,7 +1472,7 @@ export const ACTION_REGISTRY: Record<string, ActionDef> = {
     fields: [
       { name: "userId", label: "Employee", type: "select", optionsSource: "employees", required: true },
       { name: "startDate", label: "Start date", type: "date", required: true },
-      { name: "targetDate", label: "Target completion date", type: "date" },
+      { name: "targetDate", label: "Target completion date", type: "date", dateMin: { field: "startDate", label: "Start date", inclusive: true } },
       { name: "notes", label: "Notes", type: "textarea", colSpan: 2 },
     ],
     onSubmit: () => `Onboarding process initiated.`,
@@ -1456,6 +1488,7 @@ export type ActionId = keyof typeof ACTION_REGISTRY;
 export const ACTION_ENTITY_MAP: Record<string, { entity: string; mode: "create" | "update" }> = {
   "create-employee": { entity: "employees", mode: "create" },
   "create-leave": { entity: "leave", mode: "create" },
+  "adjust-leave-balance": { entity: "employeeLeaveBalances", mode: "create" },
   "create-leave-type": { entity: "leaveTypes", mode: "create" },
   "create-leave-policy": { entity: "leavePolicies", mode: "create" },
   "create-expense": { entity: "expenses", mode: "create" },

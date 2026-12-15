@@ -51,7 +51,7 @@ router.post(
   requirePermission('recognition:edit'),
   body('name').trim().notEmpty().withMessage('name is required'),
   body('description').optional().trim(),
-  body('pointsCost').isInt({ min: 1 }).withMessage('pointsCost must be a positive integer'),
+  body('pointsCost').isInt({ min: 1 }).withMessage('Cost in points must be a whole number above 0'),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
@@ -199,7 +199,7 @@ router.get(
 router.post(
   '/redemptions',
   requirePermission('recognition:create'),
-  body('rewardItemId').notEmpty().withMessage('rewardItemId is required'),
+  body('rewardItemId').notEmpty().withMessage('Choose a reward'),
   body('note').optional().trim().isLength({ max: 500 }),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {

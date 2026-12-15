@@ -126,9 +126,9 @@ export class TaxSchemeService {
   private validateBrackets(brackets: BracketInput[]): void {
     for (const b of brackets) {
       if (b.upperBound != null && b.upperBound <= b.lowerBound) {
-        throw new Error('Bracket upperBound must be greater than lowerBound');
+        throw new Error('Each bracket must end above where it starts');
       }
-      if (b.ratePercent < 0 || b.ratePercent > 100) throw new Error('Bracket ratePercent must be between 0 and 100');
+      if (b.ratePercent < 0 || b.ratePercent > 100) throw new Error("Each bracket's rate must be from 0 to 100%");
     }
   }
 

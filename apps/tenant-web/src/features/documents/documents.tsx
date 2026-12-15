@@ -6,7 +6,6 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { AvatarGroup } from "@/components/ui/avatar";
 import { EmployeeAvatar } from "@/components/shared/employee-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,9 +43,11 @@ import {
   AlertTriangle,
   Eye,
   Trash2,
+  Archive,
+  Pencil,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { openActionById } from "@/lib/orbita/action-registry";
+import { openActionById, openEditSheet } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
@@ -88,6 +89,9 @@ function getFileMeta(fileType: string) {
   const key = (fileType || "").toLowerCase();
   return FILE_TYPE_META[key] ?? { icon: FileText, tone: "bg-secondary text-foreground ring-border", label: (fileType || "FILE").toUpperCase() };
 }
+
+/** The API files archived documents here; they stay out of every other list. */
+const ARCHIVED_FOLDER = "Archived";
 
 function fmtDate(iso: string | null | undefined): string {
   if (!iso) return "—";
@@ -156,14 +160,16 @@ export function DocumentsModule() {
   const canViewAllEmployeeDocs = employeeDocScope === "all";
 
   // ─── Live data ────────────────────────────────────
-  const { items: documents, isLoading, error: docError, refetch: refetchDocs } = useDocuments();
+  const { items: allDocuments, isLoading, error: docError, refetch: refetchDocs } = useDocuments();
   const { items: folders } = useDocumentFolders();
   const { data: stats } = useDocumentStats();
 
+  const documents = allDocuments.filter((d) => d.folder !== ARCHIVED_FOLDER);
+  const archivedDocs = allDocuments.filter((d) => d.folder === ARCHIVED_FOLDER);
   const sharedDocs = documents.filter((d) => d.visibility !== "private" && (!user?.employeeId || d.ownerEmployeeId !== user.employeeId));
   const myDocs = documents.filter((d) => d.ownerEmployeeId === user?.employeeId);
   const signatureDocs = documents.filter((d) => d.requireSignature);
-  const folderDocs = selectedFolder ? documents.filter((d) => d.folder === selectedFolder) : documents;
+  const folderDocs = selectedFolder === ARCHIVED_FOLDER ? archivedDocs : selectedFolder ? documents.filter((d) => d.folder === selectedFolder) : documents;
 
   return (
     <ModuleScaffold>
@@ -249,13 +255,27 @@ export function DocumentsModule() {
                         selectedFolder === f.name ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
                       )}
                     >
-                      <span className="flex items-center gap-2 truncate">
+                      <span className="flex min-w-0 items-center gap-2">
                         <Folder className="h-4 w-4 shrink-0" />
                         <span className="truncate">{f.name}</span>
                       </span>
                       <span className="tabular-nums">{f.count}</span>
                     </button>
                   ))}
+                  {canManageLibrary && archivedDocs.length > 0 && (
+                    <button
+                      onClick={() => setSelectedFolder(ARCHIVED_FOLDER)}
+                      className={cn(
+                        "flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] transition-colors",
+                        selectedFolder === ARCHIVED_FOLDER ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
+                      )}
+                    >
+                      <span className="flex items-center gap-2">
+                        <Archive className="h-4 w-4 shrink-0" /> Archived
+                      </span>
+                      <span className="tabular-nums">{archivedDocs.length}</span>
+                    </button>
+                  )}
                   {folders.length === 0 && (
                     <p className="px-2.5 py-2 text-[12px] text-muted-foreground">{canManageLibrary ? "No folders yet — create one to organize documents." : "No folders yet."}</p>
                   )}
@@ -396,14 +416,14 @@ export function DocumentsModule() {
 
 function DocGrid({ docs }: { docs: Document[] }) {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
       {docs.map((doc) => {
         const meta = getFileMeta(doc.fileType);
         const Icon = meta.icon;
         return (
           <div
             key={doc.id}
-            className="group flex flex-col gap-3 rounded-xl border border-border bg-card p-4 transition-all hover:border-primary/30 hover:shadow-premium-lg"
+            className="group flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 transition-all hover:border-primary/30 hover:shadow-premium-lg"
           >
             <div className="flex items-start justify-between">
               <a href={doc.fileUrl ?? undefined} target="_blank" rel="noreferrer" className={cn("flex h-10 w-10 items-center justify-center rounded-xl ring-1", meta.tone)}>
@@ -412,25 +432,24 @@ function DocGrid({ docs }: { docs: Document[] }) {
               <div className="flex items-center gap-0.5">
                 {doc.requireSignature && <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />}
                 <div onClick={(e) => e.stopPropagation()}>
-                  <EntityRowActions entity="documents" module="document" id={doc.id} name={doc.name} editActionId="upload-document" />
+                  <EntityRowActions entity="documents" module="document" id={doc.id} name={doc.name} editActionId="upload-document" archived={doc.folder === ARCHIVED_FOLDER} />
                 </div>
               </div>
             </div>
             <div className="min-w-0">
-              <a href={doc.fileUrl ?? undefined} target="_blank" rel="noreferrer" className="truncate text-[13px] font-medium text-foreground hover:underline" title={doc.name}>
+              <a href={doc.fileUrl ?? undefined} target="_blank" rel="noreferrer" className="block truncate text-[13px] font-medium text-foreground hover:underline" title={doc.name}>
                 {doc.name}
               </a>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
+              <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
                 {doc.folder} · {meta.label} · {doc.size}
               </p>
             </div>
-            <div className="mt-auto flex items-center justify-between border-t border-border pt-3">
-              {doc.tags.length > 0 ? (
-                <AvatarGroup names={doc.tags.slice(0, 3).map((t) => ({ name: t }))} max={3} size="xs" />
-              ) : (
-                <span className="text-[11px] text-muted-foreground capitalize">{doc.visibility}</span>
-              )}
-              <span className="text-[11px] tabular-nums text-muted-foreground">{fmtDate(doc.uploadedDate)}</span>
+            <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3">
+              <span className="min-w-0 truncate text-[11px] text-muted-foreground" title={doc.tags.join(", ") || undefined}>
+                <span className="capitalize">{doc.visibility}</span>
+                {doc.tags.length > 0 && ` · ${doc.tags.join(", ")}`}
+              </span>
+              <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{fmtDate(doc.uploadedDate)}</span>
             </div>
           </div>
         );
@@ -481,11 +500,7 @@ function DocList({ docs }: { docs: Document[] }) {
                 <td className="px-4 py-3 text-[12px] tabular-nums text-muted-foreground">{fmtDate(doc.uploadedDate)}</td>
                 <td className="px-4 py-3 text-right text-[12px] tabular-nums text-muted-foreground">{doc.size}</td>
                 <td className="px-4 py-3">
-                  {doc.tags.length > 0 ? (
-                    <AvatarGroup names={doc.tags.slice(0, 3).map((s) => ({ name: s }))} max={3} size="xs" />
-                  ) : (
-                    <span className="text-[11px] text-muted-foreground capitalize">{doc.visibility}</span>
-                  )}
+                  <span className="text-[11px] text-muted-foreground capitalize">{doc.visibility}</span>
                 </td>
                 <td className="px-4 py-3 text-right">
                   <div className="flex items-center justify-end gap-0.5">
@@ -496,7 +511,7 @@ function DocList({ docs }: { docs: Document[] }) {
                       </a>
                     </Button>
                     <div onClick={(e) => e.stopPropagation()}>
-                      <EntityRowActions entity="documents" module="document" id={doc.id} name={doc.name} editActionId="upload-document" />
+                      <EntityRowActions entity="documents" module="document" id={doc.id} name={doc.name} editActionId="upload-document" archived={doc.folder === ARCHIVED_FOLDER} />
                     </div>
                   </div>
                 </td>
@@ -567,6 +582,11 @@ function TemplatesTab() {
                 >
                   <Eye className="h-3.5 w-3.5" /> Preview
                 </Button>
+                {canManageTemplates && (
+                  <Button variant="outline" size="sm" aria-label={`Edit ${t.name}`} onClick={() => openEditSheet("create-document-template", t.id, "documentTemplates", { title: `Edit ${t.name}` })}>
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                )}
                 {/* Issuing a letter files it on the employee's record: document:edit (API). */}
                 {canManageTemplates && (
                   <Button variant="gradient" size="sm" className="flex-1 gap-1.5" onClick={() => setUseTemplateFor(t)}>
@@ -737,6 +757,21 @@ function ESignTab({ docs, currentEmployeeId, isError, onRetry }: { docs: Documen
         return (
           <div className="flex items-center justify-end gap-1">
             {isMine(r) && <SignActions doc={r} />}
+            {canRemind && !isMine(r) && r.signerEmployeeId && (r.signatureStatus === "awaiting" || r.signatureStatus === "declined") && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={remind.isPending}
+                onClick={() =>
+                  remind.mutate(r.id, {
+                    onSuccess: () => toast.success(r.signatureStatus === "declined" ? `Sent to ${r.signerName} again` : `Reminder sent to ${r.signerName}`),
+                    onError: (e) => toast.error(e.message),
+                  })
+                }
+              >
+                {r.signatureStatus === "declined" ? "Send again" : "Remind"}
+              </Button>
+            )}
             <Button variant="ghost" size="icon-sm" aria-label="View" disabled={!r.fileUrl} onClick={() => r.fileUrl && window.open(r.fileUrl, "_blank")}>
               <Eye className="h-4 w-4" />
             </Button>
@@ -789,8 +824,12 @@ function ESignTab({ docs, currentEmployeeId, isError, onRetry }: { docs: Documen
               onClick: async (sel: Document[]) => {
                 const awaiting = sel.filter((d) => d.signatureStatus === "awaiting");
                 if (awaiting.length === 0) { toast.error("No documents in the selection are awaiting signature"); return; }
-                await Promise.all(awaiting.map((d) => remind.mutateAsync(d.id)));
-                toast.success(`Reminder sent for ${awaiting.length} document${awaiting.length > 1 ? "s" : ""}`);
+                try {
+                  await Promise.all(awaiting.map((d) => remind.mutateAsync(d.id)));
+                  toast.success(`Reminder sent for ${awaiting.length} document${awaiting.length > 1 ? "s" : ""}`);
+                } catch (e) {
+                  toast.error(e instanceof Error ? e.message : "Couldn't send every reminder");
+                }
               },
             }] : []),
             { label: "Export", onClick: (sel) => exportDocuments(sel) },
@@ -888,9 +927,14 @@ function EmployeeDocumentsTab() {
           size="icon-sm"
           aria-label="Delete"
           onClick={() =>
-            remove(r.id)
-              .then(() => toast.success("Document removed"))
-              .catch((e) => toast.error(e instanceof Error ? e.message : "Failed to delete"))
+            openConfirm({
+              title: `Delete ${r.title}?`,
+              description: `It is removed from ${r.employeeName ?? "the employee"}'s record.`,
+              tone: "destructive",
+              confirmLabel: "Delete",
+              onConfirm: () =>
+                remove(r.id).catch(() => undefined),
+            })
           }
         >
           <Trash2 className="h-4 w-4" />

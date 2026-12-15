@@ -79,6 +79,37 @@ describe('Documents — visibility, e-signature, dossier', () => {
     const r = await w.employee.api.post(`/api/documents/${other}/decline`);
     expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);
     expect(r.body.data.signatureStatus).toBe('declined');
+    expect((await w.hr.api.post(`/api/documents/${other}/remind`)).status).toBeLessThan(300);
+    expect((await w.employee.api.post(`/api/documents/${other}/sign`)).body.data.signatureStatus).toBe('signed');
+    expect((await w.hr.api.patch(`/api/documents/${other}`, { requireSignature: false })).status).toBe(400);
+  });
+  it('a signature can be asked for, moved and called off by editing the document', async () => {
+    const id = idOf(await w.hr.api.post('/api/documents', { name: 'Handbook', objectKey: objectKeyFor('handbook'), visibility: 'company' }));
+    expect((await w.hr.api.patch(`/api/documents/${id}`, { requireSignature: true })).status).toBe(400);
+    const asked = await w.hr.api.patch(`/api/documents/${id}`, { requireSignature: true, signerEmployeeId: w.peer.employeeId });
+    expect(asked.body.data).toMatchObject({ signatureStatus: 'awaiting', signerEmployeeId: w.peer.employeeId });
+    const notices = () => db.notification.count({ where: { userId: w.peer.userId, isRead: false, actionUrl: { contains: id } } });
+    expect(await notices()).toBe(1);
+    // Saving something else doesn't ask twice.
+    await w.hr.api.patch(`/api/documents/${id}`, { name: 'Handbook 2', requireSignature: true, signerEmployeeId: w.peer.employeeId });
+    expect(await notices()).toBe(1);
+    await w.hr.api.patch(`/api/documents/${id}`, { signerEmployeeId: w.employee.employeeId });
+    expect(await notices()).toBe(0);
+    expect((await w.peer.api.post(`/api/documents/${id}/sign`)).status).toBe(403);
+    expect((await w.hr.api.patch(`/api/documents/${id}`, { requireSignature: false })).body.data).toMatchObject({ signatureStatus: 'none', signerEmployeeId: null });
+  });
+  it('archiving files a document away and restoring brings it back; stats skip it', async () => {
+    const before = (await w.hr.api.get('/api/documents/stats')).body.data.total;
+    const id = idOf(await w.hr.api.post('/api/documents', { name: 'Old policy', objectKey: objectKeyFor('old') }));
+    expect((await w.hr.api.patch(`/api/documents/${id}`, { archivedAt: new Date().toISOString() })).body.data.folder).toBe('Archived');
+    expect((await w.hr.api.get('/api/documents/stats')).body.data.total).toBe(before);
+    expect((await w.hr.api.patch(`/api/documents/${id}`, { archivedAt: null })).body.data.folder).toBe('General');
+    expect((await w.hr.api.post('/api/document-folders', { name: 'Archived' })).status).toBe(400);
+  });
+  it('a letter template with a misspelled placeholder is refused', async () => {
+    const r = await w.hr.api.post('/api/document-templates', { name: w.uniq('Typo'), body: 'Dear {{fristName}}' });
+    expect(r.status).toBe(400);
+    expect(r.body.message).toContain('{{fristName}}');
   });
   it('an employee adds a private file; folder, sharing and signature requests are for HR', async () => {
     const own = { name: 'My degree', objectKey: objectKeyFor('degree') };

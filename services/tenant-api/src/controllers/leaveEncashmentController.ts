@@ -1,9 +1,10 @@
 import type { Request, Response } from 'express';
 import { sendCrudError } from '../utils/httpError';
-import { leaveEncashmentService, type EncashmentViewer } from '../services/leaveEncashmentService';
+import { isDetailEdit, leaveEncashmentService, type EncashmentViewer } from '../services/leaveEncashmentService';
 import { auditService } from '../services/auditService';
 import { resolveWidestScope } from '../utils/permissionScope';
 import { isDecidingOwnRequest } from '../utils/ownDecision';
+import { hasPermission } from '../utils/hasPermission';
 import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
@@ -156,10 +157,19 @@ export class LeaveEncashmentController {
     try {
       const id = req.params.id as string;
       const db = getDb(req);
-      if (!(await assertCanDecide(req, res, id))) return;
+      // Correcting a request is `edit`; deciding or archiving one is `approve`.
+      if (isDetailEdit(req.body ?? {})) {
+        const allowed = hasPermission(req.user!, 'leave-encashment:edit');
+        if (!allowed) { res.status(403).json(errorResponse('You do not have permission to change this request')); return; }
+        const inScope = await leaveEncashmentService.idsInScope([id], await viewerFor(req, 'edit'), req.user!.workspaceId!, db);
+        if (inScope.length === 0) { res.status(404).json(errorResponse('Encashment request not found')); return; }
+      } else {
+        if (!hasPermission(req.user!, 'leave-encashment:approve')) { res.status(403).json(errorResponse('You do not have permission to decide this request')); return; }
+        if (!(await assertCanDecide(req, res, id))) return;
+      }
       const row = await leaveEncashmentService.update(id, req.body ?? {}, req.user!.workspaceId!, db);
       auditService
-        .log(db, auditService.fromReq(req), 'Update', 'LeaveEncashment', id, `Encashment set to ${row.status}`)
+        .log(db, auditService.fromReq(req), 'Update', 'LeaveEncashment', id, isDetailEdit(req.body ?? {}) ? `Encashment changed to ${row.days} day(s)` : `Encashment set to ${row.status}`)
         .catch((err) => logApiError(req, 'auditService.log.update', err));
       res.json({ success: true, message: 'Encashment request updated', data: row });
     } catch (error) {

@@ -1,3 +1,4 @@
+import { hasPermission } from '../utils/hasPermission';
 import type { Request, Response } from 'express';
 import { sendCrudError } from '../utils/httpError';
 import { attendanceService, attendanceRowsToCsv, type AttendanceViewer } from '../services/attendanceService';
@@ -16,8 +17,8 @@ import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAcces
    returns. The catalog marks `overtime` sensitive, so excluding it in a role
    now actually strips the overtime hours from the response. */
 const ATTENDANCE_READ_MAP: Record<string, readonly string[]> = {
-  check_in: ['checkIn'],
-  check_out: ['checkOut'],
+  check_in: ['checkIn', 'checkInTime'],
+  check_out: ['checkOut', 'checkOutTime'],
   hours: ['totalHours', 'regularHours'],
   source: ['source'],
   status: ['status'],
@@ -104,6 +105,11 @@ export class AttendanceController {
   async exportCsv(req: Request, res: Response): Promise<void> {
     try {
       const viewer = await viewerFor(req, 'view');
+      // Anyone may take a copy of their own records; a wider file follows the Export right.
+      if (viewer.scope !== 'own' && !hasPermission(req.user!, 'attendance:export')) {
+        res.status(403).json(errorResponse('Your role cannot export attendance'));
+        return;
+      }
       // The export is the whole filtered set, not one page — an export that
       // silently stopped at the page boundary would be worse than useless.
       const { rows } = await attendanceService.list(

@@ -111,7 +111,7 @@ router.get(
         orderBy: { createdAt: 'desc' },
         include: {
           participations: { select: { score: true } },
-          _count: { select: { participations: true } },
+          _count: { select: { participations: { where: { participationStatus: { not: 'DROPPED' } } } } },
         },
       });
 
@@ -135,7 +135,7 @@ router.get(
 
       const [activeCount, totalParticipations, topStreakRow, avgScoreAgg] = await Promise.all([
         (db as any).wellnessProgram.count({ where: { workspaceId: req.user!.workspaceId!, deletedAt: null, isActive: true } }),
-        (db as any).wellnessParticipation.count({ where: { wellnessProgram: { workspaceId: req.user!.workspaceId! } } }),
+        (db as any).wellnessParticipation.count({ where: { participationStatus: { not: 'DROPPED' }, wellnessProgram: { workspaceId: req.user!.workspaceId! } } }),
         (db as any).wellnessParticipation.findFirst({ where: { wellnessProgram: { workspaceId: req.user!.workspaceId! } }, orderBy: { streak: 'desc' }, select: { streak: true, employee: { select: { department: { select: { name: true } } } } } }),
         (db as any).wellnessParticipation.aggregate({ where: { wellnessProgram: { workspaceId: req.user!.workspaceId! } }, _avg: { score: true } }),
       ]);
@@ -235,7 +235,7 @@ router.get(
         where: { id: String(req.params['id']), workspaceId: req.user!.workspaceId!, deletedAt: null },
         include: {
           participations: { select: { score: true } },
-          _count: { select: { participations: true } },
+          _count: { select: { participations: { where: { participationStatus: { not: 'DROPPED' } } } } },
         },
       });
       if (!row) {
@@ -258,7 +258,7 @@ router.post(
   requirePermission('wellness:create'),
   body('name').notEmpty().withMessage('name is required'),
   body('type').isIn(VALID_TYPES).withMessage(`type must be one of: ${VALID_TYPES.join(', ')}`),
-  body('startDate').notEmpty().withMessage('startDate is required'),
+  body('startDate').notEmpty().withMessage('Start date is required'),
   body('durationWeeks').optional().isInt({ min: 1 }),
   body('description').optional().trim(),
   validateRequest,
@@ -282,7 +282,7 @@ router.post(
         },
         include: {
           participations: { select: { score: true } },
-          _count: { select: { participations: true } },
+          _count: { select: { participations: { where: { participationStatus: { not: 'DROPPED' } } } } },
         },
       });
 
@@ -331,7 +331,7 @@ const updateProgram = async (req: Request, res: Response): Promise<void> => {
         data,
         include: {
           participations: { select: { score: true } },
-          _count: { select: { participations: true } },
+          _count: { select: { participations: { where: { participationStatus: { not: 'DROPPED' } } } } },
         },
       });
 

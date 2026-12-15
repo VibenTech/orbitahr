@@ -20,9 +20,10 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { openActionById } from "@/lib/orbita/action-registry";
+import { openActionById, openEditSheet } from "@/lib/orbita/action-registry";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
+import { toastError } from "@/lib/toast-error";
 import {
   Bar,
   BarChart,
@@ -122,21 +123,6 @@ function fmtDateTime(iso?: string): { date: string; time: string } {
   };
 }
 
-function ProgressBar({ value, tone = "primary" }: { value: number; tone?: "primary" | "info" | "success" | "warning" | "destructive" }) {
-  const toneClass: Record<string, string> = {
-    primary: "bg-primary",
-    info: "bg-info",
-    success: "bg-success",
-    warning: "bg-warning",
-    destructive: "bg-destructive",
-  };
-  return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-      <div className={cn("h-full rounded-full transition-all", toneClass[tone])} style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />
-    </div>
-  );
-}
-
 function downloadCsv(rows: Announcement[]) {
   const headers = ["Title", "Category", "Audience", "Status", "Author", "Publish date", "Views", "Reactions"];
   const escape = (v: unknown) => {
@@ -184,7 +170,7 @@ function ReactionBar({ announcement: a, size = "default" }: { announcement: Anno
       { id: a.id, emoji },
       {
         onSuccess: (data) => toast.success(data?.reacted ? `Reacted ${emoji}` : `Removed ${emoji}`),
-        onError: () => toast.error("Failed to react"),
+        onError: toastError("Failed to react"),
       },
     );
   };
@@ -368,7 +354,7 @@ export function AnnouncementsModule() {
               </Button>
             )}
             {canPost && (
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-announcement")}>
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("create-announcement", { title: "Schedule announcement", submitLabel: "Schedule", initialValues: { status: "scheduled" } })}>
                 <Calendar className="h-4 w-4" /> Schedule
               </Button>
             )}
@@ -643,7 +629,7 @@ function ScheduledView({ items, isLoading }: { items: Announcement[]; isLoading:
           <CardDescription>Announcements queued to publish automatically</CardDescription>
         </div>
         {canPost && (
-          <Button variant="subtle" size="sm" className="gap-1.5" onClick={() => openActionById("create-announcement")}>
+          <Button variant="subtle" size="sm" className="gap-1.5" onClick={() => openActionById("create-announcement", { title: "Schedule announcement", submitLabel: "Schedule", initialValues: { status: "scheduled" } })}>
             <Plus className="h-3.5 w-3.5" /> Schedule new
           </Button>
         )}
@@ -757,7 +743,6 @@ function DraftsView({ items, isLoading }: { items: Announcement[]; isLoading: bo
           {items.map((d) => {
             const cat = categoryMeta[catOf(d)];
             const Icon = cat.icon;
-            const progress = d.body ? Math.min(100, Math.round((d.body.length / 400) * 100)) : 0;
             return (
               <Card key={d.id} interactive className="flex flex-col">
                 <CardHeader className="flex-row items-start gap-3">
@@ -780,13 +765,7 @@ function DraftsView({ items, isLoading }: { items: Announcement[]; isLoading: bo
                   </div>
                 </CardHeader>
                 <CardContent className="flex-1 pt-0">
-                  <div className="flex items-center justify-between text-[12px] text-muted-foreground">
-                    <span>Completion</span>
-                    <span className="font-medium tabular-nums text-foreground">{progress}%</span>
-                  </div>
-                  <div className="mt-1.5">
-                    <ProgressBar value={progress} tone={progress >= 75 ? "success" : progress >= 50 ? "info" : "warning"} />
-                  </div>
+                  <p className="line-clamp-2 text-[13px] text-muted-foreground">{d.body || "No message yet"}</p>
                   <div className="mt-3 flex items-center gap-2">
                     <EmployeeAvatar name={d.author ?? "Unknown"} size="xs" />
                     <span className="text-[12px] text-muted-foreground">{d.author}</span>
@@ -805,7 +784,7 @@ function DraftsView({ items, isLoading }: { items: Announcement[]; isLoading: bo
                     variant="ghost"
                     size="sm"
                     className="gap-1.5 text-[13px]"
-                    onClick={() => openActionById("create-announcement")}
+                    onClick={() => openEditSheet("create-announcement", d.id, "announcements", { title: "Edit draft", submitLabel: "Save" })}
                   >
                     <FileEdit className="h-3.5 w-3.5" /> Continue
                   </Button>

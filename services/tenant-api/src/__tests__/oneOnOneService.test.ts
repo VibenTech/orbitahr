@@ -2,6 +2,11 @@ import { describe, it, expect, mock } from 'bun:test';
 import { oneOnOneService } from '../services/oneOnOneService';
 
 describe('oneOnOneService', () => {
+  // Meeting times are read and shown on the workspace clock.
+  const workspaceClock = {
+    workspace: { findUnique: async () => ({ timezone: 'UTC' }) },
+    tenantConfig: { findFirst: async () => null },
+  };
   const mockMeeting = {
     id: 'm1',
     workspaceId: 'ws1',
@@ -22,6 +27,7 @@ describe('oneOnOneService', () => {
 
   it('lists meetings and masks private notes for non-party viewers', async () => {
     const db: any = {
+      ...workspaceClock,
       oneOnOneMeeting: {
         findMany: mock(async () => [mockMeeting]),
       },
@@ -36,6 +42,7 @@ describe('oneOnOneService', () => {
 
   it('create prevents IDOR by enforcing team scope on attendee', async () => {
     const db: any = {
+      ...workspaceClock,
       employee: {
         findFirst: mock(async ({ where }) => {
           if (where.id === 'emp-unrelated') {
@@ -62,6 +69,7 @@ describe('oneOnOneService', () => {
 
   it('create rejects dangerous javascript: URLs in meetingLink', async () => {
     const db: any = {
+      ...workspaceClock,
       employee: {
         findFirst: mock(async () => ({ id: 'emp-rep', managerId: 'emp-mgr', departmentId: 'dept-eng' })),
       },
@@ -80,6 +88,7 @@ describe('oneOnOneService', () => {
 
   it('create succeeds when attendee is in caller team scope', async () => {
     const db: any = {
+      ...workspaceClock,
       employee: {
         findFirst: mock(async ({ where }) => {
           if (where.id === 'emp-rep') {
@@ -110,6 +119,7 @@ describe('oneOnOneService', () => {
 
   it('update modifies meeting details and clamps duration', async () => {
     const db: any = {
+      ...workspaceClock,
       oneOnOneMeeting: {
         findFirst: mock(async () => ({ id: 'm1', organizerId: 'emp-mgr', attendeeId: 'emp-rep', scheduledAt: new Date('2026-01-05T10:00:00Z') })),
         update: mock(async ({ data }) => ({ ...mockMeeting, ...data })),

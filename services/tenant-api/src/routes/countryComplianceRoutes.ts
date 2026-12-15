@@ -48,7 +48,7 @@ router.get(
 router.post(
   '/requirements',
   requirePermission(`${MODULE}:create`),
-  body('countryCode').isString().notEmpty().withMessage('countryCode is required'),
+  body('countryCode').isString().notEmpty().withMessage('Choose a country'),
   body('name').isString().notEmpty().withMessage('Name is required'),
   body('category').optional().isString(),
   body('description').optional().isString(),

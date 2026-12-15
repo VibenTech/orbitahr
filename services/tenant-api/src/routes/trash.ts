@@ -23,7 +23,7 @@ interface TrashEntity {
 const TRASH_ENTITIES: TrashEntity[] = [
   { key: 'employees', model: 'employee', label: 'Employee', name: (r) => `${r.firstName ?? ''} ${r.lastName ?? ''}`.trim() || r.email || r.id },
   { key: 'documents', model: 'document', label: 'Document', name: (r) => r.name ?? r.title ?? r.id },
-  { key: 'expenses', model: 'expense', label: 'Expense', name: (r) => r.title ?? r.description ?? r.id },
+  { key: 'expenses', model: 'expense', label: 'Expense', name: (r) => r.description || r.merchant || `Claim from ${r.createdAt.toISOString().slice(0, 10)}` },
   { key: 'assets', model: 'asset', label: 'Asset', name: (r) => r.name ?? r.assetTag ?? r.tag ?? r.id },
   { key: 'projects', model: 'project', label: 'Project', name: (r) => r.name ?? r.id },
   { key: 'disciplinary', model: 'disciplinaryCase', label: 'Disciplinary case', name: (r) => r.caseId ?? r.id },

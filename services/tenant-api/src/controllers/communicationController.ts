@@ -133,7 +133,7 @@ export class CommunicationController {
   async getGroups(req: Request, res: Response) {
     try {
       const userId = req.user!.userId;
-      const result = await communicationService.getGroups(userId, getDb(req));
+      const result = await communicationService.getGroups(userId, req.user!.workspaceId!, getDb(req));
       return res.status(200).json(successResponse(filterFields(result.data as object[], commRule(req), COMMUNICATION_READ_ALWAYS_KEEP), result.message));
     } catch (error) {
       console.error('Error in getGroups:', error);

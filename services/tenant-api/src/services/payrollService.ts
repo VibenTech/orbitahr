@@ -334,6 +334,20 @@ export class PayrollService {
     return toRow(run);
   }
 
+  /** Corrects a run's period, type or date. Once payslips exist these are printed on them, so only a draft can change. */
+  private async updateDraft(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<PayrollRunRow> {
+    const data: Prisma.PayrollRunUpdateManyMutationInput = {};
+    if (typeof patch.period === 'string' && patch.period.trim()) data.period = patch.period.trim();
+    if (patch.type === 'MONTHLY' || patch.type === 'OFF_CYCLE') data.type = patch.type;
+    if (typeof patch.runDate === 'string') data.runDate = new Date(patch.runDate);
+    if (Object.keys(data).length === 0) throw new Error('A valid period, type, run date or status is required');
+    const { count } = await db.payrollRun.updateMany({ where: { id, workspaceId, deletedAt: null, status: 'DRAFT' }, data });
+    const run = await db.payrollRun.findFirst({ where: { id, workspaceId, deletedAt: null }, include: RUN_INCLUDE });
+    if (!run) throw new Error('Payroll run not found');
+    if (count === 0) throw new Error('Only draft runs can be edited. Reopen the run first.');
+    return toRow(run);
+  }
+
   async softDelete(id: string, workspaceId: string, db: PrismaClient): Promise<void> {
     const existing = await db.payrollRun.findFirst({ where: { id, workspaceId, deletedAt: null }, select: { id: true, status: true } });
     if (!existing) throw new Error('Payroll run not found');
@@ -437,6 +451,13 @@ export class PayrollService {
           rawAmount = 0;
         }
       } else if (calcType === 'PERCENT_OF_BASE') {
+        // Same reasoning as a fixed earning with no amount: don't underpay silently.
+        if (percent === null && sc.component.type === 'EARNING') {
+          throw new Error(
+            `Component "${sc.component.code}" is a percentage earning with no percentage configured. ` +
+              'Set one on the component or on the salary structure.',
+          );
+        }
         rawAmount = compensation.baseSalary * ((percent ?? 0) / 100);
       } else if (calcType === 'PROGRESSIVE') {
         const brackets = sc.component.taxSchemeId ? ref.bracketsByScheme.get(sc.component.taxSchemeId) : undefined;
@@ -636,6 +657,7 @@ export class PayrollService {
    *  generate/approve/mark-paid/reopen routes. Delegates to
    *  transitionStatus so both paths share one rule set. */
   async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<PayrollRunRow> {
+    if (patch.status === undefined) return this.updateDraft(id, patch, workspaceId, db);
     if (typeof patch.status !== 'string') throw new Error('A valid status is required');
     const upper = patch.status.trim().toUpperCase();
     const valid = (['DRAFT', 'PROCESSING', 'APPROVED', 'PAID'] as const).includes(upper as PayrollRunStatus);

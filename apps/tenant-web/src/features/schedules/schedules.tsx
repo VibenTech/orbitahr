@@ -119,7 +119,8 @@ export function SchedulesModule() {
   const queryClient = useQueryClient();
 
   // ─── TanStack Query data ────────────────────────────────────
-  const canPublish = useCan("schedules", "edit");
+  const canEdit = useCan("schedules", "edit");
+  const canCreate = useCan("schedules", "create");
   const { items: schedules, isLoading } = useSchedules();
   const { items: assignments, isLoading: assignmentsLoading } = useScheduleAssignments();
   const { items: templates, isLoading: templatesLoading } = useShiftTemplates();
@@ -155,17 +156,21 @@ export function SchedulesModule() {
         breadcrumbs={[{ label: "Time" }, { label: "Schedules" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("assign-schedule")}>
-              <UserPlus className="h-4 w-4" /> Assign
-            </Button>
-{canPublish && (
-            <Button variant="outline" size="sm" className="gap-1.5" disabled={publishing} onClick={handlePublish}>
-              <Send className="h-4 w-4" /> {publishing ? "Publishing…" : "Publish"}
-            </Button>
+            {canCreate && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openActionById("assign-schedule")}>
+                <UserPlus className="h-4 w-4" /> Assign
+              </Button>
             )}
-            <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-shift")}>
-              <Plus className="h-4 w-4" /> New shift
-            </Button>
+            {canEdit && (
+              <Button variant="outline" size="sm" className="gap-1.5" disabled={publishing} onClick={handlePublish}>
+                <Send className="h-4 w-4" /> {publishing ? "Publishing…" : "Publish"}
+              </Button>
+            )}
+            {canCreate && (
+              <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-shift")}>
+                <Plus className="h-4 w-4" /> New shift
+              </Button>
+            )}
           </React.Fragment>
         }
       />
@@ -539,6 +544,9 @@ function AssignmentsTable({ assignments, isLoading }: { assignments: ScheduleAss
  * -------------------------------------------------------------------------- */
 
 function RostersPanel({ rosters, isLoading }: { rosters: Roster[]; isLoading: boolean }) {
+  const canCreate = useCan("schedules", "create");
+  const canEdit = useCan("schedules", "edit");
+  const canDelete = useCan("schedules", "delete");
   const queryClient = useQueryClient();
   const { remove } = useRosters();
   const [editing, setEditing] = React.useState<Roster | null>(null);
@@ -594,9 +602,11 @@ function RostersPanel({ rosters, isLoading }: { rosters: Roster[]; isLoading: bo
           <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExport}>
             <Download className="h-4 w-4" /> Export
           </Button>
+          {canCreate && (
           <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => setCreating(true)}>
             <Plus className="h-4 w-4" /> New roster
           </Button>
+          )}
         </div>
       </div>
 
@@ -609,8 +619,8 @@ function RostersPanel({ rosters, isLoading }: { rosters: Roster[]; isLoading: bo
           icon={Users}
           title="No rosters yet"
           description="Group employees into a roster to apply them to shifts in one action."
-          primaryLabel="New roster"
-          primaryAction={() => setCreating(true)}
+          primaryLabel={canCreate ? "New roster" : undefined}
+          primaryAction={canCreate ? () => setCreating(true) : undefined}
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -650,12 +660,16 @@ function RostersPanel({ rosters, isLoading }: { rosters: Roster[]; isLoading: bo
                 >
                   <Copy className="h-3.5 w-3.5" /> {applyingId === r.id ? "Applying…" : "Apply"}
                 </Button>
-                <Button variant="ghost" size="icon-sm" onClick={() => setEditing(r)}>
+                {canEdit && (
+                  <Button variant="ghost" size="icon-sm" aria-label={`Edit ${r.name}`} onClick={() => setEditing(r)}>
                   <Settings2 className="h-3.5 w-3.5" />
                 </Button>
+                )}
+                {canDelete && (
                 <Button
                   variant="ghost"
                   size="icon-sm"
+                  aria-label={`Delete ${r.name}`}
                   className="text-destructive hover:text-destructive"
                   onClick={() =>
                     openConfirm({
@@ -669,6 +683,7 @@ function RostersPanel({ rosters, isLoading }: { rosters: Roster[]; isLoading: bo
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
+                )}
               </div>
             </Card>
           ))}
@@ -687,6 +702,9 @@ function RostersPanel({ rosters, isLoading }: { rosters: Roster[]; isLoading: bo
  * -------------------------------------------------------------------------- */
 
 function TemplatesPanel({ templates, isLoading }: { templates: ShiftTemplate[]; isLoading: boolean }) {
+  const canCreate = useCan("schedules", "create");
+  const canEdit = useCan("schedules", "edit");
+  const canDelete = useCan("schedules", "delete");
   const queryClient = useQueryClient();
   const { remove } = useShiftTemplates();
   const [editing, setEditing] = React.useState<ShiftTemplate | null>(null);
@@ -736,9 +754,11 @@ function TemplatesPanel({ templates, isLoading }: { templates: ShiftTemplate[]; 
           <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExport}>
             <Download className="h-4 w-4" /> Export
           </Button>
+          {canCreate && (
           <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => setCreating(true)}>
             <Plus className="h-4 w-4" /> New template
           </Button>
+          )}
         </div>
       </div>
 
@@ -751,8 +771,8 @@ function TemplatesPanel({ templates, isLoading }: { templates: ShiftTemplate[]; 
           icon={Copy}
           title="No templates yet"
           description="Create a shift-pattern template to reuse across the team."
-          primaryLabel="New template"
-          primaryAction={() => setCreating(true)}
+          primaryLabel={canCreate ? "New template" : undefined}
+          primaryAction={canCreate ? () => setCreating(true) : undefined}
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -766,12 +786,16 @@ function TemplatesPanel({ templates, isLoading }: { templates: ShiftTemplate[]; 
                   </div>
                   <div className="flex items-center gap-1.5">
                     <Badge variant="outline" size="sm">{t.cycleWeeks}w cycle</Badge>
-                    <Button variant="ghost" size="icon-sm" onClick={() => setEditing(t)}>
+                    {canEdit && (
+                      <Button variant="ghost" size="icon-sm" aria-label={`Edit ${t.name}`} onClick={() => setEditing(t)}>
                       <Settings2 className="h-3.5 w-3.5" />
                     </Button>
+                    )}
+                    {canDelete && (
                     <Button
                       variant="ghost"
                       size="icon-sm"
+                      aria-label={`Delete ${t.name}`}
                       className="text-destructive hover:text-destructive"
                       onClick={() =>
                         openConfirm({
@@ -785,6 +809,7 @@ function TemplatesPanel({ templates, isLoading }: { templates: ShiftTemplate[]; 
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
+                    )}
                   </div>
                 </div>
                 <p className="mt-3 text-[14px] font-semibold text-foreground">{t.name}</p>

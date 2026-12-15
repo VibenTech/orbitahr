@@ -31,10 +31,14 @@ Files are uploaded first with `POST /api/uploads` (category-specific allowed fil
 ### E-signature
 1. HR marks a document as requiring a signature and names the signer. Status becomes `AWAITING`.
 2. Documents waiting on the signer are listed with **Sign** and **Decline** at the top of the E-Signatures tab, so they can be reached on a phone. The signer (and only the signer) calls `POST /:id/sign` → `SIGNED` with timestamp, or `POST /:id/decline` → `DECLINED`. Anyone else gets `You are not the assigned signer`. Only `AWAITING` documents can be signed (`Document is not awaiting signature`).
-3. `POST /:id/remind` (`document:edit`) sends the pending signer an in-app reminder (`Document has no pending signer to remind` otherwise).
+3. `POST /:id/remind` (`document:edit`) sends the pending signer an in-app reminder (`Document has no pending signer to remind` otherwise). On a **declined** document it asks the same signer again. Both are buttons on the row.
+4. The signature request can also be added, moved to another signer or called off by **editing** the document; the new signer is told and the old signer's notice is cleared. A signed document's request can't be changed.
+
+### Archive and restore
+Archiving moves a document to the reserved **Archived** folder: it leaves every other list and the totals, and any pending signature notice is cleared. HR opens the Archived folder to **Restore** it, which puts it in General.
 
 ### Generate from a template
-`POST /api/document-templates/:id/generate` fills the template for an employee (name and other fields) and produces a PDF document. The template's usage count goes up. `GET /:id/preview` shows the filled result first.
+`POST /api/document-templates/:id/generate` fills the template for an employee (name and other fields) and produces a PDF document. The template's usage count goes up. `{{salary}}` is the yearly pay with its currency code. An unknown placeholder is refused when the template is saved, so it can't print as a blank. `GET /:id/preview` shows the filled result first.
 
 ### Employee dossier
 `/api/employee-documents`: an employee sees their own files, a manager their team's, HR everyone's (`You can only view your own documents`). Only HR/Admin can upload for someone else, or update or verify an entry.

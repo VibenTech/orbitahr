@@ -100,6 +100,20 @@ router.post(
   },
 );
 
+router.get('/:id', requirePermission('disciplinary:view'), async (req: Request, res: Response): Promise<void> => {
+  try {
+    const row = await (getDb(req) as any).disciplinaryPolicy.findFirst({ where: { id: String(req.params['id']), workspaceId: wsId(req), deletedAt: null } });
+    if (!row) {
+      res.status(404).json(errorResponse('Policy not found'));
+      return;
+    }
+    res.json(successResponse(shape(row), 'Policy'));
+  } catch (err) {
+    logApiError(req, 'disciplinaryPolicies.GET_one', err);
+    res.status(500).json(errorResponse('Internal server error'));
+  }
+});
+
 const updateHandler = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
@@ -111,7 +125,13 @@ const updateHandler = async (req: Request, res: Response): Promise<void> => {
     }
     const { name, category, version, summary, steps } = req.body as Record<string, unknown>;
     const data: Record<string, unknown> = {};
-    if (name !== undefined) data.name = String(name).trim();
+    if (name !== undefined) {
+      data.name = String(name ?? '').trim();
+      if (!data.name) {
+        res.status(400).json(errorResponse('Name is required'));
+        return;
+      }
+    }
     if (category !== undefined) data.category = category;
     if (version !== undefined) data.version = version;
     if (summary !== undefined) data.summary = summary;

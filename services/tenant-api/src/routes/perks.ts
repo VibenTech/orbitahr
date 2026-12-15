@@ -96,6 +96,20 @@ router.post(
   },
 );
 
+router.get('/:id', requirePermission('benefits:view'), async (req: Request, res: Response): Promise<void> => {
+  try {
+    const row = await (getDb(req) as any).perk.findFirst({ where: { id: String(req.params['id']), workspaceId: wsId(req), deletedAt: null } });
+    if (!row) {
+      res.status(404).json(errorResponse('Perk not found'));
+      return;
+    }
+    res.json(successResponse(shape(row), 'Perk'));
+  } catch (err) {
+    logApiError(req, 'perks.GET_one', err);
+    res.status(500).json(errorResponse('Internal server error'));
+  }
+});
+
 const updateHandler = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
@@ -107,7 +121,13 @@ const updateHandler = async (req: Request, res: Response): Promise<void> => {
     }
     const { name, value, description, tone, icon, isActive } = req.body as Record<string, unknown>;
     const data: Record<string, unknown> = {};
-    if (name !== undefined) data.name = String(name).trim();
+    if (name !== undefined) {
+      data.name = String(name ?? '').trim();
+      if (!data.name) {
+        res.status(400).json(errorResponse('Name is required'));
+        return;
+      }
+    }
     if (value !== undefined) data.value = value;
     if (description !== undefined) data.description = description;
     if (tone !== undefined) data.tone = tone;

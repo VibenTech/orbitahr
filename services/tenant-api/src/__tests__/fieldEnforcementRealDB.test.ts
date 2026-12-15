@@ -518,6 +518,7 @@ describe('E2E Field Enforcement Integration Test', () => {
         userId,
         workspaceId,
         isSuperAdmin: false,
+        permissions: ['payroll:edit'],
         detailedPermissions: [
           {
             module: 'payroll',

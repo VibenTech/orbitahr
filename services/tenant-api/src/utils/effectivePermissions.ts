@@ -88,6 +88,46 @@ function chainPermissions(leaf: RoleNode, byId: Map<string, RoleNode>): Map<stri
   return result;
 }
 
+/** A role's rules with its parents' applied, or [] when the role doesn't exist. */
+export async function resolveRolePermissions(roleId: string, db: PrismaClient): Promise<PermissionInput[]> {
+  const byId = new Map<string, RoleNode>();
+  let next: string | null = roleId;
+  while (next && !byId.has(next) && byId.size < MAX_INHERITANCE_DEPTH) {
+    const role: RoleNode | null = await db.role.findFirst({ where: { id: next, deletedAt: null }, select: ROLE_SELECT });
+    if (!role) break;
+    byId.set(role.id, role);
+    next = role.parentRoleId;
+  }
+  const leaf = byId.get(roleId);
+  return leaf ? [...chainPermissions(leaf, byId).values()] : [];
+}
+
+/** Stack a position's rules on a role's: a position rule replaces the role's, DENY removes it. */
+function applyPositionPermissions(target: Map<string, PermissionInput>, rows: RolePermissionRow[]): void {
+  for (const p of rows) {
+    const key = permKey(p.module, p.action);
+    if (p.effect === 'DENY') target.delete(key);
+    else target.set(key, fromPermissionRow(p));
+  }
+}
+
+/** What a role plus a position gives, resolved the way enforcement resolves it. */
+export async function resolvePreview(
+  roleId: string | undefined,
+  positionId: string | undefined,
+  db: PrismaClient,
+): Promise<PermissionInput[]> {
+  const result = new Map<string, PermissionInput>();
+  if (roleId) for (const p of await resolveRolePermissions(roleId, db)) result.set(`${p.module}:${p.action}`, p);
+  if (positionId) {
+    applyPositionPermissions(result, await db.positionPermission.findMany({
+      where: { positionId, position: { deletedAt: null } },
+      select: ROLE_SELECT.permissions.select,
+    }));
+  }
+  return [...result.values()];
+}
+
 async function computeEffectivePermissions(
   userId: string,
   workspaceId: string,
@@ -121,19 +161,17 @@ async function computeEffectivePermissions(
       .filter((id): id is string => id !== null && !byId.has(id));
   }
 
-  const permissions = new Set<string>();
   const detailedByKey = new Map<string, PermissionInput>();
   let isSuperAdmin = false;
   for (const a of assignments) {
     for (const [key, detail] of chainPermissions(a.role, byId)) {
-      permissions.add(key);
       detailedByKey.set(key, detail);
     }
     if (a.role.isSystem && a.role.name === SUPER_ADMIN_ROLE_NAME) isSuperAdmin = true;
   }
 
   // Position permissions stack on top of the role's — same precedence the
-  // RBAC admin "Preview As" tool uses (roleService.previewEffective). This is
+  // RBAC admin "Preview As" tool uses (resolvePreview). This is
   // what makes the Positions tab in Roles & Permissions actually gate access,
   // not just describe it.
   const employee = await db.employee.findFirst({
@@ -148,16 +186,7 @@ async function computeEffectivePermissions(
       where: { positionId: employee.positionId, position: { deletedAt: null } },
       select: { module: true, action: true, effect: true, scope: true, fieldMode: true, fieldList: true },
     });
-    for (const p of positionPerms) {
-      const key = permKey(p.module, p.action);
-      if (p.effect === 'DENY') {
-        permissions.delete(key);
-        detailedByKey.delete(key);
-      } else {
-        permissions.add(key);
-        detailedByKey.set(key, fromPermissionRow(p));
-      }
-    }
+    applyPositionPermissions(detailedByKey, positionPerms);
   }
 
   // Primary role: prefer a workspace-scoped assignment over an org-wide one.
@@ -165,7 +194,7 @@ async function computeEffectivePermissions(
     assignments.find((a) => a.workspaceId === workspaceId) ?? assignments[0] ?? null;
 
   return {
-    permissions: [...permissions].sort(),
+    permissions: [...detailedByKey.keys()].sort(),
     isSuperAdmin,
     primaryRole: primary ? { id: primary.role.id, name: primary.role.name } : null,
     detailedPermissions: [...detailedByKey.values()],

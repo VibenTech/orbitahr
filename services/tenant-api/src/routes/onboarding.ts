@@ -147,9 +147,9 @@ router.get(
 router.post(
   '/',
   requirePermission('onboarding:create'),
-  body('userId').notEmpty().withMessage('userId is required'),
-  body('startDate').isISO8601().withMessage('startDate must be a valid date'),
-  body('targetDate').optional().isISO8601().withMessage('targetDate must be a valid date'),
+  body('userId').notEmpty().withMessage('Choose a person'),
+  body('startDate').isISO8601().withMessage('Start date must be a valid date'),
+  body('targetDate').optional().isISO8601().withMessage('Target date must be a valid date'),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
@@ -207,6 +207,17 @@ router.patch(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const { status, startDate, targetDate, notes } = req.body;
+      const current = await svc.getById(req.params['id'] as string, getDb(req), req.user!.workspaceId!);
+      if (!current.success) {
+        res.status(404).json(errorResponse(current.message));
+        return;
+      }
+      const starts = new Date(startDate || current.data.startDate);
+      const target = targetDate || current.data.targetDate;
+      if ((startDate || targetDate) && target && new Date(target) < starts) {
+        res.status(400).json(errorResponse('The target completion date cannot be before the start date'));
+        return;
+      }
       if (status) {
         const r = await svc.updateStatus(req.params["id"] as string, status, getDb(req), req.user!.workspaceId!);
         if (!r.success) {

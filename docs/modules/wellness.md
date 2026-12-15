@@ -20,7 +20,7 @@ Runs wellbeing programmes (step challenges, mindfulness, fitness…) that employ
 1. **Create a programme** — `POST /api/wellness`.
    Edit with `PATCH /api/wellness/:id` (only the fields sent change); sending `archivedAt` archives it.
 2. **Enroll** — `POST /api/wellness/:id/enroll` enrols the **caller**. They need an employee profile (`You need an employee profile to enroll`) and the programme must be active (`Program not found or inactive`).
-3. **Track progress** — `PUT /api/wellness/participation/:participationId` updates score, streak and status.
+3. **Track progress** — `PUT /api/wellness/participation/:participationId` updates score, streak and status. On the page this is *Log progress*. Someone whose status is `DROPPED` no longer counts as a participant.
 4. **Insight** — `GET /stats` (programme and participation totals), `GET /participation` (all participations), `GET /:id/leaderboard` (top participants).
 
 ## Permissions

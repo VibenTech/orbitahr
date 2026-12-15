@@ -5,6 +5,7 @@ import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import { editableProjectIds, manageableProjects, visibleProjects } from '../utils/projectAccess';
 import { getDb } from '../utils/getDb';
+import type { PrismaClient } from '@prisma/tenant-client';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { expandFieldRule, filterFields, getFieldRule } from '../utils/fieldAccess';
@@ -63,6 +64,11 @@ function memberShape(m: any) {
     jobTitle: m.employee?.jobTitle ?? null,
     department: m.employee?.department?.name ?? null,
   };
+}
+
+/** The project as the board needs it: without `canEdit` a just-created one shows no edit controls. */
+async function withCanEdit(req: Request, db: PrismaClient, row: any) {
+  return { ...transformProject(row), canEdit: (await editableProjectIds(req, db, [row.id])).has(row.id) };
 }
 
 function transformProject(row: any) {
@@ -202,8 +208,8 @@ router.post(
       const memberSet = new Set<string>(Array.isArray(memberIds) ? memberIds : []);
       if (createdByEmployeeId) memberSet.add(createdByEmployeeId);
 
-      const known = await (db as any).employee.count({ where: { id: { in: [...memberSet] }, workspaceId, deletedAt: null } });
-      if (known !== memberSet.size) { res.status(400).json(errorResponse('One of the chosen members is not an employee here')); return; }
+      const known = await (db as any).employee.count({ where: { id: { in: [...memberSet] }, workspaceId, deletedAt: null, status: { not: 'TERMINATED' } } });
+      if (known !== memberSet.size) { res.status(400).json(errorResponse('One of the chosen members does not work here')); return; }
       if (spaceId && !(await (db as any).space.findFirst({ where: { id: spaceId, workspaceId, deletedAt: null }, select: { id: true } }))) {
         res.status(404).json(errorResponse('Space not found'));
         return;
@@ -248,7 +254,7 @@ router.post(
           ));
         })().catch(() => null);
       }
-      res.status(201).json(successResponse(transformProject(row), 'Project created'));
+      res.status(201).json(successResponse(await withCanEdit(req, db, row), 'Project created'));
     } catch (err) {
       logApiError(req, 'projects.POST', err);
       res.status(500).json(errorResponse('Internal server error'));
@@ -287,7 +293,7 @@ const updateProject = async (req: Request, res: Response): Promise<void> => {
     if (taskPriorities !== undefined) data.taskPriorities = taskPriorities;
 
     const row = await (db as any).project.update({ where: { id }, data, include: projectInclude });
-    res.json(successResponse(transformProject(row), 'Project updated'));
+    res.json(successResponse(await withCanEdit(req, db, row), 'Project updated'));
   } catch (err) {
     logApiError(req, 'projects.UPDATE', err);
     res.status(500).json(errorResponse('Internal server error'));
@@ -314,7 +320,7 @@ router.patch(
       const row = await (db as any).project.update({
         where: { id }, data: { kanbanColumns: req.body.kanbanColumns }, include: projectInclude,
       });
-      res.json(successResponse(transformProject(row), 'Columns updated'));
+      res.json(successResponse(await withCanEdit(req, db, row), 'Columns updated'));
     } catch (err) {
       logApiError(req, 'projects.kanban', err);
       res.status(500).json(errorResponse('Internal server error'));
@@ -327,7 +333,7 @@ router.post(
   '/:id/members',
   requirePermission('projects:edit'),
   param('id').notEmpty(),
-  body('employeeId').notEmpty().withMessage('employeeId is required'),
+  body('employeeId').notEmpty().withMessage('Choose an employee'),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
@@ -342,9 +348,10 @@ router.post(
       if (!project) { res.status(404).json(errorResponse('Project not found')); return; }
 
       const employee = await (db as any).employee.findFirst({
-        where: { id: employeeId, workspaceId, deletedAt: null }, select: { id: true },
+        where: { id: employeeId, workspaceId, deletedAt: null }, select: { id: true, status: true },
       });
       if (!employee) { res.status(404).json(errorResponse('Employee not found')); return; }
+      if (employee.status === 'TERMINATED') { res.status(400).json(errorResponse('This employee has left the company')); return; }
 
       const existing = await (db as any).projectMember.findUnique({
         where: { projectId_employeeId: { projectId, employeeId } },
@@ -370,7 +377,7 @@ router.post(
         if (!(await isEmailNotificationEnabled(db, 'project_member_added'))) return;
         if (recipient?.email) await emailService.sendProjectAdded(recipient.email, recipient.firstName, project.name, roleInProject, db).catch(() => null);
       })().catch(() => null);
-      res.status(201).json(successResponse(transformProject(row), 'Member added'));
+      res.status(201).json(successResponse(await withCanEdit(req, db, row), 'Member added'));
     } catch (err) {
       logApiError(req, 'projects.addMember', err);
       res.status(500).json(errorResponse('Internal server error'));
@@ -420,7 +427,7 @@ router.delete(
       const row = await (db as any).project.findFirst({
         where: { id: projectId, workspaceId }, include: projectInclude,
       });
-      res.json(successResponse(transformProject(row), 'Member removed'));
+      res.json(successResponse(await withCanEdit(req, db, row), 'Member removed'));
     } catch (err) {
       logApiError(req, 'projects.removeMember', err);
       res.status(500).json(errorResponse('Internal server error'));

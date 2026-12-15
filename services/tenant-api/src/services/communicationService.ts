@@ -430,9 +430,9 @@ export class CommunicationService {
     return { success: true, message: 'Message marked as read', data: updated };
   }
 
-  async getGroups(userId: string, db: PrismaClient): Promise<ApiResponse<any[]>> {
+  async getGroups(userId: string, workspaceId: string, db: PrismaClient): Promise<ApiResponse<any[]>> {
     const memberships = await db.groupMember.findMany({
-      where: { userId },
+      where: { userId, group: { workspaceId } },
       include: {
         group: {
           include: {
@@ -482,10 +482,9 @@ export class CommunicationService {
     });
 
     // Notify all initial members (except creator) that they were added to the new channel
-    const otherMembers = (data.memberIds ?? []).filter((id) => id !== data.createdById);
-    if (otherMembers.length > 0) {
+    if (allowed.length > 0) {
       await Promise.all(
-        otherMembers.map((uid) =>
+        allowed.map((uid) =>
           notifications.create(
             uid,
             `Added to #${data.name}`,
@@ -599,6 +598,15 @@ export class CommunicationService {
       return { success: false, message: 'Only group admins can add members' };
     }
 
+    const group = await db.group.findUniqueOrThrow({ where: { id: groupId }, select: { name: true, workspaceId: true } });
+    const colleague = await db.workspaceMembership.findFirst({
+      where: { workspaceId: group.workspaceId, userId, status: 'ACTIVE', deletedAt: null },
+      select: { id: true },
+    });
+    if (!colleague) {
+      return { success: false, message: 'Choose someone from this workspace' };
+    }
+
     const existing = await db.groupMember.findUnique({
       where: { groupId_userId: { groupId, userId } },
     });
@@ -612,11 +620,7 @@ export class CommunicationService {
     });
 
     // Notify the newly added member
-    const group = await db.group.findUnique({
-      where: { id: groupId },
-      select: { name: true },
-    });
-    const groupName = group?.name ?? 'a channel';
+    const groupName = group.name;
     notifications.create(
       userId,
       `Added to #${groupName}`,
@@ -649,9 +653,14 @@ export class CommunicationService {
     });
     const groupName = groupRow?.name ?? 'a channel';
 
-    await db.groupMember.delete({
-      where: { groupId_userId: { groupId, userId } },
-    });
+    const { count } = await db.groupMember.deleteMany({ where: { groupId, userId } });
+    if (!count) return { success: false, message: 'That person is not in this channel' };
+
+    // Someone must be able to add people: when the last admin goes, the longest-standing member takes over.
+    if (!(await db.groupMember.count({ where: { groupId, role: 'admin' } }))) {
+      const next = await db.groupMember.findFirst({ where: { groupId }, orderBy: { joinedAt: 'asc' }, select: { userId: true } });
+      if (next) await db.groupMember.update({ where: { groupId_userId: { groupId, userId: next.userId } }, data: { role: 'admin' } });
+    }
 
     // Notify the removed member (not self-leave)
     if (!isSelf) {

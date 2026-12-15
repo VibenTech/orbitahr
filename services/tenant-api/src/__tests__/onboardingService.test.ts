@@ -107,7 +107,7 @@ describe('OnboardingService.initiate — duplicate prevention', () => {
     const db = makeDb({
       onboardingProcess: {
         ...makeDb().onboardingProcess,
-        findFirst: mock(async () => ({ id: 'proc-existing', userId: 'user-1' })),
+        findFirst: mock(async () => ({ id: 'proc-existing', userId: 'user-1', status: 'IN_PROGRESS' })),
       },
     });
     const result = await service.initiate(

@@ -135,6 +135,29 @@ describe('Payroll — calculation, lifecycle and payslip access', () => {
     expect((await w.manager.api.get(`/api/payroll/items/${mine}/payslip.pdf`)).status).toBe(200);
   });
 
+  it('a draft run can be corrected; once payslips exist it must be reopened first', async () => {
+    const id = idOf(await w.hr.api.post('/api/payroll', { period: 'Typo 2027' }));
+    const edited = await w.hr.api.patch(`/api/payroll/${id}`, { period: '2027-05', type: 'OFF_CYCLE', runDate: '2027-05-31' });
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+    expect(edited.body.data).toMatchObject({ period: '2027-05', status: 'draft' });
+    expect((await w.hr.api.patch(`/api/payroll/${id}`, { period: ' ' })).status).toBe(400);
+    expect((await w.hr.api.patch(`/api/payroll/${id}`, { runDate: 'soon' })).status).toBe(400);
+    expect((await w.manager.api.patch(`/api/payroll/${id}`, { period: 'x' })).status).toBe(403);
+    await w.hr.api.post(`/api/payroll/${id}/generate`);
+    expect((await w.hr.api.patch(`/api/payroll/${id}`, { period: '2027-06' })).status).toBe(400);
+  });
+  it('pay components and structures refuse negative amounts and impossible percentages', async () => {
+    const head = { code: `neg${w.run}`, name: 'Loan', type: 'DEDUCTION' };
+    expect((await w.hr.api.post('/api/payroll-components', { ...head, defaultAmount: -50 })).status).toBe(400);
+    expect((await w.hr.api.post('/api/payroll-components', { ...head, calcType: 'PERCENT_OF_BASE', defaultPercent: 140 })).status).toBe(400);
+    const made = await w.hr.api.post('/api/payroll-components', { ...head, defaultAmount: 50 });
+    expect(made.status, JSON.stringify(made.body)).toBeLessThan(300);
+    const componentId = idOf(made);
+    expect((await w.hr.api.patch(`/api/payroll-components/${componentId}`, { defaultAmount: -1 })).status).toBe(400);
+    const structureId = idOf(await w.hr.api.post('/api/salary-structures', { name: `Neg ${w.run}` }));
+    expect((await w.hr.api.put(`/api/salary-structures/${structureId}/components`, { components: [{ componentId, amount: -10 }] })).status).toBe(400);
+    expect((await w.hr.api.put(`/api/salary-structures/${structureId}/components`, { components: [{ componentId, amount: 10 }] })).status).toBe(200);
+  });
   it('exports CSV (payroll:export)', async () => {
     const r = await w.hr.api.get(`/api/payroll/${runId}/export`);
     expect(r.status).toBe(200);
@@ -168,6 +191,32 @@ describe('Payroll — calculation, lifecycle and payslip access', () => {
     const slip = run.items.find((i: any) => i.employeeId === w.employee.employeeId);
     expect(slip.grossPay).toBeCloseTo(4000 + 1600 + 400, 2);
     expect((await w.hr.api.post('/api/salary-revisions', { employeeId: w.employee.employeeId, salary: 4100, effectiveDate: '2026-01-01' })).status).toBe(400);
+  });
+
+  it('pay changes follow the same reach as the rest of payroll', async () => {
+    const mine = rowsOf(await w.employee.api.get('/api/salary-revisions'));
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.every((r) => r.employeeId === w.employee.employeeId)).toBe(true);
+    expect((await w.employee.api.get(`/api/salary-revisions?employeeId=${w.manager.employeeId}`)).status).toBe(403);
+    expect((await w.employee.api.post('/api/salary-revisions', { employeeId: w.employee.employeeId, salary: 9000 })).status).toBe(403);
+  });
+
+  it('nobody sets their own pay, and an edit cannot take it to zero or below', async () => {
+    const own = w.hr.employeeId;
+    for (const r of [
+      await w.hr.api.post('/api/employee-compensation', { employeeId: own, baseSalary: 9000 }),
+      await w.hr.api.post('/api/salary-revisions', { employeeId: own, salary: 9000 }),
+      await w.hr.api.patch(`/api/employees/${own}`, { salary: 108000 }),
+    ]) {
+      expect(r.status, JSON.stringify(r.body)).toBe(403);
+      expect(r.body.message).toBe('You cannot change your own pay');
+    }
+    const open = (await db.employeeCompensation.findFirst({ where: { employeeId: w.employee.employeeId!, effectiveTo: null } }))!;
+    for (const baseSalary of [0, -5]) {
+      expect((await w.hr.api.patch(`/api/employee-compensation/${open.id}`, { baseSalary })).status).toBe(400);
+    }
+    const bad = await w.hr.api.patch(`/api/employee-compensation/${open.id}`, { overrides: [{ componentId: 'x', amount: -1 }] });
+    expect(bad.status).toBe(400);
   });
 
   it('refuses to generate a mixed-currency run', async () => {
@@ -411,6 +460,19 @@ describe('Leave encashment', () => {
     expect(entry?.entryType).toBe('ENCASHMENT');
     const bal = await db.leaveBalance.findFirst({ where: { employeeId: w.employee.employeeId, leaveTypeId: encashable } });
     expect(Number(bal!.used)).toBe(6);
+  });
+  it('HR can correct a pending request; the payout follows, and a decided one is closed', async () => {
+    const id = idOf(await w.hr.api.post('/api/leave-encashment', { employeeId: w.employee.employeeId, leaveTypeId: encashable, days: 1 }));
+    const before = rowsOf(await w.hr.api.get('/api/leave-encashment')).find((r) => r.id === id)!;
+    const edited = await w.hr.api.patch(`/api/leave-encashment/${id}`, { days: 2 });
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+    expect(edited.body.data).toMatchObject({ days: 2, status: 'pending' });
+    expect(Number(edited.body.data.amount)).toBeCloseTo(Number(before.amount) * 2, 1);
+    expect((await w.hr.api.patch(`/api/leave-encashment/${id}`, { days: 500 })).status).toBe(400);
+    expect((await w.employee.api.patch(`/api/leave-encashment/${id}`, { days: 1 })).status).toBe(403);
+    expect((await w.manager.api.patch(`/api/leave-encashment/${id}`, { days: 1 })).status).toBe(403);
+    await w.hr.api.post(`/api/leave-encashment/${id}/reject`);
+    expect((await w.hr.api.patch(`/api/leave-encashment/${id}`, { days: 1 })).status).toBe(400);
   });
   it('HR cannot decide their own request, nor a manager one outside their team', async () => {
     await w.hr.api.post('/api/employee-leave-balances', { employeeId: w.hr.employeeId, leaveTypeId: encashable, allocated: 10 });

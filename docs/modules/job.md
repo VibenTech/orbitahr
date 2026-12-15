@@ -55,6 +55,10 @@ Rules:
 | Duplicate public application | `You have already applied for this position` |
 | Resume type | `Resume file must be PDF or Word (.doc, .docx)` |
 
+- **Candidate edits** — a candidate can be moved to another job (the duplicate-email check runs again) and their cover letter edited. Fit score is 0–100; anything else is refused, not trimmed. A resume is an uploaded PDF or Word file, or an `http(s)` link. Moving someone back from `HIRED` or `REJECTED` clears that date.
+- Candidates are sorted by the score recruiters enter; nothing scores them automatically.
+- Job templates follow the same salary rules as jobs.
+
 ## Permissions
 <!-- BEGIN:defaults job -->
 | Module | Super Admin | HR Manager | People Manager | Employee |

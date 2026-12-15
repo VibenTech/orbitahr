@@ -199,6 +199,8 @@ export const announcementService = {
       input.publishDate && !Number.isNaN(new Date(input.publishDate).getTime())
         ? new Date(input.publishDate)
         : new Date();
+    // "Publish now" means now, whatever date was left in the form.
+    if (status === 'PUBLISHED' && publishDate > new Date()) publishDate.setTime(Date.now());
 
     const row = await db.announcement.create({
       data: {
@@ -236,13 +238,12 @@ export const announcementService = {
       const s = toStatusEnum(patch.status);
       if (s) {
         data.status = s;
-        // Publishing now stamps the publish date if it was in the future/unset.
-        if (s === 'PUBLISHED' && (existing as any).status !== 'PUBLISHED' && patch.publishDate === undefined) {
-          data.publishDate = new Date();
-        }
       }
     }
-    if (patch.publishDate !== undefined && !Number.isNaN(new Date(patch.publishDate).getTime())) {
+    // Going live stamps the moment it did, whatever date the draft or schedule carried.
+    if (data.status === 'PUBLISHED' && (existing as any).status !== 'PUBLISHED') {
+      data.publishDate = new Date();
+    } else if (patch.publishDate !== undefined && !Number.isNaN(new Date(patch.publishDate).getTime())) {
       data.publishDate = new Date(patch.publishDate);
     }
     // Support archive/restore via generic PATCH { archivedAt } / { deletedAt: null }.

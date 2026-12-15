@@ -44,7 +44,7 @@ import { toast } from "sonner";
 import { useLeave, useLeaveTypes, useLeavePolicies, useEmployeeLeaveBalances, usePublicHolidays } from "@/hooks/use-entities";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useCanDecide } from "@/hooks/use-can-decide";
-import { useCan } from "@/hooks/use-permission";
+import { useCan, useCanExport } from "@/hooks/use-permission";
 import type { LeaveRequest, LeaveType, LeavePolicy, EmployeeLeaveBalance, PublicHoliday } from "@/types";
 
 /* ------------------------------------------------------------------ */
@@ -115,6 +115,7 @@ const fmtDate = (iso: string) => {
 };
 
 export function LeaveModule() {
+  const canExport = useCanExport("leave");
   const user = useAuthStore((s) => s.user);
   const employeeId = user?.employeeId ?? undefined;
 
@@ -206,7 +207,7 @@ export function LeaveModule() {
             <CardHeader className="flex-row items-center justify-between max-sm:flex-wrap max-sm:gap-y-3">
               <div>
                 <CardTitle>Leave Requests</CardTitle>
-                <CardDescription>Pending rows highlighted · bulk approve or reject</CardDescription>
+                <CardDescription>Requests and their decisions</CardDescription>
               </div>
               <div className="flex max-sm:flex-wrap items-center gap-2">
                 <Badge variant="warning" dot>{pendingCount} pending</Badge>
@@ -304,9 +305,11 @@ export function LeaveModule() {
                 <CardTitle>Leave Balances</CardTitle>
                 <CardDescription>All employees · allocated / used / carryover / remaining</CardDescription>
               </div>
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("leave-balances", balances)}>
-                <Download className="h-4 w-4" /> Export
-              </Button>
+              {canExport && (
+                <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("leave-balances", balances)}>
+                  <Download className="h-4 w-4" /> Export
+                </Button>
+              )}
             </CardHeader>
             <CardContent>
               <BalancesTable balances={balances as EmployeeLeaveBalance[]} />
@@ -402,7 +405,7 @@ export function LeaveModule() {
                         </div>
                         {p ? (
                           <div className="mt-4 space-y-2 border-t border-border pt-3">
-                            <Row label="Accrual" value={p.accrualRate ? `${p.accrualRate} days / ${p.accrualBasis.toLowerCase()}` : p.accrualBasis} />
+                            <Row label="Accrual" value={p.accrualRate ? `${p.accrualRate} days / ${p.accrualBasis.toLowerCase().replace("_", " ")}` : capitalize(p.accrualBasis.toLowerCase().replace("_", " "))} />
                             <Row label="Carryover limit" value={p.carryOverLimit ? `Up to ${p.carryOverLimit} days` : "None"} />
                             <Row label="Waiting period" value={p.waitingPeriodMonths > 0 ? `${p.waitingPeriodMonths} months` : "Available from day 1"} />
                             <Row label="Approval" value={p.requiresApproval ? "Required" : "Auto-approved"} />
@@ -523,6 +526,7 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 function RequestsTable({ items, isLoading, isError, onRetry }: { items: LeaveRequest[]; isLoading: boolean; isError?: boolean; onRetry?: () => void }) {
+  const canExport = useCanExport("leave");
   const user = useAuthStore((s) => s.user);
   const canDecide = useCanDecide();
   // The default HR Manager role holds no `delete` on any module — showing an
@@ -663,7 +667,7 @@ function RequestsTable({ items, isLoading, isError, onRetry }: { items: LeaveReq
       <EmptyState
         icon={CalendarDays}
         title="No leave requests"
-        description="When employees submit leave requests, they'll appear here for approval."
+        description="Leave requests appear here as soon as they are submitted."
         primaryLabel="New request"
         primaryAction={() => openActionById("create-leave")}
       />
@@ -709,7 +713,7 @@ function RequestsTable({ items, isLoading, isError, onRetry }: { items: LeaveReq
               },
             }),
         },
-        { label: "Export", icon: Download, onClick: (sel) => quickExport("leave-requests", sel), variant: "outline" },
+        ...(canExport ? [{ label: "Export", icon: Download, onClick: (sel: LeaveRequest[]) => quickExport("leave-requests", sel), variant: "outline" as const }] : []),
         ...(canDelete
           ? [
               {
@@ -727,6 +731,7 @@ function RequestsTable({ items, isLoading, isError, onRetry }: { items: LeaveReq
 }
 
 function BalancesTable({ balances }: { balances: EmployeeLeaveBalance[] }) {
+  const canEdit = useCan("leave", "edit");
   const columns: Column<EmployeeLeaveBalance>[] = [
     {
       key: "employeeName",
@@ -796,6 +801,28 @@ function BalancesTable({ balances }: { balances: EmployeeLeaveBalance[] }) {
         );
       },
     },
+    ...(canEdit ? [{
+      key: "actions",
+      header: "",
+      align: "right" as const,
+      hideable: false,
+      width: "w-[60px]",
+      cell: (r: EmployeeLeaveBalance) => (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Adjust ${r.employeeName}'s ${r.leaveTypeName} balance`}
+          onClick={() =>
+            openActionById("adjust-leave-balance", {
+              title: `${r.employeeName} · ${r.leaveTypeName} ${r.year}`,
+              initialValues: { employeeId: r.employeeId, leaveTypeId: r.leaveTypeId, year: r.year, allocated: r.allocated, carryOver: r.carryOver },
+            })
+          }
+        >
+          <Pencil className="h-4 w-4" />
+        </Button>
+      ),
+    }] : []),
   ];
 
   if (balances.length === 0) {

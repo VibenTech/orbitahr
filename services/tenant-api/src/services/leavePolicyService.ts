@@ -131,6 +131,31 @@ function numOrDefault(v: unknown, fallback: number): number {
   return v === null || v === undefined || v === '' ? fallback : Number(v);
 }
 
+const NUMBER_RULES: Record<string, string> = {
+  accrualRate: 'Accrual rate',
+  maxBalance: 'Max balance',
+  carryOverLimit: 'Carryover limit',
+  carryOverExpiryMonths: 'Carryover expiry',
+  paidPercent: 'Paid percent',
+  waitingPeriodMonths: 'Waiting period',
+  advanceNoticeDays: 'Advance notice',
+  documentRequiredAfterDays: "Doctor's note days",
+  maxDaysPerRequest: 'Max days per request',
+  maxConcurrentOnLeave: 'Max employees on leave',
+  minTenureMonths: 'Minimum tenure',
+};
+
+function assertPolicyRules(input: object): void {
+  const i = input as Record<string, unknown>;
+  for (const [field, label] of Object.entries(NUMBER_RULES)) {
+    const n = numOrNull(i[field]);
+    if (n === null) continue;
+    if (!Number.isFinite(n) || n < 0) throw new Error(`${label} must be zero or more`);
+    if (field === 'paidPercent' && n > 100) throw new Error('Paid percent must be 100 or less');
+  }
+  if ('name' in i && !String(i.name ?? '').trim()) throw new Error('Policy name is required');
+}
+
 export class LeavePolicyService {
   async list(workspaceId: string, db: PrismaClient, filters: { leaveTypeId?: string; includeInactive?: boolean } = {}): Promise<LeavePolicyRow[]> {
     const rows = await db.leavePolicy.findMany({
@@ -212,6 +237,8 @@ export class LeavePolicyService {
     if (!input.leaveTypeId) throw new Error('Leave type is required');
     if (!input.name?.trim()) throw new Error('Policy name is required');
 
+    assertPolicyRules(input);
+
     const leaveType = await db.leaveType.findFirst({ where: { id: input.leaveTypeId, deletedAt: null } });
     if (!leaveType) throw new Error('Leave type not found');
 
@@ -258,6 +285,7 @@ export class LeavePolicyService {
     const existing = await db.leavePolicy.findFirst({ where: { id, deletedAt: null } });
     if (!existing) throw new Error('Leave policy not found');
 
+    assertPolicyRules(patch);
     const data = this.buildData(patch);
 
     // Activating this policy (explicitly, or leaving isActive untouched while it already is) supersedes siblings in scope.

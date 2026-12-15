@@ -87,6 +87,9 @@ A type is only checked against a balance when its policy grants a standing entit
 | Balance "used" can't be edited once ledger entries exist | `Used leave cannot be edited while ledger entries exist; approve or reverse the related leave request` |
 | Leave type code and name are unique and required | `A leave type with this code already exists` |
 
+- **Adjusting a balance** — HR opens *Adjust* on a row of the Balances tab to change the days allocated and carried over. Days used come from the ledger and aren't editable.
+- **Leave types and policies** — a type's code and a policy's leave type and workspace scope are fixed once saved. Policy numbers can't be negative and paid percent can't exceed 100 (`Accrual rate must be zero or more`, `Paid percent must be 100 or less`).
+
 ## Permissions
 <!-- BEGIN:defaults leave -->
 | Module | Super Admin | HR Manager | People Manager | Employee |

@@ -35,8 +35,9 @@ import {
 } from "recharts";
 import {
   Briefcase, Plus, Download, LayoutTemplate, Users, Clock, Target, TrendingUp,
-  MoreHorizontal, ChevronRight, Sparkles, Building2, Settings2, Trash2, Check,
+  MoreHorizontal, ChevronRight, Sparkles, ArrowDownWideNarrow, Building2, Settings2, Trash2, Check,
   type LucideIcon,
+  FileText,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -238,7 +239,7 @@ function exportJobsCsv(jobs: Job[]) {
 function PipelineBoard({ applications, isLoading }: { applications: JobApplication[]; isLoading: boolean }) {
   const queryClient = useQueryClient();
   const [activeId, setActiveId] = React.useState<string | null>(null);
-  const [rankedOnce, setRankedOnce] = React.useState(false);
+  const [sortedByScore, setSortedByScore] = React.useState(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
   const visible = applications.filter((a) => a.stage !== "REJECTED");
@@ -280,12 +281,10 @@ function PipelineBoard({ applications, isLoading }: { applications: JobApplicati
             variant="outline"
             size="sm"
             className="gap-1.5"
-            onClick={() => {
-              setRankedOnce((v) => !v);
-              toast.success("Ranked candidates within each stage by fit score");
-            }}
+            aria-pressed={sortedByScore}
+            onClick={() => setSortedByScore((v) => !v)}
           >
-            <Sparkles className="h-4 w-4" /> AI rank
+            <ArrowDownWideNarrow className="h-4 w-4" /> {sortedByScore ? "Sorted by score" : "Sort by score"}
           </Button>
         </div>
       </CardHeader>
@@ -299,7 +298,7 @@ function PipelineBoard({ applications, isLoading }: { applications: JobApplicati
             <div className="flex gap-4 overflow-x-auto scrollbar-thin pb-2">
               {PIPELINE_STAGES.map((col) => {
                 let cards = visible.filter((a) => a.stage === col.key);
-                if (rankedOnce) cards = [...cards].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+                if (sortedByScore) cards = [...cards].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
                 return <PipelineColumn key={col.key} col={col} cards={cards} />;
               })}
             </div>
@@ -656,10 +655,17 @@ function CandidatesTable({ applications, isLoading }: { applications: JobApplica
     {
       key: "actions",
       header: "",
-      width: "80px",
+      width: "112px",
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+          {r.resumeUrl && /^(https?:\/\/|\/)/i.test(r.resumeUrl) && (
+            <Button variant="ghost" size="icon-sm" asChild>
+              <a href={r.resumeUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${r.candidateName}'s resume`} title="Open resume">
+                <FileText className="h-4 w-4" />
+              </a>
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon-sm"
@@ -843,7 +849,7 @@ function TemplatesGrid({ templates, isLoading }: { templates: JobTemplate[]; isL
                     </CardDescription>
                   </div>
                   <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="icon-sm" onClick={() => setEditing(t)}>
+                    <Button variant="ghost" size="icon-sm" aria-label={`Edit ${t.title}`} onClick={() => setEditing(t)}>
                       <Settings2 className="h-3.5 w-3.5" />
                     </Button>
                     {canDelete && (

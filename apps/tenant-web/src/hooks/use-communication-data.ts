@@ -199,6 +199,20 @@ export function useCreateChannel() {
   });
 }
 
+// ── Channel members ───────────────────────────────────────────────────────────
+
+/** Add someone to a channel, or take them out (`remove`) — taking yourself out is leaving. */
+export function useChannelMember(groupId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ userId, remove }: { userId: string; remove?: boolean }) => {
+      if (remove) await apiRequest(`/api/communication/groups/${groupId}/members/${userId}`, { method: "DELETE" });
+      else await apiRequest(`/api/communication/groups/${groupId}/members`, { method: "POST", body: JSON.stringify({ userId }) });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: QK.groups }),
+  });
+}
+
 // ── Alerts ────────────────────────────────────────────────────────────────────
 
 export function useAlerts() {

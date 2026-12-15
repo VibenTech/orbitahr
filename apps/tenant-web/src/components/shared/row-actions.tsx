@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  MoreHorizontal, Eye, Pencil, Trash2, Archive, Copy,
+  MoreHorizontal, Eye, Pencil, Trash2, Archive, ArchiveRestore, Copy,
   CheckCircle2, XCircle, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,7 @@ import { openConfirm } from "@/lib/orbita/modal-store";
 import { toast } from "sonner";
 import {
   performDelete, performArchive, performDuplicate,
-  performStatusChange,
+  performStatusChange, performRestore,
 } from "@/services/crud-dispatcher";
 import { usePermissions } from "@/hooks/use-permission";
 import type { ActionId } from "@/lib/orbita/rbac";
@@ -161,6 +161,10 @@ export type EntityRowActionsOptions = {
   rejectCopy?: DecisionCopy;
   /** The signed-in user's own request, still open: they may edit or withdraw it without edit/delete rights. */
   ownOpenRequest?: boolean;
+  /** Already archived: offers Restore in place of Archive */
+  archived?: boolean;
+  /** Further actions of this screen's own, for people who can edit the record */
+  extraItems?: RowMenuItem[];
 };
 
 export type DecisionCopy = {
@@ -188,6 +192,8 @@ export function EntityRowActions({
   approveCopy = APPROVE_COPY,
   rejectCopy = REJECT_COPY,
   ownOpenRequest = false,
+  archived = false,
+  extraItems = [],
 }: EntityRowActionsOptions) {
   const [loading, setLoading] = React.useState(false);
   const perms = usePermissions([
@@ -239,6 +245,18 @@ export function EntityRowActions({
         }
       },
     });
+  };
+
+  const handleRestore = async () => {
+    setLoading(true);
+    try {
+      await performRestore(entity, id);
+      toast.success(`${name} restored`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to restore");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleDuplicate = async () => {
@@ -334,8 +352,10 @@ export function EntityRowActions({
     if (editActionId) items.push({ label: "Edit", icon: Pencil, onClick: handleEdit });
   }
   if (canCreate && DUPLICABLE_ENTITIES.has(entity)) items.push({ label: "Duplicate", icon: Copy, onClick: handleDuplicate });
+  if (canEdit) items.push(...extraItems);
   if (canEdit && canDelete) items.push({ divider: true, label: "" });
-  if (canEdit && !NOT_ARCHIVABLE_ENTITIES.has(entity)) items.push({ label: "Archive", icon: Archive, onClick: handleArchive });
+  if (canEdit && archived) items.push({ label: "Restore", icon: ArchiveRestore, onClick: handleRestore });
+  else if (canEdit && !NOT_ARCHIVABLE_ENTITIES.has(entity)) items.push({ label: "Archive", icon: Archive, onClick: handleArchive });
   if (canDelete) items.push({ label: "Delete", icon: Trash2, tone: "destructive" as const, onClick: handleDelete });
 
   if (items.length === 0 || items.every((i) => i.divider)) {

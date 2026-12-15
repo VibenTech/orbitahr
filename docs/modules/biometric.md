@@ -48,6 +48,8 @@ Responses are plain text; device firmware ignores JSON and retries forever witho
 | Name and serial number required; serial unique | `Device name is required` / `A device with this serial number already exists` |
 | Status must be valid | `Invalid device status` |
 
+- A device's IP address must be a real IPv4 or IPv6 address (`Enter a valid IP address, like 192.168.1.40`).
+
 ## Permissions
 <!-- BEGIN:defaults biometric -->
 | Module | Super Admin | HR Manager | People Manager | Employee |

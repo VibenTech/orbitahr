@@ -33,13 +33,20 @@ import {
 import { openActionById, quickExport } from "@/lib/orbita/action-registry";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
+import { toastError } from "@/lib/toast-error";
 import { useWellness } from "@/hooks/use-entities";
 import { useCan } from "@/hooks/use-permission";
+import { useUser } from "@/lib/stores/auth-store";
+import { Input } from "@/components/ui/input";
+import {
+  OrbitaDialog, OrbitaDialogContent, OrbitaDialogHeader, OrbitaDialogBody, OrbitaDialogFooter,
+} from "@/components/ui/orbita-dialog";
 import {
   useWellnessStats,
   useWellnessParticipation,
   useWellnessLeaderboard,
   useEnrollInProgram,
+  useUpdateParticipation,
 } from "@/hooks/use-wellness-data";
 import type { WellnessProgram, WellnessParticipationRow } from "@/types";
 
@@ -347,6 +354,12 @@ function ChallengesTab({ programs, isLoading }: { programs: WellnessProgram[]; i
   const activePrograms = programs.filter((p) => p.status === "active" || p.isActive);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const { mutate: enroll, isPending: enrolling } = useEnrollInProgram();
+  const canEnroll = useCan("wellness", "create");
+  const myEmployeeId = useUser()?.employeeId;
+  const { data: participation = [] } = useWellnessParticipation();
+  const joined = new Set(
+    participation.filter((p) => p.employeeId === myEmployeeId && p.participationStatus !== "DROPPED").map((p) => p.wellnessProgramId),
+  );
 
   if (isLoading) {
     return (
@@ -389,7 +402,7 @@ function ChallengesTab({ programs, isLoading }: { programs: WellnessProgram[]; i
                     <Badge variant="success" dot>Active</Badge>
                   </div>
                   <CardDescription className="mt-0.5 text-[12px]">
-                    {prog.participants ?? 0} participants
+                    {prog.participants ?? 0} {prog.participants === 1 ? "participant" : "participants"}
                     {prog.endDate ? <> · ends <span className="font-medium text-foreground">{fmtDate(prog.endDate)}</span></> : null}
                   </CardDescription>
                 </div>
@@ -403,15 +416,17 @@ function ChallengesTab({ programs, isLoading }: { programs: WellnessProgram[]; i
                 >
                   {isExpanded ? "Hide" : "Leaderboard"} <ChevronRight className={cn("h-3.5 w-3.5 transition-transform", isExpanded && "rotate-90")} />
                 </Button>
+                {myEmployeeId && canEnroll && (
                 <Button
                   variant="subtle"
                   size="sm"
                   className="gap-1.5 text-[13px]"
-                  disabled={enrolling}
-                  onClick={() => enroll(prog.id, { onSuccess: () => toast.success(`Enrolled in ${prog.title ?? prog.name}`) })}
+                  disabled={enrolling || joined.has(prog.id)}
+                  onClick={() => enroll(prog.id, { onSuccess: () => toast.success(`Enrolled in ${prog.title ?? prog.name}`), onError: toastError() })}
                 >
-                  <Flame className="h-3.5 w-3.5" /> Enroll
+                  <Flame className="h-3.5 w-3.5" /> {joined.has(prog.id) ? "Enrolled" : "Enroll"}
                 </Button>
+                )}
               </div>
             </CardHeader>
 
@@ -488,6 +503,8 @@ function ProgramLeaderboard({ programId }: { programId: string }) {
 
 function ParticipationTab() {
   const { data: rows = [], isLoading } = useWellnessParticipation();
+  const canEdit = useCan("wellness", "edit");
+  const [editing, setEditing] = React.useState<WellnessParticipationRow | null>(null);
 
   const columns: Column<WellnessParticipationRow>[] = [
     {
@@ -578,6 +595,18 @@ function ParticipationTab() {
         <span className="text-[13px] tabular-nums text-muted-foreground">{fmtActivity(r.lastActivity)}</span>
       ),
     },
+    ...(canEdit
+      ? [{
+          key: "actions",
+          header: "",
+          align: "right" as const,
+          hideable: false,
+          width: "130px",
+          cell: (r: WellnessParticipationRow) => (
+            <Button variant="ghost" size="sm" className="text-[13px]" onClick={() => setEditing(r)}>Log progress</Button>
+          ),
+        }]
+      : []),
   ];
 
   if (isLoading) {
@@ -599,17 +628,78 @@ function ParticipationTab() {
   }
 
   return (
-    <DataTable<WellnessParticipationRow>
-      columns={columns}
-      data={rows}
-      getRowId={(r) => r.id}
-      searchKeys={["employeeName", "programName", "participationStatus", "department"]}
-      searchPlaceholder="Search participants..."
-      defaultSort={{ key: "streak", dir: "desc" }}
-      pageSize={10}
-      bulkActions={[
-        { label: "Export", icon: Download, onClick: (sel) => quickExport("wellness-participation", sel) },
-      ]}
-    />
+    <>
+      <DataTable<WellnessParticipationRow>
+        columns={columns}
+        data={rows}
+        getRowId={(r) => r.id}
+        searchKeys={["employeeName", "programName", "participationStatus", "department"]}
+        searchPlaceholder="Search participants..."
+        defaultSort={{ key: "streak", dir: "desc" }}
+        pageSize={10}
+        bulkActions={[
+          { label: "Export", icon: Download, onClick: (sel) => quickExport("wellness-participation", sel) },
+        ]}
+      />
+      {editing && <ProgressDialog key={editing.id} row={editing} onClose={() => setEditing(null)} />}
+    </>
+  );
+}
+
+function ProgressDialog({ row, onClose }: { row: WellnessParticipationRow; onClose: () => void }) {
+  const { mutate: save, isPending } = useUpdateParticipation();
+  const [status, setStatus] = React.useState<string>(row.participationStatus);
+  const [score, setScore] = React.useState(String(row.score || 0));
+  const [streak, setStreak] = React.useState(String(row.streak || 0));
+  const valid = Number(score) >= 0 && Number(score) <= 10 && Number.isInteger(Number(streak)) && Number(streak) >= 0;
+
+  return (
+    <OrbitaDialog open onOpenChange={(v) => !v && onClose()}>
+      <OrbitaDialogContent size="sm">
+        <OrbitaDialogHeader title={row.employeeName ?? "Participant"} description={row.programName ?? undefined} icon={<Activity className="h-5 w-5" />} />
+        <OrbitaDialogBody>
+          <div className="grid grid-cols-1 gap-4">
+            <label className="flex flex-col gap-1.5 text-[13px] font-medium">
+              Status
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+                className="h-9 rounded-lg border border-input bg-card px-3 text-sm font-normal text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="ENROLLED">Enrolled</option>
+                <option value="WAITLIST">Waitlist</option>
+                <option value="COMPLETED">Completed</option>
+                <option value="DROPPED">Dropped</option>
+              </select>
+            </label>
+            <div className="grid grid-cols-2 gap-4">
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium">
+                Score (0–10)
+                <Input type="number" min={0} max={10} step="0.1" value={score} onChange={(e) => setScore(e.target.value)} />
+              </label>
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium">
+                Streak (days)
+                <Input type="number" min={0} step="1" value={streak} onChange={(e) => setStreak(e.target.value)} />
+              </label>
+            </div>
+            {!valid && <p className="text-[12px] text-destructive">Score goes from 0 to 10, and the streak is a whole number of days.</p>}
+          </div>
+        </OrbitaDialogBody>
+        <OrbitaDialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button
+            disabled={!valid || isPending}
+            onClick={() =>
+              save(
+                { participationId: row.id, data: { participationStatus: status, score: Number(score), streak: Number(streak) } },
+                { onSuccess: () => { toast.success("Progress saved"); onClose(); }, onError: toastError() },
+              )
+            }
+          >
+            Save
+          </Button>
+        </OrbitaDialogFooter>
+      </OrbitaDialogContent>
+    </OrbitaDialog>
   );
 }

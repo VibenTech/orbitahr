@@ -26,7 +26,7 @@ import {
   ArrowRight,
   Clock,
   Sparkles,
-  Star,
+  Check,
   Briefcase,
 } from "lucide-react";
 import { openActionById } from "@/lib/orbita/action-registry";
@@ -651,14 +651,14 @@ function RiskView({
     );
   }
 
-  const trackMitigation = async (risk: SuccessionRiskRole) => {
+  // useCrud shows the success and error toasts.
+  const markReviewed = async (risk: SuccessionRiskRole) => {
     const plan = plans.find((pl) => pl.code === risk.roleId);
     if (!plan) {
       toast.error("Couldn't find this key role — try refreshing.");
       return;
     }
-    await update(plan.id, { lastReviewedAt: new Date().toISOString() });
-    toast.success(`Tracking mitigation for ${risk.role}`);
+    await update(plan.id, { lastReviewedAt: new Date().toISOString() }).catch(() => undefined);
   };
 
   return (
@@ -726,7 +726,7 @@ function RiskView({
           <CardFooter className="justify-between border-t border-border/60">
             <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
               <Clock className="h-3.5 w-3.5" />
-              <span>Review from the key role's detail view</span>
+              <span>Use Edit on the key role to change its steps</span>
             </div>
             <div className="flex gap-2">
               {canExport && (
@@ -734,8 +734,8 @@ function RiskView({
                   <Download className="h-3.5 w-3.5" /> Export plan
                 </Button>
               )}
-              <Button variant="subtle" size="sm" className="gap-1.5 text-[13px]" onClick={() => trackMitigation(r)}>
-                <Star className="h-3.5 w-3.5" /> Track mitigation
+              <Button variant="subtle" size="sm" className="gap-1.5 text-[13px]" onClick={() => markReviewed(r)}>
+                <Check className="h-3.5 w-3.5" /> Mark reviewed
               </Button>
             </div>
           </CardFooter>

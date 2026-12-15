@@ -96,7 +96,7 @@ function isAssignee(req: Request, task: { assigneeIds?: string[] }): boolean {
 }
 
 /** What's wrong with the details entered, or null. */
-async function taskProblem(input: any, workspaceId: string, db: any): Promise<string | null> {
+async function taskProblem(input: any, workspaceId: string, db: any, alreadyAssigned: string[] = []): Promise<string | null> {
   if (input.title !== undefined && !String(input.title ?? '').trim()) return 'title is required';
   if (input.status !== undefined && !TASK_STATUSES.includes(input.status)) return `Status must be one of: ${TASK_STATUSES.join(', ')}`;
   for (const [field, label] of [['storyPoints', 'Story points'], ['timeEstimate', 'Estimate'], ['timeSpent', 'Time spent']]) {
@@ -109,6 +109,8 @@ async function taskProblem(input: any, workspaceId: string, db: any): Promise<st
   if (Array.isArray(input.assigneeIds) && input.assigneeIds.length) {
     const ids = [...new Set(input.assigneeIds)];
     if ((await db.employee.count({ where: { id: { in: ids }, workspaceId, deletedAt: null } })) !== ids.length) return 'One of the chosen assignees is not an employee here';
+    const added = ids.filter((id) => !alreadyAssigned.includes(id as string));
+    if (await db.employee.count({ where: { id: { in: added }, workspaceId, status: 'TERMINATED' } })) return 'One of the chosen assignees has left the company';
   }
   return null;
 }
@@ -195,7 +197,7 @@ router.post(
   '/',
   requirePermission('projects:edit'),
   body('title').notEmpty().withMessage('title is required'),
-  body('projectId').notEmpty().withMessage('projectId is required'),
+  body('projectId').notEmpty().withMessage('Choose a project'),
   body('assigneeIds').optional().isArray(),
   body('tags').optional().isArray(),
   validateRequest,
@@ -292,7 +294,7 @@ const updateTask = async (req: Request, res: Response): Promise<void> => {
         return;
       }
     }
-    const problem = await taskProblem({ startDate: existing.startDate, dueDate: existing.dueDate, ...req.body }, req.user!.workspaceId!, db);
+    const problem = await taskProblem({ startDate: existing.startDate, dueDate: existing.dueDate, ...req.body }, req.user!.workspaceId!, db, existing.assigneeIds ?? []);
     if (problem) { res.status(400).json(errorResponse(problem)); return; }
 
     const {

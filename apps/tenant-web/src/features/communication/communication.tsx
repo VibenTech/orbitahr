@@ -10,19 +10,21 @@ import {
   OrbitaSheet, OrbitaSheetContent, OrbitaSheetHeader, OrbitaSheetBody, OrbitaSheetFooter,
 } from "@/components/ui/orbita-sheet";
 import {
-  MessageSquare, Plus, Search, Send, Paperclip, ImageIcon, FileText, Smile,
-  Phone, Video, MoreVertical, ArrowLeft, X, CheckCheck, Check, Download,
+  MessageSquare, Plus, Search, Send, FileText,
+  ArrowLeft, X, CheckCheck, Check, Download,
   Reply, Trash2, Edit2, Users, Megaphone, Bell, Pin, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { toastError } from "@/lib/toast-error";
 import {
   useDMThreads, useDMMessages, useGroupChannels, useGroupMessages,
-  useSendMessage, useMarkDMRead, useTeammates, useCreateChannel,
+  useSendMessage, useMarkDMRead, useTeammates, useCreateChannel, useChannelMember,
   useAlerts, useCreateAlert, useDeleteAlert, useCurrentUserId,
   type DMThread, type GroupChannel, type ChatMessage, type Alert,
 } from "@/hooks/use-communication-data";
 import { useCan } from "@/hooks/use-permission";
+import { Checkbox } from "@/components/ui/checkbox";
 
 /* ─── Helpers ─── */
 
@@ -43,12 +45,14 @@ const fmtRelative = (iso: string) => {
 
 type ActiveChat =
   | { kind: "dm"; peerId: string; peerName: string; peerAvatar: string | null }
-  | { kind: "channel"; groupId: string; groupName: string; memberCount: number };
+  | { kind: "channel"; groupId: string; groupName: string };
+
+const memberCount = (n: number) => `${n} ${n === 1 ? "member" : "members"}`;
 
 /* ─── Module ─── */
 
-export function CommunicationModule() {
-  const [activeTab, setActiveTab] = React.useState<"dm" | "channels" | "alerts">("dm");
+export function CommunicationModule({ open }: { open?: { kind: "dm" | "channel"; id: string } } = {}) {
+  const [activeTab, setActiveTab] = React.useState<"dm" | "channels" | "alerts">(open?.kind === "channel" ? "channels" : "dm");
   const [activeChat, setActiveChat] = React.useState<ActiveChat | null>(null);
   const [search, setSearch] = React.useState("");
   const debouncedSearch = useDebouncedValue(search);
@@ -74,8 +78,26 @@ export function CommunicationModule() {
   };
 
   const openChannel = (ch: GroupChannel) => {
-    setActiveChat({ kind: "channel", groupId: ch.id, groupName: ch.name, memberCount: ch.members.length });
+    setActiveChat({ kind: "channel", groupId: ch.id, groupName: ch.name });
   };
+
+  // Arriving from a notification: open that chat once its name is known.
+  const { data: teammates = [] } = useTeammates();
+  const opened = React.useRef(false);
+  React.useEffect(() => {
+    if (!open || opened.current) return;
+    if (open.kind === "channel") {
+      const ch = channels.find((c) => c.id === open.id);
+      if (ch) { opened.current = true; openChannel(ch); }
+      return;
+    }
+    const peer = teammates.find((t) => t.id === open.id);
+    if (peer) {
+      opened.current = true;
+      setActiveChat({ kind: "dm", peerId: peer.id, peerName: peer.name ?? peer.email, peerAvatar: peer.avatarUrl });
+      markRead(peer.id);
+    }
+  }, [open, channels, teammates, markRead]);
 
   return (
     <div className="flex h-full w-full overflow-hidden">
@@ -91,17 +113,17 @@ export function CommunicationModule() {
           <span className="text-sm font-semibold">Messages</span>
           <div className="ml-auto flex items-center gap-1">
             {activeTab === "dm" && (
-              <Button variant="ghost" size="icon-sm" onClick={() => setNewDmOpen(true)}>
+              <Button variant="ghost" size="icon-sm" aria-label="Start a conversation" onClick={() => setNewDmOpen(true)}>
                 <Plus className="h-4 w-4" />
               </Button>
             )}
             {activeTab === "channels" && (
-              <Button variant="ghost" size="icon-sm" onClick={() => setNewChannelOpen(true)}>
+              <Button variant="ghost" size="icon-sm" aria-label="New channel" onClick={() => setNewChannelOpen(true)}>
                 <Plus className="h-4 w-4" />
               </Button>
             )}
             {activeTab === "alerts" && (
-              <Button variant="ghost" size="icon-sm" onClick={() => setNewAlertOpen(true)}>
+              <Button variant="ghost" size="icon-sm" aria-label="New alert" onClick={() => setNewAlertOpen(true)}>
                 <Plus className="h-4 w-4" />
               </Button>
             )}
@@ -150,7 +172,7 @@ export function CommunicationModule() {
             <>
               {dmLoading && <LoadingSkeleton />}
               {!dmLoading && filteredDms.length === 0 && (
-                <EmptyPane icon={MessageSquare} label="No conversations yet" action={() => setNewDmOpen(true)} actionLabel="Start a DM" />
+                <EmptyPane icon={MessageSquare} label={search.trim() ? "No conversation with that name" : "No conversations yet"} action={() => setNewDmOpen(true)} actionLabel="Start a DM" />
               )}
               {filteredDms.map((t) => (
                 <button
@@ -201,7 +223,7 @@ export function CommunicationModule() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13px] font-semibold text-foreground">#{ch.name}</p>
-                    <p className="text-[12px] text-muted-foreground">{ch.members.length} members</p>
+                    <p className="text-[12px] text-muted-foreground">{memberCount(ch.members.length)}</p>
                   </div>
                 </button>
               ))}
@@ -261,22 +283,25 @@ function ChatView({ chat, onBack }: { chat: ActiveChat; onBack: () => void }) {
   }, [messages.length]);
 
   const handleSend = () => {
-    const text = input.trim();
-    if (!text) return;
+    const typed = input.trim();
+    if (!typed) return;
+    const text = replyTo ? quoted(replyTo, typed) : typed;
     sendMsg(
       chat.kind === "dm" ? { content: text, receiverId: chat.peerId } : { content: text, groupId: chat.groupId },
-      { onSuccess: () => { setInput(""); setReplyTo(null); }, onError: () => toast.error("Failed to send") },
+      { onSuccess: () => { setInput(""); setReplyTo(null); }, onError: toastError("Failed to send") },
     );
   };
 
   const title = chat.kind === "dm" ? chat.peerName : `#${chat.groupName}`;
-  const subtitle = chat.kind === "dm" ? "" : `${chat.memberCount} members`;
+  const { data: channels = [] } = useGroupChannels();
+  const channel = chat.kind === "channel" ? channels.find((c) => c.id === chat.groupId) : undefined;
+  const [membersOpen, setMembersOpen] = React.useState(false);
 
   return (
     <div className="flex min-w-0 flex-1 flex-col bg-background">
       {/* Header */}
       <div className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-3 lg:px-4">
-        <Button variant="ghost" size="icon-sm" className="md:hidden" onClick={onBack}>
+        <Button variant="ghost" size="icon-sm" aria-label="Back to conversations" className="md:hidden" onClick={onBack}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
         {chat.kind === "dm" ? (
@@ -288,20 +313,15 @@ function ChatView({ chat, onBack }: { chat: ActiveChat; onBack: () => void }) {
         )}
         <div className="min-w-0 flex-1">
           <p className="truncate text-[14px] font-semibold text-foreground">{title}</p>
-          {subtitle && <p className="text-[11px] text-muted-foreground">{subtitle}</p>}
+          {channel && <p className="text-[11px] text-muted-foreground">{memberCount(channel.members.length)}</p>}
         </div>
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon-sm" className="hidden sm:inline-flex" onClick={() => toast("Voice call — coming soon")}>
-            <Phone className="h-4 w-4 text-muted-foreground" />
+        {channel && (
+          <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => setMembersOpen(true)}>
+            <Users className="h-4 w-4" /> Members
           </Button>
-          <Button variant="ghost" size="icon-sm" className="hidden sm:inline-flex" onClick={() => toast("Video call — coming soon")}>
-            <Video className="h-4 w-4 text-muted-foreground" />
-          </Button>
-          <Button variant="ghost" size="icon-sm" onClick={() => toast("More options")}>
-            <MoreVertical className="h-4 w-4 text-muted-foreground" />
-          </Button>
-        </div>
+        )}
       </div>
+      {channel && membersOpen && <ChannelMembersSheet channel={channel} onClose={() => setMembersOpen(false)} onLeft={onBack} />}
 
       {/* Messages */}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto scrollbar-thin p-3 lg:p-4">
@@ -339,7 +359,7 @@ function ChatView({ chat, onBack }: { chat: ActiveChat; onBack: () => void }) {
             <p className="text-[11px] font-medium text-primary">{replyTo.sender?.name ?? replyTo.senderId}</p>
             <p className="truncate text-[11px] text-muted-foreground">{replyTo.content}</p>
           </div>
-          <Button variant="ghost" size="icon-sm" onClick={() => setReplyTo(null)}>
+          <Button variant="ghost" size="icon-sm" aria-label="Cancel reply" onClick={() => setReplyTo(null)}>
             <X className="h-3.5 w-3.5" />
           </Button>
         </div>
@@ -348,12 +368,6 @@ function ChatView({ chat, onBack }: { chat: ActiveChat; onBack: () => void }) {
       {/* Input */}
       <div className="shrink-0 border-t border-border bg-card p-2 lg:p-3">
         <div className="mx-auto flex max-w-3xl items-end gap-2">
-          <Button variant="ghost" size="icon-sm" className="shrink-0" onClick={() => toast("Attach file — coming soon")}>
-            <Paperclip className="h-4 w-4 text-muted-foreground" />
-          </Button>
-          <Button variant="ghost" size="icon-sm" className="shrink-0" onClick={() => toast("Attach image — coming soon")}>
-            <ImageIcon className="h-4 w-4 text-muted-foreground" />
-          </Button>
           <div className="flex flex-1 items-end gap-2 rounded-2xl border border-border bg-muted/50 px-3 py-2 focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/10">
             <textarea
               value={input}
@@ -363,17 +377,20 @@ function ChatView({ chat, onBack }: { chat: ActiveChat; onBack: () => void }) {
               placeholder="Type a message…"
               className="max-h-32 flex-1 resize-none bg-transparent text-[14px] text-foreground placeholder:text-muted-foreground focus:outline-none"
             />
-            <Button variant="ghost" size="icon-sm" className="shrink-0" onClick={() => toast("Emoji — coming soon")}>
-              <Smile className="h-4 w-4 text-muted-foreground" />
-            </Button>
           </div>
-          <Button size="icon-sm" className="shrink-0" onClick={handleSend} disabled={!input.trim() || isPending}>
+          <Button size="icon-sm" className="shrink-0" aria-label="Send message" onClick={handleSend} disabled={!input.trim() || isPending}>
             <Send className="h-4 w-4" />
           </Button>
         </div>
       </div>
     </div>
   );
+}
+
+/** A reply carries what it answers, so everyone reading the chat can follow it. */
+function quoted(msg: ChatMessage, text: string): string {
+  const said = msg.content.split("\n").at(-1) ?? "";
+  return `↪ ${msg.sender?.name ?? "Message"}: ${said.length > 80 ? `${said.slice(0, 80)}…` : said}\n${text}`;
 }
 
 /* ─── Message bubble ─── */
@@ -396,7 +413,7 @@ function MessageBubble({ msg, isMe, showAvatar, onReply }: { msg: ChatMessage; i
           "rounded-2xl px-3 py-2 text-[14px] leading-relaxed",
           isMe ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md border border-border bg-card text-foreground",
         )}>
-          {msg.content && <p>{msg.content}</p>}
+          {msg.content && <p className="whitespace-pre-wrap break-words">{msg.content}</p>}
         </div>
 
         <div className={cn("mt-0.5 flex items-center gap-2", isMe && "flex-row-reverse")}>
@@ -408,8 +425,8 @@ function MessageBubble({ msg, isMe, showAvatar, onReply }: { msg: ChatMessage; i
           )}
 
           {/* hover actions */}
-          <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-            <button onClick={onReply} className="rounded p-0.5 text-muted-foreground hover:text-foreground">
+          <div className="flex items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+            <button onClick={onReply} aria-label="Reply" className="rounded p-0.5 text-muted-foreground hover:text-foreground">
               <Reply className="h-3 w-3" />
             </button>
           </div>
@@ -462,7 +479,7 @@ function AlertsList({ onNew }: { onNew: () => void }) {
           {canDelete && (
             <button
               className="mt-0.5 shrink-0 rounded p-1 text-muted-foreground hover:text-destructive"
-              onClick={() => deleteAlert(a.id, { onSuccess: () => toast.success("Alert deleted") })}
+              onClick={() => deleteAlert(a.id, { onSuccess: () => toast.success("Alert deleted"), onError: toastError() })}
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -536,13 +553,14 @@ function NewChannelSheet({ onClose }: { onClose: () => void }) {
   const { mutate: create, isPending } = useCreateChannel();
   const [name, setName] = React.useState("");
   const [desc, setDesc] = React.useState("");
+  const [memberIds, setMemberIds] = React.useState<string[]>([]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    create({ name: name.trim(), description: desc.trim() || undefined }, {
+    create({ name: name.trim(), description: desc.trim() || undefined, memberIds }, {
       onSuccess: () => { toast.success(`#${name} created`); onClose(); },
-      onError: () => toast.error("Failed to create channel"),
+      onError: toastError("Failed to create channel"),
     });
   };
 
@@ -562,10 +580,111 @@ function NewChannelSheet({ onClose }: { onClose: () => void }) {
               <textarea value={desc} onChange={(e) => setDesc(e.target.value)} rows={3} placeholder="What is this channel for?"
                 className="w-full resize-none rounded-lg border border-border bg-card px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring" />
             </div>
+            <div className="space-y-1.5">
+              <p className="text-[13px] font-medium text-foreground">Members{memberIds.length > 0 && ` · ${memberIds.length} chosen`}</p>
+              <PeoplePicker selected={memberIds} onToggle={(id) => setMemberIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))} />
+            </div>
             <Button type="submit" className="w-full" disabled={isPending || !name.trim()}>
               {isPending ? "Creating…" : "Create channel"}
             </Button>
           </form>
+        </OrbitaSheetBody>
+      </OrbitaSheetContent>
+    </OrbitaSheet>
+  );
+}
+
+/* ─── Channel members ─── */
+
+function PeoplePicker({ selected, onToggle, exclude = [], disabled }: {
+  selected: string[];
+  onToggle: (userId: string) => void;
+  exclude?: string[];
+  disabled?: boolean;
+}) {
+  const [search, setSearch] = React.useState("");
+  const { data: teammates = [], isLoading } = useTeammates();
+  const q = search.trim().toLowerCase();
+  const shown = teammates.filter((t) => !exclude.includes(t.id) && (!q || `${t.name ?? ""} ${t.email}`.toLowerCase().includes(q)));
+
+  return (
+    <div className="overflow-hidden rounded-lg border border-border">
+      <input
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        aria-label="Search people"
+        placeholder="Search by name or email…"
+        className="h-9 w-full border-b border-border bg-card px-3 text-[13px] focus:outline-none"
+      />
+      <div className="max-h-64 overflow-y-auto scrollbar-thin">
+        {isLoading && <LoadingSkeleton />}
+        {shown.map((t) => (
+          <label key={t.id} className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-muted/40">
+            <Checkbox checked={selected.includes(t.id)} disabled={disabled} onCheckedChange={() => onToggle(t.id)} />
+            <Avatar name={t.name ?? t.email} src={t.avatarUrl ?? undefined} size="xs" />
+            <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{t.name ?? t.email}</span>
+          </label>
+        ))}
+        {!isLoading && shown.length === 0 && <p className="py-6 text-center text-[13px] text-muted-foreground">No one to show</p>}
+      </div>
+    </div>
+  );
+}
+
+function ChannelMembersSheet({ channel, onClose, onLeft }: { channel: GroupChannel; onClose: () => void; onLeft: () => void }) {
+  const me = useCurrentUserId();
+  const canEdit = useCan("communication", "edit");
+  const { mutate: change, isPending } = useChannelMember(channel.id);
+  // Department and project channels fill themselves from the team.
+  const custom = channel.channelType === "CUSTOM";
+  const isAdmin = canEdit && custom && channel.members.some((m) => m.userId === me && m.role === "admin");
+
+  return (
+    <OrbitaSheet open onOpenChange={(v) => !v && onClose()}>
+      <OrbitaSheetContent size="default" side="right">
+        <OrbitaSheetHeader title={`#${channel.name}`} description={channel.description || memberCount(channel.members.length)} icon={<Users className="h-5 w-5" />} />
+        <OrbitaSheetBody>
+          <div className="space-y-5 p-4">
+            <div className="divide-y divide-border rounded-lg border border-border">
+              {channel.members.map((m) => {
+                const name = m.user?.name ?? "Unknown";
+                return (
+                  <div key={m.userId} className="flex items-center gap-3 px-3 py-2">
+                    <Avatar name={name} src={m.user?.avatarUrl ?? undefined} size="xs" />
+                    <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{name}{m.userId === me && " (you)"}</span>
+                    {m.role === "admin" && <Badge variant="secondary" size="sm">Admin</Badge>}
+                    {isAdmin && m.userId !== me && (
+                      <Button
+                        variant="ghost" size="icon-sm" aria-label={`Remove ${name}`} disabled={isPending}
+                        onClick={() => change({ userId: m.userId, remove: true }, { onSuccess: () => toast.success(`${name} removed`), onError: toastError() })}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {isAdmin && (
+              <div className="space-y-1.5">
+                <p className="text-[13px] font-medium text-foreground">Add people</p>
+                <PeoplePicker
+                  selected={[]}
+                  disabled={isPending}
+                  exclude={channel.members.map((m) => m.userId)}
+                  onToggle={(userId) => change({ userId }, { onSuccess: () => toast.success("Added to the channel"), onError: toastError() })}
+                />
+              </div>
+            )}
+            {canEdit && custom && me && (
+              <Button
+                variant="outline" className="w-full" disabled={isPending}
+                onClick={() => change({ userId: me, remove: true }, { onSuccess: () => { toast.success(`You left #${channel.name}`); onClose(); onLeft(); }, onError: toastError() })}
+              >
+                Leave channel
+              </Button>
+            )}
+          </div>
         </OrbitaSheetBody>
       </OrbitaSheetContent>
     </OrbitaSheet>
@@ -586,7 +705,7 @@ function NewAlertSheet({ onClose }: { onClose: () => void }) {
     if (!title.trim() || !body.trim()) return;
     create({ title: title.trim(), body: body.trim(), category, pinToTop }, {
       onSuccess: () => { toast.success("Alert sent"); onClose(); },
-      onError: () => toast.error("Failed to send alert"),
+      onError: toastError("Failed to send alert"),
     });
   };
 

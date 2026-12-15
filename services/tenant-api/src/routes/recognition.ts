@@ -278,7 +278,7 @@ router.get(
 router.post(
   '/',
   requirePermission('recognition:create'),
-  body('toUserId').notEmpty().withMessage('toUserId (recipient employee id) is required'),
+  body('toUserId').notEmpty().withMessage('Choose who the kudos is for'),
   body('badge').isIn(VALID_BADGES).withMessage(`badge must be one of: ${VALID_BADGES.join(', ')}`),
   body('message').trim().isLength({ min: 5, max: 500 }).withMessage('message must be 5–500 characters'),
   body('isPublic').optional().isBoolean(),

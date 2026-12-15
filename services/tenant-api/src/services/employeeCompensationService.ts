@@ -11,7 +11,7 @@ import { closeSupersededRow, planCompensationTransition } from '../utils/compens
 ──────────────────────────────────────────────────────────────────── */
 
 const COMPENSATION_INCLUDE = {
-  employee: { select: { id: true, firstName: true, lastName: true, departmentId: true } },
+  employee: { select: { id: true, firstName: true, lastName: true, departmentId: true, status: true } },
   structure: { select: { id: true, name: true } },
   currency: { select: { id: true, code: true, symbol: true } },
   overrides: {
@@ -26,6 +26,7 @@ export interface EmployeeCompensationRow {
   employeeId: string;
   employeeName: string;
   departmentId: string | null;
+  employeeStatus: string;
   structureId: string | null;
   structureName: string | null;
   /** Major currency units (e.g. dollars) — per payFrequency period. */
@@ -48,6 +49,7 @@ function toRow(c: CompensationWithRelations): EmployeeCompensationRow {
     employeeId: c.employeeId,
     employeeName: `${c.employee.firstName} ${c.employee.lastName}`.trim(),
     departmentId: c.employee.departmentId,
+    employeeStatus: c.employee.status,
     structureId: c.structureId,
     structureName: c.structure?.name ?? null,
     baseSalary: c.baseSalary / 100,
@@ -108,7 +110,7 @@ export class EmployeeCompensationService {
 
   async create(input: CreateCompensationInput, workspaceId: string, db: PrismaClient): Promise<EmployeeCompensationRow> {
     if (!input.employeeId) throw new Error('Employee is required');
-    if (!input.baseSalary || input.baseSalary <= 0) throw new Error('Base salary must be greater than zero');
+    if (!Number.isFinite(input.baseSalary) || input.baseSalary <= 0) throw new Error('Base salary must be greater than zero');
 
     const employee = await db.employee.findFirst({ where: { id: input.employeeId, workspaceId }, select: { id: true } });
     if (!employee) throw new Error('Employee not found in this workspace');
@@ -118,7 +120,7 @@ export class EmployeeCompensationService {
     const created = await db.$transaction(async (tx) => {
       const open = await tx.employeeCompensation.findFirst({
         where: { employeeId: input.employeeId, workspaceId, effectiveTo: null },
-        select: { id: true, effectiveFrom: true, structureId: true, currencyId: true, overrides: true },
+        select: { id: true, effectiveFrom: true, structureId: true, currencyId: true, payFrequency: true, overrides: true },
       });
       // The DB forbids effectiveTo <= effectiveFrom, so a same-day or back-dated
       // change cannot simply close the open row — see utils/compensationPeriod.
@@ -131,7 +133,7 @@ export class EmployeeCompensationService {
         employeeId: input.employeeId,
         structureId: input.structureId || open?.structureId || null,
         baseSalary: Math.round(input.baseSalary * 100),
-        payFrequency: (input.payFrequency as Prisma.EmployeeCompensationCreateInput['payFrequency']) ?? 'MONTHLY',
+        payFrequency: (input.payFrequency as Prisma.EmployeeCompensationCreateInput['payFrequency']) ?? open?.payFrequency ?? 'MONTHLY',
         currencyId: input.currencyId || open?.currencyId || null,
         effectiveFrom,
         reason: input.reason ?? null,
@@ -169,7 +171,11 @@ export class EmployeeCompensationService {
     if (typeof patch.structureId === 'string' || patch.structureId === null) {
       data.structure = patch.structureId ? { connect: { id: patch.structureId as string } } : { disconnect: true };
     }
-    if (patch.baseSalary !== undefined) data.baseSalary = Math.round(Number(patch.baseSalary) * 100);
+    if (patch.baseSalary !== undefined) {
+      const baseSalary = Number(patch.baseSalary);
+      if (!Number.isFinite(baseSalary) || baseSalary <= 0) throw new Error('Base salary must be greater than zero');
+      data.baseSalary = Math.round(baseSalary * 100);
+    }
     if (typeof patch.payFrequency === 'string') data.payFrequency = patch.payFrequency as Prisma.EmployeeCompensationUpdateInput['payFrequency'];
     if (typeof patch.currencyId === 'string' || patch.currencyId === null) {
       data.currency = patch.currencyId ? { connect: { id: patch.currencyId as string } } : { disconnect: true };
@@ -189,6 +195,10 @@ export class EmployeeCompensationService {
   ): Promise<EmployeeCompensationRow> {
     const existing = await db.employeeCompensation.findFirst({ where: { id: compensationId, workspaceId }, select: { id: true } });
     if (!existing) throw new Error('Compensation record not found');
+
+    for (const o of overrides) {
+      if ([o.amount, o.percentOfBase].some((n) => n != null && !(Number(n) >= 0))) throw new Error('Component amounts cannot be negative');
+    }
 
     await db.$transaction([
       db.employeeCompensationComponent.deleteMany({ where: { compensationId } }),

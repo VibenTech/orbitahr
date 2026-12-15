@@ -71,21 +71,14 @@ export function useCrud<T extends BaseEntity, TInput extends object = Partial<T>
   // Create mutation
   const createMut = useMutation({
     mutationFn: (data: TInput) => service.create(data),
-    onMutate: async (data) => {
-      await queryClient.cancelQueries({ queryKey: [queryKey] });
-      const tempItem = { ...data, id: `temp-${Date.now()}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), deletedAt: null, archivedAt: null } as unknown as T;
-      optimisticUpdate((old) => [tempItem, ...(old ?? [])]);
-      return { tempItem };
-    },
-    onError: (err, _data, ctx) => {
-      if (ctx?.tempItem) {
-        optimisticUpdate((old) => (old ?? []).filter((i) => i.id !== ctx.tempItem.id));
-      }
+    onError: (err) => {
       toast.error(errorMessage(err, "Failed to create"));
     },
-    onSuccess: (item, _data, ctx) => {
-      // Replace temp item with real one
-      optimisticUpdate((old) => (old ?? []).map((i) => (i.id === ctx?.tempItem?.id ? item : i)));
+    // Not shown until the server answers: the form's values alone lack what the
+    // server works out (names, totals), and a screen that renders those crashes.
+    onSuccess: async (item) => {
+      await queryClient.cancelQueries({ queryKey: [queryKey] });
+      optimisticUpdate((old) => [item, ...(old ?? []).filter((i) => i.id !== item.id)]);
       toast.success("Created successfully");
       options?.onSuccess?.("create", item);
     },
@@ -105,7 +98,9 @@ export function useCrud<T extends BaseEntity, TInput extends object = Partial<T>
       toast.error(errorMessage(err, "Failed to update"));
       void id;
     },
-    onSuccess: (item) => {
+    onSuccess: (item, { id }) => {
+      // The server's version also refreshes what it works out from the change (names, totals).
+      if (item?.id === id) optimisticUpdate((old) => (old ?? []).map((i) => (i.id === id ? { ...i, ...item } : i)));
       toast.success("Updated successfully");
       options?.onSuccess?.("update", item);
     },

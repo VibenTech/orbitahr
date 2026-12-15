@@ -14,11 +14,12 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import type { Column } from "@/components/shared/data-table";
-import { openActionById, quickExport } from "@/lib/orbita/action-registry";
+import { openActionById, openEditSheet, quickExport } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { performBulkDelete } from "@/services/crud-dispatcher";
-import { useCan } from "@/hooks/use-permission";
+import { settleAll, stillToDecide } from "@/lib/orbita/change-status";
+import { useCan, useCanExport } from "@/hooks/use-permission";
 import { toast } from "sonner";
 import {
   Bar,
@@ -51,6 +52,7 @@ import {
   Trash2,
   ToggleLeft,
   ToggleRight,
+  Pencil,
   type LucideIcon,
 } from "lucide-react";
 import { useExpenses } from "@/hooks/use-entities";
@@ -135,6 +137,7 @@ const statusVariant: Record<string, "warning" | "info" | "destructive" | "succes
 /* ------------------------------------------------------------------ */
 
 export function ExpensesModule() {
+  const canExport = useCanExport("expense");
   const user = useAuthStore((s) => s.user);
   const workspaceId = useActiveWorkspaceId();
   const baseCurrency = useBaseCurrency();
@@ -203,9 +206,11 @@ export function ExpensesModule() {
         breadcrumbs={[{ label: "Compensation" }, { label: "Expenses" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("expenses", expenses)}>
-              <Download className="h-4 w-4" /> Export
-            </Button>
+            {canExport && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("expenses", expenses)}>
+                <Download className="h-4 w-4" /> Export
+              </Button>
+            )}
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-expense")}>
               <Plus className="h-4 w-4" /> New claim
             </Button>
@@ -264,11 +269,18 @@ export function ExpensesModule() {
 /* ------------------------------------------------------------------ */
 
 function ClaimsTable({ items, isLoading, isError, onRetry }: { items: Expense[]; isLoading: boolean; isError?: boolean; onRetry?: () => void }) {
+  const canExport = useCanExport("expense");
   const queryClient = useQueryClient();
   const baseCurrency = useBaseCurrency();
   const canApproveExpense = useCan("expense", "approve");
+  const canDeleteExpense = useCan("expense", "delete");
   const canDecide = useCanDecide();
   const canEditExpense = useCan("expense", "edit");
+  const decide = async (ids: string[], decision: "approved" | "rejected" | "reimbursed") => {
+    const call = { approved: expensesApi.approve, rejected: expensesApi.reject, reimbursed: expensesApi.reimburse }[decision];
+    await settleAll(ids, call, decision);
+    for (const key of ["expenses", "dashboard"]) queryClient.invalidateQueries({ queryKey: [key] });
+  };
   const myEmployeeId = useAuthStore((s) => s.user?.employeeId);
   const [selectedClaim, setSelectedClaim] = React.useState<Expense | null>(null);
 
@@ -374,15 +386,7 @@ function ClaimsTable({ items, isLoading, isError, onRetry }: { items: Expense[];
                 size="icon-sm"
                 aria-label="Approve"
                 className="text-success hover:text-success hover:bg-success/10"
-                onClick={async () => {
-                  const res = await expensesApi.approve(r.id);
-                  if (res.success) {
-                    toast.success("Expense claim approved ✓");
-                    queryClient.invalidateQueries({ queryKey: ["expenses"] });
-                  } else {
-                    toast.error(res.error ?? "Failed to approve claim");
-                  }
-                }}
+                onClick={() => decide([r.id], "approved")}
               >
                 <Check className="h-4 w-4" />
               </Button>
@@ -397,15 +401,7 @@ function ClaimsTable({ items, isLoading, isError, onRetry }: { items: Expense[];
                     description: `${r.employeeName} will be notified. Amount: ${money(r.amount ?? 0, r.currencySymbol ?? baseCurrency.symbol)}.`,
                     tone: "destructive",
                     confirmLabel: "Reject",
-                    onConfirm: async () => {
-                      const res = await expensesApi.reject(r.id);
-                      if (res.success) {
-                        toast.success("Expense claim rejected");
-                        queryClient.invalidateQueries({ queryKey: ["expenses"] });
-                      } else {
-                        toast.error(res.error ?? "Failed to reject claim");
-                      }
-                    },
+                    onConfirm: () => decide([r.id], "rejected"),
                   })
                 }
               >
@@ -419,15 +415,7 @@ function ClaimsTable({ items, isLoading, isError, onRetry }: { items: Expense[];
               size="icon-sm"
               aria-label="Mark reimbursed"
               className="text-primary hover:text-primary hover:bg-primary/10"
-              onClick={async () => {
-                const res = await expensesApi.reimburse(r.id);
-                if (res.success) {
-                  toast.success("Marked reimbursed");
-                  queryClient.invalidateQueries({ queryKey: ["expenses"] });
-                } else {
-                  toast.error(res.error ?? "Failed to mark reimbursed");
-                }
-              }}
+              onClick={() => decide([r.id], "reimbursed")}
             >
               <Banknote className="h-4 w-4" />
             </Button>
@@ -436,7 +424,7 @@ function ClaimsTable({ items, isLoading, isError, onRetry }: { items: Expense[];
             entity="expenses" module="expense"
             id={r.id}
             name={`${r.employeeName} ${r.category} claim`}
-            editActionId="create-expense"
+            editActionId={r.status === "pending" ? "create-expense" : undefined}
             ownOpenRequest={r.status === "pending" && !!myEmployeeId && r.employeeId === myEmployeeId}
           />
         </div>
@@ -458,7 +446,7 @@ function ClaimsTable({ items, isLoading, isError, onRetry }: { items: Expense[];
       <EmptyState
         icon={Receipt}
         title="No expense claims"
-        description="When employees submit expense claims, they'll appear here for approval."
+        description="Expense claims appear here as soon as they are submitted."
         primaryLabel="New claim"
         primaryAction={() => openActionById("create-expense")}
       />
@@ -479,42 +467,42 @@ function ClaimsTable({ items, isLoading, isError, onRetry }: { items: Expense[];
         defaultSort={{ key: "date", dir: "desc" }}
         pageSize={12}
         bulkActions={[
-          {
-            label: "Approve",
-            icon: Check,
-            variant: "default",
-            onClick: async (sel) => {
-              await Promise.all(sel.map((r) => expensesApi.approve(r.id)));
-              toast.success(`${sel.length} approved`);
-              queryClient.invalidateQueries({ queryKey: ["expenses"] });
-            },
-          },
-          {
-            label: "Reject",
-            icon: X,
-            variant: "destructive",
-            onClick: (sel) =>
-              openConfirm({
-                title: `Reject ${sel.length} expense claim${sel.length > 1 ? "s" : ""}?`,
-                description: "Employees will be notified.",
-                tone: "destructive",
-                confirmLabel: "Reject",
-                onConfirm: async () => {
-                  await Promise.all(sel.map((r) => expensesApi.reject(r.id)));
-                  toast.success("Rejected");
-                  queryClient.invalidateQueries({ queryKey: ["expenses"] });
+          ...(canApproveExpense
+            ? [
+                {
+                  label: "Approve",
+                  icon: Check,
+                  variant: "default" as const,
+                  onClick: (sel: Expense[]) => decide(stillToDecide(sel, canDecide).map((r) => r.id), "approved"),
                 },
-              }),
-          },
-          { label: "Export", icon: Download, variant: "outline", onClick: (sel) => quickExport("expenses", sel) },
-          {
-            label: "Delete",
-            variant: "destructive",
-            onClick: async (sel) => {
-              await performBulkDelete("expenses", sel.map((r) => r.id));
-              queryClient.invalidateQueries({ queryKey: ["expenses"] });
-            },
-          },
+                {
+                  label: "Reject",
+                  icon: X,
+                  variant: "destructive" as const,
+                  onClick: (sel: Expense[]) => {
+                    const open = stillToDecide(sel, canDecide);
+                    if (open.length === 0) return;
+                    openConfirm({
+                      title: `Reject ${open.length} expense claim${open.length > 1 ? "s" : ""}?`,
+                      description: "Employees will be notified.",
+                      tone: "destructive",
+                      confirmLabel: "Reject",
+                      onConfirm: () => decide(open.map((r) => r.id), "rejected"),
+                    });
+                  },
+                },
+              ]
+            : []),
+          ...(canExport ? [{ label: "Export", icon: Download, variant: "outline" as const, onClick: (sel: Expense[]) => quickExport("expenses", sel) }] : []),
+          ...(canDeleteExpense
+            ? [
+                {
+                  label: "Delete",
+                  variant: "destructive" as const,
+                  onClick: (sel: Expense[]) => performBulkDelete("expenses", sel.map((r) => r.id)),
+                },
+              ]
+            : []),
         ]}
         caption="Expense claims"
       />
@@ -933,6 +921,14 @@ function Categories({ categories, onRefresh }: { categories: ExpenseCategoryOpti
                 </CardHeader>
                 {canEditSettings && (
                   <CardFooter className="justify-end gap-1 border-t pt-3">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="gap-1 text-xs"
+                      onClick={() => openEditSheet("create-expense-category", c.id, "expenseCategories", { title: `Edit ${c.name}` })}
+                    >
+                      <Pencil className="h-3.5 w-3.5" /> Edit
+                    </Button>
                     <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => handleToggleActive(c)}>
                       {c.isActive ? <ToggleRight className="h-4 w-4 text-success" /> : <ToggleLeft className="h-4 w-4 text-muted-foreground" />}
                       {c.isActive ? "Deactivate" : "Activate"}

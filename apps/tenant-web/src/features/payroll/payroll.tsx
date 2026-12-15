@@ -100,8 +100,9 @@ export function PayrollModule() {
   const canCreate = useCan("payroll", "create");
 
   // Export acts on the most recent run — that's what the page's headline
-  // figures describe, so exporting anything else would surprise the user.
-  const latestRun = rows[0];
+  // figures describe, so exporting anything else would surprise the user. A
+  // draft has no payslips yet, so there is nothing in it to export.
+  const latestRun = rows.find((r) => r.status !== "draft");
   const [exporting, setExporting] = React.useState(false);
   const exportLatest = async () => {
     if (!latestRun) {
@@ -119,7 +120,8 @@ export function PayrollModule() {
     }
   };
 
-  const processingRun = rows.find((r) => r.status === "processing");
+  // The run still being worked on: one under way, else a draft waiting to start.
+  const nextRun = rows.find((r) => r.status === "processing") ?? rows.find((r) => r.status === "draft");
   const activeNet = rows
     .filter((r) => r.status === "processing" || r.status === "approved")
     .reduce((s, r) => s + (r.netTotal || 0), 0);
@@ -155,13 +157,13 @@ export function PayrollModule() {
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Next Run"
-          value={processingRun ? fmtDate(processingRun.runDate) : "—"}
+          value={nextRun ? fmtDate(nextRun.runDate) : "—"}
           icon={CalendarDays}
           tone="primary"
           footer={
             <div className="flex items-center justify-between text-[13px]">
-              <span className="text-muted-foreground">{processingRun?.period ?? "Schedule a run"}</span>
-              <Badge variant={processingRun ? "info" : "secondary"} dot>{processingRun ? "Processing" : "Idle"}</Badge>
+              <span className="text-muted-foreground">{nextRun?.period ?? "Schedule a run"}</span>
+              <Badge variant={nextRun ? "info" : "secondary"} dot>{!nextRun ? "Idle" : nextRun.status === "draft" ? "Draft" : "Processing"}</Badge>
             </div>
           }
         />
@@ -383,7 +385,7 @@ function RunsTable({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boolean
               <Banknote className="h-4 w-4" />
             </Button>
           )}
-          <EntityRowActions entity="payroll" module="payroll" id={r.id} name={r.period ?? r.id} editActionId="create-payroll-run" />
+          <EntityRowActions entity="payroll" module="payroll" id={r.id} name={r.period ?? r.id} editActionId={r.status === "draft" ? "create-payroll-run" : undefined} />
         </div>
       ),
       width: "120px",
@@ -461,7 +463,7 @@ function SalaryTable() {
   const canSetPay = useCan("payroll", "edit");
   const { items, isLoading } = useEmployeeCompensation();
   const current = React.useMemo(
-    () => (items as EmployeeCompensation[]).filter((c) => !c.effectiveTo),
+    () => (items as EmployeeCompensation[]).filter((c) => !c.effectiveTo && c.employeeStatus !== "TERMINATED"),
     [items],
   );
   const { items: departments } = useDepartments();
@@ -930,7 +932,7 @@ function HistoryView({ runs, isLoading }: { runs: PayrollRun[]; isLoading: boole
       hideable: false,
       cell: (r) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
-          <EntityRowActions entity="payroll" module="payroll" id={r.id} name={r.period} editActionId="create-payroll-run" />
+          <EntityRowActions entity="payroll" module="payroll" id={r.id} name={r.period} editActionId={r.status === "draft" ? "create-payroll-run" : undefined} />
         </div>
       ),
       width: "60px",

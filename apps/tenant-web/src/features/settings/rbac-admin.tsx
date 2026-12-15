@@ -9,6 +9,8 @@ import {
   OrbitaDialog, OrbitaDialogContent, OrbitaDialogHeader, OrbitaDialogBody, OrbitaDialogFooter,
 } from "@/components/ui/orbita-dialog";
 import { usePositions } from "@/hooks/use-entities";
+import { useCan } from "@/hooks/use-permission";
+import { openConfirm } from "@/lib/orbita/modal-store";
 import {
   useRoles, useCreateRole, useUpdateRole, useDeleteRole, useDuplicateRole,
   usePositionPermissions, useUpdatePositionPermissions, useEffectivePreview,
@@ -61,7 +63,7 @@ export function RbacAdmin() {
       </Card>
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
-        <TabsList>
+        <TabsList scrollable>
           <TabsTrigger value="role" className="gap-1.5"><Shield className="h-3.5 w-3.5" /> Roles</TabsTrigger>
           <TabsTrigger value="position" className="gap-1.5"><Users className="h-3.5 w-3.5" /> Positions</TabsTrigger>
           <TabsTrigger value="matrix" className="gap-1.5"><Settings2 className="h-3.5 w-3.5" /> Permission Matrix</TabsTrigger>
@@ -106,6 +108,7 @@ function StatTile({ icon: Icon, label, value, tone }: { icon: LucideIcon; label:
 /* ================================================================== */
 
 function RolesManager() {
+  const canEdit = useCan("settings", "edit");
   const { roles, isLoading } = useRoles();
   const deleteRole = useDeleteRole();
   const duplicateRole = useDuplicateRole();
@@ -119,9 +122,9 @@ function RolesManager() {
           <CardTitle className="text-sm">Roles</CardTitle>
           <CardDescription>Role-based permission groups. Users inherit their role's permissions.</CardDescription>
         </div>
-        <Button size="sm" className="gap-1.5" onClick={() => setCreating(true)}>
+        {canEdit && <Button size="sm" className="gap-1.5" onClick={() => setCreating(true)}>
           <Plus className="h-4 w-4" /> New role
-        </Button>
+        </Button>}
       </CardHeader>
       <CardContent className="pt-0">
         {isLoading ? (
@@ -147,12 +150,13 @@ function RolesManager() {
                     </div>
                   </div>
                 </div>
-                <div className="mt-3 flex items-center gap-1">
+                {canEdit && <div className="mt-3 flex items-center gap-1">
                   <Button variant="outline" size="sm" className="gap-1 text-[13px]" onClick={() => setEditing(r)}>
                     <Settings2 className="h-3.5 w-3.5" /> Configure
                   </Button>
                   <Button
                     variant="ghost" size="sm" className="gap-1 text-[13px]"
+                    aria-label={`Duplicate ${r.name}`}
                     onClick={() => duplicateRole.mutate(r.id)}
                   >
                     <Copy className="h-3.5 w-3.5" />
@@ -162,12 +166,23 @@ function RolesManager() {
                       variant="ghost"
                       size="sm"
                       className="gap-1 text-[13px] ml-auto text-destructive hover:text-destructive"
-                      onClick={() => deleteRole.mutate(r.id)}
+                      aria-label={`Delete ${r.name}`}
+                      onClick={() =>
+                        openConfirm({
+                          title: `Delete ${r.name}?`,
+                          description: r.assignedCount > 0
+                            ? "People still hold this role. Give them another one first."
+                            : "The role and its permission rules will be removed.",
+                          tone: "destructive",
+                          confirmLabel: "Delete",
+                          onConfirm: () => deleteRole.mutateAsync(r.id).then(() => undefined).catch(() => undefined),
+                        })
+                      }
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   )}
-                </div>
+                </div>}
               </div>
             ))}
           </div>
@@ -190,6 +205,7 @@ function RolesManager() {
 /* ================================================================== */
 
 function PositionsManager() {
+  const canEdit = useCan("settings", "edit");
   const { items: positions, isLoading, remove } = usePositions();
   const [editing, setEditing] = React.useState<Position | null>(null);
   const [creating, setCreating] = React.useState(false);
@@ -201,9 +217,9 @@ function PositionsManager() {
           <CardTitle className="text-sm">Positions</CardTitle>
           <CardDescription>Position-based permissions stack on top of role permissions. A user's effective access = role + position.</CardDescription>
         </div>
-        <Button size="sm" className="gap-1.5" onClick={() => setCreating(true)}>
+        {canEdit && <Button size="sm" className="gap-1.5" onClick={() => setCreating(true)}>
           <Plus className="h-4 w-4" /> New position
-        </Button>
+        </Button>}
       </CardHeader>
       <CardContent className="pt-0">
         {isLoading ? (
@@ -222,7 +238,7 @@ function PositionsManager() {
                     <p className="mt-1 text-[11px] text-muted-foreground">{p.employeeCount ?? 0} employees</p>
                   </div>
                 </div>
-                <div className="mt-3 flex items-center gap-1">
+                {canEdit && <div className="mt-3 flex items-center gap-1">
                   <Button variant="outline" size="sm" className="gap-1 text-[13px]" onClick={() => setEditing(p)}>
                     <Settings2 className="h-3.5 w-3.5" /> Configure
                   </Button>
@@ -230,11 +246,22 @@ function PositionsManager() {
                     variant="ghost"
                     size="sm"
                     className="gap-1 text-[13px] ml-auto text-destructive hover:text-destructive"
-                    onClick={() => remove(p.id).catch(() => undefined)}
+                    aria-label={`Delete ${p.name}`}
+                    onClick={() =>
+                      openConfirm({
+                        title: `Delete ${p.name}?`,
+                        description: (p.employeeCount ?? 0) > 0
+                          ? "People still hold this position. Give them another one first."
+                          : "The position and its permission rules will be removed.",
+                        tone: "destructive",
+                        confirmLabel: "Delete",
+                        onConfirm: () => remove(p.id).then(() => undefined).catch(() => undefined),
+                      })
+                    }
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
-                </div>
+                </div>}
               </div>
             ))}
           </div>
@@ -291,12 +318,13 @@ function PermissionEditor({
 
   // Position permissions are fetched separately (not embedded on the base Position row) — seed once loaded.
   const seededRef = React.useRef(false);
+  const createdPositionId = React.useRef<string | null>(null);
   React.useEffect(() => {
-    if (!isRole && !isNew && !seededRef.current && !positionPerms.isLoading) {
+    if (!isRole && !isNew && !seededRef.current && positionPerms.query.isSuccess) {
       setPerms(clonePermissions(positionPerms.permissions));
       seededRef.current = true;
     }
-  }, [isRole, isNew, positionPerms.isLoading, positionPerms.permissions]);
+  }, [isRole, isNew, positionPerms.query.isSuccess, positionPerms.permissions]);
 
   const saving = isRole
     ? createRole.isPending || updateRole.isPending
@@ -345,21 +373,22 @@ function PermissionEditor({
           await updateRole.mutateAsync({ id: entity.id, patch: data });
         }
       } else if (isNew) {
-        const created = await createPosition({ name, description });
-        await updatePositionPerms.mutateAsync({ positionId: created.id, permissions: perms });
+        // Created once: a retry after refused permissions must not add it again.
+        createdPositionId.current ??= (await createPosition({ name, description })).id;
+        await updatePositionPerms.mutateAsync({ positionId: createdPositionId.current, permissions: perms });
       } else if (entity) {
         await updatePosition(entity.id, { name, description });
         await updatePositionPerms.mutateAsync({ positionId: entity.id, permissions: perms });
       }
       onClose();
-    } catch (err) {
-      // Mutation hooks surface most errors via toast already; this is a
-      // fallback so unexpected failures (e.g. position create) aren't silent.
-      toast.error(err instanceof Error ? err.message : "Failed to save");
+    } catch {
+      // Every mutation above shows its own error toast; keep the editor open.
     }
   };
 
   const loadingInitialPerms = !isRole && !isNew && positionPerms.isLoading;
+  // Saving replaces every rule, so never save over rules that failed to load.
+  const permsUnavailable = !isRole && !isNew && !positionPerms.query.isSuccess;
 
   return (
     <OrbitaDialog open onOpenChange={(v) => !v && onClose()}>
@@ -438,6 +467,8 @@ function PermissionEditor({
 
           {loadingInitialPerms ? (
             <p className="py-8 text-center text-sm text-muted-foreground">Loading current permissions…</p>
+          ) : permsUnavailable ? (
+            <p className="py-8 text-center text-sm text-destructive">Couldn&apos;t load this position&apos;s permissions. Close and try again.</p>
           ) : (
             <div className="overflow-x-auto scrollbar-thin rounded-xl border border-border">
               <table className="w-full text-sm">
@@ -502,7 +533,7 @@ function PermissionEditor({
         </OrbitaDialogBody>
         <OrbitaDialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={handleSave} disabled={saving} className="gap-1.5">
+          <Button onClick={handleSave} disabled={saving || permsUnavailable} className="gap-1.5">
             <Check className="h-4 w-4" /> {isNew ? "Create" : "Save changes"}
           </Button>
         </OrbitaDialogFooter>

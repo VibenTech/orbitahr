@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/orbita-sheet";
 import { ConfirmDialogRenderer } from "@/components/shared/confirm-dialog";
 import { toast } from "sonner";
+import { hasLeft } from "@/lib/employee-status";
 import { cn } from "@/lib/utils";
 import { Check, ChevronLeft, ChevronRight, ShieldCheck } from "lucide-react";
 import type { FieldDef } from "@/components/shared/form-field";
@@ -36,11 +37,6 @@ const TONE_BG: Record<string, string> = {
   info: "bg-info/10 text-info ring-info/20",
   emerald: "bg-accent text-accent-foreground ring-accent/30",
 };
-
-/** Terminated employees stay on record but are no longer pickable for new work. */
-function hasLeft(e: { status?: string | null }): boolean {
-  return String(e.status ?? "").toUpperCase() === "TERMINATED";
-}
 
 export function ModalHost() {
   const { open, action, closeAction, confirmOpen, confirm, closeConfirm } = useModalStore();
@@ -67,8 +63,8 @@ export function ModalHost() {
   const modulePerm = permAction === "edit" && !editPerm.allowed && createPerm.allowed ? createPerm : editPerm;
   // Fields that were never meant for this person, so hiding them isn't worth a notice.
   const notForMe = React.useCallback(
-    (f: FieldDef) => (!!f.forOthers && modulePerm.scope === "own") || (!!f.managersOnly && !canManage),
-    [modulePerm.scope, canManage],
+    (f: FieldDef) => (!!f.forOthers && modulePerm.scope === "own") || (!!f.managersOnly && !canManage) || (!!f.createOnly && action?.crudMode === "update"),
+    [modulePerm.scope, canManage, action?.crudMode],
   );
   const filterFields = React.useCallback(
     (fields: FieldDef[]): FieldDef[] => {
@@ -239,7 +235,7 @@ export function ModalHost() {
           for (const f of allFields) {
             // fieldMap maps form field name → entity field name
             const entityKey = action.fieldMap?.[f.name] ?? f.name;
-            let v = record[entityKey] ?? record[f.name];
+            let v = f.loadFrom ? record[f.loadFrom] : record[entityKey] ?? record[f.name];
             // Currency pickers hold codes; records carry an id plus the code.
             if (f.optionsSource === "currencies" && typeof record.currency === "string") v = record.currency;
             if (v === undefined || v === null) continue;
@@ -297,6 +293,12 @@ export function ModalHost() {
       if (f.required && empty) {
         errs[f.name] = `${f.label} is required`;
         return;
+      }
+      if (f.type === "number" && !empty) {
+        const n = Number(v);
+        if (Number.isNaN(n)) errs[f.name] = `${f.label} must be a number`;
+        else if (f.min !== undefined && n < f.min) errs[f.name] = `${f.label} must be ${f.min} or more`;
+        else if (f.max !== undefined && n > f.max) errs[f.name] = `${f.label} must be ${f.max} or less`;
       }
       if (f.type === "email" && v) {
         const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v));
@@ -509,7 +511,7 @@ export function ModalHost() {
         <OrbitaSheetContent size={sheetSize} side="right">
           <OrbitaSheetHeader
             title={action.title}
-            description={isMultiStep ? `${action.description} · Step ${currentStep + 1} of ${totalSteps}` : action.description}
+            description={[action.description, isMultiStep && `Step ${currentStep + 1} of ${totalSteps}`].filter(Boolean).join(" · ") || undefined}
             icon={headerIcon}
           />
           <OrbitaSheetBody>

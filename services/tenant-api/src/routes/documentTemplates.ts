@@ -40,6 +40,21 @@ function transformTemplate(row: any) {
   };
 }
 
+const PLACEHOLDERS = ['employeeName', 'firstName', 'lastName', 'email', 'position', 'department', 'salary', 'startDate', 'today'] as const;
+type LetterVars = Record<(typeof PLACEHOLDERS)[number], string>;
+
+/** A misspelled placeholder would print as a blank in a signed letter, so it is refused when the template is saved. */
+function unknownPlaceholders(text: string): string[] {
+  const used = [...text.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]!);
+  return [...new Set(used)].filter((key) => !(PLACEHOLDERS as readonly string[]).includes(key));
+}
+
+const placeholderCheck = body('body').optional().custom((text: unknown) => {
+  const unknown = unknownPlaceholders(String(text ?? ''));
+  if (unknown.length === 0) return true;
+  throw new Error(`Unknown placeholder {{${unknown[0]}}}. Use one of: ${PLACEHOLDERS.join(', ')}`);
+});
+
 /** Resolve {{variable}} placeholders in the template body. */
 function resolveVariables(text: string, vars: Record<string, string>): string {
   return text.replace(/\{\{(\w+)\}\}/g, (_, key: string) => vars[key] ?? '');
@@ -70,12 +85,13 @@ function generatePdfBuffer(title: string, renderedBody: string): Promise<Buffer>
   });
 }
 
-async function buildVariableMap(db: any, employeeId: string, workspaceId: string): Promise<Record<string, string> | null> {
+async function buildVariableMap(db: any, employeeId: string, workspaceId: string): Promise<LetterVars | null> {
   const employee = await db.employee.findFirst({
     where: { id: employeeId, workspaceId, deletedAt: null },
     select: {
       firstName: true, lastName: true, email: true, startDate: true, salary: true, jobTitle: true,
-      compensations: { where: { effectiveTo: null }, take: 1, select: { baseSalary: true, payFrequency: true } },
+      compensations: { where: { effectiveTo: null }, take: 1, select: { baseSalary: true, payFrequency: true, currency: { select: { code: true } } } },
+      currency: { select: { code: true } },
       department: { select: { name: true } },
       position: { select: { name: true } },
     },
@@ -84,6 +100,8 @@ async function buildVariableMap(db: any, employeeId: string, workspaceId: string
   // Yearly pay, from the record payroll uses; Employee.salary is a legacy fallback. Both are in cents.
   const pay = employee.compensations[0];
   const annualCents: number | null = pay ? pay.baseSalary * (PAY_PERIODS_PER_YEAR[pay.payFrequency] ?? 12) : employee.salary;
+  const currency = pay?.currency?.code ?? employee.currency?.code
+    ?? (await db.currency.findFirst({ where: { isBase: true, deletedAt: null }, select: { code: true } }))?.code ?? '';
   const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   const startDate = employee.startDate ? new Date(employee.startDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
   return {
@@ -93,7 +111,7 @@ async function buildVariableMap(db: any, employeeId: string, workspaceId: string
     email: employee.email ?? '',
     position: employee.position?.name ?? employee.jobTitle ?? '',
     department: employee.department?.name ?? '',
-    salary: annualCents != null ? (annualCents / 100).toLocaleString('en-US') : '',
+    salary: annualCents != null ? `${currency} ${(annualCents / 100).toLocaleString('en-US')}`.trim() : '',
     startDate,
     today,
   };
@@ -133,6 +151,7 @@ router.post(
   requirePermission('document:edit'),
   body('name').trim().notEmpty().withMessage('name is required'),
   body('body').trim().notEmpty().withMessage('body is required'),
+  placeholderCheck,
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
@@ -151,7 +170,7 @@ router.post(
 );
 
 // ── PATCH /api/document-templates/:id ────────────────────────────────────────
-router.patch('/:id', requirePermission('document:edit'), param('id').notEmpty(), validateRequest, async (req: Request, res: Response): Promise<void> => {
+router.patch('/:id', requirePermission('document:edit'), param('id').notEmpty(), placeholderCheck, validateRequest, async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
     const workspaceId = req.user!.workspaceId!;
@@ -206,9 +225,9 @@ router.get('/:id/preview', requirePermission('document:view'), param('id').notEm
     }
     const vars = employeeId ? await buildVariableMap(db, employeeId, workspaceId) : null;
     if (employeeId && !vars) { res.status(404).json(errorResponse('Employee not found')); return; }
-    const sample: Record<string, string> = {
+    const sample: LetterVars = {
       employeeName: 'Jane Doe', firstName: 'Jane', lastName: 'Doe', email: 'jane.doe@example.com',
-      position: 'Software Engineer', department: 'Engineering', salary: '85,000',
+      position: 'Software Engineer', department: 'Engineering', salary: 'USD 85,000',
       startDate: 'January 1, 2026', today: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
     };
     const renderedBody = resolveVariables(template.body, vars ?? sample);
@@ -228,7 +247,7 @@ router.post(
   '/:id/generate',
   requirePermission('document:create'),
   param('id').notEmpty(),
-  body('employeeId').notEmpty().withMessage('employeeId is required'),
+  body('employeeId').notEmpty().withMessage('Choose an employee'),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {

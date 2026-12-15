@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
-import { body, param, query, validationResult } from 'express-validator';
+import { body, param, query, validationResult, type ValidationError } from 'express-validator';
 import { UserRole } from '../types';
 import { escapeFreeTextOptional } from '../utils/sanitizeText';
 
@@ -7,6 +7,13 @@ import { escapeFreeTextOptional } from '../utils/sanitizeText';
 export const PASSWORD_POLICY_MIN = 8;
 /** Max length applied to passwords on all auth-facing endpoints including login payloads. */
 export const PASSWORD_POLICY_MAX = 128;
+
+/** A rule without its own message says only "Invalid value"; name the field instead: `durationWeeks` → "Duration weeks isn't valid". */
+function describeError(error: ValidationError): string {
+  if (error.msg !== 'Invalid value' || error.type !== 'field') return String(error.msg);
+  const words = (error.path.split('.').pop() ?? '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
+  return words ? `${words[0]!.toUpperCase()}${words.slice(1)} isn't valid` : 'Some of the details are not valid';
+}
 
 // Validation error handler
 export const handleValidationErrors = (
@@ -16,10 +23,11 @@ export const handleValidationErrors = (
 ) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
-    const errorDetails = errors.array().map((e) => e.msg).join('; ');
+    // Shown to people as it is, so each problem is said once and without a technical prefix.
+    const errorDetails = [...new Set(errors.array().map(describeError))].join('; ');
     return res.status(400).json({
       success: false,
-      message: `Validation failed: ${errorDetails}`,
+      message: errorDetails,
       errors: errors.array(),
     });
   }

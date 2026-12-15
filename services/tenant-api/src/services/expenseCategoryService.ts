@@ -72,6 +72,12 @@ export class ExpenseCategoryService {
 
     const data: Prisma.ExpenseCategoryUpdateInput = {};
     if (typeof patch.name === 'string' && patch.name.trim()) data.name = patch.name.trim();
+    if (typeof patch.code === 'string' && patch.code.trim()) {
+      const code = patch.code.trim().toLowerCase();
+      const taken = await db.expenseCategory.findFirst({ where: { code, id: { not: id } }, select: { id: true } });
+      if (taken) throw new Error('A category with this code already exists');
+      data.code = code;
+    }
     if (typeof patch.sortOrder === 'number') data.sortOrder = patch.sortOrder;
     if (typeof patch.isActive === 'boolean') data.isActive = patch.isActive;
     if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null;

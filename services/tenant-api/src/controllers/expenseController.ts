@@ -281,6 +281,21 @@ export class ExpenseController {
     }
   }
 
+  // GET /api/expenses/categories/:id
+  async getCategory(req: Request, res: Response): Promise<void> {
+    try {
+      const row = await expenseCategoryService.getById(req.params.id as string, getDb(req));
+      if (!row) {
+        res.status(404).json(errorResponse('Category not found'));
+        return;
+      }
+      res.json({ success: true, data: row });
+    } catch (error) {
+      logApiError(req, 'expenses.categories.get', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load expense category')));
+    }
+  }
+
   // POST /api/expenses/categories
   async createCategory(req: Request, res: Response): Promise<void> {
     try {

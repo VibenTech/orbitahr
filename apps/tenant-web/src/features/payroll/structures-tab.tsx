@@ -12,11 +12,11 @@ import { useCan } from "@/hooks/use-permission";
 import { useBaseCurrency } from "@/hooks/use-base-currency";
 import { formatCurrency } from "@/lib/format-currency";
 import { apiRequest } from "@/lib/api/client";
-import { openActionById } from "@/lib/orbita/action-registry";
+import { openActionById, openEditSheet } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { LayoutTemplate, Plus, Trash2, Pencil } from "lucide-react";
+import { LayoutTemplate, ListPlus, Plus, Trash2, Pencil } from "lucide-react";
 import type { PayrollComponent, SalaryStructure, SalaryStructureComponent } from "@/types";
 
 /* ------------------------------------------------------------------ */
@@ -121,9 +121,19 @@ export function StructuresTab() {
                 </CardDescription>
               </div>
               {canEdit && (
-                <Button variant="outline" size="sm" className="shrink-0 gap-1.5" onClick={() => setEditing(s)}>
-                  <Pencil className="h-3.5 w-3.5" /> Components
-                </Button>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Edit ${s.name}`}
+                    onClick={() => openEditSheet("create-salary-structure", s.id, "salaryStructures")}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditing(s)}>
+                    <ListPlus className="h-3.5 w-3.5" /> Components
+                  </Button>
+                </div>
               )}
             </CardHeader>
             <CardContent>
@@ -211,6 +221,12 @@ function StructureComponentsDialog({
   const available = components.filter((c) => c.isActive !== false && !used.has(c.id));
   const byId = new Map(components.map((c) => [c.id, c]));
 
+  // Only these bring the employee's own salary onto the payslip; a fixed extra doesn't.
+  const paysBase = lines.some((l) => {
+    const head = byId.get(l.componentId);
+    return head?.code === "basic" || (head?.type === "EARNING" && head.calcType !== "FIXED");
+  });
+
   const addLine = (componentId: string) => {
     if (!componentId) return;
     setLines((prev) => [...prev, { componentId, amount: "", percentOfBase: "" }]);
@@ -279,6 +295,7 @@ function StructureComponentsDialog({
                     {baseCurrency.symbol}
                     <input
                       type="number"
+                      min={0}
                       className="h-8 w-24 rounded-md border bg-background px-2 text-right text-[13px] tabular-nums"
                       placeholder={head?.defaultAmount != null ? String(head.defaultAmount) : "0"}
                       value={line.amount}
@@ -293,6 +310,7 @@ function StructureComponentsDialog({
                   <label className="flex items-center gap-1 text-[13px] text-muted-foreground">
                     <input
                       type="number"
+                      min={0}
                       className="h-8 w-20 rounded-md border bg-background px-2 text-right text-[13px] tabular-nums"
                       placeholder={head?.defaultPercent != null ? String(head.defaultPercent) : "0"}
                       value={line.percentOfBase}
@@ -361,7 +379,16 @@ function StructureComponentsDialog({
                     confirmLabel: "Save anyway",
                     onConfirm: save,
                   })
-                : save()
+                : !paysBase
+                  ? openConfirm({
+                      title: "Save without base pay?",
+                      description:
+                        "Nothing here pays the employee's base salary, so they would only receive the amounts listed. Add Basic Salary to include it.",
+                      tone: "destructive",
+                      confirmLabel: "Save anyway",
+                      onConfirm: save,
+                    })
+                  : save()
             }
             disabled={saving}
           >

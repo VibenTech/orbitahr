@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api/client";
 import type {
   WellnessStats,
@@ -9,7 +9,7 @@ import type {
 } from "@/types";
 
 const QK = {
-  programs: ["wellness-programs"] as const,
+  programs: ["wellness"] as const, // the key useWellness() lists programs under
   stats: ["wellness-stats"] as const,
   participation: (programId?: string) =>
     programId
@@ -17,6 +17,13 @@ const QK = {
       : (["wellness-participation"] as const),
   leaderboard: (id: string) => ["wellness-leaderboard", id] as const,
 };
+
+/** Signing up or logging progress changes the counts, scores and leaderboards too. */
+function refreshParticipation(qc: QueryClient) {
+  for (const key of [...QK.programs, ...QK.stats, "wellness-participation", "wellness-leaderboard"]) {
+    qc.invalidateQueries({ queryKey: [key] });
+  }
+}
 
 // ── Stats ────────────────────────────────────────────────────────────────────
 
@@ -71,8 +78,7 @@ export function useEnrollInProgram() {
       return res.data;
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: QK.programs });
-      qc.invalidateQueries({ queryKey: ["wellness-participation"] });
+      refreshParticipation(qc);
     },
   });
 }
@@ -100,8 +106,7 @@ export function useUpdateParticipation() {
       return res.data;
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["wellness-participation"] });
-      qc.invalidateQueries({ queryKey: QK.programs });
+      refreshParticipation(qc);
     },
   });
 }

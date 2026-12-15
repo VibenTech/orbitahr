@@ -83,6 +83,9 @@ Further rules:
 | Compensation: base salary > 0; only the open record is editable | `Base salary must be greater than zero` / `Only the current (open) compensation record can be edited — create a new one to revise it` |
 | Salary revision: salary > 0; can't predate the latest revision | `Effective date cannot be before the latest salary revision` |
 
+- A draft run's details can be edited; once generated, reopen it first.
+- Component amounts can't be negative and percentages stay within 0–100.
+
 ## Permissions
 <!-- BEGIN:defaults payroll -->
 | Module | Super Admin | HR Manager | People Manager | Employee |
@@ -105,8 +108,8 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | GET | `/api/payroll/:id` | `payroll:view` |
 | POST | `/api/payroll` | `payroll:create` |
 | DELETE | `/api/payroll/:id` | `payroll:delete` |
-| PATCH | `/api/payroll/:id` | `payroll:approve` |
-| PUT | `/api/payroll/:id` | `payroll:approve` |
+| PATCH | `/api/payroll/:id` | any of `payroll:approve`, `payroll:edit` |
+| PUT | `/api/payroll/:id` | any of `payroll:approve`, `payroll:edit` |
 | POST | `/api/payroll/:id/generate` | `payroll:edit` |
 | POST | `/api/payroll/:id/approve` | `payroll:approve` |
 | POST | `/api/payroll/:id/mark-paid` | `payroll:approve` |

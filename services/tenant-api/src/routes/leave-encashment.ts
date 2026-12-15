@@ -17,7 +17,7 @@ const validateList = [
 const validateCreate = [
   body('leaveTypeId').isString().trim().notEmpty().withMessage('Leave type is required'),
   body('days').isFloat({ gt: 0 }).withMessage('Days must be greater than zero'),
-  body('employeeId').optional().isString().trim().notEmpty().withMessage('employeeId must be a non-empty string'),
+  body('employeeId').optional().isString().trim().notEmpty().withMessage('Choose an employee'),
   body('notes').optional().isString().trim().isLength({ max: 500 }).withMessage('Notes must be at most 500 characters'),
   validateRequest,
 ];
@@ -44,8 +44,9 @@ router.delete('/:id', requirePermission('leave-encashment:delete'), controller.r
 // Generic status-change entry point (mirrors approve/reject below) — the
 // module UI's bulk/single-row actions call this rather than the dedicated
 // routes, so it carries the same approve-permission gate.
-router.patch('/:id', requirePermission('leave-encashment:approve'), controller.update);
-router.put('/:id', requirePermission('leave-encashment:approve'), controller.update);
+// Changing a pending request's days or type takes `edit`; the controller tells them apart.
+router.patch('/:id', requireAnyPermission(['leave-encashment:approve', 'leave-encashment:edit']), controller.update);
+router.put('/:id', requireAnyPermission(['leave-encashment:approve', 'leave-encashment:edit']), controller.update);
 
 // Self-service cancel (the service additionally restricts it to the requester's
 // own PENDING row) + HR/Admin approve/reject.

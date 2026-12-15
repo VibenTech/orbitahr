@@ -46,6 +46,8 @@ PENDING ──approve──► APPROVED ──reimburse──► REIMBURSED
 | Sequential status transitions only | `Cannot transition expense from X to Y` |
 | Category code unique and required | `A category with this code already exists` |
 
+- **Categories** — HR adds, renames, reorders and deactivates them. A code is unique. Claims can't use an inactive category from the form.
+
 ## Permissions
 <!-- BEGIN:defaults expense -->
 | Module | Super Admin | HR Manager | People Manager | Employee |
@@ -63,6 +65,7 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 |---|---|---|
 | GET | `/api/expenses/categories` | Any signed-in user |
 | POST | `/api/expenses/categories` | `settings:edit` |
+| GET | `/api/expenses/categories/:id` | Any signed-in user |
 | PATCH | `/api/expenses/categories/:id` | `settings:edit` |
 | DELETE | `/api/expenses/categories/:id` | `settings:edit` |
 | GET | `/api/expenses/analytics` | `expense:view` |

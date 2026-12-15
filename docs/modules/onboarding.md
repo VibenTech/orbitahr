@@ -21,7 +21,7 @@ start ──► IN_PROGRESS ──(all tasks done, or status set)──► COMPL
                └──► CANCELLED                (untick a task) ─┘──► back to IN_PROGRESS
 ```
 
-1. **Start** — `POST /api/onboarding` with the employee, start date, optional target date and notes. The employee must belong to this workspace, and can't already have an `IN_PROGRESS` process (`Onboarding process already exists for this employee`).
+1. **Start** — `POST /api/onboarding` with the employee, start date, optional target date and notes. The employee must belong to this workspace, and can't already have an `IN_PROGRESS` process (`Onboarding process already exists for this employee`). A cancelled or archived process is replaced by the new one; a completed one blocks another unless the person has since left and come back. The target date can't be before the start date.
 2. In one transaction the process is created as `IN_PROGRESS` with the **13 default tasks**, and the employee's status becomes `ONBOARDING`.
 3. The new hire gets an in-app *"Welcome! Your onboarding has started"* notification and an onboarding email (if that email type is enabled in [email settings](settings.md)).
 4. **Tasks** are toggled with `PATCH /api/onboarding/tasks/:taskId/toggle`. Ticking the **last** open task completes the process automatically and sets the employee `ACTIVE`. Unticking a task on a completed process reopens it (`IN_PROGRESS`, employee back to `ONBOARDING`).

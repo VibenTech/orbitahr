@@ -6,14 +6,30 @@ import { getDb } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { getFieldRule, canSeeField } from '../utils/fieldAccess';
+import { resolveEmployeeScope, isEmployeeInScope } from '../utils/employeeScope';
+import { isDecidingOwnRequest, OWN_PAY } from '../utils/ownDecision';
+
+const OUT_OF_SCOPE = 'Access denied: employee out of scope';
 
 export class SalaryRevisionController {
   // GET /api/salary-revisions
   async list(req: Request, res: Response): Promise<void> {
     try {
+      const scope = await resolveEmployeeScope(req, 'payroll', 'view');
+      if (!scope) {
+        res.status(403).json(errorResponse('Insufficient permissions'));
+        return;
+      }
       const employeeId = typeof req.query.employeeId === 'string' ? req.query.employeeId : undefined;
+      if (employeeId && !isEmployeeInScope(scope, employeeId)) {
+        res.status(403).json(errorResponse(OUT_OF_SCOPE));
+        return;
+      }
       const rows = await salaryRevisionService.list(req.user!.workspaceId!, getDb(req), employeeId);
-      res.json({ success: true, data: rows });
+      const canSeeBase = canSeeField(getFieldRule(req, 'payroll', 'view'), 'base_salary');
+      const visible = rows.filter((r) => isEmployeeInScope(scope, r.employeeId));
+      res.json({ success: true, data: canSeeBase ? visible : visible.map((r) => ({ ...r, salary: null, changePercent: null })) });
     } catch (error) {
       logApiError(req, 'salary-revisions.list', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load salary revisions')));
@@ -24,6 +40,15 @@ export class SalaryRevisionController {
   async create(req: Request, res: Response): Promise<void> {
     try {
       const body = req.body ?? {};
+      const scope = await resolveEmployeeScope(req, 'payroll', 'edit');
+      if (!scope || !isEmployeeInScope(scope, body.employeeId)) {
+        res.status(403).json(errorResponse(OUT_OF_SCOPE));
+        return;
+      }
+      if (isDecidingOwnRequest(req.user!, body.employeeId)) {
+        res.status(403).json(errorResponse(OWN_PAY));
+        return;
+      }
       const row = await salaryRevisionService.create(
         {
           employeeId: body.employeeId,

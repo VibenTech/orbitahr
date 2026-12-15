@@ -213,7 +213,7 @@ router.post(
   '/:id/nominate',
   requirePermission('recognition:create'),
   param('id').notEmpty(),
-  body('nomineeId').notEmpty().withMessage('nomineeId is required'),
+  body('nomineeId').notEmpty().withMessage('Choose who to nominate'),
   body('note').optional().trim().isLength({ max: 500 }),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {

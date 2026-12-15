@@ -1,9 +1,11 @@
+import type { PrismaClient } from '@prisma/tenant-client';
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { body, param } from 'express-validator';
 import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import { getDb, getTenantSlug } from '../utils/getDb';
+import { calendarDay, getWorkspaceTimezone } from '../utils/workspaceTime';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { resolveWidestScope, type PermissionScope } from '../utils/permissionScope';
@@ -355,7 +357,7 @@ router.get(
 router.post(
   '/maintenance',
   requirePermission('asset:edit'),
-  body('assetId').notEmpty().withMessage('assetId is required'),
+  body('assetId').notEmpty().withMessage('Choose an asset'),
   body('type').optional().isString(),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
@@ -380,11 +382,7 @@ router.post(
         },
         include: { asset: { select: { name: true, tag: true } } },
       });
-      // Optionally flip asset to IN_REPAIR when a repair is in progress
-      if (type === 'Repair' && status === 'In Progress') {
-        await (db as any).asset.update({ where: { id: assetId }, data: { status: 'IN_REPAIR' } });
-        await logHistory(db, workspaceId, assetId, 'MAINTENANCE', { newStatus: 'IN_REPAIR', notes: `Maintenance: ${type}` });
-      }
+      if (isRepairUnderWay(type, status)) await markInRepair(db, workspaceId, assetId, req.user!.employeeId ?? null);
       res.status(201).json(successResponse(transformMaintenance(row), 'Maintenance scheduled'));
     } catch (err) {
       logApiError(req, 'assets.POST_maintenance', err);
@@ -392,6 +390,19 @@ router.post(
     }
   },
 );
+
+function isRepairUnderWay(type: unknown, status: unknown): boolean {
+  return String(type).toUpperCase() === 'REPAIR' && status === 'In Progress';
+}
+
+/** Takes the asset out of circulation while it is being repaired; a retired one stays retired. */
+async function markInRepair(db: PrismaClient, workspaceId: string, assetId: string, byEmployeeId: string | null): Promise<void> {
+  const { count } = await db.asset.updateMany({
+    where: { id: assetId, workspaceId, status: { in: ['AVAILABLE', 'ASSIGNED'] } },
+    data: { status: 'IN_REPAIR' },
+  });
+  if (count > 0) await logHistory(db, workspaceId, assetId, 'MAINTENANCE', { newStatus: 'IN_REPAIR', byEmployeeId, notes: 'Maintenance: Repair' });
+}
 
 // PATCH/PUT /api/assets/maintenance/:id
 const updateMaintenance = async (req: Request, res: Response): Promise<void> => {
@@ -424,6 +435,9 @@ const updateMaintenance = async (req: Request, res: Response): Promise<void> => 
         const back = asset.assignedToEmployeeId ? 'ASSIGNED' : 'AVAILABLE';
         await (db as any).asset.update({ where: { id: existing.assetId }, data: { status: back } });
       }
+    }
+    if (isRepairUnderWay(data.type ?? existing.type, status)) {
+      await markInRepair(db, req.user!.workspaceId!, existing.assetId, req.user!.employeeId ?? null);
     }
     const row = await (db as any).assetMaintenance.update({
       where: { id }, data, include: { asset: { select: { name: true, tag: true } } },
@@ -572,6 +586,16 @@ router.post(
   },
 );
 
+/** The asset already carrying this serial number, if any: one physical item is one record. */
+async function assetWithSerial(db: PrismaClient, workspaceId: string, serial: unknown, exceptId?: string): Promise<{ tag: string; name: string } | null> {
+  const value = typeof serial === 'string' ? serial.trim() : '';
+  if (!value) return null;
+  return db.asset.findFirst({
+    where: { workspaceId, deletedAt: null, serial: { equals: value, mode: 'insensitive' }, ...(exceptId ? { id: { not: exceptId } } : {}) },
+    select: { tag: true, name: true },
+  });
+}
+
 const moneyRules = ['currentValue', 'value', 'purchasePrice', 'purchaseCost'].map((field) =>
   body(field).optional({ values: 'falsy' }).isFloat({ min: 0 }).withMessage('Cost and value must be zero or more'),
 );
@@ -595,6 +619,9 @@ router.post(
       const createRule = expandFieldRule(getFieldRule(req, 'asset', 'create'), writeMap);
       const violations = disallowedWriteFields(b ?? {}, createRule, ASSET_WRITE_ALWAYS_ALLOW);
       if (violations.length > 0) { res.status(403).json(errorResponse(`Not permitted to edit: ${violations.join(', ')}`)); return; }
+
+      const clash = await assetWithSerial(db, workspaceId, b.serialNumber ?? b.serial);
+      if (clash) { res.status(409).json(errorResponse(`Serial number already registered on ${clash.tag} (${clash.name})`)); return; }
 
       const tag = b.assetTag || b.tag || await generateTag(db, workspaceId);
       const categoryId = await ensureCategory(db, b.category ?? 'other');
@@ -680,6 +707,9 @@ const updateAsset = async (req: Request, res: Response): Promise<void> => {
     const violations = disallowedWriteFields(b ?? {}, editRule, ASSET_WRITE_ALWAYS_ALLOW);
     if (violations.length > 0) { res.status(403).json(errorResponse(`Not permitted to edit: ${violations.join(', ')}`)); return; }
 
+    const clash = await assetWithSerial(db, req.user!.workspaceId!, b.serialNumber ?? b.serial, req.params.id as string);
+    if (clash) { res.status(409).json(errorResponse(`Serial number already registered on ${clash.tag} (${clash.name})`)); return; }
+
     const data: any = {};
     if (b.name !== undefined) data.name = b.name;
     if (b.assetTag !== undefined || b.tag !== undefined) data.tag = b.assetTag ?? b.tag;
@@ -718,7 +748,8 @@ router.post(
   '/:id/assign',
   requirePermission('asset:edit'),
   param('id').notEmpty(),
-  body('employeeId').notEmpty().withMessage('employeeId is required'),
+  body('employeeId').notEmpty().withMessage('Choose an employee'),
+  body('expectedReturn').optional({ values: 'falsy' }).isISO8601().withMessage('Expected return must be a valid date'),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
@@ -726,6 +757,10 @@ router.post(
       const workspaceId = req.user!.workspaceId!;
       const id = String(req.params['id']);
       const { employeeId, expectedReturn, condition, notes } = req.body;
+      if (expectedReturn && String(expectedReturn).slice(0, 10) < calendarDay(new Date(), await getWorkspaceTimezone(workspaceId, db)).toISOString().slice(0, 10)) {
+        res.status(400).json(errorResponse('The expected return date is already in the past'));
+        return;
+      }
 
       const existing = await (db as any).asset.findFirst({ where: { id, workspaceId: req.user!.workspaceId!, deletedAt: null } });
       if (!existing) { res.status(404).json(errorResponse('Asset not found')); return; }

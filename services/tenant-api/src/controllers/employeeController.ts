@@ -1,3 +1,4 @@
+import { isDecidingOwnRequest, OWN_PAY } from '../utils/ownDecision';
 import type { Request, Response } from 'express';
 import { sendCrudError } from '../utils/httpError';
 import type { PrismaClient } from '@prisma/tenant-client';
@@ -7,6 +8,7 @@ import { roleService } from '../services/roleService';
 import { auditService } from '../services/auditService';
 import { resolveWidestScope } from '../utils/permissionScope';
 import { getDb, getTenantSlug } from '../utils/getDb';
+import { assertCanGrantPosition, assertCanManageLogin, type GrantActor } from '../utils/grantCeiling';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
@@ -69,10 +71,15 @@ async function applyRoleAssignment(
   userId: string | null,
   roleIdRaw: unknown,
   db: PrismaClient,
-): Promise<'assigned' | 'skipped' | 'noop'> {
+): Promise<'assigned' | 'noop' | { refused: string }> {
   if (typeof roleIdRaw !== 'string' || !roleIdRaw.trim() || roleIdRaw === '__none__') return 'noop';
   const user = req.user!;
-  if (!user.isSuperAdmin && !user.permissions.includes('settings:edit')) return 'skipped';
+  if (!user.isSuperAdmin && !user.permissions.includes('settings:edit')) return { refused: 'requires Settings: edit permission' };
+  // Forms send the current role back with every save; that isn't a new grant.
+  if (userId && await db.roleAssignment.findFirst({
+    where: { userId, roleId: roleIdRaw.trim(), OR: [{ workspaceId: null }, { workspaceId: user.workspaceId! }] },
+    select: { id: true },
+  })) return 'noop';
 
   let uid = userId;
   if (!uid) {
@@ -81,13 +88,49 @@ async function applyRoleAssignment(
   }
   await roleService.assign(
     { userId: uid, roleId: roleIdRaw.trim() },
-    { userId: user.userId, workspaceId: user.workspaceId!, isSuperAdmin: !!user.isSuperAdmin },
+    { userId: user.userId, workspaceId: user.workspaceId!, ...grantActor(req) },
     db,
   );
   return 'assigned';
 }
 
-const ROLE_SKIPPED_NOTE = 'the role was not changed (requires Settings: edit permission)';
+type RoleOutcome = Awaited<ReturnType<typeof applyRoleAssignment>>;
+
+/** The record is already saved by now, so a refused role is reported, not thrown. */
+function roleRefused(req: Request, context: string) {
+  return (err: unknown): RoleOutcome => {
+    if ((err as { statusCode?: number }).statusCode === undefined) {
+      logApiError(req, context, err);
+      return { refused: 'something went wrong' };
+    }
+    return { refused: (err as Error).message };
+  };
+}
+
+const withRoleNote = (message: string, outcome: RoleOutcome): string =>
+  typeof outcome === 'object' ? `${message} — the role was not changed (${outcome.refused})` : message;
+
+function grantActor(req: Request): GrantActor {
+  return { isSuperAdmin: !!req.user!.isSuperAdmin, permissions: req.userPermissions ?? [] };
+}
+
+/** A position carries permissions and the email is the sign-in address, so changing either is a grant. */
+async function assertAccessChangeAllowed(req: Request, employeeId: string): Promise<void> {
+  const { positionId, email } = req.body ?? {};
+  if (positionId === undefined && email === undefined) return;
+  const db = getDb(req);
+  const current = await db.employee.findFirst({
+    where: { id: employeeId, workspaceId: req.user!.workspaceId! },
+    select: { positionId: true, email: true, userId: true },
+  });
+  if (!current) return; // the update reports it as not found
+  if (typeof positionId === 'string' && positionId && positionId !== current.positionId) {
+    await assertCanGrantPosition(grantActor(req), positionId, db);
+  }
+  if (current.userId && typeof email === 'string' && email.trim().toLowerCase() !== current.email.toLowerCase()) {
+    await assertCanManageLogin(grantActor(req), current.userId, db);
+  }
+}
 
 const SCOPE_RANK: Record<string, number> = { own: 1, team: 2, department: 3, all: 4 };
 
@@ -285,25 +328,23 @@ export class EmployeeController {
         res.status(403).json(errorResponse(`Not permitted to set: ${createViolations.join(', ')}`));
         return;
       }
+      if (typeof body.positionId === 'string' && body.positionId) await assertCanGrantPosition(grantActor(req), body.positionId, getDb(req));
       const row = await employeeService.create(
         toEmployeeInput(body),
         req.user!.workspaceId!,
         getDb(req),
       );
-      let roleOutcome: 'assigned' | 'skipped' | 'noop' = 'noop';
+      let roleOutcome: RoleOutcome = 'noop';
       if (body.roleId) {
         roleOutcome = await applyRoleAssignment(req, row.id, row.userId, body.roleId, getDb(req))
-          .catch((err) => {
-            logApiError(req, 'employees.create.assignRole', err);
-            return 'skipped' as const;
-          });
+          .catch(roleRefused(req, 'employees.create.assignRole'));
       }
       auditService
         .log(getDb(req), auditService.fromReq(req), 'Create', 'Employee', row.id, `Created employee ${row.name}`)
         .catch(() => null);
       res.status(201).json({
         success: true,
-        message: roleOutcome === 'skipped' ? `Employee created — ${ROLE_SKIPPED_NOTE}` : 'Employee created',
+        message: withRoleNote('Employee created', roleOutcome),
         data: row,
       });
     } catch (error) {
@@ -327,26 +368,29 @@ export class EmployeeController {
         res.status(403).json(errorResponse(`Not permitted to edit: ${editViolations.join(', ')}`));
         return;
       }
+      if ((req.body?.salary !== undefined || req.body?.currencyId !== undefined) && isDecidingOwnRequest(req.user!, id)) {
+        res.status(403).json(errorResponse(OWN_PAY));
+        return;
+      }
+      await assertAccessChangeAllowed(req, id);
       const row = await employeeService.update(id, req.body ?? {}, req.user!.workspaceId!, getDb(req));
-      let roleOutcome: 'assigned' | 'skipped' | 'noop' = 'noop';
+      let roleOutcome: RoleOutcome = 'noop';
       if (req.body?.roleId) {
         roleOutcome = await applyRoleAssignment(req, id, row.userId, req.body.roleId, getDb(req))
-          .catch((err) => {
-            logApiError(req, 'employees.update.assignRole', err);
-            return 'skipped' as const;
-          });
+          .catch(roleRefused(req, 'employees.update.assignRole'));
       }
       auditService
         .log(getDb(req), auditService.fromReq(req), 'Update', 'Employee', id, `Updated employee ${row.name}`)
         .catch(() => null);
       res.json({
         success: true,
-        message: roleOutcome === 'skipped' ? `Employee updated — ${ROLE_SKIPPED_NOTE}` : 'Employee updated',
+        message: withRoleNote('Employee updated', roleOutcome),
         data: row,
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to update employee';
-      const status = message === 'Employee not found' ? 404 : message === CONFLICT_MESSAGE ? 409 : 400;
+      const status = (error as { statusCode?: number }).statusCode
+        ?? (message === 'Employee not found' ? 404 : message === CONFLICT_MESSAGE ? 409 : 400);
       res.status(status).json(errorResponse(message));
     }
   }
@@ -373,6 +417,7 @@ export class EmployeeController {
         return;
       }
       const newPassword = req.body?.newPassword as string;
+      await assertCanManageLogin(grantActor(req), employee.userId, getDb(req));
       await authService.setPasswordForUser(employee.userId, newPassword, getDb(req));
       auditService
         .log(getDb(req), auditService.fromReq(req), 'Update', 'Employee', id, `Set password for ${employee.firstName} ${employee.lastName}`)
@@ -380,7 +425,7 @@ export class EmployeeController {
       res.json({ success: true, message: 'Password updated successfully' });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to set password';
-      res.status(message === 'User not found' ? 404 : 400).json(errorResponse(message));
+      res.status((error as { statusCode?: number }).statusCode ?? (message === 'User not found' ? 404 : 400)).json(errorResponse(message));
     }
   }
 

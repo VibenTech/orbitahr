@@ -12,9 +12,19 @@ import { publicServerErrorMessage } from '../utils/publicError';
 async function viewerFor(req: Request): Promise<DashboardViewer> {
   const user = req.user!;
   const base = { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null };
-  if (user.isSuperAdmin) return { ...base, scope: 'all', isSuperAdmin: true };
-  const scope = await resolveWidestScope(user.userId, user.workspaceId!, 'dashboard', 'view', getDb(req));
-  return { ...base, scope: scope ?? 'own' };
+  if (user.isSuperAdmin) {
+    return {
+      ...base, scope: 'all', isSuperAdmin: true, payrollScope: 'all',
+      decides: { leave: 'all', expense: 'all', overtime: 'all', encashment: 'all' },
+    };
+  }
+  const reach = (module: string, action: string) => resolveWidestScope(user.userId, user.workspaceId!, module, action, getDb(req));
+  const [scope, leave, expense, overtime, encashment, payrollScope] = await Promise.all([
+    reach('dashboard', 'view'),
+    reach('leave', 'approve'), reach('expense', 'approve'), reach('overtime', 'approve'), reach('leave-encashment', 'approve'),
+    reach('payroll', 'view'),
+  ]);
+  return { ...base, scope: scope ?? 'own', decides: { leave, expense, overtime, encashment }, payrollScope };
 }
 
 export class DashboardController {

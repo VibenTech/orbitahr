@@ -3,9 +3,30 @@ import { beforeAll, describe, expect, it } from 'bun:test';
 import { data, setupWorld, type World } from '../harness';
 
 let w: World;
+const createdId = (r: Parameters<typeof data>[0]): string => data(r).id;
 beforeAll(async () => { w = await setupWorld('assetqa'); });
 
 describe('Asset lifecycle', () => {
+  it('starting a repair takes the asset out of circulation until it is done', async () => {
+    const id = createdId(await w.hr.api.post('/api/assets', { name: 'Docking station', category: 'other' }));
+    const jobId = createdId(await w.hr.api.post('/api/assets/maintenance', { assetId: id, type: 'Repair', status: 'Scheduled' }));
+    await w.hr.api.patch(`/api/assets/maintenance/${jobId}`, { status: 'In Progress' });
+    expect((await w.hr.api.post(`/api/assets/${id}/assign`, { employeeId: w.employee.employeeId })).status).toBe(400);
+    await w.hr.api.patch(`/api/assets/maintenance/${jobId}`, { status: 'Completed' });
+    const late = await w.hr.api.post(`/api/assets/${id}/assign`, { employeeId: w.employee.employeeId, expectedReturn: '2020-01-01' });
+    expect(late.status, JSON.stringify(late.body)).toBe(400);
+    expect((await w.hr.api.post(`/api/assets/${id}/assign`, { employeeId: w.employee.employeeId })).status).toBeLessThan(300);
+    expect((await w.hr.api.patch(`/api/assets/${id}`, { status: 'RETIRED' })).status).toBe(400);
+  });
+  it('a serial number can only be registered once', async () => {
+    const serialNumber = `KB-${w.run}`;
+    const first = createdId(await w.hr.api.post('/api/assets', { name: 'Keyboard', category: 'other', serialNumber }));
+    const again = await w.hr.api.post('/api/assets', { name: 'Keyboard', category: 'other', serialNumber: serialNumber.toLowerCase() });
+    expect(again.status, JSON.stringify(again.body)).toBe(409);
+    const second = createdId(await w.hr.api.post('/api/assets', { name: 'Keyboard', category: 'other' }));
+    expect((await w.hr.api.patch(`/api/assets/${second}`, { serialNumber })).status).toBe(409);
+    expect((await w.hr.api.patch(`/api/assets/${first}`, { serialNumber, location: 'Desk 4' })).status).toBe(200);
+  });
   it('is worth its purchase price until another value is recorded', async () => {
     const created = await w.owner.api.post('/api/assets', { name: w.uniq('Monitor'), category: 'it', purchasePrice: 900 });
     expect(created.status, JSON.stringify(created.body)).toBe(201);

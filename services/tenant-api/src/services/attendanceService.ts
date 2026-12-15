@@ -2,7 +2,7 @@ import type { Prisma, PrismaClient, AttendanceStatus, AttendanceSource, Approval
 import type { PermissionScope } from '../utils/permissionScope';
 import { shortDay } from '../utils/shortDay';
 import { NotificationService } from './notificationService';
-import { calendarDay, clockTime, getWorkspaceTimezone, instantAt, minutesOfDay } from '../utils/workspaceTime';
+import { clockTime, calendarDay, getWorkspaceTimezone, instantAt, minutesOfDay } from '../utils/workspaceTime';
 
 /* ────────────────────────────────────────────────────────────────────
    Attendance service — enterprise (workspace-scoped) schema.
@@ -227,8 +227,11 @@ function resolveDateTime(date: Date, value: string, field: string, tz: string): 
   if (/^([01]?\d|2[0-3]):[0-5]\d$/.test(raw)) {
     return instantAt(date, parseHHMM(raw), tz);
   }
-  const parsed = new Date(raw);
+  // `new Date` guesses at anything ("9:99" is a day in 1999), so only a full timestamp gets this far.
+  const parsed = /^\d{4}-\d{2}-\d{2}T/.test(raw) ? new Date(raw) : new Date(NaN);
   if (Number.isNaN(parsed.getTime())) throw new Error(`${field} is not a valid time — use HH:mm or an ISO timestamp`);
+  // An overnight shift can end the next day; timezones shift the day by at most one more.
+  if (Math.abs(parsed.getTime() - date.getTime()) > 3 * DAY_MS) throw new Error(`${field} is not on the day being recorded`);
   return parsed;
 }
 
@@ -338,6 +341,8 @@ async function getExpectedShift(
       employeeId,
       startDate: { lte: dateOnly },
       OR: [{ endDate: null }, { endDate: { gte: dateOnly } }],
+      // An archived shift still explains the days before it was archived, and none after.
+      schedule: { OR: [{ deletedAt: null }, { deletedAt: { gt: dateOnly } }] },
     },
     include: { schedule: { select: { startTime: true, endTime: true } } },
     orderBy: { startDate: 'desc' },
@@ -525,14 +530,25 @@ export class AttendanceService {
     };
   }
 
-  async getById(id: string, viewer: AttendanceViewer, workspaceId: string, db: PrismaClient): Promise<AttendanceRow | null> {
+  /** One record, plus its punch times as "HH:mm" on the workspace's clock: what the edit form shows and sends back. */
+  async getById(
+    id: string,
+    viewer: AttendanceViewer,
+    workspaceId: string,
+    db: PrismaClient,
+  ): Promise<(AttendanceRow & { checkInTime: string | null; checkOutTime: string | null }) | null> {
     // Scope enforced in the query, so team/department viewers are bounded too.
     const a = await db.attendance.findFirst({
       where: { id, workspaceId, deletedAt: null, AND: [scopeWhere(viewer)] },
       include: ATTENDANCE_INCLUDE,
     });
     if (!a) return null;
-    return toAttendanceRow(a);
+    const tz = await getWorkspaceTimezone(workspaceId, db);
+    return {
+      ...toAttendanceRow(a),
+      checkInTime: a.checkIn && clockTime(a.checkIn, tz),
+      checkOutTime: a.checkOut && clockTime(a.checkOut, tz),
+    };
   }
 
   /**

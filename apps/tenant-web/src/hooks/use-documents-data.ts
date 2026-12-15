@@ -92,11 +92,13 @@ export function useDeclineDocument() {
 }
 
 export function useRemindSigner() {
+  const invalidate = useInvalidateDocuments();
   return useMutation({
     mutationFn: async (id: string) => {
       const res = await apiRequest(`/api/documents/${id}/remind`, { method: "POST" });
       return res.data;
     },
+    onSuccess: invalidate, // asking again after a decline changes the status
   });
 }
 

@@ -23,10 +23,10 @@ const validateUpdate = [
   body('permissions').optional().isArray().withMessage('permissions must be an array'),
   validateRequest,
 ];
-const validateAssign = [body('userId').isString().trim().notEmpty().withMessage('userId is required'), validateRequest];
+const validateAssign = [body('userId').isString().trim().notEmpty().withMessage('Choose a person'), validateRequest];
 const validateUnassign = [
-  body('userId').isString().trim().notEmpty().withMessage('userId is required'),
-  body('roleId').isString().trim().notEmpty().withMessage('roleId is required'),
+  body('userId').isString().trim().notEmpty().withMessage('Choose a person'),
+  body('roleId').isString().trim().notEmpty().withMessage('Choose a role'),
   validateRequest,
 ];
 

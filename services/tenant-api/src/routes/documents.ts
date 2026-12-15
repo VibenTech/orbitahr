@@ -76,6 +76,25 @@ function signLink(documentId: string): string {
   return `/documents?tab=esign&doc=${documentId}`;
 }
 
+/** Archived documents keep their record but leave every working list. */
+const ARCHIVED_FOLDER = 'Archived';
+
+/** Tells the signer a document is waiting for them, if they have a login. */
+async function notifySigner(signerEmployeeId: string, doc: { id: string; name: string }, db: any): Promise<void> {
+  const signer = await db.employee.findUnique({ where: { id: signerEmployeeId }, select: { userId: true } });
+  if (!signer?.userId) return;
+  await notificationService.create(signer.userId, 'Signature requested', `${doc.name} is awaiting your signature.`, db, {
+    type: 'info', category: 'general', actionUrl: signLink(doc.id),
+  });
+}
+
+/** Clears the pending notices of a signer who no longer has to answer. */
+async function releaseSigner(signerEmployeeId: string | null, doc: { id: string; name: string }, db: any): Promise<void> {
+  if (!signerEmployeeId) return;
+  const signer = await db.employee.findUnique({ where: { id: signerEmployeeId }, select: { userId: true } });
+  if (signer?.userId) await clearSignatureNotices(signer.userId, doc, db);
+}
+
 /**
  * Once the signer has answered, their "Signature requested" / "reminder"
  * notices for that document are done with. Older notices carry no link, so
@@ -242,7 +261,7 @@ router.get('/stats', requirePermission('document:view'), async (req: Request, re
     const db = getDb(req);
     const workspaceId = req.user!.workspaceId!;
     const viewer = await documentViewer(req, 'view');
-    const where: any = { workspaceId, deletedAt: null, ...visibleDocuments(viewer) };
+    const where: any = { workspaceId, deletedAt: null, folder: { not: ARCHIVED_FOLDER }, ...visibleDocuments(viewer) };
 
     const [total, shared, pendingReview, sizeAgg] = await Promise.all([
       (db as any).document.count({ where }),
@@ -283,7 +302,7 @@ router.post(
   '/',
   requirePermission('document:create'),
   body('name').notEmpty().withMessage('name is required'),
-  body('objectKey').notEmpty().withMessage('objectKey is required — upload the file via /api/uploads first'),
+  body('objectKey').notEmpty().withMessage('Attach a file first'),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
@@ -351,18 +370,7 @@ router.post(
 
       const row = await (db as any).document.create({ data, include: docInclude });
 
-      if (requireSignature && signerEmployeeId) {
-        const signerEmployee = await (db as any).employee.findFirst({ where: { id: signerEmployeeId, workspaceId }, select: { userId: true } });
-        if (signerEmployee?.userId) {
-          await notificationService.create(
-            signerEmployee.userId,
-            'Signature requested',
-            `${row.name} is awaiting your signature.`,
-            db,
-            { type: 'info', category: 'general', actionUrl: signLink(row.id) },
-          );
-        }
-      }
+      if (requireSignature && signerEmployeeId) await notifySigner(signerEmployeeId, row, db);
 
       res.status(201).json(successResponse(transformDocument(row), 'Document uploaded'));
     } catch (err) {
@@ -393,7 +401,25 @@ const updateDocument = async (req: Request, res: Response): Promise<void> => {
       data.visibility = VISIBILITY_TO_DB[String(b.visibility).toLowerCase()] ?? existing.visibility;
     }
     if (b.tags !== undefined) data.tags = Array.isArray(b.tags) ? b.tags : existing.tags;
-    if (b.requireSignature !== undefined) data.requireSignature = !!b.requireSignature;
+
+    // A signature can be asked for, moved to someone else or called off from the edit form too.
+    const wantsSignature = b.requireSignature === undefined ? existing.requireSignature : !!b.requireSignature;
+    const nextSigner: string | null = b.signerEmployeeId === undefined ? existing.signerEmployeeId : b.signerEmployeeId || null;
+    const signerChanged = wantsSignature && nextSigner !== existing.signerEmployeeId;
+    const callsOff = existing.requireSignature && !wantsSignature;
+    const asksNow = wantsSignature && (!existing.requireSignature || signerChanged);
+    if (existing.signatureStatus === 'SIGNED' && (callsOff || signerChanged)) {
+      res.status(400).json(errorResponse('This document is already signed, so its signature request can no longer be changed')); return;
+    }
+    if (asksNow) {
+      if (!nextSigner) { res.status(400).json(errorResponse('Choose who has to sign this document')); return; }
+      if (!(await db.employee.findFirst({ where: { id: nextSigner, workspaceId, deletedAt: null }, select: { id: true } }))) {
+        res.status(404).json(errorResponse('Signer not found')); return;
+      }
+      Object.assign(data, { requireSignature: true, signerEmployeeId: nextSigner, signerName: null, signatureStatus: 'AWAITING', sentAt: new Date(), signedAt: null });
+    } else if (callsOff) {
+      Object.assign(data, { requireSignature: false, signerEmployeeId: null, signerName: null, signatureStatus: 'NONE', sentAt: null });
+    }
     if (existing.signatureStatus === 'SIGNED' && b.objectKey !== undefined && b.objectKey !== existing.objectKey) {
       res.status(400).json(errorResponse('This document is signed, so its file can no longer be replaced')); return;
     }
@@ -419,13 +445,15 @@ const updateDocument = async (req: Request, res: Response): Promise<void> => {
 
     // Row-menu "Archive"/"Restore" send {archivedAt} / {archivedAt:null, deletedAt:null}.
     if (b.archivedAt !== undefined) {
-      data.folder = b.archivedAt ? 'Archived' : (existing.folder === 'Archived' ? 'General' : existing.folder);
+      data.folder = b.archivedAt ? ARCHIVED_FOLDER : (existing.folder === ARCHIVED_FOLDER ? 'General' : existing.folder);
     }
     if (b.deletedAt === null && existing.deletedAt) {
       data.deletedAt = null;
     }
 
     const row = await (db as any).document.update({ where: { id }, data, include: docInclude });
+    if (callsOff || signerChanged || b.archivedAt) await releaseSigner(existing.signerEmployeeId, existing, db);
+    if (asksNow && nextSigner) await notifySigner(nextSigner, row, db);
     res.json(successResponse(transformDocument(row), 'Document updated'));
   } catch (err) {
     logApiError(req, 'documents.UPDATE', err);
@@ -527,7 +555,7 @@ router.post('/:id/decline', requirePermission('document:view'), param('id').notE
   }
 });
 
-// ── POST /api/documents/:id/remind — nudge the assigned signer ──────────────
+// ── POST /api/documents/:id/remind — nudge the signer, or ask again after a decline ──
 router.post('/:id/remind', requirePermission('document:edit'), param('id').notEmpty(), validateRequest, async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
@@ -535,6 +563,11 @@ router.post('/:id/remind', requirePermission('document:edit'), param('id').notEm
     const id = String(req.params['id']);
     const existing = await (db as any).document.findFirst({ where: { id, workspaceId, deletedAt: null } });
     if (!existing) { res.status(404).json(errorResponse('Document not found')); return; }
+    if (existing.signatureStatus === 'DECLINED' && existing.signerEmployeeId) {
+      await (db as any).document.update({ where: { id }, data: { signatureStatus: 'AWAITING', sentAt: new Date(), signedAt: null } });
+      await notifySigner(existing.signerEmployeeId, existing, db);
+      res.json(successResponse(null, 'Signature requested again')); return;
+    }
     if (existing.signatureStatus !== 'AWAITING' || !existing.signerEmployeeId) {
       res.status(400).json(errorResponse('Document has no pending signer to remind')); return;
     }
@@ -570,7 +603,7 @@ router.post(
 
       let data: any;
       if (action === 'delete') data = { deletedAt: new Date() };
-      else if (action === 'archive') data = { folder: 'Archived' };
+      else if (action === 'archive') data = { folder: ARCHIVED_FOLDER };
       else data = { deletedAt: null };
 
       // Constrain the bulk mutation to documents within the caller's row-scope

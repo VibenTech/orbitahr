@@ -86,6 +86,16 @@ export interface CreatePayrollComponentInput {
 const VALID_TYPES = ['EARNING', 'DEDUCTION', 'EMPLOYER_CONTRIBUTION', 'TAX'];
 const VALID_CALC_TYPES = ['FIXED', 'PERCENT_OF_BASE', 'FORMULA', 'PROGRESSIVE'];
 
+/** The engine trusts these as they are, so a negative deduction would raise someone's pay. */
+export function assertPayFigures(amount: unknown, percent: unknown): void {
+  if (amount !== undefined && amount !== null && !(Number(amount) >= 0 && Number.isFinite(Number(amount)))) {
+    throw new Error('Amount must be zero or more');
+  }
+  if (percent !== undefined && percent !== null && !(Number(percent) >= 0 && Number(percent) <= 100)) {
+    throw new Error('Percent must be between 0 and 100');
+  }
+}
+
 export class PayrollComponentService {
   async list(db: PrismaClient): Promise<PayrollComponentRow[]> {
     const rows = await db.payrollComponent.findMany({
@@ -106,7 +116,8 @@ export class PayrollComponentService {
     if (!VALID_TYPES.includes(input.type)) throw new Error(`Type must be one of ${VALID_TYPES.join(', ')}`);
     const calcType = input.calcType ?? 'FIXED';
     if (!VALID_CALC_TYPES.includes(calcType)) throw new Error(`calcType must be one of ${VALID_CALC_TYPES.join(', ')}`);
-    if (calcType === 'PROGRESSIVE' && !input.taxSchemeId) throw new Error('taxSchemeId is required for PROGRESSIVE components');
+    if (calcType === 'PROGRESSIVE' && !input.taxSchemeId) throw new Error('Choose a tax scheme for a progressive component');
+    assertPayFigures(input.defaultAmount, input.defaultPercent);
     if (calcType === 'FORMULA') await validateFormula(input.formula, db);
 
     const existing = await db.payrollComponent.findUnique({ where: { code: input.code.trim() } });
@@ -161,13 +172,15 @@ export class PayrollComponentService {
       ? patch.taxSchemeId
       : existing.taxSchemeId;
     if (nextCalcType === 'PROGRESSIVE' && !nextTaxSchemeId) {
-      throw new Error('taxSchemeId is required for PROGRESSIVE components');
+      throw new Error('Choose a tax scheme for a progressive component');
     }
 
     const nextFormula = typeof patch.formula === 'string' || patch.formula === null
       ? (patch.formula as string | null)
       : existing.formula;
     if (nextCalcType === 'FORMULA') await validateFormula(nextFormula, db);
+
+    assertPayFigures(patch.defaultAmount, patch.defaultPercent);
 
     const data: Prisma.PayrollComponentUpdateInput = {};
     if (typeof patch.name === 'string' && patch.name.trim()) data.name = patch.name.trim();

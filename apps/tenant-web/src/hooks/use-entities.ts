@@ -337,6 +337,15 @@ export function useExitInterviewsList() {
   });
 }
 
+export function useRecordExitInterview() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ processId, ...body }: { processId: string; rating: number; summary: string; responses: Record<string, string> }) =>
+      apiRequest(`/api/offboarding/${processId}/exit-interview`, { method: "POST", body: JSON.stringify(body) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["offboarding"] }),
+  });
+}
+
 export function useRetentionRisk() {
   return useQuery({
     queryKey: ["offboarding", "retention-risk"],

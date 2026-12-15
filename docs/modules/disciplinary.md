@@ -25,6 +25,8 @@ Records workplace incidents and the formal actions taken (warnings, suspensionsâ
 
 **Field-level write control.** Narrative fields (description, notes, resolution) are grouped under the catalog's *Type* field. A role without that field can't write them (`Not permitted to edit: â€¦`).
 
+- The investigator is chosen from colleagues in the workspace. Policies can be edited after they're published.
+
 ## Permissions
 <!-- BEGIN:defaults disciplinary -->
 | Module | Super Admin | HR Manager | People Manager | Employee |
@@ -51,6 +53,7 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | GET | `/api/disciplinary-policies` | `disciplinary:view` |
 | POST | `/api/disciplinary-policies` | `disciplinary:create` |
 | POST | `/api/disciplinary-policies/bulk` | `disciplinary:delete` |
+| GET | `/api/disciplinary-policies/:id` | `disciplinary:view` |
 | PATCH | `/api/disciplinary-policies/:id` | `disciplinary:edit` |
 | PUT | `/api/disciplinary-policies/:id` | `disciplinary:edit` |
 | DELETE | `/api/disciplinary-policies/:id` | `disciplinary:delete` |

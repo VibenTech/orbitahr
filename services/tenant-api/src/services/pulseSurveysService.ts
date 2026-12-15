@@ -27,6 +27,13 @@ function parseStatus(value: unknown): (typeof SURVEY_STATUSES)[number] {
   return status;
 }
 
+/** The last day to answer. A survey that can be answered needs one that hasn't passed. */
+async function assertDeadlineAhead(deadline: Date, workspaceId: string, db: PrismaClient): Promise<void> {
+  if (deadline < calendarDay(new Date(), await getWorkspaceTimezone(workspaceId, db))) {
+    throw new Error('The response deadline cannot be in the past');
+  }
+}
+
 function parseDeadline(value: unknown): Date {
   const deadline = value ? new Date(value as string) : new Date(NaN);
   if (Number.isNaN(deadline.getTime())) throw new Error('Choose a response deadline');
@@ -79,6 +86,7 @@ export class PulseSurveysService {
     const surveyName = input.name || input.title || 'New Pulse Survey';
     const isAnon = input.isAnonymous !== undefined ? input.isAnonymous : (input.anonymous !== undefined ? input.anonymous : true);
     const deadlineDate = parseDeadline(input.deadline);
+    await assertDeadlineAhead(deadlineDate, workspaceId, db);
 
     const s = await db.teamPulseSurvey.create({
       data: {
@@ -106,6 +114,7 @@ export class PulseSurveysService {
     if (patch.audience !== undefined) data.audience = patch.audience;
     if (patch.deadline !== undefined) data.deadline = parseDeadline(patch.deadline);
     if (patch.endsAt !== undefined) data.deadline = parseDeadline(patch.endsAt);
+    if (data.deadline && data.deadline.getTime() !== existing.deadline.getTime()) await assertDeadlineAhead(data.deadline, workspaceId, db);
     if (patch.isAnonymous !== undefined) data.isAnonymous = patch.isAnonymous;
     if (patch.anonymous !== undefined) data.isAnonymous = patch.anonymous;
     if (patch.status !== undefined) data.status = parseStatus(patch.status);

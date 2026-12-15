@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
+import type { PrismaClient } from '@prisma/tenant-client';
 import { body, param } from 'express-validator';
 import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
@@ -22,6 +23,11 @@ const notificationService = new NotificationService();
    the narrative fields (description/notes/resolution) under the "type" id,
    matching the read-side mapping. Structural date fields the form always
    submits are always allowed. */
+/** Whether this id is an employee of the workspace. */
+async function worksHere(employeeId: string, workspaceId: string, db: PrismaClient): Promise<boolean> {
+  return (await db.employee.count({ where: { id: employeeId, workspaceId, deletedAt: null } })) > 0;
+}
+
 const DISCIPLINARY_WRITE_ALWAYS_ALLOW = ['reportedDate', 'actionDate'];
 
 /* Field-level READ filtering (RBAC-B2). Structural/relational keys the field
@@ -262,10 +268,10 @@ router.get(
 router.post(
   '/',
   requirePermission('disciplinary:create'),
-  body('employeeId').notEmpty().withMessage('employeeId is required'),
+  body('employeeId').notEmpty().withMessage('Choose an employee'),
   body('type').isIn(VALID_TYPES).withMessage(`type must be one of: ${VALID_TYPES.join(', ')}`),
   body('severity').optional().isIn(VALID_SEVERITIES),
-  body('reportedDate').notEmpty().withMessage('reportedDate is required'),
+  body('reportedDate').notEmpty().withMessage('Report date is required'),
   body('description').optional().trim(),
   body('notes').optional().trim(),
   body('investigatorId').optional().trim(),
@@ -324,6 +330,10 @@ router.post(
       }
       if (investigatorId && investigatorId === employeeId) {
         res.status(400).json(errorResponse('The employee cannot investigate their own case'));
+        return;
+      }
+      if (investigatorId && !(await worksHere(investigatorId, workspaceId, db))) {
+        res.status(400).json(errorResponse('Choose the investigator from your employees'));
         return;
       }
 
@@ -406,6 +416,11 @@ export async function updateAction(req: Request, res: Response): Promise<void> {
     }
     if (investigatorId && investigatorId === existing.employeeId) {
       res.status(400).json(errorResponse('The employee cannot investigate their own case'));
+      return;
+    }
+    // Older cases hold a typed name here; saving one unchanged is fine.
+    if (investigatorId && investigatorId !== existing.investigatorId && !(await worksHere(investigatorId, req.user!.workspaceId!, db))) {
+      res.status(400).json(errorResponse('Choose the investigator from your employees'));
       return;
     }
     const updateData: any = {};

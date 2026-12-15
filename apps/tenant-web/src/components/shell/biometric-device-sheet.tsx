@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { useBiometric } from "@/hooks/use-entities";
 import { ACTION_REGISTRY } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
+import { useCan } from "@/hooks/use-permission";
 import { performCrudAction, performDelete } from "@/services/crud-dispatcher";
 import type { BiometricDevice } from "@/types";
 
@@ -60,6 +61,8 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 export function BiometricDeviceSheet() {
+  const canEdit = useCan("biometric", "edit");
+  const canDelete = useCan("biometric", "delete");
   const { open, deviceId, close } = useDeviceSheetStore();
   const { items: devices } = useBiometric(undefined, { enabled: open });
   const device = (devices as BiometricDevice[]).find((d) => d.id === deviceId) ?? null;
@@ -182,12 +185,16 @@ export function BiometricDeviceSheet() {
             </>
           ) : (
             <>
-              <Button variant="outline" className="gap-1.5 text-destructive hover:text-destructive" onClick={handleDelete}>
-                <Trash2 className="h-4 w-4" /> Delete
-              </Button>
-              <Button className="gap-1.5" onClick={() => setEditing(true)}>
-                <Pencil className="h-4 w-4" /> Edit
-              </Button>
+              {canDelete && (
+                <Button variant="outline" className="gap-1.5 text-destructive hover:text-destructive" onClick={handleDelete}>
+                  <Trash2 className="h-4 w-4" /> Delete
+                </Button>
+              )}
+              {canEdit && (
+                <Button className="gap-1.5" onClick={() => setEditing(true)}>
+                  <Pencil className="h-4 w-4" /> Edit
+                </Button>
+              )}
             </>
           )}
         </OrbitaSheetFooter>

@@ -69,12 +69,26 @@ export class OnboardingService {
     if (employee && employee.workspaceId !== workspaceId) return { success: false, message: "Employee not found" };
     if (!employee) return { success: false, message: 'Employee not found' };
 
-    const existing = await prisma.onboardingProcess.findFirst({
-      where: { userId: data.userId, deletedAt: null, status: "IN_PROGRESS", employee: { workspaceId } },
+    if (data.targetDate && data.targetDate < data.startDate) {
+      return { success: false, message: 'The target completion date cannot be before the start date' };
+    }
+
+    // One onboarding is kept per employee. A cancelled or archived one, or one from before they
+    // left and came back, makes way for the new one.
+    const previous = await prisma.onboardingProcess.findFirst({
+      where: { userId: data.userId, employee: { workspaceId } },
+      select: { id: true, status: true, deletedAt: true },
     });
-    if (existing) return { success: false, message: 'Onboarding process already exists for this employee' };
+    if (previous && !previous.deletedAt) {
+      if (previous.status === 'IN_PROGRESS') return { success: false, message: 'Onboarding process already exists for this employee' };
+      if (previous.status === 'COMPLETED') {
+        const left = await prisma.offboardingProcess.count({ where: { userId: data.userId, status: 'COMPLETED' } });
+        if (!left) return { success: false, message: 'This person has already been onboarded' };
+      }
+    }
 
     const process = await prisma.$transaction(async (tx) => {
+      if (previous) await tx.onboardingProcess.delete({ where: { id: previous.id } });
       const proc = await tx.onboardingProcess.create({
         data: {
           userId: data.userId,

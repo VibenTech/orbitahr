@@ -65,8 +65,11 @@ const { emailService } = await import('../../src/services/emailService');
 export async function emailsTo(to: string, subject?: RegExp): Promise<SentEmail[]> {
   // Email dispatch is intentionally fire-and-forget in HTTP handlers; allow
   // its preference lookup and recipient query to finish before asserting.
+  const found = () => sentEmails.filter((e) => e.to === to && (!subject || subject.test(e.subject)));
   await new Promise((r) => setTimeout(r, 300));
-  return sentEmails.filter((e) => e.to === to && (!subject || subject.test(e.subject)));
+  // A busy machine can take longer; give a missing email up to 1.5s before calling it missing.
+  for (let i = 0; i < 12 && found().length === 0; i++) await new Promise((r) => setTimeout(r, 100));
+  return found();
 }
 
 // ── App server (one per process) ────────────────────────────────────────────

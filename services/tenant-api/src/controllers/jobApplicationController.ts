@@ -57,7 +57,7 @@ export class JobApplicationController {
           resumeUrl: body.resumeUrl,
           coverLetter: body.coverLetter,
           stage: body.stage,
-          score: body.score !== undefined ? Number(body.score) : undefined,
+          score: body.score,
           notes: body.notes,
         },
         req.user!.workspaceId!,

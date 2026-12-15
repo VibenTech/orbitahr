@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient, OneOnOneStatus } from '@prisma/tenant-client';
 import { NotificationService } from './notificationService';
-import { getWorkspaceTimezone } from '../utils/workspaceTime';
+import { calendarDay, clockTime, getWorkspaceTimezone, scheduledInstant } from '../utils/workspaceTime';
 
 const notificationService = new NotificationService();
 
@@ -32,6 +32,8 @@ export interface OneOnOneRow {
   attendeeRole: string | null;
   attendeeAvatarUrl: string | null;
   scheduledAt: string;
+  date: string;
+  time: string;
   durationMinutes: number;
   location: string | null;
   meetingLink: string | null;
@@ -42,7 +44,7 @@ export interface OneOnOneRow {
   updatedAt: string;
 }
 
-function toRow(m: OneOnOneWithRelations): OneOnOneRow {
+function toRow(m: OneOnOneWithRelations, timezone: string): OneOnOneRow {
   return {
     id: m.id,
     organizerId: m.organizerId,
@@ -53,6 +55,9 @@ function toRow(m: OneOnOneWithRelations): OneOnOneRow {
     attendeeRole: m.attendee.jobTitle ?? null,
     attendeeAvatarUrl: m.attendee.avatarUrl ?? null,
     scheduledAt: m.scheduledAt.toISOString(),
+    // What the form edits: the day and time on this workspace's clock.
+    date: calendarDay(m.scheduledAt, timezone).toISOString().slice(0, 10),
+    time: clockTime(m.scheduledAt, timezone),
     durationMinutes: m.durationMinutes,
     location: m.location,
     meetingLink: m.meetingLink,
@@ -71,18 +76,8 @@ function normalizeStatus(input: unknown): OneOnOneStatus | undefined {
   return undefined;
 }
 
-/** Combine a `date` (YYYY-MM-DD) + optional `time` (HH:mm) into a Date, or parse a full ISO string. */
-function resolveScheduledAt(input: { scheduledAt?: string; date?: string; time?: string }): Date | null {
-  if (input.scheduledAt) {
-    const d = new Date(input.scheduledAt);
-    return Number.isNaN(d.getTime()) ? null : d;
-  }
-  if (input.date) {
-    const time = input.time && /^\d{1,2}:\d{2}$/.test(input.time.trim()) ? input.time.trim() : '09:00';
-    const d = new Date(`${input.date}T${time.padStart(5, '0')}:00`);
-    return Number.isNaN(d.getTime()) ? null : d;
-  }
-  return null;
+function whenText(instant: Date, timezone: string): string {
+  return new Intl.DateTimeFormat('en-US', { timeZone: timezone, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(instant);
 }
 
 export interface OneOnOneListFilters {
@@ -139,8 +134,9 @@ export class OneOnOneService {
       orderBy: { scheduledAt: filters.upcoming ? 'asc' : 'desc' },
       take: 500,
     });
+    const timezone = await getWorkspaceTimezone(workspaceId, db);
     return rows.map((r) => {
-      const row = toRow(r);
+      const row = toRow(r, timezone);
       // Non-parties (e.g. super-admin viewing org-wide list) see metadata but not private meeting notes
       if (!canSeeAll && r.organizerId !== viewerEmployeeId && r.attendeeId !== viewerEmployeeId) {
         row.notes = null;
@@ -162,7 +158,7 @@ export class OneOnOneService {
     });
     if (!m) return null;
     if (!canSeeAll && m.organizerId !== viewerEmployeeId && m.attendeeId !== viewerEmployeeId) return null;
-    const row = toRow(m);
+    const row = toRow(m, await getWorkspaceTimezone(workspaceId, db));
     if (!canSeeAll && m.organizerId !== viewerEmployeeId && m.attendeeId !== viewerEmployeeId) {
       row.notes = null;
     }
@@ -180,8 +176,9 @@ export class OneOnOneService {
     if (!input.attendeeId?.trim()) throw new Error('An attendee is required');
     if (input.attendeeId === organizerId) throw new Error('You cannot schedule a 1:1 with yourself');
 
-    const scheduledAt = resolveScheduledAt(input);
-    if (!scheduledAt) throw new Error('A valid date is required');
+    if (!input.scheduledAt && !input.date) throw new Error('A valid date is required');
+    const timezone = await getWorkspaceTimezone(workspaceId, db);
+    const scheduledAt = scheduledInstant(input, timezone);
 
     // Attendee must be a real, in-workspace employee.
     const attendee = await db.employee.findFirst({
@@ -234,26 +231,20 @@ export class OneOnOneService {
       include: ONE_ON_ONE_INCLUDE,
     });
 
-    // Tell the other person. A failed notice mustn't undo the booking.
-    const invitee = await db.employee.findFirst({ where: { id: m.attendeeId, workspaceId }, select: { userId: true } });
-    if (invitee?.userId) {
-      const tz = await getWorkspaceTimezone(workspaceId, db).catch(() => 'UTC');
-      const when = new Intl.DateTimeFormat('en-US', {
-        timeZone: tz, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
-      }).format(scheduledAt);
-      await Promise.resolve()
-        .then(() =>
-          notificationService.create(
-            invitee.userId!,
-            '1:1 scheduled',
-            `${fullName(m.organizer)} booked a 1:1 with you for ${when} (${m.durationMinutes} min).`,
-            db,
-            { type: 'info', category: 'general', actionUrl: '/performance-reviews?tab=11s' },
-          ),
-        )
-        .catch(() => null);
+    await this.notifyParty(m, m.attendeeId, '1:1 scheduled', `${fullName(m.organizer)} booked a 1:1 with you for ${whenText(scheduledAt, timezone)} (${m.durationMinutes} min).`, db);
+    return toRow(m, timezone);
+  }
+
+  /** Tells one of the two people something about their 1:1. A failed notice mustn't undo the change itself. */
+  private async notifyParty(m: OneOnOneWithRelations, employeeId: string | null, title: string, message: string, db: PrismaClient): Promise<void> {
+    if (!employeeId) return;
+    try {
+      const person = await db.employee.findFirst({ where: { id: employeeId, workspaceId: m.workspaceId, deletedAt: null }, select: { userId: true } });
+      if (!person?.userId) return;
+      await notificationService.create(person.userId, title, message, db, { type: 'info', category: 'general', actionUrl: '/performance-reviews?tab=11s' });
+    } catch {
+      // The booking is saved; a missed notice is not worth an error.
     }
-    return toRow(m);
   }
 
   async update(
@@ -266,7 +257,7 @@ export class OneOnOneService {
   ): Promise<OneOnOneRow> {
     const existing = await db.oneOnOneMeeting.findFirst({
       where: { id, workspaceId },
-      select: { id: true, organizerId: true, attendeeId: true, scheduledAt: true },
+      select: { id: true, organizerId: true, attendeeId: true, scheduledAt: true, status: true },
     });
     if (!existing) throw new Error('Meeting not found');
     if (!canSeeAll && existing.organizerId !== viewerEmployeeId && existing.attendeeId !== viewerEmployeeId) {
@@ -274,15 +265,18 @@ export class OneOnOneService {
     }
 
     const data: Prisma.OneOnOneMeetingUpdateInput = {};
-    const scheduledAt = resolveScheduledAt({
-      scheduledAt: typeof patch.scheduledAt === 'string' ? patch.scheduledAt : undefined,
-      date: typeof patch.date === 'string' ? patch.date : undefined,
-      time: typeof patch.time === 'string' ? patch.time : undefined,
-    });
-    if (scheduledAt) data.scheduledAt = scheduledAt;
-    if (typeof patch.durationMinutes === 'number' && patch.durationMinutes > 0) {
-      data.durationMinutes = Math.min(1440, Math.round(patch.durationMinutes));
+    const timezone = await getWorkspaceTimezone(workspaceId, db);
+    let scheduledAt: Date | undefined;
+    if (patch.scheduledAt || patch.date || patch.time) {
+      // Only the part that was sent changes; the other half keeps its current value.
+      scheduledAt = scheduledInstant({
+        scheduledAt: patch.scheduledAt as string | undefined,
+        date: (patch.date as string | undefined) || calendarDay(existing.scheduledAt, timezone).toISOString().slice(0, 10),
+        time: (patch.time as string | undefined) || clockTime(existing.scheduledAt, timezone),
+      }, timezone);
+      data.scheduledAt = scheduledAt;
     }
+    if (Number(patch.durationMinutes) > 0) data.durationMinutes = Math.min(1440, Math.round(Number(patch.durationMinutes)));
     if (patch.location !== undefined) data.location = (patch.location as string) || null;
     if (patch.meetingLink !== undefined) data.meetingLink = sanitizeUrl(patch.meetingLink as string);
     if (patch.agenda !== undefined) data.agenda = (patch.agenda as string) || null;
@@ -294,7 +288,16 @@ export class OneOnOneService {
     if (status) data.status = status;
 
     const m = await db.oneOnOneMeeting.update({ where: { id }, data, include: ONE_ON_ONE_INCLUDE });
-    return toRow(m);
+
+    const byAttendee = viewerEmployeeId === m.attendeeId;
+    const other = byAttendee ? m.organizerId : m.attendeeId;
+    const actor = byAttendee ? fullName(m.attendee) : fullName(m.organizer);
+    if (status === 'CANCELLED' && existing.status !== 'CANCELLED') {
+      await this.notifyParty(m, other, '1:1 cancelled', `${actor} cancelled your 1:1 on ${whenText(existing.scheduledAt, timezone)}.`, db);
+    } else if (scheduledAt && scheduledAt.getTime() !== existing.scheduledAt.getTime()) {
+      await this.notifyParty(m, other, '1:1 moved', `${actor} moved your 1:1 to ${whenText(scheduledAt, timezone)}.`, db);
+    }
+    return toRow(m, timezone);
   }
 
   async softDelete(

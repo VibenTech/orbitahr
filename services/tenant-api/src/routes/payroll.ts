@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { body } from 'express-validator';
 import { PayrollController } from '../controllers/payrollController';
-import { authenticateToken, requirePermission } from '../middleware/auth';
+import { authenticateToken, requireAnyPermission, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 
 const router = Router();
@@ -14,7 +14,14 @@ router.use(authenticateToken);
 const validateCreateRun = [
   body('period').isString().trim().notEmpty().withMessage('Period is required'),
   body('type').optional().isIn(['MONTHLY', 'OFF_CYCLE']).withMessage('type must be MONTHLY or OFF_CYCLE'),
-  body('runDate').optional().isISO8601().withMessage('runDate must be a valid date'),
+  body('runDate').optional().isISO8601().withMessage('Run date must be a valid date'),
+  validateRequest,
+];
+
+const validateUpdateRun = [
+  body('period').optional().isString().trim().notEmpty().withMessage('Period is required'),
+  body('type').optional().isIn(['MONTHLY', 'OFF_CYCLE']).withMessage('type must be MONTHLY or OFF_CYCLE'),
+  body('runDate').optional().isISO8601().withMessage('Run date must be a valid date'),
   validateRequest,
 ];
 
@@ -39,8 +46,9 @@ router.delete('/:id', requirePermission('payroll:delete'), controller.remove);
 // Generic status-change entry point (mirrors approve/mark-paid/reopen below)
 // — the module UI's row/bulk actions call this rather than the dedicated
 // routes, so it carries the same approve-permission gate.
-router.patch('/:id', requirePermission('payroll:approve'), controller.update);
-router.put('/:id', requirePermission('payroll:approve'), controller.update);
+// Correcting a draft's period, type or date takes `edit`; the controller tells them apart.
+router.patch('/:id', requireAnyPermission(['payroll:approve', 'payroll:edit']), validateUpdateRun, controller.update);
+router.put('/:id', requireAnyPermission(['payroll:approve', 'payroll:edit']), validateUpdateRun, controller.update);
 
 router.post('/:id/generate', requirePermission('payroll:edit'), controller.generate);
 router.post('/:id/approve', requirePermission('payroll:approve'), (req, res) => controller.transition(req, res, 'APPROVED'));

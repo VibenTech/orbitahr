@@ -36,7 +36,7 @@ import { formatCurrency } from "@/lib/format-currency";
 import { formatDateOnly } from "@/lib/date-only";
 import type { Employee, EmployeeStatus } from "@/types";
 import { performBulkDelete, performStatusChange } from "@/services/crud-dispatcher";
-import { useCan } from "@/hooks/use-permission";
+import { useCan, useCanExport } from "@/hooks/use-permission";
 
 const DEPT_TONE: Record<string, string> = {
   Engineering: "bg-primary/10 text-primary",
@@ -89,6 +89,7 @@ const STATUS_LABEL: Record<EmployeeStatus, string> = {
 };
 
 export function EmployeesModule() {
+  const canExport = useCanExport("employee");
   // ─── TanStack Query data ────────────────────────────────────
   const { items: employees, total, truncated, isLoading, isError, refetch } = useEmployeeDirectory();
   const baseCurrency = useBaseCurrency();
@@ -263,7 +264,7 @@ export function EmployeesModule() {
   );
 
   const bulkActions = [
-    { label: "Export", onClick: (rows: Employee[]) => { exportEmployees(rows, "xlsx"); toast.success(`Exported ${rows.length} employee${rows.length === 1 ? "" : "s"}`); } },
+    ...(canExport ? [{ label: "Export", onClick: (rows: Employee[]) => { exportEmployees(rows, "xlsx"); toast.success(`Exported ${rows.length} employee${rows.length === 1 ? "" : "s"}`); } }] : []),
     ...(canDeleteEmployees ? [{
       label: "Delete",
       variant: "destructive" as const,
@@ -293,6 +294,7 @@ export function EmployeesModule() {
                 <Upload className="h-4 w-4" /> Import
               </Button>
             )}
+            {canExport && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm" className="gap-1.5">
@@ -308,6 +310,7 @@ export function EmployeesModule() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            )}
             {canCreateEmployees && (
               <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-employee")}>
                 <UserPlus className="h-4 w-4" /> Add employee

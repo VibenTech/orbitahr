@@ -42,13 +42,13 @@ import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { performBulkDelete } from "@/services/crud-dispatcher";
 import { useCanDecide } from "@/hooks/use-can-decide";
-import { changeStatus } from "@/lib/orbita/change-status";
+import { changeStatus, stillToDecide } from "@/lib/orbita/change-status";
 import { useQuery } from "@tanstack/react-query";
 import { useOvertime } from "@/hooks/use-entities";
 import { useBaseCurrency } from "@/hooks/use-base-currency";
 import { useMoney } from "@/hooks/use-money";
 import { formatTotals } from "@/lib/format-currency";
-import { useCan } from "@/hooks/use-permission";
+import { useCan, useCanExport } from "@/hooks/use-permission";
 import { overtimePolicyApi } from "@/lib/api/overtime-policy";
 import type { Overtime } from "@/types";
 
@@ -105,6 +105,7 @@ function isWeekendDate(iso: string): boolean {
 }
 
 export function OvertimeModule() {
+  const canExport = useCanExport("overtime");
   const { symbol: baseSymbol } = useBaseCurrency();
   const [tab, setTab] = React.useState("requests");
   // ─── TanStack Query data ────────────────────────────────────
@@ -155,9 +156,11 @@ export function OvertimeModule() {
         breadcrumbs={[{ label: "Time" }, { label: "Overtime" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("overtime", overtime)}>
-              <Download className="h-4 w-4" /> Export
-            </Button>
+            {canExport && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("overtime", overtime)}>
+                <Download className="h-4 w-4" /> Export
+              </Button>
+            )}
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-overtime")}>
               <Plus className="h-4 w-4" /> New request
             </Button>
@@ -222,7 +225,7 @@ export function OvertimeModule() {
             <CardHeader className="flex-row items-center justify-between max-sm:flex-wrap max-sm:gap-y-3">
               <div>
                 <CardTitle>Overtime Requests</CardTitle>
-                <CardDescription>Pending approvals highlighted · bulk actions available</CardDescription>
+                <CardDescription>Requests and their decisions</CardDescription>
               </div>
               <div className="flex max-sm:flex-wrap items-center gap-2">
                 <Badge variant="warning" dot>{pendingCount} pending</Badge>
@@ -312,9 +315,11 @@ export function OvertimeModule() {
                     </div>
                   </div>
                 </div>
-                <Button variant="gradient" size="sm" className="w-full gap-1.5" onClick={() => quickExport("overtime-summary", summaryRows)}>
-                  <Download className="h-4 w-4" /> Export summary
-                </Button>
+                {canExport && (
+                  <Button variant="gradient" size="sm" className="w-full gap-1.5" onClick={() => quickExport("overtime-summary", summaryRows)}>
+                    <Download className="h-4 w-4" /> Export summary
+                  </Button>
+                )}
               </CardContent>
             </Card>
           </div>
@@ -388,8 +393,10 @@ function RuleCard({
 }
 
 function RequestsTable({ items, isLoading }: { items: Overtime[]; isLoading: boolean }) {
+  const canExport = useCanExport("overtime");
   const money = useMoney();
   const canApprove = useCan("overtime", "approve");
+  const canDelete = useCan("overtime", "delete");
   const canDecide = useCanDecide();
   const columns: Column<Overtime>[] = [
     {
@@ -495,7 +502,7 @@ function RequestsTable({ items, isLoading }: { items: Overtime[]; isLoading: boo
       <EmptyState
         icon={Timer}
         title="No overtime requests"
-        description="When employees submit overtime requests, they'll appear here for approval."
+        description="Overtime requests appear here as soon as they are submitted."
         primaryLabel="New request"
         primaryAction={() => openActionById("create-overtime")}
       />
@@ -512,35 +519,46 @@ function RequestsTable({ items, isLoading }: { items: Overtime[]; isLoading: boo
       defaultSort={{ key: "date", dir: "desc" }}
       pageSize={8}
       bulkActions={[
-        {
-          label: "Approve",
-          icon: CheckCircle2,
-          onClick: async (sel) => {
-            await changeStatus("overtime", sel.map((r) => r.id), "approved");
-          },
-        },
-        {
-          label: "Reject",
-          icon: XCircle,
-          onClick: (sel) => openConfirm({ title: `Reject ${sel.length} overtime request${sel.length > 1 ? "s" : ""}?`, tone: "destructive", onConfirm: async () => {
-            await changeStatus("overtime", sel.map((r) => r.id), "rejected");
-          } }),
-          variant: "destructive",
-        },
-        { label: "Export", icon: Download, onClick: (sel) => quickExport("overtime-requests", sel), variant: "outline" },
-        {
-          label: "Delete",
-          variant: "destructive",
-          onClick: async (sel) => {
-            await performBulkDelete("overtime", sel.map((r) => r.id));
-          },
-        },
+        ...(canApprove
+          ? [
+              {
+                label: "Approve",
+                icon: CheckCircle2,
+                onClick: (sel: Overtime[]) => changeStatus("overtime", stillToDecide(sel, canDecide).map((r) => r.id), "approved"),
+              },
+              {
+                label: "Reject",
+                icon: XCircle,
+                variant: "destructive" as const,
+                onClick: (sel: Overtime[]) => {
+                  const open = stillToDecide(sel, canDecide);
+                  if (open.length === 0) return;
+                  openConfirm({
+                    title: `Reject ${open.length} overtime request${open.length > 1 ? "s" : ""}?`,
+                    tone: "destructive",
+                    onConfirm: () => changeStatus("overtime", open.map((r) => r.id), "rejected"),
+                  });
+                },
+              },
+            ]
+          : []),
+        ...(canExport ? [{ label: "Export", icon: Download, onClick: (sel: Overtime[]) => quickExport("overtime-requests", sel), variant: "outline" as const }] : []),
+        ...(canDelete
+          ? [
+              {
+                label: "Delete",
+                variant: "destructive" as const,
+                onClick: (sel: Overtime[]) => performBulkDelete("overtime", sel.map((r) => r.id)),
+              },
+            ]
+          : []),
       ]}
     />
   );
 }
 
 function SummaryTable({ rows }: { rows: SummaryRow[] }) {
+  const canExport = useCanExport("overtime");
   const money = useMoney();
   const columns: Column<SummaryRow>[] = [
     {
@@ -618,7 +636,7 @@ function SummaryTable({ rows }: { rows: SummaryRow[] }) {
       defaultSort={{ key: "totalHours", dir: "desc" }}
       pageSize={8}
       bulkActions={[
-        { label: "Export", icon: Download, onClick: (sel) => quickExport("overtime-summary", sel), variant: "outline" },
+        ...(canExport ? [{ label: "Export", icon: Download, onClick: (sel: SummaryRow[]) => quickExport("overtime-summary", sel), variant: "outline" as const }] : []),
       ]}
     />
   );

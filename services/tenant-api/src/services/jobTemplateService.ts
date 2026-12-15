@@ -1,3 +1,4 @@
+import { assertSalaryRange } from './jobService';
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -122,6 +123,7 @@ export class JobTemplateService {
     });
     if (existing) throw new Error('A template with this title already exists');
 
+    assertSalaryRange(input.salaryMin, input.salaryMax);
     const departmentId = await this.resolveDepartment(workspaceId, input.departmentId, db);
 
     const template = await db.jobTemplate.create({
@@ -144,7 +146,7 @@ export class JobTemplateService {
   }
 
   async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<JobTemplateRow> {
-    const existing = await db.jobTemplate.findFirst({ where: { id, workspaceId }, select: { id: true } });
+    const existing = await db.jobTemplate.findFirst({ where: { id, workspaceId }, select: { id: true, salaryMin: true, salaryMax: true } });
     if (!existing) throw new Error('Template not found');
 
     const data: Prisma.JobTemplateUpdateInput = {};
@@ -167,6 +169,7 @@ export class JobTemplateService {
     if (patch.location !== undefined) data.location = (patch.location as string | null)?.toString().trim() || null;
     if (patch.salaryMin !== undefined) data.salaryMin = patch.salaryMin === null ? null : Number(patch.salaryMin);
     if (patch.salaryMax !== undefined) data.salaryMax = patch.salaryMax === null ? null : Number(patch.salaryMax);
+    assertSalaryRange(data.salaryMin ?? (patch.salaryMin === undefined ? existing.salaryMin : null), data.salaryMax ?? (patch.salaryMax === undefined ? existing.salaryMax : null));
     if (patch.skills !== undefined) data.skills = sanitizeSkills(patch.skills) as unknown as Prisma.InputJsonValue;
     if (patch.description !== undefined) data.description = (patch.description as string | null)?.toString().trim() || null;
     if (typeof patch.isRemote === 'boolean') data.isRemote = patch.isRemote;

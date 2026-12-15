@@ -15,7 +15,7 @@ export function EmptyState({
   secondaryLabel,
   secondaryAction,
   docsLabel = "Read documentation",
-  docsHref = "#",
+  docsHref,
   className,
   size = "default",
 }: {
@@ -65,13 +65,15 @@ export function EmptyState({
           )}
         </div>
       )}
-      <a
-        href={docsHref}
-        className="mt-4 inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground transition-colors"
-      >
-        <BookOpen className="h-3.5 w-3.5" />
-        {docsLabel}
-      </a>
+      {docsHref && (
+        <a
+          href={docsHref}
+          className="mt-4 inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <BookOpen className="h-3.5 w-3.5" />
+          {docsLabel}
+        </a>
+      )}
     </Card>
   );
 }

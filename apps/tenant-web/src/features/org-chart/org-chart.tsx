@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useCanExport } from "@/hooks/use-permission";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
@@ -179,6 +180,7 @@ function countDescendants(node: OrgNodeType, visited = new Set<string>()): numbe
 }
 
 export function OrgChartModule() {
+  const canExport = useCanExport("org-chart");
   const { t } = useTranslation("orgChart");
   const { items: allEmployees, isLoading } = useEmployees();
   // People who have left stay on file but are no longer part of the structure.
@@ -323,6 +325,7 @@ export function OrgChartModule() {
         breadcrumbs={[{ label: "People" }, { label: "Org Chart" }]}
         actions={
           <>
+            {canExport && (
             <Button
               variant="outline"
               size="sm"
@@ -332,6 +335,7 @@ export function OrgChartModule() {
             >
               <Download className="h-4 w-4" /> {exporting ? t("exporting") : t("export")}
             </Button>
+            )}
             <div className="flex items-center gap-0.5 rounded-lg border border-border p-0.5">
               <Button variant="ghost" size="icon-sm" onClick={() => setZoom((z) => clamp(z - 0.1))} aria-label="Zoom out">
                 <ZoomOut className="h-4 w-4" />

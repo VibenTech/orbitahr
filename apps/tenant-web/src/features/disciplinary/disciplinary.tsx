@@ -39,6 +39,7 @@ import {
   AlertOctagon,
   TrendingDown,
   MessageSquare,
+  Pencil,
   type LucideIcon,
 } from "lucide-react";
 import { openActionById, quickExport } from "@/lib/orbita/action-registry";
@@ -446,6 +447,7 @@ function CasesTable({ data }: { data: DisciplinaryCase[] }) {
 function PoliciesView() {
   const { items: policies, isLoading } = useDisciplinaryPolicies();
   const canCreate = useCan("disciplinary", "create");
+  const canEdit = useCan("disciplinary", "edit");
   const canDelete = useCan("disciplinary", "delete");
   const defaultTone = { ring: "ring-primary/15", bg: "bg-primary/10", text: "text-primary" };
 
@@ -520,6 +522,16 @@ function PoliciesView() {
                   <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                     <Calendar className="h-3 w-3" /> Updated {formatDateOnly(p.lastUpdated)}
                   </span>
+                  {canEdit && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="ml-auto gap-1 text-[13px]"
+                      onClick={() => openEditSheet("create-disciplinary-policy", p.id, "disciplinaryPolicies", { title: `Edit ${p.name}` })}
+                    >
+                      <Pencil className="h-3.5 w-3.5" /> Edit
+                    </Button>
+                  )}
                   {canDelete && (
                     <Button
                       variant="ghost"

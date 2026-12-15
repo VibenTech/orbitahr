@@ -197,6 +197,9 @@ function invalidateEntityQueries(qc: QueryClient | undefined, entity: string, pr
   }
   // Starting, completing or cancelling an exit also changes the employee's status.
   if (entity === "offboardingProcesses") qc.invalidateQueries({ queryKey: ["employees"] });
+  if (entity === "benefitEnrollments") qc.invalidateQueries({ queryKey: ["benefits"] }); // plans show how many are enrolled
+  if (entity === "leavePolicies") qc.invalidateQueries({ queryKey: ["leaveTypes"] }); // each type card shows its active policy
+  if (entity === "announcements") qc.invalidateQueries({ queryKey: ["announcement-analytics"] });
   if (entity === "assets") {
     qc.invalidateQueries({ queryKey: ["asset-stats"] });
     qc.invalidateQueries({ queryKey: ["asset-assignments"] });

@@ -8,6 +8,7 @@ import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { getFieldRule, canSeeField } from '../utils/fieldAccess';
 import { resolveEmployeeScope, isEmployeeInScope } from '../utils/employeeScope';
+import { isDecidingOwnRequest, OWN_PAY } from '../utils/ownDecision';
 
 /* RBAC-B3: EmployeeCompensation carries per-employee pay figures but is
    gated only by payroll:view/edit, which the Role Builder can scope down
@@ -96,6 +97,10 @@ export class EmployeeCompensationController {
         res.status(403).json(errorResponse(OUT_OF_SCOPE));
         return;
       }
+      if (isDecidingOwnRequest(req.user!, body.employeeId)) {
+        res.status(403).json(errorResponse(OWN_PAY));
+        return;
+      }
       const row = await employeeCompensationService.create(
         {
           employeeId: body.employeeId,
@@ -135,6 +140,10 @@ export class EmployeeCompensationController {
       }
       if (!isEmployeeInScope(scope, target.employeeId)) {
         res.status(403).json(errorResponse(OUT_OF_SCOPE));
+        return;
+      }
+      if (isDecidingOwnRequest(req.user!, target.employeeId)) {
+        res.status(403).json(errorResponse(OWN_PAY));
         return;
       }
       if (Array.isArray(body.overrides)) {

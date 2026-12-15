@@ -20,14 +20,14 @@ start ──► IN_PROGRESS ──complete──► COMPLETED   (employee TERMIN
                └──cancel──► CANCELLED           (employee back to ACTIVE)
 ```
 
-1. **Start** — `POST /api/offboarding` with the employee, **reason** (`RESIGNATION`, `TERMINATION`, `CONTRACT_END`, `RETIREMENT`), **last working date** (ISO date) and notes. Only one process per employee (`Offboarding process already exists for this employee`).
+1. **Start** — `POST /api/offboarding` with the employee, **reason** (`RESIGNATION`, `TERMINATION`, `CONTRACT_END`, `RETIREMENT`), **last working date** (ISO date) and notes. One process is kept per employee: an open one blocks a second (`Offboarding process already exists for this employee`), a cancelled or archived one is replaced, and someone who has gone can't exit again (`This person has already left the company`).
 2. The process is created as `IN_PROGRESS` with the **13 default tasks**, and the employee's status becomes `OFFBOARDING`. The employee is notified (`offboardingStarted`).
 3. **Tasks** are toggled with `PATCH /api/offboarding/tasks/:taskId/toggle`. Who may toggle:
    - HR (`offboarding:edit`) and Super Admin: any task.
    - The task's assignee: that task.
    - The leaver's manager: any task.
    - The leaving employee: tasks that aren't **IT, Finance or Legal** (those categories are sensitive), unless assigned to them.
-4. **Exit interview** — `POST /api/offboarding/:id/exit-interview` stores responses, a rating and a summary. HR submissions record who conducted it. **Only HR can read the responses**; for everyone else, `responses` is stripped from list and detail views. The exit-interview list (`GET /exit-interviews`) and retention-risk list are for people who see offboarding across the **whole workspace** (`offboarding:view` at `all` scope, or Super Admin); team managers and employees get an empty list, since the feedback is often about them.
+4. **Exit interview** — `POST /api/offboarding/:id/exit-interview` stores responses, a rating and a summary. HR records it with *Record exit interview* on the Offboarding page. HR submissions record who conducted it. **Only HR can read the responses**; for everyone else, `responses` is stripped from list and detail views. The exit-interview list (`GET /exit-interviews`) and retention-risk list are for people who see offboarding across the **whole workspace** (`offboarding:view` at `all` scope, or Super Admin); team managers and employees get an empty list, since the feedback is often about them.
 5. **Complete** (`PATCH /:id/status` → `COMPLETED`), in one transaction:
    - Employee → `TERMINATED`, `endDate` = last working date.
    - Their user account → `SUSPENDED`.

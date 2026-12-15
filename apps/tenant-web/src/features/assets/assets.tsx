@@ -1,5 +1,6 @@
 "use client";
 
+import { hasLeft } from "@/lib/employee-status";
 import { useBaseCurrency } from "@/hooks/use-base-currency";
 import { useMoney } from "@/hooks/use-money";
 import { formatCurrencyCompact } from "@/lib/format-currency";
@@ -22,18 +23,20 @@ import { usePermission, useCan } from "@/hooks/use-permission";
 import { ShieldCheck, Lock, RotateCcw, AlertTriangle, RefreshCw, Eye, History, FileText } from "lucide-react";
 import {
   Boxes, Plus, UserCheck, ClipboardCheck, Monitor, Armchair, Car, Wrench, Package,
-  MapPin, CalendarClock, TrendingDown, ChevronRight, Trash2, type LucideIcon,
+  MapPin, CalendarClock, TrendingDown, ChevronRight, Trash2, Archive, ArchiveRestore, type LucideIcon,
 } from "lucide-react";
 import {
   Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
+import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { openActionById } from "@/lib/orbita/action-registry";
 import { openConfirm } from "@/lib/orbita/modal-store";
-import { EntityRowActions, RowActions } from "@/components/shared/row-actions";
-import { performBulkDelete } from "@/services/crud-dispatcher";
+import { EntityRowActions, RowActions, type RowMenuItem } from "@/components/shared/row-actions";
+import { performBulkDelete, performStatusChange } from "@/services/crud-dispatcher";
 import { toast } from "sonner";
+import { toastError } from "@/lib/toast-error";
 import { useAssets, useEmployees } from "@/hooks/use-entities";
 import {
   useAssetStats, useAssetAssignments, useAssetMaintenance, useAssetHistory,
@@ -603,6 +606,26 @@ export function AssetsModule() {
  * Inventory columns
  * -------------------------------------------------------------------------- */
 
+/** Taking an asset out of use, or bringing it back. One that is with someone has to be returned first. */
+function serviceItems(asset: Asset): RowMenuItem[] {
+  const setStatus = (status: "RETIRED" | "AVAILABLE", done: string) =>
+    performStatusChange("assets", asset.id, status).then(() => toast.success(`${asset.name} ${done}`), toastError());
+  if (asset.status === "RETIRED") {
+    return [{ label: "Return to service", icon: ArchiveRestore, onClick: () => void setStatus("AVAILABLE", "is available again") }];
+  }
+  if (asset.status !== "AVAILABLE") return [];
+  return [{
+    label: "Retire",
+    icon: Archive,
+    confirm: {
+      title: `Retire ${asset.name}?`,
+      description: "It stays on record but can no longer be assigned. You can return it to service later.",
+      confirmLabel: "Retire",
+      onConfirm: () => void setStatus("RETIRED", "retired"),
+    },
+  }];
+}
+
 function useInventoryColumns(onAssign: (id: string) => void, onViewDetail: (id: string) => void, canEdit: boolean): Column<Asset>[] {
   const currency = useMoney();
   const { mutate: unassign } = useUnassignAsset();
@@ -686,7 +709,7 @@ function useInventoryColumns(onAssign: (id: string) => void, onViewDetail: (id: 
                 title: `Return ${r.name}?`,
                 description: `${r.assignedTo ?? "The holder"} will be unassigned and the asset marked available.`,
                 tone: "primary", confirmLabel: "Return",
-                onConfirm: () => unassign({ assetId: r.id }, { onSuccess: () => toast.success("Asset returned") }),
+                onConfirm: () => unassign({ assetId: r.id }, { onSuccess: () => toast.success("Asset returned"), onError: toastError() }),
               })}>
               <RotateCcw className="h-4 w-4" />
             </Button>
@@ -695,7 +718,7 @@ function useInventoryColumns(onAssign: (id: string) => void, onViewDetail: (id: 
               <UserCheck className="h-4 w-4" />
             </Button>
           ) : null}
-          <EntityRowActions entity="assets" module="asset" id={r.id} name={r.name} editActionId="create-asset" onView={() => onViewDetail(r.id)} />
+          <EntityRowActions entity="assets" module="asset" id={r.id} name={r.name} editActionId="create-asset" onView={() => onViewDetail(r.id)} extraItems={serviceItems(r)} />
         </div>
       ),
     },
@@ -754,7 +777,7 @@ function AssignmentsTab({ canEdit }: { canEdit: boolean }) {
             title: `Request return of ${r.asset}?`,
             description: `${r.employee} will be unassigned and the asset marked available.`,
             tone: "primary", confirmLabel: "Return asset",
-            onConfirm: () => unassign({ assetId: r.assetId }, { onSuccess: () => toast.success("Asset returned") }),
+            onConfirm: () => unassign({ assetId: r.assetId }, { onSuccess: () => toast.success("Asset returned"), onError: toastError() }),
           })}>
           <UserCheck className="h-3.5 w-3.5" /> Return
         </Button>
@@ -832,18 +855,18 @@ function MaintenanceTab({ onSchedule, canEdit }: { onSchedule: () => void; canEd
           <RowActions module="asset" items={[
             ...(r.status !== "Completed" ? [{
               label: "Mark completed", icon: ClipboardCheck, permissionAction: "edit" as const,
-              onClick: () => updateMaint({ id: r.id, patch: { status: "Completed" } }, { onSuccess: () => toast.success("Maintenance completed") }),
+              onClick: () => updateMaint({ id: r.id, patch: { status: "Completed" } }, { onSuccess: () => toast.success("Maintenance completed"), onError: toastError() }),
             }] : []),
             ...(r.status === "Scheduled" ? [{
               label: "Start work", icon: Wrench, permissionAction: "edit" as const,
-              onClick: () => updateMaint({ id: r.id, patch: { status: "In Progress" } }, { onSuccess: () => toast.success("Maintenance started") }),
+              onClick: () => updateMaint({ id: r.id, patch: { status: "In Progress" } }, { onSuccess: () => toast.success("Maintenance started"), onError: toastError() }),
             }] : []),
             {
-              label: "Delete", icon: Trash2, tone: "destructive" as const, permissionAction: "delete" as const,
+              label: "Delete", icon: Trash2, tone: "destructive" as const, permissionAction: "edit" as const,
               confirm: {
                 title: `Delete maintenance record?`, description: `This will remove the ${r.type.toLowerCase()} record for ${r.asset}.`,
                 tone: "destructive" as const,
-                onConfirm: () => deleteMaint(r.id, { onSuccess: () => toast.success("Record deleted") }),
+                onConfirm: () => deleteMaint(r.id, { onSuccess: () => toast.success("Record deleted"), onError: toastError() }),
               },
             },
           ]} />
@@ -1060,7 +1083,7 @@ function AssignAssetSheet({ assets, presetAssetId, onClose }: { assets: Asset[];
   const { mutate: assign, isPending } = useAssignAsset();
   const [assetId, setAssetId] = React.useState<string>(presetAssetId ?? "");
   const [employeeId, setEmployeeId] = React.useState("");
-  const [condition, setCondition] = React.useState("GOOD");
+  const [condition, setCondition] = React.useState<string>(assets.find((a) => a.id === presetAssetId)?.condition ?? "GOOD");
   const [expectedReturn, setExpectedReturn] = React.useState("");
   const [notes, setNotes] = React.useState("");
 
@@ -1071,7 +1094,7 @@ function AssignAssetSheet({ assets, presetAssetId, onClose }: { assets: Asset[];
     if (!assetId || !employeeId) { toast.error("Pick an asset and an employee"); return; }
     assign(
       { assetId, employeeId, condition, expectedReturn: expectedReturn || undefined, notes: notes || undefined },
-      { onSuccess: () => { toast.success("Asset assigned"); onClose(); }, onError: () => toast.error("Failed to assign") },
+      { onSuccess: () => { toast.success("Asset assigned"); onClose(); }, onError: toastError("Failed to assign") },
     );
   };
 
@@ -1083,7 +1106,11 @@ function AssignAssetSheet({ assets, presetAssetId, onClose }: { assets: Asset[];
           <form onSubmit={submit} className="space-y-4 p-4">
             <div className="space-y-1.5">
               <label className="text-[13px] font-medium text-foreground">Asset *</label>
-              <select value={assetId} onChange={(e) => setAssetId(e.target.value)} required disabled={!!presetAssetId}
+              <select value={assetId} required disabled={!!presetAssetId}
+                onChange={(e) => {
+                  setAssetId(e.target.value);
+                  setCondition(assets.find((a) => a.id === e.target.value)?.condition ?? "GOOD");
+                }}
                 className="h-9 w-full rounded-lg border border-border bg-card px-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring">
                 <option value="">Select an available asset…</option>
                 {assignable.map((a) => <option key={a.id} value={a.id}>{a.assetTag ?? a.tag} — {a.name}</option>)}
@@ -1094,7 +1121,7 @@ function AssignAssetSheet({ assets, presetAssetId, onClose }: { assets: Asset[];
               <select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} required
                 className="h-9 w-full rounded-lg border border-border bg-card px-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring">
                 <option value="">Select an employee…</option>
-                {employees.map((emp) => (
+                {employees.filter((emp) => !hasLeft(emp)).map((emp) => (
                   <option key={emp.id} value={emp.id}>{`${emp.firstName ?? ""} ${emp.lastName ?? ""}`.trim() || emp.name || emp.email}</option>
                 ))}
               </select>
@@ -1109,7 +1136,7 @@ function AssignAssetSheet({ assets, presetAssetId, onClose }: { assets: Asset[];
               </div>
               <div className="space-y-1.5">
                 <label className="text-[13px] font-medium text-foreground">Expected return</label>
-                <input type="date" value={expectedReturn} onChange={(e) => setExpectedReturn(e.target.value)}
+                <input type="date" min={format(new Date(), "yyyy-MM-dd")} value={expectedReturn} onChange={(e) => setExpectedReturn(e.target.value)}
                   className="h-9 w-full rounded-lg border border-border bg-card px-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring" />
               </div>
             </div>
@@ -1146,7 +1173,7 @@ function ScheduleMaintenanceSheet({ assets, onClose }: { assets: Asset[]; onClos
     if (!assetId) { toast.error("Pick an asset"); return; }
     create(
       { assetId, type, status, scheduledDate: scheduledDate || undefined, cost: cost ? Number(cost) : 0, vendor: vendor || undefined, notes: notes || undefined },
-      { onSuccess: () => { toast.success("Maintenance scheduled"); onClose(); }, onError: () => toast.error("Failed to schedule") },
+      { onSuccess: () => { toast.success("Maintenance scheduled"); onClose(); }, onError: toastError("Failed to schedule") },
     );
   };
 

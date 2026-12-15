@@ -63,6 +63,8 @@ router.post(
       const workspaceId = req.user!.workspaceId!;
       const { name, description } = req.body;
 
+      if (String(name).toLowerCase() === 'archived') { res.status(400).json(errorResponse('"Archived" is reserved for archived documents')); return; }
+
       const dupe = await (db as any).documentFolder.findFirst({ where: { workspaceId, name, deletedAt: null } });
       if (dupe) { res.status(409).json(errorResponse('A folder with this name already exists')); return; }
 

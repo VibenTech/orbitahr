@@ -16,7 +16,7 @@ The default Employee and People Manager roles have **no** `schedules` grant, so 
 ## Building blocks
 | Object | What it is |
 |---|---|
-| **Shift** (`Schedule`) | Workspace-scoped definition: unique name, start and end time (`HH:mm`; end earlier than start means an overnight shift), colour, recurrence, `publishedAt`. |
+| **Shift** (`Schedule`) | Workspace-scoped definition: unique name, start and end time (`HH:mm`, checked when saved, also on template slots; end earlier than start means an overnight shift), colour, recurrence, `publishedAt`. |
 | **Assignment** | Puts one employee on one shift from `startDate` to an optional `endDate`. Open-ended when there's no end date. |
 | **Shift template** | Reusable pattern (e.g. "Rotating 3-shift") with a cycle length in weeks and a set of shift slots. |
 | **Roster** | A named group of employees (optionally tied to a department) plus a set of shifts, applied together. |
@@ -39,6 +39,8 @@ On check-in, the system picks the employee's assignment covering that date (late
 | Template / roster names unique | `A template with this name already exists` / `A roster with this name already exists` |
 | Template needs at least one shift | `At least one shift is required` |
 | Applying an empty roster or template fails | `This roster has no employees to apply` / `This roster has no shifts to apply` / `This template has no shifts to apply` |
+
+**Archiving a shift** hides it and its assignments, and it stops counting for lateness from the next day. Days before that keep being judged by its hours.
 
 **Archiving an assignment** that has started ends it yesterday; one that hasn't started is removed.
 

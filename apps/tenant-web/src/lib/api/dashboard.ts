@@ -1,3 +1,4 @@
+import type { Permission } from "@/lib/orbita/rbac";
 // Dashboard domain — summary payload for the dynamic panels, per-role panel
 // configuration, and the role catalog used by the panel configurator.
 // Shapes mirror services/tenant-api/src/services/dashboardService.ts.
@@ -92,6 +93,7 @@ export interface PanelConfigResponse {
 }
 
 export interface RoleSummary {
+  permissions: Permission[];
   id: string;
   name: string;
   description: string | null;

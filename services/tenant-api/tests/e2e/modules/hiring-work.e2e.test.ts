@@ -88,6 +88,17 @@ describe('Hiring pipeline', () => {
     }
     expect((await db.jobApplication.findUnique({ where: { id: cand } }))!.hiredAt).not.toBeNull();
   });
+  it('a candidate can move to another job; a bad score or resume link is refused', async () => {
+    const [from, to] = await Promise.all(['Cook', 'Baker'].map(async (title) => idOf(await w.hr.api.post('/api/jobs', { title: w.uniq(title) }))));
+    const body = { jobId: from, candidateName: 'Bo', candidateEmail: 'bo@x.com' };
+    expect((await w.hr.api.post('/api/job-applications', { ...body, score: 150 })).status).toBe(400);
+    expect((await w.hr.api.post('/api/job-applications', { ...body, resumeUrl: 'javascript:alert(1)' })).status).toBe(400);
+    const made = await w.hr.api.post('/api/job-applications', { ...body, score: '', resumeUrl: 'tenants/acme/resumes/cv.pdf' });
+    expect(made.body.data).toMatchObject({ score: null, resumeUrl: '/api/uploads/tenants/acme/resumes/cv.pdf' });
+    expect((await w.hr.api.patch(`/api/job-applications/${idOf(made)}`, { jobId: to })).body.data.jobId).toBe(to);
+    await w.hr.api.post('/api/job-applications', body);
+    expect((await w.hr.api.patch(`/api/job-applications/${idOf(made)}`, { jobId: from })).status).toBe(400);
+  });
   it('a job template creates a real job', async () => {
     const tpl = idOf(await w.hr.api.post('/api/job-templates', { title: w.uniq('SRE template'), location: 'Remote' }));
     const r = await w.hr.api.post(`/api/job-templates/${tpl}/apply`);
@@ -117,6 +128,20 @@ describe('Projects & tasks', () => {
     expect(await db.notification.count({ where: { userId: w.employee.userId } })).toBeGreaterThan(0);
     expect((await w.hr.api.post(`/api/projects/${project}/members`, { employeeId: w.employee.employeeId })).status).toBe(409);
     expect([400, 404]).toContain((await w.hr.api.post(`/api/projects/${project}/members`, { employeeId: w.outsider.employeeId })).status);
+  });
+  it('a new project comes back editable, and leavers cannot be put on projects or tasks', async () => {
+    const made = await w.hr.api.post('/api/projects', { name: w.uniq('Handover') });
+    expect(made.body.data.canEdit).toBe(true);
+    const { departmentId } = await db.employee.findUniqueOrThrow({ where: { id: w.employee.employeeId }, select: { departmentId: true } });
+    const leaver = await db.employee.create({
+      data: {
+        workspaceId: w.wsA, firstName: 'Gone', lastName: 'Already', email: `gone-${w.run}@e2e.test`, phone: '+1 555 0199',
+        departmentId, jobTitle: 'Tester', location: 'HQ', status: 'TERMINATED', startDate: new Date('2024-01-01'),
+      },
+    });
+    expect((await w.hr.api.post(`/api/projects/${project}/members`, { employeeId: leaver.id })).status).toBe(400);
+    expect((await w.hr.api.post('/api/projects', { name: w.uniq('Late'), memberIds: [leaver.id] })).status).toBe(400);
+    expect((await w.hr.api.post('/api/tasks', { projectId: project, title: 'Nope', assigneeIds: [leaver.id] })).status).toBe(400);
   });
   it('the last owner cannot be removed', async () => {
     const r = await w.hr.api.del(`/api/projects/${project}/members/${w.hr.employeeId}`);
@@ -175,10 +200,31 @@ describe('Communication', () => {
     expect(opened.status, JSON.stringify(opened.body)).toBe(200);
     expect((await w.manager.api.post(`/api/communication/groups/${group}/members`, { userId: w.peer.userId })).status).toBe(403);
     expect((await w.employee.api.post(`/api/communication/groups/${group}/members`, { userId: w.peer.userId })).status).toBeLessThan(300);
+    expect((await w.employee.api.post(`/api/communication/groups/${group}/members`, { userId: w.outsider.userId })).status).toBe(403);
+    expect((await w.employee.api.del(`/api/communication/groups/${group}/members/${w.peer.userId}`)).status).toBe(200);
+    expect((await w.employee.api.del(`/api/communication/groups/${group}/members/${w.peer.userId}`)).status).toBe(403);
+  });
+  it('when the only admin leaves a channel, someone else can manage it', async () => {
+    const g = idOf(await w.employee.api.post('/api/communication/groups', { name: w.uniq('Leaving'), memberIds: [w.manager.userId, w.outsider.userId] }));
+    expect(await db.groupMember.count({ where: { groupId: g } })).toBe(2);
+    expect(await db.notification.count({ where: { userId: w.outsider.userId, actionUrl: { contains: g } } })).toBe(0);
+    expect((await w.employee.api.del(`/api/communication/groups/${g}/members/${w.employee.userId}`)).status).toBe(200);
+    expect((await db.groupMember.findFirstOrThrow({ where: { groupId: g } })).role).toBe('admin');
   });
   it('a non-member cannot open the group; another workspace cannot either', async () => {
     expect((await w.hr.api.get(`/api/communication/groups/${group}`)).status).toBe(404);
     expect([403, 404]).toContain((await w.outsider.api.get(`/api/communication/groups/${group}`)).status);
+  });
+  it('an alert reaches people; drafts and later posts stay out of the alert feed', async () => {
+    const title = w.uniq('Drill');
+    const draft = idOf(await w.hr.api.post('/api/announcements', { title: w.uniq('Unfinished'), status: 'DRAFT' }));
+    const r = await w.hr.api.post('/api/communication/alerts', { title, body: 'At 3 pm' });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    const ids = (await w.hr.api.get('/api/communication/alerts')).body.data.map((a: { id: string }) => a.id);
+    expect(ids).toContain(idOf(r));
+    expect(ids).not.toContain(draft);
+    await new Promise((res) => setTimeout(res, 150));
+    expect(await db.notification.count({ where: { userId: w.peer.userId, message: { contains: title } } })).toBe(1);
   });
   it('department channel only for members of that department', async () => {
     expect((await w.employee.api.post(`/api/communication/groups/channel/department/${w.dept.engineering}`)).status).toBeLessThan(300);
@@ -212,6 +258,17 @@ describe('Announcements', () => {
     expect(await alerts(w.peer.userId)).toBe(1);
     expect(await alerts(w.hr.userId)).toBe(0);
     expect(await alerts(w.outsider.userId)).toBe(0);
+  });
+  it('a schedule needs a day still to come, and publishing now is dated now', async () => {
+    const api = w.hr.api;
+    const past = new Date(Date.now() - 3 * 86_400_000).toISOString();
+    const ahead = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    expect((await api.post('/api/announcements', { title: w.uniq('Late'), status: 'SCHEDULED', publishDate: past })).status).toBe(400);
+    const draft = idOf(await api.post('/api/announcements', { title: w.uniq('Draft'), status: 'DRAFT', publishDate: past }));
+    expect((await api.patch(`/api/announcements/${draft}`, { status: 'scheduled' })).status).toBe(400);
+    expect((await api.patch(`/api/announcements/${draft}`, { status: 'scheduled', publishDate: ahead })).body.data.status).toBe('scheduled');
+    const live = await api.patch(`/api/announcements/${draft}`, { status: 'published', publishDate: ahead });
+    expect(Math.abs(Date.now() - new Date(live.body.data.publishDate).getTime())).toBeLessThan(60_000);
   });
   it('a post long past its date goes live without a late alert', async () => {
     const title = w.uniq('Stale');

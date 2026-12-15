@@ -26,6 +26,8 @@ Publishes the benefit plans a workspace offers (health, dental, retirement…) a
 - **Cancel** — `PATCH /api/benefit-enrollments/:id` with `status: CANCELLED`. An employee can cancel only their own enrollment (`You can only cancel your own enrollment`). Status changes other than cancellation aren't supported through this route.
 - **Cost analytics** — `GET /api/benefits/analytics/cost` aggregates premium cost across active enrollments.
 
+- **Perks** — HR adds and edits them; a perk always needs a name.
+
 ## Business rules
 | Rule | Message |
 |---|---|
@@ -65,6 +67,7 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | GET | `/api/perks` | `benefits:view` |
 | POST | `/api/perks` | `benefits:create` |
 | POST | `/api/perks/bulk` | `benefits:delete` |
+| GET | `/api/perks/:id` | `benefits:view` |
 | PATCH | `/api/perks/:id` | `benefits:edit` |
 | PUT | `/api/perks/:id` | `benefits:edit` |
 | DELETE | `/api/perks/:id` | `benefits:delete` |

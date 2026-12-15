@@ -39,6 +39,8 @@ Creating, editing, moving and commenting on **tasks** all need `projects:edit`. 
 - Validation: end date not before start, budget and story points not negative, assignees and parent task from the same workspace.
 - People get an in-app notice when a task is assigned to them, when someone comments on their task, and when they're added to a project.
 
+- A task can be edited after it's created. People who have left the company aren't offered as members or assignees.
+
 ## Permissions
 <!-- BEGIN:defaults projects -->
 | Module | Super Admin | HR Manager | People Manager | Employee |

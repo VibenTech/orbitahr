@@ -123,9 +123,9 @@ router.get('/stats', requirePermission('document:view'), async (req: Request, re
 router.post(
   '/',
   requirePermission('document:create'),
-  body('employeeId').notEmpty().withMessage('employeeId is required'),
+  body('employeeId').notEmpty().withMessage('Choose an employee'),
   body('title').trim().notEmpty().withMessage('title is required'),
-  body('objectKey').notEmpty().withMessage('objectKey is required — upload the file via /api/uploads first'),
+  body('objectKey').notEmpty().withMessage('Attach a file first'),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {

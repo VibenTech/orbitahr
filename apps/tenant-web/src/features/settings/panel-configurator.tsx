@@ -54,7 +54,7 @@ export function PanelConfigurator() {
     if (!role) return [];
     return savedPanels && savedPanels.length > 0
       ? savedPanels
-      : defaultPanelsForRoleName(role.name);
+      : defaultPanelsForRoleName(role.name, role.permissions);
   }, [role, savedPanels]);
 
   const draft = role ? drafts[role.id] : undefined;
@@ -188,7 +188,7 @@ export function PanelConfigurator() {
                 <p className="text-xs text-muted-foreground">{role.description ?? "Custom role"}</p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Badge variant="default">{enabledPanels.length} enabled</Badge>
               <Badge variant="secondary">{disabledPanels.length} available</Badge>
               <Button
@@ -196,7 +196,7 @@ export function PanelConfigurator() {
                 size="sm"
                 className="gap-1.5"
                 onClick={() => {
-                  update(defaultPanelsForRoleName(role.name));
+                  update(defaultPanelsForRoleName(role.name, role.permissions));
                   toast.success(`Reset to defaults — press Save to apply`);
                 }}
               >
@@ -219,7 +219,7 @@ export function PanelConfigurator() {
       </Card>
 
       <Tabs defaultValue="enabled">
-        <TabsList>
+        <TabsList scrollable>
           <TabsTrigger value="enabled" className="gap-1.5">
             <Check className="h-3.5 w-3.5" /> Enabled ({enabledPanels.length})
           </TabsTrigger>

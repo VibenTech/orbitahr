@@ -14,9 +14,9 @@ router.use(authenticateToken);
 // ordering (upperBound > lowerBound) — this adds the type/range guard.
 const bracketItemRules = [
   body('brackets').optional().isArray().withMessage('brackets must be an array'),
-  body('brackets.*.lowerBound').isFloat({ min: 0 }).withMessage('bracket lowerBound must be a non-negative number'),
-  body('brackets.*.upperBound').optional({ nullable: true }).isFloat({ min: 0 }).withMessage('bracket upperBound must be a number or null'),
-  body('brackets.*.ratePercent').isFloat({ min: 0, max: 100 }).withMessage('bracket ratePercent must be between 0 and 100'),
+  body('brackets.*.lowerBound').isFloat({ min: 0 }).withMessage('Each bracket must start at zero or more'),
+  body('brackets.*.upperBound').optional({ nullable: true }).isFloat({ min: 0 }).withMessage("Each bracket's upper limit must be a number, or empty for the last one"),
+  body('brackets.*.ratePercent').isFloat({ min: 0, max: 100 }).withMessage("Each bracket's rate must be from 0 to 100%"),
   body('brackets.*.exemption').optional().isFloat({ min: 0 }).withMessage('bracket exemption must be a non-negative number'),
 ];
 const validateCreate = [
@@ -33,9 +33,9 @@ const validateUpdate = [
 ];
 const validateSetBrackets = [
   body('brackets').isArray().withMessage('brackets must be an array'),
-  body('brackets.*.lowerBound').isFloat({ min: 0 }).withMessage('bracket lowerBound must be a non-negative number'),
-  body('brackets.*.upperBound').optional({ nullable: true }).isFloat({ min: 0 }).withMessage('bracket upperBound must be a number or null'),
-  body('brackets.*.ratePercent').isFloat({ min: 0, max: 100 }).withMessage('bracket ratePercent must be between 0 and 100'),
+  body('brackets.*.lowerBound').isFloat({ min: 0 }).withMessage('Each bracket must start at zero or more'),
+  body('brackets.*.upperBound').optional({ nullable: true }).isFloat({ min: 0 }).withMessage("Each bracket's upper limit must be a number, or empty for the last one"),
+  body('brackets.*.ratePercent').isFloat({ min: 0, max: 100 }).withMessage("Each bracket's rate must be from 0 to 100%"),
   body('brackets.*.exemption').optional().isFloat({ min: 0 }).withMessage('bracket exemption must be a non-negative number'),
   validateRequest,
 ];

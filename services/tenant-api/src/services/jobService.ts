@@ -138,7 +138,8 @@ export interface CreateJobInput {
   hiringManagerId?: string;
 }
 
-function assertSalaryRange(min: unknown, max: unknown): void {
+export function assertSalaryRange(min: unknown, max: unknown): void {
+  if (Number(min ?? 0) < 0 || Number(max ?? 0) < 0) throw new Error('Salary cannot be negative');
   if (min != null && max != null && Number(min) > Number(max)) throw new Error('Minimum salary cannot be more than the maximum');
 }
 

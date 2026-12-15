@@ -35,6 +35,8 @@ Employees and People Managers can't *view* survey results by default.
 | Respondent must have an employee record | `Employee record not found for user` |
 | Score 1–10 | Database constraint `pulse_score_range` |
 
+- The response deadline can't be in the past, when creating a survey or moving its deadline (`The response deadline cannot be in the past`).
+
 ## Permissions
 <!-- BEGIN:defaults team-pulse -->
 | Module | Super Admin | HR Manager | People Manager | Employee |

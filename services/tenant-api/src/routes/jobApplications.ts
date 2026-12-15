@@ -10,9 +10,9 @@ const controller = new JobApplicationController();
 router.use(authenticateToken);
 
 const applicationWriteValidation = [
-  body('jobId').notEmpty().withMessage('jobId is required'),
-  body('candidateName').notEmpty().withMessage('candidateName is required'),
-  body('candidateEmail').notEmpty().isEmail().withMessage('Valid candidateEmail is required'),
+  body('jobId').notEmpty().withMessage('Choose a job'),
+  body('candidateName').notEmpty().withMessage('Candidate name is required'),
+  body('candidateEmail').notEmpty().isEmail().withMessage('Enter a valid candidate email'),
 ];
 
 router.get('/', requirePermission('job:view'), controller.list);

@@ -13,7 +13,7 @@ const validateCreate = [
   body('isPaid').optional().isBoolean().withMessage('isPaid must be a boolean'),
   body('isEncashable').optional().isBoolean().withMessage('isEncashable must be a boolean'),
   body('color').optional().isString().trim().notEmpty(),
-  body('sortOrder').optional().isInt({ min: 0 }).withMessage('sortOrder must be zero or greater'),
+  body('sortOrder').optional().isInt({ min: 0 }).withMessage('Sort order must be zero or more'),
   validateRequest,
 ];
 
@@ -22,7 +22,7 @@ const validateUpdate = [
   body('isPaid').optional().isBoolean().withMessage('isPaid must be a boolean'),
   body('isEncashable').optional().isBoolean().withMessage('isEncashable must be a boolean'),
   body('isActive').optional().isBoolean().withMessage('isActive must be a boolean'),
-  body('sortOrder').optional().isInt({ min: 0 }).withMessage('sortOrder must be zero or greater'),
+  body('sortOrder').optional().isInt({ min: 0 }).withMessage('Sort order must be zero or more'),
   validateRequest,
 ];
 

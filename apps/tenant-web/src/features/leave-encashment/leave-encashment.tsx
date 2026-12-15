@@ -47,12 +47,12 @@ import { openConfirm } from "@/lib/orbita/modal-store";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { performBulkDelete } from "@/services/crud-dispatcher";
 import { useCanDecide } from "@/hooks/use-can-decide";
-import { changeStatus } from "@/lib/orbita/change-status";
+import { changeStatus, stillToDecide } from "@/lib/orbita/change-status";
 import { toast } from "sonner";
 import { useLeaveEncashment, useEmployeeLeaveBalances, useLeaveTypes } from "@/hooks/use-entities";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { leaveEncashmentApi } from "@/lib/api/leave-encashment";
-import { useCan, usePermission } from "@/hooks/use-permission";
+import { useCan, usePermission, useCanExport } from "@/hooks/use-permission";
 import type { LeaveEncashment, EmployeeLeaveBalance, LeaveType } from "@/types";
 
 /* ------------------------------------------------------------------ */
@@ -148,6 +148,7 @@ const ENFORCED_RULES: PolicyRule[] = [
 /* ------------------------------------------------------------------ */
 
 export function LeaveEncashmentModule() {
+  const canExport = useCanExport("leave-encashment");
   const user = useAuthStore((s) => s.user);
   const employeeId = user?.employeeId ?? undefined;
 
@@ -178,9 +179,11 @@ export function LeaveEncashmentModule() {
         breadcrumbs={[{ label: "Compensation" }, { label: "Leave Encashment" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("leave-encashment", encashments)}>
-              <Download className="h-4 w-4" /> Export
-            </Button>
+            {canExport && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => quickExport("leave-encashment", encashments)}>
+                <Download className="h-4 w-4" /> Export
+              </Button>
+            )}
             <Button variant="gradient" size="sm" className="gap-1.5" onClick={() => openActionById("create-encashment")}>
               <Plus className="h-4 w-4" /> New request
             </Button>
@@ -234,6 +237,7 @@ export function LeaveEncashmentModule() {
 /* ------------------------------------------------------------------ */
 
 function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoading: boolean }) {
+  const canExport = useCanExport("leave-encashment");
   const money = useMoney();
   const canApprove = useCan("leave-encashment", "approve");
   const canDecide = useCanDecide();
@@ -326,7 +330,7 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
             entity="leave-encashment" module="leave-encashment"
             id={r.id}
             name={`${r.employeeName} encashment`}
-            editActionId="create-encashment"
+            editActionId={r.status === "pending" ? "create-encashment" : undefined}
             approveStatus={r.status === "pending" && canApprove && canDecide(r.employeeId) ? "approved" : undefined}
             rejectStatus={r.status === "pending" && canApprove && canDecide(r.employeeId) ? "rejected" : undefined}
           />
@@ -349,7 +353,7 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
       <EmptyState
         icon={Banknote}
         title="No encashment requests"
-        description="When employees submit leave encashment requests, they'll appear here for approval."
+        description="Leave encashment requests appear here as soon as they are submitted."
         primaryLabel="New request"
         primaryAction={() => openActionById("create-encashment")}
       />
@@ -372,39 +376,25 @@ function RequestsTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadi
                 label: "Approve",
                 icon: Check,
                 variant: "default" as const,
-                onClick: async (sel: LeaveEncashment[]) => {
-                  try {
-                    const res = await leaveEncashmentApi.bulk(sel.map((r) => r.id), "approve");
-                    const qc = window.__orbitaQueryClient;
-                    if (qc) qc.invalidateQueries({ queryKey: ["leave-encashment"] });
-                    toast.success(`${res.data?.count ?? sel.length} approved ✓`);
-                  } catch {
-                    toast.error("Failed to approve requests");
-                  }
-                },
+                onClick: (sel: LeaveEncashment[]) => changeStatus("leave-encashment", stillToDecide(sel, canDecide).map((r) => r.id), "approved"),
               },
               {
                 label: "Reject",
                 icon: X,
                 variant: "destructive" as const,
-                onClick: (sel: LeaveEncashment[]) => openConfirm({
-                  title: `Reject ${sel.length} request${sel.length > 1 ? "s" : ""}?`,
-                  tone: "destructive",
-                  onConfirm: async () => {
-                    try {
-                      const res = await leaveEncashmentApi.bulk(sel.map((r) => r.id), "reject");
-                      const qc = window.__orbitaQueryClient;
-                      if (qc) qc.invalidateQueries({ queryKey: ["leave-encashment"] });
-                      toast.success(`${res.data?.count ?? sel.length} rejected`);
-                    } catch {
-                      toast.error("Failed to reject requests");
-                    }
-                  },
-                }),
+                onClick: (sel: LeaveEncashment[]) => {
+                  const open = stillToDecide(sel, canDecide);
+                  if (open.length === 0) return;
+                  openConfirm({
+                    title: `Reject ${open.length} request${open.length > 1 ? "s" : ""}?`,
+                    tone: "destructive",
+                    onConfirm: () => changeStatus("leave-encashment", open.map((r) => r.id), "rejected"),
+                  });
+                },
               },
             ]
           : []),
-        { label: "Export", icon: Download, variant: "outline" as const, onClick: (sel: LeaveEncashment[]) => quickExport("encashment-requests", sel) },
+        ...(canExport ? [{ label: "Export", icon: Download, variant: "outline" as const, onClick: (sel: LeaveEncashment[]) => quickExport("encashment-requests", sel) }] : []),
         ...(canDelete
           ? [
               {
@@ -504,7 +494,6 @@ function HistoryTable({ items, isLoading }: { items: LeaveEncashment[]; isLoadin
             entity="leave-encashment" module="leave-encashment"
             id={r.id}
             name={`${r.employeeName} encashment`}
-            editActionId="create-encashment"
           />
         </div>
       ),

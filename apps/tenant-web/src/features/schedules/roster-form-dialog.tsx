@@ -1,5 +1,6 @@
 "use client";
 
+import { hasLeft } from "@/lib/employee-status";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -123,7 +124,7 @@ export function RosterFormDialog({
                 {employees.length === 0 ? (
                   <p className="p-2 text-[12px] text-muted-foreground">No employees yet.</p>
                 ) : (
-                  employees.map((e) => (
+                  employees.filter((e) => !hasLeft(e) || employeeIds.includes(e.id)).map((e) => (
                     <label key={e.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-muted/50">
                       <Checkbox checked={employeeIds.includes(e.id)} onCheckedChange={() => toggleEmployee(e.id)} />
                       {e.name}

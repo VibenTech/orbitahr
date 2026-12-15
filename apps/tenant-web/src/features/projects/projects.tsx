@@ -1,5 +1,6 @@
 "use client";
 
+import { hasLeft } from "@/lib/employee-status";
 import * as React from "react";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { Avatar, AvatarGroup } from "@/components/ui/avatar";
@@ -20,6 +21,8 @@ import {
 import { SIDE_PANEL_RIGHT } from "@/lib/side-panel";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { toastError } from "@/lib/toast-error";
+import { openConfirm } from "@/lib/orbita/modal-store";
 import { useProjects, useTasks, useSpaces, useEmployees } from "@/hooks/use-entities";
 import {
   useCreateTask, useUpdateTask, useDeleteTask,
@@ -241,7 +244,7 @@ export function ProjectsModule() {
 
       {/* Create Task Sheet */}
       {createTaskOpen && currentProject && (
-        <CreateTaskSheet
+        <TaskFormSheet
           project={currentProject}
           employees={employees as Employee[]}
           onClose={() => setCreateTaskOpen(false)}
@@ -876,6 +879,7 @@ function TaskDetail({ task, project, empMap, employees, onClose, isSubtask: isSu
   const { mutate: createTask } = useCreateTask();
   const { mutate: updateTask } = useUpdateTask();
   const { mutate: deleteTask } = useDeleteTask();
+  const [editing, setEditing] = React.useState(false);
   const { mutate: addComment, isPending: posting } = useAddComment();
   const { mutate: deleteComment } = useDeleteComment();
   const canModerate = useCan("projects", "delete");
@@ -969,7 +973,7 @@ function TaskDetail({ task, project, empMap, employees, onClose, isSubtask: isSu
                 <Button variant="ghost" size="icon-sm" aria-label="Assign" onClick={() => setAssignOpen((v) => !v)}><Plus className="h-3.5 w-3.5" /></Button>
                 {assignOpen && (
                   <div className="absolute left-0 top-8 z-50 max-h-64 w-56 overflow-y-auto rounded-lg border border-border bg-card p-1 shadow-premium-lg">
-                    {employees.map((e) => {
+                    {employees.filter((e) => !hasLeft(e) || (task.assigneeIds ?? []).includes(e.id)).map((e) => {
                       const active = (task.assigneeIds ?? []).includes(e.id);
                       const name = empName(empMap, e.id);
                       return (
@@ -1066,9 +1070,25 @@ function TaskDetail({ task, project, empMap, employees, onClose, isSubtask: isSu
         </div>
 
         {canEdit && <div className="flex items-center justify-between border-t border-border bg-muted/30 px-5 py-3">
-          <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => deleteTask(task.id, { onSuccess: () => { toast.success("Task deleted"); onClose(); }, onError })}><Trash2 className="h-3.5 w-3.5" /> Delete</Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => openConfirm({
+              title: `Delete "${task.title}"?`,
+              description: subtasks.length > 0 ? "Its subtasks and comments go with it." : "Its comments go with it.",
+              tone: "destructive",
+              confirmLabel: "Delete",
+              onConfirm: () => deleteTask(task.id, { onSuccess: () => { toast.success("Task deleted"); onClose(); }, onError }),
+            })}
+          >
+            <Trash2 className="h-3.5 w-3.5" /> Delete
+          </Button>
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditing(true)}><Pencil className="h-3.5 w-3.5" /> Edit</Button>
         </div>}
       </aside>
+
+      {editing && project && <TaskFormSheet project={project} employees={employees} task={task} onClose={() => setEditing(false)} />}
 
       {openSubtask && (
         <TaskDetail task={openSubtask} project={project} empMap={empMap} employees={employees} onClose={() => setOpenSubtaskId(null)} isSubtask />
@@ -1077,17 +1097,22 @@ function TaskDetail({ task, project, empMap, employees, onClose, isSubtask: isSu
   );
 }
 
-/* ─── Create Task Sheet ─── */
+/* ─── Create / Edit Task Sheet ─── */
 
-function CreateTaskSheet({ project, employees, onClose }: { project: Project; employees: Employee[]; onClose: () => void }) {
+/** Creates a task, or edits `task` when one is given. */
+function TaskFormSheet({ project, employees, task, onClose }: { project: Project; employees: Employee[]; task?: Task; onClose: () => void }) {
   const { mutate: createTask } = useCreateTask();
+  const { mutate: updateTask } = useUpdateTask();
   const [values, setValues] = React.useState<ProjectFormValues>({
-    projectId: project.id, status: "TODO", priority: "MEDIUM",
-    assigneeIds: [], tags: [], storyPoints: 0, timeEstimate: 0,
+    projectId: project.id, status: task?.status ?? "TODO", priority: task?.priority ?? "MEDIUM",
+    title: task?.title, description: task?.description ?? undefined,
+    assigneeIds: task?.assigneeIds ?? [], tags: task?.tags ?? [],
+    storyPoints: task?.storyPoints ?? 0, timeEstimate: task?.timeEstimate ?? 0,
+    dueDate: task?.dueDate?.slice(0, 10), startDate: task?.startDate?.slice(0, 10),
   });
   const [loading, setLoading] = React.useState(false);
 
-  const empOptions = employees.map((e) => ({
+  const empOptions = employees.filter((e) => !hasLeft(e) || task?.assigneeIds?.includes(e.id)).map((e) => ({
     label: `${e.firstName ?? ""} ${e.lastName ?? ""}`.trim() || e.name || e.email || e.id,
     value: e.id,
   }));
@@ -1114,6 +1139,31 @@ function CreateTaskSheet({ project, employees, onClose }: { project: Project; em
   const handleSubmit = () => {
     if (!values.title?.trim()) { toast.error("Task title is required"); return; }
     setLoading(true);
+    if (task) {
+      updateTask(
+        {
+          id: task.id,
+          patch: {
+            title: values.title.trim(),
+            // Sent even when emptied, or clearing them would do nothing.
+            description: values.description ?? "",
+            dueDate: values.dueDate ?? "",
+            startDate: values.startDate ?? "",
+            status: values.status === "ON_TRACK" ? task.status : values.status,
+            priority: values.priority,
+            assigneeIds: values.assigneeIds ?? [],
+            tags: values.tags ?? [],
+            storyPoints: Number(values.storyPoints) || 0,
+            timeEstimate: Number(values.timeEstimate) || 0,
+          },
+        },
+        {
+          onSuccess: () => { toast.success("Task updated"); onClose(); },
+          onError: (e) => { toast.error(e.message || "Failed to update task"); setLoading(false); },
+        },
+      );
+      return;
+    }
     createTask(
       {
         projectId: project.id,
@@ -1138,7 +1188,11 @@ function CreateTaskSheet({ project, employees, onClose }: { project: Project; em
   return (
     <OrbitaSheet open onOpenChange={(v) => !v && onClose()}>
       <OrbitaSheetContent size="lg" side="right">
-        <OrbitaSheetHeader title="Create Task" description={`Adding to ${project.name}`} icon={<Plus className="h-5 w-5" />} />
+        <OrbitaSheetHeader
+          title={task ? "Edit Task" : "Create Task"}
+          description={task ? `${task.taskNumber ?? "Task"} in ${project.name}` : `Adding to ${project.name}`}
+          icon={task ? <Pencil className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
+        />
         <OrbitaSheetBody>
           <FormBuilder fields={fields} values={values} onChange={handleChange} errors={{}} />
         </OrbitaSheetBody>
@@ -1146,7 +1200,7 @@ function CreateTaskSheet({ project, employees, onClose }: { project: Project; em
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button onClick={handleSubmit} disabled={loading} className="gap-1.5">
             {loading && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current" />}
-            Create Task
+            {task ? "Save changes" : "Create Task"}
           </Button>
         </OrbitaSheetFooter>
       </OrbitaSheetContent>
@@ -1170,10 +1224,9 @@ function CreateSpaceSheet({ onClose, onCreated }: { onClose: () => void; onCreat
     setLoading(true);
     try {
       const created = await create({ name: name.trim(), description: description.trim() || undefined, icon, color } as Partial<Space>);
-      toast.success(`Space "${name}" created`);
       if (created?.id) onCreated(created.id);
       onClose();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Failed to create space"); }
+    } catch { /* useCrud has already said why */ }
     finally { setLoading(false); }
   };
 
@@ -1220,7 +1273,7 @@ function CreateProjectSheet({ spaceId, spaces, employees, onClose, onCreated }: 
   const [values, setValues] = React.useState<ProjectFormValues>({ spaceId, priority: "MEDIUM", status: "ON_TRACK", memberIds: [] });
   const [loading, setLoading] = React.useState(false);
 
-  const empOptions = employees.map((e) => ({
+  const empOptions = employees.filter((e) => !hasLeft(e)).map((e) => ({
     label: `${e.firstName ?? ""} ${e.lastName ?? ""}`.trim() || e.name || e.email || e.id,
     value: e.id,
   }));
@@ -1251,10 +1304,9 @@ function CreateProjectSheet({ spaceId, spaces, employees, onClose, onCreated }: 
         memberIds: values.memberIds ?? [],
       },
     ).then((created) => {
-      toast.success(`Project "${values.name}" created`);
       if (created?.id) onCreated(created.id);
       onClose();
-    }).catch((e: Error) => toast.error(e.message || "Failed to create project")).finally(() => setLoading(false));
+    }).catch(() => undefined).finally(() => setLoading(false));
   };
 
   return (
@@ -1302,17 +1354,16 @@ function EditProjectSheet({ project, spaces, onClose }: { project: Project; spac
     setLoading(true);
     update(project.id, {
       name: values.name?.trim(),
-      description: values.description || undefined,
+      // Sent even when emptied, or clearing them would do nothing.
+      description: values.description ?? "",
       spaceId: values.spaceId || undefined,
       priority: values.priority,
-      dueDate: values.dueDate || undefined,
-    }).then(() => { toast.success("Project updated"); onClose(); })
-      .catch((e: Error) => toast.error(e.message || "Failed to update project")).finally(() => setLoading(false));
+      dueDate: values.dueDate ?? "",
+    }).then(onClose).catch(() => undefined).finally(() => setLoading(false));
   };
 
   const del = () => {
-    remove(project.id).then(() => { toast.success("Project deleted"); onClose(); })
-      .catch((e: Error) => toast.error(e.message || "Failed to delete project"));
+    remove(project.id).then(onClose).catch(() => undefined);
   };
 
   return (
@@ -1341,6 +1392,7 @@ function InviteMemberSheet({ project, employees, existingIds, onClose }: { proje
   const debouncedSearch = useDebouncedValue(search);
 
   const available = React.useMemo(() => employees
+    .filter((e) => !hasLeft(e))
     .filter((e) => !existingIds.includes(e.id))
     .filter((e) => {
       if (!debouncedSearch) return true;
@@ -1369,7 +1421,7 @@ function InviteMemberSheet({ project, employees, existingIds, onClose }: { proje
                     <p className="truncate text-[14px] font-medium text-foreground">{name}</p>
                     <p className="truncate text-[12px] text-muted-foreground">{e.jobTitle ?? e.email ?? ""}</p>
                   </div>
-                  <Button size="sm" variant="outline" disabled={isPending} onClick={() => addMember({ projectId: project.id, employeeId: e.id }, { onSuccess: () => toast.success(`${name} added`) })}>
+                  <Button size="sm" variant="outline" disabled={isPending} onClick={() => addMember({ projectId: project.id, employeeId: e.id }, { onSuccess: () => toast.success(`${name} added`), onError: toastError() })}>
                     <Plus className="h-3.5 w-3.5" /> Add
                   </Button>
                 </div>

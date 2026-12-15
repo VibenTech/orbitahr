@@ -24,6 +24,9 @@ The company news feed: leadership and HR post updates, everyone reads and reacts
 5. **Analytics** — `GET /api/announcements/analytics`: views over time, reach by department, reaction breakdown.
 6. Announcements can be duplicated and bulk archived or deleted.
 
+- **Scheduling** needs a day that hasn't passed (`The publish date cannot be in the past`). Publishing now is always dated now, whatever date the draft or schedule carried.
+- **Drafts** — *Continue* reopens the draft in the form.
+
 ## Permissions
 <!-- BEGIN:defaults announcements -->
 | Module | Super Admin | HR Manager | People Manager | Employee |

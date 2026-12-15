@@ -89,7 +89,7 @@ export function Topbar() {
   React.useEffect(() => setMounted(true), []);
 
   const displayName = user ? `${user.firstName} ${user.lastName}`.trim() || user.email : "";
-  const roleLabel = user ? getRoleDisplayName(user.role) : "";
+  const roleLabel = user ? user.roleName || getRoleDisplayName(user.role) : "";
 
   const handleSignOut = async () => {
     await logout();

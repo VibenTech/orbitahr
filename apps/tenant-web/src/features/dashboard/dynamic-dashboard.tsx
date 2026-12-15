@@ -6,7 +6,7 @@ import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { PANEL_MAP } from "@/lib/orbita/panel-registry";
-import { defaultPanelsForRole } from "@/lib/orbita/panel-config";
+import { defaultPanelsForRoleName } from "@/lib/orbita/panel-config";
 import { dashboardApi } from "@/lib/api/dashboard";
 import { DashboardDataProvider } from "@/features/dashboard/dashboard-data";
 import { useUser } from "@/lib/stores/auth-store";
@@ -30,10 +30,10 @@ export function DynamicDashboard() {
   });
 
   const panels = React.useMemo(() => {
-    const ids = savedPanels && savedPanels.length > 0 ? savedPanels : defaultPanelsForRole(user?.role);
+    const ids = savedPanels && savedPanels.length > 0 ? savedPanels : defaultPanelsForRoleName(user?.roleName ?? "", user?.permissionRules);
     // Greeting is locked — always first, even if a saved config predates it.
     return ids.includes("greeting") ? ids : ["greeting", ...ids];
-  }, [savedPanels, user?.role]);
+  }, [savedPanels, user?.roleName, user?.permissionRules]);
 
   const canConfigure = useCan("settings", "edit");
 

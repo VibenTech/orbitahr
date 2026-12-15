@@ -1,3 +1,4 @@
+import { assertPayFigures } from './payrollComponentService';
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -97,6 +98,7 @@ export class SalaryStructureService {
 
   async create(input: CreateSalaryStructureInput, workspaceId: string, db: PrismaClient): Promise<SalaryStructureRow> {
     if (!input.name?.trim()) throw new Error('Structure name is required');
+    input.components?.forEach((c) => assertPayFigures(c.amount, c.percentOfBase));
 
     const structure = await db.salaryStructure.create({
       data: {
@@ -145,6 +147,7 @@ export class SalaryStructureService {
   async setComponents(structureId: string, workspaceId: string, components: StructureComponentInput[], db: PrismaClient): Promise<SalaryStructureRow> {
     const existing = await db.salaryStructure.findFirst({ where: { id: structureId, OR: [{ workspaceId }, { workspaceId: null }] }, select: { id: true } });
     if (!existing) throw new Error('Salary structure not found');
+    components.forEach((c) => assertPayFigures(c.amount, c.percentOfBase));
 
     await db.$transaction([
       db.salaryStructureComponent.deleteMany({ where: { structureId } }),

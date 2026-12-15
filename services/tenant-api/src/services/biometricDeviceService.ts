@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import type { Prisma, PrismaClient, PunchMethod, DeviceStatus } from '@prisma/tenant-client';
 import bcrypt from 'bcryptjs';
 
@@ -112,6 +113,13 @@ export interface SyncLogRow {
   source: string;
 }
 
+function ipAddressOf(value: unknown): string | null {
+  const ip = String(value ?? '').trim();
+  if (!ip) return null;
+  if (!isIP(ip)) throw new Error('Enter a valid IP address, like 192.168.1.40');
+  return ip;
+}
+
 export class BiometricDeviceService {
   async list(workspaceId: string, db: PrismaClient): Promise<BiometricDeviceRow[]> {
     const rows = await db.biometricDevice.findMany({
@@ -150,7 +158,7 @@ export class BiometricDeviceService {
         serialNumber,
         model: input.model,
         type: normalizeType(input.type),
-        ipAddress: input.ipAddress,
+        ipAddress: ipAddressOf(input.ipAddress),
         officeId,
         status: normalizeStatus(input.status) ?? 'OFFLINE',
         commKeyHash: (await resolveCommKeyHash(input.commKey)) ?? null,
@@ -182,7 +190,7 @@ export class BiometricDeviceService {
     }
     if (patch.model !== undefined) data.model = patch.model as string | null;
     if (patch.type !== undefined) data.type = normalizeType(patch.type);
-    if (patch.ipAddress !== undefined) data.ipAddress = patch.ipAddress as string | null;
+    if (patch.ipAddress !== undefined) data.ipAddress = ipAddressOf(patch.ipAddress);
     if (typeof patch.isActive === 'boolean') data.isActive = patch.isActive;
     if ('commKey' in patch) {
       const hash = await resolveCommKeyHash(patch.commKey);

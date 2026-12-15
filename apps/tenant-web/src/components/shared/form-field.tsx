@@ -36,6 +36,7 @@ export type FieldDef = {
     | "select"
     | "multiselect"
     | "date"
+    | "time"
     | "daterange"
     | "toggle"
     | "checkbox"
@@ -50,6 +51,8 @@ export type FieldDef = {
   accept?: string;
   /** For "select" fields: load `options` live from the backend instead of the static list above. */
   optionsSource?: "departments" | "audiences" | "positions" | "managers" | "currencies" | "employees" | "colleagues" | "meetingPartners" | "benefits" | "expenseCategories" | "leaveTypes" | "leaveTypesEncashable" | "schedules" | "roles" | "performanceCycles" | "performanceTemplates" | "countries" | "cities" | "jobs" | "documentFolders" | "salaryStructures" | "taxSchemes";
+  /** When editing: the record's key to read, if the API returns this field in a friendlier form under another name. */
+  loadFrom?: string;
   required?: boolean;
   default?: unknown;
   helper?: string;
@@ -69,6 +72,8 @@ export type FieldDef = {
    * signed-in user's role has excluded for the action's module.
    */
   catalogField?: string;
+  /** Fixed once saved: asked for when creating, left out of the edit form. */
+  createOnly?: boolean;
   colSpan?: 1 | 2;
   min?: number;
   max?: number;
@@ -534,7 +539,7 @@ function FileUploadField({
           <FileUp className="h-5 w-5" />
         )}
         <span className="text-[12px] font-medium">{uploading ? "Uploading…" : "Click to upload a file"}</span>
-        <span className="text-[11px]">PDF, DOC, or image — up to 10 MB</span>
+        <span className="text-[11px]">{category === "resumes" ? "PDF or Word" : "PDF, DOC, or image"} — up to 10 MB</span>
       </button>
       {error && <span className="text-[11px] font-medium text-destructive">{error}</span>}
       <input ref={inputRef} type="file" accept={accept} className="hidden" onChange={handleFile} />
@@ -608,6 +613,7 @@ function TagInput({
           {t}
           <button
             type="button"
+            aria-label={`Remove ${t}`}
             onClick={() => onChange(value.filter((x) => x !== t))}
             className="text-primary/60 hover:text-primary"
           >
@@ -625,6 +631,8 @@ function TagInput({
             add();
           }
         }}
+        // Saving or moving on without pressing Enter must not drop what was typed.
+        onBlur={add}
         placeholder={value.length === 0 ? placeholder : "Add..."}
         className="flex-1 min-w-[80px] bg-transparent text-sm outline-none placeholder:text-muted-foreground"
       />

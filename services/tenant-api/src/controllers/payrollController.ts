@@ -3,6 +3,7 @@ import { sendCrudError } from '../utils/httpError';
 import { payrollService, type PayrollRunRow, type PayrollItemRow, type PayrollItemComponentRow, type PayslipData } from '../services/payrollService';
 import { streamPayslipPdf } from '../services/payslipPdfService';
 import { auditService } from '../services/auditService';
+import { hasPermission } from '../utils/hasPermission';
 import { getDb, getTenantSlug } from '../utils/getDb';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
@@ -235,6 +236,11 @@ export class PayrollController {
   async update(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id as string;
+      const detailEdit = req.body?.status === undefined;
+      if (!hasPermission(req.user!, detailEdit ? 'payroll:edit' : 'payroll:approve')) {
+        res.status(403).json(errorResponse(`You do not have permission to ${detailEdit ? 'edit' : 'approve'} payroll runs`));
+        return;
+      }
       const { read, write } = await loadModulePolicy(getTenantSlug(req), 'payroll', getDb(req));
       const editRule = expandFieldRule(getFieldRule(req, 'payroll', 'edit'), write);
       const violations = disallowedWriteFields(req.body ?? {}, editRule, PAYROLL_WRITE_ALWAYS_ALLOW);
@@ -244,7 +250,7 @@ export class PayrollController {
       }
       const db = getDb(req);
       const row = await payrollService.update(id, req.body ?? {}, req.user!.workspaceId!, db);
-      auditService.log(db, auditService.fromReq(req), 'Update', 'PayrollRun', id, `Payroll run set to ${row.status}`).catch(() => null);
+      auditService.log(db, auditService.fromReq(req), 'Update', 'PayrollRun', id, detailEdit ? `Payroll run details changed (${row.period})` : `Payroll run set to ${row.status}`).catch(() => null);
       const rule = expandFieldRule(getFieldRule(req, 'payroll', 'view'), read);
       res.json({ success: true, message: 'Payroll run updated', data: filterPayroll(row, rule) });
     } catch (error) {

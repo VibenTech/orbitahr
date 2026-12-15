@@ -5,6 +5,7 @@ import { CommunicationController } from '../controllers/communicationController'
 import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import { visibleAnnouncements } from '../services/announcementService';
+import { notifyAudience } from '../services/announcementNotifier';
 import { announcementReader } from '../utils/announcementReader';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
@@ -23,7 +24,7 @@ router.get('/messages/direct/threads', requirePermission('communication:view'), 
 router.patch(
   '/messages/direct/read',
   requirePermission('communication:edit'),
-  body('peerId').notEmpty().withMessage('peerId is required'),
+  body('peerId').notEmpty().withMessage('Choose who to message'),
   validateRequest,
   communicationController.markDirectThreadRead.bind(communicationController),
 );
@@ -72,7 +73,7 @@ router.post(
   requirePermission('communication:create'),
   body('name').notEmpty().trim().isLength({ min: 1, max: 100 }).withMessage('Group name is required'),
   body('description').optional().trim().isLength({ max: 500 }),
-  body('memberIds').optional().isArray().withMessage('memberIds must be an array'),
+  body('memberIds').optional().isArray().withMessage('Choose the members again'),
   validateRequest,
   communicationController.createGroup.bind(communicationController),
 );
@@ -175,6 +176,8 @@ router.get(
       const workspaceId = req.user!.workspaceId!;
       const where: any = { workspaceId, deletedAt: null, ...(await visibleAnnouncements(await announcementReader(req), workspaceId, db)) };
       if (status) where.status = status.toUpperCase();
+      // The people who write alerts may read drafts, but this is the live feed.
+      else where.OR = [{ status: 'PUBLISHED' }, { status: 'SCHEDULED', publishDate: { lte: new Date() } }];
       if (category) where.category = category;
 
       const rows = await (db as any).announcement.findMany({
@@ -219,6 +222,7 @@ router.post(
           publishDate: new Date(),
         },
       });
+      notifyAudience(row, req.user!.userId, db).catch(() => {});
       res.status(201).json(successResponse(row, 'Alert created'));
     } catch (err) {
       logApiError(req, 'communication.alerts.POST', err);

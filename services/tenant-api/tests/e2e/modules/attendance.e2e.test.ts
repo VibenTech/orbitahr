@@ -114,6 +114,9 @@ describe('Manual entries, derived metrics and row scope', () => {
   });
   it('rejects an invalid time', async () => {
     expect((await w.hr.api.post('/api/attendance', { employeeId: w.peer.employeeId, date: '2026-03-05', checkIn: '25:99' })).status).toBe(400);
+    for (const checkOut of ['9:99', '17', '1999-01-02T04:00:00.000Z']) {
+      expect((await w.hr.api.post('/api/attendance', { employeeId: w.peer.employeeId, date: '2026-03-05', checkIn: '09:00', checkOut })).status, checkOut).toBe(400);
+    }
   });
   it('an employee may record their own entry but not someone else\'s', async () => {
     expect((await w.employee.api.post('/api/attendance', { employeeId: w.employee.employeeId, date: '2026-03-06', checkIn: '09:00', checkOut: '17:00' })).status).toBeLessThan(300);

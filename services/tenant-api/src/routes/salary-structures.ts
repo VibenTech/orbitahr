@@ -13,7 +13,7 @@ router.use(authenticateToken);
 // would become NaN in the DB — validate item shape at the edge.
 const componentItemRules = [
   body('components').optional().isArray().withMessage('components must be an array'),
-  body('components.*.componentId').isString().trim().notEmpty().withMessage('component componentId is required'),
+  body('components.*.componentId').isString().trim().notEmpty().withMessage('Choose a component on every line'),
   body('components.*.amount').optional().isFloat().withMessage('component amount must be a number'),
 ];
 const validateCreate = [
@@ -30,7 +30,7 @@ const validateUpdate = [
 ];
 const validateSetComponents = [
   body('components').isArray().withMessage('components must be an array'),
-  body('components.*.componentId').isString().trim().notEmpty().withMessage('component componentId is required'),
+  body('components.*.componentId').isString().trim().notEmpty().withMessage('Choose a component on every line'),
   body('components.*.amount').optional().isFloat().withMessage('component amount must be a number'),
   validateRequest,
 ];

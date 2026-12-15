@@ -59,3 +59,13 @@ export function useCan(moduleId: string, action: ActionId): boolean {
 export function useVisibleFields(moduleId: string, action: ActionId = "view"): string[] {
   return usePermission(moduleId, action).visibleFields;
 }
+
+/**
+ * Downloads follow the role's Export right. Anyone whose view stops at their own records may
+ * always take a copy of them.
+ */
+export function useCanExport(moduleId: string): boolean {
+  const view = usePermission(moduleId, "view");
+  const exportRight = useCan(moduleId, "export");
+  return exportRight || (view.allowed && view.scope === "own");
+}

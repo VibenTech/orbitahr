@@ -156,6 +156,18 @@ describe('1:1 meetings', () => {
     expect((await w.manager.api.post('/api/one-on-ones', { attendeeId: w.employee.employeeId, date: day(3), time: '10:00', durationMinutes: 0 })).status).toBe(400);
     expect((await w.manager.api.post('/api/one-on-ones', { attendeeId: w.employee.employeeId, date: day(3), time: '10:00', meetingLink: 'javascript:alert(1)' })).status).toBe(400);
   });
+  it('times are on the workspace clock; moving or cancelling tells the other person', async () => {
+    const { timezone } = await db.workspace.findUniqueOrThrow({ where: { id: w.wsA }, select: { timezone: true } });
+    await db.workspace.update({ where: { id: w.wsA }, data: { timezone: 'America/New_York' } });
+    const made = (await w.manager.api.post('/api/one-on-ones', { attendeeId: w.employee.employeeId, date: '2027-01-12', time: '10:30' })).body.data;
+    expect(made).toMatchObject({ scheduledAt: '2027-01-12T15:30:00.000Z', date: '2027-01-12', time: '10:30' });
+    const moved = await w.manager.api.patch(`/api/one-on-ones/${made.id}`, { time: '14:00', durationMinutes: '45' });
+    expect(moved.body.data).toMatchObject({ scheduledAt: '2027-01-12T19:00:00.000Z', durationMinutes: 45 });
+    expect((await w.manager.api.patch(`/api/one-on-ones/${made.id}`, { status: 'CANCELLED' })).body.data.status).toBe('CANCELLED');
+    const notices = await db.notification.findMany({ where: { userId: w.employee.userId, title: { startsWith: '1:1' } }, select: { title: true } });
+    expect(notices.map((n) => n.title)).toEqual(expect.arrayContaining(['1:1 moved', '1:1 cancelled']));
+    await db.workspace.update({ where: { id: w.wsA }, data: { timezone } });
+  });
   it('only the two parties see it', async () => {
     expect(rowsOf(await w.employee.api.get('/api/one-on-ones')).some((m) => m.id === meeting)).toBe(true);
     expect(rowsOf(await w.peer.api.get('/api/one-on-ones')).some((m) => m.id === meeting)).toBe(false);
@@ -177,12 +189,20 @@ describe('Onboarding', () => {
   });
 
   it('starting onboarding attaches 13 tasks, sets the employee ONBOARDING and emails them', async () => {
+    expect((await w.hr.api.post('/api/onboarding', { userId: hireId, startDate: day(14), targetDate: day(2) })).status).toBe(400);
     const r = await w.hr.api.post('/api/onboarding', { userId: hireId, startDate: day(14) });
     expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);
     processId = idOf(r);
     expect(await db.onboardingTask.count({ where: { processId } })).toBe(13);
     expect((await db.employee.findUnique({ where: { id: hireId } }))!.status).toBe('ONBOARDING');
     expect((await emailsTo(hireEmail)).length).toBeGreaterThan(0);
+  });
+  it('dates stay in order on edit, and another workspace cannot edit the process', async () => {
+    expect((await w.hr.api.patch(`/api/onboarding/${processId}`, { targetDate: day(3) })).status).toBe(400);
+    expect((await w.hr.api.patch(`/api/onboarding/${processId}`, { targetDate: day(40) })).status).toBe(200);
+    // Same rights as our HR, in another workspace: only the workspace boundary can stop this.
+    expect((await w.outsider.api.patch(`/api/onboarding/${processId}`, { notes: 'not mine' })).status).toBe(404);
+    expect((await db.onboardingProcess.findUniqueOrThrow({ where: { id: processId } })).notes).toBeNull();
   });
   it('refuses a second open process for the same employee', async () => {
     expect((await w.hr.api.post('/api/onboarding', { userId: hireId, startDate: day(14) })).status).toBe(400);
@@ -308,8 +328,20 @@ describe('Offboarding', () => {
       expect((await w.hr.api.get(p)).status, p).toBe(200);
     }
   });
+  it('a cancelled exit can be started again; someone who has left cannot exit twice', async () => {
+    const hire = idOf(await w.hr.api.post('/api/employees', newHire(w, { startDate: day(-30) })));
+    const start = () => w.hr.api.post('/api/offboarding', { userId: hire, reason: 'RESIGNATION', lastWorkingDate: day(20) });
+    const first = idOf(await start());
+    expect((await w.hr.api.patch(`/api/offboarding/${first}/status`, { status: 'CANCELLED' })).status).toBeLessThan(300);
+    const again = await start();
+    expect(again.status, JSON.stringify(again.body)).toBeLessThan(300);
+    expect(await db.offboardingTask.count({ where: { processId: idOf(again) } })).toBe(13);
+    const twice = await w.hr.api.post('/api/offboarding', { userId: leaverId, reason: 'RESIGNATION', lastWorkingDate: day(20) });
+    expect(twice.status, JSON.stringify(twice.body)).toBe(400);
+  });
   it('another workspace cannot see or change the process', async () => {
     expect([403, 404]).toContain((await w.outsider.api.get(`/api/offboarding/${processId}`)).status);
     expect([403, 404]).toContain((await w.outsider.api.patch(`/api/offboarding/${processId}/status`, { status: 'CANCELLED' })).status);
+    expect([403, 404]).toContain((await w.outsider.api.patch(`/api/offboarding/${processId}`, { notes: 'not mine' })).status);
   });
 });

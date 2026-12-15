@@ -116,7 +116,7 @@ describe('OffboardingService.initiate — duplicate prevention', () => {
     const db = makeDb({
       offboardingProcess: {
         ...makeDb().offboardingProcess,
-        findFirst: mock(async () => ({ id: 'offb-existing', userId: 'user-1' })),
+        findFirst: mock(async () => ({ id: 'offb-existing', userId: 'user-1', status: 'IN_PROGRESS' })),
       },
     });
     const result = await service.initiate(

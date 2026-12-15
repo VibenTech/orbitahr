@@ -1,3 +1,4 @@
+import { parseShiftHours } from '../utils/clockTime';
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -49,6 +50,14 @@ function sanitizeSlots(input: unknown): ShiftTemplateSlot[] {
       endTime: typeof s.endTime === 'string' ? s.endTime : '17:00',
       headcount: Number.isFinite(Number(s.headcount)) ? Math.max(0, Math.trunc(Number(s.headcount))) : 0,
     }));
+}
+
+/** Slots as sent by a form: their times must be real ones. */
+function checkedSlots(input: unknown): ShiftTemplateSlot[] {
+  return sanitizeSlots(input).map((slot) => ({
+    ...slot,
+    ...parseShiftHours(slot.startTime, slot.endTime, slot.name),
+  }));
 }
 
 function toRow(t: Prisma.ShiftTemplateGetPayload<Record<string, never>>): ShiftTemplateRow {
@@ -111,7 +120,7 @@ export class ShiftTemplateService {
     });
     if (existing) throw new Error('A template with this name already exists');
 
-    const slots = sanitizeSlots(input.slots);
+    const slots = checkedSlots(input.slots);
     if (slots.length === 0) throw new Error('At least one shift is required');
 
     const template = await db.shiftTemplate.create({
@@ -149,7 +158,7 @@ export class ShiftTemplateService {
       data.cycleWeeks = Math.max(1, Math.trunc(Number(patch.cycleWeeks)));
     }
     if (patch.slots !== undefined) {
-      const slots = sanitizeSlots(patch.slots);
+      const slots = checkedSlots(patch.slots);
       if (slots.length === 0) throw new Error('At least one shift is required');
       data.slots = slots as unknown as Prisma.InputJsonValue;
     }

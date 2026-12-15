@@ -1,5 +1,6 @@
 "use client";
 
+import { hasLeft } from "@/lib/employee-status";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -7,6 +8,7 @@ import {
   OrbitaDialog, OrbitaDialogContent, OrbitaDialogHeader, OrbitaDialogBody, OrbitaDialogFooter,
 } from "@/components/ui/orbita-dialog";
 import { useDepartments, useEmployees } from "@/hooks/use-entities";
+import { useCan } from "@/hooks/use-permission";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -17,6 +19,7 @@ const inputClass = "h-9 rounded-lg border border-input bg-card px-3 text-sm focu
 
 export function DepartmentsManager() {
   const { items: departments, isLoading, remove } = useDepartments();
+  const canEdit = useCan("settings", "edit");
   const [editing, setEditing] = React.useState<Department | null>(null);
   const [creating, setCreating] = React.useState(false);
 
@@ -27,9 +30,9 @@ export function DepartmentsManager() {
           <CardTitle className="text-sm">Departments</CardTitle>
           <CardDescription>Org units employees are assigned to. Used across Employees, Jobs, and reporting.</CardDescription>
         </div>
-        <Button size="sm" className="gap-1.5" onClick={() => setCreating(true)}>
+        {canEdit && <Button size="sm" className="gap-1.5" onClick={() => setCreating(true)}>
           <Plus className="h-4 w-4" /> New department
-        </Button>
+        </Button>}
       </CardHeader>
       <CardContent className="pt-0">
         {isLoading ? (
@@ -56,7 +59,7 @@ export function DepartmentsManager() {
                     </p>
                   </div>
                 </div>
-                <div className="mt-3 flex items-center gap-1">
+                {canEdit && <div className="mt-3 flex items-center gap-1">
                   <Button variant="outline" size="sm" className="gap-1 text-[13px]" onClick={() => setEditing(d)}>
                     <Settings2 className="h-3.5 w-3.5" /> Configure
                   </Button>
@@ -64,6 +67,7 @@ export function DepartmentsManager() {
                     variant="ghost"
                     size="sm"
                     className="gap-1 text-[13px] ml-auto text-destructive hover:text-destructive"
+                    aria-label={`Delete ${d.name}`}
                     onClick={() =>
                       openConfirm({
                         title: `Delete ${d.name}?`,
@@ -78,7 +82,7 @@ export function DepartmentsManager() {
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
-                </div>
+                </div>}
               </div>
             ))}
           </div>
@@ -179,7 +183,7 @@ function DepartmentEditor({
                   className={cn(inputClass, "w-full")}
                 >
                   <option value="">— None —</option>
-                  {employees.map((e) => (
+                  {employees.filter((e) => !hasLeft(e) || e.id === headEmployeeId).map((e) => (
                     <option key={e.id} value={e.id}>{e.name}</option>
                   ))}
                 </select>

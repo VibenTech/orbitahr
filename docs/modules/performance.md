@@ -45,6 +45,9 @@ Cycles, templates, objectives and reviews can all be duplicated (`POST …/:id/d
 | One review per employee/cycle/type/reviewer | `A review already exists for this employee, cycle, type and reviewer` |
 | Objective needs a title and an existing owner | `Objective title is required` / `Owner not found` |
 
+- A key result's target must be above zero.
+- **1:1s** can be moved or cancelled. Times are on the workspace clock, and the other person is told about the change.
+
 ## Permissions
 <!-- BEGIN:defaults performance -->
 | Module | Super Admin | HR Manager | People Manager | Employee |

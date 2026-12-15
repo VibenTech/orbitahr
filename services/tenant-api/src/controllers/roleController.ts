@@ -133,7 +133,7 @@ export class RoleController {
   // POST /api/roles/:id/duplicate
   async duplicate(req: Request, res: Response): Promise<void> {
     try {
-      const row = await roleService.duplicate(req.params.id as string, getDb(req));
+      const row = await roleService.duplicate(req.params.id as string, actorFromReq(req), getDb(req));
       res.status(201).json({ success: true, message: 'Role duplicated', data: row });
     } catch (error) {
       sendCrudError(req, res, error, 'Failed to duplicate role');
@@ -172,7 +172,7 @@ export class RoleController {
         res.status(400).json(errorResponse('userId and roleId are required'));
         return;
       }
-      await roleService.unassign({ userId, roleId }, req.user!.workspaceId!, getDb(req));
+      await roleService.unassign({ userId, roleId }, actorFromReq(req), getDb(req));
       res.json({ success: true, message: 'Role unassigned' });
     } catch (error) {
       sendCrudError(req, res, error, 'Failed to unassign role');

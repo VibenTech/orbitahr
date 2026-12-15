@@ -23,6 +23,10 @@ export interface DashboardViewer {
   scope: PermissionScope;
   /** May decide their own requests; everyone else's own requests never wait on them. */
   isSuperAdmin?: boolean;
+  /** How far the viewer may decide each kind of request; null when they can't decide it at all. */
+  decides: Record<'leave' | 'expense' | 'overtime' | 'encashment', PermissionScope | null>;
+  /** How far `payroll:view` reaches, whatever the dashboard's own reach is. */
+  payrollScope: PermissionScope | null;
 }
 
 export interface AttendanceToday {
@@ -137,8 +141,11 @@ function nextBirthday(month: number, day: number, today: Date): Date {
 const NO_MATCH = '__none__';
 
 /** Row-visibility filter for the Employee model — the basis of every scoped count. */
-function employeeScopeWhere(viewer: DashboardViewer): Prisma.EmployeeWhereInput {
-  switch (viewer.scope) {
+function employeeScopeWhere(
+  viewer: Pick<DashboardViewer, 'employeeId' | 'departmentId'>,
+  scope: PermissionScope,
+): Prisma.EmployeeWhereInput {
+  switch (scope) {
     case 'own':
       return { id: viewer.employeeId ?? NO_MATCH };
     case 'team':
@@ -187,18 +194,20 @@ export class DashboardService {
   ): Promise<DashboardSummary> {
     const { workspaceId, viewer } = opts;
     const orgWide = viewer.scope === 'all';
-    const empWhere = employeeScopeWhere(viewer);
+    const empWhere = employeeScopeWhere(viewer, viewer.scope);
     // Relation filter applied to every employee-owned record (attendance, leave,
     // expense, overtime). Empty for an 'all'-scope viewer, so Prisma skips it.
     const ownedByScope = orgWide ? {} : { employee: empWhere };
 
-    // "Pending Approvals" counts what waits on this viewer: not their own requests
-    // (nobody decides their own), and not leave that has moved on to HR.
-    const toDecide =
-      viewer.scope === 'own' || viewer.isSuperAdmin || !viewer.employeeId
-        ? ownedByScope
-        : { ...ownedByScope, employeeId: { not: viewer.employeeId } };
-    const leaveStages = orgWide || viewer.scope === 'own' ? PENDING_LEAVE_STATUSES : (['PENDING_MANAGER'] as const);
+    // "Pending Approvals" counts what waits on this viewer: only what they may decide,
+    // not their own requests, and not leave that has moved on to HR.
+    const toDecide = (scope: PermissionScope) => ({
+      ...(scope === 'all' ? {} : { employee: employeeScopeWhere(viewer, scope) }),
+      ...(viewer.isSuperAdmin || !viewer.employeeId ? {} : { employeeId: { not: viewer.employeeId } }),
+    });
+    const { leave: leaveScope, expense: expenseScope, overtime: overtimeScope, encashment: encashmentScope } = viewer.decides;
+    const leaveStages = leaveScope === 'all' ? PENDING_LEAVE_STATUSES : (['PENDING_MANAGER'] as const);
+    const payrollScope = viewer.payrollScope;
 
     const now = new Date();
     // Attendance.date / LeaveRequest dates are DATE columns (calendar days,
@@ -250,15 +259,15 @@ export class DashboardService {
           ...ownedByScope,
         },
       }),
-      db.leaveRequest.count({
-        where: { workspaceId, status: { in: [...leaveStages] }, deletedAt: null, ...toDecide },
-      }),
-      db.expense.count({ where: { workspaceId, status: 'PENDING', deletedAt: null, ...toDecide } }),
-      db.overtime.count({ where: { workspaceId, status: 'PENDING', deletedAt: null, ...toDecide } }),
-      db.leaveEncashment.count({ where: { workspaceId, status: 'PENDING', deletedAt: null, ...toDecide } }),
+      leaveScope
+        ? db.leaveRequest.count({ where: { workspaceId, status: { in: [...leaveStages] }, deletedAt: null, ...toDecide(leaveScope) } })
+        : 0,
+      expenseScope ? db.expense.count({ where: { workspaceId, status: 'PENDING', deletedAt: null, ...toDecide(expenseScope) } }) : 0,
+      overtimeScope ? db.overtime.count({ where: { workspaceId, status: 'PENDING', deletedAt: null, ...toDecide(overtimeScope) } }) : 0,
+      encashmentScope ? db.leaveEncashment.count({ where: { workspaceId, status: 'PENDING', deletedAt: null, ...toDecide(encashmentScope) } }) : 0,
       // Payroll runs are an org-level artifact with no per-employee slice — a
       // scoped viewer gets nothing rather than a filtered-but-still-org number.
-      orgWide
+      payrollScope === 'all'
         ? db.payrollRun.findFirst({
             where: { workspaceId, deletedAt: null },
             orderBy: { runDate: 'desc' },
@@ -344,10 +353,10 @@ export class DashboardService {
       }),
       // Compensation cost is a team/all-scope aggregate — an own-scope viewer's
       // pay is surfaced through `me.payslip` instead, not this rollup.
-      viewer.scope === 'own'
+      !payrollScope || payrollScope === 'own'
         ? Promise.resolve(null)
         : db.employeeCompensation.findMany({
-            where: { workspaceId, effectiveTo: null, ...ownedByScope },
+            where: { workspaceId, effectiveTo: null, employee: { status: 'ACTIVE', deletedAt: null, ...employeeScopeWhere(viewer, payrollScope) } },
             select: {
               baseSalary: true,
               payFrequency: true,

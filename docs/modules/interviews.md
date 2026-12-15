@@ -31,6 +31,9 @@ Employees and People Managers have no `interviews` access by default. Grant it t
 | Candidate name, role and scheduled date/time required | `Candidate name is required` / `Role is required` / `Scheduled date/time is required` |
 | Panel and template names required | `Panel name is required` / `Template name is required` |
 
+- A template needs at least one stage (`Stages count must be 1 or more`).
+- The evaluation form saves the rating, recommendation and feedback, and marks the interview `COMPLETED`.
+
 ## Permissions
 <!-- BEGIN:defaults interviews -->
 | Module | Super Admin | HR Manager | People Manager | Employee |

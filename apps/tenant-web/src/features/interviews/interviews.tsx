@@ -33,7 +33,6 @@ import {
   Link2,
   CircleDot,
   ListChecks,
-  Sparkles,
   Code2,
   Mic,
   X,
@@ -320,6 +319,7 @@ export function InterviewsModule() {
       {/* Feedback & Rating Submission Modal */}
       {selectedFeedbackInterview && (
         <FeedbackModal
+          key={selectedFeedbackInterview.id}
           interview={selectedFeedbackInterview}
           onClose={() => setSelectedFeedbackInterview(null)}
           onSave={async (patch) => {
@@ -328,7 +328,6 @@ export function InterviewsModule() {
               status: patch.status as InterviewStatus,
               recommendation: patch.recommendation as InterviewRecommendation,
             });
-            toast.success(`Feedback saved for ${selectedFeedbackInterview.candidateName || selectedFeedbackInterview.candidate}`);
             setSelectedFeedbackInterview(null);
           }}
         />
@@ -394,14 +393,6 @@ function ScheduleView({
     weekGridRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const handleAiOptimize = () => {
-    if (interviews.length === 0) {
-      toast.info("No scheduled interviews to optimize.");
-      return;
-    }
-    toast.success("AI slot analysis completed: Open afternoon slots recommended for panel interviews.");
-  };
-
   return (
     <div className="flex flex-col gap-4">
       {/* Day timeline card */}
@@ -421,14 +412,6 @@ function ScheduleView({
               onClick={scrollToWeekGrid}
             >
               <CalendarDays className="h-4 w-4" /> Week view
-            </Button>
-            <Button
-              variant="subtle"
-              size="sm"
-              className="gap-1.5"
-              onClick={handleAiOptimize}
-            >
-              <Sparkles className="h-4 w-4" /> AI optimize
             </Button>
           </div>
         </CardHeader>
@@ -1188,7 +1171,7 @@ function FeedbackModal({
             <CardTitle className="text-lg">Interview Evaluation</CardTitle>
             <CardDescription>{candidateName} · {interview.role}</CardDescription>
           </div>
-          <Button variant="ghost" size="icon-sm" onClick={onClose}>
+          <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
             <X className="h-4 w-4" />
           </Button>
         </CardHeader>

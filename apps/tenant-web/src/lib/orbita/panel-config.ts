@@ -4,8 +4,6 @@
 // (DashboardPanelConfig, served by /api/dashboard/panels). These defaults are
 // the fallback when a role has no saved configuration yet.
 
-export type CanonicalRole = "ADMIN" | "HR" | "MANAGER" | "EMPLOYEE" | "GUEST";
-
 // Every role's layout includes the punch clock directly under the greeting. The
 // panel itself only renders for users holding time-clock:create with a linked
 // employee profile, so admins who don't punch (Super Admin by default) never
@@ -41,25 +39,24 @@ const EMPLOYEE_PANELS = [
   "quick-actions",
 ];
 
-export const DEFAULT_PANELS_BY_ROLE: Record<CanonicalRole, string[]> = {
-  ADMIN: ADMIN_PANELS,
-  HR: ADMIN_PANELS,
-  MANAGER: MANAGER_PANELS,
-  EMPLOYEE: EMPLOYEE_PANELS,
-  GUEST: EMPLOYEE_PANELS,
-};
+type Grant = { module: string; action: string; scope: string };
 
-export function defaultPanelsForRole(role: string | undefined | null): string[] {
-  const key = (role ?? "EMPLOYEE").toUpperCase() as CanonicalRole;
-  return DEFAULT_PANELS_BY_ROLE[key] ?? EMPLOYEE_PANELS;
-}
+const APPROVAL_MODULES = ["leave", "expense", "overtime", "leave-encashment"];
 
-/** Heuristic defaults for a role by its display name (used in the configurator
- *  when a DB role has no saved layout yet). */
-export function defaultPanelsForRoleName(roleName: string): string[] {
+/** Defaults for a role. One the workspace made itself starts from the employee layout (or the
+ *  manager one when its dashboard reaches past its own records) plus the figures it has rights to. */
+export function defaultPanelsForRoleName(roleName: string, grants: Grant[] = []): string[] {
   const n = roleName.toLowerCase();
-  if (n.includes("admin")) return ADMIN_PANELS;
-  if (n.includes("hr")) return ADMIN_PANELS;
-  if (n.includes("manager") || n.includes("lead")) return MANAGER_PANELS;
-  return EMPLOYEE_PANELS;
+  if (n === "super admin" || n === "hr manager") return ADMIN_PANELS;
+  if (n === "people manager") return MANAGER_PANELS;
+  const reaches = (module: string, action: string) =>
+    grants.some((g) => g.module === module && g.action === action && g.scope.toLowerCase() !== "own");
+  const extra = [
+    APPROVAL_MODULES.some((m) => reaches(m, "approve")) && "kpi-approvals",
+    ["all", "workspace"].includes(grants.find((g) => g.module === "payroll" && g.action === "view")?.scope.toLowerCase() ?? "") && "kpi-payroll",
+    reaches("payroll", "view") && "kpi-compensation",
+  ].filter((id): id is string => Boolean(id));
+  const base = reaches("dashboard", "view") ? MANAGER_PANELS : EMPLOYEE_PANELS;
+  const own = base.filter((id) => !extra.includes(id));
+  return own.flatMap((id) => (id === "punch-clock" ? [id, ...extra] : [id]));
 }

@@ -91,6 +91,15 @@ export interface CreateObjectiveInput {
   keyResults?: KeyResultInput[];
 }
 
+/** Progress is current ÷ target, so a target of zero or less has no meaning. */
+function assertKeyResults(keyResults: KeyResultInput[]): void {
+  for (const kr of keyResults) {
+    if (!kr.title?.trim()) continue;
+    if (!(Number(kr.targetValue) > 0)) throw new Error(`Enter a target above 0 for "${kr.title.trim()}"`);
+    if (kr.currentValue !== undefined && !(Number(kr.currentValue) >= 0)) throw new Error(`Enter a current value of 0 or more for "${kr.title.trim()}"`);
+  }
+}
+
 export class PerformanceObjectiveService {
   async list(filters: { cycleId?: string; ownerId?: string }, workspaceId: string, db: PrismaClient): Promise<PerformanceObjectiveRow[]> {
     const where: Prisma.PerformanceObjectiveWhereInput = { workspaceId, deletedAt: null };
@@ -108,6 +117,7 @@ export class PerformanceObjectiveService {
   async create(input: CreateObjectiveInput, workspaceId: string, db: PrismaClient): Promise<PerformanceObjectiveRow> {
     if (!input.ownerId) throw new Error('Owner is required');
     if (!input.title?.trim()) throw new Error('Objective title is required');
+    assertKeyResults(input.keyResults ?? []);
 
     const owner = await db.employee.findFirst({ where: { id: input.ownerId, workspaceId, deletedAt: null }, select: { id: true } });
     if (!owner) throw new Error('Owner not found');
@@ -155,12 +165,14 @@ export class PerformanceObjectiveService {
 
     if (Array.isArray(patch.keyResults)) {
       const keyResults = patch.keyResults as KeyResultInput[];
+      assertKeyResults(keyResults);
       await db.performanceKeyResult.deleteMany({ where: { objectiveId: id, id: { notIn: keyResults.filter((k) => k.id).map((k) => k.id as string) } } });
       for (const kr of keyResults) {
         if (!kr.title?.trim()) continue;
         if (kr.id) {
-          await db.performanceKeyResult.update({
-            where: { id: kr.id },
+          // Scoped to this objective so an id from another one changes nothing.
+          await db.performanceKeyResult.updateMany({
+            where: { id: kr.id, objectiveId: id },
             data: { title: kr.title.trim(), targetValue: kr.targetValue, currentValue: kr.currentValue ?? 0, unit: kr.unit },
           });
         } else {

@@ -52,7 +52,7 @@ import { changeStatus } from "@/lib/orbita/change-status";
 import { toast } from "sonner";
 import { useAttendanceFeed, useEmployees } from "@/hooks/use-entities";
 import { openAttendanceRulesSheet } from "@/components/shell/attendance-rules-sheet";
-import { useCan, usePermission } from "@/hooks/use-permission";
+import { useCan, usePermission, useCanExport } from "@/hooks/use-permission";
 import { openActionById } from "@/lib/orbita/action-registry";
 import { useCanDecide } from "@/hooks/use-can-decide";
 import {
@@ -144,6 +144,7 @@ function cameIn(a: { status: string; checkIn?: string | null }): boolean {
 }
 
 export function AttendanceModule() {
+  const canExport = useCanExport("attendance");
   // ─── TanStack Query data ────────────────────────────────────
   const { items: attendance, total, truncated, isLoading, isError: attError, refetch: refetchAtt } = useAttendanceFeed();
   const { items: employees } = useEmployees();
@@ -244,9 +245,11 @@ export function AttendanceModule() {
         breadcrumbs={[{ label: "Time" }, { label: "Attendance" }]}
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openAttendanceExport()}>
-              <Download className="h-4 w-4" /> Export
-            </Button>
+            {canExport && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openAttendanceExport()}>
+                <Download className="h-4 w-4" /> Export
+              </Button>
+            )}
             {canEditRules && (
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openAttendanceRulesSheet()}>
                 <Settings2 className="h-4 w-4" /> Clock-in rules
@@ -520,6 +523,7 @@ export function AttendanceModule() {
               </CardContent>
             </Card>
 
+            {canExport && (
             <Card>
               <CardHeader>
                 <CardTitle>Quick Exports</CardTitle>
@@ -550,6 +554,7 @@ export function AttendanceModule() {
                 </Button>
               </CardContent>
             </Card>
+            )}
           </div>
         </TabsContent>
 
@@ -637,6 +642,7 @@ function TodayCheckInsTable({
   displayName: (id: string) => string;
   displayDept: (id: string) => string;
 }) {
+  const canExport = useCanExport("attendance");
   const canEditAttendance = useCan("attendance", "edit");
   const canEditSettings = useCan("settings", "edit");
   const canEditRules = canEditAttendance || canEditSettings;
@@ -701,7 +707,7 @@ function TodayCheckInsTable({
       width: "w-[90px]",
       align: "right",
       sortValue: (r) => r.totalHours ?? 0,
-      cell: (r) => <span className="text-[13px] tabular-nums text-muted-foreground">{r.totalHours ? `${r.totalHours.toFixed(1)}h` : "in progress"}</span>,
+      cell: (r) => <span className="text-[13px] tabular-nums text-muted-foreground">{r.totalHours || r.checkOut ? `${(r.totalHours ?? 0).toFixed(1)}h` : "in progress"}</span>,
     },
     {
       key: "overtimeHours",
@@ -808,14 +814,14 @@ function TodayCheckInsTable({
       defaultSort={{ key: "checkIn", dir: "asc" }}
       pageSize={10}
       bulkActions={[
-        {
+        ...(canExport ? [{
           label: "Export",
           icon: Download,
-          onClick: (sel) => {
+          onClick: (sel: Attendance[]) => {
             const n = exportAttendanceRowsCsv(sel, displayName, displayDept, "attendance-check-ins.csv");
             toast.success(`Exported ${n} check-in${n === 1 ? "" : "s"}`);
           },
-        },
+        }] : []),
       ]}
     />
   );
@@ -832,6 +838,7 @@ function TimesheetsTable({
   displayName: (id: string) => string;
   displayDept: (id: string) => string;
 }) {
+  const canExport = useCanExport("attendance");
   const canApprove = useCan("attendance", "approve");
   const canDecide = useCanDecide();
   const columns: Column<Attendance>[] = [
@@ -962,15 +969,15 @@ function TimesheetsTable({
               },
             ]
           : []),
-        {
+        ...(canExport ? [{
           label: "Export",
           icon: Download,
-          onClick: (sel) => {
+          onClick: (sel: Attendance[]) => {
             const n = exportAttendanceRowsCsv(sel, displayName, displayDept, "timesheets.csv");
             toast.success(`Exported ${n} timesheet${n === 1 ? "" : "s"}`);
           },
-          variant: "outline",
-        },
+          variant: "outline" as const,
+        }] : []),
       ]}
     />
   );
@@ -992,6 +999,7 @@ function ExceptionsTable({
   displayName: (id: string) => string;
   displayDept: (id: string) => string;
 }) {
+  const canExport = useCanExport("attendance");
   const canApprove = useCan("attendance", "approve");
   const canDecide = useCanDecide();
   const exceptions = React.useMemo(
@@ -1105,15 +1113,15 @@ function ExceptionsTable({
         ...(canApprove
           ? [{ label: "Approve", icon: CheckCircle2, onClick: (sel: Attendance[]) => changeStatus("attendance", sel.map((r) => r.id), "approved") }]
           : []),
-        {
+        ...(canExport ? [{
           label: "Export",
           icon: Download,
-          onClick: (sel) => {
+          onClick: (sel: Attendance[]) => {
             const n = exportAttendanceRowsCsv(sel, displayName, displayDept, "attendance-exceptions.csv");
             toast.success(`Exported ${n} exception${n === 1 ? "" : "s"}`);
           },
-          variant: "outline",
-        },
+          variant: "outline" as const,
+        }] : []),
       ]}
     />
   );

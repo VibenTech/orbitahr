@@ -159,12 +159,16 @@ export function TemplateFormDialog({
                       className={inputClass}
                     />
                     <input
+                      type="time"
+                      aria-label={`${slot.name || "Shift"} start time`}
                       value={slot.startTime}
                       onChange={(e) => updateSlot(i, { startTime: e.target.value })}
                       placeholder="09:00"
                       className={inputClass}
                     />
                     <input
+                      type="time"
+                      aria-label={`${slot.name || "Shift"} end time`}
                       value={slot.endTime}
                       onChange={(e) => updateSlot(i, { endTime: e.target.value })}
                       placeholder="17:00"

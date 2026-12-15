@@ -27,8 +27,13 @@ import { cn } from "@/lib/utils";
 import { openActionById } from "@/lib/orbita/action-registry";
 import { EntityRowActions } from "@/components/shared/row-actions";
 import { toast } from "sonner";
-import { useOffboardingProcesses, useExitInterviewsList, useRetentionRisk, useToggleOffboardingTask } from "@/hooks/use-entities";
+import { useOffboardingProcesses, useExitInterviewsList, useRecordExitInterview, useRetentionRisk, useToggleOffboardingTask } from "@/hooks/use-entities";
 import { useCan } from "@/hooks/use-permission";
+import { toastError } from "@/lib/toast-error";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  OrbitaDialog, OrbitaDialogContent, OrbitaDialogHeader, OrbitaDialogBody, OrbitaDialogFooter,
+} from "@/components/ui/orbita-dialog";
 import type { OffboardingProcess, OffboardingReason, OffboardingStatus } from "@/types";
 
 /* ----------------------------------------------------------------------------
@@ -150,6 +155,8 @@ export function OffboardingModule() {
 
   // Selected employee for checklist panel
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [interviewing, setInterviewing] = React.useState(false);
+  const canEdit = useCan("offboarding", "edit");
   const activeExits = React.useMemo(() => [...inProgress, ...scheduled], [inProgress, scheduled]);
   const selected = activeExits.find((r) => r.id === selectedId) ?? activeExits[0];
 
@@ -587,6 +594,14 @@ export function OffboardingModule() {
                   >
                     Advance checklist <LogOut className="h-3.5 w-3.5" />
                   </Button>
+                  {canEdit && (
+                    <Button variant="outline" size="sm" className="mt-2 w-full gap-1.5" onClick={() => setInterviewing(true)}>
+                      <MessageSquare className="h-3.5 w-3.5" /> Record exit interview
+                    </Button>
+                  )}
+                  {interviewing && (
+                    <ExitInterviewDialog key={selected.id} processId={selected.id} name={selected.name} onClose={() => setInterviewing(false)} />
+                  )}
                 </React.Fragment>
               )}
             </CardContent>
@@ -709,7 +724,7 @@ function RetentionRiskWidget() {
         </div>
         <div>
           <CardTitle className="text-[15px]">Retention Risk</CardTitle>
-          <CardDescription className="text-xs">AI-flagged flight risks · {list.length} watched</CardDescription>
+          <CardDescription className="text-xs">Likely to leave · {list.length} watched</CardDescription>
         </div>
       </CardHeader>
       <CardContent className="space-y-3 pt-0">
@@ -755,6 +770,67 @@ function RetentionRiskWidget() {
 
 /* ---------------- Exit interviews ---------------- */
 
+const EXIT_RATINGS = [
+  { value: 5, label: "5 — Very happy here" },
+  { value: 4, label: "4 — Mostly happy" },
+  { value: 3, label: "3 — Mixed" },
+  { value: 2, label: "2 — Mostly unhappy" },
+  { value: 1, label: "1 — Very unhappy" },
+];
+
+/** Saves one interview per exit; recording it again replaces the earlier one. */
+function ExitInterviewDialog({ processId, name, onClose }: { processId: string; name: string; onClose: () => void }) {
+  const { mutate: save, isPending } = useRecordExitInterview();
+  const [rating, setRating] = React.useState("");
+  const [reason, setReason] = React.useState("");
+  const [summary, setSummary] = React.useState("");
+
+  return (
+    <OrbitaDialog open onOpenChange={(v) => !v && onClose()}>
+      <OrbitaDialogContent size="sm">
+        <OrbitaDialogHeader title={`Exit interview: ${name}`} description="Saving again replaces what was recorded before." icon={<MessageSquare className="h-5 w-5" />} />
+        <OrbitaDialogBody>
+          <div className="grid grid-cols-1 gap-4">
+            <label className="flex flex-col gap-1.5 text-[13px] font-medium">
+              How they rate their time here *
+              <select
+                value={rating}
+                onChange={(e) => setRating(e.target.value)}
+                className="h-9 rounded-lg border border-input bg-card px-3 text-sm font-normal text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="">Select…</option>
+                {EXIT_RATINGS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1.5 text-[13px] font-medium">
+              Main reason for leaving
+              <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} />
+            </label>
+            <label className="flex flex-col gap-1.5 text-[13px] font-medium">
+              Summary *
+              <Textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={4} />
+            </label>
+          </div>
+        </OrbitaDialogBody>
+        <OrbitaDialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button
+            disabled={!rating || !summary.trim() || isPending}
+            onClick={() =>
+              save(
+                { processId, rating: Number(rating), summary: summary.trim(), responses: reason.trim() ? { reasonForLeaving: reason.trim() } : {} },
+                { onSuccess: () => { toast.success("Exit interview saved"); onClose(); }, onError: toastError() },
+              )
+            }
+          >
+            Save interview
+          </Button>
+        </OrbitaDialogFooter>
+      </OrbitaDialogContent>
+    </OrbitaDialog>
+  );
+}
+
 function ExitInterviewsList() {
   const { data: interviewData } = useExitInterviewsList();
   const interviewsList = interviewData ?? [];
@@ -798,9 +874,10 @@ function ExitInterviewsList() {
               </span>
               <span className="inline-flex items-center gap-1">
                 <MessageSquare className="h-3.5 w-3.5" />
-                Score <span className="font-medium tabular-nums text-foreground">{iv.score}/5</span>
+                {iv.score == null ? "Not rated" : <>Score <span className="font-medium tabular-nums text-foreground">{iv.score}/5</span></>}
               </span>
             </div>
+            {iv.reason && <p className="mt-3 text-[13px] text-muted-foreground">Left because: <span className="text-foreground">{iv.reason}</span></p>}
             <p className="mt-3 rounded-lg border border-border/60 bg-muted/20 p-3 text-[13px] leading-snug text-foreground">
               &ldquo;{iv.summary}&rdquo;
             </p>

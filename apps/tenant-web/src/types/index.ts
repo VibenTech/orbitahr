@@ -1760,6 +1760,7 @@ export type SalaryStructure = BaseEntity & {
   components: SalaryStructureComponent[];
 };
 export type EmployeeCompensation = BaseEntity & {
+  employeeStatus: string;
   id: string;
   employeeId: string;
   employeeName: string;
@@ -1852,7 +1853,7 @@ export type SuccessionPlan = BaseEntity & {
   riskReason: string | null;
   mitigationSteps: string[];
   lastReviewed: string;
-  /** Write-only on update — marks the plan as just reviewed (e.g. "Run review" / "Track mitigation"). */
+  /** Write-only on update — marks the plan as just reviewed ("Mark reviewed"). */
   lastReviewedAt?: string;
   candidateCount: number;
   notes: string | null;
@@ -1865,7 +1866,7 @@ export type ExpenseCategory = BaseEntity & { name: string; code: string; isActiv
 export type OnboardingTodayTask = { id: string; title: string; done: boolean; due: string; assignee: string };
 export type UpcomingStart = { id: string; name: string; role: string; date: string; days: number };
 export type OnboardingTemplate = { id: string; name: string; stagesCount: number; duration: string; tasksCount: number; usedCount: number };
-export type ExitInterviewRow = { id: string; name: string; role: string; date: string; sentiment: string; score: number; summary: string };
+export type ExitInterviewRow = { id: string; name: string; role: string; date: string; sentiment: string; score: number | null; reason: string | null; summary: string };
 export type RetentionRiskRow = { id: string; name: string; role: string; tone: string; risk: number; reason: string };
 
 /** Every figure is measured; null means there are not enough answers to show one. */

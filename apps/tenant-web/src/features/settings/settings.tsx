@@ -320,7 +320,7 @@ export function SettingsModule() {
 const WORKSPACE_TZ_DEFAULT = "__default__";
 
 function GeneralSection() {
-  const { settings, isLoading, isUpdating, updateSettings } = useGeneralSettings();
+  const { settings, isLoading, isError, refetch, isUpdating, updateSettings } = useGeneralSettings();
   const canEdit = useCan("workspace", "edit");
 
   const [name, setName] = React.useState("");
@@ -356,6 +356,7 @@ function GeneralSection() {
     });
   };
 
+  if (isError && !settings) return <SettingsLoadError onRetry={() => void refetch()} />;
   if (isLoading) {
     return (
       <Card>
@@ -458,7 +459,8 @@ function GeneralSection() {
  * -------------------------------------------------------------------------- */
 
 function OrganizationSection() {
-  const { settings, isLoading, isUpdating, updateSettings } = useOrganizationSettings();
+  const { settings, isLoading, isError, refetch, isUpdating, updateSettings } = useOrganizationSettings();
+  const canEdit = useCan("settings", "edit");
 
   const dayOptions = [
     { label: "Sun", value: "sun" },
@@ -550,6 +552,7 @@ function OrganizationSection() {
     });
   };
 
+  if (isError && !settings) return <SettingsLoadError onRetry={() => void refetch()} />;
   if (isLoading) {
     return (
       <Card>
@@ -567,7 +570,8 @@ function OrganizationSection() {
         <CardTitle>Company Profile</CardTitle>
         <CardDescription>Identity, locale defaults, legal entity, and operational details for the whole organization</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-5">
+      <CardContent>
+        <fieldset disabled={!canEdit} className="min-w-0 space-y-5">
         {/* Company identity */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
           {logoUrl.trim() ? (
@@ -763,8 +767,9 @@ function OrganizationSection() {
             />
           </Field>
         </div>
+        </fieldset>
       </CardContent>
-      <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30 py-4 rounded-b-xl">
+      {canEdit && <CardFooter className="justify-end gap-2 border-t border-border bg-muted/30 py-4 rounded-b-xl">
         <Button variant="ghost" size="sm" onClick={handleReset} disabled={isUpdating}>
           Cancel
         </Button>
@@ -772,7 +777,19 @@ function OrganizationSection() {
           {isUpdating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
           Save changes
         </Button>
-      </CardFooter>
+      </CardFooter>}
+    </Card>
+  );
+}
+
+/** Never show an empty form when loading failed: saving it would overwrite the real settings. */
+function SettingsLoadError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <Card>
+      <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
+        <p className="text-sm text-muted-foreground">These settings couldn&apos;t be loaded.</p>
+        <Button variant="outline" size="sm" onClick={onRetry}>Try again</Button>
+      </CardContent>
     </Card>
   );
 }
@@ -783,6 +800,8 @@ function OrganizationSection() {
 
 function TeamSection({ onOpenRolesPermissions }: { onOpenRolesPermissions: () => void }) {
   const { members, isLoading } = useTeamMembers();
+  const canAssignRoles = useCan("settings", "edit");
+  const canEditEmployees = useCan("employee", "edit");
   const { items: positions } = usePositions();
   const { roles } = useRoles();
   const { update: updateEmployee } = useEmployees();
@@ -813,6 +832,7 @@ function TeamSection({ onOpenRolesPermissions }: { onOpenRolesPermissions: () =>
       cell: (r) => (
         <Select
           value={r.positionId ?? "none"}
+          disabled={!canEditEmployees}
           onValueChange={(v) => {
             updateEmployee(r.id, { positionId: v === "none" ? null : v }).catch((err) =>
               toast.error(err.message || "Failed to update position")
@@ -848,9 +868,14 @@ function TeamSection({ onOpenRolesPermissions }: { onOpenRolesPermissions: () =>
                 });
               }
             }}
-            disabled={!r.userId}
+            disabled={!r.userId || !canAssignRoles}
           >
-            <SelectTrigger className="h-8 w-[190px] text-[13px]"><SelectValue placeholder="No role" /></SelectTrigger>
+            <SelectTrigger className="h-8 w-[190px] text-[13px]">
+              {/* The options read "Assign (…)" under each role's heading, so name the role here. */}
+              <SelectValue placeholder="No role">
+                {r.roleId ? roles.find((role) => role.id === r.roleId)?.name ?? "Unknown role" : "No role"}
+              </SelectValue>
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="none">No role</SelectItem>
               {roles.map((role) => (

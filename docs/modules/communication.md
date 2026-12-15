@@ -29,6 +29,11 @@ The default Employee and People Manager roles have **no** `communication` grant.
 - **Posting** — non-members can't post (`You are not a member of this channel`). In admin-only channels, members can't post (`Only admins can send messages to this channel.`).
 - **Isolation** — messages are confined to the caller's workspace (covered by the `messageWorkspaceIsolation` integration test).
 
+- **Channel members** — choose people when creating a channel, or open *Members* in its header. Admins add and remove people of the same workspace (`Choose someone from this workspace`); anyone with `communication:edit` can leave. When the last admin leaves, the longest-standing member becomes admin. Department and project channels fill themselves.
+- **Replying** puts the name and a short quote of the original above the reply, as part of the message text.
+- **Alerts** are announcements: sending one notifies its audience, and the alert feed leaves out drafts and posts whose date hasn't come.
+- Message and channel notifications open `/communication/direct/:userId` and `/communication/groups/:groupId`.
+
 ## Permissions
 <!-- BEGIN:defaults communication -->
 | Module | Super Admin | HR Manager | People Manager | Employee |

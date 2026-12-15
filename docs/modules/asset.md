@@ -30,6 +30,10 @@ Tracks company equipment (laptops, phones, monitors, vehicles…): who has it, i
 - **Write** (assign, unassign, edit, delete): an own/team/department holder may only touch assets whose holder is inside their scope. An **unassigned** asset has no holder to match, so changing it needs `all` scope (`Access denied: asset out of scope`).
 - **Field rules:** writing a field the role hides is refused (`Not permitted to edit: value, vendor`).
 
+### Rules
+- Serial numbers are unique, like tags. The expected return date can't be before today.
+- A maintenance record of type *Repair* that is in progress moves the asset to `IN_REPAIR`. A retired asset stays retired.
+
 ## Permissions
 <!-- BEGIN:defaults asset -->
 | Module | Super Admin | HR Manager | People Manager | Employee |

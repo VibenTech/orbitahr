@@ -140,6 +140,11 @@ export async function dailyPayCents(employeeId: string, workspaceId: string, db:
   return Math.round(annual / (workingDays.size * 52));
 }
 
+/** A correction to the request itself, as opposed to a decision on it or archiving it. */
+export function isDetailEdit(patch: Record<string, unknown>): boolean {
+  return patch.status === undefined && ['days', 'leaveTypeId', 'employeeId', 'notes'].some((key) => patch[key] !== undefined);
+}
+
 export class LeaveEncashmentService {
   async list(filters: EncashmentListFilters, viewer: EncashmentViewer, workspaceId: string, db: PrismaClient): Promise<LeaveEncashmentRow[]> {
     // Scope goes in AND, not spread onto `where` — spreading put it on the same
@@ -172,28 +177,28 @@ export class LeaveEncashmentService {
     return toRow(e);
   }
 
-  async create(input: CreateEncashmentInput, actingEmployeeId: string, workspaceId: string, db: PrismaClient): Promise<LeaveEncashmentRow> {
-    const employeeId = input.employeeId || actingEmployeeId;
-    if (!employeeId) throw new Error('Employee is required');
-    if (!input.leaveTypeId) throw new Error('Leave type is required');
-    if (!input.days || input.days <= 0) throw new Error('Days must be greater than zero');
-
-    const roundedDays = Math.round(input.days * 100) / 100;
-    const leaveType = await db.leaveType.findFirst({ where: { id: input.leaveTypeId, deletedAt: null } });
+  /** Checks the days against the live balance and works out what they pay. `exceptId` leaves out the request being edited. */
+  private async price(
+    { employeeId, leaveTypeId, days, requestedDate, exceptId }: { employeeId: string; leaveTypeId: string; days: number; requestedDate: Date; exceptId?: string },
+    workspaceId: string,
+    db: PrismaClient,
+  ): Promise<{ days: number; ratePerDay: number; amount: number }> {
+    if (!Number.isFinite(days) || days <= 0) throw new Error('Days must be greater than zero');
+    const roundedDays = Math.round(days * 100) / 100;
+    const leaveType = await db.leaveType.findFirst({ where: { id: leaveTypeId, deletedAt: null } });
     if (!leaveType) throw new Error('Leave type not found');
     if (!leaveType.isEncashable) throw new Error(`${leaveType.name} is not eligible for encashment`);
 
-    const reqDate = input.requestedDate ? new Date(input.requestedDate) : new Date();
-    const year = reqDate.getUTCFullYear();
+    const year = requestedDate.getUTCFullYear();
 
-    const policy = await resolveLeavePolicy(input.leaveTypeId, workspaceId, db);
-    const balance = await ensureBalance(employeeId, input.leaveTypeId, year, workspaceId, policy, db);
+    const policy = await resolveLeavePolicy(leaveTypeId, workspaceId, db);
+    const balance = await ensureBalance(employeeId, leaveTypeId, year, workspaceId, policy, db);
     const remaining = Number(balance.remaining);
 
     // CRIT-03: Deduct pending unapproved encashment requests to prevent double spending
     const pendingAgg = await db.leaveEncashment.aggregate({
       _sum: { days: true },
-      where: { workspaceId, employeeId, leaveTypeId: input.leaveTypeId, status: 'PENDING', deletedAt: null },
+      where: { workspaceId, employeeId, leaveTypeId, status: 'PENDING', deletedAt: null, ...(exceptId ? { id: { not: exceptId } } : {}) },
     });
     const pendingDays = pendingAgg._sum.days ? Number(pendingAgg._sum.days) : 0;
     const effectiveRemaining = remaining - pendingDays;
@@ -207,14 +212,23 @@ export class LeaveEncashmentService {
 
     const ratePerDayCents = await dailyPayCents(employeeId, workspaceId, db);
     const amountCents = Math.round(ratePerDayCents * roundedDays);
+    return { days: roundedDays, ratePerDay: ratePerDayCents, amount: amountCents };
+  }
+
+  async create(input: CreateEncashmentInput, actingEmployeeId: string, workspaceId: string, db: PrismaClient): Promise<LeaveEncashmentRow> {
+    const employeeId = input.employeeId || actingEmployeeId;
+    if (!employeeId) throw new Error('Employee is required');
+    if (!input.leaveTypeId) throw new Error('Leave type is required');
+    if (!input.days || input.days <= 0) throw new Error('Days must be greater than zero');
+
+    const reqDate = input.requestedDate ? new Date(input.requestedDate) : new Date();
+    const priced = await this.price({ employeeId, leaveTypeId: input.leaveTypeId, days: input.days, requestedDate: reqDate }, workspaceId, db);
     const encashment = await db.leaveEncashment.create({
       data: {
         workspaceId,
         employeeId,
         leaveTypeId: input.leaveTypeId,
-        days: roundedDays,
-        ratePerDay: ratePerDayCents,
-        amount: amountCents,
+        ...priced,
         notes: input.notes?.trim() || null,
         status: 'PENDING',
         requestedDate: reqDate,
@@ -225,7 +239,7 @@ export class LeaveEncashmentService {
       employeeId,
       filedById: actingEmployeeId,
       title: 'Leave encashment pending your approval',
-      summary: `${roundedDays} day(s) of ${encashment.leaveType.name}.`,
+      summary: `${priced.days} day(s) of ${encashment.leaveType.name}.`,
       category: 'leave',
       actionUrl: '/leave-encashment',
     }, db);
@@ -249,10 +263,29 @@ export class LeaveEncashmentService {
       const restored = await db.leaveEncashment.update({ where: { id }, data: { deletedAt: null }, include: ENCASHMENT_INCLUDE });
       return toRow(restored);
     }
+    if (isDetailEdit(patch)) return this.editPending(id, patch, workspaceId, db);
     const status = normalizeStatus(patch.status);
     if (!status) throw new Error('A valid status (pending, approved, or rejected) is required');
     const rejectionReason = typeof patch.rejectionReason === 'string' ? patch.rejectionReason : undefined;
     return this.transitionStatus(id, status, workspaceId, db, rejectionReason);
+  }
+
+  /** Corrects a request still waiting for a decision; the payout is worked out again. */
+  private async editPending(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<LeaveEncashmentRow> {
+    const existing = await db.leaveEncashment.findFirst({ where: { id, workspaceId, deletedAt: null } });
+    if (!existing) throw new Error('Encashment request not found');
+    if (existing.status !== 'PENDING') throw new Error('Only a pending request can be changed');
+    if (patch.employeeId && patch.employeeId !== existing.employeeId) throw new Error('The employee cannot be changed. Archive this request and file a new one.');
+    const leaveTypeId = typeof patch.leaveTypeId === 'string' && patch.leaveTypeId ? patch.leaveTypeId : existing.leaveTypeId;
+    const days = patch.days === undefined ? Number(existing.days) : Number(patch.days);
+    const priced = await this.price({ employeeId: existing.employeeId, leaveTypeId, days, requestedDate: existing.requestedDate, exceptId: id }, workspaceId, db);
+    // Conditional, so an approval landing at the same moment isn't repriced after the fact.
+    const { count } = await db.leaveEncashment.updateMany({
+      where: { id, workspaceId, status: 'PENDING' },
+      data: { ...priced, leaveTypeId, ...(typeof patch.notes === 'string' ? { notes: patch.notes.trim() || null } : {}) },
+    });
+    if (count === 0) throw new Error('Only a pending request can be changed');
+    return toRow(await db.leaveEncashment.findUniqueOrThrow({ where: { id }, include: ENCASHMENT_INCLUDE }));
   }
 
   async transitionStatus(

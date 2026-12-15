@@ -21,11 +21,11 @@ const validateCreate = [
   body('leaveTypeId').isString().trim().notEmpty().withMessage('Leave type is required'),
   body('startDate').isISO8601().withMessage('Valid start date is required'),
   body('endDate').isISO8601().withMessage('Valid end date is required'),
-  body('halfDay').optional().isBoolean().withMessage('halfDay must be a boolean'),
-  body('employeeId').optional().isString().trim().notEmpty().withMessage('employeeId must be a non-empty string'),
+  body('halfDay').optional().isBoolean().withMessage('Half day must be on or off'),
+  body('employeeId').optional().isString().trim().notEmpty().withMessage('Choose an employee'),
   body('reason').optional().trim().isLength({ max: 500 }).withMessage('Reason must be 500 characters or fewer').customSanitizer(escapeFreeTextOptional),
   // The upload widget stores a MinIO object key (not a URL), same as expense.receiptUrl.
-  body('documentUrl').optional({ values: 'falsy' }).isString().trim().isLength({ max: 500 }).withMessage('documentUrl must be an upload reference'),
+  body('documentUrl').optional({ values: 'falsy' }).isString().trim().isLength({ max: 500 }).withMessage('Attach the document again'),
   validateRequest,
 ];
 
@@ -33,10 +33,10 @@ const validateUpdate = [
   body('status').optional().isIn(LEAVE_STATUSES).withMessage(`status must be one of: ${LEAVE_STATUSES.join(', ')}`),
   body('startDate').optional().isISO8601().withMessage('Valid start date is required'),
   body('endDate').optional().isISO8601().withMessage('Valid end date is required'),
-  body('halfDay').optional().isBoolean().withMessage('halfDay must be a boolean'),
+  body('halfDay').optional().isBoolean().withMessage('Half day must be on or off'),
   body('reason').optional().trim().isLength({ max: 500 }).withMessage('Reason must be 500 characters or fewer').customSanitizer(escapeFreeTextOptional),
   // The upload widget stores a MinIO object key (not a URL), same as expense.receiptUrl.
-  body('documentUrl').optional({ values: 'falsy' }).isString().trim().isLength({ max: 500 }).withMessage('documentUrl must be an upload reference'),
+  body('documentUrl').optional({ values: 'falsy' }).isString().trim().isLength({ max: 500 }).withMessage('Attach the document again'),
   validateRequest,
 ];
 

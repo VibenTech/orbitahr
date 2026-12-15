@@ -59,3 +59,17 @@ export function instantAt(day: Date, minutes: number, tz: string): Date {
 export function clockTime(instant: Date, tz: string): string {
   return new Date(wallClock(instant, tz)).toISOString().slice(11, 16);
 }
+
+/** The instant meant by an exact timestamp, or by a day and 24-hour time on the workspace's clock. */
+export function scheduledInstant(when: { scheduledAt?: string; date?: string; time?: string }, timezone: string): Date {
+  if (when.scheduledAt) {
+    const instant = new Date(when.scheduledAt);
+    if (Number.isNaN(instant.getTime())) throw new Error('Scheduled date/time is not a valid date');
+    return instant;
+  }
+  const day = new Date(`${String(when.date).slice(0, 10)}T00:00:00.000Z`);
+  if (Number.isNaN(day.getTime())) throw new Error('Choose a valid date');
+  const time = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(when.time?.trim() || '09:00');
+  if (!time) throw new Error('Time must be 24-hour, like 14:30');
+  return instantAt(day, Number(time[1]) * 60 + Number(time[2]), timezone);
+}

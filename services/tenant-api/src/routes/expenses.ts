@@ -30,11 +30,16 @@ const expensePatchValidation = [
 const categoryWriteValidation = [
   body('name').notEmpty().withMessage('Category name is required'),
 ];
+// Renaming, reordering and deactivating each send only what changed.
+const categoryPatchValidation = [
+  body('name').optional().trim().notEmpty().withMessage('Category name is required'),
+];
 
 // Categories (master data) — read open, write is HR/Admin.
 router.get('/categories', controller.listCategories);
 router.post('/categories', requirePermission('settings:edit'), categoryWriteValidation, validateRequest, controller.createCategory);
-router.patch('/categories/:id', requirePermission('settings:edit'), categoryWriteValidation, validateRequest, controller.updateCategory);
+router.get('/categories/:id', controller.getCategory);
+router.patch('/categories/:id', requirePermission('settings:edit'), categoryPatchValidation, validateRequest, controller.updateCategory);
 router.delete('/categories/:id', requirePermission('settings:edit'), controller.removeCategory);
 
 router.get('/analytics', requirePermission('expense:view'), controller.analytics);

@@ -175,12 +175,12 @@ router.get(
 router.post(
   '/',
   requirePermission('offboarding:create'),
-  body('userId').notEmpty().withMessage('userId is required'),
+  body('userId').notEmpty().withMessage('Choose a person'),
   body('reason')
     .notEmpty()
     .isIn(['RESIGNATION', 'TERMINATION', 'CONTRACT_END', 'RETIREMENT'])
     .withMessage('Valid reason is required'),
-  body('lastWorkingDate').isISO8601().withMessage('Valid ISO date is required for lastWorkingDate'),
+  body('lastWorkingDate').isISO8601().withMessage('Last working day must be a valid date'),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
@@ -229,6 +229,11 @@ router.patch(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const { status, reason, lastWorkingDate, notes } = req.body;
+      const current = await svc.getById(req.params['id'] as string, getDb(req), req.user!.workspaceId!);
+      if (!current.success) {
+        res.status(404).json(errorResponse(current.message));
+        return;
+      }
       if (status) {
         const r = await svc.updateStatus(req.params["id"] as string, status, getDb(req), req.user!.workspaceId!);
         if (!r.success) {

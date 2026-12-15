@@ -18,6 +18,8 @@ const NAV_ID_TO_MODULE: Record<string, string> = {
   expenses: "expense",
   documents: "document",
   jobs: "job",
+  trash: "settings",
+  smtp: "settings",
 };
 
 /** RBAC module id that owns a given nav item id. */

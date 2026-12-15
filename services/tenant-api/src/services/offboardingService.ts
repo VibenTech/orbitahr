@@ -66,13 +66,21 @@ export class OffboardingService {
     if (employee && employee.workspaceId !== workspaceId) return { success: false, message: "Employee not found" };
     if (!employee) return { success: false, message: 'Employee not found' };
 
-    // Check for existing active in-progress offboarding process
-    const existing = await prisma.offboardingProcess.findFirst({
-      where: { userId: data.userId, deletedAt: null, status: "IN_PROGRESS", employee: { workspaceId } },
+    // One exit is kept per employee. A cancelled or archived one, or one from before they were
+    // rehired, makes way for the new one.
+    const previous = await prisma.offboardingProcess.findFirst({
+      where: { userId: data.userId, employee: { workspaceId } },
+      select: { id: true, status: true, deletedAt: true },
     });
-    if (existing) return { success: false, message: 'Offboarding process already exists for this employee' };
+    if (previous && !previous.deletedAt && previous.status === 'IN_PROGRESS') {
+      return { success: false, message: 'Offboarding process already exists for this employee' };
+    }
+    if (employee.status === 'TERMINATED' && previous?.status === 'COMPLETED') {
+      return { success: false, message: 'This person has already left the company' };
+    }
 
     const process = await prisma.$transaction(async (tx) => {
+      if (previous) await tx.offboardingProcess.delete({ where: { id: previous.id } });
       const proc = await tx.offboardingProcess.create({
         data: {
           userId: data.userId,
@@ -329,7 +337,8 @@ export class OffboardingService {
       role: e.process.employee.jobTitle || 'Team Member',
       date: new Date(e.conductedAt).toISOString().split('T')[0],
       sentiment: e.sentiment || ((e.rating ?? 3) >= 4 ? 'positive' : (e.rating ?? 3) <= 2 ? 'negative' : 'neutral'),
-      score: e.rating ?? 4.0,
+      score: e.rating,
+      reason: (e.responses as Record<string, unknown> | null)?.reasonForLeaving ?? null,
       summary: e.summary || 'Exit interview completed.',
     }));
 

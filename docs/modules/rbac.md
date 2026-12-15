@@ -53,11 +53,13 @@ The detailed default grants for each module are in each module's doc.
 |---|---|---|
 | List / view roles | `GET /api/roles`, `GET /api/roles/:id` | `settings:view` |
 | Preview a user's effective access | `GET /api/roles/preview` | Role + position combined, the same way enforcement does it. |
-| Create / edit | `POST /api/roles`, `PATCH /api/roles/:id` | **No privilege escalation:** you can only grant module/action pairs you hold yourself (Super Admins exempt). Only a Super Admin can edit the Super Admin role. Names are unique (`A role with this name already exists`). |
-| Duplicate | `POST /api/roles/:id/duplicate` | |
-| Assign / unassign | `POST /api/roles/:id/assign`, `POST /api/roles/unassign` | **One active role per user.** Assigning replaces any existing assignment. Only a Super Admin can assign the Super Admin role. |
-| Delete | `DELETE /api/roles/:id` | System roles can't be deleted. Roles still assigned to users can't be deleted (`Cannot delete a role that is assigned to users — reassign them first`). |
-| Position permissions | `GET/PUT /api/positions/:id/permissions` | Same validation as role permissions. |
+| Create / edit | `POST /api/roles`, `PATCH /api/roles/:id` | **No privilege escalation:** you can only grant module/action pairs you hold yourself (Super Admins exempt). Only a Super Admin can edit the Super Admin role. A parent role counts as part of what you grant, must exist and can't form a loop. Names are unique (`A role with this name already exists`). |
+| Duplicate | `POST /api/roles/:id/duplicate` | Same ceiling: you can't copy a role that holds more than you do. The copy keeps the parent role. |
+| Assign / unassign | `POST /api/roles/:id/assign`, `POST /api/roles/unassign` | **One active role per user.** Assigning replaces any existing assignment. You can't assign a role that gives more than you hold, and only a Super Admin can assign the Super Admin role or change another Super Admin's role. |
+| Delete | `DELETE /api/roles/:id` | System roles can't be deleted. Roles still assigned to users can't be deleted (`Cannot delete a role that is assigned to users — reassign them first`), nor can a role others inherit from. |
+| Position permissions | `GET/PUT /api/positions/:id/permissions` | Same validation and ceiling as role permissions. |
+
+**The ceiling covers every route to access.** Giving an employee a position needs you to hold that position's permissions, and only a Super Admin can reset a Super Admin's password or change their sign-in email. On the employee form a refused role is reported in the message while the rest is saved. The checks live in `utils/grantCeiling.ts`; use them for any new way of handing out access.
 
 Every permission saved is validated: known module, known action, action supported by the module, valid scope and field mode.
 

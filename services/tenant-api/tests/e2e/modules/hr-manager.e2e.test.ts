@@ -59,6 +59,10 @@ describe('Editing and archiving', () => {
 
   it('shift assignment: one under way ends yesterday, a future one goes away', async () => {
     const scheduleId = idOf(await w.hr.api.post('/api/schedules', { name: w.uniq('Early'), start: '08:00', end: '16:00' }));
+    for (const times of [{ startTime: '9am', endTime: '17:00' }, { startTime: '09:00', endTime: '25:99' }, { startTime: '09:00', endTime: '9:00' }]) {
+      expect((await w.hr.api.post('/api/schedules', { name: w.uniq('Odd'), ...times })).status, JSON.stringify(times)).toBe(400);
+      expect((await w.hr.api.patch(`/api/schedules/${scheduleId}`, times)).status, JSON.stringify(times)).toBe(400);
+    }
     const running = idOf(await w.hr.api.post('/api/schedule-assignments', { employeeId: w.employee.employeeId, scheduleId, startDate: day(-10) }));
     data(await w.hr.api.patch(`/api/schedule-assignments/${running}`, archive()));
     const ended = await db.scheduleAssignment.findUnique({ where: { id: running } });
@@ -66,6 +70,18 @@ describe('Editing and archiving', () => {
     const future = idOf(await w.hr.api.post('/api/schedule-assignments', { employeeId: w.peer.employeeId, scheduleId, startDate: day(10) }));
     data(await w.hr.api.patch(`/api/schedule-assignments/${future}`, archive()));
     expect(await db.scheduleAssignment.findUnique({ where: { id: future } })).toBeNull();
+  });
+
+  it('roster: applying again never doubles an assignment, and an archived shift stops counting', async () => {
+    const scheduleId = idOf(await w.hr.api.post('/api/schedules', { name: w.uniq('Crew'), startTime: '06:00', endTime: '14:00' }));
+    await w.hr.api.post('/api/schedule-assignments', { employeeId: w.peer.employeeId, scheduleId, startDate: day(-5) });
+    const roster = idOf(await w.hr.api.post('/api/rosters', { name: w.uniq('Crew'), scheduleIds: [scheduleId], employeeIds: [w.peer.employeeId, w.employee.employeeId] }));
+    expect(data(await w.hr.api.post(`/api/rosters/${roster}/apply`, {}))).toMatchObject({ createdCount: 1, skippedCount: 1 });
+    expect(data(await w.hr.api.post(`/api/rosters/${roster}/apply`, {}))).toMatchObject({ createdCount: 0, skippedCount: 2 });
+
+    data(await w.hr.api.patch(`/api/schedules/${scheduleId}`, archive()));
+    expect(rowsOf(await w.hr.api.get('/api/schedule-assignments')).some((a: any) => a.scheduleId === scheduleId)).toBe(false);
+    expect((await w.hr.api.post(`/api/rosters/${roster}/apply`, {})).status).toBe(400);
   });
 
   it('interview panel and rubric template open for editing', async () => {
@@ -139,5 +155,53 @@ describe('HR is refused', () => {
   it('creating or changing workspaces', async () => {
     expect((await w.hr.api.post('/api/workspaces', { name: 'New', slug: w.uniq('new').replace(/\s/g, '-') })).status).toBe(403);
     expect((await w.hr.api.del(`/api/workspaces/${w.wsA}`)).status).toBe(403);
+  });
+});
+
+describe('HR forms refuse what cannot be right', () => {
+  it('a survey needs a deadline that has not passed', async () => {
+    const past = await w.hr.api.post('/api/pulse-surveys', { name: w.uniq('Late'), audience: 'all', deadline: day(-3) });
+    expect(past.status, JSON.stringify(past.body)).toBe(400);
+    expect((await w.hr.api.post('/api/pulse-surveys', { name: w.uniq('Ok'), audience: 'all', deadline: day(5) })).status).toBeLessThan(300);
+  });
+  it('a case investigator is a colleague, not typed text', async () => {
+    const body = { employeeId: w.employee.employeeId, type: 'VERBAL_WARNING', severity: 'LOW', reportedDate: day(-1) };
+    expect((await w.hr.api.post('/api/disciplinary', { ...body, investigatorId: 'Nobody Here' })).status).toBe(400);
+    expect((await w.hr.api.post('/api/disciplinary', { ...body, investigatorId: w.peer.employeeId })).status).toBeLessThan(300);
+  });
+  it('a perk can be opened and edited, but not left without a name', async () => {
+    const id = idOf(await w.hr.api.post('/api/perks', { name: w.uniq('Gym') }));
+    expect((await w.hr.api.get(`/api/perks/${id}`)).status).toBe(200);
+    expect((await w.hr.api.patch(`/api/perks/${id}`, { name: ' ' })).status).toBe(400);
+    expect((await w.outsider.api.get(`/api/perks/${id}`)).status).toBe(404);
+  });
+  it('someone who dropped out of a wellness program no longer counts', async () => {
+    const program = idOf(await w.hr.api.post('/api/wellness', { name: w.uniq('Steps'), type: 'fitness', startDate: day(0), durationWeeks: 4 }));
+    const joined = idOf(await w.hr.api.post(`/api/wellness/${program}/enroll`));
+    expect((await w.hr.api.get(`/api/wellness/${program}`)).body.data.participants).toBe(1);
+    await w.hr.api.put(`/api/wellness/participation/${joined}`, { participationStatus: 'DROPPED' });
+    expect((await w.hr.api.get(`/api/wellness/${program}`)).body.data.participants).toBe(0);
+  });
+  it('leave rules, rubrics, devices and job templates need sensible numbers', async () => {
+    const api = w.hr.api;
+    const type = idOf(await api.post('/api/leave-types', { name: w.uniq('Study'), code: w.uniq('study').replace(/\W/g, '').slice(0, 38) }));
+    const policy = { leaveTypeId: type, name: w.uniq('Study policy'), scope: 'workspace', accrualBasis: 'MONTHLY' };
+    expect((await api.post('/api/leave-policies', { ...policy, accrualRate: -2 })).status).toBe(400);
+    expect((await api.post('/api/leave-policies', { ...policy, paidPercent: 150 })).status).toBe(400);
+    const saved = idOf(await api.post('/api/leave-policies', { ...policy, accrualRate: 2 }));
+    expect((await api.patch(`/api/leave-policies/${saved}`, { maxBalance: -1 })).status).toBe(400);
+    expect((await api.post('/api/interviews/templates', { name: w.uniq('Rubric'), type: 'CULTURAL', stages: 0 })).status).toBe(400);
+    expect((await api.post('/api/biometric', { name: 'Gate', serialNumber: w.uniq('SN'), type: 'FINGERPRINT', ipAddress: '999.1.1.1' })).status).toBe(400);
+    expect((await api.post('/api/job-templates', { title: w.uniq('Clerk'), salaryMin: 3000, salaryMax: 1000 })).status).toBe(400);
+  });
+  it('an expense category can be renamed, and switched off without repeating its name', async () => {
+    const id = idOf(await w.hr.api.post('/api/expenses/categories', { name: w.uniq('Supplies'), code: w.uniq('supplies') }));
+    expect((await w.hr.api.get(`/api/expenses/categories/${id}`)).status).toBe(200);
+    expect((await w.hr.api.patch(`/api/expenses/categories/${id}`, { isActive: false })).body.data.isActive).toBe(false);
+    expect((await w.hr.api.patch(`/api/expenses/categories/${id}`, { name: '' })).status).toBe(400);
+  });
+  it('a refused field is named in plain words', async () => {
+    const r = await w.hr.api.post('/api/wellness', { name: w.uniq('Bad'), type: 'fitness', startDate: day(0), durationWeeks: -1 });
+    expect(r.body.message).toBe("Duration weeks isn't valid");
   });
 });

@@ -71,7 +71,7 @@ function assertDateOrder(startDate: Date, endDate?: Date | null): void {
 
 export class ScheduleAssignmentService {
   async list(filters: ScheduleAssignmentListFilters, workspaceId: string, db: PrismaClient): Promise<ScheduleAssignmentRow[]> {
-    const where: Prisma.ScheduleAssignmentWhereInput = { schedule: { workspaceId } };
+    const where: Prisma.ScheduleAssignmentWhereInput = { schedule: { workspaceId, deletedAt: null } };
     if (filters.scheduleId) where.scheduleId = filters.scheduleId;
     if (filters.employeeId) where.employeeId = filters.employeeId;
     const rows = await db.scheduleAssignment.findMany({ where, include: ASSIGNMENT_INCLUDE, orderBy: { startDate: 'desc' }, take: 500 });

@@ -1,3 +1,4 @@
+import { parseShiftHours } from '../utils/clockTime';
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -66,6 +67,7 @@ export class ScheduleService {
   async create(input: CreateScheduleInput, workspaceId: string, db: PrismaClient): Promise<ScheduleRow> {
     if (!input.name?.trim()) throw new Error('Shift name is required');
     if (!input.startTime || !input.endTime) throw new Error('Start and end time are required');
+    const { startTime, endTime } = parseShiftHours(input.startTime, input.endTime);
     const existing = await db.schedule.findFirst({ where: { workspaceId, name: { equals: input.name.trim(), mode: 'insensitive' }, deletedAt: null }, select: { id: true } });
     if (existing) throw new Error('A shift with this name already exists');
 
@@ -73,8 +75,8 @@ export class ScheduleService {
       data: {
         workspaceId,
         name: input.name.trim(),
-        startTime: input.startTime,
-        endTime: input.endTime,
+        startTime,
+        endTime,
         color: input.color ?? 'blue',
         recurrence: input.recurrence ?? 'weekdays',
       },
@@ -84,15 +86,16 @@ export class ScheduleService {
   }
 
   async update(id: string, patch: Record<string, unknown>, workspaceId: string, db: PrismaClient): Promise<ScheduleRow> {
-    const existing = await db.schedule.findFirst({ where: { id, workspaceId }, select: { id: true } });
+    const existing = await db.schedule.findFirst({ where: { id, workspaceId }, select: { startTime: true, endTime: true } });
     if (!existing) throw new Error('Shift not found');
 
     const data: Prisma.ScheduleUpdateInput = {};
     if (typeof patch.name === 'string' && patch.name.trim()) data.name = patch.name.trim();
-    if (typeof patch.startTime === 'string') data.startTime = patch.startTime;
-    else if (typeof patch.start === 'string') data.startTime = patch.start;
-    if (typeof patch.endTime === 'string') data.endTime = patch.endTime;
-    else if (typeof patch.end === 'string') data.endTime = patch.end;
+    const nextStart = patch.startTime ?? patch.start;
+    const nextEnd = patch.endTime ?? patch.end;
+    if (nextStart !== undefined || nextEnd !== undefined) {
+      Object.assign(data, parseShiftHours(nextStart ?? existing.startTime, nextEnd ?? existing.endTime));
+    }
     if (typeof patch.color === 'string') data.color = patch.color;
     if (typeof patch.recurrence === 'string') data.recurrence = patch.recurrence;
     if ('deletedAt' in patch && patch.deletedAt === null) data.deletedAt = null;

@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { useCurrencies } from "@/hooks/use-entities";
+import { useCan } from "@/hooks/use-permission";
 import { currencyService } from "@/services/crud";
 import type { Currency } from "@/types";
 import { toast } from "sonner";
@@ -16,14 +17,11 @@ export function CurrencyAdmin() {
   const { items, isLoading, update } = useCurrencies();
   const currencies = items as Currency[];
   const queryClient = useQueryClient();
+  const canEdit = useCan("settings", "edit");
 
   const toggleEnabled = async (c: Currency, next: boolean) => {
-    try {
-      await update(c.id, { isEnabled: next });
-      toast.success(`${c.code} ${next ? "enabled" : "disabled"}`);
-    } catch (e) {
-      toast.error((e instanceof Error ? e.message : undefined) ?? "Failed to update currency");
-    }
+    // The hook reports both the result and any error.
+    await update(c.id, { isEnabled: next }).catch(() => undefined);
   };
 
   const bulkSetEnabled = async (rows: Currency[], next: boolean) => {
@@ -83,7 +81,7 @@ export function CurrencyAdmin() {
           <Switch
             checked={r.isEnabled}
             onCheckedChange={(v) => toggleEnabled(r, v)}
-            disabled={r.isBase}
+            disabled={r.isBase || !canEdit}
           />
         </div>
       ),
@@ -116,7 +114,7 @@ export function CurrencyAdmin() {
             searchPlaceholder="Search currencies…"
             pageSize={10}
             defaultSort={{ key: "isEnabled", dir: "desc" }}
-            bulkActions={[
+            bulkActions={!canEdit ? [] : [
               { label: "Enable selected", icon: CheckCircle2, onClick: (rows) => bulkSetEnabled(rows, true) },
               { label: "Disable selected", icon: XCircle, onClick: (rows) => bulkSetEnabled(rows, false), variant: "outline" },
             ]}

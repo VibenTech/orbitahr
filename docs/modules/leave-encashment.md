@@ -41,6 +41,8 @@ PENDING ──approve──► APPROVED   (ENCASHMENT ledger entry, balance redu
 | Valid transitions only | `Cannot transition encashment from APPROVED to REJECTED` |
 | Scope on create and act | `Access denied: Target employee is not in your direct team` |
 
+- **Editing** — a pending request can be edited; the balance and rate are worked out again. A decided one can't.
+
 ## Permissions
 <!-- BEGIN:defaults leave-encashment -->
 | Module | Super Admin | HR Manager | People Manager | Employee |
@@ -61,8 +63,8 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 | POST | `/api/leave-encashment` | `leave-encashment:create` |
 | POST | `/api/leave-encashment/bulk` | any of `leave-encashment:edit`, `leave-encashment:delete` |
 | DELETE | `/api/leave-encashment/:id` | `leave-encashment:delete` |
-| PATCH | `/api/leave-encashment/:id` | `leave-encashment:approve` |
-| PUT | `/api/leave-encashment/:id` | `leave-encashment:approve` |
+| PATCH | `/api/leave-encashment/:id` | any of `leave-encashment:approve`, `leave-encashment:edit` |
+| PUT | `/api/leave-encashment/:id` | any of `leave-encashment:approve`, `leave-encashment:edit` |
 | POST | `/api/leave-encashment/:id/cancel` | any of `leave-encashment:create`, `leave-encashment:edit` |
 | POST | `/api/leave-encashment/:id/approve` | `leave-encashment:approve` |
 | POST | `/api/leave-encashment/:id/reject` | `leave-encashment:approve` |

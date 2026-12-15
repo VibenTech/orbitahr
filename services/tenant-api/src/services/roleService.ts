@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
 import { SUPER_ADMIN_ROLE_NAME } from '@orbitahr/shared-types';
-import { invalidateEffectivePermissions } from '../utils/effectivePermissions';
+import { invalidateEffectivePermissions, resolvePreview } from '../utils/effectivePermissions';
+import { assertCanGrantRole, assertCanManageLogin, assertWithinCeiling } from '../utils/grantCeiling';
 import {
   fromPermissionRow,
   toPermissionCreateData,
@@ -75,32 +76,18 @@ export interface RoleActor {
   permissions?: string[];
 }
 
-/**
- * Privilege-escalation ceiling: an actor may only grant permissions they
- * themselves hold. Role create/update is gated on `settings:edit`, which the
- * seeded HR Manager holds — without this, that role could mint a role carrying
- * every module/action (including the `workspace:*` grants HR_MANAGER_EXCLUDED_MODULES
- * deliberately withholds) and assign it to itself. Super Admins are exempt.
- *
- * Note: this bounds module:action, not scope — `req.userPermissions` carries no
- * scope, so an actor with `leave:view` at 'own' can still author a role granting
- * `leave:view` at 'all'. Narrowing that needs scope-aware effective permissions.
- */
-function assertWithinCeiling(actor: RoleActor, permissions: PermissionInput[]): void {
-  if (actor.isSuperAdmin) return;
-  const held = new Set(actor.permissions ?? []);
-  const escalations = permissions
-    .map((p) => `${p.module}:${p.action}`)
-    .filter((key) => !held.has(key));
-  if (escalations.length > 0) {
-    const unique = [...new Set(escalations)].sort();
-    throw Object.assign(
-      new Error(
-        `You cannot grant permissions you do not hold yourself: ${unique.join(', ')}`,
-      ),
-      { statusCode: 403 },
-    );
+/** A parent must exist, be within the actor's own access, and not lead back to the role itself. */
+async function assertValidParent(parentRoleId: string, roleId: string | null, actor: RoleActor, db: PrismaClient): Promise<void> {
+  const seen = new Set<string>();
+  let cursor: string | null = parentRoleId;
+  while (cursor && !seen.has(cursor)) {
+    if (cursor === roleId) throw Object.assign(new Error('A role cannot inherit from itself, directly or through another role'), { statusCode: 400 });
+    seen.add(cursor);
+    const parent: { parentRoleId: string | null } | null = await db.role.findFirst({ where: { id: cursor, deletedAt: null }, select: { parentRoleId: true } });
+    if (!parent && cursor === parentRoleId) throw Object.assign(new Error('Parent role not found'), { statusCode: 400 });
+    cursor = parent?.parentRoleId ?? null;
   }
+  await assertCanGrantRole(actor, parentRoleId, db);
 }
 
 /** Refuse a change that would take the Super Admin role from its last holder. */
@@ -141,6 +128,7 @@ export class RoleService {
     if (existing) throw new Error('A role with this name already exists');
     input.permissions.forEach(validatePermissionInput);
     assertWithinCeiling(actor, input.permissions);
+    if (input.parentRoleId) await assertValidParent(input.parentRoleId, null, actor, db);
 
     const role = await db.role.create({
       data: {
@@ -157,7 +145,7 @@ export class RoleService {
   }
 
   async update(id: string, patch: RolePatch, actor: RoleActor, db: PrismaClient): Promise<RoleRow> {
-    const existing = await db.role.findFirst({ where: { id, deletedAt: null }, select: { id: true, name: true, isSystem: true } });
+    const existing = await db.role.findFirst({ where: { id, deletedAt: null }, select: { id: true, name: true, isSystem: true, parentRoleId: true } });
     if (!existing) throw new Error('Role not found');
 
     // Editing the Super Admin role's grants is a super-admin-only action —
@@ -176,6 +164,11 @@ export class RoleService {
     if (patch.permissions) {
       patch.permissions.forEach(validatePermissionInput);
       assertWithinCeiling(actor, patch.permissions);
+    }
+
+    // The form always sends the parent back, so only a change is a new grant.
+    if (patch.parentRoleId && patch.parentRoleId !== existing.parentRoleId) {
+      await assertValidParent(patch.parentRoleId, id, actor, db);
     }
 
     const role = await db.$transaction(async (tx) => {
@@ -211,15 +204,20 @@ export class RoleService {
     if (existing._count.assignments > 0) {
       throw Object.assign(new Error('Cannot delete a role that is assigned to users — reassign them first'), { statusCode: 409 });
     }
+    const child = await db.role.findFirst({ where: { parentRoleId: id, deletedAt: null }, select: { name: true } });
+    if (child) {
+      throw Object.assign(new Error(`"${child.name}" inherits from this role — change its parent first`), { statusCode: 409 });
+    }
     // Role names are unique per workspace, deleted roles included: rename on the
     // way out so the name can be used again.
     await db.role.update({ where: { id }, data: { deletedAt: new Date(), name: `${existing.name} (deleted ${id.slice(-6)})` } });
     await invalidateEffectivePermissions(db);
   }
 
-  async duplicate(id: string, db: PrismaClient): Promise<RoleRow> {
+  async duplicate(id: string, actor: RoleActor, db: PrismaClient): Promise<RoleRow> {
     const existing = await db.role.findFirst({ where: { id, deletedAt: null }, include: ROLE_INCLUDE });
     if (!existing) throw new Error('Role not found');
+    await assertCanGrantRole(actor, id, db);
 
     let name = `${existing.name} (Copy)`;
     let suffix = 1;
@@ -235,6 +233,7 @@ export class RoleService {
         description: existing.description,
         color: existing.color,
         isSystem: false,
+        parentRoleId: existing.parentRoleId,
         permissions: {
           create: existing.permissions.map((p) => ({
             module: p.module,
@@ -260,6 +259,9 @@ export class RoleService {
     const user = await db.user.findFirst({ where: { id: input.userId, deletedAt: null }, select: { id: true } });
     if (!user) throw new Error('User not found');
 
+    await assertCanManageLogin(actor, input.userId, db);
+    await assertCanGrantRole(actor, role.id, db);
+
     const workspaceId = input.workspaceId !== undefined ? input.workspaceId : actor.workspaceId;
     await assertNotLastSuperAdmin(input.userId, input.roleId, db);
 
@@ -282,7 +284,9 @@ export class RoleService {
     await invalidateEffectivePermissions(db, { userId: input.userId });
   }
 
-  async unassign(input: { userId: string; roleId: string }, workspaceId: string, db: PrismaClient): Promise<void> {
+  async unassign(input: { userId: string; roleId: string }, actor: RoleActor, db: PrismaClient): Promise<void> {
+    const { workspaceId } = actor;
+    await assertCanManageLogin(actor, input.userId, db);
     await assertNotLastSuperAdmin(input.userId, null, db);
     await db.roleAssignment.deleteMany({
       where: { userId: input.userId, roleId: input.roleId, OR: [{ workspaceId: null }, { workspaceId }] },
@@ -295,23 +299,7 @@ export class RoleService {
     positionId: string | undefined,
     db: PrismaClient,
   ): Promise<PermissionInput[]> {
-    const [role, position] = await Promise.all([
-      roleId
-        ? db.role.findFirst({
-            where: { id: roleId, deletedAt: null },
-            select: { permissions: { select: { module: true, action: true, scope: true, fieldMode: true, fieldList: true } } },
-          })
-        : null,
-      positionId
-        ? db.position.findFirst({
-            where: { id: positionId, deletedAt: null },
-            select: { permissions: { select: { module: true, action: true, scope: true, fieldMode: true, fieldList: true } } },
-          })
-        : null,
-    ]);
-    const rolePerms = role?.permissions.map(fromPermissionRow) ?? [];
-    const posPerms = position?.permissions.map(fromPermissionRow) ?? [];
-    return [...rolePerms, ...posPerms];
+    return resolvePreview(roleId, positionId, db);
   }
 }
 

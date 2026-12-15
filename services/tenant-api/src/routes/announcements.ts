@@ -1,10 +1,11 @@
 import { Router } from 'express';
-import type { Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import { authenticateToken, requirePermission } from '../middleware/auth';
 import { body, param } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { getDb } from '../utils/getDb';
+import { calendarDay, getWorkspaceTimezone } from '../utils/workspaceTime';
 import { announcementReader } from '../utils/announcementReader';
 import { announcementService, type AnnouncementActor } from '../services/announcementService';
 import { notifyAudience } from '../services/announcementNotifier';
@@ -56,6 +57,29 @@ const validateAnnouncement = [
   validateRequest,
 ];
 
+// A day already gone would go live at once instead of waiting.
+const refusePastSchedule = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const workspaceId = req.user!.workspaceId!;
+    const { status, publishDate } = req.body ?? {};
+    const existing = req.params.id
+      ? await db.announcement.findFirst({ where: { id: String(req.params.id), workspaceId }, select: { status: true, publishDate: true } })
+      : null;
+    const schedules = String(status ?? existing?.status ?? '').toUpperCase() === 'SCHEDULED';
+    if (schedules && (status !== undefined || publishDate !== undefined)) {
+      const when = new Date(publishDate ?? existing?.publishDate ?? NaN);
+      if (when < calendarDay(new Date(), await getWorkspaceTimezone(workspaceId, db))) {
+        res.status(400).json({ success: false, message: 'The publish date cannot be in the past' });
+        return;
+      }
+    }
+    next();
+  } catch (e) {
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to save announcement') });
+  }
+};
+
 // GET /api/announcements/analytics — engagement analytics (must precede /:id)
 router.get(
   '/analytics',
@@ -99,7 +123,7 @@ router.get('/:id', authenticateToken, requirePermission('announcements:view') as
 });
 
 // POST /api/announcements
-router.post('/', authenticateToken, requirePermission('announcements:create') as any, validateAnnouncement, async (req: Request, res: Response): Promise<void> => {
+router.post('/', authenticateToken, requirePermission('announcements:create') as any, validateAnnouncement, refusePastSchedule, async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
     const actor = actorFromReq(req);
@@ -163,7 +187,7 @@ router.post('/:id/react', authenticateToken, requirePermission('announcements:vi
 });
 
 // PATCH /api/announcements/:id — update / status change / archive / restore
-router.patch('/:id', authenticateToken, requirePermission('announcements:edit') as any, [param('id').notEmpty(), validateRequest], async (req: Request, res: Response): Promise<void> => {
+router.patch('/:id', authenticateToken, requirePermission('announcements:edit') as any, [param('id').notEmpty(), validateRequest], refusePastSchedule, async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
     const before = await db.announcement.findFirst({
@@ -181,7 +205,7 @@ router.patch('/:id', authenticateToken, requirePermission('announcements:edit') 
 });
 
 // PUT /api/announcements/:id — full update (alias of PATCH for compatibility)
-router.put('/:id', authenticateToken, requirePermission('announcements:edit') as any, [param('id').notEmpty(), ...validateAnnouncement], async (req: Request, res: Response): Promise<void> => {
+router.put('/:id', authenticateToken, requirePermission('announcements:edit') as any, [param('id').notEmpty(), ...validateAnnouncement], refusePastSchedule, async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
     const before = await db.announcement.findFirst({

@@ -201,14 +201,31 @@ export class RosterService {
 
     const startOfDay = startOfUtcDay(startDate ?? new Date());
 
-    const rows = roster.employeeIds.flatMap((employeeId) =>
-      roster.scheduleIds.map((scheduleId) => ({ employeeId, scheduleId, startDate: startOfDay })),
-    );
+    const shifts = await db.schedule.findMany({ where: { id: { in: roster.scheduleIds }, workspaceId, deletedAt: null }, select: { id: true } });
+    if (shifts.length === 0) throw new Error('Every shift on this roster has been archived');
+    const people = await db.employee.findMany({
+      where: { id: { in: roster.employeeIds }, workspaceId, deletedAt: null, status: { not: 'TERMINATED' } },
+      select: { id: true },
+    });
+
+    // Someone already on the shift that day keeps the assignment they have.
+    const current = await db.scheduleAssignment.findMany({
+      where: {
+        scheduleId: { in: shifts.map((s) => s.id) },
+        employeeId: { in: people.map((p) => p.id) },
+        startDate: { lte: startOfDay },
+        OR: [{ endDate: null }, { endDate: { gte: startOfDay } }],
+      },
+      select: { employeeId: true, scheduleId: true },
+    });
+    const assigned = new Set(current.map((a) => `${a.employeeId}:${a.scheduleId}`));
+    const pairs = people.flatMap((p) => shifts.map((s) => ({ employeeId: p.id, scheduleId: s.id, startDate: startOfDay })));
+    const rows = pairs.filter((row) => !assigned.has(`${row.employeeId}:${row.scheduleId}`));
 
     const result = await db.scheduleAssignment.createMany({ data: rows, skipDuplicates: true });
     await db.roster.update({ where: { id }, data: { lastAppliedAt: new Date() } });
 
-    return { createdCount: result.count, skippedCount: rows.length - result.count };
+    return { createdCount: result.count, skippedCount: pairs.length - result.count };
   }
 }
 

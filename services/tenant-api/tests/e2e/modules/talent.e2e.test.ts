@@ -43,6 +43,17 @@ describe('Performance — cycles, reviews, OKRs, calibration', () => {
     expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);
     expect(r.body.data.progress).toBe(75);
   });
+  it('a key result needs a target above 0, and cannot be changed through another objective', async () => {
+    const make = (title: string, targetValue: number) =>
+      w.hr.api.post('/api/performance-objectives', { ownerId: w.employee.employeeId, title, keyResults: [{ title: 'Deals', targetValue, currentValue: 1 }] });
+    expect((await make('Bad target', -4)).status).toBe(400);
+    expect((await make('No target', 0)).status).toBe(400);
+    const one = (await make('One', 4)).body.data;
+    const two = (await make('Two', 4)).body.data;
+    expect((await w.hr.api.patch(`/api/performance-objectives/${one.id}`, { keyResults: [{ ...one.keyResults[0], targetValue: 0 }] })).status).toBe(400);
+    await w.hr.api.patch(`/api/performance-objectives/${one.id}`, { keyResults: [{ ...two.keyResults[0], title: 'Hijacked' }] });
+    expect((await db.performanceKeyResult.findUniqueOrThrow({ where: { id: two.keyResults[0].id } })).title).toBe('Deals');
+  });
   it('calibration stores a 9-box rating for the cycle', async () => {
     const r = await w.hr.api.patch(`/api/performance-calibration/${w.employee.employeeId}`, { cycleId: cycle, performanceRating: 'HIGH', potentialRating: 'CORE' });
     expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);
@@ -70,6 +81,13 @@ describe('Succession — successors drive readiness', () => {
     await w.hr.api.post('/api/succession-candidates', { planId: plan, employeeId: w.employee.employeeId, lane: 'READY_NOW', readinessPct: 90 });
     const got = (await w.hr.api.get(`/api/succession/${plan}`)).body.data;
     expect(String(got.readiness).toUpperCase().replace(/\s+/g, '_')).toContain('READY_NOW');
+  });
+  it('HR can take a successor off again, without holding delete rights', async () => {
+    const list = rowsOf(await w.hr.api.get('/api/succession-candidates', undefined, { query: { planId: plan } }));
+    const peer = list.find((c) => c.employeeId === w.peer.employeeId)!;
+    expect((await w.employee.api.del(`/api/succession-candidates/${peer.id}`)).status).toBe(403);
+    expect((await w.hr.api.del(`/api/succession-candidates/${peer.id}`)).status).toBeLessThan(300);
+    expect(rowsOf(await w.hr.api.get('/api/succession-candidates', undefined, { query: { planId: plan } })).length).toBe(list.length - 1);
   });
   it('pipelines, bench and risk views', async () => {
     for (const p of ['/api/succession/pipelines', '/api/succession/bench', '/api/succession/risk']) expect((await w.hr.api.get(p)).status, p).toBe(200);

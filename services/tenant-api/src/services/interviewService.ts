@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/tenant-client';
-import { calendarDay, clockTime, getWorkspaceTimezone, instantAt } from '../utils/workspaceTime';
+import { calendarDay, clockTime, getWorkspaceTimezone, scheduledInstant } from '../utils/workspaceTime';
 
 /* ────────────────────────────────────────────────────────────────────
    Interview service — scheduled interviews, panels, and rubric templates.
@@ -193,21 +193,13 @@ const DEFAULT_TEMPLATES = [
   { name: 'Leadership Behavioral', type: 'CULTURAL' as const, stages: 1, tone: 'primary', criteria: ['Vision', 'People leadership', 'Conflict resolution', 'Stakeholder mgmt'] },
 ];
 
-/** The instant meant by an exact timestamp, or by a day and 24-hour time on the workspace's clock. */
-function scheduledInstant(when: { scheduledAt?: string; date?: string; time?: string }, timezone: string): Date {
-  if (when.scheduledAt) {
-    const instant = new Date(when.scheduledAt);
-    if (Number.isNaN(instant.getTime())) throw new Error('Scheduled date/time is not a valid date');
-    return instant;
-  }
-  const day = new Date(`${String(when.date).slice(0, 10)}T00:00:00.000Z`);
-  if (Number.isNaN(day.getTime())) throw new Error('Choose a valid interview date');
-  const time = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(when.time?.trim() || '09:00');
-  if (!time) throw new Error('Time must be 24-hour, like 14:30');
-  return instantAt(day, Number(time[1]) * 60 + Number(time[2]), timezone);
+/** Ratings are stars, 1 to 5. The meeting link is opened by whoever clicks Join, so only web addresses are accepted. */
+function stageCount(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1) throw new Error('Stages count must be 1 or more');
+  return n;
 }
 
-/** Ratings are stars, 1 to 5. The meeting link is opened by whoever clicks Join, so only web addresses are accepted. */
 function assertRatingAndLink(input: { rating?: unknown; meetingUrl?: unknown }): void {
   const { rating, meetingUrl } = input;
   if (rating != null && rating !== '' && !(Number(rating) >= 1 && Number(rating) <= 5)) throw new Error('Rating must be from 1 to 5');
@@ -398,7 +390,7 @@ export class InterviewService {
     const name = typeof input.name === 'string' ? input.name.trim() : '';
     if (!name) throw new Error('Template name is required');
     const type = normalizeType(input.type) ?? 'TECHNICAL';
-    const stages = Math.max(1, Math.trunc(Number(input.stages)) || 1);
+    const stages = stageCount(input.stages ?? 1);
     const tone = typeof input.tone === 'string' ? input.tone : 'primary';
     const criteria = Array.isArray(input.criteria) ? input.criteria : sanitizeNames(input.criteria);
 
@@ -416,7 +408,7 @@ export class InterviewService {
     if (typeof patch.name === 'string' && patch.name.trim()) data.name = patch.name.trim();
     const type = normalizeType(patch.type);
     if (type) data.type = type;
-    if (patch.stages !== undefined) data.stages = Math.max(1, Number(patch.stages));
+    if (patch.stages !== undefined) data.stages = stageCount(patch.stages);
     if (typeof patch.tone === 'string') data.tone = patch.tone;
     if (patch.criteria !== undefined) data.criteria = Array.isArray(patch.criteria) ? patch.criteria : sanitizeNames(patch.criteria);
     if (patch.usesCount !== undefined) data.usesCount = Number(patch.usesCount);
