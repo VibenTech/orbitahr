@@ -5,6 +5,7 @@ export { Sidebar } from "./sidebar";
 export { Topbar } from "./topbar";
 export { CommandPalette } from "./command-palette";
 export { AIAssistant } from "./ai-assistant";
+export { ChatDock } from "./chat-dock";
 export { NotificationsPanel } from "./notifications-panel";
 export { ModalHost } from "./modal-host";
 export { EmployeeProfileSheet, openEmployeeProfile } from "./employee-profile-sheet";

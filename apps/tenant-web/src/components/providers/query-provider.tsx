@@ -42,7 +42,8 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
       {/* reducedMotion="user" honors the OS "Reduce motion" setting. */}
       <MotionConfig reducedMotion="user">
         {children}
-        <ReactQueryDevtools initialIsOpen={false} />
+        {/* Bottom right belongs to the chat windows. */}
+        <ReactQueryDevtools initialIsOpen={false} buttonPosition="bottom-left" />
       </MotionConfig>
     </QueryClientProvider>
   );

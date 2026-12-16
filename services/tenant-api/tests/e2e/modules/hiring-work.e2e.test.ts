@@ -204,6 +204,24 @@ describe('Communication', () => {
     expect((await w.employee.api.del(`/api/communication/groups/${group}/members/${w.peer.userId}`)).status).toBe(200);
     expect((await w.employee.api.del(`/api/communication/groups/${group}/members/${w.peer.userId}`)).status).toBe(403);
   });
+  it('the channel list carries the last message and what each member has not read', async () => {
+    type Row = { id: string; unreadCount: number; lastMessage: { content: string; senderId: string } | null };
+    const g = idOf(await w.employee.api.post('/api/communication/groups', { name: w.uniq('Unread'), memberIds: [w.manager.userId] }));
+    const row = async (who: typeof w.employee): Promise<Row> =>
+      (await who.api.get('/api/communication/groups')).body.data.find((r: Row) => r.id === g);
+    expect(await row(w.manager)).toMatchObject({ unreadCount: 0, lastMessage: null });
+
+    for (const content of ['First', 'Second']) await w.employee.api.post('/api/communication/messages', { groupId: g, content });
+    expect(await row(w.manager)).toMatchObject({ unreadCount: 2, lastMessage: { content: 'Second', senderId: w.employee.userId } });
+    expect((await row(w.employee)).unreadCount).toBe(0);
+
+    // Someone added later isn't behind on what was said before they came.
+    await w.employee.api.post(`/api/communication/groups/${g}/members`, { userId: w.peer.userId });
+    expect((await row(w.peer)).unreadCount).toBe(0);
+
+    expect((await w.manager.api.patch(`/api/communication/groups/${g}/read`)).status).toBe(200);
+    expect((await row(w.manager)).unreadCount).toBe(0);
+  });
   it('when the only admin leaves a channel, someone else can manage it', async () => {
     const g = idOf(await w.employee.api.post('/api/communication/groups', { name: w.uniq('Leaving'), memberIds: [w.manager.userId, w.outsider.userId] }));
     expect(await db.groupMember.count({ where: { groupId: g } })).toBe(2);

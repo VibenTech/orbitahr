@@ -32,6 +32,9 @@ The default Employee and People Manager roles have **no** `communication` grant.
 - **Channel members** — choose people when creating a channel, or open *Members* in its header. Admins add and remove people of the same workspace (`Choose someone from this workspace`); anyone with `communication:edit` can leave. When the last admin leaves, the longest-standing member becomes admin. Department and project channels fill themselves.
 - **Replying** puts the name and a short quote of the original above the reply, as part of the message text.
 - **Alerts** are announcements: sending one notifies its audience, and the alert feed leaves out drafts and posts whose date hasn't come.
+- **Inbox** — the message icon in the top bar lists the latest direct messages and channels with their unread counts. Choosing one opens it at the bottom of the screen; *View all* opens the Communication page. The icon needs `communication:view` and the plan feature, and nothing is fetched without them.
+- **Chat windows** — a new message opens its conversation at the bottom of any page except Communication itself. It never moves the cursor, and it counts as read only once the person clicks into the window. Up to three fit side by side; a fourth replaces the oldest one not in use. On a phone one shows at a time, and a new message waits as a minimized bar. Messages already waiting at sign-in only show in the inbox count.
+- **Unread in channels** — `GET /groups` returns `lastMessage` and `unreadCount`, counting messages from others since the person joined.
 - Message and channel notifications open `/communication/direct/:userId` and `/communication/groups/:groupId`.
 
 ## Permissions
@@ -75,3 +78,4 @@ _Super Admin additionally bypasses every permission check on the API, except whe
 
 ## Known gaps
 - Messaging isn't available to employees out of the box (no default grant).
+- New messages are fetched every 8 to 10 seconds, not pushed, so a chat window can open a few seconds late.

@@ -10,44 +10,20 @@ import {
   OrbitaSheet, OrbitaSheetContent, OrbitaSheetHeader, OrbitaSheetBody, OrbitaSheetFooter,
 } from "@/components/ui/orbita-sheet";
 import {
-  MessageSquare, Plus, Search, Send, FileText,
-  ArrowLeft, X, CheckCheck, Check, Download,
-  Reply, Trash2, Edit2, Users, Megaphone, Bell, Pin, type LucideIcon,
+  MessageSquare, Plus, Search,
+  ArrowLeft, X, Trash2, Users, Megaphone, Bell, Pin, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { toastError } from "@/lib/toast-error";
 import {
-  useDMThreads, useDMMessages, useGroupChannels, useGroupMessages,
-  useSendMessage, useMarkDMRead, useTeammates, useCreateChannel, useChannelMember,
+  useDMThreads, useGroupChannels, useMarkDMRead, useTeammates, useCreateChannel, useChannelMember,
   useAlerts, useCreateAlert, useDeleteAlert, useCurrentUserId,
-  type DMThread, type GroupChannel, type ChatMessage, type Alert,
+  type DMThread, type GroupChannel, type Alert,
 } from "@/hooks/use-communication-data";
 import { useCan } from "@/hooks/use-permission";
+import { ChatThread, LoadingSkeleton, fmtRelative, memberCount, type ActiveChat } from "./chat-thread";
 import { Checkbox } from "@/components/ui/checkbox";
-
-/* ─── Helpers ─── */
-
-const fmtTime = (iso: string) => {
-  try { return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); }
-  catch { return ""; }
-};
-
-const fmtRelative = (iso: string) => {
-  try {
-    const diff = Date.now() - new Date(iso).getTime();
-    if (diff < 60000) return "just now";
-    if (diff < 3600000) return `${Math.floor(diff / 60000)}m`;
-    if (diff < 86400000) return `${Math.floor(diff / 3600000)}h`;
-    return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  } catch { return ""; }
-};
-
-type ActiveChat =
-  | { kind: "dm"; peerId: string; peerName: string; peerAvatar: string | null }
-  | { kind: "channel"; groupId: string; groupName: string };
-
-const memberCount = (n: number) => `${n} ${n === 1 ? "member" : "members"}`;
 
 /* ─── Module ─── */
 
@@ -187,10 +163,10 @@ export function CommunicationModule({ open }: { open?: { kind: "dm" | "channel";
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-[13px] font-semibold text-foreground">{t.peer.name ?? t.peerId}</span>
-                      <span className="shrink-0 text-[11px] text-muted-foreground">{fmtRelative(t.lastMessage.createdAt)}</span>
+                      <span className="shrink-0 text-[11px] text-muted-foreground">{fmtRelative(t.lastMessage?.createdAt)}</span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[12px] text-muted-foreground">{t.lastMessage.content}</span>
+                      <span className="truncate text-[12px] text-muted-foreground">{t.lastMessage?.content}</span>
                       {t.unreadCount > 0 && (
                         <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">
                           {t.unreadCount}
@@ -225,6 +201,11 @@ export function CommunicationModule({ open }: { open?: { kind: "dm" | "channel";
                     <p className="truncate text-[13px] font-semibold text-foreground">#{ch.name}</p>
                     <p className="text-[12px] text-muted-foreground">{memberCount(ch.members.length)}</p>
                   </div>
+                  {!!ch.unreadCount && (
+                    <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">
+                      {ch.unreadCount}
+                    </span>
+                  )}
                 </button>
               ))}
             </>
@@ -267,31 +248,6 @@ export function CommunicationModule({ open }: { open?: { kind: "dm" | "channel";
 /* ─── Chat view (DM + Channel) ─── */
 
 function ChatView({ chat, onBack }: { chat: ActiveChat; onBack: () => void }) {
-  const currentUserId = useCurrentUserId();
-  const { data: dmMessages = [], isLoading: dmLoading } = useDMMessages(chat.kind === "dm" ? chat.peerId : null);
-  const { data: groupMessages = [], isLoading: gLoading } = useGroupMessages(chat.kind === "channel" ? chat.groupId : null);
-  const { mutate: sendMsg, isPending } = useSendMessage();
-
-  const messages: ChatMessage[] = chat.kind === "dm" ? dmMessages : groupMessages;
-  const isLoading = chat.kind === "dm" ? dmLoading : gLoading;
-  const [input, setInput] = React.useState("");
-  const [replyTo, setReplyTo] = React.useState<ChatMessage | null>(null);
-  const scrollRef = React.useRef<HTMLDivElement>(null);
-
-  React.useEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [messages.length]);
-
-  const handleSend = () => {
-    const typed = input.trim();
-    if (!typed) return;
-    const text = replyTo ? quoted(replyTo, typed) : typed;
-    sendMsg(
-      chat.kind === "dm" ? { content: text, receiverId: chat.peerId } : { content: text, groupId: chat.groupId },
-      { onSuccess: () => { setInput(""); setReplyTo(null); }, onError: toastError("Failed to send") },
-    );
-  };
-
   const title = chat.kind === "dm" ? chat.peerName : `#${chat.groupName}`;
   const { data: channels = [] } = useGroupChannels();
   const channel = chat.kind === "channel" ? channels.find((c) => c.id === chat.groupId) : undefined;
@@ -323,115 +279,7 @@ function ChatView({ chat, onBack }: { chat: ActiveChat; onBack: () => void }) {
       </div>
       {channel && membersOpen && <ChannelMembersSheet channel={channel} onClose={() => setMembersOpen(false)} onLeft={onBack} />}
 
-      {/* Messages */}
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto scrollbar-thin p-3 lg:p-4">
-        <div className="mx-auto flex max-w-3xl flex-col gap-2">
-          {isLoading && <LoadingSkeleton />}
-          {!isLoading && messages.length === 0 && (
-            <div className="flex flex-1 items-center justify-center py-12 text-center">
-              <div>
-                <MessageSquare className="mx-auto h-10 w-10 text-muted-foreground/30" />
-                <p className="mt-2 text-[13px] text-muted-foreground">No messages yet. Start the conversation!</p>
-              </div>
-            </div>
-          )}
-          {messages.map((msg, i) => {
-            const isMe = msg.senderId === currentUserId;
-            const showAvatar = !isMe && (i === 0 || messages[i - 1]?.senderId !== msg.senderId);
-            return (
-              <MessageBubble
-                key={msg.id}
-                msg={msg}
-                isMe={isMe}
-                showAvatar={showAvatar}
-                onReply={() => setReplyTo(msg)}
-              />
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Reply preview */}
-      {replyTo && (
-        <div className="flex items-center gap-2 border-t border-border bg-muted/30 px-3 py-2">
-          <Reply className="h-3.5 w-3.5 text-muted-foreground" />
-          <div className="min-w-0 flex-1 rounded-lg border-l-2 border-primary bg-card px-2 py-1">
-            <p className="text-[11px] font-medium text-primary">{replyTo.sender?.name ?? replyTo.senderId}</p>
-            <p className="truncate text-[11px] text-muted-foreground">{replyTo.content}</p>
-          </div>
-          <Button variant="ghost" size="icon-sm" aria-label="Cancel reply" onClick={() => setReplyTo(null)}>
-            <X className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      )}
-
-      {/* Input */}
-      <div className="shrink-0 border-t border-border bg-card p-2 lg:p-3">
-        <div className="mx-auto flex max-w-3xl items-end gap-2">
-          <div className="flex flex-1 items-end gap-2 rounded-2xl border border-border bg-muted/50 px-3 py-2 focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/10">
-            <textarea
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
-              rows={1}
-              placeholder="Type a message…"
-              className="max-h-32 flex-1 resize-none bg-transparent text-[14px] text-foreground placeholder:text-muted-foreground focus:outline-none"
-            />
-          </div>
-          <Button size="icon-sm" className="shrink-0" aria-label="Send message" onClick={handleSend} disabled={!input.trim() || isPending}>
-            <Send className="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** A reply carries what it answers, so everyone reading the chat can follow it. */
-function quoted(msg: ChatMessage, text: string): string {
-  const said = msg.content.split("\n").at(-1) ?? "";
-  return `↪ ${msg.sender?.name ?? "Message"}: ${said.length > 80 ? `${said.slice(0, 80)}…` : said}\n${text}`;
-}
-
-/* ─── Message bubble ─── */
-
-function MessageBubble({ msg, isMe, showAvatar, onReply }: { msg: ChatMessage; isMe: boolean; showAvatar: boolean; onReply: () => void }) {
-  const senderName = msg.sender?.name ?? msg.senderId;
-
-  return (
-    <div className={cn("flex items-end gap-2 group", isMe && "flex-row-reverse")}>
-      <div className="w-8 shrink-0">
-        {!isMe && showAvatar && <Avatar name={senderName} src={msg.sender?.avatarUrl ?? undefined} size="xs" />}
-      </div>
-
-      <div className={cn("max-w-[75%] sm:max-w-[60%]", isMe ? "items-end" : "items-start")}>
-        {!isMe && showAvatar && (
-          <p className="mb-0.5 ml-1 text-[11px] font-medium text-muted-foreground">{senderName}</p>
-        )}
-
-        <div className={cn(
-          "rounded-2xl px-3 py-2 text-[14px] leading-relaxed",
-          isMe ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md border border-border bg-card text-foreground",
-        )}>
-          {msg.content && <p className="whitespace-pre-wrap break-words">{msg.content}</p>}
-        </div>
-
-        <div className={cn("mt-0.5 flex items-center gap-2", isMe && "flex-row-reverse")}>
-          <span className="text-[10px] text-muted-foreground">{fmtTime(msg.createdAt)}</span>
-          {isMe && (
-            <span className="text-muted-foreground">
-              {msg.isRead ? <CheckCheck className="h-3 w-3 text-primary" /> : <Check className="h-3 w-3" />}
-            </span>
-          )}
-
-          {/* hover actions */}
-          <div className="flex items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
-            <button onClick={onReply} aria-label="Reply" className="rounded p-0.5 text-muted-foreground hover:text-foreground">
-              <Reply className="h-3 w-3" />
-            </button>
-          </div>
-        </div>
-      </div>
+      <ChatThread chat={chat} active />
     </div>
   );
 }
@@ -758,14 +606,6 @@ function EmptyPane({ icon: Icon, label, action, actionLabel }: { icon: LucideIco
       {action && actionLabel && (
         <Button size="sm" variant="outline" className="mt-3" onClick={action}>{actionLabel}</Button>
       )}
-    </div>
-  );
-}
-
-function LoadingSkeleton() {
-  return (
-    <div className="flex items-center justify-center py-10">
-      <span className="h-6 w-6 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
     </div>
   );
 }

@@ -9,7 +9,8 @@ import { useAuthStore } from "@/lib/stores/auth-store";
 export type DMThread = {
   peerId: string;
   peer: { id: string; name: string | null; avatarUrl: string | null };
-  lastMessage: { id: string; content: string; createdAt: string; senderId: string };
+  /** Absent when the viewer's role hides the Last Message field. */
+  lastMessage?: { id: string; content: string; createdAt: string; senderId: string };
   unreadCount: number;
 };
 
@@ -32,6 +33,8 @@ export type GroupChannel = {
   description?: string | null;
   channelType: string;
   onlyAdminsCanPost: boolean;
+  lastMessage?: { id: string; content: string; createdAt: string; senderId: string; senderName: string | null } | null;
+  unreadCount?: number;
   members: Array<{ userId: string; role: string; user?: { id: string; name: string | null; avatarUrl: string | null } }>;
 };
 
@@ -87,8 +90,9 @@ export function useTeammates() {
 
 // ── DM threads ───────────────────────────────────────────────────────────────
 
-export function useDMThreads() {
+export function useDMThreads({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<DMThread[]>({
+    enabled,
     queryKey: QK.dmThreads,
     queryFn: async () => {
       const res = await apiRequest<DMThread[]>("/api/communication/messages/direct/threads");
@@ -116,8 +120,9 @@ export function useDMMessages(peerId: string | null) {
 
 // ── Groups / channels ─────────────────────────────────────────────────────────
 
-export function useGroupChannels() {
+export function useGroupChannels({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<GroupChannel[]>({
+    enabled,
     queryKey: QK.groups,
     queryFn: async () => {
       const res = await apiRequest<GroupChannel[]>("/api/communication/groups");
@@ -180,6 +185,17 @@ export function useMarkDMRead() {
       });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: QK.dmThreads }),
+  });
+}
+
+/** Record that the viewer has read everything in a channel. */
+export function useMarkChannelRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (groupId: string) => {
+      await apiRequest(`/api/communication/groups/${groupId}/read`, { method: "PATCH" });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: QK.groups }),
   });
 }
 

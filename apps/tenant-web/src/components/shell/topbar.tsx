@@ -35,6 +35,7 @@ import { useCan, usePermissions } from "@/hooks/use-permission";
 import { isFeatureEnabled } from "@/lib/orbita/feature-gate";
 import { getModuleForNavItem } from "@/lib/orbita/nav-access";
 import { openActionById } from "@/lib/orbita/action-registry";
+import { InboxMenu } from "@/components/shell/inbox-menu";
 import { useUnreadCount } from "@/hooks/use-notifications-data";
 import { useUser, useLogout } from "@/lib/stores/auth-store";
 import { getRoleDisplayName } from "@/lib/role-utils";
@@ -172,6 +173,8 @@ export function Topbar() {
         >
           <Sparkles className="h-4 w-4 text-primary" />
         </Button>
+
+        <InboxMenu />
 
         {/* Notifications */}
         <Button

@@ -77,6 +77,7 @@ export class CommunicationService {
     const unreads = await db.message.groupBy({
       by: ['senderId'],
       where: {
+        workspaceId,
         receiverId: userId,
         isRead: false,
         groupId: null,
@@ -444,7 +445,41 @@ export class CommunicationService {
       },
     });
 
-    const groups = memberships.map((m) => m.group);
+    const groupIds = memberships.map((m) => m.groupId);
+    const [latest, unreads] = groupIds.length
+      ? await Promise.all([
+          db.message.findMany({
+            where: { workspaceId, groupId: { in: groupIds } },
+            distinct: ['groupId'],
+            orderBy: [{ groupId: 'asc' }, { createdAt: 'desc' }],
+            select: { id: true, groupId: true, content: true, createdAt: true, senderId: true, sender: { select: { name: true } } },
+          }),
+          // Only what was said since they joined: someone new isn't behind on the channel's whole history.
+          db.message.groupBy({
+            by: ['groupId'],
+            where: {
+              workspaceId,
+              senderId: { not: userId },
+              readReceipts: { none: { userId } },
+              OR: memberships.map((m) => ({ groupId: m.groupId, createdAt: { gte: m.joinedAt } })),
+            },
+            _count: { _all: true },
+          }),
+        ])
+      : [[], []];
+    const latestByGroup = new Map(latest.map((m) => [m.groupId, m]));
+    const unreadByGroup = new Map(unreads.map((u) => [u.groupId, u._count._all]));
+
+    const groups = memberships.map(({ group }) => {
+      const last = latestByGroup.get(group.id);
+      return {
+        ...group,
+        lastMessage: last
+          ? { id: last.id, content: last.content, createdAt: last.createdAt, senderId: last.senderId, senderName: last.sender.name }
+          : null,
+        unreadCount: unreadByGroup.get(group.id) ?? 0,
+      };
+    });
     return { success: true, message: 'Groups retrieved successfully', data: groups };
   }
 

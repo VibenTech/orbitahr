@@ -1,6 +1,6 @@
 /** High-risk business transitions — leave, expenses, and benefit enrollment. */
 import { beforeAll, describe, expect, it } from 'bun:test';
-import { db, day, setupWorld, type World } from '../harness';
+import { db, day, weekday, setupWorld, type World } from '../harness';
 import { data } from '../harness';
 
 let w: World;
@@ -24,7 +24,7 @@ describe('Leave request approval stages', () => {
   it('validates the request, routes manager then HR approval, and blocks a peer', async () => {
     expect((await w.employee.api.post('/api/leave', {})).status).toBe(400);
     const created = await w.employee.api.post('/api/leave', {
-      leaveTypeId, startDate: day(10), endDate: day(11), reason: 'Family event',
+      leaveTypeId, startDate: weekday(10), endDate: weekday(10), reason: 'Family event',
     });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     const leave = data<any>(created);
