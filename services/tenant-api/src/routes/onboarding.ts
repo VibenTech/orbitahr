@@ -5,6 +5,7 @@ import { authenticateToken, requirePermission } from '../middleware/auth';
 import { hasPermission } from '../utils/hasPermission';
 import { validateRequest } from '../middleware/validation';
 import { getDb } from '../utils/getDb';
+import { sendSeatLimitError, withinSeats } from '../utils/seatLimit';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { reportViewer } from '../utils/reportScope';
@@ -169,6 +170,7 @@ router.post(
           startDate: new Date(startDate),
           targetDate: targetDate ? new Date(targetDate) : undefined,
           notes,
+          maxUsers: req.tenant!.maxUsers,
         },
         getDb(req),
         req.user!.workspaceId!,
@@ -177,6 +179,7 @@ router.post(
         r.success ? successResponse(r.data, r.message) : errorResponse(r.message),
       );
     } catch (err) {
+      if (sendSeatLimitError(res, err)) return;
       logApiError(req, 'onboarding.POST_initiate', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
@@ -191,11 +194,12 @@ router.patch(
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const r = await svc.updateStatus(req.params["id"] as string, req.body.status, getDb(req), req.user!.workspaceId!);
+      const r = await withinSeats(req, (db) => svc.updateStatus(req.params["id"] as string, req.body.status, db, req.user!.workspaceId!));
       res.status(r.success ? 200 : 404).json(
         r.success ? successResponse(r.data, r.message) : errorResponse(r.message),
       );
     } catch (err) {
+      if (sendSeatLimitError(res, err)) return;
       logApiError(req, 'onboarding.PATCH_status', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
@@ -222,7 +226,7 @@ router.patch(
         return;
       }
       if (status) {
-        const r = await svc.updateStatus(req.params["id"] as string, status, getDb(req), req.user!.workspaceId!);
+        const r = await withinSeats(req, (db) => svc.updateStatus(req.params["id"] as string, status, db, req.user!.workspaceId!));
         if (!r.success) {
           res.status(400).json(errorResponse(r.message));
           return;
@@ -244,6 +248,7 @@ router.patch(
       const existing = await svc.getById(req.params["id"] as string, getDb(req), req.user!.workspaceId!);
       res.json(successResponse(existing.data, 'Process updated'));
     } catch (err) {
+      if (sendSeatLimitError(res, err)) return;
       logApiError(req, 'onboarding.PATCH_update', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
@@ -277,12 +282,12 @@ router.patch(
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const r = await svc.toggleTask(req.params["taskId"] as string, getDb(req), req.user!.workspaceId!, {
+      const r = await withinSeats(req, (db) => svc.toggleTask(req.params["taskId"] as string, db, req.user!.workspaceId!, {
         userId: req.user!.employeeId ?? req.user!.userId,
         role: req.user!.role,
         permissions: req.userPermissions ?? req.user!.permissions,
         isSuperAdmin: req.user!.isSuperAdmin,
-      });
+      }));
       if (!r.success && r.message === 'Access denied') {
         res.status(403).json(errorResponse(r.message));
         return;
@@ -291,6 +296,7 @@ router.patch(
         r.success ? successResponse(r.data, r.message) : errorResponse(r.message),
       );
     } catch (err) {
+      if (sendSeatLimitError(res, err)) return;
       logApiError(req, 'onboarding.PATCH_task_toggle', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
     }

@@ -9,7 +9,8 @@ import {
   OrbitaDialog, OrbitaDialogContent, OrbitaDialogHeader, OrbitaDialogBody, OrbitaDialogFooter,
 } from "@/components/ui/orbita-dialog";
 import { usePositions } from "@/hooks/use-entities";
-import { useCan } from "@/hooks/use-permission";
+import { useCan, usePlanFeatures } from "@/hooks/use-permission";
+import { moduleInPlan } from "@/lib/orbita/feature-gate";
 import { openConfirm } from "@/lib/orbita/modal-store";
 import {
   useRoles, useCreateRole, useUpdateRole, useDeleteRole, useDuplicateRole,
@@ -35,7 +36,15 @@ function clonePermissions(perms: Permission[]): Permission[] {
   return perms.map((p) => ({ ...p, fields: { ...p.fields, list: [...p.fields.list] } }));
 }
 
+/** The modules the company's plan includes. Rules saved for other modules are kept and
+ *  apply again if the plan is upgraded; they just aren't shown. */
+function usePlanModules() {
+  const features = usePlanFeatures();
+  return React.useMemo(() => MODULES.filter((m) => moduleInPlan(m.id, features)), [features]);
+}
+
 export function RbacAdmin() {
+  const modules = usePlanModules();
   const [tab, setTab] = React.useState<EntityType | "matrix" | "preview">("role");
   const { roles } = useRoles();
   const { items: positions } = usePositions();
@@ -56,7 +65,7 @@ export function RbacAdmin() {
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <StatTile icon={Shield} label="Roles" value={roles.length} tone="primary" />
             <StatTile icon={Users} label="Positions" value={positions.length} tone="info" />
-            <StatTile icon={Boxes} label="Modules" value={MODULES.length} tone="success" />
+            <StatTile icon={Boxes} label="Modules" value={modules.length} tone="success" />
             <StatTile icon={Settings2} label="Actions/module" value={ACTIONS.length} tone="warning" />
           </div>
         </CardContent>
@@ -287,6 +296,11 @@ type EditorTarget =
   | { type: "role"; entity: RoleRow | null }
   | { type: "position"; entity: Position | null };
 
+/** A new role starts with chat, which everyone in a workspace has; it can be unticked. */
+const NEW_ROLE_PERMISSIONS: Permission[] = (["view", "create"] as const).map((action) => ({
+  module: "communication", action, scope: "all", fields: { mode: "all", list: [] },
+}));
+
 function PermissionEditor({
   target,
   isNew,
@@ -296,6 +310,7 @@ function PermissionEditor({
   isNew: boolean;
   onClose: () => void;
 }) {
+  const modules = usePlanModules();
   const isRole = target.type === "role";
   const entity = target.entity;
 
@@ -313,7 +328,7 @@ function PermissionEditor({
   const [fieldModal, setFieldModal] = React.useState<{ module: string; action: ActionId } | null>(null);
 
   const [perms, setPerms] = React.useState<Permission[]>(
-    isRole ? clonePermissions((entity as RoleRow | null)?.permissions ?? []) : [],
+    isRole ? clonePermissions((entity as RoleRow | null)?.permissions ?? NEW_ROLE_PERMISSIONS) : [],
   );
 
   // Position permissions are fetched separately (not embedded on the base Position row) — seed once loaded.
@@ -483,7 +498,7 @@ function PermissionEditor({
                   </tr>
                 </thead>
                 <tbody>
-                  {MODULES.map((m) => (
+                  {modules.map((m) => (
                     <tr key={m.id} className="border-b border-border/60 last:border-b-0 hover:bg-muted/20">
                       <td className="sticky left-0 z-10 bg-card px-4 py-2.5 font-medium text-foreground whitespace-nowrap">
                         {m.label}
@@ -813,6 +828,7 @@ const SCOPE_RANK: Record<Scope, number> = { own: 1, team: 2, department: 3, all:
 /* ================================================================== */
 
 function PermissionMatrix() {
+  const modules = usePlanModules();
   const { roles } = useRoles();
   const { items: positions } = usePositions();
   const [roleId, setRoleId] = React.useState<string | undefined>(undefined);
@@ -871,7 +887,7 @@ function PermissionMatrix() {
                 </tr>
               </thead>
               <tbody>
-                {MODULES.map((m) => (
+                {modules.map((m) => (
                   <tr key={m.id} className="border-b border-border/60 last:border-b-0 hover:bg-muted/20">
                     <td className="sticky left-0 z-10 bg-card px-4 py-2.5 font-medium text-foreground whitespace-nowrap">{m.label}</td>
                     {ACTIONS.map((a) => {
@@ -924,6 +940,7 @@ function PermissionMatrix() {
 /* ================================================================== */
 
 function PreviewPanel() {
+  const modules = usePlanModules();
   const { roles } = useRoles();
   const { items: positions } = usePositions();
   const [roleId, setRoleId] = React.useState<string | undefined>(undefined);
@@ -937,8 +954,8 @@ function PreviewPanel() {
   const role = roles.find((r) => r.id === roleId);
   const position = positions.find((p) => p.id === positionId);
 
-  const allowedModules = MODULES.filter((m) => allPerms.some((p) => p.module === m.id)).length;
-  const restrictedFields = MODULES.reduce((acc, m) => {
+  const allowedModules = modules.filter((m) => allPerms.some((p) => p.module === m.id)).length;
+  const restrictedFields = modules.reduce((acc, m) => {
     return acc + allPerms.filter((p) => p.module === m.id && p.fields.mode !== "all").reduce((a, p) => a + p.fields.list.length, 0);
   }, 0);
 
@@ -1024,7 +1041,7 @@ function PreviewPanel() {
 
           <div>
             <h5 className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">Field-Level Restrictions</h5>
-            {MODULES.map((m) => {
+            {modules.map((m) => {
               const fieldPerms = allPerms.filter((p) => p.module === m.id && p.fields.mode !== "all");
               if (fieldPerms.length === 0) return null;
               const hidden = new Set<string>();

@@ -2,7 +2,7 @@ import { REAL_STAFF } from '../utils/placeholderOwner';
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { body, param, query } from 'express-validator';
-import { authenticateToken, requirePermission, requireAnyPermission } from '../middleware/auth';
+import { authenticateToken, requireModuleInPlan, requirePermission, requireAnyPermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import { hasPermission } from '../utils/hasPermission';
 import { getDb } from '../utils/getDb';
@@ -71,7 +71,7 @@ function transformRow(row: any) {
   };
 }
 
-router.use(authenticateToken);
+router.use(authenticateToken, requireModuleInPlan('recognition'));
 
 // GET /api/recognition — the workspace feed: public kudos, plus the caller's own private ones
 router.get(

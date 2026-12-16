@@ -82,6 +82,10 @@ export interface AuthUser {
   workspaces: WorkspaceSummary[];
   /** Enabled feature flags from the tenant (master DB) — gates module visibility in nav/routes. */
   features: string[];
+  /** The package allows no more workspaces, so the app stops offering to create one. */
+  workspaceLimitReached: boolean;
+  /** Workspaces the package allows; null when the plan couldn't be read. */
+  maxWorkspaces: number | null;
 }
 
 export interface AuthResponse {

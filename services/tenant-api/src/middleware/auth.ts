@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
+import { planIncludesModule } from '@orbitahr/shared-types';
 import { config } from '../config/server';
 import type { JWTPayload } from '../types';
 import { canonicalRole } from '../services/authService';
@@ -150,11 +151,38 @@ function logDenial(req: Request, permissions: string[]): void {
     .catch(() => null);
 }
 
-/** Require a single `${module}:${action}` permission. Super admins bypass. */
+const inPlan = (req: Request, module: string): boolean =>
+  // Every /api route has already been through requireActiveTenant, which refuses a missing tenant.
+  !req.tenant || planIncludesModule(module, req.tenant.features);
+
+function refuseNotInPlan(res: Response): void {
+  res.status(403).json({
+    success: false,
+    code: 'FEATURE_NOT_IN_PLAN',
+    message: "This module isn't included in your company's plan. Please contact your administrator.",
+  });
+}
+
+/**
+ * The company's plan must include the module. requirePermission and
+ * requireAnyPermission already check this; use it on routes of a module that
+ * are open to every signed-in user. Nobody bypasses the plan, Super Admins included.
+ */
+export const requireModuleInPlan = (module: string) =>
+  (req: Request, res: Response, next: NextFunction): void => {
+    if (inPlan(req, module)) next();
+    else refuseNotInPlan(res);
+  };
+
+/** Require a single `${module}:${action}` permission, in a module the plan includes. Super admins bypass the permission only. */
 export const requirePermission = (permission: string) =>
   (req: Request, res: Response, next: NextFunction): void => {
     if (!req.user) {
       res.status(401).json({ success: false, message: 'Authentication required' });
+      return;
+    }
+    if (!inPlan(req, permission.split(':')[0]!)) {
+      refuseNotInPlan(res);
       return;
     }
     if (req.user.isSuperAdmin) {
@@ -169,18 +197,24 @@ export const requirePermission = (permission: string) =>
     next();
   };
 
-/** Require any of the given `${module}:${action}` permissions. Super admins bypass. */
+/** Require any of the given `${module}:${action}` permissions, in modules the plan includes. Super admins bypass the permissions only. */
 export const requireAnyPermission = (permissions: string[]) =>
   (req: Request, res: Response, next: NextFunction): void => {
     if (!req.user) {
       res.status(401).json({ success: false, message: 'Authentication required' });
       return;
     }
+    // Only grants in modules the plan includes count towards "any of".
+    const available = permissions.filter((p) => inPlan(req, p.split(':')[0]!));
+    if (available.length === 0) {
+      refuseNotInPlan(res);
+      return;
+    }
     if (req.user.isSuperAdmin) {
       next();
       return;
     }
-    const hasAny = permissions.some((p) => req.userPermissions?.includes(p));
+    const hasAny = available.some((p) => req.userPermissions?.includes(p));
     if (!hasAny) {
       logDenial(req, permissions);
       res.status(403).json({ success: false, message: 'Insufficient permissions' });

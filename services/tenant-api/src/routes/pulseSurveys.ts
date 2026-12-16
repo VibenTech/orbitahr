@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import controller from '../controllers/pulseSurveysController';
-import { authenticateToken, requirePermission } from '../middleware/auth';
+import { authenticateToken, requireModuleInPlan, requirePermission } from '../middleware/auth';
 
 const router = Router();
-router.use(authenticateToken);
+router.use(authenticateToken, requireModuleInPlan('team-pulse'));
 
 // Summary statistics endpoint (must be declared before :id parameter)
 router.get('/summary', requirePermission('team-pulse:view'), controller.getSummary);

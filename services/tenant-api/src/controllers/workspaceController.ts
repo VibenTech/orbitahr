@@ -47,6 +47,7 @@ export class WorkspaceController {
       const row = await workspaceService.create(
         { name: body.name, description: body.description, timezone: body.timezone },
         req.user!.userId,
+        req.tenant!.maxWorkspaces,
         getDb(req),
       );
       auditService
@@ -55,7 +56,7 @@ export class WorkspaceController {
       res.status(201).json({ success: true, message: 'Workspace created', data: row });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to create workspace';
-      res.status(400).json(errorResponse(message));
+      res.status((error as { statusCode?: number }).statusCode ?? 400).json(errorResponse(message));
     }
   };
 

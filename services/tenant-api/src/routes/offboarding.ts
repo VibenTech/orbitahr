@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { body, param } from 'express-validator';
-import { authenticateToken, requirePermission } from '../middleware/auth';
+import { authenticateToken, requireModuleInPlan, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import { hasPermission } from '../utils/hasPermission';
 import { reportViewer } from '../utils/reportScope';
 import { employeeScopeWhere, type EmployeeViewer } from '../services/employeeService';
 import { getDb } from '../utils/getDb';
+import { sendSeatLimitError, withinSeats } from '../utils/seatLimit';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { OffboardingService } from '../services/offboardingService';
@@ -34,7 +35,7 @@ const OFFBOARDING_READ_ALWAYS_KEEP = [
 const offboardingReadRule = (req: Request) =>
   expandFieldRule(getFieldRule(req, 'offboarding', 'view'), OFFBOARDING_READ_MAP);
 
-router.use(authenticateToken);
+router.use(authenticateToken, requireModuleInPlan('offboarding'));
 
 /** Whose exit the caller may see: everyone for HR, otherwise the scope of `offboarding:view`. */
 async function offboardingViewer(req: Request): Promise<EmployeeViewer> {
@@ -206,12 +207,13 @@ router.post(
         return;
       }
       const r = await svc.initiate(
-        { userId, initiatedById, reason, lastWorkingDate: new Date(lastWorkingDate), notes },
+        { userId, initiatedById, reason, lastWorkingDate: new Date(lastWorkingDate), notes, maxUsers: req.tenant!.maxUsers },
         getDb(req),
         req.user!.workspaceId!,
       );
       res.status(r.success ? 201 : 400).json(r.success ? successResponse(r.data, r.message) : errorResponse(r.message));
     } catch (err) {
+      if (sendSeatLimitError(res, err)) return;
       logApiError(req, 'offboarding.POST_initiate', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
@@ -226,9 +228,10 @@ router.patch(
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const r = await svc.updateStatus(req.params["id"] as string, req.body.status, getDb(req), req.user!.workspaceId!);
+      const r = await withinSeats(req, (db) => svc.updateStatus(req.params["id"] as string, req.body.status, db, req.user!.workspaceId!));
       res.status(r.success ? 200 : 404).json(r.success ? successResponse(r.data, r.message) : errorResponse(r.message));
     } catch (err) {
+      if (sendSeatLimitError(res, err)) return;
       logApiError(req, 'offboarding.PATCH_status', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
@@ -250,7 +253,7 @@ router.patch(
         return;
       }
       if (status) {
-        const r = await svc.updateStatus(req.params["id"] as string, status, getDb(req), req.user!.workspaceId!);
+        const r = await withinSeats(req, (db) => svc.updateStatus(req.params["id"] as string, status, db, req.user!.workspaceId!));
         if (!r.success) {
           res.status(400).json(errorResponse(r.message));
           return;
@@ -272,6 +275,7 @@ router.patch(
       const existing = await svc.getById(req.params['id'] as string, getDb(req), req.user!.workspaceId!);
       res.json(successResponse(existing.data, 'Process updated'));
     } catch (err) {
+      if (sendSeatLimitError(res, err)) return;
       logApiError(req, 'offboarding.PATCH_update', err);
       res.status(500).json(errorResponse('Internal server error', undefined, req));
     }

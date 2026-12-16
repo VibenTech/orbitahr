@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
-import type { TenantContext } from '@orbitahr/shared-types';
+import { PLAN_WORKSPACE_LIMITS, type TenantContext } from '@orbitahr/shared-types';
 
 type RedisClient = {
   get(key: string): Promise<string | null>;
@@ -62,7 +62,8 @@ function parseTenantContext(value: unknown): TenantContext | null {
 
   const trialEndsAt = context.trialEndsAt == null ? null : new Date(context.trialEndsAt);
   if (trialEndsAt && Number.isNaN(trialEndsAt.getTime())) return null;
-  return { ...context, trialEndsAt } as TenantContext;
+  // From the plan, not the cache, so a changed limit applies at once.
+  return { ...context, maxWorkspaces: PLAN_WORKSPACE_LIMITS[context.plan], trialEndsAt } as TenantContext;
 }
 
 /**
@@ -117,6 +118,7 @@ export async function getTenantContext(slug: string): Promise<TenantContext> {
     plan: tenant.plan,
     features: tenant.features,
     maxUsers: tenant.maxUsers,
+    maxWorkspaces: PLAN_WORKSPACE_LIMITS[tenant.plan],
     isActive: tenant.isActive,
     trialEndsAt: tenant.trialEndsAt,
   };

@@ -70,6 +70,19 @@ export function subscribeWorkspaceAccessRevoked(handler: () => void): () => void
   return setWorkspaceAccessRevokedHandler(handler);
 }
 
+/** The company's subscription stops everyone from using the app. */
+export interface SubscriptionBlock {
+  code: "TENANT_SUSPENDED" | "TRIAL_EXPIRED";
+  message: string;
+}
+
+let subscriptionBlockedHandler: ((block: SubscriptionBlock) => void) | null = null;
+
+/** Registered once by the auth store, which can't be imported here. */
+export function setSubscriptionBlockedHandler(handler: (block: SubscriptionBlock) => void): void {
+  subscriptionBlockedHandler = handler;
+}
+
 function triggerWorkspaceAccessRevoked(): void {
   for (const listener of Array.from(workspaceAccessRevokedListeners)) {
     try {
@@ -164,6 +177,11 @@ export async function apiRequest<T>(
         // Fire-and-forget: the request still fails, but the registered
         // handlers re-anchor the session on a surviving workspace.
         triggerWorkspaceAccessRevoked();
+      }
+
+      const code = (errorBody as { code?: string } | null)?.code;
+      if (code === "TENANT_SUSPENDED" || code === "TRIAL_EXPIRED") {
+        subscriptionBlockedHandler?.({ code, message: errorMessage });
       }
 
       const err = new ApiError(errorMessage, response.status, errorBody);

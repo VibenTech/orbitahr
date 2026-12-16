@@ -2,10 +2,9 @@
 
 import { useState } from 'react';
 import { api, type Tenant } from '@/lib/api';
+import { ALL_PLANS, planLabel } from '@/lib/plans';
 import { X, Loader2 } from 'lucide-react';
 import { FeatureModuleSelector } from './feature-module-selector';
-
-const PLANS = ['STARTER', 'GROWTH', 'ENTERPRISE'];
 
 interface Props {
   tenant: Tenant;
@@ -19,6 +18,7 @@ export function EditTenantModal({ tenant, onClose, onUpdated }: Props) {
     maxUsers: tenant.maxUsers,
     customDomain: tenant.customDomain ?? '',
     features: [...tenant.features],
+    trialEndsAt: tenant.trialEndsAt?.slice(0, 10) ?? '',
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -36,6 +36,8 @@ export function EditTenantModal({ tenant, onClose, onUpdated }: Props) {
         maxUsers: form.maxUsers,
         features: form.features,
       };
+      // The trial runs to the end of the chosen day.
+      if (form.plan === 'FREE') payload['trialEndsAt'] = form.trialEndsAt ? `${form.trialEndsAt}T23:59:59.999Z` : null;
       if (form.customDomain.trim()) payload['customDomain'] = form.customDomain.trim();
       const updated = await api.put<Tenant>(`/api/platform/tenants/${tenant.id}`, payload);
       onUpdated(updated);
@@ -69,11 +71,11 @@ export function EditTenantModal({ tenant, onClose, onUpdated }: Props) {
                   onChange={(e) => set('plan', e.target.value)}
                   className="admin-select"
                 >
-                  {PLANS.map((p) => <option key={p} value={p}>{p}</option>)}
+                  {ALL_PLANS.map((p) => <option key={p} value={p}>{planLabel(p)}</option>)}
                 </select>
               </div>
               <div>
-                <label className="admin-label">Max Users</label>
+                <label className="admin-label">Max People</label>
                 <input
                   type="number"
                   min={1}
@@ -83,6 +85,21 @@ export function EditTenantModal({ tenant, onClose, onUpdated }: Props) {
                 />
               </div>
             </div>
+
+            {form.plan === 'FREE' && (
+              <div>
+                <label className="admin-label" htmlFor="trial-ends-at">
+                  Trial ends on <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(empty = no end date)</span>
+                </label>
+                <input
+                  id="trial-ends-at"
+                  type="date"
+                  value={form.trialEndsAt}
+                  onChange={(e) => set('trialEndsAt', e.target.value)}
+                  className="admin-input"
+                />
+              </div>
+            )}
 
             <div>
               <label className="admin-label">

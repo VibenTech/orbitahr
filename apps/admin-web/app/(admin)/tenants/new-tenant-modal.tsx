@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { X, Loader2, Eye, EyeOff } from 'lucide-react';
 import { FeatureModuleSelector } from './feature-module-selector';
+import { planLabel } from '@/lib/plans';
 
 const PLANS = ['STARTER', 'GROWTH', 'ENTERPRISE'];
 
@@ -139,11 +140,11 @@ export function NewTenantModal({ onClose, onCreated }: Props) {
                   onChange={(e) => set('plan', e.target.value)}
                   className="admin-select"
                 >
-                  {PLANS.map((p) => <option key={p} value={p}>{p}</option>)}
+                  {PLANS.map((p) => <option key={p} value={p}>{planLabel(p)}</option>)}
                 </select>
               </div>
               <div>
-                <label className="admin-label">Max Users</label>
+                <label className="admin-label">Max People</label>
                 <input
                   type="number"
                   min={1}

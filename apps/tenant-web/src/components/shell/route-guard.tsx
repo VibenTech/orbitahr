@@ -9,6 +9,7 @@ import { resolveModuleForPath, resolveNavItemForPath } from "@/lib/orbita/nav-ac
 import { MODULE_MAP } from "@/lib/orbita/rbac";
 import { NotAuthorized } from "./not-authorized";
 import { SessionUnavailable } from "./session-unavailable";
+import { SubscriptionBlocked } from "./subscription-blocked";
 import { isFeatureEnabled } from "@/lib/orbita/feature-gate";
 
 const EMPTY_FEATURES: string[] = [];
@@ -34,8 +35,11 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
   const module = resolveModuleForPath(pathname);
   const navItem = resolveNavItemForPath(pathname);
   const enabledFeatures = useAuthStore(state => state.user?.features ?? EMPTY_FEATURES);
+  const subscriptionBlock = useAuthStore((s) => s.subscriptionBlock);
   // Hooks must run unconditionally; the result is ignored for ungated routes.
   const perm = usePermission(module ?? "dashboard", "view");
+
+  if (subscriptionBlock) return <SubscriptionBlocked block={subscriptionBlock} />;
 
   // Ungated route (no owning module) — nothing to check.
   if (!module) return <>{children}</>;
@@ -51,16 +55,16 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
 
   if (profileMissing) return <SessionUnavailable />;
 
-  if (!perm.allowed) {
-    return <NotAuthorized moduleLabel={MODULE_MAP[module]?.label} />;
-  }
-
   // Feature-gated module: tenant must have the feature enabled, even if the
   // user has RBAC permission. Core modules (no .feature on the nav item)
   // always pass. Mirrors the sidebar's filterNavGroupsByFeatures so a link
   // the sidebar hides for lacking a feature is also unreachable by deep
   // link / bookmark.
   if (navItem?.feature && !isFeatureEnabled(navItem, enabledFeatures)) {
+    return <NotAuthorized moduleLabel={MODULE_MAP[module]?.label} notInPlan />;
+  }
+
+  if (!perm.allowed) {
     return <NotAuthorized moduleLabel={MODULE_MAP[module]?.label} />;
   }
 

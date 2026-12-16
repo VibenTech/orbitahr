@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useUiStore } from "@/lib/stores/ui-store";
 import {
+  useUser,
   useWorkspaces,
   useActiveWorkspaceId,
   useSwitchWorkspace,
@@ -67,7 +68,8 @@ export function Sidebar() {
     setAiOpen,
   } = useUiStore();
 
-  const canCreateWorkspace = useCan("workspace", "create");
+  const workspaceLimitReached = useUser()?.workspaceLimitReached ?? false;
+  const canCreateWorkspace = useCan("workspace", "create") && !workspaceLimitReached;
   const workspaces = useWorkspaces();
   const activeWorkspaceId = useActiveWorkspaceId();
   const switchWorkspace = useSwitchWorkspace();

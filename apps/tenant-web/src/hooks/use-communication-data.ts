@@ -78,8 +78,9 @@ export function useCurrentUserId() {
 
 // ── Teammates (new DM picker) ─────────────────────────────────────────────────
 
-export function useTeammates() {
+export function useTeammates({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<Teammate[]>({
+    enabled,
     queryKey: QK.teammates,
     queryFn: async () => {
       const res = await apiRequest<Teammate[]>("/api/communication/teammates");
@@ -115,6 +116,8 @@ export function useDMMessages(peerId: string | null) {
       return (res.data ?? []) as ChatMessage[];
     },
     refetchInterval: 4000,
+    // Opening a chat again must show what arrived since, not the cached copy.
+    staleTime: 0,
   });
 }
 
@@ -145,6 +148,8 @@ export function useGroupMessages(groupId: string | null) {
       return (res.data ?? []) as ChatMessage[];
     },
     refetchInterval: 4000,
+    // Opening a chat again must show what arrived since, not the cached copy.
+    staleTime: 0,
   });
 }
 

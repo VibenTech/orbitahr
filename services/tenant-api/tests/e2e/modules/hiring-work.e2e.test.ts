@@ -174,13 +174,27 @@ describe('Projects & tasks', () => {
 
 describe('Communication', () => {
   let group: string;
-  beforeAll(async () => {
-    for (const r of ['Employee', 'People Manager']) {
-      await grant(w.roles.get(r)!, [
-        { module: 'communication', action: 'view' }, { module: 'communication', action: 'create' },
-        { module: 'communication', action: 'edit' }, { module: 'communication', action: 'delete' },
-      ]);
+  it('every default role can chat; running other people\'s channels stays with HR', async () => {
+    for (const who of [w.employee, w.manager, w.hr, w.owner]) {
+      expect((await who.api.get('/api/communication/messages/direct/threads')).status).toBe(200);
     }
+    const g = idOf(await w.employee.api.post('/api/communication/groups', { name: w.uniq('Mine'), memberIds: [w.peer.userId] }));
+    expect((await w.employee.api.put(`/api/communication/groups/${g}`, { description: 'Ours' })).status).toBe(200);
+    expect((await w.peer.api.put(`/api/communication/groups/${g}`, { name: 'Taken' })).status).toBe(403);
+    expect((await w.peer.api.del(`/api/communication/groups/${g}`)).status).toBe(403);
+    expect((await w.hr.api.put(`/api/communication/groups/${g}`, { description: 'Checked' })).status).toBe(200);
+    expect((await w.employee.api.del(`/api/communication/messages/direct/${w.peer.userId}`)).status).toBe(403);
+    expect((await w.employee.api.del(`/api/communication/groups/${g}`)).status).toBe(200);
+  });
+  it('chat stays inside the workspace', async () => {
+    expect((await w.employee.api.post('/api/communication/messages', { receiverId: w.outsider.userId, content: 'Hi' })).status).toBeGreaterThanOrEqual(400);
+    const people = (await w.employee.api.get('/api/communication/teammates')).body.data.map((p: { id: string }) => p.id);
+    expect(people).toContain(w.manager.userId);
+    expect(people).not.toContain(w.outsider.userId);
+  });
+  it('an ordinary channel cannot pose as a department channel', async () => {
+    const g = idOf(await w.employee.api.post('/api/communication/groups', { name: w.uniq('Pose'), departmentId: w.dept.sales, channelType: 'DEPARTMENT' }));
+    expect(await db.group.findUniqueOrThrow({ where: { id: g } })).toMatchObject({ departmentId: null, channelType: 'CUSTOM' });
   });
   it('direct messages: send, read, thread', async () => {
     const r = await w.employee.api.post('/api/communication/messages', { receiverId: w.manager.userId, content: 'Hello!' });

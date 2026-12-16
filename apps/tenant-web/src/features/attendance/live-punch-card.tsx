@@ -9,6 +9,8 @@ import { Clock, LogIn, LogOut, Coffee, Play } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { attendanceApi, getPunchLocation, type TodayAttendance } from "@/lib/api/attendance";
+import { usePlanFeatures } from "@/hooks/use-permission";
+import { moduleInPlan } from "@/lib/orbita/feature-gate";
 import { useActiveWorkspaceId, useAuthStore, useUser } from "@/lib/stores/auth-store";
 import { resolvePermissions, type Permission } from "@/lib/orbita/rbac";
 
@@ -44,9 +46,10 @@ function elapsedLabel(today: TodayAttendance | null, now: number): string {
  */
 function useHasTimeClock(): boolean {
   const rules = useAuthStore((s) => s.user?.permissionRules) as Permission[] | undefined;
+  const features = usePlanFeatures();
   return React.useMemo(
-    () => resolvePermissions(rules ?? [], "time-clock", "create").allowed,
-    [rules],
+    () => moduleInPlan("time-clock", features) && resolvePermissions(rules ?? [], "time-clock", "create").allowed,
+    [rules, features],
   );
 }
 

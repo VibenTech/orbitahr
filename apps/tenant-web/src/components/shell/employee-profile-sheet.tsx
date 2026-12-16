@@ -41,7 +41,8 @@ import { toast } from "sonner";
 import { openEditSheet, openActionById } from "@/lib/orbita/action-registry";
 import { useEmployees, useSalaryRevisions, useEmployeeDocuments, useAuditLogs, usePerformance } from "@/hooks/use-entities";
 import { useBaseCurrency } from "@/hooks/use-base-currency";
-import { usePermission, useCan } from "@/hooks/use-permission";
+import { usePermission, useCan, usePlanFeatures } from "@/hooks/use-permission";
+import { moduleInPlan } from "@/lib/orbita/feature-gate";
 import { formatCurrency } from "@/lib/format-currency";
 import { employeesApi } from "@/lib/api/employees";
 import { formatDateOnly } from "@/lib/date-only";
@@ -130,6 +131,7 @@ export function EmployeeProfileSheet() {
   // The backend rejects an unpermitted edit anyway; hiding the affordance stops
   // a viewer from filling out the whole wizard only to be 403'd at submit.
   const canEdit = useCan("employee", "edit");
+  const planFeatures = usePlanFeatures();
   // Direct reports — computed from the already-fetched employee list rather
   // than a bespoke endpoint; also feeds the "Manager & Team" card.
   const { items: allEmployees } = useEmployees();
@@ -230,8 +232,12 @@ export function EmployeeProfileSheet() {
               <TabsList className="h-12 bg-transparent p-0 gap-6 rounded-none border-0 shadow-none">
                 <TabsTrigger value="overview" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-0 py-3 text-[13px]">Overview</TabsTrigger>
                 <TabsTrigger value="employment" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-0 py-3 text-[13px]">Employment</TabsTrigger>
-                <TabsTrigger value="performance" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-0 py-3 text-[13px]">Performance</TabsTrigger>
-                <TabsTrigger value="documents" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-0 py-3 text-[13px]">Documents</TabsTrigger>
+                {moduleInPlan("performance", planFeatures) && (
+                  <TabsTrigger value="performance" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-0 py-3 text-[13px]">Performance</TabsTrigger>
+                )}
+                {moduleInPlan("document", planFeatures) && (
+                  <TabsTrigger value="documents" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-0 py-3 text-[13px]">Documents</TabsTrigger>
+                )}
                 <TabsTrigger value="activity" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-0 py-3 text-[13px]">Activity</TabsTrigger>
               </TabsList>
 

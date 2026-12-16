@@ -1,3 +1,4 @@
+import { withSeatLimit } from '../utils/seatLimit';
 import { PrismaClient, OffboardingStatus, OffboardingReason } from '@prisma/tenant-client';
 import { type ApiResponse, UserRole } from '../types';
 import { NotificationService } from './notificationService';
@@ -69,7 +70,7 @@ function mayToggleTask(
 
 export class OffboardingService {
   async initiate(
-    data: { userId: string; initiatedById: string; reason: OffboardingReason; lastWorkingDate: Date; notes?: string },
+    data: { userId: string; initiatedById: string; reason: OffboardingReason; lastWorkingDate: Date; notes?: string; maxUsers: number },
     prisma: PrismaClient,
     workspaceId: string,
   ): Promise<ApiResponse<any>> {
@@ -91,7 +92,8 @@ export class OffboardingService {
       return { success: false, message: 'This person has already left the company' };
     }
 
-    const process = await prisma.$transaction(async (tx) => {
+    // Notices go out after this, so a refused one tells nobody.
+    const process = await withSeatLimit(prisma, data.maxUsers, async (tx) => {
       if (previous) await tx.offboardingProcess.delete({ where: { id: previous.id } });
       const proc = await tx.offboardingProcess.create({
         data: {

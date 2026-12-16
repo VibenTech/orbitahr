@@ -36,7 +36,7 @@ import { useCan } from "@/hooks/use-permission";
 import { useSetDefaultWorkspace, useUpdateWorkspace, useWorkspacesList } from "@/hooks/use-workspaces";
 import type { WorkspaceRecord } from "@/lib/api/workspaces";
 import { openConfirm } from "@/lib/orbita/modal-store";
-import { useActiveWorkspaceId } from "@/lib/stores/auth-store";
+import { useActiveWorkspaceId, useUser } from "@/lib/stores/auth-store";
 import { cn } from "@/lib/utils";
 import { Boxes, MoreHorizontal, Plus, Settings2, Star, Trash2 } from "lucide-react";
 
@@ -65,6 +65,7 @@ export function WorkspacesManager() {
   const canEdit = useCan("workspace", "edit");
   const canDelete = useCan("workspace", "delete");
   const activeWorkspaceId = useActiveWorkspaceId();
+  const user = useUser();
 
   const { data: workspaces = [], isLoading, isError, error } = useWorkspacesList(canView);
   const setDefault = useSetDefaultWorkspace();
@@ -95,10 +96,11 @@ export function WorkspacesManager() {
           <CardTitle className="text-sm">Workspaces</CardTitle>
           <CardDescription>
             Separate teams, offices, or divisions — each with its own employees, departments, and HR data.
+            {user?.maxWorkspaces != null && ` Your package includes ${user.maxWorkspaces}.`}
           </CardDescription>
         </div>
         {canCreate && (
-          <Button size="sm" className="gap-1.5" onClick={() => setCreating(true)}>
+          <Button size="sm" className="gap-1.5" disabled={user?.workspaceLimitReached} onClick={() => setCreating(true)}>
             <Plus className="h-4 w-4" /> New workspace
           </Button>
         )}

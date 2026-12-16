@@ -30,10 +30,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { ALL_NAV_ITEMS } from "@/config/nav-config";
 import { useCan, usePermissions } from "@/hooks/use-permission";
-import { isFeatureEnabled } from "@/lib/orbita/feature-gate";
-import { getModuleForNavItem } from "@/lib/orbita/nav-access";
 import { openActionById } from "@/lib/orbita/action-registry";
 import { InboxMenu } from "@/components/shell/inbox-menu";
 import { useUnreadCount } from "@/hooks/use-notifications-data";
@@ -62,13 +59,6 @@ const QUICK_CREATE: { actionId: string; module: string; label: string; icon: Luc
   { actionId: "create-kudos", module: "recognition", label: "Give kudos", icon: Award },
 ];
 const QUICK_CREATE_CHECKS = QUICK_CREATE.map(({ module }) => ({ module, action: "create" as const }));
-const EMPTY_FEATURES: string[] = [];
-
-/** The plan includes the module's page (modules with no feature flag always do). */
-function moduleInPlan(module: string, features: string[]): boolean {
-  const item = ALL_NAV_ITEMS.find((i) => getModuleForNavItem(i.id) === module);
-  return !item?.feature || isFeatureEnabled(item, features);
-}
 
 export function Topbar() {
   const router = useRouter();
@@ -82,10 +72,9 @@ export function Topbar() {
   } = useUiStore();
   const user = useUser();
   const logout = useLogout();
-  const features = user?.features ?? EMPTY_FEATURES;
   const createPerms = usePermissions(QUICK_CREATE_CHECKS);
   const createItems = QUICK_CREATE.filter(
-    ({ module }) => createPerms[`${module}:create`]?.allowed && moduleInPlan(module, features),
+    ({ module }) => createPerms[`${module}:create`]?.allowed,
   );
   const canOpenSettings = useCan("settings", "view");
   const { theme, setTheme } = useTheme();

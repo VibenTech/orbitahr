@@ -25,6 +25,11 @@ describe('requireActiveTenant', () => {
     expect(r.body.code).toBe('TRIAL_EXPIRED');
     expect(r.body.message).toMatch(/trial period has expired/i);
   });
+  it('ignores a leftover trial date once the company is on a paid plan', () => {
+    const trialEndsAt = new Date(Date.now() - 1000);
+    expect(run({ isActive: true, plan: 'FREE', trialEndsAt }).status).toBe(402);
+    expect(run({ isActive: true, plan: 'STARTER', trialEndsAt }).next).toBe(true);
+  });
   it('lets an active tenant through', () => {
     expect(run({ isActive: true, trialEndsAt: null }).next).toBe(true);
   });

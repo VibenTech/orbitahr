@@ -43,6 +43,7 @@ export class CommunicationService {
         email: true,
         avatarUrl: true,
       },
+      orderBy: { name: 'asc' },
     });
     return { success: true, message: 'Teammates retrieved', data: users };
   }

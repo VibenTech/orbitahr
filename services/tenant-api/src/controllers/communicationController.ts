@@ -144,10 +144,11 @@ export class CommunicationController {
   async createGroup(req: Request, res: Response) {
     try {
       const createdById = req.user!.userId;
-      const { name, description, memberIds, departmentId, projectId, channelType } = req.body;
+      // Department and project channels come only from their own routes, which check membership.
+      const { name, description, memberIds } = req.body;
 
       const result = await communicationService.createGroup(
-        { name, description, createdById, memberIds, departmentId, projectId, channelType, workspaceId: req.user!.workspaceId! },
+        { name, description, createdById, memberIds, workspaceId: req.user!.workspaceId! },
         getDb(req),
       );
 

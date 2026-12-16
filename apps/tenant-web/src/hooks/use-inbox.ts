@@ -2,9 +2,6 @@
 
 import * as React from "react";
 import type { ActiveChat } from "@/features/communication/chat-thread";
-import { useAuthStore } from "@/lib/stores/auth-store";
-import { ALL_NAV_ITEMS } from "@/config/nav-config";
-import { isFeatureEnabled } from "@/lib/orbita/feature-gate";
 import { useCan } from "@/hooks/use-permission";
 import { useCurrentUserId, useDMThreads, useGroupChannels } from "@/hooks/use-communication-data";
 
@@ -16,14 +13,9 @@ export type Conversation = {
   unread: number;
 };
 
-const EMPTY_FEATURES: string[] = [];
-const COMMUNICATION = ALL_NAV_ITEMS.find((i) => i.id === "communication");
-
 /** The workspace has messaging and this person's role may read it. */
 export function useCanChat(): boolean {
-  const features = useAuthStore((s) => s.user?.features ?? EMPTY_FEATURES);
-  const canView = useCan("communication", "view");
-  return canView && !!COMMUNICATION && isFeatureEnabled(COMMUNICATION, features);
+  return useCan("communication", "view");
 }
 
 /** Direct messages and channels together, latest first. */

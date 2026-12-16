@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { apiRequest } from "@/lib/api/client";
+import { moduleInPlan } from "@/lib/orbita/feature-gate";
+import { usePlanFeatures } from "@/hooks/use-permission";
 import { useActiveWorkspaceId, useUser } from "@/lib/stores/auth-store";
 import { formatDateOnly } from "@/lib/date-only";
 import type { OpenSurvey } from "@/types";
@@ -18,11 +20,12 @@ const SCORES = Array.from({ length: 10 }, (_, i) => i + 1);
  *  dashboard stays in view. Renders nothing when there are none. */
 export function OpenSurveysCard() {
   const workspaceId = useActiveWorkspaceId();
+  const features = usePlanFeatures();
   const hasProfile = !!useUser()?.employeeId;
   const { data: surveys = [] } = useQuery({
     queryKey: ["pulse-surveys", workspaceId, "mine"],
     queryFn: async () => (await apiRequest<OpenSurvey[]>("/api/pulse-surveys/mine")).data ?? [],
-    enabled: hasProfile,
+    enabled: hasProfile && moduleInPlan("team-pulse", features),
   });
 
   const survey = surveys[0];

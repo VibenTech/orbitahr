@@ -17,7 +17,7 @@ import type {
   UserRole,
   WorkspaceSummary,
 } from '../types';
-import { fetchTenantFeatures } from '../lib/platformApi';
+import { fetchTenantPlan } from '../lib/platformApi';
 
 const REFRESH_TOKEN_BYTES = 48;
 const REFRESH_TOKEN_TTL_DAYS = 7;
@@ -158,8 +158,10 @@ async function toAuthUser(
       ? await resolveWidestScope(user.id, workspaceId, 'leave', 'approve', db)
       : null;
 
-  // Fetch enabled features from master DB (via platform-api)
-  const features = await fetchTenantFeatures(tenantSlug);
+  const [{ features, maxWorkspaces }, workspaceCount] = await Promise.all([
+    fetchTenantPlan(tenantSlug),
+    db.workspace.count({ where: { deletedAt: null } }),
+  ]);
 
   return {
     id: user.id,
@@ -182,6 +184,8 @@ async function toAuthUser(
     workspaceId,
     workspaces: await listWorkspaceSummaries(user.memberships, resolved, db),
     features,
+    workspaceLimitReached: maxWorkspaces !== null && workspaceCount >= maxWorkspaces,
+    maxWorkspaces,
   };
 }
 

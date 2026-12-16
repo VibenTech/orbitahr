@@ -5,6 +5,7 @@ import { api, type DemoRequest } from '@/lib/api';
 import { TENANT_FEATURE_OPTIONS } from '@/lib/tenant-features';
 import { X, Loader2, Mail, User, Eye, EyeOff } from 'lucide-react';
 import { FeatureModuleSelector } from '../tenants/feature-module-selector';
+import { planLabel } from '@/lib/plans';
 
 const PLANS = ['STARTER', 'GROWTH', 'ENTERPRISE'];
 
@@ -145,7 +146,7 @@ export function ConvertModal({ demoRequest, onClose, onConverted }: Props) {
                 onChange={(e) => set('plan', e.target.value)}
                 className="admin-select"
               >
-                {PLANS.map((p) => <option key={p} value={p}>{p}</option>)}
+                {PLANS.map((p) => <option key={p} value={p}>{planLabel(p)}</option>)}
               </select>
             </div>
 

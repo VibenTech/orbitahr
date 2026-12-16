@@ -1,3 +1,4 @@
+import { withSeatLimit } from '../utils/seatLimit';
 import { PrismaClient, OnboardingStatus } from '@prisma/tenant-client';
 import { type ApiResponse, UserRole } from '../types';
 import { NotificationService } from './notificationService';
@@ -62,7 +63,7 @@ const processListInclude = {
 
 export class OnboardingService {
   async initiate(
-    data: { userId: string; initiatedById: string; startDate: Date; targetDate?: Date; notes?: string },
+    data: { userId: string; initiatedById: string; startDate: Date; targetDate?: Date; notes?: string; maxUsers: number },
     prisma: PrismaClient,
     workspaceId: string,
   ): Promise<ApiResponse<any>> {
@@ -88,7 +89,8 @@ export class OnboardingService {
       }
     }
 
-    const process = await prisma.$transaction(async (tx) => {
+    // Notices go out after this, so a refused one tells nobody.
+    const process = await withSeatLimit(prisma, data.maxUsers, async (tx) => {
       if (previous) await tx.onboardingProcess.delete({ where: { id: previous.id } });
       const proc = await tx.onboardingProcess.create({
         data: {

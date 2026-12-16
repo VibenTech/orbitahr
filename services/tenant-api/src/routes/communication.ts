@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { body, param, query } from 'express-validator';
 import { CommunicationController } from '../controllers/communicationController';
-import { authenticateToken, requirePermission } from '../middleware/auth';
+import { authenticateToken, requireAnyPermission, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import { visibleAnnouncements } from '../services/announcementService';
 import { notifyAudience } from '../services/announcementNotifier';
@@ -21,9 +21,10 @@ router.get('/teammates', requirePermission('communication:view'), communicationC
 // Direct messages (static paths before :peerId)
 router.get('/messages/direct/threads', requirePermission('communication:view'), communicationController.listDirectThreads.bind(communicationController));
 
+// Marking as read is part of reading, so it needs no more than `view`.
 router.patch(
   '/messages/direct/read',
-  requirePermission('communication:edit'),
+  requirePermission('communication:view'),
   body('peerId').notEmpty().withMessage('Choose who to message'),
   validateRequest,
   communicationController.markDirectThreadRead.bind(communicationController),
@@ -51,7 +52,7 @@ router.post(
 
 router.patch(
   '/messages/:messageId/read',
-  requirePermission('communication:edit'),
+  requirePermission('communication:view'),
   param('messageId').notEmpty().withMessage('Message ID is required'),
   validateRequest,
   communicationController.markAsRead.bind(communicationController),
@@ -106,15 +107,17 @@ router.get(
 
 router.patch(
   '/groups/:groupId/read',
-  requirePermission('communication:edit'),
+  requirePermission('communication:view'),
   param('groupId').notEmpty().withMessage('Group ID is required'),
   validateRequest,
   communicationController.markGroupChannelRead.bind(communicationController),
 );
 
+// People run the channels they are admin of; the service checks that. `edit` and
+// `delete` are for managing channels that belong to others.
 router.post(
   '/groups/:groupId/members',
-  requirePermission('communication:edit'),
+  requirePermission('communication:create'),
   param('groupId').notEmpty().withMessage('Group ID is required'),
   body('userId').notEmpty().withMessage('User ID is required'),
   validateRequest,
@@ -123,17 +126,14 @@ router.post(
 
 router.delete(
   '/groups/:groupId/members/:userId',
-  requirePermission('communication:edit'),
+  requirePermission('communication:create'),
   param('groupId').notEmpty().withMessage('Group ID is required'),
   param('userId').notEmpty().withMessage('User ID is required'),
   validateRequest,
   communicationController.removeGroupMember.bind(communicationController),
 );
 
-// Deletes only the caller's own conversation with :peerId (self-scoped in
-// the service) — no elevated permission needed, matching the rest of the
-// self-service DM routes. Was previously gated on the malformed permission
-// string 'communication:chat:delete', which made this Super-Admin-only.
+// Removes the conversation for both people, so it isn't part of ordinary chatting.
 router.delete(
   '/messages/direct/:peerId',
   requirePermission('communication:delete'),
@@ -144,7 +144,7 @@ router.delete(
 
 router.put(
   '/groups/:groupId',
-  requirePermission('communication:edit'),
+  requireAnyPermission(['communication:create', 'communication:edit']),
   param('groupId').notEmpty().withMessage('Group ID is required'),
   body('name').optional().trim().isLength({ min: 1, max: 100 }),
   body('description').optional().trim().isLength({ max: 500 }),
@@ -155,7 +155,7 @@ router.put(
 
 router.delete(
   '/groups/:groupId',
-  requirePermission('communication:delete'),
+  requireAnyPermission(['communication:create', 'communication:delete']),
   param('groupId').notEmpty().withMessage('Group ID is required'),
   validateRequest,
   communicationController.deleteGroup.bind(communicationController),

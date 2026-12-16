@@ -7,7 +7,7 @@ import rateLimit from 'express-rate-limit';
 import { masterPrisma, redis } from '../index';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
 import { requirePlatformAreaPermission } from '../middleware/requirePlatformPermission';
-import { activeUserSeatUsage, getTenantDb, disconnectTenantDb, invalidateTenantCache } from '@orbitahr/shared-middleware';
+import { seatsInUse, getTenantDb, disconnectTenantDb, invalidateTenantCache } from '@orbitahr/shared-middleware';
 import type { PlatformJwtPayload } from '@orbitahr/shared-types';
 import { platformFail, platformOk } from '../utils/platformJson';
 import { createTenantAdministrator, findTenantAdministrator, resetTenantAdministratorPassword, issueTenantImpersonationToken } from '../services/tenantAdminService';
@@ -54,7 +54,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
         if (!t.deletedAt && t.secretsPath) {
           try {
             const db = await getTenantDb(t.slug, t.secretsPath);
-            userCount = await db.user.count({ where: { status: 'ACTIVE', deletedAt: null } });
+            userCount = await seatsInUse(db);
           } catch {
             // tenant DB may be unavailable — skip count
           }
@@ -81,7 +81,7 @@ router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
       try {
         const db = await getTenantDb(tenant.slug, tenant.secretsPath);
         const [users, depts] = await Promise.all([
-          db.user.count({ where: { status: 'ACTIVE', deletedAt: null } }),
+          seatsInUse(db),
           db.department.count({ where: { deletedAt: null } }),
         ]);
         stats = { userCount: users, departmentCount: depts };
@@ -191,9 +191,18 @@ router.post('/', sensitiveMutationLimiter, async (req: Request, res: Response, n
 // PUT /api/platform/tenants/:id
 router.put('/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { plan, features, isActive, maxUsers, customDomain } = req.body as {
+    const { plan, features, isActive, maxUsers, customDomain, trialEndsAt } = req.body as {
       plan?: string; features?: string[]; isActive?: boolean; maxUsers?: number; customDomain?: string;
+      trialEndsAt?: string | null;
     };
+    if (maxUsers !== undefined && (!Number.isInteger(maxUsers) || maxUsers < 1)) {
+      platformFail(res, 400, 'Max people must be a whole number of 1 or more');
+      return;
+    }
+    if (trialEndsAt && Number.isNaN(Date.parse(trialEndsAt))) {
+      platformFail(res, 400, 'Trial end date is not a valid date');
+      return;
+    }
 
     const tenant = await masterPrisma.tenant.findUnique({ where: { id: req.params['id'] } });
     if (!tenant) { platformFail(res, 404, 'Not found'); return; }
@@ -211,6 +220,10 @@ router.put('/:id', async (req: Request, res: Response, next: NextFunction) => {
         ...(isActive !== undefined && { isActive }),
         ...(maxUsers && { maxUsers }),
         ...(customDomain !== undefined && { customDomain }),
+        // Only the FREE plan is a trial, so moving to a paid plan ends it.
+        ...((plan ?? tenant.plan) !== 'FREE'
+          ? { trialEndsAt: null }
+          : trialEndsAt !== undefined && { trialEndsAt: trialEndsAt ? new Date(trialEndsAt) : null }),
       },
     });
 
@@ -336,7 +349,7 @@ router.post('/:id/admin-user', sensitiveMutationLimiter, async (req: Request, re
       return;
     }
 
-    const currentSeats = await activeUserSeatUsage(db);
+    const currentSeats = await seatsInUse(db);
     if (currentSeats >= tenant.maxUsers) {
       platformFail(res, 403, 'User limit reached', {
         current: currentSeats,
@@ -496,7 +509,7 @@ router.get('/:id/usage', async (req: Request, res: Response, next: NextFunction)
       };
       const [agg, uc] = await Promise.all([
         doc.employeeDocument.aggregate({ _sum: { sizeBytes: true } }),
-        db.user.count({ where: { status: 'ACTIVE', deletedAt: null } }),
+        seatsInUse(db),
       ]);
       storageBytes = agg._sum.sizeBytes ?? 0;
       activeUsers  = uc;

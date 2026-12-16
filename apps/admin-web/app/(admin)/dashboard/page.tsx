@@ -167,7 +167,7 @@ export default function DashboardPage() {
                 delay={0}
               />
               <StatCard
-                label="Active Users"
+                label="People"
                 value={metrics.users.total}
                 icon={Users}
                 delay={80}

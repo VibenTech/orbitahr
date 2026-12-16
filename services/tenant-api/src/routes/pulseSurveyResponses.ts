@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import controller from '../controllers/pulseSurveyResponsesController';
-import { authenticateToken, requirePermission } from '../middleware/auth';
+import { authenticateToken, requireModuleInPlan, requirePermission } from '../middleware/auth';
 
 const router = Router();
-router.use(authenticateToken);
+router.use(authenticateToken, requireModuleInPlan('team-pulse'));
 
 // CRUD routes for responses
 router.get('/', requirePermission('team-pulse:view'), controller.list);

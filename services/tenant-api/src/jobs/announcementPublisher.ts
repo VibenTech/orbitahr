@@ -5,10 +5,16 @@ import { publishDueAnnouncements } from '../services/announcementNotifier';
 
 const EVERY_MS = 5 * 60 * 1000;
 
-/** One pass over every active tenant. A tenant that fails is logged and doesn't hold up the rest. */
+/** One pass over every active tenant whose plan includes announcements. A tenant that fails is logged and doesn't hold up the rest. */
 export async function publishDueForAllTenants(): Promise<void> {
   const tenants = await masterPrisma.tenant.findMany({
-    where: { isActive: true, deletedAt: null, secretsPath: { not: null } },
+    where: {
+      isActive: true,
+      deletedAt: null,
+      secretsPath: { not: null },
+      features: { has: 'announcements' },
+      OR: [{ plan: { not: 'FREE' } }, { trialEndsAt: null }, { trialEndsAt: { gt: new Date() } }],
+    },
     select: { slug: true, secretsPath: true },
   });
   for (const { slug, secretsPath } of tenants) {

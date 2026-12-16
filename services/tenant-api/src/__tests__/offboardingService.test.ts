@@ -11,8 +11,11 @@ function makeDb(overrides: Record<string, any> = {}) {
     employee: {
       findUnique: mock(async () => mockEmployee),
       update: mock(async ({ data }: any) => ({ ...mockEmployee, ...data })),
+      count: mock(async () => 0),
     },
+    $executeRaw: mock(async () => 0),
     user: {
+      count: mock(async () => 1),
       findFirst: mock(async () => null),
       update: mock(async ({ data }: any) => data),
     },
@@ -66,7 +69,7 @@ describe('OffboardingService.initiate — happy path', () => {
     const result = await service.initiate(
       {
         userId: 'user-1',
-        initiatedById: 'hr-1',
+        initiatedById: 'hr-1', maxUsers: 10,
         reason: 'RESIGNATION' as any,
         lastWorkingDate: new Date('2024-03-31'),
       },
@@ -82,7 +85,7 @@ describe('OffboardingService.initiate — happy path', () => {
     const db = makeDb();
     const lastWorkingDate = new Date('2024-04-30');
     await service.initiate(
-      { userId: 'user-1', initiatedById: 'hr-1', reason: 'CONTRACT_END' as any, lastWorkingDate },
+      { userId: 'user-1', initiatedById: 'hr-1', maxUsers: 10, reason: 'CONTRACT_END' as any, lastWorkingDate },
       db,
       "ws-1",
     );
@@ -96,7 +99,7 @@ describe('OffboardingService.initiate — happy path', () => {
     await service.initiate(
       {
         userId: 'user-1',
-        initiatedById: 'hr-1',
+        initiatedById: 'hr-1', maxUsers: 10,
         reason: 'RESIGNATION' as any,
         lastWorkingDate: new Date('2024-03-31'),
         notes: 'Amicable departure',
@@ -122,7 +125,7 @@ describe('OffboardingService.initiate — duplicate prevention', () => {
     const result = await service.initiate(
       {
         userId: 'user-1',
-        initiatedById: 'hr-1',
+        initiatedById: 'hr-1', maxUsers: 10,
         reason: 'RESIGNATION' as any,
         lastWorkingDate: new Date('2024-03-31'),
       },

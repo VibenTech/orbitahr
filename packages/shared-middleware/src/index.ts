@@ -3,8 +3,6 @@ export { getTenantDb, disconnectTenantDb, getTenantDbMiddleware } from './tenant
 export {
   requireFeature,
   requireActiveTenant,
-  checkUserLimit,
-  activeUserSeatUsage,
-  tenantIsAtSeatCapacity,
+  seatsInUse,
 } from './featureFlags';
 export { authenticateTenantJwt, authenticatePlatformJwt, requireRole } from './auth';

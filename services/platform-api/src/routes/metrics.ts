@@ -2,7 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { masterPrisma } from '../index';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
 import { requirePlatformAreaPermission } from '../middleware/requirePlatformPermission';
-import { getTenantDb } from '@orbitahr/shared-middleware';
+import { getTenantDb, seatsInUse } from '@orbitahr/shared-middleware';
 import { platformOk } from '../utils/platformJson';
 
 const router = Router();
@@ -35,7 +35,7 @@ router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
       tenants.map(async (t) => {
         if (!t.secretsPath) return;
         const db = await getTenantDb(t.slug, t.secretsPath);
-        const count = await db.user.count({ where: { status: 'ACTIVE', deletedAt: null } });
+        const count = await seatsInUse(db);
         totalUsers += count;
       }),
     );

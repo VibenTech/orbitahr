@@ -7,18 +7,19 @@ import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { PANEL_MAP } from "@/lib/orbita/panel-registry";
-import { defaultPanelsForRoleName } from "@/lib/orbita/panel-config";
+import { defaultPanelsForRoleName, panelInPlan } from "@/lib/orbita/panel-config";
 import { dashboardApi } from "@/lib/api/dashboard";
 import { DashboardDataProvider } from "@/features/dashboard/dashboard-data";
 import { useUser } from "@/lib/stores/auth-store";
 import { OpenSurveysCard } from "@/features/team-pulse/open-surveys-card";
-import { useCan } from "@/hooks/use-permission";
+import { useCan, usePlanFeatures } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
 import { LayoutDashboard, SlidersHorizontal } from "lucide-react";
 
 export function DynamicDashboard() {
   const router = useRouter();
   const user = useUser();
+  const features = usePlanFeatures();
 
   // Panel layout for the logged-in user's role — saved in the tenant DB;
   // falls back to sensible defaults for the role until one is saved.
@@ -33,9 +34,10 @@ export function DynamicDashboard() {
 
   const panels = React.useMemo(() => {
     const ids = savedPanels && savedPanels.length > 0 ? savedPanels : defaultPanelsForRoleName(user?.roleName ?? "", user?.permissionRules);
+    const included = ids.filter((id) => panelInPlan(id, features));
     // Greeting is locked — always first, even if a saved config predates it.
-    return ids.includes("greeting") ? ids : ["greeting", ...ids];
-  }, [savedPanels, user?.roleName, user?.permissionRules]);
+    return included.includes("greeting") ? included : ["greeting", ...included];
+  }, [savedPanels, user?.roleName, user?.permissionRules, features]);
 
   const canConfigure = useCan("settings", "edit");
 

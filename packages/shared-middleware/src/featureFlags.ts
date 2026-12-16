@@ -15,9 +15,10 @@ export function requireFeature(featureName: string) {
 
     if (!req.tenant.features.includes(featureName)) {
       res.status(403).json({
-        error: 'Feature not available',
+        success: false,
+        code: 'FEATURE_NOT_IN_PLAN',
+        message: "This module isn't included in your company's plan. Please contact your administrator.",
         feature: featureName,
-        upgrade: 'Contact admin to enable this feature',
       });
       return;
     }
@@ -28,7 +29,8 @@ export function requireFeature(featureName: string) {
 
 /**
  * Check that the tenant is active and trial has not expired.
- * Returns 402 if trial expired, 403 if suspended.
+ * Returns 402 if trial expired, 403 if suspended. Only the FREE plan is a trial:
+ * a leftover end date must not lock out a company that has since upgraded.
  */
 export function requireActiveTenant(
   req: Request,
@@ -45,7 +47,8 @@ export function requireActiveTenant(
     return;
   }
 
-  if (req.tenant.trialEndsAt && new Date() > new Date(req.tenant.trialEndsAt)) {
+  const { plan } = req.tenant;
+  if ((!plan || plan === 'FREE') && req.tenant.trialEndsAt && new Date() > new Date(req.tenant.trialEndsAt)) {
     res.status(402).json({
       success: false,
       code: 'TRIAL_EXPIRED',
@@ -57,47 +60,26 @@ export function requireActiveTenant(
   next();
 }
 
-export async function activeUserSeatUsage(db: PrismaClient): Promise<number> {
-  return db.user.count({ where: { status: 'ACTIVE', deletedAt: null } });
-}
-
-export async function tenantIsAtSeatCapacity(db: PrismaClient, maxUsers: number): Promise<boolean> {
-  const n = await activeUserSeatUsage(db);
-  return n >= maxUsers;
-}
-
 /**
- * Check that adding a new user won't exceed the tenant plan's user limit.
- * Counts active users in the tenant DB via req.db.
- * Returns 403 if at limit.
+ * People counted against the company's user limit: every current employee, with or
+ * without a login, plus logins that have no employee record. Someone employed in
+ * two workspaces with one login counts once. Archiving a person, or offboarding
+ * them, frees their place.
  */
-export async function checkUserLimit(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  if (!req.tenant || !req.db) {
-    res.status(500).json({ error: 'Tenant context or DB not resolved' });
-    return;
-  }
-
-  try {
-    const db = req.db as PrismaClient;
-
-    const current = await activeUserSeatUsage(db);
-    if (current >= req.tenant.maxUsers) {
-      res.status(403).json({
-        error: 'User limit reached',
-        current,
-        limit: req.tenant.maxUsers,
-        message: 'Upgrade your plan to add more users',
-      });
-      return;
-    }
-
-    next();
-  } catch (err) {
-    next(err);
-  }
+export async function seatsInUse(db: Pick<PrismaClient, 'user' | 'employee'>): Promise<number> {
+  const current = { deletedAt: null, status: { not: 'TERMINATED' as const } };
+  const [withoutLogin, logins] = await Promise.all([
+    db.employee.count({ where: { ...current, userId: null } }),
+    db.user.count({
+      where: {
+        deletedAt: null,
+        OR: [
+          { employees: { some: current } },
+          // Can still sign in: no employee record, or marked as left without being offboarded.
+          { status: 'ACTIVE', OR: [{ employees: { none: {} } }, { employees: { some: { deletedAt: null } } }] },
+        ],
+      },
+    }),
+  ]);
+  return withoutLogin + logins;
 }
-

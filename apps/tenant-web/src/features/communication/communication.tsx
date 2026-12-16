@@ -32,6 +32,9 @@ export function CommunicationModule({ open }: { open?: { kind: "dm" | "channel";
   const [activeChat, setActiveChat] = React.useState<ActiveChat | null>(null);
   const [search, setSearch] = React.useState("");
   const debouncedSearch = useDebouncedValue(search);
+  const canWrite = useCan("communication", "create");
+  // Alerts are announcements, and writing one needs that permission.
+  const canAlert = useCan("announcements", "create");
   const [newDmOpen, setNewDmOpen] = React.useState(false);
   const [newChannelOpen, setNewChannelOpen] = React.useState(false);
   const [newAlertOpen, setNewAlertOpen] = React.useState(false);
@@ -88,17 +91,17 @@ export function CommunicationModule({ open }: { open?: { kind: "dm" | "channel";
           <MessageSquare className="h-4 w-4 text-primary" />
           <span className="text-sm font-semibold">Messages</span>
           <div className="ml-auto flex items-center gap-1">
-            {activeTab === "dm" && (
+            {activeTab === "dm" && canWrite && (
               <Button variant="ghost" size="icon-sm" aria-label="Start a conversation" onClick={() => setNewDmOpen(true)}>
                 <Plus className="h-4 w-4" />
               </Button>
             )}
-            {activeTab === "channels" && (
+            {activeTab === "channels" && canWrite && (
               <Button variant="ghost" size="icon-sm" aria-label="New channel" onClick={() => setNewChannelOpen(true)}>
                 <Plus className="h-4 w-4" />
               </Button>
             )}
-            {activeTab === "alerts" && (
+            {activeTab === "alerts" && canAlert && (
               <Button variant="ghost" size="icon-sm" aria-label="New alert" onClick={() => setNewAlertOpen(true)}>
                 <Plus className="h-4 w-4" />
               </Button>
@@ -148,7 +151,7 @@ export function CommunicationModule({ open }: { open?: { kind: "dm" | "channel";
             <>
               {dmLoading && <LoadingSkeleton />}
               {!dmLoading && filteredDms.length === 0 && (
-                <EmptyPane icon={MessageSquare} label={search.trim() ? "No conversation with that name" : "No conversations yet"} action={() => setNewDmOpen(true)} actionLabel="Start a DM" />
+                <EmptyPane icon={MessageSquare} label={search.trim() ? "No conversation with that name" : "No conversations yet"} action={canWrite ? () => setNewDmOpen(true) : undefined} actionLabel="Start a DM" />
               )}
               {filteredDms.map((t) => (
                 <button
@@ -183,7 +186,7 @@ export function CommunicationModule({ open }: { open?: { kind: "dm" | "channel";
             <>
               {chLoading && <LoadingSkeleton />}
               {!chLoading && filteredChannels.length === 0 && (
-                <EmptyPane icon={Users} label="No channels yet" action={() => setNewChannelOpen(true)} actionLabel="Create channel" />
+                <EmptyPane icon={Users} label="No channels yet" action={canWrite ? () => setNewChannelOpen(true) : undefined} actionLabel="Create channel" />
               )}
               {filteredChannels.map((ch) => (
                 <button
@@ -211,7 +214,7 @@ export function CommunicationModule({ open }: { open?: { kind: "dm" | "channel";
             </>
           )}
 
-          {activeTab === "alerts" && <AlertsList onNew={() => setNewAlertOpen(true)} />}
+          {activeTab === "alerts" && <AlertsList onNew={canAlert ? () => setNewAlertOpen(true) : undefined} />}
         </div>
       </div>
 
@@ -294,10 +297,10 @@ const ALERT_CATEGORY_VARIANT: Record<string, "info" | "warning" | "destructive" 
   alert: "destructive",
 };
 
-function AlertsList({ onNew }: { onNew: () => void }) {
+function AlertsList({ onNew }: { onNew?: () => void }) {
   const { data: alerts = [], isLoading } = useAlerts();
   const { mutate: deleteAlert } = useDeleteAlert();
-  const canDelete = useCan("communication", "delete");
+  const canDelete = useCan("announcements", "delete");
 
   if (isLoading) return <LoadingSkeleton />;
 
@@ -481,11 +484,11 @@ function PeoplePicker({ selected, onToggle, exclude = [], disabled }: {
 
 function ChannelMembersSheet({ channel, onClose, onLeft }: { channel: GroupChannel; onClose: () => void; onLeft: () => void }) {
   const me = useCurrentUserId();
-  const canEdit = useCan("communication", "edit");
+  const canChange = useCan("communication", "create");
   const { mutate: change, isPending } = useChannelMember(channel.id);
   // Department and project channels fill themselves from the team.
   const custom = channel.channelType === "CUSTOM";
-  const isAdmin = canEdit && custom && channel.members.some((m) => m.userId === me && m.role === "admin");
+  const isAdmin = canChange && custom && channel.members.some((m) => m.userId === me && m.role === "admin");
 
   return (
     <OrbitaSheet open onOpenChange={(v) => !v && onClose()}>
@@ -524,7 +527,7 @@ function ChannelMembersSheet({ channel, onClose, onLeft }: { channel: GroupChann
                 />
               </div>
             )}
-            {canEdit && custom && me && (
+            {canChange && custom && me && (
               <Button
                 variant="outline" className="w-full" disabled={isPending}
                 onClick={() => change({ userId: me, remove: true }, { onSuccess: () => { toast.success(`You left #${channel.name}`); onClose(); onLeft(); }, onError: toastError() })}

@@ -186,7 +186,12 @@ function toRow(w: {
 }
 
 export class WorkspaceService {
-  async create(input: CreateWorkspaceInput, actingUserId: string, db: PrismaClient): Promise<WorkspaceRow> {
+  async create(
+    input: CreateWorkspaceInput,
+    actingUserId: string,
+    maxWorkspaces: number,
+    db: PrismaClient,
+  ): Promise<WorkspaceRow> {
     const name = input.name?.trim();
     if (!name) throw httpError('Workspace name is required', 400);
     if (name.length > 100) throw httpError('Workspace name must be 100 characters or fewer', 400);
@@ -199,23 +204,33 @@ export class WorkspaceService {
       slug = `${base}-${suffix++}`;
     }
 
-    const workspace = await db.workspace.create({
-      data: {
-        name,
-        slug,
-        description: input.description?.trim() || null,
-        timezone: input.timezone?.trim() || null,
-        isDefault: false,
-      },
-    });
-
-    await db.workspaceMembership.create({
-      data: {
-        userId: actingUserId,
-        workspaceId: workspace.id,
-        status: 'ACTIVE',
-        isDefault: false,
-      },
+    const workspace = await db.$transaction(async (tx) => {
+      // One at a time per company, so two requests can't both take the last place.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('orbitahr:workspaces'))`;
+      if ((await tx.workspace.count({ where: { deletedAt: null } })) >= maxWorkspaces) {
+        throw httpError(
+          `Your package includes ${maxWorkspaces} workspace${maxWorkspaces === 1 ? '' : 's'}. Contact your administrator to upgrade and add more.`,
+          403,
+        );
+      }
+      const created = await tx.workspace.create({
+        data: {
+          name,
+          slug,
+          description: input.description?.trim() || null,
+          timezone: input.timezone?.trim() || null,
+          isDefault: false,
+        },
+      });
+      await tx.workspaceMembership.create({
+        data: {
+          userId: actingUserId,
+          workspaceId: created.id,
+          status: 'ACTIVE',
+          isDefault: false,
+        },
+      });
+      return created;
     });
 
     return toRow(workspace);

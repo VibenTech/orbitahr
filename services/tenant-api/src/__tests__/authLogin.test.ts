@@ -58,6 +58,7 @@ function makeDb(overrides: Record<string, any> = {}) {
       findUnique: mock(async () => null),
       upsert: mock(async () => ({})),
     },
+    workspace: { count: mock(async () => 1) },
     roleAssignment: {
       findMany: mock(async () => [
         {

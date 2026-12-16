@@ -83,6 +83,9 @@ export interface User {
   updatedAt?: string;
   /** Enabled feature flags from tenant (master DB) — gates module visibility in nav/routes. */
   features?: string[];
+  /** The package allows no more workspaces. */
+  workspaceLimitReached?: boolean;
+  maxWorkspaces?: number | null;
 }
 
 export interface LoginRequest {

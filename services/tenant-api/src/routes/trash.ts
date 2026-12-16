@@ -1,10 +1,12 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
+import type { PrismaClient } from '@prisma/tenant-client';
 import { authenticateToken, requirePermission } from '../middleware/auth';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { sendCrudError } from '../utils/httpError';
+import { sendSeatLimitError, withinSeats } from '../utils/seatLimit';
 
 // Trash / Archived — a recovery surface for soft-deleted records. The regular
 // list endpoints all filter `deletedAt: null`, so without this a soft-deleted
@@ -87,16 +89,20 @@ router.post('/:entity/:id/restore', requirePermission('settings:edit'), async (r
   }
   try {
     const db = getDb(req);
-    const result = await (db as any)[e.model].updateMany({
-      where: { id: String(req.params['id']), workspaceId: req.user!.workspaceId!, deletedAt: { not: null } },
-      data: { deletedAt: null },
-    });
+    const restore = (client: PrismaClient): Promise<{ count: number }> =>
+      (client as any)[e.model].updateMany({
+        where: { id: String(req.params['id']), workspaceId: req.user!.workspaceId!, deletedAt: { not: null } },
+        data: { deletedAt: null },
+      });
+    // A restored employee can sign in again, so they need a free place.
+    const result = e.key === 'employees' ? await withinSeats(req, restore) : await restore(db);
     if (result.count === 0) {
       res.status(404).json(errorResponse('Item not found in trash'));
       return;
     }
     res.json(successResponse(null, `${e.label} restored`));
   } catch (err) {
+    if (sendSeatLimitError(res, err)) return;
     logApiError(req, 'trash.restore', err);
     res.status(500).json(errorResponse('Internal server error'));
   }

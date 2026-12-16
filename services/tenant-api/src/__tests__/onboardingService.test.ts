@@ -11,6 +11,7 @@ function makeDb(overrides: Record<string, any> = {}) {
     employee: {
       findUnique: mock(async () => mockEmployee),
       update: mock(async ({ data }: any) => ({ ...mockEmployee, ...data })),
+      count: mock(async () => 0),
     },
     onboardingProcess: {
       findUnique: mock(async () => null),
@@ -31,7 +32,9 @@ function makeDb(overrides: Record<string, any> = {}) {
       update: mock(async ({ data }: any) => ({ id: 'task-1', completedAt: data.completedAt })),
       count: mock(async () => 0),
     },
+    $executeRaw: mock(async () => 0),
     user: {
+      count: mock(async () => 1),
       findFirst: mock(async () => ({ id: 'user-1', role: 'EMPLOYEE', isActive: true })),
       update: mock(async ({ data }: any) => ({ id: 'user-1', ...data })),
     },
@@ -55,7 +58,7 @@ describe('OnboardingService.initiate — happy path', () => {
   it('creates onboarding process and returns success', async () => {
     const db = makeDb();
     const result = await service.initiate(
-      { userId: 'user-1', initiatedById: 'hr-1', startDate: new Date('2024-01-15') },
+      { userId: 'user-1', initiatedById: 'hr-1', maxUsers: 10, startDate: new Date('2024-01-15') },
       db,
       "ws-1",
     );
@@ -67,7 +70,7 @@ describe('OnboardingService.initiate — happy path', () => {
   it('creates process with IN_PROGRESS status', async () => {
     const db = makeDb();
     await service.initiate(
-      { userId: 'user-1', initiatedById: 'hr-1', startDate: new Date('2024-01-15') },
+      { userId: 'user-1', initiatedById: 'hr-1', maxUsers: 10, startDate: new Date('2024-01-15') },
       db,
       "ws-1",
     );
@@ -78,7 +81,7 @@ describe('OnboardingService.initiate — happy path', () => {
   it('seeds default checklist tasks on process creation', async () => {
     const db = makeDb();
     await service.initiate(
-      { userId: 'user-1', initiatedById: 'hr-1', startDate: new Date('2024-01-15') },
+      { userId: 'user-1', initiatedById: 'hr-1', maxUsers: 10, startDate: new Date('2024-01-15') },
       db,
       "ws-1",
     );
@@ -90,7 +93,7 @@ describe('OnboardingService.initiate — happy path', () => {
     const db = makeDb();
     const targetDate = new Date('2024-02-15');
     await service.initiate(
-      { userId: 'user-1', initiatedById: 'hr-1', startDate: new Date('2024-01-15'), targetDate, notes: 'Remote hire' },
+      { userId: 'user-1', initiatedById: 'hr-1', maxUsers: 10, startDate: new Date('2024-01-15'), targetDate, notes: 'Remote hire' },
       db,
       "ws-1",
     );
@@ -111,7 +114,7 @@ describe('OnboardingService.initiate — duplicate prevention', () => {
       },
     });
     const result = await service.initiate(
-      { userId: 'user-1', initiatedById: 'hr-1', startDate: new Date('2024-01-15') },
+      { userId: 'user-1', initiatedById: 'hr-1', maxUsers: 10, startDate: new Date('2024-01-15') },
       db,
       "ws-1",
     );

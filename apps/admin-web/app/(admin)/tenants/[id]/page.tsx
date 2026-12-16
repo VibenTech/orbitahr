@@ -365,7 +365,7 @@ export default function TenantDetailPage() {
             <DetailRow label="Plan">
               <span className={`admin-badge ${PLAN_BADGE[tenant.plan] ?? 'badge-plan-starter'}`}>{tenant.plan}</span>
             </DetailRow>
-            <DetailRow label="Users">
+            <DetailRow label="People">
               <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.875rem' }}>
                 {tenant.userCount ?? 0}
                 <span style={{ color: 'var(--text-muted)' }}> / {tenant.maxUsers}</span>
@@ -390,7 +390,7 @@ export default function TenantDetailPage() {
                 {[
                   { icon: Zap,      label: 'API calls',     value: usage.apiCallsThisMonth.toLocaleString() },
                   { icon: LogIn,    label: 'Logins',        value: usage.loginsThisMonth.toLocaleString() },
-                  { icon: Users,    label: 'Active users',  value: `${usage.activeUsers} / ${tenant.maxUsers}` },
+                  { icon: Users,    label: 'People',        value: `${usage.activeUsers} / ${tenant.maxUsers}` },
                   { icon: Database, label: 'Storage',       value: fmtBytes(usage.storageBytes) },
                 ].map(({ icon: Icon, label, value }) => (
                   <div key={label} style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '0.625rem', padding: '0.875rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>

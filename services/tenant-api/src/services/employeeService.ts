@@ -3,6 +3,7 @@ import type { Prisma, PrismaClient, EmployeeStatus, EmploymentType, JobType } fr
 import bcrypt from 'bcryptjs';
 import type { PermissionScope } from '../utils/permissionScope';
 import { invalidateEffectivePermissions } from '../utils/effectivePermissions';
+import { withSeatLimit } from '../utils/seatLimit';
 
 /* ────────────────────────────────────────────────────────────────────
    Employee service — enterprise (workspace-scoped) schema.
@@ -1110,10 +1111,13 @@ export class EmployeeService {
    */
   async bulkImport(
     rows: CreateEmployeeInput[],
-    options: { updateExisting?: boolean },
+    options: { updateExisting?: boolean; maxUsers?: number },
     workspaceId: string,
     db: PrismaClient,
   ): Promise<BulkImportReport> {
+    const { maxUsers } = options;
+    const inLimit = (work: (client: PrismaClient) => Promise<unknown>): Promise<unknown> =>
+      maxUsers === undefined ? work(db) : withSeatLimit(db, maxUsers, work);
     const report: BulkImportReport = { created: 0, updated: 0, skipped: 0, failed: 0, errors: [] };
 
     for (let i = 0; i < rows.length; i++) {
@@ -1135,10 +1139,10 @@ export class EmployeeService {
             report.skipped++;
             continue;
           }
-          await this.update(existing.id, row as unknown as Record<string, unknown>, workspaceId, db);
+          await inLimit((tx) => this.update(existing.id, row as unknown as Record<string, unknown>, workspaceId, tx));
           report.updated++;
         } else {
-          await this.create(row, workspaceId, db);
+          await inLimit((tx) => this.create(row, workspaceId, tx));
           report.created++;
         }
       } catch (error) {

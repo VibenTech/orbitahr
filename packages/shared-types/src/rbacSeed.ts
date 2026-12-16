@@ -63,6 +63,50 @@ export function rbacModuleSupportsAction(module: string, action: string): boolea
   return !allowed || (allowed as readonly string[]).includes(action);
 }
 
+/**
+ * The plan feature a company must have before a module can be used. Modules not
+ * listed here come with every plan. `notifications` is left out on purpose: its
+ * feature only adds the Notifications page, while the bell works on every plan.
+ * tenant-web derives the same pairs from nav-config (lib/orbita/feature-gate.ts).
+ */
+export const RBAC_MODULE_FEATURES: Partial<Record<RbacModuleId, string>> = {
+  analytics: 'analytics',
+  onboarding: 'onboarding',
+  offboarding: 'offboarding',
+  attendance: 'attendance',
+  'time-clock': 'attendance',
+  biometric: 'biometric',
+  leave: 'leave',
+  overtime: 'overtime',
+  schedules: 'schedules',
+  payroll: 'payroll',
+  expense: 'expenses',
+  'leave-encashment': 'leave-encashment',
+  benefits: 'benefits',
+  performance: 'performance',
+  succession: 'succession',
+  workforce: 'workforce',
+  'team-pulse': 'team-pulse',
+  recognition: 'recognition',
+  disciplinary: 'disciplinary',
+  wellness: 'wellness',
+  job: 'recruitment',
+  interviews: 'interviews',
+  projects: 'projects',
+  communication: 'communication',
+  announcements: 'announcements',
+  compliance: 'compliance',
+  'audit-logs': 'audit-logs',
+  document: 'documents',
+  asset: 'assets',
+};
+
+/** Whether a plan with these features includes the module. */
+export function planIncludesModule(module: string, features: readonly string[]): boolean {
+  const feature = RBAC_MODULE_FEATURES[module as RbacModuleId];
+  return !feature || features.includes(feature);
+}
+
 export type RbacScope = 'own' | 'team' | 'department' | 'all';
 
 export type RbacFieldMode = 'all' | 'include' | 'exclude';
@@ -115,6 +159,10 @@ const HR_MANAGER_EXCLUDED_MODULES = ['workspace'] as const;
 // employees who punch; Super Admin is left out — owners opt in from
 // Settings → Roles & Permissions if they clock in.
 const TIME_CLOCK_GRANT: SeedPermission = { module: 'time-clock', action: 'create', scope: 'own' };
+
+// Everyone can chat within their workspace. `edit` and `delete` are left out:
+// they reach into channels the holder doesn't run.
+const CHAT_GRANTS = perms(['communication'], ['view', 'create'], 'all');
 
 // Modules where an employee can create their own records (requests).
 // `employee` is intentionally NOT here — employees can view their own record
@@ -213,6 +261,7 @@ export function buildSystemRoles(): SeedRole[] {
         // Team-scope asset visibility (equipment assigned to the manager or
         // their direct reports) — full field detail, no default restriction.
         { module: 'asset', action: 'view', scope: 'team' },
+        ...CHAT_GRANTS,
         TIME_CLOCK_GRANT,
       ],
     },
@@ -235,6 +284,7 @@ export function buildSystemRoles(): SeedRole[] {
         // Own-scope asset visibility (equipment currently assigned to them),
         // with price/vendor/depreciation hidden by default.
         { module: 'asset', action: 'view', scope: 'own', fieldMode: 'exclude', fieldList: ASSET_SENSITIVE_FIELDS },
+        ...CHAT_GRANTS,
         TIME_CLOCK_GRANT,
       ],
     },

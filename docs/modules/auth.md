@@ -60,7 +60,7 @@ Login, forgot/reset password and change password are throttled per **account** (
 | PUT | `/api/tenant/settings` | `settings:edit` |
 <!-- END:endpoints -->
 
-`/api/tenant/features` returns the tenant plan's enabled feature flags, which the UI uses to hide modules the plan doesn't include.
+`/api/tenant/features` returns the tenant plan's enabled feature flags, which the UI uses to hide modules the plan doesn't include; the API refuses them as well.
 
 ## Related
 - Platform super-admins (the SaaS operator) use a **separate** login in admin-web, signed with `PLATFORM_JWT_SECRET`. They never sign in to tenant data.

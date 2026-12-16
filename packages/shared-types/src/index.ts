@@ -5,6 +5,19 @@
 /** Keep in sync with the master database PlanType enum. */
 export type PlanType = 'FREE' | 'STARTER' | 'PROFESSIONAL' | 'GROWTH' | 'ENTERPRISE';
 
+/**
+ * How many workspaces each package allows. Enforced when one is created; a company
+ * already over its number keeps every workspace it has.
+ * Mirrored for the admin portal in apps/admin-web/lib/plans.ts.
+ */
+export const PLAN_WORKSPACE_LIMITS: Record<PlanType, number> = {
+  FREE: 1,
+  STARTER: 1,
+  PROFESSIONAL: 2,
+  GROWTH: 2,
+  ENTERPRISE: 3,
+};
+
 export * from './rbacSeed';
 export * from './currencySeed';
 export * from './geoSeed';
@@ -51,6 +64,7 @@ export interface TenantContext {
   plan: PlanType;
   features: string[];
   maxUsers: number;
+  maxWorkspaces: number;
   isActive: boolean;
   trialEndsAt: Date | null;
 }

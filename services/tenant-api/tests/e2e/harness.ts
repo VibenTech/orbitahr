@@ -36,6 +36,18 @@ export const ALL_FEATURES = [
 
 export const db = new PrismaClient({ datasources: { db: { url: TEST_DATABASE_URL } } });
 
+/** The company's plan as requests see it. Change it with `withPlan`, which puts it back. */
+const plan = { features: ALL_FEATURES, maxUsers: 100_000, maxWorkspaces: 100_000, plan: 'ENTERPRISE', isActive: true, trialEndsAt: null as Date | null };
+export async function withPlan<T>(changes: Partial<typeof plan>, run: () => Promise<T>): Promise<T> {
+  const before = { ...plan };
+  Object.assign(plan, changes);
+  try {
+    return await run();
+  } finally {
+    Object.assign(plan, before);
+  }
+}
+
 // ── 1. Tenant resolution → test DB ──────────────────────────────────────────
 const realMiddleware = await import('@orbitahr/shared-middleware');
 mock.module('@orbitahr/shared-middleware', () => ({
@@ -44,7 +56,7 @@ mock.module('@orbitahr/shared-middleware', () => ({
   resolveTenantMiddleware: (req: Request, _res: Response, next: NextFunction) => {
     (req as any).tenant = {
       slug: TENANT_SLUG, tenantId: 'e2e-tenant', name: 'E2E Corp', logoUrl: null, dbName: 'orbitahr_tenant_test',
-      secretsPath: '', plan: 'ENTERPRISE', features: ALL_FEATURES, maxUsers: 100_000, isActive: true, trialEndsAt: null,
+      secretsPath: '', ...plan,
     };
     next();
   },

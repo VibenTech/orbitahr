@@ -21,7 +21,7 @@ HR Manager deliberately has **no** `workspace` grant by default. Structural chan
 - **Isolation** — almost every query in the API filters by the caller's active workspace.
 
 ## Workflows
-- **Create** — `POST /api/workspaces`. The slug is derived from the name with a numeric suffix if taken. The creator automatically gets an active membership.
+- **Create** — `POST /api/workspaces`. The slug is derived from the name with a numeric suffix if taken. The creator automatically gets an active membership. Refused once the company has as many workspaces as its package includes (see *Plan limits* in the [README](README.md#plan-limits)).
 - **Rename / edit** — `PATCH /api/workspaces/:id` or Settings → General (`workspace:edit`). Changing the slug is refused (`Slug cannot be changed`).
 - **Set default** — `POST /:id/set-default` makes it the tenant's default (unsetting the previous one).
 - **Delete** — check the effect first with `GET /:id/delete-impact`, then `DELETE /:id` in one of two modes:

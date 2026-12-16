@@ -84,7 +84,22 @@ A permission is `module:action` at a **scope**:
 Modules with sensitive fields (salary, bank details, amounts, ratings, reasons…) let a role **include** or **exclude** specific fields. The API strips hidden fields from responses and rejects writes to fields the actor may not set (`Not permitted to edit: …`). Sensitive fields are listed in each module doc.
 
 ### Feature flags (plan)
-Most modules also carry a **feature flag** tied to the tenant's subscription plan (e.g. `payroll`, `recruitment`, `wellness`). A module whose feature isn't enabled is hidden from navigation and blocked by the tenant-web route guard, regardless of RBAC. Core modules (Dashboard, Employees, Team, Org Chart, Settings) have no flag.
+Most modules also carry a **feature flag** tied to the tenant's subscription plan (e.g. `payroll`, `recruitment`, `wellness`). A module whose feature isn't enabled does not exist for that company, whatever the role, **Super Admins included**:
+- **API** — `requirePermission` / `requireAnyPermission` answer 403 `FEATURE_NOT_IN_PLAN`. The module → feature list is `RBAC_MODULE_FEATURES` in `packages/shared-types/src/rbacSeed.ts`. A route of a plan-bound module that is open to every signed-in user needs `requireModuleInPlan('<module>')`.
+- **App** — `usePermission` / `useCan` return "not allowed", so the menu, buttons, dashboard panels, profile tabs and the Roles & Permissions matrix leave the module out. Saved role rules for it are kept and apply again after an upgrade.
+
+Core modules (Dashboard, Employees, Team, Org Chart, Settings) have no flag. The `notifications` feature only adds the Notifications page; the bell works on every plan.
+
+### Plan limits
+| Guard | Rule | When reached |
+|---|---|---|
+| **Suspended** | The platform admin switched the company off | 403 `TENANT_SUSPENDED` on every request; the app shows a full-page notice |
+| **Trial** | Only the FREE plan is a trial. The end date is set in the admin portal and cleared by moving to a paid plan | 402 `TRIAL_EXPIRED` on every request; full-page notice |
+| **People** | `maxUsers`, set per company ("Max People" in the admin portal). Counts every current employee, with or without a login, plus logins that have no employee record. Someone employed in two workspaces with one login counts once. Archiving or offboarding a person frees their place | 403 `USER_LIMIT_REACHED` when adding, copying, importing (per row), restoring or bringing back an employee. Companies already over keep everyone and can still edit them |
+| **Workspaces** | Per package, `PLAN_WORKSPACE_LIMITS`: FREE 1, STARTER 1, PROFESSIONAL 2, GROWTH 2, ENTERPRISE 3 | 403 on create; the create buttons are hidden or disabled. Existing workspaces are never removed |
+| **Storage** | Per plan or per company, set in the admin portal under Storage | 413 `STORAGE_QUOTA_EXCEEDED` on upload; existing files stay readable |
+
+There is no AI guard yet because there is no AI endpoint; when one is added, give it a module and a plan feature like any other.
 
 ### Common record behaviour
 - **Soft delete.** Deleting sets `deletedAt`; lists hide deleted rows. Settings → **Trash** can restore or permanently remove them for the record types it covers: employees, documents, expenses, assets, projects, disciplinary cases and policies, perks, announcements and benefit plans. Other soft-deleted records can only be recovered in the database.
@@ -107,6 +122,7 @@ bun run test:tenant-api:e2e     # migrates orbitahr_tenant_test, then runs every
 |---|---|---|
 | Gate sweep | `modules/gates.e2e.test.ts` | Generated from the route catalog: every gated endpoint answers **401** without a token, **403** for a member with no permissions, and never **5xx** on junk input; the public surface is an explicit allow-list. A new route is covered automatically. |
 | CRUD contracts | `modules/resources.e2e.test.ts` + `crud.ts` | For each plain resource: create, validation, read, list, update, duplicate, archive/restore, delete — and that **another workspace can neither see nor change it**. |
+| Plan guards | `modules/plan-guards.e2e.test.ts` | Every route of a module outside the plan is refused, even for a Super Admin; the user and workspace limits hold under concurrent requests; ended trials and suspended companies are refused. Use `withPlan({...})` to change the plan in a test. |
 | Workflows | `modules/<area>.e2e.test.ts` | Business rules end to end: leave approval and the balance ledger, payroll maths and payslip access, expense decisions, onboarding/offboarding cascades, the Career API, e-signatures, device punches… |
 
 Notes:

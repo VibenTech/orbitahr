@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { planIncludesModule } from '@orbitahr/shared-types';
 import { dashboardService, type DashboardViewer } from '../services/dashboardService';
 import { resolveWidestScope } from '../utils/permissionScope';
 import { getDb } from '../utils/getDb';
@@ -12,13 +13,17 @@ import { publicServerErrorMessage } from '../utils/publicError';
 async function viewerFor(req: Request): Promise<DashboardViewer> {
   const user = req.user!;
   const base = { employeeId: user.employeeId ?? null, departmentId: user.departmentId ?? null };
+  // Figures of a module the plan doesn't include are left out, for Super Admins too.
+  const included = (module: string) => planIncludesModule(module, req.tenant!.features);
   if (user.isSuperAdmin) {
+    const all = (module: string) => (included(module) ? 'all' as const : null);
     return {
-      ...base, scope: 'all', isSuperAdmin: true, payrollScope: 'all',
-      decides: { leave: 'all', expense: 'all', overtime: 'all', encashment: 'all' },
+      ...base, scope: 'all', isSuperAdmin: true, payrollScope: all('payroll'),
+      decides: { leave: all('leave'), expense: all('expense'), overtime: all('overtime'), encashment: all('leave-encashment') },
     };
   }
-  const reach = (module: string, action: string) => resolveWidestScope(user.userId, user.workspaceId!, module, action, getDb(req));
+  const reach = async (module: string, action: string) =>
+    included(module) ? resolveWidestScope(user.userId, user.workspaceId!, module, action, getDb(req)) : null;
   const [scope, leave, expense, overtime, encashment, payrollScope] = await Promise.all([
     reach('dashboard', 'view'),
     reach('leave', 'approve'), reach('expense', 'approve'), reach('overtime', 'approve'), reach('leave-encashment', 'approve'),
@@ -34,7 +39,8 @@ export class DashboardController {
       const user = req.user!;
       // Recent-activity feed exposes audit entries — only for users who can see audit logs.
       const includeActivity =
-        user.isSuperAdmin === true || user.permissions.includes('audit-logs:view');
+        planIncludesModule('audit-logs', req.tenant!.features) &&
+        (user.isSuperAdmin === true || user.permissions.includes('audit-logs:view'));
       const data = await dashboardService.getSummary(
         { includeActivity, workspaceId: user.workspaceId!, viewer: await viewerFor(req) },
         getDb(req),

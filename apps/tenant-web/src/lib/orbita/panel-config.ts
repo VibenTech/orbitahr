@@ -4,6 +4,8 @@
 // (DashboardPanelConfig, served by /api/dashboard/panels). These defaults are
 // the fallback when a role has no saved configuration yet.
 
+import { moduleInPlan } from "@/lib/orbita/feature-gate";
+
 // Every role's layout includes the punch clock directly under the greeting. The
 // panel itself only renders for users holding time-clock:create with a linked
 // employee profile, so admins who don't punch (Super Admin by default) never
@@ -38,6 +40,36 @@ const EMPLOYEE_PANELS = [
   "birthdays", "announcement",
   "quick-actions",
 ];
+
+// The modules a panel reports on. A panel is offered while the plan includes at
+// least one of them; panels not listed here are about people, which every plan has.
+const PANEL_MODULES: Record<string, string[]> = {
+  "punch-clock": ["time-clock"],
+  "my-attendance": ["attendance"],
+  "my-leave-balance": ["leave"],
+  "my-requests": ["leave", "expense", "overtime"],
+  "my-tasks": ["projects"],
+  "my-performance": ["performance"],
+  "my-onboarding": ["onboarding"],
+  "my-payslip": ["payroll"],
+  "kpi-org-health": ["attendance", "team-pulse"],
+  "kpi-attendance": ["attendance"],
+  "kpi-payroll": ["payroll"],
+  "kpi-approvals": ["leave", "expense", "overtime", "leave-encashment"],
+  "kpi-projects": ["projects"],
+  "kpi-performance": ["performance"],
+  "kpi-onboarding": ["onboarding", "offboarding"],
+  "kpi-compensation": ["payroll"],
+  "recent-activity": ["audit-logs"],
+  "attendance-today": ["attendance"],
+  announcement: ["announcements"],
+};
+
+/** The company's plan includes what the panel shows. */
+export function panelInPlan(panelId: string, features: string[]): boolean {
+  const modules = PANEL_MODULES[panelId];
+  return !modules || modules.some((m) => moduleInPlan(m, features));
+}
 
 type Grant = { module: string; action: string; scope: string };
 

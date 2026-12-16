@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { DynamicPanelLayout } from "@/features/dashboard/dynamic-dashboard";
 import { DashboardDataProvider } from "@/features/dashboard/dashboard-data";
-import { defaultPanelsForRoleName } from "@/lib/orbita/panel-config";
+import { defaultPanelsForRoleName, panelInPlan } from "@/lib/orbita/panel-config";
+import { usePlanFeatures } from "@/hooks/use-permission";
 import { PANEL_REGISTRY, PANEL_MAP } from "@/lib/orbita/panel-registry";
 import { dashboardApi, rolesApi, type RoleSummary } from "@/lib/api/dashboard";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,7 @@ const CATEGORY_LABEL: Record<string, string> = {
 };
 
 export function PanelConfigurator() {
+  const planFeatures = usePlanFeatures();
   const queryClient = useQueryClient();
 
   // ── Real roles from the tenant DB ─────────────────────────────────
@@ -52,16 +54,17 @@ export function PanelConfigurator() {
   const [drafts, setDrafts] = React.useState<Record<string, string[]>>({});
   const serverPanels = React.useMemo(() => {
     if (!role) return [];
-    return savedPanels && savedPanels.length > 0
+    const ids = savedPanels && savedPanels.length > 0
       ? savedPanels
       : defaultPanelsForRoleName(role.name, role.permissions);
-  }, [role, savedPanels]);
+    return ids.filter((id) => panelInPlan(id, planFeatures));
+  }, [role, savedPanels, planFeatures]);
 
   const draft = role ? drafts[role.id] : undefined;
   const enabledPanels = draft ?? serverPanels;
   const isDirty = draft !== undefined && JSON.stringify(draft) !== JSON.stringify(serverPanels);
   const enabledSet = new Set(enabledPanels);
-  const disabledPanels = PANEL_REGISTRY.filter((p) => !enabledSet.has(p.id));
+  const disabledPanels = PANEL_REGISTRY.filter((p) => !enabledSet.has(p.id) && panelInPlan(p.id, planFeatures));
 
   const saveMutation = useMutation({
     mutationFn: async (panels: string[]) => {
@@ -196,7 +199,7 @@ export function PanelConfigurator() {
                 size="sm"
                 className="gap-1.5"
                 onClick={() => {
-                  update(defaultPanelsForRoleName(role.name, role.permissions));
+                  update(defaultPanelsForRoleName(role.name, role.permissions).filter((id) => panelInPlan(id, planFeatures)));
                   toast.success(`Reset to defaults — press Save to apply`);
                 }}
               >

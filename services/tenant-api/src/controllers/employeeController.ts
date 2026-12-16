@@ -9,6 +9,7 @@ import { auditService } from '../services/auditService';
 import { resolveWidestScope } from '../utils/permissionScope';
 import { getDb, getTenantSlug } from '../utils/getDb';
 import { assertCanGrantPosition, assertCanManageLogin, type GrantActor } from '../utils/grantCeiling';
+import { sendSeatLimitError, withinSeats } from '../utils/seatLimit';
 import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
@@ -330,11 +331,8 @@ export class EmployeeController {
         return;
       }
       if (typeof body.positionId === 'string' && body.positionId) await assertCanGrantPosition(grantActor(req), body.positionId, getDb(req));
-      const row = await employeeService.create(
-        toEmployeeInput(body),
-        req.user!.workspaceId!,
-        getDb(req),
-      );
+      const row = await withinSeats(req, (db) =>
+        employeeService.create(toEmployeeInput(body), req.user!.workspaceId!, db));
       let roleOutcome: RoleOutcome = 'noop';
       if (body.roleId) {
         roleOutcome = await applyRoleAssignment(req, row.id, row.userId, body.roleId, getDb(req))
@@ -374,7 +372,11 @@ export class EmployeeController {
         return;
       }
       await assertAccessChangeAllowed(req, id);
-      const row = await employeeService.update(id, req.body ?? {}, req.user!.workspaceId!, getDb(req));
+      const save = (db: PrismaClient) => employeeService.update(id, req.body ?? {}, req.user!.workspaceId!, db);
+      // Restoring an archived employee or bringing back one who left takes a place in the plan.
+      const row = req.body?.deletedAt === null || req.body?.status !== undefined
+        ? await withinSeats(req, save)
+        : await save(getDb(req));
       let roleOutcome: RoleOutcome = 'noop';
       if (req.body?.roleId) {
         roleOutcome = await applyRoleAssignment(req, id, row.userId, req.body.roleId, getDb(req))
@@ -419,7 +421,8 @@ export class EmployeeController {
       }
       const newPassword = req.body?.newPassword as string;
       await assertCanManageLogin(grantActor(req), employee.userId, getDb(req));
-      await authService.setPasswordForUser(employee.userId, newPassword, getDb(req));
+      await withinSeats(req, (db) =>
+        authService.setPasswordForUser(employee.userId!, newPassword, db));
       auditService
         .log(getDb(req), auditService.fromReq(req), 'Update', 'Employee', id, `Set password for ${employee.firstName} ${employee.lastName}`)
         .catch(() => null);
@@ -458,9 +461,10 @@ export class EmployeeController {
         res.status(guard.status).json(errorResponse(guard.message));
         return;
       }
-      const row = await employeeService.duplicate(req.params.id as string, req.user!.workspaceId!, getDb(req));
+      const row = await withinSeats(req, (db) => employeeService.duplicate(req.params.id as string, req.user!.workspaceId!, db));
       res.status(201).json({ success: true, message: 'Employee duplicated', data: row });
     } catch (error) {
+      if (sendSeatLimitError(res, error)) return;
       const message = error instanceof Error ? error.message : 'Failed to duplicate employee';
       res.status(message === 'Employee not found' ? 404 : 400).json(errorResponse(message));
     }
@@ -486,7 +490,7 @@ export class EmployeeController {
       const inputs = rows.map((r: Record<string, any>) => toEmployeeInput(r ?? {}));
       const report = await employeeService.bulkImport(
         inputs,
-        { updateExisting: req.body?.updateExisting === true },
+        { updateExisting: req.body?.updateExisting === true, maxUsers: req.tenant!.maxUsers },
         req.user!.workspaceId!,
         getDb(req),
       );
@@ -526,12 +530,16 @@ export class EmployeeController {
         res.status(guard.status).json(errorResponse(guard.message));
         return;
       }
-      const count = await employeeService.bulkAction(ids, action, req.user!.workspaceId!, getDb(req));
+      const run = (db: PrismaClient) => employeeService.bulkAction(ids, action, req.user!.workspaceId!, db);
+      const count = action === 'restore'
+        ? await withinSeats(req, run)
+        : await run(getDb(req));
       auditService
         .log(getDb(req), auditService.fromReq(req), action === 'restore' ? 'Restore' : 'Delete', 'Employee', undefined, `Bulk ${action}: ${count} employees`)
         .catch(() => null);
       res.json({ success: true, message: `Bulk ${action} complete`, data: { count } });
     } catch (error) {
+      if (sendSeatLimitError(res, error)) return;
       logApiError(req, 'employees.bulk', error);
       res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Bulk action failed')));
     }

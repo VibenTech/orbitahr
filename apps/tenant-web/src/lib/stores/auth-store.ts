@@ -4,7 +4,7 @@ import { create, type StateCreator } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { toast } from "sonner";
 import { authApi, type User, type WorkspaceSummary } from "@/lib/api";
-import { setWorkspaceAccessRevokedHandler } from "@/lib/api/client";
+import { setSubscriptionBlockedHandler, setWorkspaceAccessRevokedHandler, type SubscriptionBlock } from "@/lib/api/client";
 import { redirectToLogin } from "@/lib/auth-redirect";
 import { clearAllQueries } from "@/services/crud-dispatcher";
 
@@ -14,6 +14,8 @@ interface AuthState {
   isAuthenticated: boolean;
   isInitialized: boolean;
   initError: string | null;
+  /** Set while the company is suspended or its trial is over; cleared once its profile loads again. */
+  subscriptionBlock: SubscriptionBlock | null;
 
   login: (email: string, password: string, slug?: string) => Promise<boolean>;
   switchWorkspace: (workspaceId: string) => Promise<boolean>;
@@ -33,6 +35,7 @@ export const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
       isInitialized: false,
       initError: null,
+      subscriptionBlock: null,
 
       login: async (email, password, slug) => {
         set({ isLoading: true, initError: null });
@@ -44,6 +47,7 @@ export const useAuthStore = create<AuthState>()(
               isLoading: false,
               isAuthenticated: true,
               initError: null,
+              subscriptionBlock: null,
             });
             return true;
           }
@@ -155,7 +159,7 @@ export const useAuthStore = create<AuthState>()(
             const response = await authApi.getProfile();
             if (get().user) return finishAnonymous(true);
             if (response.success && response.data) {
-              set({ user: response.data, isAuthenticated: true, isInitialized: true });
+              set({ user: response.data, isAuthenticated: true, isInitialized: true, subscriptionBlock: null });
               return;
             }
             finishAnonymous(false);
@@ -176,7 +180,7 @@ export const useAuthStore = create<AuthState>()(
           try {
             const profile = await authApi.getProfile();
             if (profile.success && profile.data) {
-              set({ user: profile.data, isAuthenticated: true, isInitialized: true });
+              set({ user: profile.data, isAuthenticated: true, isInitialized: true, subscriptionBlock: null });
             } else {
               // Profile call succeeded (2xx) but returned unexpected shape — stay authenticated.
               set({ isInitialized: true });
@@ -268,6 +272,8 @@ setWorkspaceAccessRevokedHandler(() => {
     }
   })();
 });
+
+setSubscriptionBlockedHandler((subscriptionBlock) => useAuthStore.setState({ subscriptionBlock }));
 
 // Selectors (stable references avoid unnecessary re-renders).
 export const useUser = () => useAuthStore((s) => s.user);
