@@ -218,8 +218,10 @@ export async function resolveEffectivePermissions(
   db: PrismaClient,
 ): Promise<EffectivePermissions> {
   const now = new Date();
-  const cached = await db.effectivePermissionCache.findFirst({
-    where: { userId, workspaceId },
+  // Performance optimization: Use findUnique over findFirst using the unique compound index
+  // @@unique([userId, workspaceId]) for direct primary key / unique index lookup.
+  const cached = await db.effectivePermissionCache.findUnique({
+    where: { userId_workspaceId: { userId, workspaceId } },
     select: { permissions: true, expiresAt: true },
   });
   if (cached && cached.expiresAt && cached.expiresAt > now) {
