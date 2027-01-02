@@ -1,0 +1,3 @@
+## 2026-09-25 - Reusing Effective Permission Cache for RBAC Scope Resolution
+**Learning:** Resolving permission scope per-request by recursively querying role inheritance chains and position permissions executes 3-5 un-cached SQL queries per endpoint. Leveraging `EffectivePermissionCache` or forwarding `req.user.detailedPermissions` directly reduces DB queries by up to 5 per request. Additionally, Prisma `findUnique` with composite index names (`userId_workspaceId`) outperforms `findFirst`.
+**Action:** When checking scope or permissions, check in-memory `detailedPermissions` first, fall back to `EffectivePermissionCache` via `findUnique`, and normalize module identifiers with `dbModuleToModuleId`.
