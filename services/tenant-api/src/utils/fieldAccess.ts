@@ -53,7 +53,7 @@ export function filterFieldsOne<T extends object>(
   rule: FieldRule,
   alwaysKeep: readonly string[] = ['id'],
 ): Partial<T> {
-  if (rule.mode === 'all') return obj;
+  if (rule.mode === 'all' || !obj) return obj;
   const src = obj as Record<string, unknown>;
   const keep = new Set(alwaysKeep);
   if (rule.mode === 'include') {
@@ -64,21 +64,60 @@ export function filterFieldsOne<T extends object>(
     }
     return out as Partial<T>;
   }
-  // exclude
+  // exclude: construct new object without dropped keys (avoids `delete` de-optimization)
   const drop = new Set(rule.list.filter((f) => !keep.has(f)));
-  const out: Record<string, unknown> = { ...src };
-  for (const key of drop) delete out[key];
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(src)) {
+    if (!drop.has(key)) out[key] = src[key];
+  }
   return out as Partial<T>;
 }
 
 /** Same as filterFieldsOne but accepts a single object or an array — the
- *  shape most list/detail controllers already return. */
+ *  shape most list/detail controllers already return.
+ *
+ *  Optimization:
+ *  - Mode 'all' (unrestricted/super-admin) immediately returns data without allocating a new array.
+ *  - Array handling hoists `keep` and `drop` Set constructions outside the per-row loop.
+ */
 export function filterFields<T extends object>(
   data: T | T[],
   rule: FieldRule,
   alwaysKeep: readonly string[] = ['id'],
 ): Partial<T> | Partial<T>[] {
-  if (Array.isArray(data)) return data.map((row) => filterFieldsOne(row, rule, alwaysKeep));
+  // Fast path: mode 'all' returns data immediately without array allocations
+  if (rule.mode === 'all' || !data) return data;
+
+  if (Array.isArray(data)) {
+    if (data.length === 0) return data;
+
+    const keep = new Set(alwaysKeep);
+    if (rule.mode === 'include') {
+      for (const f of rule.list) keep.add(f);
+      return data.map((row) => {
+        if (!row) return row;
+        const src = row as Record<string, unknown>;
+        const out: Record<string, unknown> = {};
+        for (const key of Object.keys(src)) {
+          if (keep.has(key)) out[key] = src[key];
+        }
+        return out as Partial<T>;
+      });
+    }
+
+    // exclude mode
+    const drop = new Set(rule.list.filter((f) => !keep.has(f)));
+    return data.map((row) => {
+      if (!row) return row;
+      const src = row as Record<string, unknown>;
+      const out: Record<string, unknown> = {};
+      for (const key of Object.keys(src)) {
+        if (!drop.has(key)) out[key] = src[key];
+      }
+      return out as Partial<T>;
+    });
+  }
+
   return filterFieldsOne(data, rule, alwaysKeep);
 }
 
