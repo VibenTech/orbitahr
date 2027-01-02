@@ -387,12 +387,18 @@ export const announcementService = {
     reachByDept: { name: string; value: number }[];
     reactionBreakdown: { name: string; emoji: string; value: number }[];
   }> {
-    const [published, scheduled, drafts, archived] = await Promise.all([
-      db.announcement.count({ where: { workspaceId, deletedAt: null, status: 'PUBLISHED' } }),
-      db.announcement.count({ where: { workspaceId, deletedAt: null, status: 'SCHEDULED' } }),
-      db.announcement.count({ where: { workspaceId, deletedAt: null, status: 'DRAFT' } }),
-      db.announcement.count({ where: { workspaceId, deletedAt: null, status: 'ARCHIVED' } }),
-    ]);
+    // Performance Optimization: Replace 4 individual status count queries with a single GROUP BY query.
+    // Reduces database round-trips from 4 to 1 when computing status metrics for analytics.
+    const statusGroups = await db.announcement.groupBy({
+      by: ['status'],
+      where: { workspaceId, deletedAt: null },
+      _count: { _all: true },
+    });
+    const statusCounts = new Map(statusGroups.map((g) => [g.status, g._count._all]));
+    const published = statusCounts.get('PUBLISHED') ?? 0;
+    const scheduled = statusCounts.get('SCHEDULED') ?? 0;
+    const drafts = statusCounts.get('DRAFT') ?? 0;
+    const archived = statusCounts.get('ARCHIVED') ?? 0;
 
     const agg = await db.announcement.aggregate({
       where: { workspaceId, deletedAt: null },
